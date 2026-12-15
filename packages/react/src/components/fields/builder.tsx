@@ -9,12 +9,12 @@ import {
     type FieldProps,
     type FormStore,
 } from '@halogenhq/core';
+import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { PencilIcon, PlusIcon } from 'lucide-react';
-import { cloneElement, useId, useState, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, useId, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { choiceLayout, gridColumns } from '@/components/fields/grid';
 import {
     AddButton,
     addAlignment,
@@ -300,7 +300,11 @@ function BlockPicker({ component, trigger, face, offered, onPick }: PickerProps)
                     {groups.map(({ heading, blocks }) => (
                         <DropdownMenuGroup key={heading ?? ''}>
                             {heading && <DropdownMenuLabel>{heading}</DropdownMenuLabel>}
-                            <div role="none" className={cn(layout.className, 'gap-1')} style={layout.style}>
+                            <div
+                                role="none"
+                                className={cn(layout.className, 'gap-1')}
+                                style={layout.style as CSSProperties}
+                            >
                                 {blocks.map((block) => (
                                     <DropdownMenuItem
                                         key={block.name}
@@ -334,7 +338,7 @@ function BlockPicker({ component, trigger, face, offered, onPick }: PickerProps)
                                 key={heading ?? ''}
                                 heading={heading}
                                 className={cn(layout.className, 'gap-1', heading && '[&>:first-child]:col-span-full')}
-                                style={layout.style}
+                                style={layout.style as CSSProperties}
                             >
                                 {blocks.map((block) => (
                                     <CommandItem

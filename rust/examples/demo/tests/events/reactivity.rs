@@ -8,7 +8,6 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 use super::meetup;
-use crate::support::ActingAsStaff;
 use crate::support::{Queries, forge, staff};
 
 /// A venue whose room holds `capacity` people.
@@ -30,7 +29,7 @@ async fn choosing_a_venue_fills_the_capacity_without_writing(app: Application) -
                 .set(Meetup::capacity, 30),
         )
         .set(Meetup::venue_id, hall.id)
-        .acting_as_staff(&organiser)
+        .acting_as_past_challenge(&organiser)
         .await
         .assert_set(Meetup::capacity, 120)
         .assert_not_set(Meetup::title);
@@ -47,7 +46,7 @@ async fn clearing_the_venue_keeps_the_capacity(app: Application) -> laravel::Res
         .tenant(&forge)
         .form_state::<MeetupResource>(FormData::new().set(Meetup::capacity, 30))
         .set(Meetup::venue_id, None::<i64>)
-        .acting_as_staff(&organiser)
+        .acting_as_past_challenge(&organiser)
         .await
         .assert_not_set(Meetup::capacity);
     Ok(())
@@ -64,7 +63,7 @@ async fn the_edit_page_fills_the_capacity_of_its_record(app: Application) -> lar
         .form_state::<MeetupResource>(FormData::new())
         .record(talk.id)
         .set(Meetup::venue_id, hall.id)
-        .acting_as_staff(&organiser)
+        .acting_as_past_challenge(&organiser)
         .await
         .assert_set(Meetup::capacity, 80);
     let talk = Meetup::find(talk.id).await?.expect("the meetup");
@@ -83,7 +82,7 @@ async fn a_user_who_may_not_save_the_form_gets_no_update(app: Application) -> la
             .tenant(&forge)
             .form_state::<MeetupResource>(FormData::new())
             .set(Meetup::venue_id, hall.id)
-            .acting_as_staff(&author)
+            .acting_as_past_challenge(&author)
     };
     change().await.assert_forbidden();
     change().record(talk.id).await.assert_forbidden();
@@ -93,7 +92,7 @@ async fn a_user_who_may_not_save_the_form_gets_no_update(app: Application) -> la
         .form_state::<MeetupResource>(FormData::new())
         .record(talk.id + 1_000)
         .set(Meetup::venue_id, hall.id)
-        .acting_as_staff(&organiser)
+        .acting_as_past_challenge(&organiser)
         .await
         .assert_not_found();
     Ok(())
@@ -111,7 +110,7 @@ async fn live_changes_share_the_live_validation_throttle(app: Application) -> la
             .tenant(&forge)
             .form_state::<MeetupResource>(FormData::new())
             .set(Meetup::venue_id, hall.id)
-            .acting_as_staff(&organiser)
+            .acting_as_past_challenge(&organiser)
     };
     for _ in 0..59 {
         change().await.assert_ok();
@@ -119,7 +118,7 @@ async fn live_changes_share_the_live_validation_throttle(app: Application) -> la
     app.halogen()
         .tenant(&forge)
         .store::<MeetupResource>(FormData::new())
-        .acting_as_staff(&organiser)
+        .acting_as_past_challenge(&organiser)
         .header("accept", "application/json")
         .header("precognition", "true")
         .header("precognition-validate-only", "title")

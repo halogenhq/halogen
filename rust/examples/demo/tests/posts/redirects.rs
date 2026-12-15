@@ -6,6 +6,7 @@ use app::admin::navigation::WebsiteCluster;
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, User};
 use halogen::Status;
+use halogen::table::SortDirection;
 use halogen::testing::prelude::*;
 use halogen_redirects::{CheckLink, CheckLinkInput, Redirect, RedirectStatus};
 use laravel::model::create;
@@ -13,7 +14,6 @@ use laravel::testing::prelude::*;
 use serde_json::json;
 
 use crate::edit_of;
-use crate::support::ActingAsStaff;
 use crate::support::{Masthead, draft, forge, new_post, staff};
 
 type RedirectResource = halogen_redirects::RedirectResource<User>;
@@ -26,7 +26,7 @@ async fn retitle(app: &Application, editor: &User, post: &Post, title: &str) -> 
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, title))
-        .acting_as_staff(editor)
+        .acting_as_past_challenge(editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -136,7 +136,7 @@ async fn a_writer_takes_no_link_that_leads_elsewhere(app: Application) -> larave
         app.halogen()
             .tenant(&forge)
             .update::<PostResource>(mine.id, edit_of(&mine).set(Post::title, title))
-            .acting_as_staff(&masthead.contributor)
+            .acting_as_past_challenge(&masthead.contributor)
             .from(&edit)
             .follow_redirects()
             .await
@@ -145,7 +145,7 @@ async fn a_writer_takes_no_link_that_leads_elsewhere(app: Application) -> larave
         app.halogen()
             .tenant(&forge)
             .store::<PostResource>(new_post(&masthead.contributor, title))
-            .acting_as_staff(&masthead.contributor)
+            .acting_as_past_challenge(&masthead.contributor)
             .from("/admin/forge/posts/create")
             .follow_redirects()
             .await
@@ -171,7 +171,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
             .tenant(&forge)
             .in_cluster::<WebsiteCluster>()
             .index::<RedirectResource>()
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
             .await;
         match role {
             Role::Admin | Role::Editor | Role::Viewer => {
@@ -195,7 +195,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
                 .set(Redirect::to_path, "/about")
                 .set(Redirect::status, RedirectStatus::PermanentRedirect),
         )
-        .acting_as_staff(&masthead.editor)
+        .acting_as_past_challenge(&masthead.editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -213,7 +213,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
         .call_page_action::<CheckLinkPage, CheckLink>(CheckLinkInput {
             link: "/about-us/".to_owned(),
         })
-        .acting_as_staff(&masthead.editor)
+        .acting_as_past_challenge(&masthead.editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -228,7 +228,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
                     .set(Redirect::from_path, from)
                     .set(Redirect::to_path, "/about"),
             )
-            .acting_as_staff(&masthead.editor)
+            .acting_as_past_challenge(&masthead.editor)
             .header("accept", "application/json")
             .await;
         refused.assert_status(422);
@@ -242,7 +242,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
                 .set(Redirect::from_path, "/sponsors")
                 .set(Redirect::to_path, "/about"),
         )
-        .acting_as_staff(&masthead.viewer)
+        .acting_as_past_challenge(&masthead.viewer)
         .from("/admin/forge/website/redirects")
         .follow_redirects()
         .await
@@ -263,7 +263,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
             .tenant(&forge)
             .in_cluster::<WebsiteCluster>()
             .call_page_action::<CheckLinkPage, CheckLink>(CheckLinkInput { link: link.to_owned() })
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
     };
 
     check(
@@ -290,7 +290,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
         .tenant(&forge)
         .in_cluster::<WebsiteCluster>()
         .page::<CheckLinkPage>()
-        .acting_as_staff(&masthead.editor)
+        .acting_as_past_challenge(&masthead.editor)
         .await
         .assert_halogen()
         .equals("record.post_links", "/posts/{slug}")
@@ -300,7 +300,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
             .tenant(&forge)
             .in_cluster::<WebsiteCluster>()
             .page::<CheckLinkPage>()
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
             .await
             .assert_forbidden();
         check("/posts/rust-in-2026", user).await.assert_forbidden();
@@ -321,7 +321,7 @@ async fn the_old_links_are_searched_and_sorted_as_written(app: Application) -> l
             .in_cluster::<WebsiteCluster>()
             .search(search)
             .index::<RedirectResource>()
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
 
     found("/posts/pho")
@@ -353,7 +353,7 @@ async fn the_old_links_are_searched_and_sorted_as_written(app: Application) -> l
         .in_cluster::<WebsiteCluster>()
         .sort(Redirect::from_path, SortDirection::Asc)
         .index::<RedirectResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     let paths: Vec<&str> = sorted

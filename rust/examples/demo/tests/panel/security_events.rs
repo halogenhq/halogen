@@ -8,13 +8,13 @@ use halogen::events::{
     AuthorizationDenied, Lockout, LoggedIn, LoggedOut, LoginFailed, PasswordReset, PasswordResetRequested,
 };
 use halogen::testing::prelude::*;
+use halogen::testing::{app_authentication_code, assert_security_event};
 use laravel::auth::ResetPasswordEmail;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::{event, mail};
 
-use crate::support::ActingAsStaff;
-use crate::support::{draft, forge, new_post, pass_challenge, staff};
+use crate::support::{draft, forge, new_post, staff};
 
 #[laravel::test]
 async fn logins_and_logouts_are_security_events(app: Application) -> laravel::Result<()> {
@@ -33,7 +33,12 @@ async fn logins_and_logouts_are_security_events(app: Application) -> laravel::Re
     });
     // The second factor logs the editor in.
     let login = log_in("password").await;
-    let session = pass_challenge(&app, &login, &editor).await;
+    login.assert_redirect_to("/admin/multi-factor-authentication/challenge");
+    let session = app
+        .post("/admin/multi-factor-authentication/challenge")
+        .with_cookies_from(&login)
+        .json(json!({ "provider": "app", "code": app_authentication_code(&editor) }))
+        .await;
     session.assert_redirect_to("/admin");
     assert_security_event::<LoggedIn>(&events, |event| event.actor == actor);
 
@@ -112,7 +117,7 @@ async fn a_denied_request_is_a_security_event(app: Application) -> laravel::Resu
     app.halogen()
         .tenant(&forge)
         .create::<PostResource>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
     assert_security_event::<AuthorizationDenied>(&events, denied("GET", "/admin/forge/posts/create".into()));
@@ -121,7 +126,7 @@ async fn a_denied_request_is_a_security_event(app: Application) -> laravel::Resu
     app.halogen()
         .tenant(&forge)
         .store::<PostResource>(new_post(&viewer, "Not mine to write"))
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .from("/admin/forge/posts/create")
         .await
         .assert_redirect_to("/admin/forge/posts/create");
@@ -130,7 +135,7 @@ async fn a_denied_request_is_a_security_event(app: Application) -> laravel::Resu
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, FormData::new().set(Post::title, "Not mine to edit"))
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .from(&edit)
         .await
         .assert_redirect_to(&edit);
@@ -138,7 +143,7 @@ async fn a_denied_request_is_a_security_event(app: Application) -> laravel::Resu
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
     assert_security_event::<AuthorizationDenied>(

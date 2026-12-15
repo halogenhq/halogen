@@ -388,6 +388,9 @@ impl Project<'_> {
         uses.entry("app::admin::resources".to_owned())
             .or_default()
             .insert(&resource);
+        uses.entry("halogen::testing".to_owned())
+            .or_default()
+            .extend(["assert_resource_smoke", "assert_schema_snapshot"]);
         let mut lines: Vec<String> = uses
             .iter()
             .map(|(module, items)| {
@@ -398,10 +401,7 @@ impl Project<'_> {
                 }
             })
             .collect();
-        lines.extend([
-            "use halogen::testing::prelude::*;".to_owned(),
-            "use laravel::testing::prelude::*;".to_owned(),
-        ]);
+        lines.push("use laravel::testing::prelude::*;".to_owned());
         let records = model.plural().snake();
         let code = render(
             &self.stub("resource.test.rs.stub"),

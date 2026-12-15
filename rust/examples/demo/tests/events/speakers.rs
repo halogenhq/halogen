@@ -2,21 +2,20 @@
 //! its own form's rules and conditions, headshots that upload inside an item, and the default cap on
 //! the items a save processes.
 
-use app::admin::resources::MeetupResource;
-use app::models::{Meetup, Role, Speaker, User};
+use app::admin::resources::{IssueResource, MeetupResource};
+use app::models::{Issue, IssueSection, Meetup, Role, Speaker, SponsorBlock};
 use halogen::Status;
+use halogen::testing::FieldPath;
 use halogen::testing::prelude::*;
 use laravel::db::Json;
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
-use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 use crate::{ENDS_AT, STARTS_AT, error_names, input, saved};
 
 fn speaker(name: &str) -> Speaker {
@@ -43,10 +42,11 @@ async fn a_repeater_describes_its_item_form_to_the_page(app: Application) -> lar
         .halogen()
         .tenant(&forge)
         .create::<MeetupResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
-        .assert_halogen();
-    let speakers = create.form_field("speakers");
+        .assert_halogen()
+        .resource::<MeetupResource>();
+    let speakers = create.form_field(Meetup::speakers);
     assert_eq!(speakers["component"], "Repeater");
     assert_eq!(speakers["default"], json!([]));
     assert_eq!(
@@ -111,7 +111,7 @@ async fn a_repeater_writes_its_items_in_order_and_the_edit_page_shows_them(app: 
                 .set(Meetup::ends_at, Some(ENDS_AT.parse::<Timestamp>()?))
                 .set(Meetup::speakers, Json(vec![keynote.clone(), speaker("Grace")])),
         )
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let saved = saved("Rust Hanoi").await?;
@@ -120,7 +120,7 @@ async fn a_repeater_writes_its_items_in_order_and_the_edit_page_shows_them(app: 
     app.halogen()
         .tenant(&forge)
         .edit::<MeetupResource>(saved.id)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("record.speakers.0.name", "Linh")
@@ -137,7 +137,7 @@ async fn a_repeater_writes_its_items_in_order_and_the_edit_page_shows_them(app: 
                 { "name": "Linh", "topic": "Engines", "minutes": 20, "keynote": true, "email": "linh@example.com" },
             ])),
         )
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect_to(format!("/admin/forge/meetups/{}/edit", saved.id));
     let reordered = Meetup::find_or_fail(saved.id).await?.speakers.0;
@@ -163,7 +163,7 @@ async fn each_item_is_validated_on_its_own_and_its_errors_name_it(app: Applicati
             { "name": "", "topic": "Compilers", "minutes": 45, "keynote": true },
             { "name": "Minh", "topic": "Kernels", "minutes": 500, "keynote": false, "github": "minh.nguyen" },
         ])))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .header("accept", "application/json")
         .await;
     assert_eq!(
@@ -187,7 +187,7 @@ async fn each_item_is_validated_on_its_own_and_its_errors_name_it(app: Applicati
         .halogen()
         .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(json!(nine)))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&too_many), ["speakers"]);
@@ -195,7 +195,7 @@ async fn each_item_is_validated_on_its_own_and_its_errors_name_it(app: Applicati
         .halogen()
         .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(json!(["Linh"])))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&not_an_item), ["speakers.0"]);
@@ -216,7 +216,7 @@ async fn more_items_than_a_repeater_processes_are_a_413(app: Application) -> lar
     app.halogen()
         .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(items(501)))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .header("accept", "application/json")
         .header("precognition", "true")
         .await
@@ -228,14 +228,14 @@ async fn more_items_than_a_repeater_processes_are_a_413(app: Application) -> lar
         .halogen()
         .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(items(501)))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/meetups/create")
         .await;
     refused.assert_redirect_to("/admin/forge/meetups/create");
     app.halogen()
         .tenant(&forge)
         .create::<MeetupResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .with_cookies_from(&refused)
         .await
         .assert_halogen()
@@ -247,7 +247,7 @@ async fn more_items_than_a_repeater_processes_are_a_413(app: Application) -> lar
         .halogen()
         .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(items(500)))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&processed), ["speakers"]);
@@ -257,7 +257,7 @@ async fn more_items_than_a_repeater_processes_are_a_413(app: Application) -> lar
     app.halogen()
         .tenant(&forge)
         .edit::<MeetupResource>(crowded.id)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_status(413);
     Ok(())
@@ -278,7 +278,7 @@ async fn the_view_page_shows_the_speakers_as_a_running_order(app: Application) -
         .halogen()
         .tenant(&forge)
         .show::<MeetupResource>(meetup.id)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen();
     view.component("Halogen/Resources/View")
@@ -296,21 +296,9 @@ async fn the_view_page_shows_the_speakers_as_a_running_order(app: Application) -
     Ok(())
 }
 
-/// Uploads a portrait for the file field at `field` of `resource`'s create form, as `user`.
-async fn portrait(app: &Application, user: &User, resource: &str, field: &str) -> TestResponse {
-    let uploaded = app
-        .post("/admin/forge/uploads")
-        .acting_as_staff(user)
-        .header("accept", "application/json")
-        .form([("resource", resource), ("field", field)])
-        .attach("file", Attachment::fake_image("portrait.png", 64, 64))
-        .await;
-    uploaded.assert_ok();
-    uploaded
-}
-
-fn token(upload: &TestResponse) -> String {
-    upload.json()["token"].as_str().expect("the upload's token").to_owned()
+/// A portrait, which a headshot or a sponsor's logo takes.
+fn portrait() -> Attachment {
+    Attachment::fake_image("portrait.png", 64, 64)
 }
 
 #[laravel::test]
@@ -318,15 +306,20 @@ async fn a_speakers_headshot_uploads_inside_its_item(app: Application) -> larave
     let forge = forge().await?;
     let public = storage::fake("public")?;
     let admin = staff(Role::Admin).await?;
-    let uploaded = portrait(&app, &admin, "meetups", "speakers.headshot").await;
-    let headshot = token(&uploaded);
+    let uploaded = app
+        .halogen()
+        .tenant(&forge)
+        .upload::<MeetupResource>(FieldPath::item(Meetup::speakers, Speaker::headshot), portrait())
+        .acting_as_past_challenge(&admin)
+        .await;
+    let headshot = uploaded.assert_upload_token();
     app.halogen()
         .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(json!([
             { "name": "Linh", "topic": "Engines", "minutes": 20, "keynote": false, "headshot": headshot },
             { "name": "Grace", "topic": "Compilers", "minutes": 45, "keynote": false, "headshot": null },
         ])))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_contains("/edit");
@@ -341,7 +334,7 @@ async fn a_speakers_headshot_uploads_inside_its_item(app: Application) -> larave
         .halogen()
         .tenant(&forge)
         .edit::<MeetupResource>(saved.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
     let urls = edit.prop("fileUrls").expect("the files' URLs").clone();
@@ -352,8 +345,16 @@ async fn a_speakers_headshot_uploads_inside_its_item(app: Application) -> larave
 
     // A token uploaded for the items of another list, or a path the record doesn't hold, fills no
     // headshot.
-    let logo = portrait(&app, &admin, "issues", "sections.sponsor.logo").await;
-    for forged in [token(&logo), "speakers/someone-else.png".to_owned()] {
+    let logo = app
+        .halogen()
+        .tenant(&forge)
+        .upload::<IssueResource>(
+            FieldPath::block(Issue::sections, IssueSection::sponsor, SponsorBlock::logo),
+            portrait(),
+        )
+        .acting_as_past_challenge(&admin)
+        .await;
+    for forged in [logo.assert_upload_token(), "speakers/someone-else.png".to_owned()] {
         let refused = app
             .halogen()
             .tenant(&forge)
@@ -364,7 +365,7 @@ async fn a_speakers_headshot_uploads_inside_its_item(app: Application) -> larave
                     { "name": "Grace", "topic": "Compilers", "minutes": 45, "keynote": false, "headshot": forged },
                 ])),
             )
-            .acting_as_staff(&admin)
+            .acting_as_past_challenge(&admin)
             .with_cookies_from(&logo)
             .header("accept", "application/json")
             .await;

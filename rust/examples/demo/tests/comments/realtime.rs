@@ -4,11 +4,11 @@
 //! Reverb, the dashboard's queue table and the queue poll.
 
 use app::models::Role;
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::Application;
 use laravel::testing::prelude::*;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 /// The application as it runs with Reverb.
@@ -49,7 +49,11 @@ fn assert_follows_comments(page: &AssertableHalogenPage, prop: &str) {
 async fn the_badge_and_the_dashboards_pending_comments_follow_the_queue(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;
 
-    let page = app.get("/admin/forge").acting_as_staff(&admin).await.assert_halogen();
+    let page = app
+        .get("/admin/forge")
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_halogen();
     assert_follows_comments(&page, "navigationBadges");
     assert_follows_comments(&page, "widget:audience-overview");
     assert_follows_comments(&page, "widget:pending-comments");
@@ -65,7 +69,7 @@ async fn the_queue_counts_a_readers_comment_as_the_website_saves_it(app: Applica
     // The queue scrolls infinitely, so its tabs' counts are live, and the event tells it to reload its rows.
     let page = app
         .get("/admin/forge/comments")
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen();
     assert_follows_comments(&page, "tabCounts");
@@ -81,7 +85,7 @@ async fn the_websites_comments_channel_answers_the_titles_staff_alone(app: Appli
     let subscribe = |endpoint: &str, channel: &str| {
         app.post(endpoint)
             .json(json!({ "socket_id": "1234.5678", "channel_name": channel }))
-            .acting_as_staff(&viewer)
+            .acting_as_past_challenge(&viewer)
     };
 
     // Everyone on The Forge's staff reads its queue, at The Forge's endpoint alone.
@@ -101,13 +105,17 @@ async fn the_websites_comments_channel_answers_the_titles_staff_alone(app: Appli
 async fn without_reverb_the_queue_on_the_dashboard_polls(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;
 
-    let page = app.get("/admin/forge").acting_as_staff(&admin).await.assert_halogen();
+    let page = app
+        .get("/admin/forge")
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_halogen();
     page.equals("dashboard.widgets.4.pollingInterval", 30_000);
     assert!(page.page().metadata.live_props.is_empty());
 
     let moderator = staff(Role::Moderator).await?;
     app.get("/admin/forge/comments")
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("resource.table.pollingInterval", 30_000)

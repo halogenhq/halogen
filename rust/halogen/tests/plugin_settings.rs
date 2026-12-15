@@ -10,6 +10,7 @@ use halogen::csp::Directive;
 use halogen::custom::BoxFuture;
 use halogen::form::Form;
 use halogen::testing::prelude::*;
+use halogen::testing::{AssertableHalogenPage, assert_panel_boots};
 use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget, WidgetPage, Widgets};
 use halogen::{
     Colors, Dashboard, Density, HasLabel, Icon, NavigationGroup, NavigationItem, Page, Panel, PanelId, PanelPage,

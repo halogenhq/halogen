@@ -17,7 +17,6 @@ use tracing::span::{Attributes, Id};
 use tracing::{Dispatch, Subscriber};
 use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
 
-use crate::support::ActingAsStaff;
 use crate::support::{draft, forge, new_post, staff};
 
 /// A span's name, with its attributes as text.
@@ -102,7 +101,7 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
     app.halogen()
         .tenant(&forge)
         .store::<PostResource>(new_post(&editor, secret))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     assert_eq!(spans.take(secret), stages("store", &["authorize", "validate", "write"]));
@@ -110,7 +109,7 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     assert_eq!(spans.take(secret), stages("index", &["authorize", "query"]));
@@ -118,7 +117,7 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
     app.halogen()
         .tenant(&forge)
         .export::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .follow_redirects()
         .await
         .assert_ok()
@@ -133,7 +132,7 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<PostResource, DeleteBulkAction>([published.id, unpublished.id], ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .await
         .assert_redirect();

@@ -26,16 +26,18 @@ mod testing {
             .acting_as(&admin)
             .await
             .assert_halogen()
-            .assert_infolist_entry_state("name", "Aria Wireless Headphones")
-            .assert_infolist_entry_state("cost", "118.50");
+            .resource::<ProductResource>()
+            .assert_infolist_entry_state(Product::name, "Aria Wireless Headphones")
+            .assert_infolist_entry_state(Product::cost, "118.50");
 
         app.halogen()
             .show::<ProductResource>(&product.slug)
             .acting_as(&staff)
             .await
             .assert_halogen()
-            .assert_infolist_entry_exists("price")
-            .assert_infolist_entry_hidden("cost")
+            .resource::<ProductResource>()
+            .assert_infolist_entry_exists(Product::price)
+            .assert_infolist_entry_hidden(Product::cost)
             .missing("record.cost");
         Ok(())
     }

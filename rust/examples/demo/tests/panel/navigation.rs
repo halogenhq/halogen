@@ -9,11 +9,11 @@
 
 use app::admin::pages::SettingsPage;
 use app::models::{Role, Setting};
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::ActingAsStaff;
 use crate::support::{Masthead, forge};
 
 const WEBSITE: &str = "http://localhost/admin/forge/website";
@@ -41,7 +41,7 @@ fn label(item: &Value) -> Value {
 #[laravel::test]
 async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
-    let dashboard = app.get("/admin/forge").acting_as_staff(&masthead.admin).await;
+    let dashboard = app.get("/admin/forge").acting_as_past_challenge(&masthead.admin).await;
     let page = dashboard.assert_halogen();
 
     // The Website cluster groups Redirects and Check a link under one sidebar item.
@@ -144,7 +144,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
     let mut seen = Vec::new();
     for (role, member) in masthead.members() {
         if expected.iter().any(|(expected_role, _)| *expected_role == role) {
-            let dashboard = app.get("/admin/forge").acting_as_staff(member).await;
+            let dashboard = app.get("/admin/forge").acting_as_past_challenge(member).await;
             seen.push((role, sidebar(&dashboard.assert_halogen())));
         }
     }
@@ -157,13 +157,13 @@ async fn the_sidebar_stays_collapsed_as_its_cookie_says(app: Application) -> lar
     let masthead = Masthead::hire().await?;
     // The browser writes the cookie in plain text, which the panel reads as it is.
     app.get("/admin/forge")
-        .acting_as_staff(&masthead.editor)
+        .acting_as_past_challenge(&masthead.editor)
         .cookie("sidebar_state", "false")
         .await
         .assert_halogen()
         .equals("panel.sidebar", json!({ "isCollapsed": true }));
     for open in [Some("true"), None] {
-        let request = app.get("/admin/forge").acting_as_staff(&masthead.editor);
+        let request = app.get("/admin/forge").acting_as_past_challenge(&masthead.editor);
         let request = match open {
             Some(open) => request.cookie("sidebar_state", open),
             None => request,
@@ -178,7 +178,7 @@ async fn the_first_paint_shows_categories_under_posts(app: Application) -> larav
     let masthead = Masthead::hire().await?;
     let html = app
         .get("/admin/forge")
-        .acting_as_staff(&masthead.editor)
+        .acting_as_past_challenge(&masthead.editor)
         .await
         .assert_ok()
         .text();
@@ -204,7 +204,10 @@ async fn the_palette_offers_create_for_what_each_role_may_create(app: Applicatio
     let create = |label: &str, url: &str| (label.to_owned(), url.to_owned());
 
     // An editor on the comments queue starts a post from there.
-    let queue = app.get("/admin/forge/comments").acting_as_staff(&masthead.editor).await;
+    let queue = app
+        .get("/admin/forge/comments")
+        .acting_as_past_challenge(&masthead.editor)
+        .await;
     let editor = creatable(&queue.assert_halogen());
     assert!(editor.contains(&create("post", "/admin/forge/posts/create")));
     // Categories are simple: Create opens the list's modal.
@@ -220,7 +223,7 @@ async fn the_palette_offers_create_for_what_each_role_may_create(app: Applicatio
 
     let queue = app
         .get("/admin/forge/comments")
-        .acting_as_staff(&masthead.moderator)
+        .acting_as_past_challenge(&masthead.moderator)
         .await;
     let moderator = creatable(&queue.assert_halogen());
     assert!(moderator.contains(&create("comment", "/admin/forge/comments/create")));
@@ -255,7 +258,7 @@ async fn the_sub_navigation_lists_the_members_each_role_may_open(app: Applicatio
         app.halogen()
             .tenant(&forge)
             .page::<SettingsPage>()
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
             .await
             .assert_halogen()
             .equals("subNavigation", items);
@@ -269,13 +272,13 @@ async fn the_clusters_path_leads_to_the_first_member_the_user_may_open(app: Appl
 
     for user in [&masthead.editor, &masthead.author] {
         app.get("/admin/forge/website")
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
             .await
             .assert_redirect_to("/admin/forge/website/settings");
     }
     // Moderators look after the comments, and none of the website's pages.
     app.get("/admin/forge/website")
-        .acting_as_staff(&masthead.moderator)
+        .acting_as_past_challenge(&masthead.moderator)
         .await
         .assert_status(403);
     Ok(())

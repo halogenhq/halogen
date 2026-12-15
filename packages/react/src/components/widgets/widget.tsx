@@ -8,11 +8,12 @@ import {
     type TableWidgetData,
     type Widget,
 } from '@halogenhq/core';
+import { gridColumns, gridItem } from '@halogenhq/core/grid';
 import { Deferred, router, usePage, usePoll } from '@inertiajs/react';
-import { lazy, type ReactNode, useEffect } from 'react';
+import { type CSSProperties, lazy, type ReactNode, useEffect } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Suspense } from '@/components/suspense';
-import * as grid from '@/components/fields/grid';
+import { GridLayout } from '@/components/fields/grid';
 import { HostComponent } from '@/components/host-component';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -64,11 +65,11 @@ const HIDDEN_BELOW: Record<ContainerSize, string> = {
  */
 export function Widgets({ widgets, columns = pageColumns }: { widgets: Widget[]; columns?: ResponsiveCount }) {
     if (widgets.length === 0) return null;
-    const tracks = grid.gridColumns(columns);
+    const tracks = gridColumns(columns);
     return (
-        <grid.GridLayout columns={tracks} className="gap-sections">
+        <GridLayout columns={tracks} className="gap-sections">
             {widgets.map((widget) => {
-                const span = grid.gridItem(tracks, widget, 1);
+                const span = gridItem(tracks, widget, 1);
                 return (
                     <div
                         key={widget.name}
@@ -77,13 +78,13 @@ export function Widgets({ widgets, columns = pageColumns }: { widgets: Widget[];
                             span.className,
                             widget.visibleFrom && HIDDEN_BELOW[widget.visibleFrom],
                         )}
-                        style={span.style}
+                        style={span.style as CSSProperties}
                     >
                         <WidgetCard widget={widget} />
                     </div>
                 );
             })}
-        </grid.GridLayout>
+        </GridLayout>
     );
 }
 

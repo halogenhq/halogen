@@ -4,6 +4,7 @@
 use app::models::{Role, User};
 use halogen::events::{AuthorizationDenied, Origin};
 use halogen::mcp::Tool;
+use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
 use laravel::event;
 use laravel::testing::prelude::*;

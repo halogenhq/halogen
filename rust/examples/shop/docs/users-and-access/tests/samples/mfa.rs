@@ -37,8 +37,7 @@ mod test_challenge {
         // Requests sent as a user skip the login, so they say the challenge passed.
         app.halogen()
             .index::<OrderResource>()
-            .acting_as(&olivia)
-            .with_multi_factor_challenge_passed(&olivia)
+            .acting_as_past_challenge(&olivia)
             .await
             .assert_ok();
         Ok(())

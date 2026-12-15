@@ -5,6 +5,7 @@ mod test_restoration_denied_targets {
     use app::admin::resources::OrderResource;
     use app::models::User;
     use halogen::events::ImpersonationStopped;
+    use halogen::testing::assert_security_event;
     use halogen::testing::prelude::*;
     use laravel::event;
     use laravel::testing::prelude::*;

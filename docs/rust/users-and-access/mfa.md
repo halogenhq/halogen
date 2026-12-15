@@ -68,7 +68,7 @@ Requesting another code replaces the earlier one, at most twice per minute per u
 
 ## Offer passkeys
 
-The default-enabled `passkeys` feature lets users register, name and remove WebAuthn credentials on their profile. Use the same HTTPS origin or localhost for enrollment and login. The URL generator supplies the relying party's host and origin.
+The default-enabled `passkeys` feature lets users register, name and remove WebAuthn credentials on their profile. Use the same HTTPS origin or localhost for enrollment and login. `APP_URL` supplies the relying party: its origin, with the host as the relying party's ID.
 
 Each ceremony belongs to the browser that started it, lasts five minutes and works once. The assertion must match a credential registered to the user.
 
@@ -112,9 +112,9 @@ Fake mail and enable email authentication for Olivia. The test submits her passw
 
 ::include[../../../rust/examples/shop/docs/users-and-access/tests/samples/mfa.rs#users-and-access/mfa/6]{meta='title="tests/multi_factor_authentication.rs"'}
 
-The final Orders request uses `acting_as`, which bypasses login. It supplies the passed challenge explicitly with `with_multi_factor_challenge_passed`.
+The final request opens Orders with `acting_as_past_challenge(&olivia)`. It skips the login and carries the session that a passed challenge leaves, as the tests of the rest of your panel do.
 
-Also test required enrollment, invalid and replayed answers, expiry and removal. For plugin tests, `FakeMultiFactorAuthenticationProvider` accepts a fixed code for enabled users and records prepared challenges and accepted answers.
+Test required enrollment, invalid and replayed answers, expiry and removal too. `FakeAuthenticator` registers and answers [a passkey](../testing/accounts.md#answer-the-challenge) for the panel's origin. For a provider of your own, `FakeMultiFactorAuthenticationProvider` accepts a fixed code for enabled users and records prepared challenges and accepted answers.
 
 ## See also
 

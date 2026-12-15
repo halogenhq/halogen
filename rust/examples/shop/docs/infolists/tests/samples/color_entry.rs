@@ -22,7 +22,8 @@ mod testing {
             .acting_as(&admin)
             .await
             .assert_halogen()
-            .assert_infolist_entry_state("colors", ["#1f2937"]);
+            .resource::<ProductResource>()
+            .assert_infolist_entry_state(Product::colors, ["#1f2937"]);
         Ok(())
     }
     //#endregion infolists/color-entry/4

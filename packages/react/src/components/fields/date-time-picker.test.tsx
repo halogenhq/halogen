@@ -231,17 +231,17 @@ describe("the calendar's month (UX-002)", () => {
 });
 
 describe("the date and time inputs' rings (UX-029)", () => {
-    it("draw the registry's focus halo and an invalid ring on the date and on the time", () => {
+    it("draw the registry's focus halo and an invalid ring around the date and the time", () => {
         render(<DatePicker component={startPicker} error="Pick a start." />);
         const date = screen.getByLabelText('Starts at');
         const time = screen.getByRole('group', { name: 'Time of Starts at' });
-        for (const control of [date, time]) {
-            expect(control.className).not.toMatch(/(^|\s)(focus-visible|focus-within):ring-1(\s|$)/);
-            expect(control.className).toMatch(/aria-invalid:ring-3/);
-            expect(control.getAttribute('aria-invalid')).toBe('true');
-        }
-        expect(date.className).toMatch(/focus-visible:ring-3 focus-visible:ring-ring\/50/);
-        expect(time.className).toMatch(/focus-within:ring-3 focus-within:ring-ring\/50/);
+        const group = date.closest('[data-slot="input-group"]')!;
+        expect(date.getAttribute('data-slot')).toBe('input-group-control');
+        expect(group.className).toMatch(/has-\[\[data-slot=input-group-control\]:focus-visible\]:\S*:ring-3/);
+        expect(group.className).toMatch(/has-\[\[data-slot\]\[aria-invalid=true\]\]:\S*:ring-3/);
+        // A time's segments take the focus in turn, so core's `time-segments` draws both rings on their group.
+        expect(time.className.split(' ')).toContain('time-segments');
+        for (const control of [date, time]) expect(control.getAttribute('aria-invalid')).toBe('true');
     });
 });
 
@@ -278,7 +278,7 @@ describe("a stepped time's clock (UX-017)", () => {
 describe("a field's control takes the density's height", () => {
     it("as a date's input and a time's segments, whose day period grows to its text", () => {
         field(null, (props) => <DateTimePickerField component={{ ...base, inputWidth: '10rem' }} {...props} />);
-        expect(classes(screen.getByLabelText('Title'))).toContain('h-control');
+        expect(classes(screen.getByLabelText('Title').closest('[data-slot="input-group"]'))).toContain('h-control');
         const time = screen.getByRole('group', { name: 'Time of Title' });
         expect(classes(time)).toContain('h-control');
         expect(time.className).not.toMatch(/(^|\s)\S*:w-\S+/);

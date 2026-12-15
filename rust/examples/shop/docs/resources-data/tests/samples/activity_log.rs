@@ -52,6 +52,7 @@ mod prune_verify_history_2 {
     use app::admin::resources::OrderResource;
     use app::models::{ActivityEntry, Order, User};
     use halogen::events::Origin;
+    use halogen::testing::ActivityEvent;
     use halogen::testing::prelude::*;
     use laravel::model::create;
     use laravel::testing::prelude::*;
@@ -90,7 +91,7 @@ mod prune_verify_history_2 {
             .assert_activity_logged::<OrderResource>(&order.id, |entry| {
                 entry.event == ActivityEvent::Updated
                     && entry.origin == Origin::Panel
-                    && entry.changed("shipping_country")
+                    && entry.changed(Order::shipping_country)
                     && entry
                         .actor
                         .as_ref()

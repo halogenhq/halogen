@@ -5,6 +5,7 @@
 //#region plugins/build/7
 use app::admin::plugins::StockAlerts;
 use app::models::{Product, User};
+use halogen::testing::assert_plugin_conforms;
 use halogen::testing::prelude::*;
 use halogen_react::React;
 use laravel::model::create;

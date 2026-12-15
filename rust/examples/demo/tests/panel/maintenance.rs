@@ -4,12 +4,13 @@
 //! back meanwhile.
 
 use app::models::Role;
+use halogen::testing::app_authentication_code;
 use halogen::testing::prelude::*;
 use laravel::db;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::{ActingAsStaff, log_in, script_nonce, staff};
+use crate::support::{script_nonce, staff};
 
 /// The Forge with its cache in the database, which the deploy's command shares with the web servers.
 fn with_database_cache() -> Application {
@@ -26,7 +27,7 @@ async fn the_deploy_holds_the_panel_in_maintenance_until_it_is_up(app: Applicati
 
     // A visit gets the maintenance page, an Inertia visit the same page as an Inertia response, and
     // a request that expects JSON a JSON answer, each with the deploy's `Retry-After` and `Refresh`.
-    let visit = app.get("/admin/forge").acting_as_staff(&editor).await;
+    let visit = app.get("/admin/forge").acting_as_past_challenge(&editor).await;
     visit
         .assert_status(503)
         .assert_header("retry-after", "60")
@@ -53,7 +54,7 @@ async fn the_deploy_holds_the_panel_in_maintenance_until_it_is_up(app: Applicati
         .component("Halogen/Error");
     let json = app
         .get("/admin/forge/posts")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .header("accept", "application/json")
         .await;
     json.assert_status(503).assert_header("retry-after", "60");
@@ -69,12 +70,15 @@ async fn the_deploy_holds_the_panel_in_maintenance_until_it_is_up(app: Applicati
     bypass.assert_redirect_to("/admin");
     app.get("/admin/forge")
         .with_cookies_from(&bypass)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_ok();
 
     app.command("halogen:up").await.assert_successful();
-    app.get("/admin/forge").acting_as_staff(&editor).await.assert_ok();
+    app.get("/admin/forge")
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_ok();
     app.get("/admin/ready").await.assert_no_content();
     Ok(())
 }
@@ -84,7 +88,17 @@ async fn a_logged_in_editor_gets_the_maintenance_page_while_a_migration_holds_th
     app: Application,
 ) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    let session = log_in(&app, &editor).await;
+    // A real login, since the test needs the session to load its user from the users' table.
+    let login = app
+        .post("/admin/login")
+        .json(json!({ "email": editor.email, "password": "password" }))
+        .await;
+    let session = app
+        .post("/admin/multi-factor-authentication/challenge")
+        .with_cookies_from(&login)
+        .json(json!({ "provider": "app", "code": app_authentication_code(&editor) }))
+        .await;
+    session.assert_redirect();
     app.command("halogen:down --retry=60").await.assert_successful();
     // The release's migration has the users' table, while the cache and the sessions answer.
     db::query!("ALTER TABLE users RENAME TO users_migrating")
@@ -137,7 +151,7 @@ async fn the_deploy_goes_down_with_a_secret_that_the_command_generates(app: Appl
     bypass.assert_redirect_to("/admin");
     app.get("/admin/forge")
         .with_cookies_from(&bypass)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_ok();
     Ok(())

@@ -1,8 +1,9 @@
 import { trim, descriptionId, errorId, type CheckboxList, type FieldProps, type SelectOption } from '@halogenhq/core';
+import { gridColumns } from '@halogenhq/core/grid';
 import { useState } from 'react';
 import { controlState, fieldSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { ChoiceGrid, gridColumns } from '@/components/fields/grid';
+import { ChoiceGrid } from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';

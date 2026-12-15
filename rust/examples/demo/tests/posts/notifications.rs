@@ -12,8 +12,7 @@ use laravel::notification;
 use laravel::testing::prelude::*;
 
 use crate::edit_of;
-use crate::support::new_post;
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, new_post, staff};
 
 /// Whether `notification` is about `post` and opens its edit page, marking itself as read.
 fn opens(notification: &halogen::schema::Notification, post: &Post) -> bool {
@@ -40,7 +39,7 @@ async fn publishing_a_contributors_post_notifies_its_author(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
 
@@ -62,7 +61,7 @@ async fn publishing_your_own_post_notifies_nobody(app: Application) -> laravel::
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_redirect();
     notifications.assert_database_notification_not_sent::<Notification>(&author);
@@ -82,7 +81,7 @@ async fn handing_a_post_over_notifies_its_new_author(app: Application) -> larave
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, ChangeAuthor>(post.id, ChangeAuthorInput { user_id: author.id })
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     notifications
@@ -107,7 +106,7 @@ async fn the_reviewer_that_a_new_post_names_is_notified(app: Application) -> lar
                 .set(Post::stage, Stage::InReview)
                 .set(Post::reviewer_id, reviewer.id),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     let post = Post::query()
@@ -138,7 +137,7 @@ async fn the_reviewer_an_edit_chooses_is_notified_unless_they_chose_themselves(
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, editor.id))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     notifications.assert_database_notification_not_sent::<Notification>(&editor);
@@ -146,7 +145,7 @@ async fn the_reviewer_an_edit_chooses_is_notified_unless_they_chose_themselves(
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, reviewer.id))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     notifications.assert_database_notification_sent::<Notification>(&reviewer, |notification| {
@@ -158,7 +157,7 @@ async fn the_reviewer_an_edit_chooses_is_notified_unless_they_chose_themselves(
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Retitled"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     again.assert_database_notification_not_sent::<Notification>(&reviewer);
@@ -190,7 +189,7 @@ async fn review_now_opens_publish_on_the_post_once_the_list_authorizes_it(app: A
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, reviewer.id))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     notifications.assert_database_notification_sent::<Notification>(&reviewer, |notification| {
@@ -201,14 +200,14 @@ async fn review_now_opens_publish_on_the_post_once_the_list_authorizes_it(app: A
     // and refuses it to the contributor, whose posts an editor publishes.
     let modal = |user: &User| {
         app.get(format!("/admin/forge/posts?action=publish&record={}", post.id))
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
             .header("x-inertia", "true")
             .header("x-inertia-partial-component", "Halogen/Resources/Index")
             .header("x-inertia-partial-data", "actionModal")
     };
     let version = app
         .get("/admin/forge")
-        .acting_as_staff(&reviewer)
+        .acting_as_past_challenge(&reviewer)
         .await
         .assert_inertia()
         .page()
@@ -221,7 +220,7 @@ async fn review_now_opens_publish_on_the_post_once_the_list_authorizes_it(app: A
     );
     let version = app
         .get("/admin/forge")
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_inertia()
         .page()

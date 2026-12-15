@@ -6,6 +6,7 @@ use app::admin::resources::PostResource;
 use app::models::{Post, Role, Tag, User};
 use halogen::Status;
 use halogen::events::RecordUpdated;
+use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
 use laravel::event;
 use laravel::model::create;
@@ -14,7 +15,7 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::edit_of;
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 
 /// The version of the post that the edit page shows.
 async fn version_on_edit(app: &Application, user: &User, post: &Post) -> Value {
@@ -23,7 +24,7 @@ async fn version_on_edit(app: &Application, user: &User, post: &Post) -> Value {
         .halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .await
         .assert_halogen();
     page.prop("record.version")
@@ -42,6 +43,16 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
     let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
     let opened = version_on_edit(&app, &author, &post).await;
     assert_eq!(opened, json!(0), "the version is the save counter");
+    // What the writer's form submits as it opened, with that version.
+    let writers_form = app
+        .halogen()
+        .tenant(&forge)
+        .edit::<PostResource>(post.id)
+        .acting_as_past_challenge(&author)
+        .await
+        .assert_halogen()
+        .resource::<PostResource>()
+        .submitted();
 
     // The editor saves first, from the same version.
     app.halogen()
@@ -50,7 +61,7 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
             post.id,
             edit_of(&post).set(Post::title, "Theirs").version(opened.clone()),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(&edit)
         .await
         .assert_redirect_to(&edit);
@@ -64,12 +75,9 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
         .tenant(&forge)
         .update::<PostResource>(
             post.id,
-            edit_of(&post)
-                .set(Post::title, "Mine")
-                .set(Post::excerpt, "Mine")
-                .version(opened.clone()),
+            writers_form.set(Post::title, "Mine").set(Post::excerpt, "Mine"),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from(&edit)
         .await;
     let reloaded = Post::find_or_fail(post.id).await?;
@@ -92,7 +100,7 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
                 .set(Post::excerpt, "Mine")
                 .version(current.clone()),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from(&edit)
         .follow_redirects()
         .await
@@ -144,7 +152,7 @@ async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) ->
                 .set_relationship(Post::tags, [react.id])
                 .version(opened.clone()),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(&edit)
         .await
         .assert_redirect_to(&edit);
@@ -162,7 +170,7 @@ async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) ->
                 .set_relationship(Post::tags, [rust.id])
                 .version(opened.clone()),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from(&edit)
         .follow_redirects()
         .await
@@ -179,7 +187,7 @@ async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) ->
                 .set_relationship(Post::tags, [react.id])
                 .version(current),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from(&edit)
         .follow_redirects()
         .await
@@ -215,7 +223,7 @@ async fn two_saves_side_by_side_end_in_one_save_and_one_conflict(app: Applicatio
         app.halogen()
             .tenant(&forge)
             .update::<PostResource>(post.id, edit_of(&post).set(Post::title, title).version(opened.clone()))
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
             .from(&edit)
             .follow_redirects()
             .into_future()
@@ -250,7 +258,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
         .equals("resource.autosave", 5000)
@@ -265,7 +273,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
             post.id,
             edit_of(&post).set(Post::excerpt, "Half").version(opened.clone()),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from(&app.halogen().tenant(&forge).index_url::<PostResource>())
         .follow_redirects()
         .await
@@ -286,7 +294,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
             post.id,
             edit_of(&post).set(Post::excerpt, "Half").version(saved.clone()),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from(&edit)
         .await
         .assert_redirect_to(&edit);
@@ -303,7 +311,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
                 .set(Post::excerpt, "Half")
                 .version(mine.clone()),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(&edit)
         .follow_redirects()
         .await
@@ -312,7 +320,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
     app.halogen()
         .tenant(&forge)
         .autosave::<PostResource>(post.id, edit_of(&post).set(Post::excerpt, "Whole").version(mine))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from(&edit)
         .follow_redirects()
         .await

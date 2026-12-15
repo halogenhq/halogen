@@ -15,8 +15,7 @@ mod pass_multi_factor_challenge {
 
         app.halogen()
             .index::<OrderResource>()
-            .acting_as(&staff)
-            .with_multi_factor_challenge_passed(&staff)
+            .acting_as_past_challenge(&staff)
             .await
             .assert_halogen()
             .component("Halogen/Resources/Index");

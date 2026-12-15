@@ -2,7 +2,7 @@
 //! the author through the staff list, which moderators may not open, and the tags and comments
 //! through theirs. The fixture below is a resource whose own query loads the author.
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 use app::admin::resources::{PostResource, StaffResource};
 use app::models::{Comment, Post, PostPolicy, Role, Tag, User};
 use halogen::entries::{Infolist, TextEntry};
@@ -35,7 +35,7 @@ async fn a_moderator_sees_the_tags_and_comments_of_a_post_but_not_its_author(app
         .halogen()
         .tenant(&forge)
         .show::<PostResource>(post.id)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen();
     // Moderators have no staff list, so the author's entry shows its placeholder.
@@ -59,7 +59,7 @@ async fn an_author_sees_their_own_name_on_their_post(app: Application) -> larave
     app.halogen()
         .tenant(&forge)
         .show::<PostResource>(post.id)
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
         .equals("record.user__name", "Ann Author");

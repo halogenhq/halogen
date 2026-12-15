@@ -439,6 +439,10 @@ impl<E, B> Block<E, B> {
         }
     }
 
+    pub(crate) const fn name(&self) -> &'static str {
+        self.name
+    }
+
     /// Names the block `label`, words or a catalog's key, in the picker, on its items and in its
     /// errors, rather than the variant's label.
     pub fn label(mut self, label: impl Into<Label>) -> Self {

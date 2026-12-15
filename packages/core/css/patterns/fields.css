@@ -2,9 +2,10 @@
  * Parts of the fields that the registry doesn't draw: the key-value field's columns, a key and a value beside the row's
  * remove button; a colour picker's swatch without a colour, struck through, and its transparency slider's gradient
  * over a checkerboard, which shows what the colour lets through; the rich editor's placeholder in its
- * empty first paragraph, as Tiptap's placeholder extension marks it, and the marker of a collapsible section's toggle;
- * and the controls of a table repeater's cells, which fill the cell that their column sizes, whatever width their
- * kind takes elsewhere (`max-w-field-*`).
+ * empty first paragraph, as Tiptap's placeholder extension marks it, the marker of a collapsible section's toggle, and
+ * what the editor draws beyond its content; a field's label beside its control; a segmented time input inside an input
+ * group; and the controls of a table repeater's cells, which fill the cell that their column sizes, whatever width
+ * their kind takes elsewhere (`max-w-field-*`).
  */
 
 @utility grid-cols-key-value {
@@ -62,5 +63,131 @@
     /* A time's select takes its width as an important utility, so the cell's minimum is what widens it. */
     & [data-slot='select-trigger'] {
         @apply min-w-full;
+    }
+}
+
+/*
+ * A field whose label sits beside its control once its grid is `sm` (`--container-sm`) wide: the heading takes the
+ * first of three columns, and the control, the helper text and the error the other two. A heading that holds more than
+ * its label, such as a hint, spans the three columns as a subgrid above the control instead. A field drawn in a row,
+ * such as a toggle beside its label, keeps its layout in the control's two columns. A popup that renders in place
+ * keeps out of the grid. The control's rule leaves the heading out, as the two rules weigh the same.
+ */
+@utility inline-label {
+    @container (width >= 24rem) {
+        & > [role='group']:not([data-orientation='horizontal']) {
+            @apply grid grid-cols-3 items-start gap-x-4;
+        }
+
+        & > [role='group']:not([data-orientation='horizontal']) > :not([popover], :first-child) {
+            @apply col-span-2 col-start-2;
+        }
+
+        & > [role='group']:not([data-orientation='horizontal']) > :first-child {
+            @apply col-span-1 col-start-1 row-start-1 pt-2;
+        }
+
+        & > [role='group']:not([data-orientation='horizontal']) > :first-child:has(> :nth-child(2)) {
+            @apply col-span-3 grid grid-cols-subgrid pt-0;
+        }
+
+        & > [role='group']:not([data-orientation='horizontal']) > :first-child:has(> :nth-child(2)) > :last-child {
+            @apply col-end-4;
+        }
+
+        &:has(> [role='group'][data-orientation='horizontal']) {
+            @apply grid grid-cols-3 gap-x-4;
+        }
+
+        & > [role='group'][data-orientation='horizontal'] {
+            @apply col-span-2 col-start-2;
+        }
+    }
+}
+
+/*
+ * What the rich editor draws beyond its content: a collapsible section's toggle beside its summary and content, its
+ * content hidden while it is closed, the dashed bounds of a grid's columns, and the others' carets with their names.
+ */
+@utility editor-content {
+    & [data-type='details'] {
+        @apply my-2 flex gap-1 rounded-md border p-2;
+    }
+
+    & [data-type='details'] > button {
+        width: var(--hit);
+        height: var(--hit);
+        color: var(--muted-foreground);
+        @apply shrink-0 rounded disclosure-marker;
+    }
+
+    & [data-type='details'].is-open > button {
+        @apply rotate-90;
+    }
+
+    & [data-type='details'] > div {
+        @apply min-w-0 flex-1;
+    }
+
+    & [data-type='details'] summary {
+        @apply font-medium;
+    }
+
+    & [data-type='detailsContent'][hidden] {
+        @apply hidden;
+    }
+
+    & [data-type='gridColumn'] {
+        @apply min-w-0 rounded border border-dashed p-2;
+    }
+
+    & .collaboration-caret {
+        @apply pointer-events-none relative -mx-px border-x break-normal;
+    }
+
+    & .collaboration-caret-label {
+        @apply absolute -top-5 -start-px rounded-sm rounded-es-none px-1 text-xs font-medium whitespace-nowrap text-white;
+    }
+}
+
+/*
+ * A segmented time input drawn as an input group. Its segments take the focus in turn, and the group's own rings look
+ * for an input group's control, so the group draws the focus ring while a segment has it, and the invalid ring from its
+ * own `aria-invalid`, as the registry's input draws them. A segment is as wide as its `size` unless it sizes to its
+ * text: from a 24 px target that holds two tabular digits, the day period, such as PM or CH, takes what it needs.
+ */
+@utility time-segments {
+    @apply px-2.5 text-sm tabular-nums pointer-coarse:text-base;
+
+    &:focus-within {
+        border-color: var(--ring);
+        box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+    }
+
+    &[aria-invalid='true'] {
+        border-color: var(--destructive);
+        box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
+
+        @variant dark {
+            border-color: color-mix(in oklab, var(--destructive) 50%, transparent);
+            box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 40%, transparent);
+        }
+    }
+
+    & [data-slot='time-input-segment'] {
+        @apply min-h-6 rounded-sm px-0.5 text-center outline-none;
+    }
+
+    & [data-slot='time-input-segment']:not([data-type='literal']) {
+        @apply min-w-6 field-sizing-content;
+    }
+
+    & [data-slot='time-input-segment']:focus {
+        background-color: var(--accent);
+        color: var(--accent-foreground);
+    }
+
+    & [data-slot='time-input-segment'][data-empty] {
+        color: var(--muted-foreground);
     }
 }

@@ -15,9 +15,9 @@ async fn a_writer_pitches_an_idea_to_the_title_they_work_under(app: Application)
     let portal = app.halogen().panel::<Write>().tenant(&forge);
 
     let create = portal.create::<DraftResource>().acting_as(&writer).await;
-    let create = create.assert_halogen();
-    assert_eq!(create.form_field("title")["label"], "Tiêu đề");
-    assert_eq!(create.form_field("stage")["label"], "Giai đoạn");
+    let create = create.assert_halogen().resource::<DraftResource>();
+    assert_eq!(create.form_field(Post::title)["label"], "Tiêu đề");
+    assert_eq!(create.form_field(Post::stage)["label"], "Giai đoạn");
     portal
         .store::<DraftResource>(
             FormData::new()

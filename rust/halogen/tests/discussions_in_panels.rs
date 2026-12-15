@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use halogen::discussions::{ContextRef, NewMessage, StoredMessage};
 use halogen::form::Form;
 use halogen::store::{DatabaseNotificationStore, DiscussionStore};
+use halogen::testing::MessageInput;
 use halogen::testing::prelude::*;
 use halogen::{
     Database, DatabaseNotificationPage, DiscussionChannel, NotifiableKey, Page, Panel, PanelPage, any_user, schema,

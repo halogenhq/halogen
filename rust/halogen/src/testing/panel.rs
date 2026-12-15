@@ -13,7 +13,7 @@ use serde_json::{Map, Value, json};
 
 use super::form_state::Target;
 use super::saved_views::changes_body;
-use super::{ExportChoice, FormData, ImportMapping, SavedViewChoice, TestFormAction, TestFormState};
+use super::{ExportChoice, FormData, ImportMapping, IntoFieldPath, SavedViewChoice, TestFormAction, TestFormState};
 use crate::action::{
     Action, ActionName, BulkAction, BulkCollectionAction, FooterAction, FormAction, PageAction, ResourceAction,
     version_text,
@@ -32,7 +32,7 @@ use crate::table::SortDirection;
 use crate::tenancy::{Identified, Tenant};
 use crate::workplace::Workplace;
 use crate::{
-    Admin, Cluster, HasRelation, ModelColumn, ModelResource, Page, PanelId, PanelPage, RecordPage, Resource,
+    Admin, Cluster, Dashboard, HasRelation, ModelColumn, ModelResource, Page, PanelId, PanelPage, RecordPage, Resource,
     SavedViewChanges,
 };
 
@@ -141,7 +141,7 @@ impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
 impl<'a, U: Authenticatable + Serialize, T> TestPanel<'a, U, T> {
     /// Sends the requests to the panel `P` instead, at the path and on the domain that it registered,
     /// as in `app.halogen().panel::<Write>().index::<DraftResource>()`, and reads `P`'s activity log
-    /// for the [assertions](super::ActivityLogAssertions) on it. One test runs the same action in two
+    /// for [`assert_activity_logged`](Self::assert_activity_logged). One test runs the same action in two
     /// panels this way, and asserts its outcome in each:
     ///
     /// ```ignore
@@ -593,10 +593,15 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .json(input.into_values())
     }
 
-    /// Fetches the options of the relationship select on `field`, filtered by the
-    /// [`search`](Self::search), which [`assert_options`](super::AssertsHalogenJson::assert_options) reads.
+    /// Fetches the options of the select on `field`, filtered by the [`search`](Self::search), which
+    /// [`assert_options`](super::AssertsHalogenJson::assert_options) reads:
+    /// `options::<PostResource>(FieldPath::relationship(Post::tags))`.
     #[track_caller]
-    pub fn options<R: Resource<U> + Default>(&self, field: &str) -> TestRequest {
+    pub fn options<R>(&self, field: impl IntoFieldPath<R::Model>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        let field = field.into_field_path();
         self.app.get(self.url::<R>(&format!("/fields/{field}/options")))
     }
 
@@ -604,16 +609,24 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// model's resource, as the select's modal shows it to the user, which
     /// [`assert_option_form`](super::AssertsHalogenJson::assert_option_form) reads.
     #[track_caller]
-    pub fn option_form<R: Resource<U> + Default>(&self, field: &str) -> TestRequest {
+    pub fn option_form<R>(&self, field: impl IntoFieldPath<R::Model>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        let field = field.into_field_path();
         self.app.get(self.url::<R>(&format!("/fields/{field}/option-form")))
     }
 
     /// Creates a record of the related model `N` from the create option form of the relationship
-    /// select on `field`, as its modal saves it: `create_option::<PostResource, Tag>("tags",
-    /// FormData::new().set(Tag::name, "Kotlin"))`. It goes back with the new record's option flashed
-    /// as `option`.
+    /// select on `field`, as its modal saves it: `create_option::<PostResource, Tag>(
+    /// FieldPath::relationship(Post::tags), FormData::new().set(Tag::name, "Kotlin"))`. It goes back
+    /// with the new record's option flashed as `option`.
     #[track_caller]
-    pub fn create_option<R: Resource<U> + Default, N>(&self, field: &str, input: FormData<N>) -> TestRequest {
+    pub fn create_option<R, N>(&self, field: impl IntoFieldPath<R::Model>, input: FormData<N>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        let field = field.into_field_path();
         self.app
             .post(self.url::<R>(&format!("/fields/{field}/option-form")))
             .json(input.into_values())
@@ -622,7 +635,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// Fetches the edit option form of the relationship select on `field` for the related record
     /// whose route key is `key`.
     #[track_caller]
-    pub fn edit_option_form<R: Resource<U> + Default>(&self, field: &str, key: impl Display) -> TestRequest {
+    pub fn edit_option_form<R>(&self, field: impl IntoFieldPath<R::Model>, key: impl Display) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        let field = field.into_field_path();
         self.app.get(self.url::<R>(&format!(
             "/fields/{field}/option-form/{}",
             key_segment(&key.to_string())
@@ -633,12 +650,16 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// relationship select on `field`, as its modal saves it, which goes back with the record's
     /// option flashed as `option`.
     #[track_caller]
-    pub fn update_option<R: Resource<U> + Default, N>(
+    pub fn update_option<R, N>(
         &self,
-        field: &str,
+        field: impl IntoFieldPath<R::Model>,
         key: impl Display,
         input: FormData<N>,
-    ) -> TestRequest {
+    ) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        let field = field.into_field_path();
         self.app
             .patch(self.url::<R>(&format!(
                 "/fields/{field}/option-form/{}",
@@ -655,40 +676,90 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(self.url::<R>(&format!("/filters/{filter}/options")))
     }
 
-    /// Fetches a page of the related records that the relationship select column `column` offers,
+    /// Fetches a page of the related records that the relationship select column of `column` offers,
     /// filtered by the [`search`](Self::search), as its cell loads them.
     #[track_caller]
-    pub fn column_options<R: Resource<U> + Default>(&self, column: &str) -> TestRequest {
-        self.app.get(self.url::<R>(&format!("/columns/{column}/options")))
+    pub fn column_options<R, C>(&self, column: C) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        C: ModelColumn<R::Model>,
+    {
+        self.app
+            .get(self.url::<R>(&format!("/columns/{}/options", column.name())))
     }
 
     /// Uploads `file` for the file field at `field` of the resource's create form, as the field does
-    /// before the save, `POST {panel}/uploads`: `upload::<PostResource>("cover", file)`, whose token
-    /// [`assert_upload_token`](super::AssertsHalogenJson::assert_upload_token) reads.
+    /// before the save, `POST {panel}/uploads`: `upload::<PostResource>(Post::cover, file)`, or a
+    /// field in a list's items by its [`FieldPath`](super::FieldPath). The upload's token, which
+    /// [`assert_upload_token`](super::AssertsHalogenJson::assert_upload_token) reads, binds to the
+    /// session of the response, so the save that sends it takes its cookies with
+    /// `with_cookies_from`.
     #[track_caller]
-    pub fn upload<R: Resource<U> + Default>(&self, field: &str, file: Attachment) -> TestRequest {
-        let slug = self.slug::<R>();
-        self.app
-            .post(format!("{}/uploads", self.path))
-            .header("accept", "application/json")
-            .form([("resource", slug.as_str()), ("field", field)])
-            .attach("file", file)
+    pub fn upload<R>(&self, field: impl IntoFieldPath<R::Model>, file: Attachment) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        self.upload_for(
+            &[("resource", self.slug::<R>())],
+            field.into_field_path().as_str(),
+            file,
+        )
     }
 
     /// Uploads `file` for the file field at `field` of the edit form of the record whose route key is
     /// `key`, as [`upload`](Self::upload) does for the create form.
     #[track_caller]
-    pub fn edit_upload<R: Resource<U> + Default>(
+    pub fn edit_upload<R>(
         &self,
         key: impl Display,
-        field: &str,
+        field: impl IntoFieldPath<R::Model>,
         file: Attachment,
-    ) -> TestRequest {
-        let (slug, key) = (self.slug::<R>(), key.to_string());
+    ) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        self.upload_for(
+            &[("resource", self.slug::<R>()), ("record", key.to_string())],
+            field.into_field_path().as_str(),
+            file,
+        )
+    }
+
+    /// Uploads `file` for the file field at `field` of the modal of the action `A` on the record whose
+    /// route key is `key`, as [`upload`](Self::upload) does for a form:
+    /// `action_upload::<MeetupResource, UploadSlides>(meetup.id, UploadSlidesInput::slides, file)`.
+    /// The token serves that action's run alone.
+    #[track_caller]
+    pub fn action_upload<R, A>(
+        &self,
+        key: impl Display,
+        field: impl IntoFieldPath<A::Input>,
+        file: Attachment,
+    ) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: Action<R>,
+    {
+        self.upload_for(
+            &[
+                ("resource", self.slug::<R>()),
+                ("record", key.to_string()),
+                ("action", A::NAME.to_owned()),
+            ],
+            field.into_field_path().as_str(),
+            file,
+        )
+    }
+
+    /// `POST {panel}/uploads` of `file` for the file field at `field` of what `target` names.
+    #[track_caller]
+    fn upload_for(&self, target: &[(&str, String)], field: &str, file: Attachment) -> TestRequest {
+        let mut form: Vec<(&str, &str)> = target.iter().map(|(name, value)| (*name, value.as_str())).collect();
+        form.push(("field", field));
         self.app
             .post(format!("{}/uploads", self.path))
             .header("accept", "application/json")
-            .form([("resource", slug.as_str()), ("field", field), ("record", &key)])
+            .form(form)
             .attach("file", file)
     }
 
@@ -742,8 +813,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 
     /// Opens the modal of the record action `A` on the record whose route key is `key`, as the list
     /// asks for it when the modal opens: an Inertia partial reload of the list's `actionModal` prop,
-    /// for the panel's asset `version`, which a page's `page().version` holds. The modal is the run's:
-    /// a user whom `A`'s `authorize` denies gets its `403`.
+    /// for the panel's asset `version`, which [`asset_version`](Self::asset_version) reads. The modal is
+    /// the run's: a user whom `A`'s `authorize` denies gets its `403`.
     #[track_caller]
     pub fn action_modal<R, A>(&self, key: impl Display, version: &str) -> TestRequest
     where
@@ -929,11 +1000,12 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// Fetches the options of the select on `field` of the record page `P`'s form on the record whose
     /// route key is `key`, filtered by the [`search`](Self::search), as the select loads them.
     #[track_caller]
-    pub fn record_page_options<P>(&self, key: impl Display, field: &str) -> TestRequest
+    pub fn record_page_options<P>(&self, key: impl Display, field: impl IntoFieldPath<P::Data>) -> TestRequest
     where
         P: RecordPage,
         P::Resource: Resource<U> + Default,
     {
+        let field = field.into_field_path();
         let mut url = format!(
             "{}/fields/{field}/options",
             self.record_page_url::<P::Resource>(key, P::SLUG)
@@ -946,36 +1018,31 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     }
 
     /// Uploads `file` for the file field at `field` of the record page `P`'s form on the record whose
-    /// route key is `key`, as the field does before the submit, `POST {panel}/uploads`, whose token
-    /// [`assert_upload_token`](super::AssertsHalogenJson::assert_upload_token) reads.
+    /// route key is `key`, as [`upload`](Self::upload) does for a resource's form.
     #[track_caller]
-    pub fn record_page_upload<P>(&self, key: impl Display, field: &str, file: Attachment) -> TestRequest
+    pub fn record_page_upload<P>(
+        &self,
+        key: impl Display,
+        field: impl IntoFieldPath<P::Data>,
+        file: Attachment,
+    ) -> TestRequest
     where
         P: RecordPage,
         P::Resource: Resource<U> + Default,
     {
         let page = record_page_path(&self.slug::<P::Resource>(), &key.to_string(), P::SLUG);
-        self.app
-            .post(format!("{}/uploads", self.path))
-            .header("accept", "application/json")
-            .form([("page", page.as_str()), ("field", field)])
-            .attach("file", file)
+        self.upload_for(&[("page", page)], field.into_field_path().as_str(), file)
     }
 
-    /// Uploads `file` for the file field at `field` of the schema page `P`'s form, as the field does
-    /// before the submit, `POST {panel}/uploads`, whose token
-    /// [`assert_upload_token`](super::AssertsHalogenJson::assert_upload_token) reads.
+    /// Uploads `file` for the file field at `field` of the schema page `P`'s form, as
+    /// [`upload`](Self::upload) does for a resource's form.
     #[track_caller]
-    pub fn page_upload<P: Page<User = U>>(&self, field: &str, file: Attachment) -> TestRequest {
+    pub fn page_upload<P: Page<User = U>>(&self, field: impl IntoFieldPath<P::Data>, file: Attachment) -> TestRequest {
         let page = match P::CLUSTER {
             Some(cluster) => cluster.path(P::SLUG),
             None => P::SLUG.to_owned(),
         };
-        self.app
-            .post(format!("{}/uploads", self.path))
-            .header("accept", "application/json")
-            .form([("page", page.as_str()), ("field", field)])
-            .attach("file", file)
+        self.upload_for(&[("page", page)], field.into_field_path().as_str(), file)
     }
 
     /// The URL of the page `P`, schema, custom or dashboard, such as `/admin/settings`, under its
@@ -989,10 +1056,22 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         }
     }
 
-    /// Fetches the options of the select on `field` of the page `P`, a schema page's form or a
-    /// dashboard's filters, filtered by the [`search`](Self::search).
+    /// Fetches the options of the select on `field` of the schema page `P`'s form, filtered by the
+    /// [`search`](Self::search).
     #[track_caller]
-    pub fn page_options<P: PanelPage<User = U>>(&self, field: &str) -> TestRequest {
+    pub fn page_options<P: Page<User = U>>(&self, field: impl IntoFieldPath<P::Data>) -> TestRequest {
+        self.panel_page_options::<P>(field.into_field_path().as_str())
+    }
+
+    /// Fetches the options of the select on `field` of the dashboard `D`'s filters, filtered by the
+    /// [`search`](Self::search).
+    #[track_caller]
+    pub fn dashboard_options<D: Dashboard<User = U>>(&self, field: impl IntoFieldPath<D::Filters>) -> TestRequest {
+        self.panel_page_options::<D>(field.into_field_path().as_str())
+    }
+
+    #[track_caller]
+    fn panel_page_options<P: PanelPage<User = U>>(&self, field: &str) -> TestRequest {
         let mut url = format!("{}/fields/{field}/options", self.page_url::<P>());
         if !self.query.is_empty() {
             url.push('?');
@@ -1285,8 +1364,8 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     }
 
     /// Reloads the manager's table alone, as its page does: an Inertia partial reload of the page,
-    /// whose URL doesn't name the edit page's open tab, for the panel's asset `version`, which a
-    /// page's `page().version` holds. Read its response with
+    /// whose URL doesn't name the edit page's open tab, for the panel's asset `version`, which
+    /// [`TestPanel::asset_version`] reads. Read its response with
     /// [`assert_halogen_partial_reload`](super::AssertsHalogenPages::assert_halogen_partial_reload).
     #[track_caller]
     pub fn reload(&self, version: &str) -> TestRequest {
@@ -1394,10 +1473,11 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
         )))
     }
 
-    /// Fetches the options of the relationship select on `field` of the manager's form, whose title
-    /// contains `search`.
+    /// Fetches the options of the select on `field` of the manager's form, whose title contains
+    /// `search`.
     #[track_caller]
-    pub fn options(&self, field: &str, search: &str) -> TestRequest {
+    pub fn options(&self, field: impl IntoFieldPath<M::Model>, search: &str) -> TestRequest {
+        let field = field.into_field_path();
         let search = form_urlencoded::Serializer::new(String::new())
             .append_pair("search", search)
             .finish();
@@ -1490,6 +1570,20 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
                 callback().await
             })
             .await
+    }
+
+    /// The panel's Inertia asset version, which an Inertia visit sends as `x-inertia-version` and
+    /// which a visit with another answers with a `409`:
+    /// `.header("x-inertia-version", app.halogen::<User>().asset_version().await)`.
+    ///
+    /// # Panics
+    ///
+    /// When the panel isn't registered, or has no renderer.
+    pub async fn asset_version(&self) -> String {
+        let panel = self.registered().await.unwrap_or_else(|error| panic!("{error}"));
+        panel
+            .asset_version()
+            .unwrap_or_else(|| panic!("the panel `{}` has no renderer, so no asset version", self.panel))
     }
 
     /// The registered panel of the requests.

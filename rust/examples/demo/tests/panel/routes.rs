@@ -2,13 +2,12 @@
 //! shared and once props.
 
 use app::admin::resources::{CategoryResource, StaffResource};
-use app::models::Role;
+use app::models::{Role, User};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 #[laravel::test]
 async fn guests_are_sent_to_the_admin_login(app: Application) {
@@ -135,7 +134,7 @@ async fn the_panel_and_its_stylesheet_are_compressed(app: Application) {
 async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
-    let first = app.get("/admin/forge").acting_as_staff(&admin).await;
+    let first = app.get("/admin/forge").acting_as_past_challenge(&admin).await;
     let version = first.assert_inertia().page().version.clone();
     // The content hashes of Halogen's bundle and of the asset modules alone, with no origin, so that
     // every host name of the magazine agrees on it.
@@ -148,28 +147,27 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
         .halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .header("x-inertia", "true")
         .header("x-inertia-version", &version)
         .await;
     visit.assert_ok();
-    let page = visit.assert_halogen();
+    let page = visit.assert_halogen().resource::<StaffResource>();
     page.component("Halogen/Resources/Index")
-        .resource::<StaffResource>()
         .equals("panel.navigation.0.items.0.url", "/admin/forge/posts")
         .equals("panel.loginField", "email")
         .equals("resource.v", 1)
         .equals("auth.user.id", admin.id)
         .missing("auth.user.password");
-    assert_eq!(page.form_field("name")["component"], "TextInput");
-    assert_eq!(page.form_field("password")["type"], "password");
+    assert_eq!(page.form_field(User::name)["component"], "TextInput");
+    assert_eq!(page.form_field(User::password)["type"], "password");
     Ok(())
 }
 
 #[laravel::test]
 async fn each_asset_module_loads_at_its_content_hash(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    let page = app.get("/admin/forge").acting_as_staff(&editor).await;
+    let page = app.get("/admin/forge").acting_as_past_challenge(&editor).await;
     let modules = page
         .assert_halogen()
         .prop("panel.assetModules")
@@ -242,7 +240,7 @@ async fn shared_props_carry_no_form_or_table(app: Application) -> laravel::Resul
     }
 
     let admin = staff(Role::Admin).await?;
-    let dashboard = app.get("/admin/forge").acting_as_staff(&admin).await;
+    let dashboard = app.get("/admin/forge").acting_as_past_challenge(&admin).await;
     let page = dashboard.assert_inertia();
     let shared = &page.page().metadata.shared_props;
     assert!(shared.contains(&"panel".to_owned()), "{shared:?}");
@@ -266,7 +264,7 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
         .halogen()
         .tenant(&forge)
         .index::<CategoryResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await;
     let page = index.assert_halogen();
     let once = &page.page().metadata.once_props;
@@ -280,7 +278,7 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
         .halogen()
         .tenant(&forge)
         .create::<CategoryResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .header("x-inertia", "true")
         .header("x-inertia-version", &page.page().version)
         .header("x-inertia-except-once-props", key)
@@ -293,7 +291,7 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
     app.halogen()
         .tenant(&forge)
         .create::<CategoryResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .header("x-inertia", "true")
         .header("x-inertia-version", &page.page().version)
         .header("x-inertia-except-once-props", "halogen.schema.categories.stale")

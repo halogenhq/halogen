@@ -80,7 +80,7 @@ fn document_path(field: &str) -> String {
 /// app.halogen().sync_draft::<PostResource>(post.id, Post::content, &update).acting_as(&minh).await;
 /// broadcasts.assert_draft_synced::<PostResource, User>(post.id, Post::content);
 /// ```
-pub trait CollaborationAssertions {
+pub trait AssertsCollaboration {
     /// Assert that an update of the collaborative field `field` of the record of `R` whose primary
     /// key is `key` reached its draft and changed no record: the panel relayed it to the document's
     /// other browsers on its channel, `private-halogen-collaboration.{panel}.{resource}.{key}.{field}`,
@@ -117,7 +117,7 @@ pub trait CollaborationAssertions {
         R: Resource<U> + ModelResource + Default;
 }
 
-impl CollaborationAssertions for BroadcastFake {
+impl AssertsCollaboration for BroadcastFake {
     #[track_caller]
     fn assert_draft_synced<R, U>(&self, key: impl Serialize, field: impl ModelColumn<R::Model>) -> &Self
     where

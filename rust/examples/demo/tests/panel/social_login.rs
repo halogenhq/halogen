@@ -4,14 +4,14 @@
 use app::models::Role;
 use halogen::Status;
 use halogen::events::LoginFailed;
-use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
+use halogen::testing::{app_authentication_code, assert_security_event};
 use laravel::auth::social::{self, Provider, User as Profile};
 use laravel::event;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::{pass_challenge, staff};
+use crate::support::staff;
 
 const CALLBACK: &str = "/admin/auth/github/callback";
 
@@ -30,7 +30,12 @@ async fn a_staff_member_signs_in_with_the_github_account_of_their_address(app: A
 
     // GitHub vouches for the address, and the editor's second factor still follows.
     let callback = app.get(CALLBACK).await;
-    let session = pass_challenge(&app, &callback, &editor).await;
+    callback.assert_redirect_to("/admin/multi-factor-authentication/challenge");
+    let session = app
+        .post("/admin/multi-factor-authentication/challenge")
+        .with_cookies_from(&callback)
+        .json(json!({ "provider": "app", "code": app_authentication_code(&editor) }))
+        .await;
     session.assert_redirect_to("/admin");
     app.get("/admin/forge")
         .with_cookies_from(&session)

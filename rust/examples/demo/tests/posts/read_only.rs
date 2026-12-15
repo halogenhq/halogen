@@ -9,7 +9,6 @@ use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::ActingAsStaff;
 use crate::support::{draft, forge, staff};
 
 #[laravel::test]
@@ -21,7 +20,7 @@ async fn a_viewer_reads_the_list_without_its_actions(app: Application) -> larave
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen()
         .equals("resource.table.readOnly", true)
@@ -36,7 +35,7 @@ async fn a_viewer_reads_the_list_without_its_actions(app: Application) -> larave
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .missing("resource.table.readOnly")
@@ -58,20 +57,20 @@ async fn a_viewers_forced_run_on_the_read_only_list_is_forbidden(app: Applicatio
     app.halogen()
         .tenant(&forge)
         .export::<PostResource>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<PostResource, DeleteBulkAction>([post.id], ())
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
 
     app.halogen()
         .tenant(&forge)
         .export::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .follow_redirects()
         .await
         .assert_ok();

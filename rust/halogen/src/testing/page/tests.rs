@@ -4,7 +4,80 @@ use serde_json::json;
 
 use super::form::number_value;
 use super::*;
+use crate::action::InputField;
 use crate::schema::{Color, Status};
+use crate::testing::EntryName;
+
+/// The model of the pages under test, whose fields are the keys of its own input.
+struct Post;
+
+impl Post {
+    const CANONICAL_URL: InputField<Self, String> = InputField::new("canonical_url");
+    const CREATED_AT: InputField<Self, String> = InputField::new("created_at");
+    const FEATURED: InputField<Self, bool> = InputField::new("featured");
+    const FEE: InputField<Self, i64> = InputField::new("fee");
+    const LEDE: InputField<Self, String> = InputField::new("lede");
+    const NAME: InputField<Self, String> = InputField::new("name");
+    const PUBLISHED: InputField<Self, bool> = InputField::new("published");
+    const PUBLISHED_AT: InputField<Self, String> = InputField::new("published_at");
+    const RANK: InputField<Self, i64> = InputField::new("rank");
+    const REVIEWER_ID: InputField<Self, i64> = InputField::new("reviewer_id");
+    const SLUG: InputField<Self, String> = InputField::new("slug");
+    const TEAM: InputField<Self, String> = InputField::new("team");
+    const TITLE: InputField<Self, String> = InputField::new("title");
+    const TOPIC: InputField<Self, String> = InputField::new("topic");
+    const USER_ID: InputField<Self, i64> = InputField::new("user_id");
+    const VIEWS: InputField<Self, i64> = InputField::new("views");
+
+    fn user(&self) -> Author {
+        Author
+    }
+}
+
+/// Every relation of a post relates its author, as `#[belongs_to]` gives a model's.
+impl<R> crate::HasRelation<R> for Post {
+    type Related = Author;
+}
+
+struct Author;
+
+impl Author {
+    const NAME: InputField<Self, String> = InputField::new("name");
+}
+
+/// The resource of the pages under test.
+struct Posts;
+
+impl ModelResource for Posts {
+    type Model = Post;
+    type User = ();
+
+    async fn check(_: &(), _: &Post, _: RecordAbility) -> laravel::Result<laravel::auth::Access> {
+        unimplemented!()
+    }
+
+    async fn check_create(_: &()) -> laravel::Result<laravel::auth::Access> {
+        unimplemented!()
+    }
+
+    fn page_url(_: crate::ResourcePage<'_, Post>) -> laravel::Result<String> {
+        unimplemented!()
+    }
+
+    async fn delete(_: &(), _: &Post) -> laravel::Result<()> {
+        unimplemented!()
+    }
+}
+
+/// `page` typed by [`Posts`], as `resource::<Posts>()` types it.
+fn posts(page: AssertableHalogenPage) -> AssertableHalogenPage<Posts> {
+    AssertableHalogenPage {
+        page: page.page,
+        status: page.status,
+        is_partial: page.is_partial,
+        resource: PhantomData,
+    }
+}
 
 fn page(props: Value) -> AssertableHalogenPage {
     page_of("Halogen/Resources/Index", props)
@@ -53,17 +126,17 @@ fn table_records_are_counted_by_the_total_or_else_on_the_page() {
 
 #[test]
 fn filters_and_fields_are_found_by_name() {
-    let page = page(json!({ "resource": resource("id") }));
-    page.assert_form_field_exists("name")
-        .assert_form_field_exists("slug")
+    let page = posts(page(json!({ "resource": resource("id") })));
+    page.assert_form_field_exists(Post::NAME)
+        .assert_form_field_exists(Post::SLUG)
         .assert_table_filter_exists("verified");
-    assert_eq!(page.form_field("slug")["component"], "TextInput");
+    assert_eq!(page.form_field(Post::SLUG)["component"], "TextInput");
 }
 
 #[test]
 #[should_panic(expected = "expected the form to have the field `title`, but it has [\"name\", \"slug\"]")]
 fn a_missing_field_names_the_fields_there_are() {
-    page(json!({ "resource": resource("id") })).assert_form_field_exists("title");
+    posts(page(json!({ "resource": resource("id") }))).assert_form_field_exists(Post::TITLE);
 }
 
 #[test]
@@ -118,37 +191,37 @@ fn post_form() -> Value {
 
 #[test]
 fn fields_are_hidden_by_operation_and_by_expressions_over_the_defaults() {
-    let create = page_of("Halogen/Resources/Create", json!({ "resource": post_form() }));
+    let create = posts(page_of("Halogen/Resources/Create", json!({ "resource": post_form() })));
     create
-        .assert_form_field_hidden("canonical_url")
-        .assert_form_field_hidden("created_at")
-        .assert_form_field_hidden("published_at")
-        .assert_form_field_disabled("team")
-        .assert_form_field_disabled("canonical_url")
-        .assert_form_field_read_only("reviewer_id")
-        .assert_form_field_does_not_exist("featured")
-        .assert_form_field_visible("title")
-        .assert_form_field_visible("user_id")
-        .assert_form_field_visible("team")
-        .assert_form_field_enabled("published")
-        .assert_form_field_enabled("reviewer_id");
+        .assert_form_field_hidden(Post::CANONICAL_URL)
+        .assert_form_field_hidden(Post::CREATED_AT)
+        .assert_form_field_hidden(Post::PUBLISHED_AT)
+        .assert_form_field_disabled(Post::TEAM)
+        .assert_form_field_disabled(Post::CANONICAL_URL)
+        .assert_form_field_read_only(Post::REVIEWER_ID)
+        .assert_form_field_does_not_exist(Post::FEATURED)
+        .assert_form_field_visible(Post::TITLE)
+        .assert_form_field_visible(Post::USER_ID)
+        .assert_form_field_visible(Post::TEAM)
+        .assert_form_field_enabled(Post::PUBLISHED)
+        .assert_form_field_enabled(Post::REVIEWER_ID);
 }
 
 #[test]
 fn an_edit_page_starts_from_the_record() {
     let record = json!({ "id": 1, "published": true, "audience": "team", "canonical_url": "https://a.test" });
-    let edit = page_of(
+    let edit = posts(page_of(
         "Halogen/Resources/Edit",
         json!({ "resource": post_form(), "record": record }),
-    );
-    edit.assert_form_field_hidden("user_id")
-        .assert_form_field_disabled("published")
-        .assert_form_field_disabled("canonical_url")
-        .assert_form_field_visible("created_at")
-        .assert_form_field_visible("canonical_url")
-        .assert_form_field_enabled("team")
+    ));
+    edit.assert_form_field_hidden(Post::USER_ID)
+        .assert_form_field_disabled(Post::PUBLISHED)
+        .assert_form_field_disabled(Post::CANONICAL_URL)
+        .assert_form_field_visible(Post::CREATED_AT)
+        .assert_form_field_visible(Post::CANONICAL_URL)
+        .assert_form_field_enabled(Post::TEAM)
         // A disabled switch submits nothing, so the picker it shows is hidden.
-        .assert_form_field_hidden("published_at");
+        .assert_form_field_hidden(Post::PUBLISHED_AT);
 }
 
 #[test]
@@ -163,16 +236,19 @@ fn values_start_as_the_browsers_form_store_gives_them() {
         { "component": "TextInput", "name": "rank", "visibleWhen": { "op": "eq", "field": "views", "value": 3 } },
         { "component": "TextInput", "name": "topic", "hiddenWhen": { "op": "filled", "field": "tags" } },
     ]));
-    page_of("Halogen/Resources/Create", json!({ "resource": form }))
-        .assert_form_field_hidden("slug")
-        .assert_form_field_visible("lede")
-        .assert_form_field_hidden("rank")
-        .assert_form_field_visible("topic");
+    posts(page_of("Halogen/Resources/Create", json!({ "resource": form })))
+        .assert_form_field_hidden(Post::SLUG)
+        .assert_form_field_visible(Post::LEDE)
+        .assert_form_field_hidden(Post::RANK)
+        .assert_form_field_visible(Post::TOPIC);
     let record = json!({ "id": 1, "title": "Hi", "subtitle": "", "views": "3", "tags": null });
-    page_of("Halogen/Resources/Edit", json!({ "resource": form, "record": record }))
-        .assert_form_field_visible("slug")
-        .assert_form_field_visible("lede")
-        .assert_form_field_visible("rank");
+    posts(page_of(
+        "Halogen/Resources/Edit",
+        json!({ "resource": form, "record": record }),
+    ))
+    .assert_form_field_visible(Post::SLUG)
+    .assert_form_field_visible(Post::LEDE)
+    .assert_form_field_visible(Post::RANK);
 }
 
 #[test]
@@ -187,13 +263,15 @@ fn a_number_inputs_text_reads_as_the_browser_reads_it() {
 #[test]
 #[should_panic(expected = "expected the form to hide the field `title` on the create page, but it shows it")]
 fn a_shown_field_is_not_hidden() {
-    page_of("Halogen/Resources/Create", json!({ "resource": post_form() })).assert_form_field_hidden("title");
+    posts(page_of("Halogen/Resources/Create", json!({ "resource": post_form() })))
+        .assert_form_field_hidden(Post::TITLE);
 }
 
 #[test]
 #[should_panic(expected = "expected the form to have the field `featured`")]
 fn a_hidden_field_must_be_in_the_form() {
-    page_of("Halogen/Resources/Create", json!({ "resource": post_form() })).assert_form_field_hidden("featured");
+    posts(page_of("Halogen/Resources/Create", json!({ "resource": post_form() })))
+        .assert_form_field_hidden(Post::FEATURED);
 }
 
 /// The cases that every resolver of the expressions shares (`FieldStates::resolve` and `resolveFields`).
@@ -462,17 +540,17 @@ fn entries_are_found_in_the_view_pages_infolist_with_their_states() {
         { "component": "TextEntry", "name": "created_at", "hiddenOn": ["view"] },
         { "component": "Section", "lazy": "activity", "children": [{ "component": "TextEntry", "name": "word_count" }] },
     ] });
-    let view = page_of(
+    let view = posts(page_of(
         "Halogen/Resources/View",
         json!({
             "resource": { "infolist": infolist, "form": { "components": [] } },
             "record": { "title": "Hello" },
         }),
-    );
-    view.assert_infolist_entry_exists("word_count")
-        .assert_infolist_entry_hidden("created_at")
-        .assert_infolist_entry_hidden("fee")
-        .assert_infolist_entry_state("title", "Hello");
+    ));
+    view.assert_infolist_entry_exists(EntryName::computed("word_count"))
+        .assert_infolist_entry_hidden(Post::CREATED_AT)
+        .assert_infolist_entry_hidden(Post::FEE)
+        .assert_infolist_entry_state(Post::TITLE, "Hello");
 }
 
 #[test]
@@ -485,11 +563,11 @@ fn a_shown_entry_names_the_entries_that_show() {
         { "component": "TextEntry", "name": "created_at", "hiddenOn": ["view"] },
         { "component": "Section", "heading": "Words", "children": [{ "component": "TextEntry", "name": "word_count" }] },
     ] });
-    page_of(
+    posts(page_of(
         "Halogen/Resources/View",
         json!({ "resource": { "infolist": infolist }, "record": { "title": "Hello" } }),
-    )
-    .assert_infolist_entry_hidden("title");
+    ))
+    .assert_infolist_entry_hidden(Post::TITLE);
 }
 
 #[test]
@@ -500,11 +578,11 @@ fn a_lazy_entrys_state_waits_for_its_section() {
     let infolist = json!({ "components": [
         { "component": "Section", "lazy": "activity", "children": [{ "component": "TextEntry", "name": "word_count" }] },
     ] });
-    page_of(
+    posts(page_of(
         "Halogen/Resources/View",
         json!({ "resource": { "infolist": infolist }, "record": {} }),
-    )
-    .assert_infolist_entry_state("word_count", 3);
+    ))
+    .assert_infolist_entry_state(EntryName::computed("word_count"), 3);
 }
 
 #[test]
@@ -514,7 +592,43 @@ fn a_missing_entry_names_the_entries_there_are() {
         { "component": "TextInput", "name": "slug" },
         { "component": "TextEntry", "name": "title" },
     ] });
-    page_of("Halogen/Resources/Edit", json!({ "resource": { "form": form } })).assert_infolist_entry_exists("views");
+    posts(page_of(
+        "Halogen/Resources/Edit",
+        json!({ "resource": { "form": form } }),
+    ))
+    .assert_infolist_entry_exists(Post::VIEWS);
+}
+
+#[test]
+fn a_relationships_entry_is_named_after_its_relation_and_its_column() {
+    let infolist = json!({ "components": [{ "component": "TextEntry", "name": "user__name" }] });
+    posts(page_of(
+        "Halogen/Resources/View",
+        json!({ "resource": { "infolist": infolist }, "record": { "user__name": "Ann" } }),
+    ))
+    .assert_infolist_entry_exists(EntryName::relationship(Post::user, Author::NAME))
+    .assert_infolist_entry_state(EntryName::relationship(Post::user, Author::NAME), "Ann");
+}
+
+#[test]
+fn the_submitted_values_are_what_the_edit_form_sends_with_the_records_version() {
+    let record = json!({
+        "id": 1,
+        "title": "Hi",
+        "published": true,
+        "audience": "team",
+        "canonical_url": "https://a.test",
+        "version": "7",
+    });
+    let edit = posts(page_of(
+        "Halogen/Resources/Edit",
+        json!({ "resource": post_form(), "record": record }),
+    ));
+    // The disabled switch, the picker that it hides, the read-only reviewer and the entry send nothing.
+    assert_eq!(
+        Value::Object(edit.submitted().into_values()),
+        json!({ "title": "Hi", "audience": "team", "team": "", "version": "7" })
+    );
 }
 
 /// The page that a full visit, or a partial reload when `is_partial`, gives, read with the

@@ -14,6 +14,7 @@ use halogen::form::{Form, Operation, TextInput};
 use halogen::store::AccessTokenStore;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
+use halogen::testing::{assert_panel_boots, assert_security_event};
 use halogen::{Action, ActionResult, Input, Page, Panel, PanelPage, any_user};
 use jsonschema::{Draft, Registry};
 use laravel::auth::Access;

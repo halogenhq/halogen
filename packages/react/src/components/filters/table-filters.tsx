@@ -19,11 +19,12 @@ import {
     shownFilters,
     type FilterOf,
 } from '@halogenhq/core/filters';
+import { gridColumns } from '@halogenhq/core/grid';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
 import { lazy, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { controlSurface, disclosureToggle, outlineDisclosureToggle } from '@/components/fields/control-state';
-import { gridColumns, GridLayout } from '@/components/fields/grid';
+import { GridLayout } from '@/components/fields/grid';
 import type { FilterProps } from '@/components/filters/filter-select';
 import type { FormQueryFilter } from '@/components/filters/form-filter';
 import { QueryFilter } from '@/components/filters/query-filter';

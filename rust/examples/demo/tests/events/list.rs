@@ -4,14 +4,14 @@
 
 use app::admin::resources::MeetupResource;
 use app::models::{Meetup, Role, Venue};
+use halogen::table::SortDirection;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::{Dates, ToSpan, civil};
 use serde_json::json;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 #[laravel::test]
 async fn organisers_find_the_meetups_in_a_city_by_their_venue(app: Application) -> laravel::Result<()> {
@@ -37,7 +37,7 @@ async fn organisers_find_the_meetups_in_a_city_by_their_venue(app: Application) 
         .tenant(&forge)
         .search("nang")
         .index::<MeetupResource>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen()
         .assert_can_see_table_records([danang.id])
@@ -73,7 +73,7 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
         .halogen()
         .tenant(&forge)
         .index::<MeetupResource>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen();
     index
@@ -120,7 +120,7 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
         .tenant(&forge)
         .filter_named("upcoming", false)
         .index::<MeetupResource>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen()
         .assert_count_table_records(3)
@@ -154,7 +154,7 @@ async fn a_streamed_meetups_where_cell_opens_its_stream(app: Application) -> lar
         .halogen()
         .tenant(&forge)
         .index::<MeetupResource>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen();
     index
@@ -190,7 +190,7 @@ async fn the_list_colors_a_meetups_capacity_as_the_sponsors_take_its_seats(app: 
         .tenant(&forge)
         .sort(Meetup::title, SortDirection::Asc)
         .index::<MeetupResource>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen()
         .equals(

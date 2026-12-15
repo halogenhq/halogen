@@ -21,15 +21,16 @@ import {
 import { TimeInput } from '@ui-sdk/react/time-input';
 import { CalendarIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { INPUT, POPUP, TIME_BOX } from '@/components/fields/date-time-picker';
+import { controlState } from '@/components/fields/control-state';
+import { POPUP } from '@/components/fields/date-time-picker';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
-/** The catalog's name of each preset. */
 const PRESET_LABELS: Record<DatePreset, MessageKey> = {
     today: 'table.filters.date.today',
     yesterday: 'table.filters.date.yesterday',
@@ -40,14 +41,7 @@ const PRESET_LABELS: Record<DatePreset, MessageKey> = {
     this_year: 'table.filters.date.this_year',
 };
 
-/**
- * A range of days on one calendar, with presets such as the last seven days computed from today in the panel's zone:
- * `filter[name]` is `from..until`, and absent while the range is empty. Each end shows its name until it holds a date,
- * and its own button opens the calendar under the range. A column with a time takes a time beside each end, which
- * narrows it to the minute. The ends stand side by side where the filter's cell has the room, and one above the other
- * where it hasn't, and the calendar opens in a sheet on a small touch screen. A range that the query string leaves open
- * at one end shows in the filter's chip, and the calendar picks both ends.
- */
+// The calendar picks both ends, so a range that the query string leaves open at one shows in the filter's chip alone.
 export function DateFilter({ filter, value, onChange, labelId }: FilterProps<FilterOf<'DateFilter'>>) {
     const t = useTranslator();
     const timeZone = useTimeZone();
@@ -103,35 +97,34 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                         const choose = t('forms.fields.date.choose', { label: isEnd ? label : filter.label });
                         return (
                             <div key={label} className="flex min-w-0 flex-1 gap-2">
-                                <div className="relative min-w-0 flex-1">
+                                <InputGroup className={cn('h-control min-w-0 flex-1', controlState({}))}>
                                     <DatePickerInput
                                         end={isEnd}
                                         aria-label={label}
                                         placeholder={label}
-                                        className={cn(INPUT, 'pe-9')}
+                                        render={<InputGroupInput />}
                                     />
-                                    {isEnd ? (
-                                        // The picker's trigger is one part, the start's; the end's opens it too.
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon-xs"
-                                            aria-haspopup="dialog"
-                                            aria-label={choose}
-                                            onClick={() => controller.toggle()}
-                                            className={TRIGGER}
-                                        >
-                                            <CalendarIcon aria-hidden="true" />
-                                        </Button>
-                                    ) : (
-                                        <DatePickerTrigger
-                                            aria-label={choose}
-                                            render={<Button variant="ghost" size="icon-xs" className={TRIGGER} />}
-                                        >
-                                            <CalendarIcon aria-hidden="true" />
-                                        </DatePickerTrigger>
-                                    )}
-                                </div>
+                                    <InputGroupAddon align="inline-end">
+                                        {isEnd ? (
+                                            // The picker's trigger is one part, the start's; the end's opens it too.
+                                            <InputGroupButton
+                                                size="icon-xs"
+                                                aria-haspopup="dialog"
+                                                aria-label={choose}
+                                                onClick={() => controller.toggle()}
+                                            >
+                                                <CalendarIcon aria-hidden="true" />
+                                            </InputGroupButton>
+                                        ) : (
+                                            <DatePickerTrigger
+                                                aria-label={choose}
+                                                render={<InputGroupButton size="icon-xs" variant="ghost" />}
+                                            >
+                                                <CalendarIcon aria-hidden="true" />
+                                            </DatePickerTrigger>
+                                        )}
+                                    </InputGroupAddon>
+                                </InputGroup>
                                 {hasTime && (
                                     <TimeInput
                                         locale={locale}
@@ -140,7 +133,11 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                                         value={end.time}
                                         disabled={!end.date}
                                         onValueChange={(time) => changeTime(isEnd, time)}
-                                        className={TIME_BOX}
+                                        render={<InputGroup />}
+                                        className={cn(
+                                            'h-control w-fit min-w-field-time! shrink-0 time-segments',
+                                            controlState({ disabled: !end.date }),
+                                        )}
                                     />
                                 )}
                             </div>
@@ -175,6 +172,3 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
         </DatePicker>
     );
 }
-
-/** A date's calendar button, inside the end of its input. */
-const TRIGGER = 'absolute end-1.5 top-1/2 -translate-y-1/2 text-muted-foreground';

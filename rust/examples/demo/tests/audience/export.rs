@@ -10,13 +10,13 @@ use app::models::{Role, Subscriber};
 use halogen::Notification;
 use halogen::events::ExportDownloaded;
 use halogen::testing::prelude::*;
+use halogen::testing::{ExportChoice, assert_security_event};
 use laravel::model::create;
 use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
 use laravel::{event, notification, queue, storage};
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, anvil, forge};
+use crate::support::{anvil, forge, staff};
 
 #[laravel::test]
 async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Application) -> laravel::Result<()> {
@@ -32,7 +32,7 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
     app.halogen()
         .tenant(&forge)
         .export::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
 
@@ -53,14 +53,14 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
         "{link}"
     );
 
-    let file = app.get(link.as_str()).acting_as_staff(&moderator).await;
+    let file = app.get(link.as_str()).acting_as_past_challenge(&moderator).await;
     file.assert_ok().assert_download("subscribers.xlsx").assert_header(
         "content-type",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
     assert!(file.text().starts_with("PK"), "a workbook is a zip archive");
     app.get(link.as_str())
-        .acting_as_staff(&colleague)
+        .acting_as_past_challenge(&colleague)
         .await
         .assert_not_found();
     assert_security_event::<ExportDownloaded>(&events, |event| {
@@ -86,7 +86,7 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_workbook_through_anoth
     app.halogen()
         .tenant(&forge)
         .export::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     let link = Mutex::new(String::new());
@@ -99,18 +99,18 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_workbook_through_anoth
     let through_posts = link.replace("/admin/forge/subscribers/", "/admin/forge/posts/");
     assert_ne!(link, through_posts);
     app.get(through_posts.as_str())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
 
     // Readers' addresses are private to the community team, which an author is no longer on.
     moderator.update().role(Role::Author).await?;
     app.get(link.as_str())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
     app.get(through_posts.as_str())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
     Ok(())
@@ -129,7 +129,7 @@ async fn a_member_who_left_a_title_cannot_reach_its_workbook_under_another(app: 
     app.halogen()
         .tenant(&forge)
         .export::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     let link = Mutex::new(String::new());
@@ -142,16 +142,16 @@ async fn a_member_who_left_a_title_cannot_reach_its_workbook_under_another(app: 
     let under_anvil = link.replace("/admin/forge/", "/admin/anvil/");
     assert_ne!(link, under_anvil);
     app.get(under_anvil.as_str())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
     forge.users().detach(&moderator).await?;
     app.get(under_anvil.as_str())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
     app.get(link.as_str())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
     Ok(())
@@ -170,7 +170,7 @@ async fn a_workbook_expires_and_leaves_the_private_disk_after_two_days(app: Appl
     app.halogen()
         .tenant(&forge)
         .export::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     let link = Mutex::new(String::new());
@@ -188,7 +188,10 @@ async fn a_workbook_expires_and_leaves_the_private_disk_after_two_days(app: Appl
 
     app.travel(1.day());
     app.command("halogen:prune").await.assert_successful();
-    app.get(link.as_str()).acting_as_staff(&moderator).await.assert_ok();
+    app.get(link.as_str())
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_ok();
 
     // Past its retention, the link says that the workbook expired, before the prune deletes it and after.
     app.travel(3.days());
@@ -196,7 +199,7 @@ async fn a_workbook_expires_and_leaves_the_private_disk_after_two_days(app: Appl
         "This file expired after 2 days and is no longer kept. Run the export or the import again for a new one.";
     for _ in 0..2 {
         app.get(link.as_str())
-            .acting_as_staff(&moderator)
+            .acting_as_past_challenge(&moderator)
             .await
             .assert_status(410)
             .assert_halogen()
@@ -221,7 +224,7 @@ async fn a_workbook_too_large_to_read_at_once_streams_to_the_member(app: Applica
     app.halogen()
         .tenant(&forge)
         .export::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     let link = Mutex::new(String::new());
@@ -235,7 +238,7 @@ async fn a_workbook_too_large_to_read_at_once_streams_to_the_member(app: Applica
     let bytes = 9 * 1024 * 1024;
     local.put(&files[0], vec![b'P'; bytes]).await?;
 
-    let file = app.get(link.as_str()).acting_as_staff(&moderator).await;
+    let file = app.get(link.as_str()).acting_as_past_challenge(&moderator).await;
     file.assert_ok().assert_download("subscribers.xlsx");
     assert_eq!(file.text().len(), bytes);
     Ok(())
@@ -268,7 +271,7 @@ async fn a_sponsors_report_holds_the_readers_selected_for_it_alone(app: Applicat
     app.halogen()
         .tenant(&forge)
         .export_with::<SubscriberResource>(ExportChoice::new().keys([ann.id]))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     app.job(queue.queued_export_plan::<SubscriberResource, _>())
@@ -292,7 +295,7 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .index::<SubscriberResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .load_table()
@@ -304,7 +307,7 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .export_with::<SubscriberResource>(ExportChoice::new().keys([ann.id]))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_forbidden();
     queue.assert_nothing_batched();
@@ -312,7 +315,7 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .index::<SubscriberResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
         .load_table()
@@ -321,7 +324,7 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .export::<SubscriberResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect();
     app.job(queue.queued_export_plan::<SubscriberResource, _>())
@@ -345,7 +348,7 @@ async fn a_plan_that_fails_tells_the_moderator_and_deletes_the_keys_it_froze(app
     app.halogen()
         .tenant(&forge)
         .export::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     let plan = queue.queued_export_plan::<SubscriberResource, _>();

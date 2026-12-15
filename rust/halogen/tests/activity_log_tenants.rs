@@ -8,6 +8,7 @@ use halogen::activity_log::{ActivityQuery, ActivityRecord, ActivityTimelinePage,
 use halogen::form::{Form, TextInput};
 use halogen::store::{ActivityLogStore, Capability, RecordStore};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use halogen::{
     Action, ActionDefinition, ActionResult, Admin, BulkCollectionAction, Panel, PanelId, ResourcePage, Row, Status,

@@ -7,7 +7,6 @@ use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::ActingAsStaff;
 use crate::support::{draft, forge, staff};
 
 #[laravel::test]
@@ -22,7 +21,7 @@ async fn a_comment_is_titled_by_its_reader_and_its_post(app: Application) -> lar
     app.halogen()
         .tenant(&forge)
         .index::<CommentResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("records.data.0.id", comment.id)
@@ -30,7 +29,7 @@ async fn a_comment_is_titled_by_its_reader_and_its_post(app: Application) -> lar
     app.halogen()
         .tenant(&forge)
         .edit::<CommentResource>(comment.id)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("record.$title", "Comment by Ada on Rust 2027");

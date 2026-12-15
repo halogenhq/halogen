@@ -6,13 +6,14 @@
 //! widget reads them.
 
 use app::admin::actions::Approve;
-use app::admin::dashboard::{AdminDashboard, AudienceDashboard, RemoveBouncedReaders};
+use app::admin::dashboard::{AdminDashboard, AudienceDashboard, DashboardFilters, RemoveBouncedReaders};
 use app::admin::resources::CommentResource;
 use app::admin::widgets::{AudienceOverview, NewSubscribers, PostsByCategory, WriterFees};
 use app::models::{
     Category, Comment, CommentStatus, Location, Meetup, Post, Role, Subscriber, SubscriberStatus, User, Venue,
 };
 use halogen::Status;
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use halogen::widgets::{Interval, Stat, Trend};
 use laravel::model::create;
@@ -21,7 +22,6 @@ use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan, Weekday, civil};
 use serde_json::{Value, json};
 
-use crate::support::ActingAsStaff;
 use crate::support::{Queries, forge, names, staff};
 
 const WIDGETS: [&str; 6] = [
@@ -36,7 +36,7 @@ const WIDGETS: [&str; 6] = [
 /// The panel's asset version, which a partial reload sends.
 async fn version(app: &Application, user: &User) -> String {
     app.get("/admin/forge")
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .await
         .assert_inertia()
         .page()
@@ -53,7 +53,7 @@ async fn reload(app: &Application, user: &User, query: &str, props: &str) -> Tes
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "Halogen/Dashboard")
         .header("x-inertia-partial-data", props)
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .await
 }
 
@@ -87,7 +87,7 @@ async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(ap
     let admin = staff(Role::Admin).await?;
     Subscriber::factory().recycle(&forge).create().await?;
 
-    let response = app.get("/admin/forge").acting_as_staff(&admin).await;
+    let response = app.get("/admin/forge").acting_as_past_challenge(&admin).await;
     let page = response.assert_ok().assert_halogen();
     page.component("Halogen/Dashboard")
         .equals("dashboard.title", "Dashboard")
@@ -142,7 +142,11 @@ async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> la
     let queries = fee_queries();
 
     // Writers see no pay and no readers.
-    let page = app.get("/admin/forge").acting_as_staff(&author).await.assert_halogen();
+    let page = app
+        .get("/admin/forge")
+        .acting_as_past_challenge(&author)
+        .await
+        .assert_halogen();
     page.assert_widget_hidden::<WriterFees>()
         .assert_widget_hidden::<NewSubscribers>()
         .assert_widget_visible::<PostsByCategory>();
@@ -170,7 +174,7 @@ async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> la
 
     let fees = app
         .get("/admin/forge")
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
         .widget_data::<WriterFees>()
@@ -624,7 +628,11 @@ async fn the_overview_counts_the_readers_comments_and_meetups_ahead(app: Applica
     Meetup::factory().create().await?;
     create!(Meetup::factory() { starts_at: Timestamp::now() - (24).hours() }).await?;
 
-    let page = app.get("/admin/forge").acting_as_staff(&editor).await.assert_halogen();
+    let page = app
+        .get("/admin/forge")
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_halogen();
     page.equals("widget:audience-overview.stats.0.value", 1)
         .has_count("widget:audience-overview.stats.0.chart", 30)
         .equals("widget:audience-overview.stats.1.value", 1)
@@ -655,7 +663,7 @@ async fn the_new_subscribers_are_compared_with_the_thirty_days_before(app: Appli
     }
 
     app.get("/admin/forge")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("widget:audience-overview.stats.0.label", "New subscribers")
@@ -701,7 +709,7 @@ async fn approving_from_the_dashboard_is_authorized_as_the_row_action_is(app: Ap
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, Approve>(comment.id, ())
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from("/admin/forge")
         .await
         .assert_forbidden();
@@ -709,7 +717,7 @@ async fn approving_from_the_dashboard_is_authorized_as_the_row_action_is(app: Ap
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, Approve>(comment.id, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge")
         .follow_redirects()
         .await
@@ -777,7 +785,7 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
         .equals("widget:posts-by-category.datasets.0.data", json!([1.0, 2.0]));
     // The page names the chosen section, whose label the select shows before its options load.
     app.get(format!("/admin/forge?filters[category_id]={}", news.id))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
         .equals("optionLabels.category_id", "News");
@@ -794,8 +802,8 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
         .halogen()
         .tenant(&forge)
         .search("Rev")
-        .page_options::<AdminDashboard>("category_id")
-        .acting_as_staff(&admin)
+        .dashboard_options::<AdminDashboard>(DashboardFilters::category_id)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_ok()
         .json();
@@ -805,8 +813,8 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
     );
     app.halogen()
         .tenant(&forge)
-        .page_options::<AdminDashboard>("category_id")
-        .acting_as_staff(&contributor)
+        .dashboard_options::<AdminDashboard>(DashboardFilters::category_id)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_forbidden();
     // An editor files a contributor's posts, so the filter isn't theirs, and its value is ignored.
@@ -817,8 +825,8 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
         .missing("filters.category_id");
     app.halogen()
         .tenant(&forge)
-        .page_options::<AdminDashboard>("title")
-        .acting_as_staff(&admin)
+        .dashboard_options::<AdminDashboard>(DashboardFilters::from)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_not_found();
     Ok(())
@@ -845,7 +853,7 @@ async fn the_audience_dashboard_is_the_community_teams(app: Application) -> lara
         .halogen()
         .tenant(&forge)
         .page::<AudienceDashboard>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_ok()
         .assert_halogen();
@@ -867,10 +875,14 @@ async fn the_audience_dashboard_is_the_community_teams(app: Application) -> lara
     app.halogen()
         .tenant(&forge)
         .page::<AudienceDashboard>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_forbidden();
-    let sidebar = app.get("/admin/forge").acting_as_staff(&author).await.assert_halogen();
+    let sidebar = app
+        .get("/admin/forge")
+        .acting_as_past_challenge(&author)
+        .await
+        .assert_halogen();
     assert!(
         !sidebar
             .prop("panel.navigation")
@@ -881,7 +893,7 @@ async fn the_audience_dashboard_is_the_community_teams(app: Application) -> lara
     app.halogen()
         .tenant(&forge)
         .call_page_action::<AudienceDashboard, RemoveBouncedReaders>(())
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_forbidden();
 
@@ -889,7 +901,7 @@ async fn the_audience_dashboard_is_the_community_teams(app: Application) -> lara
     app.halogen()
         .tenant(&forge)
         .call_page_action::<AudienceDashboard, RemoveBouncedReaders>(())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/audience")
         .follow_redirects()
         .await

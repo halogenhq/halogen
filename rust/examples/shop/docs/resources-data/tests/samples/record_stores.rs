@@ -93,6 +93,7 @@ mod check_store_contract {
     //#region resources/record-stores/4
     use app::models::User;
     use halogen::testing::prelude::*;
+    use halogen::testing::{StoreFixtures, assert_store_conforms};
     use laravel::storage;
     use laravel::testing::prelude::*;
 

@@ -6,10 +6,11 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use halogen::action::{Fail, PanelBulkAction, PanelRecordAction, PanelResourceAction};
+use halogen::action::{Fail, Outcome, PanelBulkAction, PanelRecordAction, PanelResourceAction};
 use halogen::form::{Form, FormData, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
+use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
 use halogen::{
     Action, ActionDefinition, ActionResult, Admin, Panel, PanelColumn, Plugin, RecordAbility, ResourceAbility,

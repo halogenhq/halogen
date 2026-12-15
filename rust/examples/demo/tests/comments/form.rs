@@ -8,7 +8,6 @@ use laravel::http::client::Attachment;
 use laravel::storage;
 use laravel::testing::prelude::*;
 
-use crate::support::ActingAsStaff;
 use crate::support::{draft, forge, staff};
 
 #[laravel::test]
@@ -25,9 +24,9 @@ async fn a_comment_added_from_a_post_starts_on_that_post(app: Application) -> la
         url.ends_with(&format!("/admin/forge/comments/create?fill%5Bpost_id%5D={}", post.id)),
         "{url}"
     );
-    let page = app.get(&url).acting_as_staff(&moderator).await;
-    let page = page.assert_halogen();
-    assert_eq!(page.form_field("post_id")["default"], json!(post.id));
+    let page = app.get(&url).acting_as_past_challenge(&moderator).await;
+    let page = page.assert_halogen().resource::<CommentResource>();
+    assert_eq!(page.form_field(Comment::post_id)["default"], json!(post.id));
     page.equals("optionLabels.post_id", "Ownership in practice");
     Ok(())
 }
@@ -43,14 +42,12 @@ async fn a_screenshot_is_attached_on_the_public_disk_and_no_other_image_on_the_d
     public.put("comments/other.png", "png").await?;
 
     let upload = app
-        .post("/admin/forge/uploads")
-        .acting_as_staff(&moderator)
-        .header("accept", "application/json")
-        .form([("resource", "comments"), ("field", "body")])
-        .attach("file", Attachment::fake_image("error.png", 64, 48))
+        .halogen()
+        .tenant(&forge)
+        .upload::<CommentResource>(Comment::body, Attachment::fake_image("error.png", 64, 48))
+        .acting_as_past_challenge(&moderator)
         .await;
-    upload.assert_ok();
-    let token = upload.json()["token"].as_str().expect("the upload's token").to_owned();
+    let token = upload.assert_upload_token();
 
     let input = |body: String| {
         json!({
@@ -66,7 +63,7 @@ async fn a_screenshot_is_attached_on_the_public_disk_and_no_other_image_on_the_d
         .store_raw::<CommentResource>(input(format!(
             "It fails here:\n\n![error.png]({token})\n\n![their logo](https://example.com/logo.png)"
         )))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .with_cookies_from(&upload)
         .await
         .assert_redirect_contains("/edit");
@@ -98,7 +95,7 @@ async fn a_screenshot_is_attached_on_the_public_disk_and_no_other_image_on_the_d
         app.halogen()
             .tenant(&forge)
             .update_raw::<CommentResource>(saved.id, input(format!("![error.png]({url}) ![x]({foreign})")))
-            .acting_as_staff(&moderator)
+            .acting_as_past_challenge(&moderator)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
@@ -110,7 +107,7 @@ async fn a_screenshot_is_attached_on_the_public_disk_and_no_other_image_on_the_d
     app.halogen()
         .tenant(&forge)
         .update_raw::<CommentResource>(saved.id, input("Fixed it myself.".to_owned()))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     public.assert_missing(path).await;

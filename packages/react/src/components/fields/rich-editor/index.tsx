@@ -233,7 +233,7 @@ function EditorField({
                     ...(ariaDescribedBy ? { 'aria-describedby': ariaDescribedBy } : {}),
                     class: cn(
                         'rich-content px-3 py-2 outline-none max-md:text-base/relaxed',
-                        editingClass,
+                        'editor-content',
                         'editor-placeholder',
                     ),
                     style: size,
@@ -437,20 +437,6 @@ function EditorField({
         </Field>
     );
 }
-
-/**
- * The styles of what the editor draws beyond its content: a collapsible section's toggle beside its summary and
- * content, its content hidden while it is closed, the dashed bounds of a grid's columns, and the others' carets with
- * their names.
- */
-const editingClass = [
-    '[&_[data-type=details]]:my-2 [&_[data-type=details]]:flex [&_[data-type=details]]:gap-1 [&_[data-type=details]]:rounded-md [&_[data-type=details]]:border [&_[data-type=details]]:p-2',
-    '[&_[data-type=details]>button]:size-hit [&_[data-type=details]>button]:shrink-0 [&_[data-type=details]>button]:rounded [&_[data-type=details]>button]:text-muted-foreground [&_[data-type=details]>button]:disclosure-marker [&_[data-type=details].is-open>button]:rotate-90',
-    '[&_[data-type=details]>div]:min-w-0 [&_[data-type=details]>div]:flex-1 [&_[data-type=details]_summary]:font-medium [&_[data-type=detailsContent][hidden]]:hidden',
-    '[&_[data-type=gridColumn]]:min-w-0 [&_[data-type=gridColumn]]:rounded [&_[data-type=gridColumn]]:border [&_[data-type=gridColumn]]:border-dashed [&_[data-type=gridColumn]]:p-2',
-    '[&_.collaboration-caret]:pointer-events-none [&_.collaboration-caret]:relative [&_.collaboration-caret]:-mx-px [&_.collaboration-caret]:border-x [&_.collaboration-caret]:break-normal',
-    '[&_.collaboration-caret-label]:absolute [&_.collaboration-caret-label]:-top-5 [&_.collaboration-caret-label]:-start-px [&_.collaboration-caret-label]:rounded-sm [&_.collaboration-caret-label]:rounded-es-none [&_.collaboration-caret-label]:px-1 [&_.collaboration-caret-label]:text-xs [&_.collaboration-caret-label]:font-medium [&_.collaboration-caret-label]:whitespace-nowrap [&_.collaboration-caret-label]:text-white',
-].join(' ');
 
 /** What the editor's extensions take of the field's schema and of the page's messages. */
 type Settings = {

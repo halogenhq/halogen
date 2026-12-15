@@ -10,7 +10,7 @@ use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 use serde_json::Value;
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 
 const ARCHIVE: &str = "/admin/forge/archived-posts";
 
@@ -30,7 +30,11 @@ async fn the_archive_lists_the_posts_published_more_than_90_days_ago(app: Applic
         .recycle(&forge)
         .await?;
 
-    let page = app.get(ARCHIVE).acting_as_staff(&editor).await.assert_halogen();
+    let page = app
+        .get(ARCHIVE)
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_halogen();
     page.assert_can_see_table_records([archived.id])
         .assert_can_not_see_table_records([recent.id, draft.id])
         .equals("resource.pluralModelLabel", "Archived posts")
@@ -43,7 +47,7 @@ async fn the_archive_lists_the_posts_published_more_than_90_days_ago(app: Applic
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([archived.id, recent.id, draft.id])
@@ -56,7 +60,7 @@ async fn the_archive_lists_the_posts_published_more_than_90_days_ago(app: Applic
     // The archived post opens under the archive's path, its View tab with it, and a recent one is out
     // of its reach.
     app.get(format!("{ARCHIVE}/{}/edit", archived.id))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("record.title", "Rust 2023 in review")
@@ -65,12 +69,12 @@ async fn the_archive_lists_the_posts_published_more_than_90_days_ago(app: Applic
             format!("http://localhost{ARCHIVE}/{}", archived.id),
         );
     app.get(format!("{ARCHIVE}/{}/edit", recent.id))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_not_found();
     // No post starts in the archive.
     app.get(format!("{ARCHIVE}/create"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_not_found();
     Ok(())
@@ -90,7 +94,7 @@ async fn a_writer_finds_only_their_own_posts_in_the_archive(app: Application) ->
         .await?;
 
     app.get(ARCHIVE)
-        .acting_as_staff(&ann)
+        .acting_as_past_challenge(&ann)
         .await
         .assert_halogen()
         .assert_can_see_table_records([anns.id])
@@ -107,7 +111,11 @@ async fn the_archive_has_its_own_item_and_the_search_finds_a_post_once(app: Appl
         .recycle(&forge)
         .await?;
 
-    let page = app.get(ARCHIVE).acting_as_staff(&editor).await.assert_halogen();
+    let page = app
+        .get(ARCHIVE)
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_halogen();
     let navigation = page
         .prop("panel.navigation")
         .and_then(Value::as_array)
@@ -130,7 +138,7 @@ async fn the_archive_has_its_own_item_and_the_search_finds_a_post_once(app: Appl
         .halogen::<User>()
         .tenant(&forge)
         .global_search("Borrow checker")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_global_search();
     assert_eq!(search.resources(), ["posts"]);

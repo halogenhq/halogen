@@ -6,6 +6,7 @@ use app::admin::actions::Approve;
 use app::admin::resources::{CommentResource, PostResource, StaffResource, SubscriberResource};
 use app::models::{Post, Role, Subscriber, User};
 use halogen::action::DeleteAction;
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::mail;
 use laravel::model::create;
@@ -14,7 +15,7 @@ use laravel::time::{Dates, ToSpan};
 use serde_json::Value;
 
 use crate::edit_of;
-use crate::support::{ActingAsStaff, Masthead, anvil, draft, forge, pending_comment, staff};
+use crate::support::{Masthead, anvil, draft, forge, pending_comment, staff};
 
 /// The Activity page as `member` sees it with the query `pairs`, whose brackets the URL encodes.
 async fn activity(app: &Application, member: &User, pairs: &[(&str, String)]) -> AssertableHalogenPage {
@@ -23,7 +24,7 @@ async fn activity(app: &Application, member: &User, pairs: &[(&str, String)]) ->
         .map(|(key, value)| format!("{}={value}", key.replace('[', "%5B").replace(']', "%5D")))
         .collect();
     app.get(format!("/admin/forge/activity?{}", query.join("&")))
-        .acting_as_staff(member)
+        .acting_as_past_challenge(member)
         .await
         .assert_halogen()
 }
@@ -64,7 +65,7 @@ async fn the_activity_page_filters_by_actor_resource_event_and_date(app: Applica
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Lifetimes, in practice"))
-        .acting_as_staff(&staff.editor)
+        .acting_as_past_challenge(&staff.editor)
         .await
         .assert_redirect();
     app.halogen()
@@ -74,7 +75,7 @@ async fn the_activity_page_filters_by_actor_resource_event_and_date(app: Applica
                 .set(Subscriber::email, "mai@example.com")
                 .set(Subscriber::first_name, "Mai"),
         )
-        .acting_as_staff(&staff.moderator)
+        .acting_as_past_challenge(&staff.moderator)
         .await
         .assert_redirect();
     app.travel(10.days());
@@ -82,7 +83,7 @@ async fn the_activity_page_filters_by_actor_resource_event_and_date(app: Applica
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, Approve>(comment.id, ())
-        .acting_as_staff(&staff.moderator)
+        .acting_as_past_challenge(&staff.moderator)
         .from("/admin/forge/comments")
         .await
         .assert_redirect();
@@ -141,7 +142,7 @@ async fn a_staff_members_view_page_links_to_their_own_entries(app: Application) 
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Lifetimes, in practice"))
-        .acting_as_staff(&staff.editor)
+        .acting_as_past_challenge(&staff.editor)
         .await
         .assert_redirect();
     app.halogen()
@@ -151,7 +152,7 @@ async fn a_staff_members_view_page_links_to_their_own_entries(app: Application) 
                 .set(Subscriber::email, "mai@example.com")
                 .set(Subscriber::first_name, "Mai"),
         )
-        .acting_as_staff(&staff.moderator)
+        .acting_as_past_challenge(&staff.moderator)
         .await
         .assert_redirect();
 
@@ -164,12 +165,16 @@ async fn a_staff_members_view_page_links_to_their_own_entries(app: Application) 
         app.halogen()
             .tenant(&forge)
             .show::<StaffResource>(staff.editor.id)
-            .acting_as_staff(reader)
+            .acting_as_past_challenge(reader)
             .await
             .assert_halogen()
             .equals("actionStates.activity.url", link.clone());
     }
-    let page = app.get(link).acting_as_staff(&staff.admin).await.assert_halogen();
+    let page = app
+        .get(link)
+        .acting_as_past_challenge(&staff.admin)
+        .await
+        .assert_halogen();
     let actors: Vec<Value> = page
         .prop("records.data")
         .and_then(Value::as_array)
@@ -188,7 +193,7 @@ async fn a_staff_members_view_page_links_to_their_own_entries(app: Application) 
     app.halogen()
         .tenant(&forge)
         .show::<StaffResource>(staff.author.id)
-        .acting_as_staff(&staff.editor)
+        .acting_as_past_challenge(&staff.editor)
         .await
         .assert_halogen()
         .missing("actionStates.activity");
@@ -204,7 +209,7 @@ async fn the_board_reads_the_activity_without_the_records_it_may_not_see(app: Ap
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::fee, 900_000))
-        .acting_as_staff(&staff.admin)
+        .acting_as_past_challenge(&staff.admin)
         .await
         .assert_redirect();
     app.halogen()
@@ -214,7 +219,7 @@ async fn the_board_reads_the_activity_without_the_records_it_may_not_see(app: Ap
                 .set(Subscriber::email, "lan@example.com")
                 .set(Subscriber::first_name, "Lan"),
         )
-        .acting_as_staff(&staff.moderator)
+        .acting_as_past_challenge(&staff.moderator)
         .await
         .assert_redirect();
 
@@ -235,7 +240,7 @@ async fn the_board_reads_the_activity_without_the_records_it_may_not_see(app: Ap
     // Writers and moderators have no Activity page.
     for member in [&staff.author, &staff.moderator, &staff.editor] {
         app.get("/admin/forge/activity")
-            .acting_as_staff(member)
+            .acting_as_past_challenge(member)
             .await
             .assert_forbidden();
     }
@@ -256,7 +261,7 @@ async fn the_forge_never_lists_a_deleted_post_of_the_anvil(app: Application) -> 
         app.halogen()
             .tenant(title)
             .call_action::<PostResource, DeleteAction>(post.id, ())
-            .acting_as_staff(&admin)
+            .acting_as_past_challenge(&admin)
             .await
             .assert_redirect();
         app.halogen()

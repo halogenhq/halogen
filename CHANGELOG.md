@@ -18,6 +18,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `requestJson`, `errorMessage` and `fieldErrors`.
 - `@halogenhq/react` exports `FilterButton`, `FilterChips`, `ActionButtonProps` and `SectionProps`.
 - `@halogenhq/core`'s `rich-content` utility styles a rich editor's HTML and rendered Markdown, and `.color-{name}` binds a built-in color's `--tone` variables.
+- `halogen::testing::FieldPath` names a field in a repeater's items (`FieldPath::item`), a builder's blocks (`FieldPath::block`) or a relationship select (`FieldPath::relationship`), and `EntryName` a relationship's or a computed entry (`EntryName::relationship`, `EntryName::computed`).
+- `AssertableHalogenPage::submitted` reads what a resource page's form submits as it opens, with the record's version.
+- `TestPanel::asset_version` reads the panel's Inertia asset version.
+- `TestPanel::action_upload` uploads a file for a field of an action's modal, and `AssertsHalogenJson::assert_upload_invalid` asserts an upload's refusal.
+- `TestPanel::dashboard_options` fetches a dashboard filter's options, and `AssertsPrecognition::assert_precognition_link_invalid` asserts a refused link of a relation manager.
+- `halogen`'s `testing` feature: `halogen::testing::FakeIdentityProvider` signs ID-JAGs and serves its JWK set, and with `passkeys`, `FakeAuthenticator` answers the panel's passkey ceremonies at `APP_URL`'s relying party.
+- `@halogenhq/core/date-time` and `@halogenhq/core/grid` hold the date, time and grid logic of the field controls, and core's `fields.css` has the `inline-label`, `editor-content` and `time-segments` utilities.
 
 ### Changed
 
@@ -77,6 +84,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Section` is the panel's own: a named `group` whose toggle is a button at the header's end, with `icon`, `headingLevel`, `secondary`, `footer`, `open` and `onOpenChange`.
 - `@halogenhq/react`'s `DialogContent` and `SheetContent` name their close button in the panel's language.
 - Every schema color draws through the `--tone` variables, and `colorClass` returns the class that binds them.
+- The test kit's field helpers take a column, an input's key or a `FieldPath`: `form_field`, `assert_form_field_*`, `options`, `option_form`, `create_option`, `edit_option_form`, `update_option`, `upload`, `edit_upload`, `page_options`, `page_upload`, `record_page_options`, `record_page_upload` and `TestRelationManager::options`. `form_field` and `assert_form_field_*` need a page typed by `resource::<R>()`, and `page_options` serves a schema page's fields, where a dashboard's filters take `dashboard_options`.
+- `assert_infolist_entry_exists`, `assert_infolist_entry_hidden` and `assert_infolist_entry_state` take a column, an input's key or an `EntryName`; `column_options` takes a column, and `LoggedActivity::change` and `changed` a column or a `FieldPath`; `assert_halogen_invalid` and `assert_precognition_invalid` take columns, as `[Comment::status]`.
+- `acting_as_past_challenge(&user)` on `TestRequest`, `TestFormState` and `TestFormAction` acts as the user past the multi-factor challenge.
+- The test kit's traits on the framework's fakes and requests are named as verb phrases: `AssertsHalogenBroadcasts`, `AssertsCollaboration`, `AssertsQueuedExports`, `AssertsQueuedActions`, `AssertsDatabaseNotifications`, `AssertsDiscussionNotifications`, `AssertsDiscussionBroadcasts`, `AssertsDiscussionMail`, `ReadsEmailChangeLinks`, `ReadsEmailAuthenticationCodes` and `MakesPrecognitiveRequests`.
+- `assert_activity_logged` and `assert_activity_not_logged` are `TestPanel`'s own methods.
+- `halogen::testing::prelude` holds the kit's traits and `FormData`; `TestPanel`, the other types and the `assert_*` functions are imported from `halogen::testing`, `Outcome` from `halogen::action` and `SortDirection` from `halogen::table`.
+- The date and time fields and the date filter compose the registry's `InputGroup`, with the date picker's input as an `InputGroupInput`.
 
 ### Removed
 
@@ -103,6 +117,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/react`'s `FilterTrigger`, `ActionAppearance`, `DataTable`, `EmbeddedTable`, `useAppearance`, `useBulkSelection`, `useFilterLabels`, `useFocusFirstError`, `useInitials`, `useQueryKey` and `useRouteFocus`.
 - The `ghost` value of `data-halogen-button`.
 - The preset's single-element pattern classes, such as `section-title`, `page-description` and `filter-count`.
+- `PassesMultiFactorChallenges::with_multi_factor_challenge_passed`, and `TestFormState`'s and `TestFormAction`'s.
+- `halogen::testing::ActivityLogAssertions`.
 
 ### Fixed
 

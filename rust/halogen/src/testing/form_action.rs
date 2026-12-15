@@ -6,7 +6,7 @@ use laravel::auth::Authenticatable;
 use laravel::testing::TestRequest;
 use serde_json::{Map, Value, json};
 
-use super::{FormData, FormStateResponse};
+use super::{FormData, FormStateResponse, PassesMultiFactorChallenges};
 
 /// A run of a form action, which sends the form's state to the action as the browser does, and
 /// answers with what it changed:
@@ -26,7 +26,7 @@ use super::{FormData, FormStateResponse};
 /// framework's `TestResponse` assertions read its toast, as
 /// `assert_json_path("notification.status", "warning")`.
 pub struct TestFormAction<M> {
-    pub(super) request: TestRequest,
+    request: TestRequest,
     key: Option<String>,
     state: Map<String, Value>,
     model: PhantomData<fn() -> M>,
@@ -61,6 +61,13 @@ impl<M> TestFormAction<M> {
     /// Sends the request as `user`, as the framework's `TestRequest::acting_as` does.
     pub fn acting_as<U: Authenticatable>(mut self, user: &U) -> Self {
         self.request = self.request.acting_as(user);
+        self
+    }
+
+    /// Sends the request as `user`, past their multi-factor challenge, as
+    /// [`PassesMultiFactorChallenges::acting_as_past_challenge`] does.
+    pub fn acting_as_past_challenge<U: Authenticatable>(mut self, user: &U) -> Self {
+        self.request = self.request.acting_as_past_challenge(user);
         self
     }
 }

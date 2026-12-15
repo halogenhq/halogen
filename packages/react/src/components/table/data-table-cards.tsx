@@ -1,4 +1,5 @@
 import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
+import { gridColumns } from '@halogenhq/core/grid';
 import { use, useId, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
     DataCell,
@@ -8,7 +9,7 @@ import {
     type SelectableTable,
 } from '@/components/table/data-table-cells';
 import { disclosureToggle } from '@/components/fields/control-state';
-import * as grid from '@/components/fields/grid';
+import { GridLayout } from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Label } from '@/components/ui/label';
@@ -63,9 +64,9 @@ export function DataTableCards(props: Props) {
     const { label, records, recordKey, columns, layout, linkColumn, loading } = props;
     const rows = use(RowsContext)!;
     const byName = new Map(columns.map((column) => [column.name, column]));
-    const tracks = grid.gridColumns(props.grid ?? ONE_COLUMN);
+    const tracks = gridColumns(props.grid ?? ONE_COLUMN);
     return (
-        <grid.GridLayout
+        <GridLayout
             columns={tracks}
             role="list"
             aria-label={label}
@@ -114,7 +115,7 @@ export function DataTableCards(props: Props) {
                     </li>
                 );
             })}
-        </grid.GridLayout>
+        </GridLayout>
     );
 }
 

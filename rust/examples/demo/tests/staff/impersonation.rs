@@ -11,8 +11,7 @@ use laravel::event;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 #[laravel::test]
 async fn an_admin_sees_the_panel_as_a_writer_until_they_stop(app: Application) -> laravel::Result<()> {
@@ -25,7 +24,7 @@ async fn an_admin_sees_the_panel_as_a_writer_until_they_stop(app: Application) -
         .halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ImpersonateAction>(writer.id, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .header("x-inertia", "true")
         .await;
     run.assert_status(409);
@@ -35,7 +34,7 @@ async fn an_admin_sees_the_panel_as_a_writer_until_they_stop(app: Application) -
         "{link}"
     );
 
-    let started = app.get(link.as_str()).acting_as_staff(&admin).await;
+    let started = app.get(link.as_str()).acting_as_past_challenge(&admin).await;
     started.assert_redirect_to("/admin").assert_impersonated_by(&admin);
     assert_security_event::<ImpersonationStarted>(&events, |event| {
         event.actor == json!(admin.id) && event.impersonated == json!(writer.id)
@@ -81,7 +80,7 @@ async fn only_admins_impersonate_and_nobody_impersonates_an_admin(app: Applicati
     app.halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<ImpersonateAction>(admin.id)
@@ -89,14 +88,14 @@ async fn only_admins_impersonate_and_nobody_impersonates_an_admin(app: Applicati
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ImpersonateAction>(admin.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_forbidden();
     let list = app
         .halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
     list.assert_record_action_hidden::<ImpersonateAction>(admin.id)
@@ -105,7 +104,7 @@ async fn only_admins_impersonate_and_nobody_impersonates_an_admin(app: Applicati
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ImpersonateAction>(other_admin.id, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_forbidden();
 
@@ -114,13 +113,16 @@ async fn only_admins_impersonate_and_nobody_impersonates_an_admin(app: Applicati
         .halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ImpersonateAction>(writer.id, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .header("x-inertia", "true")
         .await;
     let link = run.impersonation_url();
-    app.get(link.as_str()).acting_as_staff(&editor).await.assert_forbidden();
+    app.get(link.as_str())
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_forbidden();
     app.delete("/admin/impersonation")
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_not_found();
     assert_eq!(User::find_or_fail(writer.id).await?.role, Role::Author);

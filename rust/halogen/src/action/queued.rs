@@ -66,7 +66,7 @@ const LIFETIME: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// The jobs of a resource's or a relation manager's queued actions, which `#[halogen::resource]` and
 /// `#[halogen::relation_manager]` generate in the host crate and `halogen::testing` runs one at a time
-/// ([`QueueAssertions::queued_run`](crate::testing::QueueAssertions::queued_run)).
+/// ([`AssertsQueuedActions::queued_run`](crate::testing::AssertsQueuedActions::queued_run)).
 pub trait QueuedActions {
     /// A job of a queued run: one chunk of its records.
     type Job: laravel::queue::Job + Clone;

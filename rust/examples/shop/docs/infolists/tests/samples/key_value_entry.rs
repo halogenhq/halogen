@@ -24,8 +24,9 @@ mod testing {
             .acting_as(&admin)
             .await
             .assert_halogen()
+            .resource::<ProductResource>()
             .assert_infolist_entry_state(
-                "specifications",
+                Product::specifications,
                 BTreeMap::from([("Weight", "250 g")]),
             );
         Ok(())
