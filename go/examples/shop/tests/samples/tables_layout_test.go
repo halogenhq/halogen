@@ -36,6 +36,8 @@ func TestTheLayoutsBoot(t *testing.T) {
 		"cards": cards.Products(),
 		"stock": cards.Products().Table(cards.StockTable),
 	} {
-		halogentest.AssertResourceBoots(t, resource)
+		t.Run(name, func(t *testing.T) {
+			halogentest.AssertResourceBoots(t, resource)
+		})
 	}
 }

@@ -211,14 +211,15 @@ error[E0599]: no associated function or constant named `query` found for type `_
    = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: the following traits which provide `query` are implemented but not in scope; perhaps you want to import one of them
    |
+ 1 + use halogen::ResourceHooks;
+   |
  1 + use laravel::model::AnyRelation;
    |
  1 + use laravel::model::MorphRelation;
    |
  1 + use laravel::model::Relation;
    |
- 1 + use tokio_postgres::generic_client::GenericClient;
-   |
+   = and 1 other candidate
 
 error[E0034]: multiple applicable items in scope
   --> tests/ui/model_that_is_not_a_model.rs:11:1

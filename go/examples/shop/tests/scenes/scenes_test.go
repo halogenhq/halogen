@@ -507,8 +507,9 @@ func TestEachPreviewedNotificationDrawsItsPreviewsToast(t *testing.T) {
 	}
 }
 
-// region is a region's opening marker in a Go file of Shop.
-var region = regexp.MustCompile(`(?m)^//#region (\S+)$`)
+// region is a region's opening marker in a Go file of Shop, indented where
+// it opens inside a function.
+var region = regexp.MustCompile(`(?m)^[ \t]*//#region (\S+)$`)
 
 // registered returns the IDs of the regions that the test draws.
 func registered() []string {
