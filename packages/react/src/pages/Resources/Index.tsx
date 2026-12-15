@@ -4,6 +4,7 @@ import {
     recordKey,
     translator,
     type SharedProps,
+    type ResourceRecord,
     type ResourcesIndexProps,
     type WithOnceProps,
 } from '@halogenhq/core';
@@ -58,6 +59,7 @@ export default function Index({
     filterIndicators,
     tabCounts,
     searchCapped,
+    savedViews,
     canCreate,
     headerActions,
     actionStates,
@@ -69,10 +71,23 @@ export default function Index({
 }: Props) {
     const { url } = usePage();
     // The widgets read the table's query, so each visit that changes it reloads their data with the records.
-    const widgetProps = [...headerWidgets, ...footerWidgets].map((widget) => widgetProp(widget.name));
+    const widgetProps = useMemo(
+        () => [...headerWidgets, ...footerWidgets].map((widget) => widgetProp(widget.name)),
+        [headerWidgets, footerWidgets],
+    );
     const resource = useMemo(
         () => (filters ? { ...schema, table: { ...schema.table, filters } } : schema),
         [schema, filters],
+    );
+    const editInModal = useMemo(
+        () =>
+            simple
+                ? {
+                      url: (record: ResourceRecord) => recordModalUrl(url, recordKey(schema, record)),
+                      only: RECORD_MODAL_VISIT.only,
+                  }
+                : undefined,
+        [simple, url, schema],
     );
     const saved = [...RECORD_PROPS, 'tabCounts', ...widgetProps];
     const table = records && can && query && (
@@ -93,16 +108,11 @@ export default function Index({
             tabCounts={tabCounts}
             searchCapped={searchCapped}
             canCreate={canCreate}
+            savedViews={savedViews}
+            url={url}
             queryProps={widgetProps}
             lazyStates={lazyStates}
-            editInModal={
-                simple
-                    ? {
-                          url: (record) => recordModalUrl(url, recordKey(schema, record)),
-                          only: RECORD_MODAL_VISIT.only,
-                      }
-                    : undefined
-            }
+            editInModal={editInModal}
         />
     );
     return (

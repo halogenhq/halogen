@@ -17,8 +17,13 @@ import {
     shownRecords,
     sortParam,
 } from '@halogenhq/core/table';
-import { usePage } from '@inertiajs/react';
-import { createColumnHelper, functionalUpdate, useTable, type SortingState } from '@tanstack/react-table';
+import {
+    createColumnHelper,
+    functionalUpdate,
+    useTable,
+    type SortingState,
+    type TableState,
+} from '@tanstack/react-table';
 import { useDeferredValue, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import {
     ACTIONS,
@@ -32,8 +37,8 @@ import {
     SelectRowCheckbox,
 } from '@/components/table/data-table-cells';
 import type { RowRules } from '@/components/table/use-row-target';
-import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
 
 const helper = createColumnHelper<ListFeatures, ResourceRecord>();
@@ -42,6 +47,14 @@ const NO_CLIENT = { options: {}, state: {} };
 
 // The rest of a long page follows in a render of its own (React's deferred value).
 const EAGER_ROWS = 20;
+
+// What renders the list as it changes: its rows and the selection's bar subscribe to the selected rows themselves.
+function withoutSelection(table: TableState<ListFeatures>) {
+    const { rowSelection: _, ...state } = table;
+    return state;
+}
+
+export type ListTable = ReturnType<typeof useListTable>['table'];
 
 type Options = {
     resource: Resource;
@@ -55,7 +68,6 @@ type Options = {
     layout: TableLayout;
     setLayout: Dispatch<SetStateAction<TableLayout>>;
     columnPinning: { start: string[]; end: string[] };
-    selection: BulkSelection;
     // The rows set their selection, expansion and actions aside while they move.
     reordering: boolean;
     // The actions' column stays out while no row of the page has anything to put in it.
@@ -77,16 +89,15 @@ export function useListTable({
     layout,
     setLayout,
     columnPinning,
-    selection,
     reordering,
     showsActions,
     sortBy,
 }: Options) {
     const t = useTranslator();
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const { key, isSelectable, selectable } = rules;
-    // The column definitions change with the schema alone: what a cell needs from the records of a visit, their links
-    // and actions, it reads from `RowsContext`, so a visit renders the new rows without rebuilding the columns.
+    // The column definitions change with the schema alone: what a cell needs of its record besides its value, its link
+    // and actions, it reads from `RowContext`, so a visit renders the rows it changed without rebuilding the columns.
     const columns = useMemo(
         () =>
             helper.columns([
@@ -97,7 +108,7 @@ export function useListTable({
                               size: SELECT_WIDTH,
                               enableHiding: false,
                               header: ({ table }) => <SelectPageCheckbox table={table} />,
-                              cell: ({ row }) => row.getCanSelect() && <SelectRowCheckbox row={row} />,
+                              cell: ({ row }) => row.getCanSelect() && <SelectRowCheckbox />,
                           }),
                       ]
                     : []),
@@ -108,7 +119,7 @@ export function useListTable({
                               size: SELECT_WIDTH,
                               enableHiding: false,
                               header: () => <span className="sr-only">{t('table.expand.label')}</span>,
-                              cell: ({ row }) => <ExpandCell record={row.original} />,
+                              cell: () => <ExpandCell />,
                           }),
                       ]
                     : []),
@@ -120,62 +131,74 @@ export function useListTable({
                         enableHiding: column.toggleable,
                         minSize: MIN_COLUMN_WIDTH,
                         maxSize: MAX_COLUMN_WIDTH,
-                        cell: (info) => <DataCell column={column} value={info.getValue()} record={info.row.original} />,
+                        cell: (info) => <DataCell column={column} value={info.getValue()} />,
                     }),
                 ),
                 helper.display({
                     id: ACTIONS,
                     header: () => <span className="sr-only">{t('table.actions.label')}</span>,
                     enableHiding: false,
-                    cell: ({ row }) => <ActionsCell record={row.original} />,
+                    cell: () => <ActionsCell />,
                 }),
             ]),
         [resource.table.columns, selectable, expands, t],
     );
 
-    const sorting: SortingState = query.sort.map((level) => ({ id: level.name, desc: level.descending }));
+    // TanStack compares a slice of its state by identity, and draws every cell anew as the columns' change.
+    const sorting = useMemo<SortingState>(
+        () => query.sort.map((level) => ({ id: level.name, desc: level.descending })),
+        [query.sort],
+    );
+    const columnVisibility = useMemo(
+        () => ({
+            ...layout.columnVisibility,
+            ...(reordering && { [SELECT]: false, [EXPAND]: false }),
+            ...((reordering || !showsActions) && { [ACTIONS]: false }),
+        }),
+        [layout.columnVisibility, reordering, showsActions],
+    );
     // A client-side table's options and state of the features that only it loads, which every list's types leave out.
-    const { options: clientOptions, state: clientState } = client?.table(resource.table.columns, query) ?? NO_CLIENT;
-    const table = useTable({
-        ...clientOptions,
-        features: client?.features ?? listFeatures,
-        columns,
-        data: records.data,
-        getRowId: key,
-        enableRowSelection: (row) => isSelectable(row.original),
-        manualSorting: !client,
-        // A shift-click on a header adds its column to the sort, as the next level.
-        enableMultiSort: true,
-        maxMultiSortColCount: MAX_SORT_LEVELS,
-        // With a default sort, a list the user stops sorting is sorted by default again, so the toggle only flips the
-        // direction.
-        enableSortingRemoval: !resource.table.defaultSort,
-        state: {
-            sorting,
-            columnVisibility: {
-                ...layout.columnVisibility,
-                ...(reordering && { [SELECT]: false, [EXPAND]: false }),
-                ...((reordering || !showsActions) && { [ACTIONS]: false }),
+    const { options: clientOptions, state: clientState } = useMemo(
+        () => client?.table(resource.table.columns, query) ?? NO_CLIENT,
+        [client, resource.table.columns, query],
+    );
+    const table = useTable(
+        {
+            ...clientOptions,
+            features: client?.features ?? listFeatures,
+            columns,
+            data: records.data,
+            getRowId: key,
+            enableRowSelection: (row) => isSelectable(row.original),
+            manualSorting: !client,
+            // A shift-click on a header adds its column to the sort, as the next level.
+            enableMultiSort: true,
+            maxMultiSortColCount: MAX_SORT_LEVELS,
+            // With a default sort, a list the user stops sorting is sorted by default again, so the toggle only flips the
+            // direction.
+            enableSortingRemoval: !resource.table.defaultSort,
+            state: {
+                sorting,
+                columnVisibility,
+                columnOrder: layout.columnOrder,
+                columnPinning,
+                columnSizing: layout.columnSizing,
+                ...clientState,
             },
-            columnOrder: layout.columnOrder,
-            columnPinning,
-            columnSizing: layout.columnSizing,
-            rowSelection: selection.rowSelection,
-            ...clientState,
+            onSortingChange: (updater) => {
+                const next = functionalUpdate(updater, sorting);
+                sortBy(sortParam(next.map((level) => ({ name: level.id, descending: level.desc }))));
+            },
+            onColumnVisibilityChange: (updater) =>
+                setLayout((current) => ({
+                    ...current,
+                    columnVisibility: functionalUpdate(updater, current.columnVisibility),
+                })),
+            onColumnSizingChange: (updater) =>
+                setLayout((current) => ({ ...current, columnSizing: functionalUpdate(updater, current.columnSizing) })),
         },
-        onSortingChange: (updater) => {
-            const next = functionalUpdate(updater, sorting);
-            sortBy(sortParam(next.map((level) => ({ name: level.id, descending: level.desc }))));
-        },
-        onColumnVisibilityChange: (updater) =>
-            setLayout((current) => ({
-                ...current,
-                columnVisibility: functionalUpdate(updater, current.columnVisibility),
-            })),
-        onColumnSizingChange: (updater) =>
-            setLayout((current) => ({ ...current, columnSizing: functionalUpdate(updater, current.columnSizing) })),
-        onRowSelectionChange: selection.onRowSelectionChange,
-    });
+        withoutSelection,
+    );
 
     // A long page shows its first rows at once, and the rest in a render of their own that doesn't hold the first paint.
     const settled = useDeferredValue(true, false);
@@ -207,7 +230,6 @@ export function useListTable({
     );
     const rowIndexes = useMemo(() => new Map(shownRows.map((row, index) => [row.id, index])), [shownRows]);
     const groupSpec = (resource.table.groups ?? []).find((group) => group.name === query.group?.name);
-    const titleOf = (group: RecordGroup) => groupTitle(group, groupSpec, t, panel.formattingLocale);
     return {
         table,
         sorting,
@@ -217,13 +239,8 @@ export function useListTable({
         shownRows,
         rowIndexes,
         isCollapsed,
-        titleOf,
-        toggleRow: (rowKey: string) => {
-            const row = shownRows.find((shown) => shown.id === rowKey);
-            if (row?.getCanSelect()) row.toggleSelected();
-        },
         groupProps: (group: RecordGroup) => ({
-            title: titleOf(group),
+            title: groupTitle(group, groupSpec, t, panel.formattingLocale),
             collapsible: !!groupSpec?.collapsible,
             collapsed: isCollapsed(group),
             onToggle: () => setCollapsed((current) => ({ ...current, [groupId(group)]: !current[groupId(group)] })),

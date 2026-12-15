@@ -1,8 +1,8 @@
-import type { BreadcrumbItem as Crumb, NavigationPlace, Panel } from '@halogenhq/core';
-import { Link, usePage } from '@inertiajs/react';
+import { sameJson, type BreadcrumbItem as Crumb, type NavigationPlace, type Panel } from '@halogenhq/core';
+import { Link } from '@inertiajs/react';
 import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, memo } from 'react';
 import { Suspense } from '@/components/suspense';
 import { SidebarToggle, TenantMenu, TenantMenuPlaceholder } from '@/components/shell/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
@@ -25,24 +25,32 @@ import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
+import { usePanel } from '@/lib/panel-context';
 
 // Only a panel with its navigation in the topbar draws it, and only from the sidebar's breakpoint up.
 const TopNavigation = lazyExport(() => import('@/components/shell/top-navigation'), 'TopNavigation');
 
-// The sticky bar above a page (U9). Below the sidebar's breakpoint, a panel with its navigation in the topbar keeps the
-// toggle of the sidebar that opens over the page, which then holds the tenant menu.
-export function AppSidebarHeader({
-    title,
-    breadcrumbs,
-    place,
-    onSearch,
-}: {
+type HeaderProps = {
     title: string;
     breadcrumbs: Crumb[];
     place: NavigationPlace;
     onSearch: () => void;
-}) {
-    const { panel } = usePage().props;
+};
+
+// A page's layout lists its breadcrumbs anew on each response.
+function sameHeader(before: HeaderProps, after: HeaderProps) {
+    return (
+        before.title === after.title &&
+        before.place === after.place &&
+        before.onSearch === after.onSearch &&
+        sameJson(before.breadcrumbs, after.breadcrumbs)
+    );
+}
+
+// The sticky bar above a page (U9). Below the sidebar's breakpoint, a panel with its navigation in the topbar keeps the
+// toggle of the sidebar that opens over the page, which then holds the tenant menu.
+export const AppSidebarHeader = memo(function AppSidebarHeader({ title, breadcrumbs, place, onSearch }: HeaderProps) {
+    const panel = usePanel();
     const { overPage } = useShellSidebar();
     // A sidebar that never collapses has its toggle only where it opens over the page.
     const toggle =
@@ -92,7 +100,7 @@ export function AppSidebarHeader({
             </div>
         </header>
     );
-}
+}, sameHeader);
 
 // The top bar's search field, a button that looks like one and opens the command palette, so the search is in sight
 // and reachable without the keyboard. It shows the hint of the palette's first key binding (`paletteKeys`). Below `md`
@@ -100,7 +108,7 @@ export function AppSidebarHeader({
 // from its hit area rather than a 44 px box in the bar.
 function SearchField({ onOpen }: { onOpen: () => void }) {
     const t = useTranslator();
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const hint = useShortcutHint(paletteKeys(panel).split(' ')[0]);
     return (
         <Button
@@ -150,7 +158,7 @@ export function PageBreadcrumbs({
     breadcrumbs: Crumb[];
     afterToggle?: boolean;
 }) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const t = useTranslator();
     const crumbs =
         panel.withoutBreadcrumbs || (breadcrumbs.length === 1 && breadcrumbs[0].title === title) ? [] : breadcrumbs;

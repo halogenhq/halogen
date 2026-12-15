@@ -1,9 +1,9 @@
 import { describeMissing, registeredElement } from '@halogenhq/core/registry';
-import { usePage } from '@inertiajs/react';
 import { type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { HostElement } from '@/components/host-element';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 import { hostComponent } from '@/lib/registry';
 
 type Props<P> = {
@@ -35,7 +35,7 @@ export function HostComponent<P extends object>({ name, props, fallback = null }
 
 // `isBroken` means that the component's own code failed to load (see `describeMissing`).
 export function UnknownComponent({ name, isBroken = false }: { name: string; isBroken?: boolean }) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const t = useTranslator();
     return (
         <div role="alert" className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">

@@ -59,7 +59,7 @@ Import `test`, `expect` and the helpers from `support.ts`.
 - **The budgets** are in `trace-budgets.ts`, by page and load. Work that lowers a count lowers its budget in the same change. Milliseconds have none, since they follow the machine.
 - **The results** are a table in the job's summary, or on the terminal, and `test-results/trace-<backend>.json`, which CI uploads as `trace-rust` and `trace-go`. Compare two commits by their runs of `trace.yml` or of the `e2e` label.
 - **The cache.** Playwright turns the browser's cache off for a context with a route, as `support.ts`'s fixtures add for the map's tiles. The trace takes Playwright's own `test`, and so holds that a repeat load fetches none of the bundle.
-- **React's commits** aren't here, since `<Profiler>` is off in the production build that the panel ships. `packages/react/src/commits.test.tsx` counts them, and the `frontend` job prints them as notices.
+- **React's commits** aren't here, since `<Profiler>` is off in the production build that the panel ships. `data-table-renders.test.tsx` and `app-layout-renders.test.tsx` in `packages/react/src` name what each change renders.
 - **The JavaScript of each page** has its budget in `packages/react/.size-limit.js` (`halogen-frontend`).
 
 ## Screenshots

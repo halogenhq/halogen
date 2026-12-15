@@ -1,6 +1,6 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { PanelLeftIcon, XIcon } from 'lucide-react';
-import { type CSSProperties, type ReactNode } from 'react';
+import { memo, type CSSProperties, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
@@ -25,6 +25,7 @@ import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useDirection, useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
+import { usePanel } from '@/lib/panel-context';
 
 const SIDEBAR_ID = 'halogen-sidebar';
 
@@ -65,8 +66,8 @@ export function SidebarToggle() {
 
 // Below its breakpoint the sidebar is a sheet over the page even when it never collapses, so that a phone or a
 // portrait tablet keeps its width for the page.
-export function AppSidebar() {
-    const { panel } = usePage().props;
+export const AppSidebar = memo(function AppSidebar() {
+    const panel = usePanel();
     const t = useTranslator();
     const { overPage, collapsed, openOverPage, setOpenOverPage } = useShellSidebar();
     // The sidebar sits at the inline start: the left edge, or the right in a right-to-left page.
@@ -149,7 +150,7 @@ export function AppSidebar() {
             )}
         </Sidebar>
     );
-}
+});
 
 function SidebarSheet({
     side,

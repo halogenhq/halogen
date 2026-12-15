@@ -1,5 +1,5 @@
 import { colorClass, type DatabaseNotification, formatDate, type Notification } from '@halogenhq/core';
-import { InfiniteScroll, usePage } from '@inertiajs/react';
+import { InfiniteScroll } from '@inertiajs/react';
 import { BellOffIcon, CircleCheckIcon, CircleXIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import { useId } from 'react';
 import { Icon } from '@/components/icon';
@@ -11,6 +11,7 @@ import { useDatabaseNotifications } from '@/hooks/use-database-notifications';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 import { useIsWriting } from '@/lib/writes';
 
 const statusIcons = {
@@ -37,7 +38,7 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
         clear,
         open: openAction,
     } = useDatabaseNotifications(open);
-    const panelPath = usePage().props.panel.path;
+    const { path: panelPath } = usePanel();
     const writing = useIsWriting();
     const items = notifications?.map((stored) => (
         <Item

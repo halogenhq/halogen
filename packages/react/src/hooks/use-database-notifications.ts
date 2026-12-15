@@ -3,6 +3,7 @@ import { router, usePage, usePoll } from '@inertiajs/react';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { announce } from '@ui-sdk/core';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
 import { useIsWriting } from '@/lib/writes';
 
@@ -11,9 +12,8 @@ const COUNT = 'unreadDatabaseNotificationsCount';
 
 // Every page carries the count, and the bell reloads it alone, never while a write is in flight (see `isWriting`). UI
 // SDK's live region reads out a rise that a poll finds.
-export function useUnreadDatabaseNotificationsCount(pollingInterval: number | null | undefined): number {
+export function useUnreadDatabaseNotificationsPolling(count: number, pollingInterval: number | null | undefined) {
     const t = useTranslator();
-    const count = usePage().props.unreadDatabaseNotificationsCount ?? 0;
     const { start, stop } = usePoll(
         pollingInterval ?? 0,
         () => ({
@@ -31,7 +31,6 @@ export function useUnreadDatabaseNotificationsCount(pollingInterval: number | nu
         if (writing) stop();
         else start();
     }, [pollingInterval, writing, start, stop]);
-    return count;
 }
 
 type Write = {
@@ -52,8 +51,9 @@ const unread = (notifications: DatabaseNotification[]) =>
 // change shows at once, as an optimistic visit that rolls back, with a toast, when the server refuses it.
 export function useDatabaseNotifications(open: boolean) {
     const { props } = usePage();
+    const panel = usePanel();
     const t = useTranslator();
-    const base = `${props.panel.path}/database-notifications`;
+    const base = `${panel.path}/database-notifications`;
     const count = props.unreadDatabaseNotificationsCount ?? 0;
     const writing = useIsWriting();
 
@@ -152,9 +152,7 @@ export function useDatabaseNotifications(open: boolean) {
             const url = action.url;
             if (!url || action.openUrlInNewTab) return mark(target, read);
             event.preventDefault();
-            mark(target, read, () =>
-                isPanelUrl(url, props.panel.path) ? router.visit(url) : window.location.assign(url),
-            );
+            mark(target, read, () => (isPanelUrl(url, panel.path) ? router.visit(url) : window.location.assign(url)));
         },
     };
 }

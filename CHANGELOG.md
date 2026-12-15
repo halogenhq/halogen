@@ -4,6 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `@halogenhq/core` exports `keepSame`, which keeps the identity of the values that a response brings unchanged.
+
+### Changed
+
+- A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
+- A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
+- The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. `FormStore.autosave` is the last autosave's status, where it was a function.
+
+### Fixed
+
+- A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
+
 ## [0.4.0] - 2026-12-16
 
 [Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).

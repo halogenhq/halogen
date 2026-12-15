@@ -1,12 +1,13 @@
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 
 // A visit to another page asks with the browser's confirmation, and closing or reloading the tab with its prompt. A
 // write, such as the form's own save, a prefetch, and a reload of some of the page's props, such as the sidebar's
 // badges, stay on the form.
 export function useUnsavedChanges(isDirty: boolean) {
-    const alerts = usePage().props.panel.unsavedChangesAlerts ?? false;
+    const alerts = usePanel().unsavedChangesAlerts ?? false;
     const t = useTranslator();
     const message = t('resources.form.unsaved_changes');
 

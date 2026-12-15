@@ -9,11 +9,12 @@ import {
     isPanelUrl,
     pathOf,
 } from '@halogenhq/core';
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { shortcuts } from '@ui-sdk/react/shortcuts';
 import { useEffect, useId, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 
 // The page offers it while the component that declares it is mounted.
 export type KeyBinding = {
@@ -123,7 +124,7 @@ export function useActionKeyBindings(
     running: string | undefined,
     scope?: RefObject<HTMLElement | null>,
 ) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const t = useTranslator();
     useKeyBindings(
         actions
