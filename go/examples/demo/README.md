@@ -512,7 +512,7 @@ Paths are relative to this application, and case names refer to `conformance/htt
 | `halogentest.ReadFormPage`, `ReadInfolist`, `AssertSchemaSnapshot`, `AssertCustomProps`, `Validate` | `tests/posts`, `tests/events`, `tests/panel/settings_test.go` |
 | `halogentest.CallAction`, `CallActionAsShown`, `CallBulkAction`, `CallResourceAction`, `CallFooterAction` and the action assertions | `tests/posts`, `tests/events`, `tests/staff`, `tests/audience`, `tests/panel/settings_test.go` |
 | `halogentest.AssertNotified`, `Toasts`, `AssertDatabaseNotificationSent`, `AssertDatabaseNotificationNotSent`, `AssertNotificationBroadcast` | `tests/posts/notifications_test.go`, `tests/posts/reviewers_test.go`, `tests/audience` |
-| `halogentest.ReadList`, its records, columns, filters, abilities and actions | `tests/posts`, `tests/audience`, `tests/comments`, `tests/events`, `tests/staff` |
+| `halogentest.ReadList`, its records, columns, filters, cells, abilities and actions | `tests/posts`, `tests/audience`, `tests/comments`, `tests/events`, `tests/staff` |
 | `halogentest.NewRelationManager`, `ReadRelationManager` | `tests/staff/relation_managers_test.go`, `tests/posts/relation_managers_test.go`, `tests/events/venue_meetups_test.go` |
 | The global search, activity, tenancy, store, discussion, collaboration, widget, transfer, queue and account helpers | The area of each, as the tests' package docs name them |
 

@@ -320,6 +320,25 @@ func (tb *table) rowActions(key any) map[string]schema.RecordActionState {
 	return rows[keyText(key)]
 }
 
+// cell returns the state of the cell of the column name on the row of the
+// record whose route key is key, the zero state when the row carries none,
+// failing when the table doesn't show the record.
+func (tb *table) cell(key any, name string) schema.CellState {
+	tb.t.Helper()
+	index := slices.Index(tb.keys(), keyText(key))
+	if index < 0 {
+		tb.t.Fatalf("expected %s to show the record %s, but it doesn't", tb.name, keyText(key))
+	}
+	var cells map[string]schema.CellState
+	if states, ok := tb.records().Data[index][schema.CellStates]; ok {
+		if err := json.Unmarshal(states, &cells); err != nil {
+			tb.t.Fatalf("the cells of the record %s don't read: %v", keyText(key), err)
+		}
+	}
+
+	return cells[name]
+}
+
 // bulkAllowed returns the toolbar actions that may run on the record whose
 // route key is key.
 func (tb *table) bulkAllowed(key any) []string {

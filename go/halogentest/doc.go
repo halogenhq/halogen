@@ -58,8 +58,9 @@
 // (AssertCanSeeTableRecords, AssertCanNotSeeTableRecords), how many it matches
 // (AssertCountTableRecords), its columns and filters by name (AssertTableColumnExists,
 // AssertTableFilterExists), the abilities that it grants each record (AssertRecordAllowed,
-// AssertRecordForbidden), each row's actions (AssertRecordActionVisible and its Hidden, Enabled,
-// Disabled and HasURL forms), the toolbar's (AssertBulkActionVisible, AssertBulkActionHidden,
+// AssertRecordForbidden), each row's editable cells (AssertCellEnabled, AssertCellDisabled,
+// AssertCellLabel) and actions (AssertRecordActionVisible and its Hidden, Enabled, Disabled and
+// HasURL forms), the toolbar's actions (AssertBulkActionVisible, AssertBulkActionHidden,
 // AssertBulkActionAllowed, AssertBulkActionNotAllowed) and the header's
 // (AssertHeaderActionVisible, AssertHeaderActionHidden), and an action's label
 // (AssertActionHasLabel). A record's key is any value that names it, an id or a slug, which the

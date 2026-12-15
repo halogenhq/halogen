@@ -1,7 +1,6 @@
 package halogentest
 
 import (
-	"encoding/json/v2"
 	"net/url"
 	"testing"
 
@@ -50,61 +49,4 @@ func TableRecordVersion(t testing.TB, response *webtest.Response, key any) *sche
 	}
 
 	return &version
-}
-
-// AssertCellDisabled asserts that the cell of the column name in the row of
-// the record whose route key is key, on response, a list page, is
-// read-only, as the column's DisabledFunc makes it.
-func AssertCellDisabled(t testing.TB, response *webtest.Response, key any, name string) {
-	t.Helper()
-	if !cellDisabled(t, response, key, name) {
-		t.Errorf("expected the %s cell of the record %v to be read-only, but it is editable", name, key)
-	}
-}
-
-// AssertCellEnabled asserts that the cell of the column name in the row of
-// the record whose route key is key, on response, a list page, is editable.
-func AssertCellEnabled(t testing.TB, response *webtest.Response, key any, name string) {
-	t.Helper()
-	if cellDisabled(t, response, key, name) {
-		t.Errorf("expected the %s cell of the record %v to be editable, but it is read-only", name, key)
-	}
-}
-
-// cellDisabled reports whether the row of the record key, on response, a
-// list page, carries a read-only state for its cell of the column name.
-func cellDisabled(t testing.TB, response *webtest.Response, key any, name string) bool {
-	t.Helper()
-	state := cellState(t, response, key, name)
-	return state.Disabled != nil && *state.Disabled
-}
-
-// AssertCellLabel checks the label that a relationship select renders for a record.
-func AssertCellLabel(t testing.TB, response *webtest.Response, key any, name, want string) {
-	t.Helper()
-	state := cellState(t, response, key, name)
-	if state.Label == nil || *state.Label != want {
-		t.Errorf("the %s cell of record %v should show %q, got %+v", name, key, want, state)
-	}
-}
-
-func cellState(t testing.TB, response *webtest.Response, key any, name string) schema.CellState {
-	t.Helper()
-	listed := &table{t: t, name: "the list", props: listPage(t, response).Props}
-	route := listed.resource().RecordRouteKeyName
-	for _, row := range listed.records().Data {
-		if keyText(row[route]) != keyText(key) {
-			continue
-		}
-		var cells map[string]schema.CellState
-		if states, ok := row[schema.CellStates]; ok {
-			if err := json.Unmarshal(states, &cells); err != nil {
-				t.Fatalf("the record %s's cells: %v", keyText(key), err)
-			}
-		}
-		return cells[name]
-	}
-	t.Fatalf("the list shows no record %s", keyText(key))
-
-	return schema.CellState{}
 }

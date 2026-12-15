@@ -194,6 +194,41 @@ func (l *listAssertions[L]) AssertRecordActionHasURL(key any, name, url string) 
 	return l.self
 }
 
+// AssertCellDisabled asserts that the cell of the column name on the row of
+// the record whose route key is key is read-only, as the column's
+// DisabledFunc makes it.
+func (l *listAssertions[L]) AssertCellDisabled(key any, name string) L {
+	l.table.t.Helper()
+	if state := l.table.cell(key, name); state.Disabled == nil || !*state.Disabled {
+		l.table.t.Errorf("expected the %s cell of the record %s to be read-only, but it is editable", name, keyText(key))
+	}
+
+	return l.self
+}
+
+// AssertCellEnabled asserts that the cell of the column name on the row of
+// the record whose route key is key is editable.
+func (l *listAssertions[L]) AssertCellEnabled(key any, name string) L {
+	l.table.t.Helper()
+	if state := l.table.cell(key, name); state.Disabled != nil && *state.Disabled {
+		l.table.t.Errorf("expected the %s cell of the record %s to be editable, but it is read-only", name, keyText(key))
+	}
+
+	return l.self
+}
+
+// AssertCellLabel asserts that the cell of the column name on the row of
+// the record whose route key is key shows label for its value, as a select
+// over related records does.
+func (l *listAssertions[L]) AssertCellLabel(key any, name, label string) L {
+	l.table.t.Helper()
+	if state := l.table.cell(key, name); state.Label == nil || *state.Label != label {
+		l.table.t.Errorf("expected the %s cell of the record %s to show %q, but its state is %+v", name, keyText(key), label, state)
+	}
+
+	return l.self
+}
+
 // AssertBulkActionVisible asserts that the table offers the toolbar action
 // named name on the selected records: the toolbar holds it, in a group or
 // not, and a record of the page allows it.

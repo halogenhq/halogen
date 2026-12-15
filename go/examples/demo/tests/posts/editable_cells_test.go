@@ -126,7 +126,7 @@ func TestAnEditorChoosesOnlySectionsOfTheTitle(t *testing.T) {
 	ctx := client.Context()
 	editor := tests.As(t, client, models.RoleEditor)
 	list := editor.Get("/admin/forge/posts?sort=id").AssertOK()
-	halogentest.AssertCellLabel(t, list, 1, "category_id", "News")
+	halogentest.ReadList(t, list).AssertCellLabel(1, "category_id", "News")
 	log.take()
 	list.ReloadOnly("records").AssertOK()
 	readsOfSections := 0
@@ -148,7 +148,7 @@ func TestAnEditorChoosesOnlySectionsOfTheTitle(t *testing.T) {
 	}
 	halogentest.UpdateColumn(editor.WithoutRedirects(), "/admin/forge/posts/1", "category_id", foreign.ID, nil).AssertUnprocessable().AssertInvalid("category_id")
 	halogentest.UpdateColumn(editor.From("/admin/forge/posts").WithoutRedirects(), "/admin/forge/posts/9", "category_id", section.ID, halogentest.TableRecordVersion(t, list, 9)).AssertFound()
-	halogentest.AssertCellLabel(t, editor.Get("/admin/forge/posts?sort=id").AssertOK(), 9, "category_id", "Databases")
+	halogentest.ReadList(t, editor.Get("/admin/forge/posts?sort=id").AssertOK()).AssertCellLabel(9, "category_id", "Databases")
 }
 
 func TestACategoryCopyKeepsTheWritersScopeAndRejectsAnOversizedSelection(t *testing.T) {
