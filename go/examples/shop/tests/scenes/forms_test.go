@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/halogentest"
 
 	checkbox "shop/docs/forms/checkbox/admin"
 	colorpicker "shop/docs/forms/color-picker/admin"
@@ -59,9 +60,7 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"layouts/compose/6":           customer(compose.NarrowForm),
 	} {
 		t.Run(id, func(t *testing.T) {
-			if err := build().Boot(); err != nil {
-				t.Fatal(err)
-			}
+			halogentest.AssertResourceBoots(t, build())
 		})
 	}
 }
