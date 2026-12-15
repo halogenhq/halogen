@@ -13,23 +13,16 @@ import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * The props of a tree beside the field contract: the resource's URL, under which it loads its records, the label of
- * the record that it starts with, which the edit page preloads, and the route key of the record being edited, which a
- * tree that ignores it sends.
- */
+// `optionsUrl` is the resource's URL, under which the tree loads its records. `recordKey` goes with the load of a tree
+// that ignores the record being edited.
 type Props = FieldProps<TreeSelect> & {
     optionsUrl: string;
     optionLabel?: string;
     recordKey?: string;
 };
 
-/**
- * A choice of a related record among records that nest, such as a category's parent: a button that shows the chosen
- * record and opens the tree of the records, which it loads from the field-options endpoint as it mounts. Choosing a
- * record closes the tree; a nullable column clears the choice with the button beside it. A record whose parent the
- * options leave out, such as the record being edited, is left out with everything under it.
- */
+// Loads the records as it mounts. A record whose parent the options leave out, such as the record being edited, is left
+// out with everything under it.
 export function TreeSelectField({
     component,
     value,
@@ -127,7 +120,6 @@ export function TreeSelectField({
     );
 }
 
-/** The tree's rows, each branch with the indicator that expands it and its children's group. */
 function Items({ items }: { items: TreeItemData[] }) {
     return items.map((item) => (
         <TreeItem key={item.value} value={item.value}>
@@ -150,7 +142,7 @@ function Items({ items }: { items: TreeItemData[] }) {
     ));
 }
 
-/** The options as a tree: each under the option whose value is its `parent`, from those without one. */
+// Each option goes under the one whose value is its `parent`.
 export function nest(options: SelectOption[]): TreeItemData[] {
     const children = new Map<string | null, SelectOption[]>();
     for (const option of options) {
@@ -168,12 +160,11 @@ export function nest(options: SelectOption[]): TreeItemData[] {
     return under(null);
 }
 
-/** The values of every branch of the tree. */
 function branches(items: TreeItemData[]): string[] {
     return items.flatMap((item) => (item.children ? [item.value, ...branches(item.children)] : []));
 }
 
-/** The values of the options above `value`, which start expanded so that the chosen one shows. */
+// They start expanded, so that the chosen option shows.
 function ancestors(options: SelectOption[], value: string | null): string[] {
     const parents = new Map(options.map((option) => [option.value, option.parent ?? null]));
     const above: string[] = [];
@@ -185,10 +176,7 @@ function ancestors(options: SelectOption[], value: string | null): string[] {
     return above;
 }
 
-/**
- * Every option of the tree, which it loads from `url` once, with `params`, once no save is in flight (see
- * `afterWrites`).
- */
+// Loads them once, after a save in flight (see `afterWrites`).
 function useTreeOptions(url: string, params: Record<string, string>) {
     const { data, error, loading } = useJson<unknown>(url, { params });
     const items = Array.isArray(data) ? (data as SelectOption[]) : [];

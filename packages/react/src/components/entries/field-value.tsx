@@ -8,23 +8,19 @@ import type {
     SelectOption,
     TextEntry,
 } from '@halogenhq/core';
-import { lazy } from 'react';
 import { Suspense } from '@/components/suspense';
 import { isBlank } from '@/components/columns/placeholder';
 import { EntryView } from '@/components/entries/entry';
 import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
+import { lazyExport } from '@/lib/lazy';
 
 // Loaded on the first View page that shows Markdown or rich text, since it brings marked and DOMPurify.
-const RichText = lazy(() => import('@/components/entries/rich-text').then((module) => ({ default: module.RichText })));
+const RichText = lazyExport(() => import('@/components/entries/rich-text'), 'RichText');
 
-/**
- * A field of a View page without an infolist, as an entry shows it: its value as text, the label of the option it
- * chose, a yes or no, a date in the viewer's locale and time zone, a swatch, code, pairs, or rendered Markdown and rich
- * text, under its label, or a dash without one. It has no control, hint, placeholder or toolbar. `optionLabel` names
- * what a relationship field chose.
- */
+// A View page without an infolist shows its form's fields this way, with no control, hint, placeholder or toolbar.
+// `optionLabel` names what a relationship field chose.
 export function FieldValue({
     component,
     value,
@@ -107,11 +103,8 @@ export function FieldValue({
     }
 }
 
-/**
- * A text field's value as text under its label, read-only: it keeps the text box's role, which names it by its label
- * and says that it is read-only, so that a screen reader reads it as the field it shows, and takes the focus as a
- * read-only input does.
- */
+// Keeps the text box's role, which names it by its label and says that it is read-only, and takes the focus as a
+// read-only input does.
 function ReadOnlyText({
     component,
     value,
@@ -152,7 +145,6 @@ function ReadOnlyText({
     );
 }
 
-/** The labels of the options that `value` chose, or of the related records that `optionLabel` names. */
 function chosen(
     component: { options?: SelectOption[]; optionGroups?: { options: SelectOption[] }[] },
     value: unknown,

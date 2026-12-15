@@ -1,4 +1,4 @@
-import type { Discussion, DiscussionMessage as Message, DiscussionUser } from '@halogenhq/core';
+import type { Discussion, DiscussionMessage as Message, DiscussionThread, DiscussionUser } from '@halogenhq/core';
 import {
     deleteMessage,
     discussionDraftKey,
@@ -14,7 +14,7 @@ import { useRemember, usePoll } from '@inertiajs/react';
 import { DialogContent } from '@ui-sdk/react/dialog';
 import { announce } from '@ui-sdk/core';
 import { XIcon } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DiscussionComposer } from '@/components/discussions/discussion-composer';
 import { DiscussionMessage } from '@/components/discussions/discussion-message';
 import { controlSurface } from '@/components/fields/control-state';
@@ -23,13 +23,7 @@ import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * A page's discussion in a sheet beside the page, which leaves the page usable, so that the user keeps editing while it
- * is open, and fills the screen below `sm`. It loads the newest messages, then older ones on request, groups replies
- * under their messages one level deep, and reloads every message it shows as the page's `discussion` prop does: on the
- * context's channel in a panel that broadcasts, or by polling while it is open. A polite live region reads out the others' new messages, and
- * the composer keeps its draft per discussion in Inertia's remembered state and the focus once a message is sent.
- */
+// Leaves the page usable beside it, so that the user keeps editing while it is open.
 export function DiscussionSheet({
     discussion,
     seenKey,
@@ -75,29 +69,28 @@ export function DiscussionSheet({
 
     // The newest messages as the sheet opens, and as the page's `discussion` prop reloads, every message shown again,
     // so that an edit or a delete of one that an older page brought shows too.
+    const show = useEffectEvent((thread: DiscussionThread) => {
+        remember(thread.messages, loaded);
+        setBefore(thread.before ?? null);
+        setLoaded(true);
+    });
     useEffect(() => {
         const controller = new AbortController();
         fetchLoaded(url, oldest.current, controller.signal).then(
-            (thread) => {
-                remember(thread.messages, loaded);
-                setBefore(thread.before ?? null);
-                setLoaded(true);
-            },
+            (thread) => show(thread),
             () => {},
         );
         return () => controller.abort();
         // The prop's identity changes with each reload, live or polled.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [url, discussion]);
 
     const interval = (discussion.pollingInterval ?? 0) * 1000;
-    const poll = usePoll(interval, { only: ['discussion'] }, { autoStart: false });
+    const { start, stop } = usePoll(interval, { only: ['discussion'] }, { autoStart: false });
     useEffect(() => {
         if (!interval) return;
-        poll.start();
-        return () => poll.stop();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [interval]);
+        start();
+        return stop;
+    }, [interval, start, stop]);
 
     async function older() {
         if (!before) return;

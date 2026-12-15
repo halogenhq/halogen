@@ -7,17 +7,13 @@ import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** The CSS colors of a value: the value itself, or each item of a list, leaving out what isn't text. */
 export function colorsOf(value: unknown): string[] {
     return (Array.isArray(value) ? value : [value]).filter(
         (color): color is string => typeof color === 'string' && color !== '',
     );
 }
 
-/**
- * A swatch beside the text of each of `colors`, which names it to everyone who can't tell the swatch apart, on one
- * line or, with `wrap`, on as many as they take.
- */
+// The text names the color to everyone who can't tell the swatch apart.
 export function ColorSwatches({ colors, wrap }: { colors: string[]; wrap?: boolean }) {
     return (
         <span className={cn('inline-flex items-center gap-x-2 gap-y-1', wrap && 'flex-wrap')}>
@@ -37,11 +33,6 @@ export function ColorSwatches({ colors, wrap }: { colors: string[]; wrap?: boole
     );
 }
 
-/**
- * The value, a CSS color, as a swatch beside its text, which names it to everyone who can't tell the swatch apart, or
- * a swatch for each color of a list, on one line or, with `wrap`, on as many as they take. `copyable` adds a button
- * that copies the colors.
- */
 export function ColorColumnCell({ column, value }: ColumnCellProps<ColorColumn>) {
     const t = useTranslator();
     const colors = colorsOf(value);

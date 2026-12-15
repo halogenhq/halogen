@@ -12,7 +12,7 @@ describe('FileUploadField', () => {
     const cover = { ...base, name: 'cover', label: 'Cover', image: true, maxSize: 1 };
     const posts = { resource: 'posts', record: '7' };
 
-    /** Answers each upload with the token of its file's name, once `release` lets it through. */
+    // Answers each upload with the token of its file's name, once `release` lets it through.
     function serve() {
         const waiting: (() => void)[] = [];
         const request = vi.fn(

@@ -2,12 +2,9 @@ import { router } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
-/**
- * After a visit to another page, or back or forward through the history, moves the focus to `heading`, the page's
- * `h1`, and announces `title`, the page's title, as a full page load would. The focus would otherwise stay on the
- * link that was followed, or fall to the body when that link is gone. A visit that stays on its URL, such as a sort,
- * a save that fails validation or a delete from the list, leaves the focus where it is.
- */
+// A visit to another page, or back or forward through the history, moves the focus to the heading and announces the
+// title, as a full page load would: the focus would otherwise stay on the link that was followed, or fall to the body
+// when that link is gone. A visit that stays on its URL leaves the focus where it is.
 export function useRouteFocus(heading: RefObject<HTMLElement | null>, title: string, hidden = false) {
     const current = useRef({ title, hidden });
     const pending = useRef(false);

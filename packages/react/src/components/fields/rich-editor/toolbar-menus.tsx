@@ -20,11 +20,7 @@ import { useTranslator } from '@/lib/i18n';
 import { TOOLS } from './tools';
 import { keepSelection, useTools } from './tools-context';
 
-/**
- * The tools of a dropdown or of the overflow menu, as menu items: with their labels beside their icons when `textual`,
- * or else as icons named for assistive technology and on hover. A tool that says whether its format is on is a
- * checkbox item.
- */
+// With their labels beside their icons when `textual`, or else as icons named for assistive technology and on hover.
 export function MenuTools({
     tools,
     textual,
@@ -32,7 +28,7 @@ export function MenuTools({
 }: {
     tools: RichEditorTool[];
     textual: boolean;
-    /** The menu's trigger, beside which the link's popover opens, since the menu closes as it does. */
+    // The link's popover opens beside the menu's trigger, since the menu closes as it does.
     opener: RefObject<HTMLElement | null>;
 }) {
     const t = useTranslator();
@@ -106,11 +102,9 @@ export function MenuTools({
     );
 }
 
-/** The classes of a menu item that shows its tool's icon alone, as a cell of the dropdown's grid. */
+// A cell of the dropdown's grid, which shows its tool's icon alone.
 const iconItemClassName =
     "flex size-(--control-h) cursor-default items-center justify-center rounded-md outline-hidden select-none data-checked:bg-inset data-checked:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 data-[highlighted]:bg-inset [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
-
-/** The text color tool: a menu of the editor's colors and the default one, which shows the color of the selection. */
 
 export function ColorMenu() {
     const t = useTranslator();
@@ -136,7 +130,6 @@ export function ColorMenu() {
     );
 }
 
-/** The custom blocks tool or the merge tags tool: a menu of what it inserts. */
 export function InsertMenu({ tool }: { tool: 'customBlocks' | 'mergeTags' }) {
     const t = useTranslator();
     const { icon: ToolIcon, label } = TOOLS[tool];
@@ -159,7 +152,6 @@ export function InsertMenu({ tool }: { tool: 'customBlocks' | 'mergeTags' }) {
     );
 }
 
-/** What the custom blocks tool or the merge tags tool inserts, as a group of menu items under the tool's label. */
 function InsertItems({ tool }: { tool: 'customBlocks' | 'mergeTags' }) {
     const t = useTranslator();
     const { editor, blocks, onInsertBlock, mergeTags } = useTools();
@@ -195,7 +187,7 @@ function InsertItems({ tool }: { tool: 'customBlocks' | 'mergeTags' }) {
     );
 }
 
-/** The panel's names of the default colors, which the server sends without a label. */
+// The server sends the default colors without a label.
 const COLOR_LABELS: Record<string, MessageKey> = {
     red: 'forms.fields.editor.color_red',
     orange: 'forms.fields.editor.color_orange',
@@ -207,7 +199,6 @@ const COLOR_LABELS: Record<string, MessageKey> = {
     pink: 'forms.fields.editor.color_pink',
 };
 
-/** The colors of the text color tool, as a group of radio items, the default color first. */
 function ColorItems() {
     const t = useTranslator();
     const { editor, color, colors } = useTools();

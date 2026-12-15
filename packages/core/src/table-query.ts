@@ -3,10 +3,10 @@ import { groupParam } from './table-group';
 import { defaultLevels, sortParam } from './table-sort';
 import { isBlankText } from './whitespace';
 
-/** A list's query string, by key, as a visit sends it; an `undefined` value sends none. */
+// An `undefined` value sends none.
 export type ListParams = Record<string, FilterValue | number | undefined>;
 
-/** The props of a list's page that change with its query: its records, and what they allow. */
+// The props of a list's page that change with its query.
 export const RECORD_PROPS = [
     'records',
     'groups',
@@ -20,10 +20,8 @@ export const RECORD_PROPS = [
     'summaries',
 ];
 
-/**
- * The props that a cell's write reloads on a list that scrolls infinitely: those of the written row alone, which the
- * server reads as the redirect's `row` names it and the page matches by route key, and the tabs' counts.
- */
+// What a cell's write reloads on a list that scrolls infinitely: the written row alone, which the server reads as the
+// redirect's `row` names it and the page matches by route key, and the tabs' counts.
 export const ROW_PROPS = [
     'records',
     'can',
@@ -34,10 +32,10 @@ export const ROW_PROPS = [
     'tabCounts',
 ];
 
-/** The query string's group, which an empty value sends to turn a default group off. */
+// An empty value turns a default group off.
 export const GROUP = 'group';
 
-/** The name under which the inputs' searches hold the list's own, beside each column's that searches on its own. */
+// Holds the list's own search, beside each column's that searches on its own.
 export const LIST_SEARCH = '';
 
 // A reorderable table takes only this list's order, its default sort, which the server sends as the query's sort when
@@ -53,8 +51,7 @@ export function listsTableOrder(query: TableQuery, table: Pick<Table, 'defaultSo
     return !searched && !filtered && !query.group && (!sort || sort === sortParam(defaultLevels(table)));
 }
 
-/** The searches as a list's inputs hold them: the list's, under `LIST_SEARCH`, and each column's that searches alone. */
-export function querySearches(query: TableQuery): Record<string, string> {
+export function querySearches(query: Pick<TableQuery, 'search' | 'searchColumns'>): Record<string, string> {
     return { ...query.searchColumns, [LIST_SEARCH]: query.search ?? '' };
 }
 
@@ -62,14 +59,14 @@ function searchValue(value?: string | null) {
     return value && !isBlankText(value) ? value : undefined;
 }
 
-/** Whether two sets of searches search the same, a blank search counting as none. */
+// A blank search counts as none.
 export function sameSearches(a: Record<string, string>, b: Record<string, string>): boolean {
     return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(
         (name) => searchValue(a[name]) === searchValue(b[name]),
     );
 }
 
-/** The query string of `searches`, each column's that is blank sending none. */
+// A column's blank search sends none.
 export function searchParams(searches: Record<string, string>): ListParams {
     return Object.fromEntries(
         Object.entries(searches).map(([name, value]) => [
@@ -79,11 +76,8 @@ export function searchParams(searches: Record<string, string>): ListParams {
     );
 }
 
-/**
- * The query string of a list that `query` describes, with `changes`, filtered by `filters`, on the tab `tab` of a table
- * with tabs. A list whose filters the user cleared sends an empty `filter[]`, as the filters' defaults would filter it
- * otherwise; `defaults` sends none, to filter it by them again.
- */
+// A list whose filters the user cleared sends an empty `filter[]`, as the filters' defaults would filter it otherwise.
+// `defaults` sends none, to filter it by them again.
 export function listParams(
     table: Table,
     query: TableQuery,
@@ -112,7 +106,6 @@ export function listParams(
     return cleared ? { ...data, 'filter[]': '' } : data;
 }
 
-/** The address `href` without the query string keys of the table under `namespace`, which a visit then sets. */
 export function withoutNamespace(href: string, namespace: string): string {
     const url = new URL(href);
     const kept = new URLSearchParams([...url.searchParams].filter(([key]) => !key.startsWith(`${namespace}[`)));
@@ -120,7 +113,7 @@ export function withoutNamespace(href: string, namespace: string): string {
     return query ? `${url.pathname}?${query}` : url.pathname;
 }
 
-/** A table's query string keys under `namespace`: `page` is `posts[page]`, and `filter[status]` `posts[filter][status]`. */
+// `page` is `posts[page]`, and `filter[status]` `posts[filter][status]`.
 export function namespaced(namespace: string, params: ListParams): ListParams {
     return Object.fromEntries(
         Object.entries(params).map(([key, value]) => {

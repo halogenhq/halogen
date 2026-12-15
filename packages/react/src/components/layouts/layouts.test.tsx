@@ -40,7 +40,7 @@ const wizard = [
 
 type Overrides = Partial<Pick<FormStore, 'errors' | 'processing' | 'validate' | 'validating'>>;
 
-/** Renders the form over its store, with `overrides` of the store's state, and the form's buttons for a wizard. */
+// `overrides` change the store's state.
 function Form({ schema, overrides }: { schema: Component[]; overrides: Overrides }) {
     const store = { ...useFormStore({ components: schema, operation: 'create' }), ...overrides };
     return (

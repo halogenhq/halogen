@@ -22,40 +22,32 @@ import { optimisticRows } from '@/lib/optimistic-rows';
 import { toast } from '@/lib/toast';
 
 type Props = {
-    /** The schema's actions, such as the table's `recordActions`. */
+    // Such as the table's `recordActions`.
     items: ActionItem[];
-    /** What each action is on the record, by name. The record doesn't show an action without one. */
+    // By the action's name. The record doesn't show an action without a state.
     states: Record<string, RecordActionState>;
     resource: Resource;
     record: ResourceRecord;
-    /** The record's URL, under which its actions run. */
+    // The record's actions run under it.
     recordUrl: string;
-    /** The resource's URL, under which the actions that run on no record run, such as a page header's. */
+    // The actions that run on no record, such as a page header's, run under it.
     resourceUrl?: string;
     runner: ActionRunner;
-    /** How an action's trigger shows when the action doesn't say. */
+    // For an action that doesn't say its own.
     view: ActionView;
-    /** Classes beside the row's own, such as `flex-wrap` in a page's header. */
+    // Such as `flex-wrap` in a page's header.
     className?: string;
     // A place that is a line of text, as an entry's suffix or a record's card, keeps the triggers that high.
     inline?: boolean;
-    /** The keys of the table's selected records, which an action that reads the selection runs on. */
+    // For an action that reads the table's selection.
     selected?: string[];
-    /**
-     * The page prop that holds the table of the record's row when another page embeds the table, such as a relation
-     * manager's `relationManager:comments`, whose records an optimistic action shows the outcome in. A list's rows are
-     * the page's own `records`.
-     */
+    // The page prop of a table that another page embeds, such as a relation manager's `relationManager:comments`, whose
+    // row shows an optimistic action's outcome. A list's rows are the page's own `records`.
     tableProp?: string;
 };
 
-/**
- * A record's actions in a page's header: each that the record shows, as its trigger or in its group's menu. An action
- * without a modal runs at once, spinning its trigger; one that asks for confirmation or has fields opens its modal
- * first. The built-in Edit and View are links to the record's pages, and the built-in Delete asks to confirm the
- * record's deletion. An action that the policy denies with `authorizationNotification` shows the denial as a toast, and
- * doesn't run.
- */
+// The built-in Edit and View are links to the record's pages. An action that the policy denies with
+// `authorizationNotification` shows the denial as a toast, and doesn't run.
 export function RecordActions(props: Props) {
     const { items, view, className, inline } = props;
     const { element, states, run, running } = useRecordRun(props);
@@ -66,15 +58,11 @@ export function RecordActions(props: Props) {
     );
 }
 
-/** A table's row actions in their two slots: the one shown inline, and the trailing menu of the others. */
 export type RowSlots = { primary?: ActionItem; menu?: ActionGroup };
 
-/**
- * How a table lays its rows' actions out, the same on every list. The row opens its record, so the built-in Edit and
- * View go in the trailing menu, unless the table's rows open nothing, as an embedded table's don't. One action may show
- * inline: the first that isn't a danger action, or a group that joins its buttons. Every other action goes in the
- * trailing menu, which keeps a single group's label and sections, so that a row never shows a destructive link.
- */
+// The row opens its record, so the built-in Edit and View go in the trailing menu, unless the table's rows open
+// nothing. One action may show inline: the first that isn't a danger action, or a group that joins its buttons, so that
+// a row never shows a destructive link.
 export function rowSlots(items: ActionItem[], rowsOpenRecords: boolean): RowSlots {
     const primary = items.find((item) =>
         'group' in item
@@ -90,21 +78,17 @@ export function rowSlots(items: ActionItem[], rowsOpenRecords: boolean): RowSlot
     return { primary, menu };
 }
 
-/** Whether the record shows any action of `item`. */
 export function isShown(item: ActionItem, states: Record<string, RecordActionState>) {
     return actionsOf([item]).some((action) => states[action.name]);
 }
 
 type RowProps = Props & {
     slots: RowSlots;
-    /** Which slots any row of the page fills, which every row keeps room for, so that the slots line up. */
+    // The slots that any row of the page fills, which every row keeps room for, so that they line up.
     reserved: { primary: boolean; menu: boolean };
 };
 
-/**
- * A table's row actions in stable slots (see `rowSlots`): a slot that this row leaves empty, but another row fills,
- * keeps its room, so that the actions line up down the table.
- */
+// A slot that this row leaves empty, but another row fills, keeps its room (see `rowSlots`).
 export function RowActions(props: RowProps) {
     const { view, slots, reserved, inline } = props;
     const { element, states, run, running } = useRecordRun(props);
@@ -128,7 +112,6 @@ export function RowActions(props: RowProps) {
     );
 }
 
-/** An item's trigger: an action's own, or its group's menu or joined buttons. */
 function trigger(
     item: ActionItem,
     index: number,
@@ -157,9 +140,7 @@ function trigger(
     );
 }
 
-/**
- * How a record's actions run (see `recordActionRun`), with their shortcuts, which run on the row that holds the focus.
- */
+// The shortcuts run on the row that holds the focus.
 function useRecordRun(props: Props) {
     const t = useTranslator();
     const { states, url, run } = recordActionRun(props, t);
@@ -170,17 +151,13 @@ function useRecordRun(props: Props) {
     return { element, states, run, running };
 }
 
-/** What `recordActionRun` needs: the record's actions, what each is on it, and where and through what they run. */
 export type RecordRunProps = Pick<
     Props,
     'items' | 'states' | 'resource' | 'record' | 'recordUrl' | 'resourceUrl' | 'runner' | 'selected' | 'tableProp'
 >;
 
-/**
- * How a record's actions run: what each is on the record, the URL that each runs at, and `run`. An action that reads
- * the table's selection posts the selected records' keys in its input, and waits, disabled with a hint, until records
- * are selected.
- */
+// An action that reads the table's selection posts the selected records' keys in its input, and waits, disabled with a
+// hint, until records are selected.
 export function recordActionRun(
     {
         items,
@@ -221,10 +198,8 @@ export function recordActionRun(
     return { states, url, run };
 }
 
-/**
- * What a page shows of `record` at once as an optimistic action runs on it: its row in the table that lists it, with
- * `patch` over its values, the record's own patch from its state or else the action's.
- */
+// What an optimistic action shows at once: the record's own patch from its state, or else the action's, over the row's
+// values.
 function optimisticRow(
     resource: Resource,
     record: ResourceRecord,
@@ -237,7 +212,7 @@ function optimisticRow(
     return optimisticRows(keyName, (each) => each === key, patch, tableProp);
 }
 
-/** `states`, with each shown action that reads the selection disabled while nothing is selected. */
+// An action that reads the selection is disabled while nothing is selected.
 function withSelection(
     states: Record<string, RecordActionState>,
     actions: Action[],
@@ -254,10 +229,7 @@ function withSelection(
     };
 }
 
-/**
- * The modal's wording on the record: its heading names the record, and the built-in Delete's says what goes, with a
- * button that names it.
- */
+// The built-in Delete's says what goes, with a button that names it.
 function wording(action: Action, resource: Resource, record: ResourceRecord, t: Translator): RunOptions {
     const title = recordTitle(resource, record);
     if (builtinName(action) !== 'delete') return { record: title };

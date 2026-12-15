@@ -7,7 +7,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { isCustomColumn } from '@halogenhq/core/table';
-import { lazy, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import type { CellEdit, CellWrite } from '@/components/columns/cell-write';
 import { ColorColumnCell } from '@/components/columns/color-column';
@@ -19,10 +19,9 @@ import { HostComponent } from '@/components/host-component';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
+import { lazyExport } from '@/lib/lazy';
 
-const EditableCell = lazy(() =>
-    import('@/components/columns/editable-cell').then((module) => ({ default: module.EditableCell })),
-);
+const EditableCell = lazyExport(() => import('@/components/columns/editable-cell'), 'EditableCell');
 
 // A cell that the user may not change has no `write`.
 export type ColumnCellProps<C> = { column: C; value: unknown; record: ResourceRecord; write?: CellWrite | null };

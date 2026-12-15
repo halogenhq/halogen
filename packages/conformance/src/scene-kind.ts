@@ -13,7 +13,6 @@ import type {
     WidgetsScene,
 } from './case.gen';
 
-/** Each kind of scene, with the scene it names. */
 export type ScenesByKind = {
     form: FormScene;
     infolist: InfolistScene;
@@ -28,14 +27,11 @@ export type ScenesByKind = {
     menu: MenuScene;
 };
 
-/** What a scene shows, which its keys tell, since the frozen corpus gives a scene no `kind`. */
+// A scene's keys tell its kind, since the frozen corpus gives it no `kind`.
 export type SceneKind = keyof ScenesByKind;
 
-/**
- * The kind of `scene`, by the keys that it holds, in an order that tells apart the scenes that share one: an action's
- * scene and a resource's page hold a resource as a list does, a form's and an infolist's a record, and a dashboard's
- * page its widgets' data as the widgets' scene does.
- */
+// The order tells apart the kinds that share a key: an action's scene and a resource's page hold a resource as a list
+// does, a form's and an infolist's a record, and a dashboard's page its widgets' data as the widgets' scene does.
 export function sceneKind(scene: Scene): SceneKind {
     if ('toasts' in scene) return 'notification';
     if ('menu' in scene) return 'menu';
@@ -50,7 +46,6 @@ export function sceneKind(scene: Scene): SceneKind {
     return 'customPage';
 }
 
-/** Whether `scene` is of `kind`, which narrows it to that kind's scene. */
 export function isScene<K extends SceneKind>(scene: Scene, kind: K): scene is ScenesByKind[K] {
     return sceneKind(scene) === kind;
 }

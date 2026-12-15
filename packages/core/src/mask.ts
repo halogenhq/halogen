@@ -2,13 +2,9 @@ import { decimalParts, readDigits, shifted } from './format';
 import { trim } from './whitespace';
 import type { Mask } from './contract.gen';
 
-/** A money mask's separators and the digits of its fraction. */
 type MoneyMask = Extract<Mask, { money: unknown }>['money'];
 
-/**
- * A number as a money mask shows it, with its thousands grouped and its fraction at the mask's precision, such as
- * `1,250,000` or `19.90`. An empty value shows nothing, and text that isn't a number shows as it is.
- */
+// Such as `1,250,000` or `19.90`. Text that isn't a number shows as it is.
 export function formatMoney(value: unknown, money: MoneyMask): string {
     if (value == null) return '';
     const text = trim(String(value));
@@ -29,10 +25,7 @@ export function formatMoney(value: unknown, money: MoneyMask): string {
     return (sign === '-' ? '-' : '') + grouped + (decimals ? money.decimal + decimals : '');
 }
 
-/**
- * What a money mask writes for `text` as typed: the number that it reads once its separators are dropped, `null` for
- * an empty input, or the text as typed when it isn't a number, which the server then refuses.
- */
+// `null` for an empty input, or the text as typed when it isn't a number, which the server then refuses.
 export function parseMoney(text: string, money: MoneyMask): number | string | null {
     const typed = trim(text);
     if (typed === '') return null;
@@ -40,11 +33,8 @@ export function parseMoney(text: string, money: MoneyMask): number | string | nu
     return !plain.startsWith('+') && decimalParts(plain) ? readDigits(plain) : text;
 }
 
-/**
- * `text` written through a pattern mask, such as `99-aaaa`: `9` takes a digit, `a` a letter and `*` either, and any
- * other character of the pattern is typed for the user. A character that its place doesn't take is dropped, and the
- * text stops where the pattern does.
- */
+// In a pattern such as `99-aaaa`, `9` takes a digit, `a` a letter and `*` either, and any other character is typed for
+// the user. A character that its place doesn't take is dropped.
 export function formatPattern(text: string, pattern: string): string {
     let written = '';
     let index = 0;

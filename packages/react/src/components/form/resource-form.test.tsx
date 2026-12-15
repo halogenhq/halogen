@@ -15,7 +15,7 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-/** The Next button, once the wizard's chunk has loaded. */
+// Waits for the wizard's chunk.
 const next = () => screen.findByRole('button', { name: 'Next' }, { timeout: 3000 });
 
 const text = (name: string, label: string) => ({ component: 'TextInput', name, label, required: true });
@@ -30,7 +30,6 @@ const wizard = [
     },
 ] as Component[];
 
-/** An issue resource whose edit form is a wizard, locked or not. */
 function issues(locked: boolean) {
     return {
         slug: 'issues',

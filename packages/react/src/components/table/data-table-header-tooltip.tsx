@@ -1,10 +1,7 @@
 import { CircleHelpIcon } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
-/**
- * A column header's explanation, `headerTooltip` in its schema, which names its help button. It shows on hover and
- * focus, and a press opens and closes it, as on a touch screen, which has no hover (UI SDK's toggleable tooltip).
- */
+// A press opens and closes the tooltip too, as on a touch screen, which has no hover (UI SDK's toggleable tooltip).
 export function DataTableHeaderTooltip({ text }: { text: string }) {
     return (
         <Tooltip toggleable type="label">

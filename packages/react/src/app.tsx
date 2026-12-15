@@ -15,16 +15,17 @@ import {
 import { defineHalogenElement, loadAssetModules, registeredElement } from '@halogenhq/core/registry';
 import { xhrHttpClient, type Page, type SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
-import { lazy, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { needsHeadingProps, renderHooksOn } from '@/components/render-hook';
 import { initializeAppearance } from '@/hooks/use-appearance';
+import { lazyExport } from '@/lib/lazy';
 import { loadHostComponent } from '@/lib/registry';
 import { isHalogenPage, pages } from '@/lib/pages';
 import { toast } from '@/lib/toast';
 import type { LayoutProps } from '@/types';
 
-/** Halogen's own page `name`, such as `Halogen/Resources/Index`. */
+// `name` is such as `Halogen/Resources/Index`.
 async function halogenPage(name: string): Promise<ComponentType> {
     if (!isHalogenPage(name)) throw new Error(`Page not found: ${name}`);
     return (await pages[name]()).default as ComponentType;
@@ -36,19 +37,17 @@ const layouts = {
 };
 const loadedLayouts: Partial<Record<keyof typeof layouts, ComponentType<LayoutProps & { children: ReactNode }>>> = {};
 
-/**
- * The persistent layout of a page: it stays mounted across visits between pages that share it. A member's error page
- * renders in the panel's layout, and anyone else's on its own.
- */
+// Stays mounted across visits between pages that share it. A member's error page renders in the panel's layout, and
+// anyone else's on its own.
 function layoutOf(name: string, page?: Page<SharedPageProps>): keyof typeof layouts | null {
     if (name === 'Halogen/Error') return page && isMember(page.props) ? 'app' : null;
     return name.startsWith('Halogen/Auth/') || name.startsWith('Halogen/OAuth/') ? 'auth' : 'app';
 }
 
-/** The shared props of the page shown, which a failed visit's toast is worded in. */
+// Words a failed visit's toast.
 let current: Partial<SharedProps> = {};
 
-/** Keeps `<html lang dir>`, which the server writes on the first page, on the locale of the page a visit shows. */
+// The server writes `<html lang dir>` on the first page only.
 function followLocale({ detail: { page } }: { detail: { page: Page<SharedPageProps> } }) {
     current = page.props;
     const { panel, translations } = page.props;
@@ -77,9 +76,9 @@ router.on('httpException', ({ detail: { response } }) => {
     return false;
 });
 
-const Toaster = lazy(() => import('@/components/toaster').then(({ Toaster }) => ({ default: Toaster })));
+const Toaster = lazyExport(() => import('@/components/toaster'), 'Toaster');
 
-/** The `Toaster`, mounted with the first toast (`requestToaster`). */
+// The `Toaster` mounts with the first toast (`requestToaster`).
 function Toasts() {
     const shown = useSyncExternalStore(subscribeToToasts, hasToasts);
     return shown ? (

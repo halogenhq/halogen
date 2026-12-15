@@ -12,11 +12,7 @@ import type { LayoutProps } from '@/types';
 
 type Props = AuthResetPasswordProps;
 
-/**
- * Sets a new password through the link that the password reset emailed, with the form that the page builds: the
- * login from the link, read-only, and the new password twice, which the user may reveal unless the panel says
- * otherwise. A link that expired offers a new one instead.
- */
+// The emailed link gives the login, which shows read-only. A link that expired offers a new one instead.
 export default function ResetPassword(props: Props) {
     return props.isExpired ? <Expired url={props.requestPasswordResetUrl} /> : <NewPassword {...props} />;
 }

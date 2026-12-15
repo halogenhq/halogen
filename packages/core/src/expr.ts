@@ -3,19 +3,15 @@ import { isObject } from './json';
 import { isBlankText } from './whitespace';
 import type { Expr, FieldBase, Operand } from './contract.gen';
 
-/** The props that make a field respond to the form's values. */
 export type Conditions = Pick<
     FieldBase,
     'visibleWhen' | 'hiddenWhen' | 'requiredWhen' | 'disabledWhen' | 'dehydratedWhenHidden'
 >;
 
-/** What a field's conditions make of it: `required` only says whether `requiredWhen` holds. */
+// `required` only says whether `requiredWhen` holds.
 export type FieldState = { hidden: boolean; required: boolean; disabled: boolean };
 
-/**
- * Whether `expr` holds over `values`. It agrees with every backend's evaluator on every case of
- * `conformance/vectors/expr-cases.json`, which each of them runs too.
- */
+// Agrees with every backend's evaluator on each case of `conformance/vectors/expr-cases.json`.
 export function evaluate(expr: Expr, values: FormValues): boolean {
     switch (expr.op) {
         case 'isTrue':
@@ -69,18 +65,11 @@ export function fieldState(field: Conditions, values: FormValues): FieldState {
     };
 }
 
-/**
- * The state of every field, and the values the form submits with it. A hidden or disabled field submits nothing,
- * unless it keeps its value while hidden (`dehydratedWhenHidden`), which can change the other fields' conditions, so
- * this repeats until no field's state changes: the server then reaches the same states from the submitted values. `valuesWithout` gives the values that the form submits when
- * the named fields submit nothing.
- *
- * Conditions that read one another in a cycle, such as a field hidden while it is filled, may never settle, and the
- * server rejects them when the panel boots. When a round per field, and one more, leave some field's state still
- * changing, `unsettled` names the fields whose state the last round changed, in form order, as the server's `422`
- * names them. Those fields are then disabled and submit nothing, rather than keep whichever state the last round
- * left.
- */
+// A hidden or disabled field submits nothing, unless it keeps its value while hidden (`dehydratedWhenHidden`), which
+// can change the other fields' conditions, so this repeats until no field's state changes: the server then reaches the
+// same states from the submitted values. Conditions that read one another in a cycle, which the server refuses at boot,
+// may never settle: after a round per field and one more, `unsettled` names the fields whose state the last round
+// changed, in form order, as the server's `422` does, and they are disabled.
 export function resolveFields<V extends FormValues>(
     fields: ({ name: string } & Conditions)[],
     valuesWithout: (excluded: ReadonlySet<string>) => V,
@@ -112,15 +101,11 @@ function read(values: FormValues, field: string) {
     return Object.hasOwn(values, field) ? (values[field] ?? null) : null;
 }
 
-/** What `than` reads: its value, or another field's. */
 function operand(values: FormValues, than: Operand) {
     return 'field' in than ? read(values, than.field) : than.value;
 }
 
-/**
- * How `a` compares with `b`, as a negative number, zero or a positive one: as numbers when both are, as dates and times
- * when both are, and otherwise `NaN`, for which no comparison holds.
- */
+// `NaN`, for which no comparison holds, unless both are numbers, or both dates or times.
 function compare(a: unknown, b: unknown): number {
     const [x, y] = [number(a), number(b)];
     if (x !== null && y !== null) return x < y ? -1 : x > y ? 1 : 0;
@@ -129,19 +114,17 @@ function compare(a: unknown, b: unknown): number {
     return s < t ? -1 : s > t ? 1 : 0;
 }
 
-/** A string that writes a number in plain decimal, which equals that number. */
 const DECIMAL = /^-?[0-9]+(\.[0-9]+)?$/;
 
-/** A number, or a string that writes one in plain decimal. */
 function number(value: unknown): number | null {
     if (typeof value === 'number') return value;
     return typeof value === 'string' && DECIMAL.test(value) ? Number(value) : null;
 }
 
-/** A date, or a date and a time with seconds and their fraction optionally, then `Z` optionally. */
+// A date, or a date and a time with optional seconds and fraction, then an optional `Z`.
 const DATE_TIME = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?Z?)?$/;
 
-/** A date or a date and time as `YYYY-MM-DDTHH:MM:SS.fffffffff`, which orders as they do. A date alone is its midnight. */
+// As `YYYY-MM-DDTHH:MM:SS.fffffffff`, which orders as the moments do. A date alone is its midnight.
 function dateTime(value: unknown): string | null {
     const match = typeof value === 'string' ? DATE_TIME.exec(value) : null;
     if (!match) return null;
@@ -167,7 +150,7 @@ function equals(a: unknown, b: unknown): boolean {
     return a === b;
 }
 
-/** Laravel's `filled`: not `null`, whitespace, an empty list or an empty object. */
+// Laravel's `filled`: not `null`, whitespace, an empty list or an empty object.
 function filled(value: unknown) {
     if (value === null || value === undefined) return false;
     if (typeof value === 'string') return !isBlankText(value);

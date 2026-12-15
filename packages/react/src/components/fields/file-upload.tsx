@@ -5,7 +5,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import type { ImageCrop } from '@ui-sdk/react/image-cropper';
 import { ArrowDownIcon, ArrowUpIcon, UserIcon, XIcon } from 'lucide-react';
-import { lazy, useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
@@ -16,31 +16,28 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
 // The image editor brings UI SDK's cropper, so it loads the first time a field opens it.
-const ImageEditor = lazy(() =>
-    import('@/components/fields/image-editor').then((module) => ({
-        default: module.ImageEditor,
-    })),
-);
+const ImageEditor = lazyExport(() => import('@/components/fields/image-editor'), 'ImageEditor');
 
 type Props = FieldProps<FileUpload> & {
-    /** What the field's uploads are for, which their tokens bind to. Without it, the field uploads nothing. */
+    // The uploads' tokens bind to it. Without it, the field uploads nothing.
     target?: UploadTarget;
-    /** The field's path, which an upload names: its name, or in a repeater's items, as `speakers.photo`. */
+    // The field's name, or in a repeater's items, as `speakers.photo`.
     path?: string;
-    /** The URLs of the files that the record holds, by path. */
+    // The record's files, by path.
     urls?: Record<string, string>;
-    /** The value of the field that `fileNamesField` names: the names that the stored files had, by path. */
+    // The value of the field that `fileNamesField` names: the names that the stored files had, by path.
     names?: unknown;
-    /** Counts an upload as pending in the form store, until the returned function ends it. */
+    // The form doesn't save until the returned function ends the upload.
     trackUpload?: () => () => void;
 };
 
-/** A file that this page uploaded: its name, and for an image, a preview of the file itself. */
+// An image's preview is of the file itself.
 type Uploaded = { name: string; preview?: string };
 
-/** A file that uploads now, or that failed to. */
+// A file that uploads, or failed to.
 type Pending = {
     key: number;
     name: string;
@@ -49,33 +46,17 @@ type Pending = {
     controller: AbortController;
 };
 
-/** An image that waits for the user to crop it in the image editor before it uploads. */
+// Waits for the user to crop it in the image editor before it uploads.
 type Editing = { key: number; file: File };
 
-/** The files this page uploaded, by token, which outlive the field, as a tab or a step that hides it unmounts it. */
+// By token. They outlive the field, as a tab or a step that hides it unmounts it.
 const uploaded = new Map<string, Uploaded>();
 
 let nextKey = 0;
 
-/**
- * UI SDK's File Input as a drop zone that uploads each file the user drops, pastes or browses for on its own, with its
- * progress, to `{panel}/uploads` for `target`, then puts the token it answers in the field's value: one path or token,
- * which a new file replaces, or with `multiple`, a list of them, which a new file joins at the start, or at the end
- * with `appendFiles`. At most `maxParallelUploads` files upload at once, and a list takes no more than `maxFiles`.
- * File Input refuses a file of another type, or one past the count, and says why; its hint says the largest size and
- * the image's bounds and shape the field asks for.
- *
- * An image goes through `prepareImage` first: with `imageEditor`, the user crops it in the image editor, which loads
- * from a chunk of its own while the file's row holds its place, and a field that crops or scales images, or that checks
- * their size or shape, uploads them upright. A file outside `minSize` and `maxSize` doesn't upload.
- *
- * The files show as a list, a grid with `panelLayout`, or for an `avatar`, one round portrait, under the names that
- * `fileNamesField` keeps, with their previews unless `withoutPreviews`: a stored file's from its URL in `urls`, and an
- * upload's from the file itself. A stored file links to its download with `downloadable`, and to a new tab with
- * `openable`. Each file has a button that removes it, unless `withoutDeleting`. In a `reorderable` list, the user
- * drags a file by its handle, or moves it with the handle's keys, which screen readers announce, and with
- * `reorderableWithButtons`, with buttons too. The form doesn't save while a file uploads.
- */
+// Each file uploads on its own to `{panel}/uploads` for `target`, and the field's value takes the token that it
+// answers. An image goes through `prepareImage` first, after the image editor when the field has one. The form doesn't
+// save while a file uploads.
 export function FileUploadField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { target, path, urls, names, trackUpload } = props;
@@ -89,7 +70,9 @@ export function FileUploadField(props: Props) {
     const values = toValues(value);
     // The latest value, which an upload that ends after another writes on.
     const latest = useRef(values);
-    latest.current = values;
+    useLayoutEffect(() => {
+        latest.current = values;
+    });
     const locked = disabled || !!readOnly || !target;
     const removable = !locked && !component.withoutDeleting;
     const previews = !!image && !component.withoutPreviews;
@@ -373,7 +356,6 @@ export function FileUploadField(props: Props) {
     );
 }
 
-/** What's wrong with the size of a file that the field would upload, as the message that says it. */
 function sizeProblem(file: File, minSize?: number | null, maxSize?: number | null) {
     if (maxSize != null && file.size > maxSize * 1024) {
         return {
@@ -390,13 +372,11 @@ function sizeProblem(file: File, minSize?: number | null, maxSize?: number | nul
     return undefined;
 }
 
-/** The paths and tokens of a field's value. */
 function toValues(value: FormDataConvertible): string[] {
     if (Array.isArray(value)) return value.filter((item): item is string => typeof item === 'string');
     return typeof value === 'string' && value !== '' ? [value] : [];
 }
 
-/** The last segment of a stored file's path, which names it. */
 function fileName(path: string) {
     return path.slice(path.lastIndexOf('/') + 1);
 }

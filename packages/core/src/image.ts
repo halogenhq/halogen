@@ -3,7 +3,6 @@
 import { cropImage, type ImageCrop } from '@ui-sdk/core/image';
 import type { AspectRatio, FileUpload } from './contract.gen';
 
-/** The largest region of `ratio` in the middle of an image of `width` by `height` pixels. */
 export function centeredCrop(width: number, height: number, ratio: AspectRatio): ImageCrop {
     const wanted = ratio.width / ratio.height;
     const cropWidth = Math.min(width, Math.round(height * wanted));
@@ -16,12 +15,11 @@ export function centeredCrop(width: number, height: number, ratio: AspectRatio):
     };
 }
 
-/** Whether the browser writes `file` again, and so can turn it upright, crop and scale it: a JPEG, PNG or WebP image. */
+// The types that a canvas writes, so that the browser can turn the image upright, crop and scale it.
 export function isWritableImage(file: Blob): boolean {
     return ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
 }
 
-/** Whether the browser prepares an image for `component` before it uploads (see `prepareImage`). */
 export function preparesImages(component: FileUpload): boolean {
     return (
         !!component.image &&
@@ -33,14 +31,10 @@ export function preparesImages(component: FileUpload): boolean {
     );
 }
 
-/**
- * The image that uploads in place of `file` for `component`: turned upright by its EXIF orientation, cut to `crop`,
- * the region that the user chose in the image editor, or else to the field's `automaticallyCropTo` about its middle,
- * and scaled down to `automaticallyResizeToWidth`. The server reads an image's size from its header, without its
- * orientation, so an image that the field's dimensions or shape check is written upright too. A circle crop leaves its
- * corners transparent, in a PNG. Any other file, and an image that the browser doesn't write, such as a GIF or an SVG,
- * uploads as it is.
- */
+// The server reads an image's size from its header, without its EXIF orientation, so an image that the field's
+// dimensions or shape check is written upright. `crop` is the region that the user chose in the image editor, and the
+// field's `automaticallyCropTo` applies about the middle without it. A circle crop leaves its corners transparent, in a
+// PNG. A file that the browser doesn't write, such as a GIF or an SVG, uploads as it is.
 export async function prepareImage(file: File, component: FileUpload, crop?: ImageCrop): Promise<File> {
     if (!isWritableImage(file) || (!crop && !preparesImages(component))) return file;
     // An image bitmap is upright, as the browser decodes it by its EXIF orientation.

@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-/** The tables on the page whose rows the keyboard moves along, which the shortcut sheet lists the keys of. */
+// The tables on the page whose rows the keyboard moves along, which the shortcut sheet lists the keys of.
 let mounted = 0;
 const listeners = new Set<() => void>();
 
@@ -14,7 +14,6 @@ function publish(change: number) {
     for (const listener of listeners) listener();
 }
 
-/** Whether the page shows a table whose rows the keyboard moves along. */
 export function useHasRowNavigation() {
     return useSyncExternalStore(
         subscribe,
@@ -23,7 +22,6 @@ export function useHasRowNavigation() {
     );
 }
 
-/** Counts the caller, a table's rows, among those the keyboard moves along, while it is mounted. */
 export function useRowNavigation() {
     useEffect(() => {
         publish(1);

@@ -10,10 +10,8 @@ import { isScene, type Mount } from './scene';
 
 type Corpus = { description: string; cases: CorpusCase[] };
 
-/**
- * The schema corpus, `conformance/corpus/v{N}/*.json`, by version and file: the frozen cases that every backend's
- * builders reproduce (builder parity). The package's build bundles it, so the published package carries it whole.
- */
+// The frozen cases that every backend's builders reproduce, by version and file. The build bundles them, so the
+// published package carries the corpus whole.
 const corpora = Object.entries(
     import.meta.glob<Corpus>('../../../conformance/corpus/v*/*.json', { eager: true, import: 'default' }),
 ).map(([path, corpus]) => {
@@ -22,26 +20,16 @@ const corpora = Object.entries(
 });
 
 export type CorpusOptions = {
-    /** The renderer's binding, which renders each case's scene. */
+    // Renders each case's scene.
     mount: Mount;
-    /**
-     * The release that the renderer pins its framework's lucide package at, which must be the one whose icons the
-     * schema lists (`LUCIDE_VERSION`), since every lucide package has the same releases.
-     */
+    // The release that the renderer pins its framework's lucide package at, which must be `LUCIDE_VERSION`, since every
+    // lucide package has the same releases.
     lucide: string;
 };
 
-/**
- * Registers a Vitest test for each case of the schema corpus of every version that the package holds, so that a
- * renderer keeps rendering schema N-1. Each test mounts the case's scene, clicks what the case clicks with Testing
- * Library's `fireEvent`, and fails when the page doesn't show what the case expects, as a renamed key does, when a
- * component renders as unknown, when anything logs an error, or when axe finds a WCAG 2.2 A or AA violation. It fails
- * too when the page leaves out a frozen CSS hook that the case's kind draws (a form's fields, a list's header, rows and
- * cells, its tabs and empty state, each widget and its stats), or sets a `data-halogen-*` attribute that isn't a frozen
- * hook, or one with a value or a state that its hook doesn't take. A case whose layout steps at anything but a
- * container size, or that leaves a form's columns or a table's filters layout to the renderer, fails before it
- * renders.
- */
+// Registers a Vitest test for each case of every schema version that the package holds, so that a renderer keeps
+// rendering schema N-1. A case whose layout steps at anything but a container size, or that leaves a form's columns or
+// a table's filters layout to the renderer, fails before it renders.
 export function runCorpus({ mount, lucide }: CorpusOptions): void {
     const versions = [...new Set(corpora.map(({ version }) => version))];
     const page = stage(mount);

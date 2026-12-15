@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { isSafeUrl } from './url';
+import { isPanelUrl, isSafeUrl, pathOf } from './url';
 
 describe('isSafeUrl', () => {
     it('allows relative URLs and the web, mail and phone schemes', () => {
@@ -30,5 +30,26 @@ describe('isSafeUrl', () => {
         ]) {
             expect(isSafeUrl(url), url).toBe(false);
         }
+    });
+});
+
+describe('isPanelUrl', () => {
+    it("takes the panel's own pages, relative or absolute", () => {
+        for (const url of ['/admin', '/admin/posts/1?tab=seo', `${window.location.origin}/admin/posts`]) {
+            expect(isPanelUrl(url, '/admin'), url).toBe(true);
+        }
+    });
+
+    it('refuses another path, a path that only starts alike and another origin', () => {
+        for (const url of ['/', '/write/posts', '/administrators', 'https://example.com/admin/posts', 'mailto:a@b.c']) {
+            expect(isPanelUrl(url, '/admin'), url).toBe(false);
+        }
+    });
+});
+
+describe('pathOf', () => {
+    it('keeps the path and the query alone', () => {
+        expect(pathOf('https://example.com/admin/posts/1/edit?tab=seo#title')).toBe('/admin/posts/1/edit?tab=seo');
+        expect(pathOf('/admin')).toBe('/admin');
     });
 });

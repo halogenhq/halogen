@@ -22,10 +22,9 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
-    /** The image that the user picked, which the editor shows. */
     file: File;
     component: FileUpload;
-    /** Called once with the crop that the user saved, or `null` when they skip the image. */
+    // `null` when the user skips the image.
     onDone: (crop: ImageCrop | null) => void;
 };
 
@@ -38,13 +37,8 @@ const HANDLES = [
 
 const SQUARE: AspectRatio = { width: 1, height: 1 };
 
-/**
- * The image editor of a file upload's `imageEditor`, in a dialog, on UI SDK's image cropper: the user moves and
- * resizes the crop, or with `circleCropper`, pans and zooms the image under a round frame, turns and flips it, and
- * saves the crop, which `prepareImage` then cuts out of the image before it uploads. The crop keeps the shape chosen
- * among `imageEditorAspectRatios`, or else the field's `imageAspectRatio`, or else it is free, and it is never smaller
- * than the field's `imageDimensions` allow. Closing the dialog skips the image, which then doesn't upload.
- */
+// On UI SDK's image cropper. The crop is never smaller than the field's `imageDimensions` allow. Closing the dialog
+// skips the image, which then doesn't upload.
 export function ImageEditor({ file, component, onDone }: Props) {
     const t = useTranslator();
     const [src, setSrc] = useState<string>();

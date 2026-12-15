@@ -23,22 +23,18 @@ import { keepSelection, useTools } from './tools-context';
 
 const isGroup = (item: RichEditorToolbarItem): item is ToolbarButtonGroup => typeof item !== 'string';
 
-/** An item's key: a tool's name, or a dropdown's label with its tools, which the schema lists once each. */
+// The schema lists a tool, or a dropdown's label with its tools, once each.
 const itemKey = (item: RichEditorToolbarItem) => (isGroup(item) ? `${item.label}:${item.tools.join(',')}` : item);
 
-/** A group's key, from its items. */
 const groupKey = (group: RichEditorToolbarItem[]) => group.map(itemKey).join(' ');
 
-/** Every tool that `groups` hold, dropdowns' included. */
+// With the dropdowns' tools.
 export function toolsOf(groups: RichEditorToolbarItem[][]): RichEditorTool[] {
     return groups.flat().flatMap((item) => (isGroup(item) ? item.tools : [item]));
 }
 
-/**
- * The toolbar of `groups`, one tab stop whose items the arrow keys move between. A group that doesn't fit the
- * toolbar's width moves into the overflow menu at its end, with every group after it. Unless `sticky` is off, the
- * toolbar stays at the top of the view, below the page's sticky layers (`--sticky-offset`), while the editor is in it.
- */
+// A group that doesn't fit the toolbar's width moves into the overflow menu at its end, with every group after it. A
+// `sticky` toolbar stays below the page's sticky layers (`--sticky-offset`) while the editor is in view.
 export function RichEditorToolbar({
     groups,
     label,
@@ -120,10 +116,8 @@ export function RichEditorToolbar({
     );
 }
 
-/**
- * How many of the toolbar's `count` groups fit its width, the rest going into the overflow menu, which takes the room of
- * a tool. Each group's width is measured while it shows, and every group shows before the first measure.
- */
+// The overflow menu takes the room of a tool. Each group's width is measured while it shows, and every group shows
+// before the first measure.
 function useVisibleGroups(toolbar: RefObject<HTMLDivElement | null>, count: number): number {
     const [visible, setVisible] = useState(count);
     const widths = useRef<number[]>([]);
@@ -160,7 +154,6 @@ function useVisibleGroups(toolbar: RefObject<HTMLDivElement | null>, count: numb
     return visible;
 }
 
-/** A tool of a toolbar: a toggle or a button, or for the link and the text color, the control that opens theirs. */
 function ToolbarTool({ tool }: { tool: RichEditorTool }) {
     const t = useTranslator();
     const { editor, states, onAttach, openLink } = useTools();
@@ -196,10 +189,8 @@ function ToolbarTool({ tool }: { tool: RichEditorTool }) {
     );
 }
 
-/**
- * A dropdown of the toolbar, whose trigger shows its fixed icon, or the icon of its tool that is on where the cursor
- * is, or else of its first tool.
- */
+// The trigger shows the dropdown's fixed icon, or the icon of its tool that is on where the cursor is, or else of its
+// first tool.
 function ToolbarDropdown({ group }: { group: ToolbarButtonGroup }) {
     const { states } = useTools();
     const shown = group.tools.find((tool) => states[tool]?.active) ?? group.tools[0];
@@ -228,7 +219,7 @@ function ToolbarDropdown({ group }: { group: ToolbarButtonGroup }) {
     );
 }
 
-/** The innermost of `nodes` that the selection is in, or that it selects, such as an image. */
+// That the selection is in, or that it selects, such as an image.
 function floatingNode(editor: Editor, nodes: string[]): string | undefined {
     const { selection } = editor.state;
     if (selection instanceof NodeSelection && nodes.includes(selection.node.type.name)) return selection.node.type.name;
@@ -240,10 +231,8 @@ function floatingNode(editor: Editor, nodes: string[]): string | undefined {
     return undefined;
 }
 
-/**
- * The floating toolbars, each beside the selection while it is in its node, the innermost one showing where two
- * nodes nest, such as a paragraph in a table. They render into `container`, outside the editor's clipped box.
- */
+// The innermost one shows where two nodes nest, such as a paragraph in a table. They render into `container`, outside
+// the editor's clipped box.
 export function FloatingToolbars({
     editor,
     toolbars,

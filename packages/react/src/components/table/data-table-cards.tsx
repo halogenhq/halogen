@@ -79,6 +79,8 @@ export function DataTableCards(props: Props) {
                 const click = (event: ReactMouseEvent<HTMLLIElement>) =>
                     rows.click(event, record, () => row?.toggleSelected());
                 return (
+                    // The click only widens the target of the card's own link and checkbox, which take the keys.
+                    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
                     <li
                         key={key}
                         data-record-row=""

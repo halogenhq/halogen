@@ -1,9 +1,16 @@
-import { colorClass, forgetUserStorage, localeName, type MenuItem, type PanelUser } from '@halogenhq/core';
+import {
+    colorClass,
+    forgetUserStorage,
+    localeName,
+    type MenuItem,
+    type PanelUser,
+    isPanelUrl,
+    initials,
+} from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronsUpDownIcon, LogInIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { Fragment, useRef } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
-import { isPanelUrl } from '@/components/actions/action-trigger';
 import { AliasedIcon, Icon } from '@/components/icon';
 import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -21,7 +28,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
-import { useInitials } from '@/hooks/use-initials';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
 
@@ -247,7 +253,6 @@ function LoginLink({ placement, url }: { placement: 'sidebar' | 'topbar'; url: s
 
 // The sidebar sits on the muted tone, so its avatar takes the sidebar's next step.
 function UserAvatar({ user, fallbackClassName }: { user: PanelUser; fallbackClassName?: string }) {
-    const initials = useInitials();
     return (
         <Avatar aria-hidden="true">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}

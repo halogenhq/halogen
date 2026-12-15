@@ -2,11 +2,7 @@ import type { ListAnnouncement } from '@ui-sdk/react/combobox';
 import { useCallback } from 'react';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * What a combobox's or a command's list tells a screen reader, in the panel's language: the number of results once
- * typing pauses, that they're loading or that there are none, and the label of a removed chip. UI SDK's own words are
- * English.
- */
+// UI SDK's own words are English, so this gives a list's in the panel's language.
 export function useListAnnouncement(): (change: ListAnnouncement) => string {
     const t = useTranslator();
     return useCallback(

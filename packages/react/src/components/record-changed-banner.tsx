@@ -5,12 +5,8 @@ import type { RecordChange } from '@/hooks/use-live-record';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * What a live record form says of a save that another user made while it was open: "Bob saved this · Review changes"
- * where their save changed a field that the user changed too, whose button opens the choice of the values to keep, and
- * "Bob deleted this" once they deleted the record, which the form can then no longer save. A save that conflicts with
- * nothing is in the form already, and says nothing.
- */
+// Shows where another user's save changed a field that the user changed too, or once they deleted the record. A save
+// that conflicts with nothing is in the form already, and says nothing.
 export function RecordChangedBanner({
     change,
     conflicts,

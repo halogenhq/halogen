@@ -1,21 +1,20 @@
-// Knip finds the unused files, exports and dependencies of the npm packages (`packages/*`), and the root's `npm run
-// check` runs it. The Forge and the browser suite that runs against it ship nothing, and The Forge's Redirects plugin
-// ships its bundle in its crate, so they are left out.
+// Knip finds the unused files, exports and dependencies of every npm workspace: the published packages, The Forge, its
+// Redirects plugin and the browser suite. The root's `npm run check` runs it.
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
-    "ignoreWorkspaces": ["rust/examples/demo", "rust/examples/demo/plugins/redirects", "conformance/browser"],
     // The registry's primitives are shadcn's files as its CLI writes them (`ui:check`), exports and all. Core's main
-    // entry exports every wire type that the contract generates, which hosts read whether the renderer does or not, and
-    // the conformance suites' case types are generated whole from their schema.
+    // entry exports every wire type that the contract generates, which hosts read whether the renderer does or not. The
+    // conformance suites' case types and The Forge's props types are generated whole from their schemas.
     "ignoreIssues": {
         "packages/react/src/components/ui/**": ["exports"],
         "packages/core/src/contract.gen.ts": ["types"],
-        "packages/conformance/src/case.gen.ts": ["types"]
+        "packages/conformance/src/case.gen.ts": ["types"],
+        "rust/examples/demo/**/*.schema.d.ts": ["types"]
     },
     "workspaces": {
         // The root holds no code of its own: `lucide-static` is the icon list that the conformance package's contract
-        // test reads from the root's `node_modules`, and `json-schema-to-typescript` generates the demo's and Shop's
-        // props types (`props:types`).
+        // test reads from the root's `node_modules`, and `json-schema-to-typescript` generates the props types of The
+        // Forge, its plugin and Shop (`props:types`).
         ".": { "entry": [], "project": [], "ignoreDependencies": ["lucide-static"] },
         // Core is published, so each export of its entries is one that the renderer, the conformance suites or a host
         // reads.
@@ -27,6 +26,22 @@
             "vite": { "config": ["vite.lib.config.ts", "vite.preview.config.ts"] },
             // TipTap's docs install the bubble menu's extension beside `@tiptap/react/menus`, which imports it.
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
+        },
+        // Tailwind's docs install `tailwindcss` beside its CLI, which a theme's CSS imports.
+        "rust/examples/demo": {
+            "entry": ["resources/js/halogen-extensions.ts"],
+            "project": ["resources/js/**/*.{ts,tsx}"],
+            "ignoreDependencies": ["tailwindcss"]
+        },
+        // The plugin's crate embeds its bundle, `dist/redirects.js`, as it is written.
+        "rust/examples/demo/plugins/redirects": {
+            "entry": ["dist/redirects.js"],
+            "ignoreDependencies": ["tailwindcss"]
+        },
+        // Playwright's configuration needs the `DATABASE_URL` of a run, so Knip reads the specs without it.
+        "conformance/browser": {
+            "playwright": false,
+            "entry": ["playwright.config.ts", "*.spec.ts", "*.setup.ts"]
         }
     }
 }

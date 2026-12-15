@@ -26,12 +26,12 @@ export function breadcrumbItems(breadcrumbs: readonly Breadcrumb[] | null | unde
     return (breadcrumbs ?? []).map(({ title, url }) => ({ title, href: url ?? undefined }));
 }
 
-// The resource's `record_title`, or else its `recordTitleAttribute`, or the route key when the resource names none.
+// The record's own `$title`, or else its `recordTitleAttribute`, or the route key when the resource names none.
 export function recordTitle(resource: Resource, record: ResourceRecord) {
     return record.$title ?? String(record[resource.recordTitleAttribute ?? resource.recordRouteKeyName] ?? '');
 }
 
-// What the columns' closures, such as `TextColumn::tooltip_with`, give the row's cell of the column `name`.
+// What the columns' closures, such as a tooltip's, give the row's cell of the column `name`.
 export function cellState(record: ResourceRecord, name: string): CellState | undefined {
     return record.$cells?.[name];
 }
@@ -39,7 +39,7 @@ export function cellState(record: ResourceRecord, name: string): CellState | und
 // `only` reloads the page's props alone, as a simple resource's row does to open its modal, with no prefetch.
 export type RowTarget = { url: string; cacheTags: string[]; only?: string[] };
 
-// A row leads where the table's `record_url` says, or else to the record's edit page, or its View page when the user
+// A row leads where the table's record URL says, or else to the record's edit page, or its View page when the user
 // may only view it. An embedded table's rows open their actions instead, and so do the rows of a table whose rows do
 // something else on a click.
 export function rowTarget({

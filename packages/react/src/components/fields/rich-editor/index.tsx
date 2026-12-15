@@ -27,7 +27,7 @@ import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap
 import StarterKit from '@tiptap/starter-kit';
 import { createFileInputController, FileInput } from '@ui-sdk/react/file-input';
 import { TriggerMenu } from '@ui-sdk/react/trigger-menu';
-import { lazy, use, useEffect, useMemo, useRef, useState } from 'react';
+import { use, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MentionList } from '@/components/patterns/mention-list';
 import { Suspense } from '@/components/suspense';
 import { controlState } from '@/components/fields/control-state';
@@ -36,49 +36,41 @@ import { useLiveFields } from '@/components/presence-avatars';
 import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import { CustomBlock, type BlockEdit } from './custom-block';
 import { AttachedImage, Grid, GridColumn, Lead, Small, TextColorMark } from './extensions';
-import {
-    editorTriggers,
-    MentionNode,
-    mergeTagNode,
-    tiptapAdapter,
-    triggerMenuKeys,
-    type TriggerMenuState,
-} from './mentions';
+import { editorTriggers, MentionNode, mergeTagNode, tiptapAdapter, triggerMenuKeys } from './mentions';
 import { FloatingToolbars, RichEditorToolbar, toolsOf } from './toolbar';
 import { ToolsProvider } from './tools-context';
 import { documentKey, useCollaboration, type CollaborationTarget } from './use-collaboration';
 
-/** A custom block's modal, which loads the form renderer, so it loads as it first opens. */
-const BlockDialog = lazy(() => import('./block-dialog').then((module) => ({ default: module.BlockDialog })));
+// The modal loads the form renderer, so it loads as it first opens.
+const BlockDialog = lazyExport(() => import('./block-dialog'), 'BlockDialog');
 
 type Props = FieldProps<RichEditor> & {
-    /** What an attachment uploads for, which its token binds to. Without it, the editor attaches no file. */
+    // An attachment's token binds to it. Without it, the editor attaches no file.
     target?: UploadTarget;
-    /** The field's path, which the upload names: its name, or in a repeater's items, as `speakers.bio`. */
+    // The field's name, or in a repeater's items, as `speakers.bio`.
     path?: string;
-    /** The URLs of the images that the record holds, by path. */
+    // The record's images, by path.
     urls?: Record<string, string>;
-    /** Counts an upload as pending in the form store, until the returned function ends it. */
+    // The form doesn't save until the returned function ends the upload.
     trackUpload?: () => () => void;
-    /** The URL of the resource whose form holds the editor, under which it searches mentions and previews blocks. */
+    // The editor searches mentions and previews blocks under it.
     resourceUrl?: string;
 };
 
-/** The attachments' File Input holds no file: each goes to the upload as it is chosen. */
+// File Input holds no file of its own: each goes to the upload as it is chosen.
 const NO_FILES: File[] = [];
 
-/** The previews of the images this page attached, by token, which outlive the editor, as a tab that hides it unmounts it. */
+// By token. They outlive the editor, as a tab that hides it unmounts it.
 const previews = new Map<string, string>();
 
-/** The loads of the plugins' extensions, by the field's plugins, which every editor with the same plugins shares. */
+// By the field's plugins, which every editor with the same ones shares.
 const pluginLoads = new Map<string, Promise<AnyExtension[]>>();
 
-/**
- * The TipTap extensions of the plugins named `plugins`, which their asset modules register. A plugin that registered
- * none, or whose module fails to load, is reported and left out, so that the editor works without it.
- */
+// A plugin that registered none, or whose module fails to load, is reported and left out, so that the editor works
+// without it.
 function pluginExtensions(plugins: string[]): Promise<AnyExtension[]> {
     const key = plugins.join('\n');
     let load = pluginLoads.get(key);
@@ -109,21 +101,10 @@ function pluginExtensions(plugins: string[]): Promise<AnyExtension[]> {
 
 const NO_PLUGINS: AnyExtension[] = [];
 
-/**
- * A rich text editor on TipTap, whose value is HTML, or with `json`, TipTap's JSON document, or `null` when it is empty
- * and the column takes it. The server sanitizes whatever it receives. The toolbar holds `toolbarButtons` in their
- * groups and dropdowns, as one tab stop whose items the arrow keys move between, and stays in view as the page scrolls
- * unless `withoutStickyToolbar`. A floating toolbar shows beside the cursor in its node. The attach tool opens UI SDK's
- * File Input's picker, which refuses a file of another type; each image it takes uploads to `{panel}/uploads` as a file
- * upload's file, then goes in with its token in `data-id`; the form doesn't save
- * while it uploads. An image the record holds shows from its URL in `urls`, and an upload from this page's preview. The
- * editor suspends until the extensions of its `plugins` load. A `collaborative` editor of a record's live form edits
- * one document with the others there: it syncs with the record's draft of the field, shows their carets, and writes
- * what the document holds into the form, which saving publishes; a save settles the images attached in it, whose paths
- * and URLs then reach every open editor. A read-only or disabled editor joins no document, as the server lets no one
- * join one that they can't write: it has no toolbar, looks as the other controls do then, and says so to screen
- * readers. There, and where the server refuses to let the user join the document, it is an editor like any other.
- */
+// The server sanitizes whatever it receives. An attached image uploads to `{panel}/uploads`, then goes in with its
+// token in `data-id`. A `collaborative` editor of a record's live form edits one document with the others there, which
+// saving publishes; a save settles the images attached in it, whose paths and URLs then reach every open editor. A
+// read-only or disabled editor joins no document, as the server lets no one join one that they can't write.
 export function RichEditorField(props: Props) {
     const { plugins } = props.component;
     const extensions = plugins?.length ? use(pluginExtensions(plugins)) : NO_PLUGINS;
@@ -158,12 +139,15 @@ function EditorField({
     const [picker] = useState(createFileInputController);
     const box = useRef<HTMLDivElement>(null);
     const [blockEdit, setBlockEdit] = useState<BlockEdit | null>(null);
-    // Whether the Trigger Menu is open, which its keys' extension reads for the editor's life.
-    const [menu] = useState<TriggerMenuState>(() => ({ open: false }));
+    // The extension of the Trigger Menu's keys reads this for the editor's life.
+    const menuOpen = useRef(false);
+    const [isMenuOpen] = useState(() => () => menuOpen.current);
 
     // The URLs that show the attached images, by path or token: the record's, and this page's previews of uploads.
     const sources = useRef(urls);
-    sources.current = urls;
+    useLayoutEffect(() => {
+        sources.current = urls;
+    }, [urls]);
     const [source] = useState(() => (id: string) => sources.current?.[id] ?? previews.get(id));
 
     // The document that the server refused to let the user join, whose field they then edit alone.
@@ -196,8 +180,8 @@ function EditorField({
         collaborative: !!shared,
     } satisfies Settings);
     const ownExtensions = useMemo(
-        () => editorExtensions(JSON.parse(settings) as Settings, plugins, menu, setBlockEdit, source),
-        [settings, plugins, menu, source],
+        () => editorExtensions(JSON.parse(settings) as Settings, plugins, isMenuOpen, setBlockEdit, source),
+        [settings, plugins, isMenuOpen, source],
     );
     const collaborating = useCollaboration(shared, ownExtensions, auth.user);
     const refusal = collaborating?.refused && shared ? documentKey(shared) : undefined;
@@ -271,12 +255,13 @@ function EditorField({
     // document that started from the saved value leaves the form as it was.
     const seeded = !!collaborating?.seeded;
     const synced = !!collaborating && !waiting;
-    useEffect(() => {
-        if (!editor || !synced) return;
+    const takeDocument = useEffectEvent((editor: Editor) => {
         const next = toValue(editor, !!json, !!nullable);
         written.current = next;
         if (!seeded && !sameJson(next, value)) onChange(next);
-        // Once per load of the document.
+    });
+    useEffect(() => {
+        if (editor && synced) takeDocument(editor);
     }, [editor, synced]);
 
     // Without the update that TipTap emits by default, which would write the editor's reading of the value back as an
@@ -368,7 +353,7 @@ function EditorField({
                         editor={adapter}
                         triggers={triggers}
                         onOpenChange={(open) => {
-                            menu.open = open;
+                            menuOpen.current = open;
                         }}
                     >
                         <MentionList
@@ -438,7 +423,6 @@ function EditorField({
     );
 }
 
-/** What the editor's extensions take of the field's schema and of the page's messages. */
 type Settings = {
     placeholder: string;
     linkProtocols: string[];
@@ -446,23 +430,21 @@ type Settings = {
     resizableImages: boolean;
     expand: string;
     collapse: string;
-    /** The editor's own routes, or `''` outside a resource's form, where it takes no mention or block. */
+    // `''` outside a resource's form, where the editor takes no mention or block.
     url: string;
     blocks: RichEditorBlock[];
     mentions: boolean;
     mergeTags: MergeTag[];
-    /** Whether the editor binds a shared document, whose own history replaces the editor's undo. */
+    // A shared document's own history replaces the editor's undo.
     collaborative: boolean;
 };
 
-/**
- * The editor's extensions: the nodes and marks that the server's allow-list keeps, with the field's options, and the
- * custom blocks, mentions and merge tags that it declares.
- */
+// The nodes and marks that the server's allow-list keeps, with the custom blocks, mentions and merge tags that the
+// field declares.
 function editorExtensions(
     settings: Settings,
     plugins: AnyExtension[],
-    menu: TriggerMenuState,
+    isMenuOpen: () => boolean,
     edit: (edit: BlockEdit) => void,
     source: (id: string) => string | undefined,
 ): AnyExtension[] {
@@ -473,7 +455,7 @@ function editorExtensions(
     const mentions = !!settings.url && settings.mentions;
     if (mentions) declared.push(MentionNode);
     if (settings.mergeTags.length > 0) declared.push(mergeTagNode(settings.mergeTags));
-    if (mentions || settings.mergeTags.length > 0) declared.push(triggerMenuKeys(menu));
+    if (mentions || settings.mergeTags.length > 0) declared.push(triggerMenuKeys(isMenuOpen));
     return [
         StarterKit.configure({
             heading: { levels: [1, 2, 3, 4, 5, 6] },
@@ -508,10 +490,7 @@ function editorExtensions(
     ];
 }
 
-/**
- * The content the editor starts from for the field's value: HTML or a JSON document, whose attached images show from
- * the URL that `urls` gives their path, or from this page's preview of an upload.
- */
+// An attached image shows from the URL that `urls` gives its path, or from this page's preview of an upload.
 export function toContent(value: FormDataConvertible, urls?: Record<string, string>): string | JSONContent {
     const source = (id: string) => urls?.[id] ?? previews.get(id);
     if (typeof value === 'string') {
@@ -536,10 +515,7 @@ function withSources(node: JSONContent, source: (id: string) => string | undefin
     };
 }
 
-/**
- * The value the editor writes: its HTML or JSON document, or for an empty editor, `null` or an empty string. An editor
- * is empty while it holds one empty paragraph or heading, and an empty table or section is content.
- */
+// An editor is empty while it holds one empty paragraph or heading, and an empty table or section is content.
 function toValue(editor: Editor, json: boolean, nullable: boolean): FormDataConvertible {
     const { doc } = editor.state;
     if (editor.isEmpty && doc.childCount === 1 && doc.firstChild?.isTextblock) return json || nullable ? null : '';

@@ -20,19 +20,16 @@ import { toolState } from './tools';
 
 type ToolStates = Record<string, { active: boolean; available: boolean }>;
 
-/** What every tool of the editor's toolbars reads: the editor, its tools' states, its colors and its controls. */
 type ToolsContextValue = {
     editor: Editor;
     states: ToolStates;
-    /** The key of the color of the text where the cursor is, or `''`. */
+    // The key of the text's color at the cursor, or `''`.
     color: string;
     colors: TextColor[];
     onAttach: () => void;
-    /** The custom blocks that the custom blocks tool inserts, each through its modal. */
     blocks: RichEditorBlock[];
     onInsertBlock: (block: RichEditorBlock) => void;
     mergeTags: MergeTag[];
-    /** Opens the link's popover beside `anchor`. */
     openLink: (anchor: HTMLElement) => void;
 };
 
@@ -44,13 +41,10 @@ export function useTools(): ToolsContextValue {
     return tools;
 }
 
-/** Keeps the editor's selection, which a press on a tool would otherwise move the focus away from. */
+// A press on a tool would otherwise move the focus away from the editor's selection.
 export const keepSelection = (event: MouseEvent) => event.preventDefault();
 
-/**
- * Holds the state of the editor's tools for its toolbars, and the popover that edits a link, which the link tool opens
- * from the toolbar, a dropdown, the overflow menu or a floating toolbar alike.
- */
+// The link tool opens one popover from the toolbar, a dropdown, the overflow menu or a floating toolbar alike.
 export function ToolsProvider({
     editor,
     tools,
@@ -99,11 +93,7 @@ export function ToolsProvider({
     );
 }
 
-/**
- * The popover that sets the selection's link, or removes it, beside the control that opened it. It holds a form, so it
- * renders through `container` into the page's body, outside the form that holds the editor, as UI SDK documents, and
- * as its form pattern has it, the focus starts on the address, whose label shows.
- */
+// Holds a form, so it renders through `container` into the page's body, outside the form that holds the editor.
 function LinkPopover({
     editor,
     controller,

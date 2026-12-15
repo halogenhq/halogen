@@ -7,7 +7,7 @@ import type { LayoutProps } from '@/types';
 
 type Props = AuthEmailVerificationPromptProps;
 
-/** What a user whose email isn't verified sees instead of the panel: a new link, or a way out. */
+// A user whose email isn't verified sees this instead of the panel.
 export default function EmailVerificationPrompt() {
     const { panel } = usePage().props;
     const t = useTranslator();

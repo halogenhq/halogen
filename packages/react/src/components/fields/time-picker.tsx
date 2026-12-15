@@ -6,12 +6,8 @@ import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
 
-/**
- * A time of day, `HH:MM:SS`, or with `withoutSeconds`, `HH:MM`, which no time zone shifts. The designed input types and
- * steps each part, or with a `minutesStep`, lists the times it allows within `minTime` and `maxTime`, and `native` shows
- * the browser's input instead. An empty input writes `null`. The store keeps the record's own value until the user
- * changes the input, so that saving another field keeps its seconds.
- */
+// No time zone shifts a time of day. The store keeps the record's own value until the user changes the input, so that
+// saving another field keeps its seconds.
 export function TimePickerField(props: FieldProps<TimePicker>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, required, readOnly, withoutSeconds } = component;

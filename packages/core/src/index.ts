@@ -41,7 +41,7 @@ export {
     forgetUserStorage,
 } from './user-storage';
 export { cspNonce } from './csp';
-export { isSafeUrl } from './url';
+export { isPanelUrl, isSafeUrl, pathOf } from './url';
 export { openDatabaseNotifications } from './toast';
 
 // What a renderer runs.
@@ -69,7 +69,7 @@ export {
 } from './components';
 export { resourceCacheTag, recordCacheTag, linkCacheTags } from './cache-tags';
 export { isBlankText, trim, trimEnd } from './whitespace';
-export { slug } from './derive';
+export { initials, slug } from './derive';
 export { describeError, errorDescription, refusalToast, refusedWriteToasts } from './errors';
 export { type FieldState, fieldState } from './expr';
 export {

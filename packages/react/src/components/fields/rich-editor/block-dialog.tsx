@@ -16,21 +16,18 @@ import { modalWidth } from '@/lib/modal-width';
 import type { BlockEdit } from './custom-block';
 
 type Props = {
-    /** The editor's own routes, which serve the block's form and preview. */
+    // They serve the block's form and preview.
     url: string;
     resourceUrl: string;
     edit: BlockEdit;
-    /** Receives the block's config as the server validated it. */
+    // The config as the server validated it.
     onSaved: (config: Record<string, unknown>) => void;
-    /** Runs once the modal has closed and its animation has ended. */
+    // Runs once the modal's closing animation has ended.
     onClosed: () => void;
 };
 
-/**
- * The modal of a custom block: its form, which it loads from the editor's routes, filled with the block's config when
- * it edits one. Applying sends the values to the server, which validates them with the form's rules and answers the
- * config and the preview, or the errors of the form's fields.
- */
+// The server validates the values with the form's rules, and answers the config and the preview, or the errors of the
+// form's fields.
 export function BlockDialog({ url, resourceUrl, edit, onSaved, onClosed }: Props) {
     const t = useTranslator();
     const [open, setOpen] = useState(true);

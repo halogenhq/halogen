@@ -10,7 +10,7 @@ import {
 } from '@halogenhq/core';
 import { gridColumns, gridItem } from '@halogenhq/core/grid';
 import { Deferred, router, usePage, usePoll } from '@inertiajs/react';
-import { type CSSProperties, lazy, type ReactNode, useEffect } from 'react';
+import { type CSSProperties, type ReactNode, useEffect } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Suspense } from '@/components/suspense';
 import { GridLayout } from '@/components/fields/grid';
@@ -23,25 +23,21 @@ import { WhenShown } from '@/components/when-shown';
 import { TableWidget } from '@/components/widgets/table';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import { useIsWriting } from '@/lib/writes';
 
 // Loaded on first use, since Recharts brings its weight to its chunk.
-const ChartWidget = lazy(() =>
-    import('@/components/widgets/chart').then((module) => ({ default: module.ChartWidget })),
-);
+const ChartWidget = lazyExport(() => import('@/components/widgets/chart'), 'ChartWidget');
 
-/** The page prop that holds the data of the widget named `name`. */
 export function widgetProp(name: string) {
     return `widget:${name}`;
 }
 
-/**
- * The grid of a page's header or footer widgets, whose schema carries no columns of its own: as many of two columns as
- * keep 14rem each, as the dashboard's are unless it sets them.
- */
+// A page's header or footer widgets carry no columns of their own: as many of two as keep 14rem each, as the
+// dashboard's are unless it sets them.
 const pageColumns: ResponsiveCount = { default: 1, md: 2 };
 
-/** What hides a widget in a grid narrower than the container size from which it shows. */
+// Hides a widget in a grid narrower than the container size from which it shows.
 const HIDDEN_BELOW: Record<ContainerSize, string> = {
     xs: '@max-xs:hidden',
     sm: '@max-sm:hidden',
@@ -56,13 +52,9 @@ const HIDDEN_BELOW: Record<ContainerSize, string> = {
     '7xl': '@max-7xl:hidden',
 };
 
-/**
- * The widgets of a page in a grid of `columns`, each spanning its `columnSpan`, and each once the grid is as wide as its
- * `visibleFrom` container size. Each widget's data is a prop of the page that loads right after it, in a group of its
- * own, or once the widget scrolls into view for a chart, unless the widget is eager: a skeleton holds its place until
- * then, and a widget that failed to load says so and offers to load it again, while the others show. A widget that a
- * narrow grid leaves out never scrolls into view there, so its chart's data doesn't load.
- */
+// Each widget's data is a prop of the page that loads right after it, in a group of its own, or once the widget scrolls
+// into view for a chart, unless the widget is eager. A widget that a narrow grid leaves out never scrolls into view
+// there, so its chart's data doesn't load.
 export function Widgets({ widgets, columns = pageColumns }: { widgets: Widget[]; columns?: ResponsiveCount }) {
     if (widgets.length === 0) return null;
     const tracks = gridColumns(columns);
@@ -146,17 +138,15 @@ function WidgetCard({ widget }: { widget: Widget }) {
     );
 }
 
-/**
- * Reloads the widget's data every `interval` milliseconds, and nothing else of the page. It pauses while a save is in
- * flight, which would otherwise race it for the save's toast (see `isWriting`), and skips a tick that a save beat.
- */
+// Pauses while a save is in flight, which would otherwise race it for the save's toast (see `isWriting`), and skips a
+// tick that a save beat.
 function Poll({ prop, interval }: { prop: string; interval: number }) {
-    const poll = usePoll(interval, { only: [prop], onBefore: () => !isWriting() }, { autoStart: false });
+    const { start, stop } = usePoll(interval, { only: [prop], onBefore: () => !isWriting() }, { autoStart: false });
     const writing = useIsWriting();
     useEffect(() => {
-        if (writing) poll.stop();
-        else poll.start();
-    }, [writing]);
+        if (writing) stop();
+        else start();
+    }, [writing, start, stop]);
     return null;
 }
 

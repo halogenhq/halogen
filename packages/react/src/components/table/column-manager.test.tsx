@@ -11,7 +11,7 @@ const column = (name: string, label: string): Column =>
 
 const columns = [column('id', 'ID'), column('title', 'Title'), column('slug', 'Slug')];
 
-/** Opens a manager of the columns, whose table keeps `title` after the pinned ones. */
+// The table keeps `title` after the pinned columns.
 async function manager(title?: string) {
     const layout = defaultLayout(columns);
     render(

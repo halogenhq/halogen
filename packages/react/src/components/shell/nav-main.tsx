@@ -10,11 +10,11 @@ import {
     type NavigationBadge,
     type NavigationGroup,
     type NavigationItem,
+    isPanelUrl,
 } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronRightIcon, FileTextIcon, LayoutGridIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { isPanelUrl } from '@/components/actions/action-trigger';
 import { AliasedIcon, Icon } from '@/components/icon';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
@@ -62,9 +62,7 @@ function useBadges(): Record<string, NavigationBadge> {
     const writing = useIsWriting();
     const [last, setLast] = useState(loaded);
     const fetching = useRef(false);
-    useEffect(() => {
-        if (loaded) setLast(loaded);
-    }, [loaded]);
+    if (loaded && loaded !== last) setLast(loaded);
     useEffect(() => {
         if (!wanted || loaded || writing || isWriting() || fetching.current) return;
         fetching.current = true;

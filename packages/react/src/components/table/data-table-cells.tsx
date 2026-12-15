@@ -1,10 +1,17 @@
-import { cellState, isColor, type Alignment, type Color, type Column, type ResourceRecord } from '@halogenhq/core';
+import {
+    cellState,
+    isColor,
+    type Alignment,
+    type Color,
+    type Column,
+    type ResourceRecord,
+    isPanelUrl,
+} from '@halogenhq/core';
 import { isEditableColumn, type RowTarget } from '@halogenhq/core/table';
 import { config, Link } from '@inertiajs/react';
 import { CheckboxIndicator, Checkbox as CheckboxRoot } from '@ui-sdk/react/checkbox';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CheckIcon, MinusIcon } from 'lucide-react';
 import { createContext, use, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import { isPanelUrl } from '@/components/actions/action-trigger';
 import type { CellEdit } from '@/components/columns/cell-write';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { fieldSurface } from '@/components/fields/control-state';
@@ -52,7 +59,7 @@ export type RowsContextValue = {
     row: (record: ResourceRecord) => SelectableRow | undefined;
     tint: (record: ResourceRecord, index: number) => string | undefined;
     clicks: (record: ResourceRecord, canSelect: boolean) => boolean;
-    // As the table's `record_click` says: it follows the row's link by default.
+    // As the table's `recordClick` says: it follows the row's link by default.
     click: (event: ReactMouseEvent<HTMLElement>, record: ResourceRecord, toggleSelected: () => void) => void;
 };
 export const RowsContext = createContext<RowsContextValue | null>(null);

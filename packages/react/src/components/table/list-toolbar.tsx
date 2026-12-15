@@ -14,7 +14,7 @@ import {
 import { LIST_SEARCH, RECORD_PROPS, searchDebounce, searchPlaceholder } from '@halogenhq/core/table';
 import { usePage } from '@inertiajs/react';
 import { SearchIcon } from 'lucide-react';
-import { lazy, useEffect, useState, type ComponentProps, type KeyboardEvent } from 'react';
+import { useEffect, useEffectEvent, useState, type ComponentProps, type KeyboardEvent } from 'react';
 import { fieldSurface } from '@/components/fields/control-state';
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import type { FiltersProps } from '@/components/filters/table-filters';
@@ -29,24 +29,17 @@ import { Input } from '@/components/ui/input';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
 // The toolbar's actions and the selection bar load apart from the list's own code, as the list shows.
-const DataTableBulkBar = lazy(() =>
-    import('@/components/table/data-table-bulk-bar').then((module) => ({
-        default: module.DataTableBulkBar,
-    })),
-);
-const DataTableLive = lazy(() =>
-    import('@/components/table/data-table-live').then((module) => ({ default: module.DataTableLive })),
-);
-const DataTablePolling = lazy(() =>
-    import('@/components/table/data-table-polling').then((module) => ({
-        default: module.DataTablePolling,
-    })),
-);
+const DataTableBulkBar = lazyExport(() => import('@/components/table/data-table-bulk-bar'), 'DataTableBulkBar');
+const DataTableLive = lazyExport(() => import('@/components/table/data-table-live'), 'DataTableLive');
+const DataTablePolling = lazyExport(() => import('@/components/table/data-table-polling'), 'DataTablePolling');
 
 // How often a live list polls in a panel that no Reverb server reaches, in milliseconds.
 const LIVE_POLLING = 15_000;
+
+const LIST_PROPS = [...RECORD_PROPS, 'tabCounts'];
 
 type Props = {
     resource: Resource;
@@ -130,11 +123,12 @@ export function ListToolbar({
     // searches as an input loses the focus. `onSearch` skips the searches that the list already shows.
     const onBlur = resource.table.searchOnBlur === true;
     const debounce = searchDebounce(resource.table);
+    const search = useEffectEvent(onSearch);
     useEffect(() => {
         if (onBlur) return;
-        const timer = setTimeout(() => onSearch(drafts), debounce);
+        const timer = setTimeout(() => search(drafts), debounce);
         return () => clearTimeout(timer);
-    }, [drafts]);
+    }, [drafts, onBlur, debounce]);
     const input = (name: string) => ({
         value: drafts[name] ?? '',
         onValueChange: (value: string) => setDrafts((current) => ({ ...current, [name]: value })),
@@ -227,7 +221,7 @@ export function ListToolbar({
                             <DataTableLive
                                 resource={resource.slug}
                                 auto={!!live.auto}
-                                only={[...RECORD_PROPS, 'tabCounts']}
+                                only={LIST_PROPS}
                                 reset={infinite ? RECORD_PROPS : undefined}
                             />
                         </Suspense>
@@ -236,7 +230,7 @@ export function ListToolbar({
                         <Suspense>
                             <DataTablePolling
                                 interval={polling}
-                                only={embedded ? [embedded.prop] : [...RECORD_PROPS, 'tabCounts']}
+                                only={embedded ? [embedded.prop] : LIST_PROPS}
                                 reset={infinite ? RECORD_PROPS : undefined}
                                 toggle={!!resource.table.pollingToggle}
                                 storageKey={userStorageKey('polling', { auth, panel }, base)}

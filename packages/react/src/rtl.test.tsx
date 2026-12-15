@@ -28,7 +28,7 @@ vi.mock('@/components/table/data-table-scroll', () => ({
     DataTableScroll: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 
-/** A right-to-left catalog: English's messages, with the direction that an Arabic or Hebrew catalog sets. */
+// English's messages, with the direction that an Arabic or Hebrew catalog sets.
 const translations = { ...english, 'layout.direction': 'rtl' };
 
 const t = (key: keyof typeof english) => english[key];

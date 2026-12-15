@@ -21,25 +21,18 @@ import { toast } from '@/lib/toast';
 
 let connected: Promise<Pusher> | undefined;
 
-/** The props that events fed during a write, which reload together once it lands, but those that it reloaded. */
+// The props that events fed during a write, which reload together once it lands, but those that it reloaded.
 const held = new Set<string>();
 
-/**
- * The route that authorizes the channels of the page shown: the panel's, or in a panel with tenants the tenant's,
- * whose channels the panel's own route refuses.
- */
+// The route that authorizes the channels of the page shown: the panel's, or in a panel with tenants the tenant's, whose
+// channels the panel's own route refuses.
 let authEndpoint = '';
 
-/**
- * Connects the page to the panel's Reverb server and hands Inertia the client as its live transport, once: a later
- * call returns the first connection, whose client a form also subscribes to its record's presence channel with. Each
- * private channel is authorized by the route of the page shown, through Inertia's client, which sends the XSRF token.
- * A visit's page names its route before Inertia subscribes to the page's channels, so a visit to another tenant asks
- * that tenant's. A notification broadcast to the user shows as a toast. An event that arrives while a write is in
- * flight reloads its props once the write lands, as every background request of the panel waits for one, since the
- * two requests would race for the write's toast (see `isWriting`): those that the page the write lands on brought back
- * already hold what the events told of, and the others reload together.
- */
+// Hands Inertia the client as its live transport, once: a later call returns the first connection, whose client a form
+// also subscribes to its record's presence channel with. A visit's page names its route before Inertia subscribes to
+// the page's channels, so a visit to another tenant asks that tenant's. An event that arrives while a write is in
+// flight reloads its props once the write lands, since the two requests would race for the write's toast (see
+// `isWriting`).
 export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
     authEndpoint = broadcasting.authEndpoint;
     connected ??= import('pusher-js').then(({ default: Pusher }) => {

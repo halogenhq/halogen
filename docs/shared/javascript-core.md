@@ -124,17 +124,40 @@ Components, pages and elements share one namespace. Registration throws an error
 | Root exports | Purpose |
 |---|---|
 | `translator`, `Translator`, `MessageKey`, `localeName` | Translate with the [catalog](catalog.md), substitute values, select plurals and display a locale's own name |
-| `formatNumber` | Format a number or amount in the panel's formatting locale, returning `null` for invalid input |
-| `formatDate` | Format a timestamp, calendar date or wall time as text, machine value and full text, or return `null` for invalid input |
+| [`formatNumber`, `formatDate`](#numbers-and-dates) | Write a number, an amount of money or a date as the panel's columns do |
 | `limitWords`, `splitList` | Limit text at a word boundary or split it into trimmed items |
+| `initials` | Read the first letters of a name's first two words, for an avatar without a picture |
 | [`colorClass`](#color-classes), `isColor`, `chartColor` | Select classes by color role, check a schema color or color a chart mark |
 | `cspNonce` | Read the request nonce for scripts and styles created in the browser |
-| `isSafeUrl` | Check that a URL resolves to `http:`, `https:`, `mailto:` or `tel:` |
+| `isSafeUrl(url)` | Check that a URL resolves to `http:`, `https:`, `mailto:` or `tel:` |
+| `isPanelUrl(url, panelPath)` | Check that a URL leads to a page of the panel at `panelPath`, which an Inertia visit can open |
+| `pathOf(url)` | Read a URL's path and query without its origin |
 | `openDatabaseNotifications` | Open the notification drawer on panels that provide it |
 | `RECORDS_CHANGED`, `NOTIFICATION`, `COLLABORATION_UPDATED`, `FIELD_FOCUS` | Identify realtime events |
 | `HALOGEN_CHANGE`, `HALOGEN_LAYOUT`, `layoutSlot` | Identify custom element events and name a child slot |
 
-Pass `panel.formattingLocale` and `panel.timezone` to the date formatter to match the panel's columns.
+### Numbers and dates
+
+Both functions take the value and one options object, and return `null` for a value they can't read. To match the panel's columns, pass the shared props `panel.formattingLocale` as `locale` and `panel.timezone` as `timeZone`.
+
+```ts {title="resources/js/halogen/order-summary.ts"}
+import { formatDate, formatNumber, type Panel } from '@halogenhq/core';
+
+export function orderSummary(total: string, placedAt: string, panel: Panel) {
+    const locale = panel.formattingLocale;
+    return {
+        total: formatNumber(total, { locale, currency: 'USD' }),
+        placed: formatDate(placedAt, { format: 'dateTime', locale, timeZone: panel.timezone }),
+    };
+}
+```
+
+| Function | Options | Returns |
+|---|---|---|
+| `formatNumber(value, options)` | `locale`, and the schema's optional `currency`, `decimalPlaces`, `divideBy` and `compact` | The text. A decimal string keeps every digit. |
+| `formatDate(value, options)` | `format` (`date`, `dateTime`, `time` or `since`), and optional `locale`, `timeZone`, `dateStyle`, `timeStyle` and `now` | `text`, `machine` for a `<time>`'s `datetime`, and `full` for its title |
+
+Without `locale` and `timeZone`, `formatDate` follows the browser. A calendar date such as `2026-03-04` and a wall time such as `2026-03-04T09:30:00` show the day and time they name in every time zone.
 
 ### Color classes
 
@@ -184,19 +207,24 @@ Import these subpaths from `@halogenhq/core` with the feature that needs them.
 | Entry | Purpose |
 |---|---|
 | `./form-session` | Run a form's values, validation, live updates, conflicts and save with `createFormSession` |
+| `./grid` | Turn a schema's responsive columns and spans into grid classes with `gridColumns`, `tracks` and `gridItem`, and lay out choices with `choiceLayout` |
+| `./date-time` | Convert a date and time picker's value between the wire and the panel's time zone with `partsOf` and `wireOf`, and list its `steppedTimes` |
+| `./number-input` | Read plain digits with `readNumber(text)` or localized input with `readNumber(text, locale, currency?)`. Display values with `numberInputText` and `currencyAffix`. |
 | `./upload`, `./image` | Queue [uploads](uploads.md) and prepare images |
 | `./rich-content`, `./collaboration` | Handle mentions, custom blocks, Markdown images and shared documents |
 | `./discussions` | Read threads, mentions, unread state and draft keys |
-| `./chart` | Calculate buckets and comparisons |
+| `./multi-factor-authentication` | Check `isPasskeySupported`, run a passkey's ceremony with `createPasskey` or `getPasskey`, and draw an authenticator app's set-up with `qrCode` |
+| `./chart` | Write a bucket's label with `formatBucket(label, { interval, locale, timeZone })` and a comparison with `comparisonChange(comparison, { locale })`, and find empty charts and partial buckets |
 | `./filters`, `./date-filter`, `./query-builder` | Render filter forms, resolve date ranges with `dateRange` and build rules |
 | `./import` | Read a file's header for column mapping |
 | `./table` | Manage sorting, grouping, searches, pages, selection, queries, saved views, summaries and lazy columns |
 | `./sortable`, `./stepper`, `./rows` | Reorder items, navigate wizard steps and move focus between rows |
 | `./heading`, `./record-modal`, `./page-cards` | Resolve a resource heading, build modal URLs and group page cards |
 | `./tenant-menu` | Search tenants |
-| `./number-input` | Read plain digits with `readNumber(text)` or localized input with `readNumber(text, locale, currency?)`. Display values with `numberInputText` and `currencyAffix`. |
 
 For example, `uploadFile` takes an object with `panelPath`, the contract's [`UploadTarget`](uploads.md#what-an-upload-is-for) as `target`, `field`, `file` and optional `signal` and `onProgress`. It waits for writes to finish and returns the token to submit with the form.
+
+`createPasskey` and `getPasskey` take the server's options and return the credential as a JSON string, or `null` when the user cancels or the device refuses. `qrCode(text)` returns the code's `size` in modules and the `path` of its dark ones, for an SVG whose view box is `0 0 size size`.
 
 ## CSS and catalog entries
 

@@ -60,7 +60,7 @@ export function DataTableLive({ resource, auto, only, reset }: Props) {
             off();
             clearTimeout(timer);
         };
-    }, [auto, resource, reset]);
+    }, [auto, resource, only, reset]);
     useEffect(
         () =>
             router.on('finish', ({ detail: { visit } }) => {

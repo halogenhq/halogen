@@ -38,7 +38,7 @@ function StatCard({ stat }: { stat: Stat }) {
     // A number formats, and so does the text of an exact decimal under a number format, as a sum of a decimal column
     // arrives, so that JS never rounds it; any other text, such as "21%", shows as it is.
     const formatted =
-        typeof stat.value === 'number' || stat.numeric ? formatNumber(stat.value, stat.numeric ?? {}, locale) : null;
+        typeof stat.value === 'number' || stat.numeric ? formatNumber(stat.value, { locale, ...stat.numeric }) : null;
     const value = formatted ?? stat.value;
     const descriptionColor = stat.descriptionColor ?? stat.color;
     const content = (
@@ -95,7 +95,7 @@ function StatCard({ stat }: { stat: Stat }) {
 
 function Comparison({ comparison }: { comparison: StatComparison }) {
     const t = useTranslator();
-    const change = comparisonChange(comparison, useFormattingLocale());
+    const change = comparisonChange(comparison, { locale: useFormattingLocale() });
     if (!change) return null;
     const color = { up: 'success', down: 'danger', flat: null } as const;
     const icon = { up: 'trending-up', down: 'trending-down', flat: null } as const;

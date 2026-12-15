@@ -49,10 +49,10 @@ export type FormStore = {
     values: FormValues;
     // What each field's conditions and the live fields' `patches` make of it.
     states: Map<string, FieldState>;
-    // What the live fields' `after_state_updated` changed of how the page shows each field, by field, or by an item's
+    // What the live fields' state hooks changed of how the page shows each field, by field, or by an item's
     // field's path, as `sections.2.data.title`.
     patches: Record<string, FieldPatch>;
-    // Sends the form's state for the live field `name`'s `after_state_updated`, at once, once its value has stopped
+    // Sends the form's state for the live field `name`'s state hook, at once, once its value has stopped
     // changing for `wait` milliseconds, or with `Infinity`, once `flushState` sends it. Only the answer to the latest
     // request applies, and never to a field the user edited since. A save sends the waiting change first and waits for
     // the answers, and a change waits for a save, as the two requests would race for the session.
@@ -102,7 +102,7 @@ export type FormStore = {
     // Takes their values of the `recordConflicts` that `theirs` names and the record's version, without saving.
     resolveRecordConflicts: (theirs: string[]) => void;
     // Validates the fields `only` against the save's rules through Precognition (D29), and runs `onValid` once none has
-    // an error, after taking what a wizard step's `after_validation` changed.
+    // an error, after taking what a wizard step's validation hook changed.
     validate?: (only: string[], onValid: () => void) => void;
     // Validates the field `name` as the user leaves it, when its value changed since the server last saw it. An
     // action's modal wraps its input under other names than its fields', so its fields wait for the run.

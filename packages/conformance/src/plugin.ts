@@ -20,23 +20,21 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Query } from './case.gen';
 import { find, stage } from './harness';
 
-/** The props that the panel sets on an element of a kind, as properties, but those of every element. */
+// The panel sets them as properties.
 type Props<E> = Partial<Omit<E, keyof HTMLElement>>;
 
 type Base = {
-    /** What the test is called. */
+    // What the test is called.
     name: string;
-    /** The name that the plugin registers the element under, its server component's `COMPONENT`. */
+    // The `COMPONENT` of the plugin's server component, which it registers the element under.
     component: string;
-    /** What the element must show once connected, as `runCorpus`'s cases query it. */
+    // What the element must show once connected.
     expect?: Query[];
 };
 
-/**
- * A field's control. The suite hosts it as the panel does: under a `<label>` of `label` for its `controlId`, with the
- * helper text and the error that `describedBy` names. `input`, when it is given, is typed into the control that the
- * label names, and the element must then dispatch `halogen-change` with `detail` as its detail.
- */
+// The suite hosts the field under a `<label>` of `label` for its `controlId`, with the helper text and the error that
+// `describedBy` names. `input` is typed into the control that the label names, and the element must then dispatch
+// `halogen-change` with `detail`.
 export type FieldCase = Base & {
     kind: 'field';
     label: string;
@@ -45,11 +43,9 @@ export type FieldCase = Base & {
     input?: { value: string; detail: unknown };
 };
 
-/**
- * A filter's control. The suite hosts it as the panel does: beside the filter's label of `label`, whose id the element
- * gets as its `labelId`. `input`, when it is given, is typed into the control that the label names, and the element
- * must then dispatch `halogen-change` with `detail` as its detail, the filter's next value.
- */
+// The suite hosts the filter beside its label of `label`, whose id the element gets as its `labelId`. `input` is typed
+// into the control that the label names, and the element must then dispatch `halogen-change` with `detail`, the
+// filter's next value.
 export type FilterCase = Base & {
     kind: 'filter';
     label: string;
@@ -57,20 +53,14 @@ export type FilterCase = Base & {
     input?: { value: string; detail: unknown };
 };
 
-/**
- * A layout. The suite hosts it as the panel does: with a slot's name for each of `children`, as its `slotNames`, and
- * each child, a paragraph of its text, in the element's light DOM under that slot, which the element places with a
- * `<slot>` of that name in its shadow root.
- */
+// The suite renders each child, a paragraph of its text, in the element's light DOM under its slot's name, which the
+// element places with a `<slot>` in its shadow root.
 export type LayoutCase = Base & { kind: 'layout'; props: Props<HalogenLayoutElement>; children: string[] };
 
-/**
- * A custom page. `layout`, when it is given, is the detail of the `halogen-layout` event that the element must
- * dispatch once it connects.
- */
+// `layout` is the detail of the `halogen-layout` event that the element must dispatch once it connects.
 export type PageCase = Base & { kind: 'page'; props: Props<HalogenPageElement>; layout?: HalogenLayoutDetail };
 
-/** A table cell, an entry, a widget or a render hook's component, which shows the props it is given. */
+// A table cell, an entry, a widget or a render hook's component.
 export type DisplayCase = Base &
     (
         | { kind: 'column'; props: Props<HalogenColumnElement> }
@@ -79,29 +69,21 @@ export type DisplayCase = Base &
         | { kind: 'hook'; props: Props<HalogenHookElement> }
     );
 
-/** A case of a plugin's custom element: its kind, the props it gets and what it must then show and do. */
 export type PluginElementCase = FieldCase | FilterCase | LayoutCase | PageCase | DisplayCase;
 
 export type PluginElementsOptions = {
-    /**
-     * Imports the plugin's custom-element module, which registers each element with `registerHalogenElement`, as the
-     * panel's page does, such as `() => import('../dist/redirects.js')`.
-     */
+    // Imports the module that registers each element with `registerHalogenElement`, such as `() =>
+    // import('../dist/redirects.js')`.
     load: () => Promise<unknown>;
     cases: PluginElementCase[];
 };
 
-/** What a hosted case left for its test to check: its element, and the events it dispatched. */
 type Hosted = { element: HTMLElement; changes: unknown[]; layouts: unknown[] };
 
 const CONTROL_ID = 'plugin-field';
 const LABEL_ID = 'plugin-filter-label';
 
-/**
- * Hosts `testCase`'s element in `container` as the element contract says a renderer does: its props set as properties
- * before it connects, a field's `controlId` and `describedBy` among them, under the field's label and beside its helper
- * text and error, a filter's `labelId` beside its label, and a layout's `slotNames` over its children, in its light DOM.
- */
+// Hosts the element as the element contract says a renderer does, with its props set before it connects.
 async function host(testCase: PluginElementCase, container: HTMLElement, hosted: Partial<Hosted>) {
     const tag = await defineHalogenElement(testCase.component);
     expect(tag, `the plugin's module registers ${testCase.component} and defines its custom element`).toBeDefined();
@@ -156,17 +138,8 @@ async function host(testCase: PluginElementCase, container: HTMLElement, hosted:
     return () => container.replaceChildren();
 }
 
-/**
- * Registers a Vitest test for each of a plugin's `cases`, over the custom elements that its module registers, hosted
- * the way the element contract (`@halogenhq/core`'s `elements.ts`) says every renderer hosts them, so that a plugin
- * checks its elements without a renderer. Each test fails when the module doesn't define the registered tag, when the
- * element but a layout renders into a shadow root rather than its light DOM, when a field's or a filter's label doesn't
- * name a control inside the element, when a field's control doesn't carry `describedBy` as its `aria-describedby`, when
- * typing into a field's or a filter's control dispatches no bubbling `halogen-change` with the expected detail, when a
- * layout attaches no open shadow root or leaves a child out of the slot that its `slotNames` names, when a page
- * dispatches another `halogen-layout` detail, when the element doesn't show what the case expects, when anything logs an
- * error, and when axe finds a WCAG 2.2 A or AA violation.
- */
+// Registers a Vitest test for each case over the custom elements that the plugin's module registers, so that a plugin
+// checks its elements without a renderer.
 export function runPluginElements({ load, cases }: PluginElementsOptions): void {
     beforeAll(load);
     const hosted: Partial<Hosted> = {};

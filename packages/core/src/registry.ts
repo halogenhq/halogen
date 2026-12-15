@@ -1,28 +1,17 @@
 import { isBuiltinName } from './components';
 import type { Translator } from './i18n';
 
-/**
- * The host's own components, pages and icons, which the host's asset modules (`Panel::asset_module`) register by the
- * names that the server's `CustomField`, `CustomColumn`, `CustomEntry`, `CustomFilter`, `CustomLayout`, `CustomWidget`,
- * `HookComponent`, `CustomPage` and `Icon::custom` give them. The renderer looks a component up here before it falls back to `UnknownComponent`. An
- * asset module imports the register functions from `@halogenhq/core/registry`, which the page's import map resolves to
- * the panel's own copy of this module, so that it fills the panel's registry. Its registrations import nothing of a
- * framework, so that they read the same whatever renders the panel.
- *
- * A component is either the renderer's own, registered by its loader with `registerHalogenComponent` or
- * `registerHalogenPage`, or a custom element, registered with `registerHalogenElement`, which every renderer hosts.
- */
+// `@halogenhq/core/registry`: the host's components, pages and icons, by the names that the server's custom classes
+// give them. The page's import map resolves it to the panel's own copy, so that the host's asset modules fill the
+// panel's registry. Registrations import nothing of a framework, so that they read the same whatever renders the panel.
 
-/** Loads a host's component or page, as in `() => import('./map-picker')`, so that it loads on its first use. */
+// Such as `() => import('./map-picker')`, which loads on its first use.
 export type Loader<C = unknown> = () => Promise<{ default: C }>;
 
-/**
- * An icon as lucide describes one, the format of `lucide-static`'s `icon-nodes.json`: the elements that the icon's
- * `<svg>` holds, each its tag and its attributes, drawn on lucide's 24 by 24 grid, which every lucide package draws.
- */
+// The format of `lucide-static`'s `icon-nodes.json`: the elements of the icon's `<svg>`, on lucide's 24 by 24 grid.
 export type IconNode = [tag: string, attributes: Record<string, string | number>][];
 
-/** A host's custom element: its tag, and the loader of the module that defines it with `customElements.define`. */
+// `load` imports the module that defines the tag with `customElements.define`.
 export type HalogenElement = { tag: string; load: () => Promise<unknown> };
 
 const components = new Map<string, Loader>();
@@ -45,37 +34,22 @@ function assertAvailable(name: string) {
     if (components.has(name) || pages.has(name) || elements.has(name)) throw duplicate(name);
 }
 
-/**
- * Registers the loader of the component that renders the server's custom field, column, entry, filter, layout, widget or
- * render hook whose `COMPONENT` is `name`. The renderer loads it the first time a page shows it.
- *
- * @throws when `name` belongs to a built-in, starts with `Halogen/` or is already registered.
- */
+// `name` is the `COMPONENT` of the server's custom field, column, entry, filter, layout, widget or render hook. Throws
+// when it belongs to a built-in, starts with `Halogen/` or is already registered.
 export function registerHalogenComponent<C>(name: string, load: Loader<C>): void {
     assertAvailable(name);
     components.set(name, load);
 }
 
-/**
- * Registers the loader of the page component of the server's custom page whose `COMPONENT` is `name`. The renderer
- * loads it on the page's first visit.
- *
- * @throws when `name` belongs to a built-in, starts with `Halogen/` or is already registered.
- */
+// `name` is the custom page's `COMPONENT`. Throws as `registerHalogenComponent` does.
 export function registerHalogenPage<C>(name: string, load: Loader<C>): void {
     assertAvailable(name);
     pages.set(name, load);
 }
 
-/**
- * Registers the custom element `tag` as the component or page whose `COMPONENT` is `name`, with the loader of the
- * module that defines it as it runs, as in `registerHalogenElement('RedirectsNotice', 'redirects-notice', () =>
- * import('./redirects-notice.js'))`. Every renderer hosts it: it loads the module the first time a page shows the
- * component, and renders the tag with the component's props as properties (`HalogenFieldElement` and the others).
- *
- * @throws when `tag` isn't a custom element's name, with a hyphen, or is under Halogen's own `halogen-` prefix, and
- * when `name` is a built-in's, in Halogen's `Halogen/` namespace, or is registered already.
- */
+// Every renderer hosts a custom element, and gives it the component's props as properties (`HalogenFieldElement` and
+// the others). Throws as `registerHalogenComponent` does, and when `tag` isn't a custom element's name or is under
+// Halogen's own `halogen-` prefix.
 export function registerHalogenElement(name: string, tag: string, load: () => Promise<unknown>): void {
     if (!/^[a-z][a-z0-9._]*-[a-z0-9._-]*$/.test(tag)) {
         throw new Error(`The custom element ${tag} of ${name} needs a lowercase name with a hyphen, such as forge-map`);
@@ -87,62 +61,46 @@ export function registerHalogenElement(name: string, tag: string, load: () => Pr
     elements.set(name, { tag, load });
 }
 
-/**
- * Registers the icon that the server's `Icon::custom(name)` names, which goes wherever a lucide icon goes: a navigation
- * item, an action, a column, or a place of the panel's own that `Panel::icons` gives it. It takes the color of the text
- * around it, as lucide's icons do.
- *
- * @throws when `name` is registered already.
- */
+// The icon goes wherever a lucide icon does, and takes the color of the text around it. Throws when `name` is already
+// registered.
 export function registerHalogenIcon(name: string, icon: IconNode): void {
     if (icons.has(name)) throw duplicate(`the icon ${name}`);
     icons.set(name, icon);
 }
 
-/**
- * Registers the TipTap extensions of the rich editor plugin that the server's `RichEditorPlugin::NAME` names, which a
- * rich editor with `plugin::<P>()` loads beside its own. The module's default export is the list of extensions, which
- * import `@tiptap/core` as the panel's import map shares it, so that they run on the editor's one copy.
- *
- * @throws when `name` is registered already.
- */
+// `name` is the server plugin's `RichEditorPlugin::NAME`, and the module's default export is its list of TipTap
+// extensions, which import `@tiptap/core` as the panel's import map shares it, so that they run on the editor's one
+// copy. Throws when `name` is already registered.
 export function registerHalogenEditorExtensions(name: string, load: Loader<unknown[]>): void {
     if (editorExtensions.has(name)) throw duplicate(`the editor extensions ${name}`);
     editorExtensions.set(name, load);
 }
 
-/** The loader of the rich editor plugin's extensions registered as `name`. */
 export function registeredEditorExtensions(name: string): Loader<unknown[]> | undefined {
     return editorExtensions.get(name);
 }
 
-/** The loader of the host's component registered as `name`. */
 export function registeredComponent(name: string): Loader | undefined {
     return components.get(name);
 }
 
-/** The loader of the host's page registered as `name`. */
 export function registeredPage(name: string): Loader | undefined {
     return pages.get(name);
 }
 
-/** The host's custom element registered as `name`, a component or a page. */
+// A component or a page.
 export function registeredElement(name: string): HalogenElement | undefined {
     return elements.get(name);
 }
 
-/** The host's icon registered as `name`. */
 export function registeredIcon(name: string): IconNode | undefined {
     return icons.get(name);
 }
 
 const defined = new Map<string, Promise<string | undefined>>();
 
-/**
- * Loads the module of the custom element registered as `name`, once, and resolves to its tag once the platform has
- * it, or to `undefined` when the module fails to load or defines no such tag, which the renderer shows as an unknown
- * component. The same promise answers every call, so a renderer may suspend on it.
- */
+// Resolves to the tag once the platform has it, or to `undefined` when the module fails to load or defines no such tag.
+// The same promise answers every call, so a renderer may suspend on it.
 export function defineHalogenElement(name: string): Promise<string | undefined> {
     let tag = defined.get(name);
     if (!tag) {
@@ -168,11 +126,8 @@ export function defineHalogenElement(name: string): Promise<string | undefined> 
 const loaded = new Map<string, Promise<void>>();
 const failed = new Set<string>();
 
-/**
- * Imports the host's asset modules at `urls`, each once, which register their components and pages as they run. A
- * module that fails to load is reported, and its components and pages render as missing (`describeMissing`), so that
- * the rest of the panel works.
- */
+// Imports each module once. One that fails to load is reported, and its components and pages render as missing
+// (`describeMissing`), so that the rest of the panel works.
 export function loadAssetModules(urls: string[]): Promise<void> {
     return Promise.all(
         urls.map((url) => {
@@ -192,11 +147,8 @@ export function loadAssetModules(urls: string[]): Promise<void> {
     ).then(() => undefined);
 }
 
-/**
- * Why the host's component or page `name` doesn't render, which the notice or the error page in its place says: its
- * own code failed to load when `isBroken`, or else the panel's asset modules at `urls` failed to load, or loaded and
- * register no such name, or there are none.
- */
+// What the notice or the error page in the place of the host's component says. `isBroken` means that its own code
+// failed to load.
 export function describeMissing(t: Translator, name: string, urls: string[], isBroken = false): string {
     if (isBroken) return t('errors.descriptions.component_failed', { component: name });
     const broken = urls.filter((url) => failed.has(url));

@@ -33,7 +33,7 @@ export function ViewModal({ resourceUrl, recordKey, open, onOpenChange, finalFoc
 
     useEffect(() => {
         if (error !== undefined) router.visit(url);
-    }, [error]);
+    }, [error, url]);
 
     return (
         <ResponsiveDialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={(next) => !next && onClosed()}>

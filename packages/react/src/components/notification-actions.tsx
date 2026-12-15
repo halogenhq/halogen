@@ -1,8 +1,7 @@
-import { type Action, colorClass, isSafeUrl } from '@halogenhq/core';
+import { type Action, colorClass, isSafeUrl, isPanelUrl } from '@halogenhq/core';
 import { Link, router } from '@inertiajs/react';
 import { Button } from '@ui-sdk/react/button';
 import type { MouseEvent } from 'react';
-import { isPanelUrl } from '@/components/actions/action-trigger';
 import { Icon } from '@/components/icon';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/cn';

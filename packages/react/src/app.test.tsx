@@ -42,7 +42,6 @@ beforeAll(async () => {
 
 const share: Action = { name: 'share-calendar', label: 'Share the calendar', requiresConfirmation: false };
 
-/** A page whose own `layout` gives breadcrumbs and an action of its own. */
 const Calendar: CustomPage = () => <p>December</p>;
 Calendar.layout = ({ title }) => ({
     title,
@@ -52,7 +51,7 @@ Calendar.layout = ({ title }) => ({
 registerHalogenPage('CalendarPage', () => Promise.resolve({ default: Calendar }));
 registerHalogenPage('PlainPage', () => Promise.resolve({ default: () => <p>Plain</p> }));
 
-/** The page `name` as Inertia renders it, and the layout's props that it passes for `headerActions` and `extra`. */
+// As Inertia renders the page. `headerActions` and `extra` are the layout's props.
 async function hostPage(name: string, headerActions: Action[], extra: object = {}) {
     const props = {
         title: 'Calendar',
@@ -144,7 +143,7 @@ describe("a host's page", () => {
 describe("a host's page that doesn't render", () => {
     const navigation = [{ label: null, items: [{ label: 'Calendar', url: '/admin/calendar', activePattern: '' }] }];
 
-    /** The page `name` as a member visits it, with the panel's asset modules at `assetModules`. */
+    // As a member visits it.
     async function missingPage(name: string, assetModules: string[]) {
         const props = {
             panel: { path: '/admin', locale: 'en', navigation, assetModules },

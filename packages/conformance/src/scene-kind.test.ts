@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CorpusCase, Scene } from './case.gen';
 import { isScene, sceneKind, type SceneKind } from './scene-kind';
 
-/**
- * A scene of each kind by its keys alone, among them those that two kinds share: a resource, which an action's header,
- * a resource's page and a list hold, a record, which a form, an infolist and a resource's page hold, and the widgets'
- * data, which the widgets and a dashboard's page hold.
- */
+// Scenes by their keys alone, among them those that two kinds share.
 const scenes = {
     notification: { toasts: [] },
     menu: { menu: 'user' },

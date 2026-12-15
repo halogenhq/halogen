@@ -2,7 +2,6 @@
 // it is an entry of its own, which the panel's shell leaves out.
 import type { Chart, Interval, StatComparison } from './contract.gen';
 
-/** Whether `chart` has no value to draw: no labels, or no dataset with a value or a point. */
 export function isChartEmpty(chart: Chart): boolean {
     const points = chart.type === 'scatter' || chart.type === 'bubble';
     return points
@@ -10,28 +9,21 @@ export function isChartEmpty(chart: Chart): boolean {
         : chart.labels.length === 0 || chart.datasets.every((dataset) => (dataset.data ?? []).length === 0);
 }
 
-/** How long a bucket's label is: short on the chart's axis, and with its year in the tooltip and the table. */
+// Short on the chart's axis, and with its year in the tooltip and the table.
 export type BucketStyle = 'short' | 'long';
 
+// The locale and the time zone default to the browser's.
 type BucketOptions = {
-    /** The page's time zone, which an hour's and a minute's buckets show in. */
-    timeZone?: string;
-    /** The page's locale; the browser's without one. */
+    interval?: Interval | null;
     locale?: string;
+    timeZone?: string;
     style?: BucketStyle;
 };
 
-/**
- * The label of a trend's bucket in the page's locale, from the ISO 8601 text that the server sends: its first day, as
- * `2026-12-03`, for a day, a week, a month or a year, which shows as the calendar day it names; or its first moment
- * in UTC, as `2026-12-03T10:00:00Z`, for an hour or a minute, which shows in the page's time zone. A label of a chart
- * that isn't a trend, or that isn't a date, stays as it is.
- */
-export function formatBucket(
-    label: string,
-    interval: Interval | null | undefined,
-    { timeZone, locale, style = 'short' }: BucketOptions = {},
-): string {
+// The server sends a trend's bucket as ISO 8601 text: its first day, as `2026-12-03`, for a day, a week, a month or a
+// year, which shows as the calendar day it names; or its first moment in UTC, as `2026-12-03T10:00:00Z`, for an hour or a
+// minute, which shows in the time zone. A label of a chart that isn't a trend stays as it is.
+export function formatBucket(label: string, { interval, locale, timeZone, style = 'short' }: BucketOptions): string {
     if (!interval) return label;
     const moment = interval === 'hour' || interval === 'minute';
     const valid = moment ? /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(label) : /^\d{4}-\d{2}-\d{2}$/.test(label);
@@ -49,18 +41,15 @@ export function formatBucket(
     return new Intl.DateTimeFormat(locale, { ...options[interval], timeZone: moment ? timeZone : 'UTC' }).format(date);
 }
 
-/** Whether the bucket at `index` of `chart` is still in progress, as today's is: the last one of a partial trend. */
+// Whether the bucket is still in progress, as today's is: the last one of a partial trend.
 export function isPartialBucket(chart: Chart, index: number): boolean {
     return Boolean(chart.partial) && index === chart.labels.length - 1;
 }
 
-/**
- * How a stat compares with its previous period, as the signed percentage that the stat shows, such as `+12%`, in the
- * page's locale, and whether it went up or down; null when there was nothing to compare with.
- */
+// The signed percentage that a stat shows, such as `+12%`. Null when there was nothing to compare with.
 export function comparisonChange(
     comparison: StatComparison,
-    locale?: string,
+    { locale }: { locale?: string } = {},
 ): { text: string; direction: 'up' | 'down' | 'flat' } | null {
     if (comparison.change === null) return null;
     const text = new Intl.NumberFormat(locale, {

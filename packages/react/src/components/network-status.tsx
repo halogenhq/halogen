@@ -15,7 +15,6 @@ function subscribe(listener: () => void): () => void {
     };
 }
 
-/** Whether the browser has a network connection, as its `online` and `offline` events tell. */
 function useOnline(): boolean {
     return useSyncExternalStore(
         subscribe,
@@ -24,20 +23,16 @@ function useOnline(): boolean {
     );
 }
 
-/** A visit's URL as its request names it, without the hash. */
+// As the visit's request names it, without the hash.
 function requestUrl(url: URL | string): string {
     const parsed = new URL(url, window.location.href);
     parsed.hash = '';
     return parsed.href;
 }
 
-/**
- * The panel's network failures. While the browser is offline, a banner says so under the top bar of every page, in a
- * status region that screen readers hear. A visit that the network fails, such as a click in the sidebar, toasts with a Retry
- * button, and a write that it fails toasts that nothing was saved, since repeating a write isn't always safe; a form
- * handles its own save's failure. A background reload, such as a poll's, fails quietly under the banner, and a
- * prefetch is left to Inertia. The toasts' code loads ahead, while the network is there.
- */
+// A write that the network fails offers no Retry, since repeating one isn't always safe; a form handles its own save's
+// failure. A background reload, such as a poll's, fails quietly under the banner, and a prefetch is left to Inertia.
+// The toasts' code loads ahead, while the network is there.
 export function NetworkStatus() {
     const t = useTranslator();
     const online = useOnline();

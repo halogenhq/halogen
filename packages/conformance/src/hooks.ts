@@ -9,10 +9,8 @@ function describe(element: Element): string {
     return `<${element.tagName.toLowerCase()} ${hooks.join(' ')}>`;
 }
 
-/**
- * What `root`'s elements get wrong of the frozen hooks: a `data-halogen-*` attribute that isn't one, a value that its
- * hook doesn't take, and a state on an element whose part has no such state.
- */
+// A `data-halogen-*` attribute that isn't a frozen hook, a value that its hook doesn't take, or a state on an element
+// whose part has none.
 export function hookProblems(root: ParentNode): string[] {
     const problems: string[] = [];
     for (const element of root.querySelectorAll('*')) {
@@ -47,11 +45,7 @@ export function hookProblems(root: ParentNode): string[] {
     return problems;
 }
 
-/**
- * The hooks that `scene` must show in `root` and doesn't: a form's grid and its fields' wrappers, a list's region, its
- * header, rows and cells when it draws a table, or its empty state without records, its tabs with the open one active,
- * and each widget by its name, with a stats overview's stats once its data is there.
- */
+// The hooks that the scene's kind must draw and `root` doesn't hold.
 export function missingHooks(scene: Scene, root: ParentNode): string[] {
     const missing: string[] = [];
     const want = (selector: string) => {

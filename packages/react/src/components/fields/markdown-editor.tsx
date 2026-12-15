@@ -39,10 +39,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** A change to the text: `insert` replaces `from..to`, then the selection is `select`. */
+// `insert` replaces `from..to`, then the selection is `select`.
 export type Edit = { from: number; to: number; insert: string; select: [number, number] };
 
-/** A tool that edits the text, as the others, undo and redo, run the textarea's own, and attaching opens a picker. */
+// Undo and redo run the textarea's own, and attaching opens a picker.
 type MarkdownTool = Exclude<MarkdownEditorTool, 'undo' | 'redo' | 'attachFiles'>;
 
 type Tool = { icon: LucideIcon; label: MessageKey; key?: string };
@@ -64,24 +64,19 @@ const tools: Record<MarkdownEditorTool, Tool> = {
 };
 
 type Props = FieldProps<MarkdownEditor> & {
-    /** What an attached image uploads for, which its token binds to. Without it, the editor attaches no image. */
+    // An attached image's token binds to it. Without it, the editor attaches no image.
     target?: UploadTarget;
-    /** The field's path, which the upload names: its name, or in a repeater's items, as `notes.body`. */
+    // The field's name, or in a repeater's items, as `notes.body`.
     path?: string;
-    /** Counts an upload as pending in the form store, until the returned function ends it. */
+    // The form doesn't save until the returned function ends the upload.
     trackUpload?: () => () => void;
 };
 
-/** The previews of the images this page attached, by token, which outlive the editor, as a tab that hides it unmounts it. */
+// By token. They outlive the editor, as a tab that hides it unmounts it.
 const previews = new Map<string, string>();
 
-/**
- * A Markdown editor: a textarea whose toolbar inserts Markdown around the selection, and a preview tab. Its value is
- * the Markdown as written, or `null` when it is empty and the column takes it. The preview renders it with marked and
- * sanitizes the HTML with DOMPurify, since the server stores it as written. Attaching an image uploads it to
- * `{panel}/uploads` as a file upload's file, then inserts it as `![name](token)`, which the preview shows from the
- * file and the save turns into the image's URL; the form doesn't save while it uploads.
- */
+// The server stores the Markdown as written, so the preview sanitizes its HTML. An attached image uploads to
+// `{panel}/uploads`, then goes in as `![name](token)`, which the save turns into the image's URL.
 export function MarkdownEditorField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled, target, path, trackUpload } =
         props;
@@ -97,7 +92,7 @@ export function MarkdownEditorField(props: Props) {
     const picker = useRef<HTMLInputElement>(null);
     const write = (next: string) => onChange(nullable && next === '' ? null : next);
 
-    /** Replaces `from..to` with `insert`, then selects `select`, as typing would. */
+    // As typing would.
     const edit = (element: HTMLTextAreaElement, { from, to, insert, select }: Edit) => {
         element.setSelectionRange(from, to);
         // Typing the change keeps it on the textarea's own undo stack, and fires its input event.
@@ -265,10 +260,8 @@ export function MarkdownEditorField(props: Props) {
     );
 }
 
-/**
- * The Markdown rendered with GitHub's flavour, and sanitized, since it may hold any HTML. An image this page attached
- * shows from its file, whose local URL goes in after the sanitizer, which drops such URLs.
- */
+// An image that this page attached shows from its file, whose local URL goes in after the sanitizer, which drops such
+// URLs.
 function Preview({ markdown }: { markdown: string }) {
     const t = useTranslator();
     const html = useMemo(() => withImageSources(renderMarkdown(markdown), previews), [markdown]);
@@ -282,11 +275,8 @@ export function renderMarkdown(markdown: string): string {
     return DOMPurify.sanitize(marked.parse(markdown, { async: false, gfm: true }));
 }
 
-/**
- * The edit that `tool` makes to `text` with `start..end` selected: a mark wraps the selection, or unwraps it when it
- * is wrapped already; a block prefixes or unprefixes each line it covers; a code block fences the lines; a table goes
- * in on lines of its own.
- */
+// A mark wraps the selection, or unwraps it when it is wrapped already; a block prefixes or unprefixes each line it
+// covers; a code block fences the lines; a table goes in on lines of its own.
 export function markdownEdit(text: string, start: number, end: number, tool: MarkdownTool): Edit {
     switch (tool) {
         case 'bold':
@@ -343,7 +333,7 @@ function wrap(text: string, start: number, end: number, mark: string): Edit {
     return { from: start, to: end, insert: `${mark}${inner}${mark}`, select: [start + size, end + size] };
 }
 
-/** Prefixes each line of the selection, or when every one has the prefix, takes it off them. */
+// Takes the prefix off when every line has it.
 function prefixLines(
     text: string,
     start: number,
@@ -364,7 +354,6 @@ function prefixLines(
     };
 }
 
-/** The start of the line where the selection starts and the end of the line where it ends. */
 function lineRange(text: string, start: number, end: number): [number, number] {
     const lineEnd = text.indexOf('\n', end);
     return [text.lastIndexOf('\n', start - 1) + 1, lineEnd === -1 ? text.length : lineEnd];

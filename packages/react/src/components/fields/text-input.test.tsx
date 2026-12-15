@@ -145,7 +145,7 @@ describe('TextInputField as a password', () => {
 describe('TextInputField on a number column', () => {
     const integer = { ...base, type: 'number' as const, inputMode: 'numeric' as const };
 
-    /** Gives the page the formatting locale `locale`, as a staff member's language does. */
+    // As a staff member's language gives it.
     function formattingLocale(locale: string) {
         vi.mocked(usePage).mockReturnValue({
             props: { panel: { locale, formattingLocale: locale }, auth: { user: null }, translations: {} },

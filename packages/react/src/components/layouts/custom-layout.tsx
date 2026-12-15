@@ -5,11 +5,8 @@ import { HostComponent } from '@/components/host-component';
 import { HostElement } from '@/components/host-element';
 import { Suspense } from '@/components/suspense';
 
-/**
- * A host's layout (`halogen::custom::CustomLayout`): the component that its asset module registers, with the components
- * it holds as its `slots`, which the form or the infolist renders in their order. A custom element takes each in its
- * light DOM under the slot that its `slotNames` names, which its shadow root places.
- */
+// A host's layout, whose asset module registers its component. `slots` holds its children in their order, which a
+// custom element takes in its light DOM under the slots that its `slotNames` names.
 export function CustomLayoutView({ component, slots }: { component: CustomLayout; slots: ReactNode[] }) {
     if (registeredElement(component.component)) {
         const slotNames = slots.map((_, index) => layoutSlot(index));

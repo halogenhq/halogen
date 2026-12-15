@@ -1,5 +1,5 @@
 import { Settings2Icon } from 'lucide-react';
-import { lazy, useState, type ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import type { FiltersProps } from '@/components/filters/table-filters';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
@@ -8,14 +8,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { controlSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 
 // What the View button opens, the sort, the group, the column manager and the saved views, with the filters on a narrow
 // list, loads as it first opens.
-const DataTableView = lazy(() =>
-    import('@/components/table/data-table-view').then((module) => ({
-        default: module.DataTableView,
-    })),
-);
+const DataTableView = lazyExport(() => import('@/components/table/data-table-view'), 'DataTableView');
 
 type Props = Omit<ComponentProps<typeof DataTableView>, 'filters'> & {
     className?: string;

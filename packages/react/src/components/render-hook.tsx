@@ -3,13 +3,8 @@ import type { Page } from '@inertiajs/core';
 import { usePage, WhenVisible } from '@inertiajs/react';
 import { HostComponent } from '@/components/host-component';
 
-/**
- * The components of the asset modules that render in `hook` (`Panel::render_hook`) on the page shown, in order, each
- * with its `props`, and in a hook of each row of a table with the row's `recordKey`: those scoped to resources render
- * on those resources' pages alone, and those scoped to pages on those pages alone. A component whose props each visit
- * computes for the user on the page waits for the optional shared prop `renderHookProps`, which the page asks for once
- * the component scrolls into view. Nothing when the hook renders none.
- */
+// A component whose props each visit computes for the user on the page waits for the optional shared prop
+// `renderHookProps`, which the page asks for once the component scrolls into view.
 export function RenderHook({ hook, recordKey }: { hook: Hook; recordKey?: string }) {
     const { renderHookProps } = usePage<{ renderHookProps?: Record<string, unknown> | null }>().props;
     return useRenderHook(hook).map((item, index) => {
@@ -25,12 +20,12 @@ export function RenderHook({ hook, recordKey }: { hook: Hook; recordKey?: string
     });
 }
 
-/** What a hook's component receives: its props, with the row's record's route key in a hook of each row. */
+// `recordKey` is the row's, in a hook of each row of a table.
 function hookProps(props: unknown, recordKey: string | undefined): RenderHookProps {
     return recordKey === undefined ? { props } : { props, recordKey };
 }
 
-/** The components that render in `hook` on the page shown, which a layout asks for to leave out an empty place. */
+// A layout asks for them to leave out an empty place.
 export function useRenderHook(hook: Hook): RenderHookComponent[] {
     return renderHooksOn(usePage()).filter((item) => item.hook === hook);
 }
@@ -39,7 +34,7 @@ export function needsHeadingProps(item: RenderHookComponent) {
     return item.propsKey != null && (item.hook === 'pageHeaderHeadingBefore' || item.hook === 'pageHeaderHeadingAfter');
 }
 
-/** The components that render in any hook on `page`. */
+// In any hook of the page.
 export function renderHooksOn(page: Page): RenderHookComponent[] {
     const { panel, resource } = page.props as {
         panel?: { renderHooks?: RenderHookComponent[] };
@@ -48,7 +43,7 @@ export function renderHooksOn(page: Page): RenderHookComponent[] {
     return (panel?.renderHooks ?? []).filter((item) => isShown(item, page.component, resource?.slug));
 }
 
-/** Whether `item` renders on the page `component`, of the resource whose slug is `resource`, if any. */
+// `resource` is the slug of the page's resource, if any.
 function isShown(item: RenderHookComponent, component: string, resource: string | undefined): boolean {
     if (item.pages?.length && !item.pages.includes(component as NonNullable<RenderHookComponent['pages']>[number])) {
         return false;

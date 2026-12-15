@@ -18,7 +18,7 @@ const host = path.join(root, '.stubs');
 
 const stub = (file: string) => readFileSync(path.join(stubs, file), 'utf8');
 
-/** Replaces each `{{ key }}` of `text` with its value, as both editions' generators do. */
+// As both editions' generators replace each `{{ key }}`.
 function fill(text: string, values: Record<string, string>): string {
     return Object.entries(values).reduce((filled, [key, value]) => filled.replaceAll(`{{ ${key} }}`, value), text);
 }
@@ -74,7 +74,7 @@ const files: Record<string, string> = {
     }),
 };
 
-/** The compiler's diagnostics of `files`, read through a host that serves them beside the package's real files. */
+// Reads the files through a host that serves them beside the package's real ones.
 function diagnostics(): string[] {
     const config = ts.readConfigFile(path.join(root, 'tsconfig.json'), ts.sys.readFile);
     const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, root);

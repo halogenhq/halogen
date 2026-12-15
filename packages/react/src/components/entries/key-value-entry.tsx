@@ -4,10 +4,6 @@ import { valueText } from '@/components/columns/text-column';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * A map's keys and values in a table of two columns, headed by `keyLabel` and `valueLabel`, as a key-value field
- * edits them. An empty map shows the entry's `placeholder`.
- */
 export function KeyValueEntryContent({ component, value }: { component: KeyValueEntry; value: unknown }) {
     const t = useTranslator();
     const rows = isObject(value) ? Object.entries(value) : [];

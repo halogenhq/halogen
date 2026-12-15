@@ -8,15 +8,13 @@ import type { Unmount } from './scene';
 
 const t = translator({ panel: { locale: 'en' } as SharedProps['panel'], translations });
 
-/** The panel's message `key` in `en`, the locale that every scene renders in. */
+// Every scene renders in `en`.
 function message({ message, replace }: Message): string {
     return t(message, replace);
 }
 
-/**
- * The elements that `query` finds, once the lazy chunks they need, such as a modal's or an editor's, have loaded, by
- * Testing Library's `find` queries, which a renderer's binding may configure, as its `asyncWrapper` does.
- */
+// Waits for the lazy chunks that the elements need, with Testing Library's `find` queries, which a renderer's binding
+// may configure, as its `asyncWrapper` does.
 export function find(query: Query): Promise<HTMLElement[]> {
     const wait = { timeout: 5000 };
     if ('role' in query) {
@@ -38,10 +36,7 @@ export function find(query: Query): Promise<HTMLElement[]> {
     return screen.findAllByText(typeof text === 'object' ? message(text) : text, undefined, wait);
 }
 
-/**
- * Registers the hooks that give each test a container in the document and collect what it logs as errors, and returns
- * what a test shows its scene with, through `mount`, and audits the page with.
- */
+// Registers the hooks that give each test a container in the document and collect what it logs as errors.
 export function stage<S>(mount: (scene: S, container: HTMLElement) => Unmount | Promise<Unmount>) {
     const errors: unknown[][] = [];
     let container: HTMLElement | undefined;
@@ -62,14 +57,11 @@ export function stage<S>(mount: (scene: S, container: HTMLElement) => Unmount | 
     });
 
     return {
-        /** Renders `scene` through the mount. */
         async show(scene: S) {
             unmount = await mount(scene, container!);
         },
-        /**
-         * Fails when a component renders as unknown, when anything logged an error, or when axe finds a violation of
-         * WCAG 2.2 at level A or AA in the document, which holds the popups and modals beside the container.
-         */
+        // Fails when a component renders as unknown, when anything logged an error, or when axe finds a violation of
+        // WCAG 2.2 A or AA in the document, which holds the popups and modals beside the container.
         async audit() {
             expect(document.body.textContent).not.toContain(translations['forms.unknown_component']);
             const { violations } = await axe.run(document.body, {

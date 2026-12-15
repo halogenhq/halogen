@@ -38,7 +38,7 @@ export default function NextMeetup({ data }: CustomWidgetProps<NextMeetupData>) 
 /** When the meetup starts, as the panel's date-time columns show it, in the panel's time zone. */
 function When({ startsAt }: { startsAt: string | null }) {
     const timeZone = useTimeZone();
-    const date = startsAt ? formatDate('dateTime', startsAt, { timeZone }) : null;
+    const date = startsAt ? formatDate(startsAt, { format: 'dateTime', timeZone }) : null;
     return date ? (
         <time dateTime={date.machine} title={date.full}>
             {date.text}

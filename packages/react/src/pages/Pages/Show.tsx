@@ -11,7 +11,7 @@ import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
 import { Suspense, useMemo } from 'react';
 import { PageHeaderActions } from '@/components/actions/page-header-actions';
-import { chunks, lazyExport } from '@/components/form/form-chunks';
+import { chunks } from '@/components/form/form-chunks';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { MultiFactorAuthentication } from '@/components/multi-factor-authentication';
 import { WizardActions } from '@/components/layouts/wizard';
@@ -28,22 +28,17 @@ import { useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import type { LayoutProps } from '@/types';
 
 type Props = PagesShowProps;
 
 const AiAccessContent = lazyExport(chunks.AiAccess, 'AiAccessContent');
 
-/**
- * A schema page (`#[halogen::page]`): its form, which edits the mounted data, or starts from its fields' defaults,
- * and submits to the page's own URL, where its selects load their options and its file fields upload for it, the
- * actions in its header, its widgets above and below its content, and its table under the form, whose query lives
- * under `table` in the address and whose visits reload it alone. A page without a submit handler shows its form
- * read-only, as does one that the user may not submit, under the reason. The profile also has the form that changes
- * the user's password, and the user's second factors when the panel has multi-factor authentication. The form's AI
- * access, which Save doesn't send, follows them all. A record page (`#[halogen::page(record)]`), whose slug is its
- * path under its record, shows beside the record's sub-navigation, under the record's breadcrumbs.
- */
+// A schema page's form edits the mounted data, or starts from its fields' defaults, and submits to the page's own URL.
+// A page without a submit handler shows its form read-only, as does one that the user may not submit, under the reason.
+// The table's query lives under `table` in the address, and its visits reload it alone. A record page's slug is its
+// path under its record.
 export default function Show({
     page,
     record,

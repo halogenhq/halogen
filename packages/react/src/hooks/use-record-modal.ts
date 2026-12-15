@@ -8,7 +8,7 @@ import {
     type Translator,
 } from '@halogenhq/core';
 import { HttpResponseError } from '@inertiajs/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
@@ -50,27 +50,26 @@ export function useRecordModal({
 }: Options): Loaded {
     const t = useTranslator();
     const [loaded, setLoaded] = useState<Loaded>({ loading: loads });
+    const input = useEffectEvent(() => parentInput && { input: JSON.stringify(parentInput) });
+    const fail = useEffectEvent((failure: unknown) => {
+        const errors = fieldErrors(failure);
+        if (errors && onInvalid) onInvalid(errors);
+        else void toast(refusal(t, failure));
+        onFailed();
+    });
 
     useEffect(() => {
         if (!loads || !open || key === undefined) return;
         setLoaded({ loading: true });
         const controller = new AbortController();
         const url = `${resourceUrl}/${encodeURIComponent(key)}/action-modal`;
-        const params = { action, ...(parentInput && { input: JSON.stringify(parentInput) }) };
-        getJson<ActionModal>(url, { params, signal: controller.signal })
+        getJson<ActionModal>(url, { params: { action, ...input() }, signal: controller.signal })
             .then((modal) => setLoaded({ loading: false, modal }))
             .catch((failure: unknown) => {
-                if (controller.signal.aborted) return;
-                const errors = fieldErrors(failure);
-                if (errors && onInvalid) {
-                    onInvalid(errors);
-                } else {
-                    void toast(refusal(t, failure));
-                }
-                onFailed();
+                if (!controller.signal.aborted) fail(failure);
             });
         return () => controller.abort();
-    }, [resourceUrl, action, key, open]);
+    }, [loads, resourceUrl, action, key, open]);
 
     return loaded;
 }

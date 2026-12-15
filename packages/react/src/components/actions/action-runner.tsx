@@ -11,19 +11,16 @@ import {
 } from '@halogenhq/core';
 import type { FormDataConvertible, OptimisticCallback } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { lazy, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import { toast } from '@/lib/toast';
 
 // Loaded when a modal first opens, since it brings the form renderer and its fields, which a list doesn't show.
-const ActionModal = lazy(() =>
-    import('@/components/actions/action-modal').then((module) => ({ default: module.ActionModal })),
-);
-const ViewModal = lazy(() =>
-    import('@/components/actions/view-modal').then((module) => ({ default: module.ViewModal })),
-);
+const ActionModal = lazyExport(() => import('@/components/actions/action-modal'), 'ActionModal');
+const ViewModal = lazyExport(() => import('@/components/actions/view-modal'), 'ViewModal');
 
 // Who owns the actions whose modals' file fields upload: a resource, by its slug, or a schema page, by its path.
 export type UploadOwner = { resource: string } | { page: string };
@@ -110,7 +107,7 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
     const [open, setOpen] = useState(false);
     const [running, setRunning] = useState<string | null>(null);
 
-    useEffect(() => {
+    const openLinked = useEffectEvent(() => {
         if (!deepLinks) return;
         const url = new URL(window.location.href);
         const [name, key] = [url.searchParams.get('action'), url.searchParams.get('record')];
@@ -123,7 +120,8 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
         const endpoint = `${resourceUrl}/${encodeURIComponent(key)}/actions/${encodeURIComponent(action.name)}`;
         setOpened({ action, url: endpoint, trigger: null, scope: null, index: -1, options: { authorize: true, key } });
         setOpen(true);
-    }, []);
+    });
+    useEffect(() => openLinked(), []);
 
     // The props of either modal: the URL it opens or runs, and where the focus goes once it closes.
     const shared = (opened: Opened) => ({

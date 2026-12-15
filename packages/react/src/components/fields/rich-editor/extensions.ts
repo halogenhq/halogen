@@ -19,15 +19,12 @@ declare module '@tiptap/core' {
     }
 }
 
-/** The most columns a grid takes, as the server's sanitizer keeps them. */
+// As the server's sanitizer keeps them.
 const MAX_GRID_COLUMNS = 12;
 
-/**
- * An image that holds the file it shows in `data-id`: a stored file's path, or until the save stores it, an upload's
- * token. It shows from the URL that `source` gives its `data-id`, the record's URL of a stored file or this page's
- * preview of an upload, or else from its `src`. A private file's image has no `src` in the stored content, so the editor
- * shows it from its signed URL, which a shared document never holds, as it would outlive it.
- */
+// `data-id` holds a stored file's path, or until the save stores it, an upload's token, and `source` gives its URL. A
+// private file's image has no `src` in the stored content, so the editor shows it from its signed URL, which a shared
+// document never holds, as it would outlive it.
 export const AttachedImage = Image.extend<ImageOptions & { source?: (id: string) => string | undefined }>({
     addOptions() {
         return { ...this.parent!(), source: undefined };
@@ -55,7 +52,7 @@ export const AttachedImage = Image.extend<ImageOptions & { source?: (id: string)
     },
 });
 
-/** A lead paragraph, which opens an article: blocks in a `<div class="lead">`, as Filament writes it. */
+// Opens an article: blocks in a `<div class="lead">`, as Filament writes it.
 export const Lead = Node.create({
     name: 'lead',
     group: 'block',
@@ -73,7 +70,6 @@ export const Lead = Node.create({
     },
 });
 
-/** Small print, in a `<small>`. */
 export const Small = Mark.create({
     name: 'small',
     parseHTML: () => [{ tag: 'small' }],
@@ -88,10 +84,8 @@ export const Small = Mark.create({
     },
 });
 
-/**
- * Text in one of the editor's colors: a `<span>` whose `data-color` holds the color's key, which the server checks
- * against the field's colors, and whose style holds its light and dark CSS colors through `light-dark()`.
- */
+// `data-color` holds the color's key, which the server checks against the field's colors, and the style its light and
+// dark CSS colors through `light-dark()`.
 export const TextColorMark = Mark.create<{ colors: TextColor[] }>({
     name: 'textColor',
     addOptions: () => ({ colors: [] }),
@@ -125,7 +119,6 @@ export const TextColorMark = Mark.create<{ colors: TextColor[] }>({
     },
 });
 
-/** The innermost node named `name` around the selection, with where it starts. */
 function ancestor(state: EditorState, name: string): { node: ProseMirrorNode; pos: number } | undefined {
     const { $from } = state.selection;
     for (let depth = $from.depth; depth > 0; depth--) {
@@ -135,7 +128,6 @@ function ancestor(state: EditorState, name: string): { node: ProseMirrorNode; po
     return undefined;
 }
 
-/** A column of a grid. */
 export const GridColumn = Node.create({
     name: 'gridColumn',
     content: 'block+',
@@ -144,10 +136,8 @@ export const GridColumn = Node.create({
     renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'gridColumn' }), 0],
 });
 
-/**
- * A grid of columns, which sit side by side from `sm` up: a `<div data-type="grid" data-cols="2">` of
- * `<div data-type="gridColumn">`s, as the server's sanitizer keeps them.
- */
+// The columns sit side by side from `sm` up: a `<div data-type="grid" data-cols="2">` of `<div
+// data-type="gridColumn">`s, as the server's sanitizer keeps them.
 export const Grid = Node.create({
     name: 'grid',
     group: 'block',
@@ -219,7 +209,7 @@ export const Grid = Node.create({
     },
 });
 
-/** Whether the cursor is in a node named `name`, as a floating toolbar shows for it. */
+// A floating toolbar shows for the node.
 export function isIn(editor: Editor, name: string): boolean {
     return ancestor(editor.state, name) !== undefined;
 }

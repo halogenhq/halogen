@@ -1,12 +1,9 @@
 import { withRecordsPatch, type Records } from '@halogenhq/core';
 import type { OptimisticCallback } from '@inertiajs/core';
 
-/**
- * What a page shows at once as an optimistic action runs on the records whose route key `patched` takes: their rows in
- * the table that lists them, with `patch` over their values. That is the page's `records` on a list, or the records of
- * the embedded table in `tableProp`, such as a relation manager's, and nothing on a page that lists no records, such as
- * a record's View page.
- */
+// `patched` takes the route keys of the records that an optimistic action runs on. The rows are the page's `records` on
+// a list, or those of the embedded table in `tableProp`, such as a relation manager's, and none on a page that lists no
+// records, such as a record's View page.
 export function optimisticRows(
     keyName: string,
     patched: (key: string) => boolean,

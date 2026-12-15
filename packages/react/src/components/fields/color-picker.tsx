@@ -21,21 +21,16 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** A hex color, as the server's `hex_color` rule checks it. */
+// As the server's rule for a hex color checks it.
 const HEX = '#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})';
 
-/** The space whose channels the picker edits for each format, which writes the value in that format. */
+// The space whose channels the picker edits for each format, which writes the value in that format.
 const SPACES = { hex: 'hsv', rgb: 'srgb', hsl: 'hsl', oklch: 'oklch' } as const satisfies Record<ColorFormat, string>;
 
-/** The color the picker's parts start from while the input holds none. */
+// The color that the picker's parts start from while the input holds none.
 const START = { hex: '#808080', rgb: 'rgb(128 128 128)', hsl: 'hsl(0 0% 50%)', oklch: 'oklch(0.6 0 0)' };
 
-/**
- * A text input of the color in its format, hex by default, such as `#f59e0b`, beside a swatch that opens UI SDK's
- * color picker: an area, a hue slider, a transparency slider with `alpha`, and the field's swatches. The input is
- * the field's own, so it may stay empty: an empty color shows a crossed swatch, writes `null` on a nullable column,
- * and a button clears a color that the column may lose.
- */
+// The input is the field's own, beside UI SDK's color picker, so that it may stay empty.
 export function ColorPickerField(props: FieldProps<ColorPicker>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { name, required, placeholder, readOnly, nullable, alpha, swatches } = component;

@@ -16,7 +16,7 @@ import {
 // reads and renders again as one is set, into its light DOM. `runElements` registers them, and a renderer may load this
 // module in its own tests or in a page of its E2E as `@halogenhq/conformance/elements`. Importing it defines them.
 
-/** A field's control: a text input that the panel's label names through `controlId`, which announces each change. */
+// The panel's label names the input through `controlId`.
 class ConformanceField extends HTMLElement {
     #input = Object.assign(document.createElement('input'), { type: 'text' });
 
@@ -53,10 +53,7 @@ class ConformanceField extends HTMLElement {
     }
 }
 
-/**
- * A filter's control: a text input of the filter's `min`, which the filter's label names through `labelId`, and which
- * announces each change as the filter's value, `{ min }`, or `undefined` once it is empty.
- */
+// Announces the filter's value, `{ min }`, or `undefined` once it is empty.
 class ConformanceFilter extends HTMLElement {
     #input = Object.assign(document.createElement('input'), { type: 'text', inputMode: 'numeric' });
     #filter?: CustomFilter;
@@ -88,10 +85,7 @@ class ConformanceFilter extends HTMLElement {
     }
 }
 
-/**
- * A layout: a card in its shadow root, headed by the `stamp` of its props, that places each of its children, which the
- * panel renders in its light DOM, with a slot of the names that `slotNames` lists.
- */
+// Places each child, which the panel renders in its light DOM, in a slot of the names that `slotNames` lists.
 class ConformanceLayout extends HTMLElement {
     #root = this.attachShadow({ mode: 'open' });
     #component?: CustomLayout;
@@ -118,7 +112,7 @@ class ConformanceLayout extends HTMLElement {
     }
 }
 
-/** Shows the text that `text` gives it, again each time a prop it reads is set. */
+// Renders again each time a prop that `text` reads is set.
 abstract class TextElement extends HTMLElement {
     protected abstract text(): string;
 
@@ -131,7 +125,6 @@ abstract class TextElement extends HTMLElement {
     }
 }
 
-/** A table cell, which shows the record's value. */
 class ConformanceColumn extends TextElement {
     #value: unknown;
     #column?: CustomColumn;
@@ -157,7 +150,6 @@ class ConformanceColumn extends TextElement {
     }
 }
 
-/** An entry, which shows the record's value. */
 class ConformanceEntry extends TextElement {
     #value: unknown;
     #component?: CustomEntry;
@@ -177,7 +169,6 @@ class ConformanceEntry extends TextElement {
     }
 }
 
-/** A widget, which shows the `text` of its data. */
 class ConformanceWidget extends TextElement {
     #widget?: Widget;
     #data?: { text: string };
@@ -197,7 +188,7 @@ class ConformanceWidget extends TextElement {
     }
 }
 
-/** A render hook's component, which shows the `text` of its props, then the row's record's key in a hook of a row. */
+// `recordKey` is the row's, in a hook of a row.
 class ConformanceHook extends TextElement {
     #props?: { text: string };
     #recordKey?: string;
@@ -218,10 +209,7 @@ class ConformanceHook extends TextElement {
     }
 }
 
-/**
- * A custom page's content, which shows the `summary` of its props, and sets the page's title to their `heading` as it
- * connects, with `halogen-layout`.
- */
+// Sets the page's title with `halogen-layout` as it connects.
 class ConformancePage extends TextElement {
     #pageTitle = '';
     #props?: { heading: string; summary: string };
@@ -246,7 +234,6 @@ class ConformancePage extends TextElement {
     }
 }
 
-/** The fixtures' tags, by the kind of component each is. */
 export const tags = {
     field: 'conformance-field',
     column: 'conformance-column',

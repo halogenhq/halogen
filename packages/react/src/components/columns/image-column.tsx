@@ -4,22 +4,14 @@ import { Placeholder } from '@/components/columns/placeholder';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** How far a stacked image overlaps the one before it, and the width of its ring, in pixels, by default. */
+// In pixels.
 const OVERLAP = 8;
 const RING = 2;
 
-/**
- * The image at the value's URL, or the images of a list of URLs, `size` pixels high (40 by default) and `imageWidth`
- * wide, or the image at `defaultUrl` without one. Each image is described by `alt`, or has an empty `alt` when
- * `decorative`. `circular` and `square` crop them, `stacked` overlaps them by `overlap` pixels, each set apart by a
- * `ring` of the page's background, `wrap` lets a list run onto more lines, and `limit` shows the first ones, followed
- * by how many more there are.
- */
 export function ImageColumnCell({ column, value }: ColumnCellProps<ImageColumn>) {
     return <ImageValue format={column} value={value} size={40} />;
 }
 
-/** How an image column or an image entry shows its value. */
 export type ImageFormat = Pick<
     ImageColumn,
     | 'alt'
@@ -36,10 +28,6 @@ export type ImageFormat = Pick<
     | 'wrap'
 >;
 
-/**
- * The images at the value's URLs, `format.size` pixels high or else `size`, or `placeholder` (a dash by default)
- * without any.
- */
 export function ImageValue({
     format,
     value,
