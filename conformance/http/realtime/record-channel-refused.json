@@ -2,6 +2,15 @@
     "$schema": "../case.schema.json",
     "description": "A contributor, whose scope holds their own posts alone, is refused the private and the presence channel of the author's post 5, and the panel's own endpoint, which identifies no tenant, refuses an editor the channel of a post under The Forge.",
     "persona": "contributor",
+    "env": {
+        "BROADCAST_CONNECTION": "reverb",
+        "REVERB_APP_ID": "forge",
+        "REVERB_APP_KEY": "forge-key",
+        "REVERB_APP_SECRET": "forge-secret",
+        "REVERB_HOST": "ws.theforge.test",
+        "REVERB_PORT": "443",
+        "REVERB_SCHEME": "https"
+    },
     "steps": [
         {
             "request": {

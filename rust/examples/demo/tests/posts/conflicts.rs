@@ -58,30 +58,20 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
     assert_eq!(current, json!(1), "a save counts in the version");
     assert_eq!(Post::find_or_fail(post.id).await?.lock_version, 1);
 
-    // The writer's save goes back to its edit page, never as a 409 or a 423.
-    let stale = || {
-        app.halogen()
-            .tenant(&forge)
-            .update::<PostResource>(
-                post.id,
-                edit_of(&post)
-                    .set(Post::title, "Mine")
-                    .set(Post::excerpt, "Mine")
-                    .version(opened.clone()),
-            )
-            .acting_as_staff(&author)
-    };
-    stale().submitted_from(&edit).await.assert_redirect_to(&edit);
-    stale()
+    // The writer's save from the version it opened writes nothing: `writes/conflict` shows where it
+    // goes and the values it offers to merge.
+    app.halogen()
+        .tenant(&forge)
+        .update::<PostResource>(
+            post.id,
+            edit_of(&post)
+                .set(Post::title, "Mine")
+                .set(Post::excerpt, "Mine")
+                .version(opened.clone()),
+        )
+        .acting_as_staff(&author)
         .from(&edit)
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/Edit")
-        .flash("conflict.version", &current)
-        .flash("conflict.theirs.title", "Theirs")
-        .flash("conflict.theirs.excerpt", "Original")
-        .missing_flash("toasts");
+        .await;
     let reloaded = Post::find_or_fail(post.id).await?;
     assert_eq!(
         (

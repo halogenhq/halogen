@@ -3,20 +3,20 @@
 mod common;
 mod preview;
 
-use app::models::{Customer, CustomerPolicy, Order, OrderPolicy, Product, ProductPolicy};
-use common::{check, infolist_scene};
-use preview::preview;
-use serde_json::Value;
+use std::process::ExitCode;
 
-#[test]
-fn the_infolists_text_entry_previews_are_what_their_samples_produce() {
-    check(
+use app::models::{Customer, CustomerPolicy, Order, OrderPolicy, Product, ProductPolicy};
+use common::{Scene, infolist_scene, run};
+use preview::preview;
+
+fn main() -> ExitCode {
+    run(
         |region| region.starts_with("infolists/text-entry/"),
         scenes(),
-    );
+    )
 }
 
-fn scenes() -> Vec<(&'static str, Value)> {
+fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         (
             "infolists/text-entry/1",

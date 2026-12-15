@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A list's query builder keeps readers who match every rule. An Or block accepts any of its groups. The rules cover an address suffix and language, a language and either status or source, an absent last name, a calendar year and a case-insensitive name fragment. For the year rule the first 14 readers joined at midnight on 1 January 2025 in Hanoi, the next 14 in the last minute of that year and the rest at midnight on 1 January 2026. An unknown constraint discards the entire tree, even with default filters.",
+    "description": "A list's query builder keeps readers who match every rule. An Or block accepts any of its groups. The rules cover an address suffix and language, a language and either status or source, an absent last name, a calendar year and a case-insensitive name fragment. For the year rule, The Forge's seed holds the 35 readers of its launch year: 14 joined at midnight on 1 January 2024 in Hanoi, 14 in the last minute of that year and 7 at midnight on 1 January 2025, so that 2024 in the panel's zone counts 28 where UTC's would count 21. An unknown constraint discards the entire tree, even with default filters.",
     "persona": "admin",
     "steps": [
         {
@@ -112,7 +112,7 @@
                 "query": {
                     "filter[builder][0][constraint]": "created_at",
                     "filter[builder][0][operator]": "is_year",
-                    "filter[builder][0][value]": "2025"
+                    "filter[builder][0][value]": "2024"
                 },
                 "partial": {
                     "component": "Halogen/Resources/Index",

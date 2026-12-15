@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/laraveltest"
+
 	"halogenhq.dev/halogen/halogentest"
 
 	"shop/models"
@@ -22,10 +24,8 @@ var cases = filepath.Join("..", "..", "..", "..", "..", "conformance", "http")
 func TestShopPassesItsSmokeCases(t *testing.T) {
 	all := halogentest.ReadHTTPCases(t, cases)
 	smoke := slices.DeleteFunc(all.Names(), func(name string) bool { return !strings.HasPrefix(name, "smoke/") })
-	for _, name := range smoke {
-		t.Run(strings.TrimPrefix(name, "smoke/"), func(t *testing.T) {
-			client := tests.New(t)
-			all.Case(t, name).Run(t, client, halogentest.ActAsFirst[models.User](t, client.Context(), "role"))
-		})
-	}
+	all.RunEach(t, smoke, nil, func(t *testing.T, env map[string]string) (*laraveltest.Client, halogentest.ActAs) {
+		client := tests.New(t, laraveltest.Env(env))
+		return client, halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+	})
 }

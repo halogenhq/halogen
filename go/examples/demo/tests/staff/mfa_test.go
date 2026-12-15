@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/pquerna/otp/totp"
-	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
@@ -60,16 +59,8 @@ func TestConcurrentChallengesSpendEachCodeOnce(t *testing.T) {
 	client := tests.New(t).Freeze()
 	admin := member(t, client, models.RoleAdmin)
 	ctx := client.Context()
+	// The single recovery code that the seed gives the admin.
 	const recovery = "forgeadmin-singlecode"
-	digest, err := hash.Make(ctx, recovery)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := model.Query[models.User]().WhereEq("id", admin.ID).Update(ctx, db.Values{
-		"app_authentication_recovery_codes": crypt.NewEncrypted([]string{digest}),
-	}); err != nil {
-		t.Fatal(err)
-	}
 	for _, answer := range []map[string]string{
 		{"code": halogentest.AppAuthenticationCode(t, ctx, admin)},
 		{"recovery_code": recovery},

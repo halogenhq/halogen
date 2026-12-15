@@ -1,0 +1,80 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor, who sets a meetup's programme, walks its agenda through the list under the meetup, the create page and a slot's edit page; a moderator, who reads it, is refused the create page and a slot's delete.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items/18/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items",
+                "persona": "moderator"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items/create",
+                "persona": "moderator"
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/6/agenda-items/18/actions/delete",
+                "persona": "moderator"
+            },
+            "response": {
+                "status": 403
+            }
+        }
+    ]
+}

@@ -1,0 +1,101 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor, who writes the newsletter, walks its issues through their list, the create page, an issue's edit page and the delete of the draft, whose edit page is then a 404; a viewer, who reads them, is refused the create page and the draft's delete.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/1/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues",
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/create",
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/issues/6/actions/delete",
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/issues/6/actions/delete",
+                "inertia": true,
+                "from": "/admin/forge/issues/6/edit"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/issues"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/issues/6/edit"
+            },
+            "response": {
+                "status": 404
+            }
+        }
+    ]
+}

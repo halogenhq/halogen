@@ -5,16 +5,16 @@
 //
 // The cases of conformance/http are requests that a panel answers the same in every language,
 // each a JSON file in the format of case.schema.json. [ReadHTTPCases] reads them, and
-// [HTTPCase.Run] sends a case's steps to an application through its [laraveltest.Client], to the
-// host of its URL, APP_URL, as laravel-rust's test client sends them.
+// [HTTPCases.RunEach] runs each as a subtest, sending its steps to an application through the
+// [laraveltest.Client] that the host opens for it with the case's environment, to the host of its
+// URL, APP_URL, as laravel-rust's test client sends them.
 //
-//	cases := halogentest.ReadHTTPCases(t, "../../../conformance/http/smoke")
-//	for _, name := range cases.Names() {
-//		t.Run(name, func(t *testing.T) {
-//			client := newApp(t) // a laraveltest.Client on the app's seed, in a database of its own
-//			cases.Case(t, name).Run(t, client, actAs(client))
-//		})
-//	}
+//	cases := halogentest.ReadHTTPCases(t, "../../../conformance/http")
+//	smoke := slices.DeleteFunc(cases.Names(), func(name string) bool { return !strings.HasPrefix(name, "smoke/") })
+//	cases.RunEach(t, smoke, nil, func(t *testing.T, env map[string]string) (*laraveltest.Client, halogentest.ActAs) {
+//		client := newApp(t, laraveltest.Env(env)) // on the app's seed, in a database of its own
+//		return client, halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+//	})
 //
 // Each persona has a browser of its own, which [HTTPCase.Run] opens with [webtest.Client.NewBrowser]
 // and hands to the host's [ActAs], which logs in the seeded staff member who first took the

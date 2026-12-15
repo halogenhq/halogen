@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The admin has one recovery code for this case. It completes sign-in to the requested page and cannot be used again.",
+    "description": "The seeded admin kept one recovery code. It completes sign-in to the requested page and cannot be used again.",
     "steps": [
         {
             "request": { "method": "GET", "path": "/admin/forge" },

@@ -3,17 +3,17 @@
 mod common;
 mod preview;
 
-use app::models::{Customer, CustomerPolicy, Order, OrderPolicy, Product, ProductPolicy};
-use common::{check, list_scene};
-use preview::preview;
-use serde_json::Value;
+use std::process::ExitCode;
 
-#[test]
-fn the_tables_text_column_previews_are_what_their_samples_produce() {
-    check(|region| region.starts_with("tables/text-column/"), scenes());
+use app::models::{Customer, CustomerPolicy, Order, OrderPolicy, Product, ProductPolicy};
+use common::{Scene, list_scene, run};
+use preview::preview;
+
+fn main() -> ExitCode {
+    run(|region| region.starts_with("tables/text-column/"), scenes())
 }
 
-fn scenes() -> Vec<(&'static str, Value)> {
+fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         (
             "tables/text-column/1",

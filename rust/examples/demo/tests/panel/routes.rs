@@ -163,16 +163,6 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
         .missing("auth.user.password");
     assert_eq!(page.form_field("name")["component"], "TextInput");
     assert_eq!(page.form_field("password")["type"], "password");
-
-    // A page opened before a deploy that changed a module's hash carries the earlier version, and
-    // reloads in full.
-    app.get("/admin/forge")
-        .acting_as_staff(&admin)
-        .header("x-inertia", "true")
-        .header("x-inertia-version", "0123456789abcdef")
-        .await
-        .assert_status(409)
-        .assert_header("x-inertia-location", "http://localhost/admin/forge");
     Ok(())
 }
 

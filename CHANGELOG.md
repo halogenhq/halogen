@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `useFormStore` binds the form session and takes one options object: `useFormStore({ components, operation, record, endpoint, live, actions, draft })`.
 - `FormStoreValues` is `FormValues`, the one type of a form's values.
 - `@halogenhq/core` depends on `laravel-precognition`.
+- `halogen::testing::HttpCases` runs each HTTP case as a test of its own from a target with `harness = false`, with the case's `env`, and `only`, `except`, `known_missing` and `acting_as_first` replace `case`, `HttpCase` and `assert_passes`.
 
 ### Removed
 

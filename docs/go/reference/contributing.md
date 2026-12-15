@@ -19,11 +19,11 @@ Go runs in `go/` and in each example app's directory, a module of its own, and n
 | Path | Responsibility |
 |---|---|
 | `contract/v1` | The JSON Schema files of the schema, the page props, the records, the flash, the errors, the query string, uploads and broadcasts |
-| `conformance/corpus` | The frozen schema corpus, which every renderer draws |
+| `conformance/corpus` | The frozen schema corpus, which each language's builders reproduce and every renderer draws |
+| `conformance/parity` | Builder parity's lists: the corpus files a language doesn't build yet, in `known-missing.json`, and the differences a language keeps on purpose, in `accepted.json` |
 | `conformance/contract`, `conformance/vectors` | The contract's presence cases, and the expression and field-state cases that each evaluator agrees on |
-| `conformance/parity` | Builder parity: the corpus files that each language doesn't build yet (`known-missing.json`) and its accepted differences (`accepted.json`) |
-| `conformance/previews` | The frozen schema of each previewed sample, by its region's ID, which both Shops' scene tests compare their builders with |
 | `conformance/http` | HTTP cases that each language's Forge answers the same, and Shop's smoke cases in `smoke/` |
+| `conformance/previews` | The frozen scene of each previewed docs sample, by region, which both editions compare their samples with |
 | `conformance/browser` | The browser suite: Playwright scenarios, accessibility and screenshot checks against a running Forge |
 | `go` | The module `halogenhq.dev/halogen`. Its root package, `halogen`, holds the generic glue: the panel with its stack, routes, login and tenants, the resource and the store resource, which the panel reads through the sealed `PanelResource`, where actions are placed and how they run, toasts, events, the interfaces of the optional stores, and the panel's root view in `views/` |
 | `go/form`, `go/table`, `go/entries` | The builders of a resource's form, table and infolist |
@@ -65,7 +65,7 @@ go test ./...
 
 golangci-lint runs the standard linters that `go/.golangci.yml` names, govet among them, in each module.
 
-In `go/`, `go test ./...` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which compares the builder's part of each declared case with its frozen corpus file. The Forge runs the HTTP cases. Its `known-missing.json` lists the cases it doesn't pass yet, each with the phase that passes it, and the runner runs those as well and fails on a listed case that passes, which keeps the list true. Shop runs the smoke cases and passes every one.
+In `go/`, `go test ./...` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which builds each corpus file's cases and compares the form, infolist, resource, dashboard and widget data that the builders make with the frozen file. The Forge runs the HTTP cases with `HTTPCases.RunEach`, each case as a subtest on a seeded client that the case's `env` configures. Its `known-missing.json` lists the cases it doesn't pass yet, each with the phase that passes it, and the runner runs those as well and fails on a listed case that passes, which keeps the list true. Shop runs the smoke cases on the same runner and passes every one.
 
 A local `go.work` that uses the module and an app is fine, as long as it stays uncommitted. Each pull request runs the module and both apps on SQLite and PostgreSQL against Laravel for Go's minimum, which `go.mod` requires, and a nightly run adds MySQL, MariaDB and other PostgreSQL releases, Laravel for Go's latest tag and its `0.x` branch.
 
@@ -93,16 +93,17 @@ The contract works the other way: a change to it commits its copy under `go/sche
 
 ## Review generated files
 
-Generated types go in the same commit as their sources. The frozen corpus is expected data, so a new behaviour adds cases of its own, with their checksums and builder-parity declarations, and leaves released values as they are. A corpus file's Go declaration goes in `go/halogentest/parity`, keyed by the file, and Go's entry for that file leaves `conformance/parity/known-missing.json` in the same change.
+Generated types go in the same commit as their sources. The frozen corpus, the HTTP cases and the preview scenes are expected data, which no test writes, so a new behaviour adds cases of its own, with their checksums and builder-parity declarations, and leaves released values as they are. A corpus file's Go declaration goes in `go/halogentest/parity`, keyed by the file's path under `conformance/corpus`, and Go's entry for that file, which names it without its version directory and `.json`, leaves `conformance/parity/known-missing.json` in the same change. A difference that Go keeps on purpose is an entry of `conformance/parity/accepted.json`, named the same way, with the replaced values and a note.
 
 | Command or test | Output to review |
 |---|---|
 | `npm run contract:types --workspace @halogenhq/core`, which `npm run check` runs | `packages/core/src/contract.gen.ts`, generated from `contract/v1` |
-| `go test ./halogentest/parity` in `go/` | The form, infolist, resource, dashboard and widget data that each declaration builds against its frozen corpus file, and every corpus file built or listed as known missing |
+| `go test ./halogentest/parity` in `go/` | Each built case against its frozen corpus file, and every corpus file built or listed as known missing |
+| `go test ./tests/scenes` in Go Shop | Each previewed Go sample against its frozen scene in `conformance/previews` |
 
 ## Exercise the feature in The Forge
 
-A behaviour goes where the magazine's domain needs it, in the Go Forge as in the Rust one. Behaviour that both backends share becomes an HTTP case acting as a seeded `Role`, which the Go Forge's runner answers once the case leaves its `known-missing.json`. Behaviour that only Go shows becomes a feature test of the Go Forge, and pure logic gets unit tests beside it. An async behaviour comes with a test-kit assertion over its framework fake, such as `halogentest.AssertWriteEvent` over Laravel for Go's `eventtest` fake.
+A behaviour goes where the magazine's domain needs it, in the Go Forge as in the Rust one. Behaviour that both backends share becomes an HTTP case acting as a seeded `Role`, with the environment it needs in its `env` and the records it needs in The Forge's seed, which the Go Forge's runner answers once the case leaves its `known-missing.json`. Behaviour that only Go shows becomes a feature test of the Go Forge, and pure logic gets unit tests beside it. An async behaviour comes with a test-kit assertion over its framework fake, such as `halogentest.AssertWriteEvent` over Laravel for Go's `eventtest` fake.
 
 Serve only processes of your own checkout, on free ports from 8001 up, and never the maintainer's database or server. Expected conformance values come from the contract.
 
@@ -124,7 +125,7 @@ The docs test reads every Go page and every region of Go Shop beside the Rust ed
 (cd rust && cargo test -p halogen-shop --test docs_pages)
 ```
 
-A sample's ID is the name of its Rust region, which keeps its name when the Rust page moves or adds samples, so Go Shop's regions keep theirs too. A previewed sample's frozen schema in `conformance/previews` goes by the same ID, and Go Shop's scene test registers each previewed region it holds.
+A sample's ID is the name of its Rust region, which keeps its name when the Rust page moves or adds samples, so Go Shop's regions keep theirs too. A previewed sample's frozen scene in `conformance/previews` goes by the same ID, and Go Shop's scene test registers each previewed region it holds.
 
 ## Follow the conventions
 
