@@ -30,8 +30,7 @@ use crate::schema::{self, Operation, PageComponent, Status};
 use crate::table::LazyStates;
 use crate::tenancy::Segments;
 use crate::widgets::{Location, WidgetPage, resource_props};
-use crate::{Notification, Panel, RedirectPage, Resource, ResourcePage};
-use crate::{PanelId, PanelUser};
+use crate::{Notification, Panel, PanelId, PanelUser, RedirectPage, Resource, ResourcePage};
 
 // Each prop that reads more than the schema is a closure, so that a partial reload, such as the bell's, lists no
 // records.
