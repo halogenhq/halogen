@@ -21,20 +21,21 @@ Go runs in `go/` and in each example app's directory, a module of its own, and n
 | `contract/v1` | The JSON Schema files of the schema, the page props, the records, the flash, the errors, the query string, uploads and broadcasts |
 | `conformance/corpus` | The frozen schema corpus, which every renderer draws |
 | `conformance/contract`, `conformance/vectors` | The contract's presence cases, and the expression and field-state cases that each evaluator agrees on |
-| `conformance/parity` | Builder parity: the corpus files that each language's builders reproduce, and the cases a language doesn't build yet |
+| `conformance/parity` | Builder parity: the corpus files that each language doesn't build yet (`known-missing.json`) and its accepted differences (`accepted.json`) |
+| `conformance/previews` | The frozen schema of each previewed sample, by its region's ID, which both Shops' scene tests compare their builders with |
 | `conformance/http` | HTTP cases that each language's Forge answers the same, and Shop's smoke cases in `smoke/` |
 | `conformance/browser` | The browser suite: Playwright scenarios, accessibility and screenshot checks against a running Forge |
-| `go` | The module `halogenhq.dev/halogen`. Its root package, `halogen`, holds the generic glue: the panel with its stack, routes, login and tenants, the resource and its capability interfaces, where actions are placed and how they run, toasts, events, the interfaces of the optional stores, and the panel's root view in `views/` |
+| `go` | The module `halogenhq.dev/halogen`. Its root package, `halogen`, holds the generic glue: the panel with its stack, routes, login and tenants, the resource and the store resource, which the panel reads through the sealed `PanelResource`, where actions are placed and how they run, toasts, events, the interfaces of the optional stores, and the panel's root view in `views/` |
 | `go/form`, `go/table`, `go/entries` | The builders of a resource's form, table and infolist |
 | `go/action`, `go/widgets` | The actions as types, with the built-in View, Edit and Delete, groups and URL and client actions, and the widgets of dashboards and resource pages. Like the builders, they never import the root package |
-| `go/internal` | The engines that the panel and its builders share, one package each, among them the naming rule and reserved segments (`names`), the probe that resolves a builder's field to its column (`bind`), the Content-Security-Policy (`csp`), the colors' shades (`palette`), the renderer's bundle and the asset modules (`bundle`, `assets`), the root view's first paint (`layout`), uploads (`upload`), the discussions' deliveries and the collaborative drafts (`discussion`, `drafts`), and what `halogentest` reads of a panel (`testhook`) |
+| `go/internal` | The engines that the panel and its builders share, one package each, among them the naming rule and reserved segments (`names`), the probe that resolves a builder's field to its column and the pages of a list (`bind`), the Content-Security-Policy (`csp`), the colors' shades (`palette`), the renderer's bundle and the asset modules (`bundle`, `assets`), the root view's first paint (`layout`), uploads (`upload`), the discussions' deliveries and the collaborative drafts (`discussion`, `drafts`), and what `halogentest` reads of a panel and its resources (`testhook`) |
 | `go/schema` | The contract's types and enums, such as `schema.OperationEdit`, tested against the copy of the contract that the package embeds |
 | `go/react` | The React renderer's package, `react.New()`, and its copy of the bundle in `dist/`, which CI builds and commits |
 | `go/lang` | The `en` catalog, CI's copy of core's |
 | `go/console` | `halogen:install`, `halogen:doctor`, `halogen:stubs`, `halogen:prune` and the `make:halogen-*` generators, with their stubs |
-| `go/halogentest` | The test kit: the contract's checks, the HTTP case runner, the action calls and their assertions, the write and security events' assertions, and builder parity in `parity/` |
+| `go/halogentest` | The test kit: the contract's checks, the HTTP case runner, the boot checks of a panel and a resource, the action calls and their assertions, the write and security events' assertions, and builder parity in `parity/` |
 | `go/examples/demo` | The Forge in Go: its domain and seed, and the HTTP cases' runner with its `known-missing.json` |
-| `go/examples/shop` | Go Shop: the documentation's samples as regions of its files, its factories, the smoke cases' runner and the scene test |
+| `go/examples/shop` | Go Shop: the documentation's samples as regions of its files, its factories, the smoke cases' runner and the scene test, which compares each previewed sample with `conformance/previews` |
 | `go/tools` | The tools module: golangci-lint and govulncheck at pinned versions |
 | `packages/core` | Framework-free types, logic, registry, custom-element contracts, styles and the English catalog, `lang/en.json` |
 | `packages/react` | Renderer components, pages, layouts and hooks, built into its `dist/panel` |
@@ -64,7 +65,7 @@ go test ./...
 
 golangci-lint runs the standard linters that `go/.golangci.yml` names, govet among them, in each module.
 
-In `go/`, `go test ./...` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which compares each declaration with its frozen data. The Forge runs the HTTP cases. Its `known-missing.json` lists the cases it doesn't pass yet, each with the phase that passes it, and the runner runs those as well and fails on a listed case that passes, which keeps the list true. Shop runs the smoke cases and passes every one.
+In `go/`, `go test ./...` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which compares the builder's part of each declared case with its frozen corpus file. The Forge runs the HTTP cases. Its `known-missing.json` lists the cases it doesn't pass yet, each with the phase that passes it, and the runner runs those as well and fails on a listed case that passes, which keeps the list true. Shop runs the smoke cases and passes every one.
 
 A local `go.work` that uses the module and an app is fine, as long as it stays uncommitted. Each pull request runs the module and both apps on SQLite and PostgreSQL against Laravel for Go's minimum, which `go.mod` requires, and a nightly run adds MySQL, MariaDB and other PostgreSQL releases, Laravel for Go's latest tag and its `0.x` branch.
 
@@ -92,12 +93,12 @@ The contract works the other way: a change to it commits its copy under `go/sche
 
 ## Review generated files
 
-Generated types go in the same commit as their sources. The frozen corpus is expected data, so a new behaviour adds cases of its own, with their checksums and builder-parity declarations, and leaves released values as they are. A parity case's Go declaration goes in `go/halogentest/parity`, and Go's entry for that case leaves `conformance/parity/known-missing.json` in the same change.
+Generated types go in the same commit as their sources. The frozen corpus is expected data, so a new behaviour adds cases of its own, with their checksums and builder-parity declarations, and leaves released values as they are. A corpus file's Go declaration goes in `go/halogentest/parity`, keyed by the file, and Go's entry for that file leaves `conformance/parity/known-missing.json` in the same change.
 
 | Command or test | Output to review |
 |---|---|
 | `npm run contract:types --workspace @halogenhq/core`, which `npm run check` runs | `packages/core/src/contract.gen.ts`, generated from `contract/v1` |
-| `go test ./halogentest/parity` in `go/` | Each built case against its frozen corpus file, and every case built or listed as known missing |
+| `go test ./halogentest/parity` in `go/` | The form, infolist, resource, dashboard and widget data that each declaration builds against its frozen corpus file, and every corpus file built or listed as known missing |
 
 ## Exercise the feature in The Forge
 
@@ -123,7 +124,7 @@ The docs test reads every Go page and every region of Go Shop beside the Rust ed
 (cd rust && cargo test -p halogen-shop --test docs_pages)
 ```
 
-A sample's ID is the name of its Rust region, which keeps its name when the Rust page moves or adds samples, so Go Shop's regions keep theirs too.
+A sample's ID is the name of its Rust region, which keeps its name when the Rust page moves or adds samples, so Go Shop's regions keep theirs too. A previewed sample's frozen schema in `conformance/previews` goes by the same ID, and Go Shop's scene test registers each previewed region it holds.
 
 ## Follow the conventions
 

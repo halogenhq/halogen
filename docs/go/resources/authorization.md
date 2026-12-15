@@ -28,6 +28,8 @@ Give the resource a `halogen.Policy` whose fields hold these functions, as `Poli
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its policy leaves out Delete: set each to the application's ability, such as Delete: policies.DeletePost, or to an ability that returns nil to allow every user whom the panel lets in
 ```
 
+A resource over a [record store](../tables/custom-data.md) needs `ViewAny`, and then only the abilities that its pages and its Delete action call: `Create` for its create page, `Update` for its edit page and for its View page when `View` is unset, and `Delete` for a Delete action.
+
 ## Match abilities to requests
 
 | Policy field | Guards |
@@ -90,7 +92,7 @@ A hook answers in its policy's place and nowhere else. The query scope and the t
 
 ### Grants that a roles table keeps
 
-A roles plugin answers from its own tables through this hook, and relates them to your user by its key, `AuthIdentifier`, never by its type. The plugin's hook names a permission after the ability, such as `ProductPolicy::update`, and its role editor lists `Panel.Abilities`. It adds **Assign roles** to your users resource through `Panel.ResourcesFunc`, picking that resource out by its slug in `ResourceIdentity.Labels`.
+A roles plugin answers from its own tables through this hook, and relates them to your user by its key, `AuthIdentifier`, never by its type. The plugin's hook names a permission after the ability, such as `ProductPolicy::update`, and its role editor lists `Panel.Abilities`. It adds **Assign roles** to your users resource through `Panel.ResourcesFunc`, whose function receives each of the panel's resources as a `halogen.PanelResource` and picks that resource out by its slug in `resource.Labels().Slug`.
 
 ## Troubleshooting
 

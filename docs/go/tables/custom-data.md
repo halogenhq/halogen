@@ -30,7 +30,7 @@ The carrier returns the entire quote in one request. Give `ShippingRatesPage` a 
 
 Register the page with `panel.Pages(ShippingRatesPage(fetch))`. On the admin panel, open `/admin/shipping-rates`. The first page shows two services. Visit `?table[sort]=-price&table[page]=2` to see the second pair in descending price order. The `table` prefix keeps these choices separate from the rest of the page.
 
-If the carrier handles pagination, pass the accepted `SourceQuery` to its API. `Page` starts at 1, `PerPage` is the selected size and `Offset()` counts the rows to skip. Apply any search and filters before sorting and paging.
+If the carrier handles pagination, pass the accepted `SourceQuery` to its API. `Page` starts at 1, `PerPage` is the selected size, `Offset()` counts the rows to skip and `Limit()` is `PerPage` plus one. Apply any search and filters before sorting and paging.
 
 ## Declare supported operations
 
@@ -48,9 +48,11 @@ Registration rejects a sort, search or filter the source doesn't support, and wh
 
 ## Choose count behavior
 
-Set `SourcePage.Total` to a pointer to the count of all matches before slicing. Halogen uses it for [numbered pagination](pagination.md). A pointer to zero reports an empty result.
+Set `SourcePage.Total` to a pointer to the count of all matches before slicing, and return the page's rows. Halogen builds a [numbered page](pagination.md) with Laravel for Go's `pagination.New`. A pointer to zero reports an empty result.
 
-Leave `Total` nil when the carrier can't count the matches. A full page then enables **Next**, so the last request can return an empty page if the count is a multiple of the page size.
+Leave `Total` nil when the carrier can't count the matches, and return up to `query.Limit()` rows: the page's and the first of the next. Halogen shows the page's rows and builds a simple page with `pagination.NewSimple`, which enables **Next** when the extra row came back. A count that is a multiple of the page size ends on a full page with no **Next**, and no request returns an empty page.
+
+Either way, the links to the next and previous pages keep the page's query string, the table's sort, search and filters with it, and change only `table[page]`.
 
 The table shows quotes without record pages or row actions. For records the team edits, define a [resource](../resources/index.md).
 
