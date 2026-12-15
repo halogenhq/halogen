@@ -60,7 +60,7 @@ func Example() {
 			Delete:  ManageProduct,
 		})
 
-	// The renderer's package constructs it, as react.New() does.
+	// The renderer's package constructs it.
 	var renderer interface {
 		laravel.Package
 		halogen.Renderer
