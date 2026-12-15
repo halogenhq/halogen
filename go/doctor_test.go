@@ -9,7 +9,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"go.laravel.com"
+	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
 

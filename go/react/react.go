@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/klauspost/compress/gzhttp"
-	"go.laravel.com"
+	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 	"go.laravel.com/view"

@@ -1,3 +1,5 @@
+//! The plain content that a form shows among its components and never writes: text, icons, images and lists.
+
 use std::marker::PhantomData;
 
 use super::content;

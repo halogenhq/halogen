@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"go.laravel.com"
+	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/process"
 	"go.laravel.com/processtest"

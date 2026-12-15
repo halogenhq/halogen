@@ -3,7 +3,7 @@ package samples
 import (
 	"testing"
 
-	"go.laravel.com"
+	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"

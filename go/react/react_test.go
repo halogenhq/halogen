@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"go.laravel.com"
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 

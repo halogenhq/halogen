@@ -18,7 +18,7 @@ import (
 	"sync"
 	"weak"
 
-	"go.laravel.com"
+	laravel "go.laravel.com"
 	"go.laravel.com/vite"
 
 	"halogenhq.dev/halogen/internal/bundle"
