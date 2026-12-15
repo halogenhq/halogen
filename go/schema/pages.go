@@ -694,6 +694,9 @@ type RelationManagerTable struct {
 	Query TableQuery `json:"query"`
 	// RecordActions is what each record action is on each record of the page.
 	RecordActions RecordActionStates `json:"recordActions"`
+	// RecordIconNodes is the drawings of the icons that the records' cells and record actions name, from
+	// the closures of the columns and the actions.
+	RecordIconNodes IconNodes `json:"recordIconNodes,omitzero"`
 	// RecordVersions is the version of each record that a toolbar action requiring versions may
 	// select.
 	RecordVersions *RecordVersions `json:"recordVersions,omitzero"`
@@ -844,6 +847,9 @@ type ResourcesIndexProps struct {
 	Query *TableQuery `json:"query,omitzero"`
 	// RecordActions is what each record action is on each record of the page.
 	RecordActions Nullable[RecordActionStates] `json:"recordActions,omitzero"`
+	// RecordIconNodes is the drawings of the icons that the records' cells and record actions name, from
+	// the closures of the columns and the actions.
+	RecordIconNodes IconNodes `json:"recordIconNodes,omitzero"`
 	// RecordModal is what the modal that creates a record of a simple resource, or edits the record
 	// that the query string's `edit` names, starts from, which the page asks for as the modal opens.
 	RecordModal Nullable[RecordModal] `json:"recordModal,omitzero"`

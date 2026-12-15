@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{FieldBase, is_false};
-use crate::Icon;
+use crate::{Icon, IconNodes};
 
 /// A rich text editor. Its value is HTML, or with `json`, TipTap's JSON document, or `null` when the
 /// column takes it and the editor is empty. An image the user attaches uploads as a file upload's
@@ -107,6 +107,9 @@ pub struct RichEditorBlockForm {
     pub heading: String,
     /// The block's form.
     pub form: crate::Form,
+    /// The drawings of the icons that the form names.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 /// A custom block's config as the server validated it, and the HTML that the editor previews it

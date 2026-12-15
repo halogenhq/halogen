@@ -183,6 +183,8 @@ type ActionModal struct {
 	FooterActions map[string]RecordActionState `json:"footerActions,omitzero"`
 	// Heading is the heading, in place of the action's `modalHeading`.
 	Heading *string `json:"heading,omitzero"`
+	// IconNodes is the drawings of the icons that `footerActions` names.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// OptionLabels is the labels of the related records that the fill's relationship selects choose,
 	// by field.
 	OptionLabels map[string]jsontext.Value `json:"optionLabels,omitzero"`
@@ -921,6 +923,8 @@ type FormAction struct {
 type FormStatePatch struct {
 	// Fields is what changed in how the page shows each field, by field.
 	Fields map[string]FieldPatch `json:"fields,omitzero"`
+	// IconNodes is the drawings of the icons that the fields' options name.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// State is the values set, by field, as the fields submit them.
 	State map[string]jsontext.Value `json:"state,omitzero"`
 }
@@ -1072,6 +1076,9 @@ type Notification struct {
 	Icon Icon `json:"icon,omitzero"`
 	// IconColor is the icon's color, which defaults to the status's.
 	IconColor Color `json:"iconColor,omitzero"`
+	// IconNodes is the drawings of the icons that the notification names, when it arrives on its own
+	// rather than in a list, which carries its notifications'.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// Status is how the notification shows: its color and icon.
 	Status Status `json:"status"`
 	// Title is the notification's heading.
@@ -1127,6 +1134,8 @@ type OptionForm struct {
 	Form Form `json:"form"`
 	// Heading is the modal's heading, such as "Create tag".
 	Heading string `json:"heading"`
+	// IconNodes is the drawings of the icons that the form names.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// OptionLabels is the labels of the records that the edited record's relationship fields have
 	// chosen.
 	OptionLabels OptionLabels `json:"optionLabels"`
@@ -1330,6 +1339,8 @@ type Resource struct {
 	// FormActionsAreSticky is whether the create and edit pages keep the form's buttons in a bar at
 	// the bottom of the window, which says whether the form has unsaved changes.
 	FormActionsAreSticky *bool `json:"formActionsAreSticky,omitzero"`
+	// IconNodes is the drawings of the icons that the schema names.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// Infolist is what the View page shows of a record, when the resource has an infolist, rather than
 	// its form read-only.
 	Infolist *Infolist `json:"infolist,omitzero"`
@@ -1639,6 +1650,9 @@ type TableWidgetData struct {
 	// RecordActions is what each record action is on each record of the page, when the widget offers
 	// them.
 	RecordActions RecordActionStates `json:"recordActions"`
+	// RecordIconNodes is the drawings of the icons that the records' cells and record actions name, from
+	// the closures of the columns and the actions.
+	RecordIconNodes IconNodes `json:"recordIconNodes,omitzero"`
 	// Records is the page of records that the widget's query asks for.
 	Records Records `json:"records"`
 	// Resource is the resource, as the user may see it, with the columns that the widget shows.

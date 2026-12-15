@@ -307,6 +307,10 @@
                     "description": "The heading, in place of the action's `modalHeading`.",
                     "type": "string"
                 },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that `footerActions` names."
+                },
                 "optionLabels": {
                     "additionalProperties": true,
                     "description": "The labels of the related records that the fill's relationship selects choose, by field.",
@@ -2308,6 +2312,10 @@
                 "horizontal": {
                     "description": "Whether the bars lie along the horizontal axis, with the labels down the side.",
                     "type": "boolean"
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawing of the empty state's icon."
                 },
                 "interval": {
                     "$ref": "#/$defs/Interval",
@@ -5145,6 +5153,10 @@
                     "description": "What changed in how the page shows each field, by field, or by the path of an item's field, as\n`sections.1.data.title`.",
                     "type": "object"
                 },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the fields' options name."
+                },
                 "state": {
                     "additionalProperties": true,
                     "description": "The values set, by field, or by the path of an item's field, as the fields submit them.",
@@ -6296,6 +6308,10 @@
                     "$ref": "#/$defs/Color",
                     "description": "The icon's color, which defaults to the status's."
                 },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the notification names, when it arrives on its own rather than in\na list, which carries its notifications'."
+                },
                 "status": {
                     "$ref": "#/$defs/Status",
                     "description": "How the notification shows: its color and icon."
@@ -6581,6 +6597,10 @@
                 "heading": {
                     "description": "The modal's heading, such as \"Create tag\".",
                     "type": "string"
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the form names."
                 },
                 "optionLabels": {
                     "$ref": "#/$defs/OptionLabels",
@@ -7499,6 +7519,10 @@
                     "description": "Whether the create and edit pages keep the form's buttons in a bar at the bottom of the\nwindow, which says whether the form has unsaved changes.",
                     "type": "boolean"
                 },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the schema names."
+                },
                 "infolist": {
                     "$ref": "#/$defs/Infolist",
                     "description": "What the View page shows of a record, when the resource has an infolist, rather than its\nform read-only."
@@ -7916,6 +7940,10 @@
                 "heading": {
                     "description": "The modal's heading: the block's label.",
                     "type": "string"
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the form names."
                 }
             },
             "required": [
@@ -8802,6 +8830,10 @@
                     "$ref": "#/$defs/WidgetEmptyState",
                     "description": "What shows in their place when there are none."
                 },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the stats' icons."
+                },
                 "stats": {
                     "description": "The stats, in order.",
                     "items": {
@@ -9400,6 +9432,10 @@
                 "recordActions": {
                     "$ref": "#/$defs/RecordActionStates",
                     "description": "What each record action is on each record of the page, when the widget offers them."
+                },
+                "recordIconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the records' cells and record actions name, from the closures of\nthe columns and the actions."
                 },
                 "records": {
                     "$ref": "./paginator.schema.json#/$defs/Records",

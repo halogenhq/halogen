@@ -56,6 +56,23 @@ In Rust, combine serde’s `default`, `skip_serializing_if = "Option::is_none"` 
 
 Cover all three states of each such field in the [presence suite](../conformance/contract/v1). Start with a valid `document` and a `ref` to its definition. Each entry in `cases` sets one `field` to a `state` of `absent`, `null` or `value`. Include the `value` for that last state.
 
+## Send an icon’s drawing
+
+A value names an icon, and the prop that carries the value carries the icon’s drawing beside it. The drawings sit in a map by name, `IconNodes`, so a prop that names an icon fifty times holds its drawing once. A renderer draws a name from the maps it has read and needs no request of its own.
+
+Name a property that holds an icon `icon`, or end its name in `Icon`, as in `modalIcon`. A map whose values are icons is `icons`. Backends and tests find the icons of a value by these names.
+
+| Drawings | The icons they cover |
+|---|---|
+| The page’s `iconNodes` | Those of the page’s own props, such as `headerActions`, `actionStates` and `subNavigation` |
+| `iconNodes` in `panel`, a navigation group, the user menu, the tenant menu, `resource`, a widget’s data, a page of notifications or a JSON answer | Those of the object that holds it |
+| `recordIconNodes` beside `records` | Those that closures give a page of records, in its cells and its record actions |
+| `iconNodes` beside the flashed `toasts` | Those of the toasts |
+
+Each map belongs to the prop that loads with it. Inertia keeps a once prop across visits, loads a deferred prop after the page and merges a partial reload into it, so a map for the whole page could miss a drawing that one of these names later. Two props on a page may both carry the drawing of an icon that both name.
+
+Omit the map or send an empty one when nothing in its scope names an icon. Leave out a custom icon, whose drawing the host’s asset module registers. A renderer loads Lucide’s own module for a name that no map covers, such as one that a host’s component names in the browser.
+
 ## Encode a table query
 
 Write keys in snake_case and nest them with brackets. For a widget or relation manager, prefix the keys with the table name, as in `posts[search]` and `posts[filter][status]`. The examples show the keys before URL encoding.

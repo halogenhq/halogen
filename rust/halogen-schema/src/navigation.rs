@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::components::is_false;
-use crate::{Action, Color, Icon, Live};
+use crate::{Action, Color, Icon, IconNodes, Live};
 
 /// A group of the panel's sidebar. The items without a group form one group without a label.
 #[serde_with::skip_serializing_none]
@@ -20,6 +20,9 @@ pub struct NavigationGroup {
     pub collapsed: bool,
     /// The links in the group, in order.
     pub items: Vec<NavigationItem>,
+    /// The drawings of the group's icon and of its items'.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 /// A link of the panel's sidebar, such as a resource's list.
@@ -163,6 +166,9 @@ pub struct UserMenu {
     /// The items that the user may see, in groups that dividers part.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<Vec<MenuItem>>,
+    /// The drawings of the items' icons.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 /// Where the user menu shows.
@@ -284,6 +290,7 @@ mod tests {
                 active_pattern: "/admin/posts*".into(),
                 ..NavigationItem::default()
             }],
+            icon_nodes: IconNodes::new(),
         });
         assert_eq!(
             group,
@@ -309,6 +316,7 @@ mod tests {
                 open_url_in_new_tab: true,
                 ..NavigationItem::default()
             }],
+            ..NavigationGroup::default()
         });
         assert_eq!(group["collapsed"], json!(true));
         assert_eq!(group["items"][0]["openUrlInNewTab"], json!(true));

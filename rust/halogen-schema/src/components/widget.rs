@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use super::{ColumnSpan, ContainerSize, NumberFormat, Responsive, is_false};
 use crate::props::{RecordAbilities, RecordActionStates, TableQuery};
-use crate::{ActionItem, Color, Form, Icon, Resource, Version};
+use crate::{ActionItem, Color, Form, Icon, IconNodes, Resource, Version};
 
 /// A dashboard of the panel: its widgets, and the form of the filters that they read, which the
 /// query string carries as `filters[name]`.
@@ -109,6 +109,10 @@ pub struct TableWidgetData {
     pub can: RecordAbilities,
     /// What each record action is on each record of the page, when the widget offers them.
     pub record_actions: RecordActionStates,
+    /// The drawings of the icons that the records' cells and record actions name, from the closures of
+    /// the columns and the actions.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub record_icon_nodes: IconNodes,
     /// The table's search, sort, filters, tab and page.
     pub query: TableQuery,
     /// Whether the table pages its records, rather than showing the first of them alone.
@@ -124,6 +128,9 @@ pub struct StatsOverview {
     pub stats: Vec<Stat>,
     /// What shows in their place when there are none.
     pub empty_state: Option<WidgetEmptyState>,
+    /// The drawings of the stats' icons.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 /// One labelled figure of a stats overview.
@@ -279,6 +286,9 @@ pub struct Chart {
     pub filter: Option<ChartFilter>,
     /// What shows in the drawing's place when there are no values.
     pub empty_state: Option<WidgetEmptyState>,
+    /// The drawing of the empty state's icon.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 /// A series of a chart, with a value per label, or with points.
@@ -428,6 +438,7 @@ mod tests {
             max_height: Some(240),
             collapsible: true,
             curve: Curve::Smooth,
+            icon_nodes: IconNodes::new(),
             filter: Some(ChartFilter {
                 value: "year".into(),
                 options: vec![ChartFilterOption {
@@ -493,7 +504,7 @@ mod tests {
         assert_eq!(
             round_trip(StatsOverview {
                 stats: vec![stat],
-                empty_state: None,
+                ..StatsOverview::default()
             }),
             json!({
                 "stats": [{

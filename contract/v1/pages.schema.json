@@ -2263,6 +2263,10 @@
                     "$ref": "./schema.schema.json#/$defs/RecordActionStates",
                     "description": "What each record action is on each record of the page."
                 },
+                "recordIconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the records' cells and record actions name, from the closures of\nthe columns and the actions."
+                },
                 "recordVersions": {
                     "$ref": "./records.schema.json#/$defs/RecordVersions",
                     "description": "The version of each record that a toolbar action requiring versions may select."
@@ -2637,6 +2641,10 @@
                                 }
                             ],
                             "description": "What each record action is on each record of the page."
+                        },
+                        "recordIconNodes": {
+                            "$ref": "./icons.schema.json#/$defs/IconNodes",
+                            "description": "The drawings of the icons that the records' cells and record actions name, from the closures of\nthe columns and the actions."
                         },
                         "recordModal": {
                             "anyOf": [

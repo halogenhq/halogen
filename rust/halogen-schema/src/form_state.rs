@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{Notification, SelectOption};
+use crate::{IconNodes, Notification, SelectOption};
 
 /// What a live field's `after_state_updated` or a wizard step's `after_validation` changed in its
 /// form, which the form merges into what the user sees: the values it set, and what it changed in
@@ -17,6 +17,9 @@ pub struct FormStatePatch {
     /// `sections.1.data.title`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fields: BTreeMap<String, FieldPatch>,
+    /// The drawings of the icons that the fields' options name.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 /// What a live field's `after_state_updated` changed in how the page shows one field. A key that it
@@ -67,6 +70,7 @@ mod tests {
                     ..FieldPatch::default()
                 },
             )]),
+            ..FormStatePatch::default()
         };
         assert_eq!(
             round_trip(patch),

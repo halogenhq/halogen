@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::Notification;
+use crate::{IconNodes, Notification};
 
 /// The flash data a page receives after a redirect, by key.
 #[serde_with::skip_serializing_none]
@@ -12,6 +12,9 @@ pub struct Flash {
     /// toast of the resource's `after_create` hook beside it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub toasts: Vec<Notification>,
+    /// The drawings of the icons that the toasts name.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
     /// The save that another save overtook, which the form merges.
     pub conflict: Option<Conflict>,
     /// The URL that an action's run opens in a new tab, while the page stays.
@@ -56,6 +59,7 @@ mod tests {
             icon_color: None,
             duration: None,
             actions: Vec::new(),
+            icon_nodes: IconNodes::new(),
         }
     }
 

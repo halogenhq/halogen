@@ -3,9 +3,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    CreatableResource, DatabaseNotificationsPosition, Density, Icon, IconAlias, KeyBinding, MenuItem, NavigationGroup,
-    NotificationsPosition, RenderHookComponent, Sidebar, SubNavigationPosition, ThemeMode, UserMenu, Width, components,
-    props,
+    CreatableResource, DatabaseNotificationsPosition, Density, Icon, IconAlias, IconNodes, KeyBinding, MenuItem,
+    NavigationGroup, NotificationsPosition, RenderHookComponent, Sidebar, SubNavigationPosition, ThemeMode, UserMenu,
+    Width, components, props,
 };
 
 /// The panel shared with every page.
@@ -94,6 +94,9 @@ pub struct Panel {
     /// The icons that replace the panel's own, by the place they show in.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub icons: BTreeMap<IconAlias, Icon>,
+    /// The drawings of the icons in `icons`.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
     /// The components of the asset modules that render in the layout's [`crate::RenderHook`]s, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub render_hooks: Vec<RenderHookComponent>,
@@ -191,6 +194,9 @@ pub struct TenantMenu {
     pub billing: Option<MenuItem>,
     /// The link to the page that registers a new tenant, for a user who may create one.
     pub registration: Option<MenuItem>,
+    /// The drawings of the items' icons.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 mod by_status {

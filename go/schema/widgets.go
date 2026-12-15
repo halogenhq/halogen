@@ -18,6 +18,8 @@ type Chart struct {
 	Filter *ChartFilter `json:"filter,omitzero"`
 	// Horizontal is whether the bars lie along the horizontal axis, with the labels down the side.
 	Horizontal *bool `json:"horizontal,omitzero"`
+	// IconNodes is the drawing of the empty state's icon.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// Interval is the span of each bucket of time, when the labels are the starts of buckets. The
 	// labels are then ISO 8601 dates, as `2026-12-03`, or for a minute or an hour, times in UTC, as
 	// `2026-12-03T10:00:00Z`, which the renderer writes in the page's locale and time zone.
@@ -181,6 +183,8 @@ type StatComparison struct {
 type StatsOverview struct {
 	// EmptyState is what shows in their place when there are none.
 	EmptyState *WidgetEmptyState `json:"emptyState,omitzero"`
+	// IconNodes is the drawings of the stats' icons.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// Stats is the stats, in order.
 	Stats []Stat `json:"stats"`
 }

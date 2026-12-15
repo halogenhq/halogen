@@ -113,4 +113,20 @@ describe('icons', () => {
         expect(icons.$defs.LucideVersion.const).toBe(version);
         expect(icons.$defs.LucideIcon.enum).toEqual(released);
     });
+
+    // Each backend finds the icons that a value names, whose drawings it sends, by these names.
+    it('sit in a property named `icon` or `..Icon`, or in a map named `icons`', () => {
+        type Node = { $ref?: string; properties?: Record<string, Node>; additionalProperties?: Node } & object;
+        const misnamed: string[] = [];
+        const visit = (node: unknown, name: string): void => {
+            if (!node || typeof node !== 'object') return;
+            const { $ref, properties = {}, additionalProperties, ...rest } = node as Node;
+            if ($ref?.endsWith('#/$defs/Icon') && !/^(icon|.+Icon|icons\[\])$/.test(name)) misnamed.push(name);
+            for (const [property, value] of Object.entries(properties)) visit(value, property);
+            visit(additionalProperties, `${name}[]`);
+            for (const value of Object.values(rest)) visit(value, name);
+        };
+        for (const file of files) visit(json(join(contract, file)), file);
+        expect(misnamed).toEqual([]);
+    });
 });

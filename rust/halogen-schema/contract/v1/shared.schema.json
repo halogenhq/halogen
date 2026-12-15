@@ -121,6 +121,10 @@
                         "$ref": "#/$defs/DatabaseNotification"
                     },
                     "type": "array"
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the page's notifications name."
                 }
             },
             "required": [
@@ -272,6 +276,10 @@
                 "icon": {
                     "$ref": "./icons.schema.json#/$defs/Icon",
                     "description": "The icon that stands for the group in a sidebar collapsed to its icons, as the one menu of its items."
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the group's icon and of its items'."
                 },
                 "items": {
                     "description": "The links in the group, in order.",
@@ -449,6 +457,10 @@
                         "string",
                         "null"
                     ]
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons in `icons`."
                 },
                 "icons": {
                     "additionalProperties": {
@@ -983,6 +995,10 @@
                     ],
                     "description": "The user's notifications, newest first, once the drawer asks for them: the pages it has\nscrolled through."
                 },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the page's own props name, such as a header action's. What loads or is\nkept apart from the page carries its own: `resource`, the sidebar, the user menu, the records, the\nwidgets and the notifications."
+                },
                 "navigationBadges": {
                     "additionalProperties": {
                         "$ref": "./schema.schema.json#/$defs/NavigationBadge"
@@ -1166,6 +1182,10 @@
                     "$ref": "#/$defs/MenuItem",
                     "description": "The link to the tenant's billing, in a panel with a billing provider."
                 },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the items' icons."
+                },
                 "items": {
                     "description": "The host's items that the user may see: links, and actions that post to\n`{tenant}/tenant-menu/actions/{name}`.",
                     "items": {
@@ -1218,6 +1238,10 @@
                         "type": "array"
                     },
                     "type": "array"
+                },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the items' icons."
                 },
                 "position": {
                     "$ref": "#/$defs/UserMenuPosition",
