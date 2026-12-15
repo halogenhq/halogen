@@ -59,11 +59,11 @@ func (AudienceOverview) Content(ctx context.Context, c *widgets.Context[models.U
 			return c.Scope(model.Query[models.Subscriber]()).WhereEq("status", models.SubscriberStatusSubscribed)
 		}
 		created := func(s *models.Subscriber) *time.Time { return &s.CreatedAt }
-		days, err := widgets.Count(subscribed()).Trend(created).Per(schema.IntervalDay).Last(30).Get(ctx)
+		days, err := widgets.NewTrend(subscribed(), created).Per(schema.IntervalDay).Last(30).Count(ctx)
 		if err != nil {
 			return nil, err
 		}
-		stat, err := widgets.Count(subscribed()).ComparePrevious(created, 30).Label("New subscribers").Stat(ctx)
+		stat, err := widgets.NewStatAggregate(subscribed()).ComparePrevious(created, 30).Label("New subscribers").Count(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -73,7 +73,7 @@ func (AudienceOverview) Content(ctx context.Context, c *widgets.Context[models.U
 		}
 		stats = append(stats, stat.Icon("users").Color(schema.ColorSuccess).Chart(points...))
 	}
-	upcoming, err := widgets.Count(model.Query[models.Meetup]().WhereGe("starts_at", date.Now(ctx).UTC())).Label("Upcoming meetups").Stat(ctx)
+	upcoming, err := widgets.NewStatAggregate(model.Query[models.Meetup]().WhereGe("starts_at", date.Now(ctx).UTC())).Label("Upcoming meetups").Count(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -96,11 +96,11 @@ func (WriterFees) Content(ctx context.Context, c *widgets.Context[models.User, D
 		return c.Scope(model.Query[models.Post]()).WhereEq("published", true).WhereGe("published_at", month)
 	}
 	fee := func(p *models.Post) **int64 { return &p.Fee }
-	fees, err := widgets.Sum(published(), fee).Label("Fees").Stat(ctx)
+	fees, err := widgets.NewStatAggregate(published()).Label("Fees").Sum(ctx, fee)
 	if err != nil {
 		return nil, err
 	}
-	highest, err := widgets.Max(published(), fee).Label("Highest fee").Stat(ctx)
+	highest, err := widgets.NewStatAggregate(published()).Label("Highest fee").Max(ctx, fee)
 	if err != nil {
 		return nil, err
 	}
@@ -128,14 +128,11 @@ func (PostsByCategory) Content(ctx context.Context, c *widgets.Context[models.Us
 		posts = posts.WhereGe("published_at", time.Date(from.Year, from.Month, from.Day, 0, 0, 0, 0, time.UTC)).
 			WhereLt("published_at", time.Date(to.Year, to.Month, to.Day+1, 0, 0, 0, 0, time.UTC))
 	}
-	var groups []widgets.PartitionValue
-	var err error
+	partition := widgets.NewPartition(posts, func(p *models.Post) **models.Category { return &p.Category })
 	if filters.CategoryID != nil {
-		groups, err = widgets.Count(posts.WhereEq("category_id", *filters.CategoryID)).
-			Partition(ctx, func(p *models.Post) **models.Category { return &p.Subcategory }, "name")
-	} else {
-		groups, err = widgets.Count(posts).Partition(ctx, func(p *models.Post) **models.Category { return &p.Category }, "name")
+		partition = widgets.NewPartition(posts.WhereEq("category_id", *filters.CategoryID), func(p *models.Post) **models.Category { return &p.Subcategory })
 	}
+	groups, err := partition.Labels(func(c *models.Category) *string { return &c.Name }).Count(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +166,7 @@ func (PostsPerWeek) Content(ctx context.Context, c *widgets.Context[models.User,
 		return nil, err
 	}
 	weekly := func(posts *model.Builder[models.Post]) ([]widgets.TrendValue, error) {
-		return widgets.Count(posts).Trend(func(p *models.Post) **time.Time { return &p.PublishedAt }).Per(schema.IntervalWeek).Last(8).Get(ctx)
+		return widgets.NewTrend(posts, func(p *models.Post) **time.Time { return &p.PublishedAt }).Per(schema.IntervalWeek).Last(8).Count(ctx)
 	}
 	chart := widgets.NewBarChart().Stacked()
 	for _, section := range sections {

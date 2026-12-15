@@ -40,11 +40,11 @@ func (CustomerSpend) Content(ctx context.Context, c *widgets.Context[models.User
 		), nil
 	}
 
-	placed, err := widgets.Count(orders).Label("Orders").Stat(ctx)
+	placed, err := widgets.NewStatAggregate(orders).Label("Orders").Count(ctx)
 	if err != nil {
 		return nil, err
 	}
-	spent, err := widgets.Sum(orders, func(o *models.Order) *numeric.Decimal { return &o.Total }).Label("Spent").Stat(ctx)
+	spent, err := widgets.NewStatAggregate(orders).Label("Spent").Sum(ctx, func(o *models.Order) *numeric.Decimal { return &o.Total })
 	if err != nil {
 		return nil, err
 	}

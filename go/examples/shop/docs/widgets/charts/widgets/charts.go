@@ -55,11 +55,10 @@ func OrdersAndReturns() *widgets.Chart {
 // months.
 func NewCustomersPerMonth(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
 	customers := c.Scope(model.Query[models.Customer]())
-	months, err := widgets.Count(customers).
-		Trend(func(customer *models.Customer) *time.Time { return &customer.CreatedAt }).
+	months, err := widgets.NewTrend(customers, func(customer *models.Customer) *time.Time { return &customer.CreatedAt }).
 		Per(schema.IntervalMonth).
 		Last(12).
-		Get(ctx)
+		Count(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -77,11 +76,10 @@ func CustomersByCountry(ctx context.Context, c *widgets.Context[models.User, str
 	chart := widgets.NewBarChart().Stacked()
 	for _, country := range []string{"Germany", "France"} {
 		customers := c.Scope(model.Query[models.Customer]()).WhereEq("country", country)
-		weeks, err := widgets.Count(customers).
-			Trend(func(customer *models.Customer) *time.Time { return &customer.CreatedAt }).
+		weeks, err := widgets.NewTrend(customers, func(customer *models.Customer) *time.Time { return &customer.CreatedAt }).
 			Per(schema.IntervalWeek).
 			Last(8).
-			Get(ctx)
+			Count(ctx)
 		if err != nil {
 			return nil, err
 		}

@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
@@ -58,69 +59,37 @@ const (
 	kindDecimal
 )
 
-// Aggregate is a count of a query's rows, or the sum, the average, the
-// smallest or the largest value of one of its model's columns, which a stat,
-// a trend or a partition computes. A column is a pointer to a field of the
-// probe that its function receives, so that adding up a column of text
-// fails to compile:
-//
-//	widgets.Sum(c.Scope(model.Query[models.Meetup]()), func(m *models.Meetup) *int64 { return &m.ReservedSeats })
-type Aggregate[M any] struct {
-	query    *model.Builder[M]
+// aggregate is a count of a query's rows, or the sum, the average, the
+// smallest or the largest value of one of its model's columns, which a
+// stat's, a trend's or a partition's terminal call computes. A column is a
+// pointer to a field of the probe that its function receives, so that
+// adding up a column of text fails to compile.
+type aggregate struct {
 	function function
 	column   string
 	label    string
 	kind     kind
-	compare  *comparison
 	problem  error
 }
 
-// comparison is a stat's comparison with the window before its own.
-type comparison struct {
-	date string
-	days int
-}
-
-// Count returns the number of query's rows, whose stat is labelled with the
+// countOf returns the number of M's rows, whose stat is labelled with the
 // model's name in the plural, as its resource's navigation item is: "Blog
 // Posts" for BlogPost.
-func Count[M any](query *model.Builder[M]) *Aggregate[M] {
-	label := names.LabelsOf(reflect.TypeFor[M]().Name()).Navigation
-
-	return &Aggregate[M]{query: query, function: functionCount, label: label, kind: kindInteger}
+func countOf[M any]() aggregate {
+	return aggregate{function: functionCount, label: names.LabelsOf(reflect.TypeFor[M]().Name()).Navigation, kind: kindInteger}
 }
 
-// Sum returns the sum of column over query's rows.
-func Sum[M any, V Summable](query *model.Builder[M], column func(m *M) *V) *Aggregate[M] {
-	return of(query, functionSum, column)
-}
-
-// Avg returns the average of column over query's rows.
-func Avg[M any, V Summable](query *model.Builder[M], column func(m *M) *V) *Aggregate[M] {
-	return of(query, functionAvg, column)
-}
-
-// Min returns the smallest value of column among query's rows.
-func Min[M any, V Summable](query *model.Builder[M], column func(m *M) *V) *Aggregate[M] {
-	return of(query, functionMin, column)
-}
-
-// Max returns the largest value of column among query's rows.
-func Max[M any, V Summable](query *model.Builder[M], column func(m *M) *V) *Aggregate[M] {
-	return of(query, functionMax, column)
-}
-
-// of returns the aggregate function of column over query's rows, whose
+// over returns the aggregate function of column over a query's rows, whose
 // stat is labelled with the column's label.
-func of[M any, V Summable](query *model.Builder[M], function function, column func(m *M) *V) *Aggregate[M] {
-	aggregate := &Aggregate[M]{query: query, function: function, kind: kindOf(reflect.TypeFor[V]())}
+func over[M any, V Summable](function function, column func(m *M) *V) aggregate {
+	a := aggregate{function: function, kind: kindOf(reflect.TypeFor[V]())}
 	field, err := fieldOf(column)
-	aggregate.column, aggregate.label, aggregate.problem = field.Column, field.Label(), err
-	if function == functionAvg && aggregate.kind == kindInteger {
-		aggregate.kind = kindFloat
+	a.column, a.label, a.problem = field.Column, field.Label(), err
+	if function == functionAvg && a.kind == kindInteger {
+		a.kind = kindFloat
 	}
 
-	return aggregate
+	return a
 }
 
 // kindOf returns the kind of number that a column of type t holds.
@@ -152,61 +121,115 @@ func fieldOf[M, V any](field func(m *M) *V) (bind.Field, error) {
 	return probe.Resolve(field(m))
 }
 
-// Label sets the label of the aggregate's stat, in place of the model's
-// name in the plural for a count, or the column's label.
-func (a *Aggregate[M]) Label(label string) *Aggregate[M] {
-	a.label = label
-
-	return a
+// StatAggregate is the aggregates of a query's rows that a stat shows,
+// which NewStatAggregate starts: its label and its comparison, then the
+// aggregate as the terminal call, which runs it:
+//
+//	widgets.NewStatAggregate(held).Label("Seats reserved").Sum(ctx, func(m *models.Meetup) *int32 { return &m.ReservedSeats })
+type StatAggregate[M any] struct {
+	query   *model.Builder[M]
+	label   string
+	compare *comparison
+	problem error
 }
 
-// ComparePrevious windows a stat to the last days days by its date column,
+// comparison is a stat's comparison with the window before its own.
+type comparison struct {
+	date string
+	days int
+}
+
+// NewStatAggregate returns the aggregates of query's rows, such as those of
+// the user's scope, Context.Scope, which Count, Sum, Avg, Min or Max
+// computes as a stat.
+func NewStatAggregate[M any](query *model.Builder[M]) *StatAggregate[M] {
+	return &StatAggregate[M]{query: query}
+}
+
+// Label sets the stat's label, in place of the model's name in the plural
+// for a count, or the column's label.
+func (s *StatAggregate[M]) Label(label string) *StatAggregate[M] {
+	s.label = label
+
+	return s
+}
+
+// ComparePrevious windows the stat to the last days days by its date column,
 // one day or more, and compares its value with that of the days before
 // them, which the stat shows as "+12% vs the previous 30 days".
-func (a *Aggregate[M]) ComparePrevious[T Moment](date func(m *M) *T, days int) *Aggregate[M] {
+func (s *StatAggregate[M]) ComparePrevious[T Moment](date func(m *M) *T, days int) *StatAggregate[M] {
 	column, err := columnOf(date)
 	if err != nil {
-		a.problem = err
-		return a
+		s.problem = err
+		return s
 	}
 	if days < 0 {
-		a.problem = fmt.Errorf("a stat compares the last %d days with the days before them: give ComparePrevious one day or more", days)
-		return a
+		s.problem = fmt.Errorf("a stat compares the last %d days with the days before them: give ComparePrevious one day or more", days)
+		return s
 	}
-	a.compare = &comparison{date: column, days: max(days, 1)}
+	s.compare = &comparison{date: column, days: max(days, 1)}
 
-	return a
+	return s
 }
 
-// Stat returns the aggregate's value as its stat: the number of rows, or
-// for a column the sum of none is 0, and an average, a smallest and a
-// largest value of none is null. A numeric.Decimal column's average is
-// divided exactly, rounded half to even to the scale of the column's sum,
-// and sent as text.
-func (a *Aggregate[M]) Stat(ctx context.Context) (*Stat, error) {
-	label := a.label
-	if a.problem != nil {
-		return nil, fmt.Errorf("the %s stat: %w", label, a.problem)
+// Count returns the number of the query's rows as a stat, labelled with the
+// model's name in the plural unless Label sets another.
+func (s *StatAggregate[M]) Count(ctx context.Context) (*Stat, error) {
+	return s.stat(ctx, countOf[M]())
+}
+
+// Sum returns the sum of column over the query's rows as a stat, 0 when
+// there is none.
+func (s *StatAggregate[M]) Sum[V Summable](ctx context.Context, column func(m *M) *V) (*Stat, error) {
+	return s.stat(ctx, over(functionSum, column))
+}
+
+// Avg returns the average of column over the query's rows as a stat, null
+// when there is none. A numeric.Decimal column's average is divided
+// exactly, rounded half to even to the scale of the column's sum, and sent
+// as text.
+func (s *StatAggregate[M]) Avg[V Summable](ctx context.Context, column func(m *M) *V) (*Stat, error) {
+	return s.stat(ctx, over(functionAvg, column))
+}
+
+// Min returns the smallest value of column among the query's rows as a
+// stat, null when there is none.
+func (s *StatAggregate[M]) Min[V Summable](ctx context.Context, column func(m *M) *V) (*Stat, error) {
+	return s.stat(ctx, over(functionMin, column))
+}
+
+// Max returns the largest value of column among the query's rows as a
+// stat, null when there is none.
+func (s *StatAggregate[M]) Max[V Summable](ctx context.Context, column func(m *M) *V) (*Stat, error) {
+	return s.stat(ctx, over(functionMax, column))
+}
+
+// stat returns a's value over the query's rows as the stat, compared with
+// the window before its own when ComparePrevious sets one.
+func (s *StatAggregate[M]) stat(ctx context.Context, a aggregate) (*Stat, error) {
+	label := cmp.Or(s.label, a.label)
+	if problem := cmp.Or(s.problem, a.problem); problem != nil {
+		return nil, fmt.Errorf("the %s stat: %w", label, problem)
 	}
-	if a.compare == nil {
-		value, _, err := a.value(ctx, a.query)
+	if s.compare == nil {
+		value, _, err := valueOf(ctx, a, s.query)
 		if err != nil {
 			return nil, err
 		}
 		return &Stat{stat: schema.Stat{Label: label, Value: value}}, nil
 	}
 	now := date.Now(ctx).UTC()
-	window := time.Duration(a.compare.days) * 24 * time.Hour
-	value, current, err := a.value(ctx, a.within(now.Add(-window), now))
+	window := time.Duration(s.compare.days) * 24 * time.Hour
+	value, current, err := valueOf(ctx, a, s.within(now.Add(-window), now))
 	if err != nil {
 		return nil, err
 	}
-	_, previous, err := a.value(ctx, a.within(now.Add(-2*window), now.Add(-window)))
+	_, previous, err := valueOf(ctx, a, s.within(now.Add(-2*window), now.Add(-window)))
 	if err != nil {
 		return nil, err
 	}
 	stat := &Stat{stat: schema.Stat{Label: label, Value: value}}
-	stat.stat.Comparison = &schema.StatComparison{Days: int64(a.compare.days)}
+	stat.stat.Comparison = &schema.StatComparison{Days: int64(s.compare.days)}
 	if current != nil && previous != nil && *previous != 0 {
 		stat.stat.Comparison.Change = new((*current - *previous) / math.Abs(*previous))
 	}
@@ -214,21 +237,21 @@ func (a *Aggregate[M]) Stat(ctx context.Context) (*Stat, error) {
 	return stat, nil
 }
 
-// within returns the aggregate's query of the rows whose date is at from
-// or later, and before to.
-func (a *Aggregate[M]) within(from, to time.Time) *model.Builder[M] {
-	return a.query.WhereGe(a.compare.date, from).WhereLt(a.compare.date, to)
+// within returns the stat's query of the rows whose date is at from or
+// later, and before to.
+func (s *StatAggregate[M]) within(from, to time.Time) *model.Builder[M] {
+	return s.query.WhereGe(s.compare.date, from).WhereLt(s.compare.date, to)
 }
 
-// value returns the aggregate's value over query's rows, as JSON, and as a
-// float to compare, nil when there is none.
-func (a *Aggregate[M]) value(ctx context.Context, query *model.Builder[M]) (jsontext.Value, *float64, error) {
+// valueOf returns a's value over query's rows, as JSON, and as a float to
+// compare, nil when there is none.
+func valueOf[M any](ctx context.Context, a aggregate, query *model.Builder[M]) (jsontext.Value, *float64, error) {
 	switch {
 	case a.function == functionCount:
 		count, err := query.Count(ctx)
 		return wire(count), new(float64(count)), err
 	case a.isExactAverage():
-		average, err := a.exactAverage(ctx, query)
+		average, err := exactAverage(ctx, a, query)
 		if err != nil || average == nil {
 			return jsontext.Value("null"), nil, err
 		}
@@ -283,7 +306,7 @@ func (a *Aggregate[M]) value(ctx context.Context, query *model.Builder[M]) (json
 // column, which it divides itself from the column's sum and count: a
 // database's average of a decimal is a float on SQLite, which holds about
 // 15 significant digits of an amount.
-func (a *Aggregate[M]) isExactAverage() bool {
+func (a aggregate) isExactAverage() bool {
 	return a.function == functionAvg && a.kind == kindDecimal
 }
 
@@ -294,9 +317,9 @@ type averageRow struct {
 	Count int64            `db:"counted"`
 }
 
-// exactAverage returns the average of the aggregate's column over query's
-// rows, nil without a value.
-func (a *Aggregate[M]) exactAverage(ctx context.Context, query *model.Builder[M]) (*numeric.Decimal, error) {
+// exactAverage returns the average of a's column over query's rows, nil
+// without a value.
+func exactAverage[M any](ctx context.Context, a aggregate, query *model.Builder[M]) (*numeric.Decimal, error) {
 	column := db.From(ctx).Dialect().Quote(a.column)
 	rows, err := db.TableSub(query.Select(a.column), "halogen_rows").
 		SelectRaw("sum(" + column + ") as total, count(" + column + ") as counted").
@@ -366,11 +389,15 @@ func (v TrendValue) Label() string {
 	return v.Start.UTC().Format(time.DateOnly)
 }
 
-// Trend is an aggregate per minute, hour, day, week, month or year of a date
-// column, over the last buckets up to the current one, or between two dates,
-// in UTC. A bucket without rows is 0.
+// Trend is an aggregate of a query's rows per minute, hour, day, week, month
+// or year of a date column, over the last buckets up to the current one, or
+// between two dates, in UTC, which its terminal call computes:
+//
+//	widgets.NewTrend(posts, func(p *models.Post) **time.Time { return &p.PublishedAt }).Per(schema.IntervalWeek).Count(ctx)
+//
+// A bucket without rows is 0.
 type Trend[M any] struct {
-	aggregate *Aggregate[M]
+	query     *model.Builder[M]
 	date      string
 	interval  schema.Interval
 	weekStart time.Weekday
@@ -379,12 +406,13 @@ type Trend[M any] struct {
 	problem   error
 }
 
-// Trend returns the aggregate per day of date, over the last 30 days, which
-// Per, Last and Between change.
-func (a *Aggregate[M]) Trend[T Moment](date func(m *M) *T) *Trend[M] {
+// NewTrend returns the trend of query's rows by date, a pointer to the
+// probe's date field: a bucket per day of the last 30, which Per, Last and
+// Between change.
+func NewTrend[M any, T Moment](query *model.Builder[M], date func(m *M) *T) *Trend[M] {
 	column, err := columnOf(date)
 
-	return &Trend[M]{aggregate: a, date: column, interval: schema.IntervalDay, weekStart: time.Monday, last: 30, problem: err}
+	return &Trend[M]{query: query, date: column, interval: schema.IntervalDay, weekStart: time.Monday, last: 30, problem: err}
 }
 
 // Per buckets the rows per interval, a day unless set.
@@ -420,13 +448,41 @@ func (t *Trend[M]) Between(from, to date.Date) *Trend[M] {
 	return t
 }
 
-// Get computes the trend: a value for each of its buckets, in order.
-func (t *Trend[M]) Get(ctx context.Context) ([]TrendValue, error) {
-	if t.problem == nil {
-		t.problem = t.aggregate.problem
-	}
-	if t.problem != nil {
-		return nil, fmt.Errorf("a trend: %w", t.problem)
+// Count returns the number of the query's rows in each of the trend's
+// buckets, in order.
+func (t *Trend[M]) Count(ctx context.Context) ([]TrendValue, error) {
+	return t.get(ctx, countOf[M]())
+}
+
+// Sum returns the sum of column over the query's rows in each of the
+// trend's buckets, in order.
+func (t *Trend[M]) Sum[V Summable](ctx context.Context, column func(m *M) *V) ([]TrendValue, error) {
+	return t.get(ctx, over(functionSum, column))
+}
+
+// Avg returns the average of column over the query's rows in each of the
+// trend's buckets, in order.
+func (t *Trend[M]) Avg[V Summable](ctx context.Context, column func(m *M) *V) ([]TrendValue, error) {
+	return t.get(ctx, over(functionAvg, column))
+}
+
+// Min returns the smallest value of column among the query's rows in each
+// of the trend's buckets, in order.
+func (t *Trend[M]) Min[V Summable](ctx context.Context, column func(m *M) *V) ([]TrendValue, error) {
+	return t.get(ctx, over(functionMin, column))
+}
+
+// Max returns the largest value of column among the query's rows in each of
+// the trend's buckets, in order.
+func (t *Trend[M]) Max[V Summable](ctx context.Context, column func(m *M) *V) ([]TrendValue, error) {
+	return t.get(ctx, over(functionMax, column))
+}
+
+// get computes a per bucket of the trend: a value for each of its buckets,
+// in order.
+func (t *Trend[M]) get(ctx context.Context, a aggregate) ([]TrendValue, error) {
+	if problem := cmp.Or(t.problem, a.problem); problem != nil {
+		return nil, fmt.Errorf("a trend: %w", problem)
 	}
 	if !slices.Contains([]schema.Interval{schema.IntervalMinute, schema.IntervalHour, schema.IntervalDay, schema.IntervalWeek, schema.IntervalMonth, schema.IntervalYear}, t.interval) {
 		return nil, fmt.Errorf("a trend per %q: give Per one of the intervals of schema.Interval", t.interval)
@@ -439,12 +495,12 @@ func (t *Trend[M]) Get(ctx context.Context) ([]TrendValue, error) {
 	if grain == schema.IntervalWeek {
 		grain = schema.IntervalDay
 	}
-	rows, err := t.buckets(ctx, grain, from, to)
+	rows, err := t.buckets(ctx, a, grain, from, to)
 	if err != nil {
 		return nil, err
 	}
 
-	return t.fill(from, to, now, rows), nil
+	return t.fill(a, from, to, now, rows), nil
 }
 
 // bucketRow is a bucket that the database read: its key, the aggregate
@@ -464,16 +520,15 @@ type bucket struct {
 	count int64
 }
 
-// buckets reads the aggregate per bucket of grain over the rows dated from
-// from up to, and without, to, which a range of the date column bounds so
-// that an index finds them.
-func (t *Trend[M]) buckets(ctx context.Context, grain schema.Interval, from, to time.Time) ([]bucket, error) {
-	a := t.aggregate
+// buckets reads a per bucket of grain over the rows dated from from up to,
+// and without, to, which a range of the date column bounds so that an index
+// finds them.
+func (t *Trend[M]) buckets(ctx context.Context, a aggregate, grain schema.Interval, from, to time.Time) ([]bucket, error) {
 	columns := []string{t.date}
 	if a.column != "" && a.column != t.date {
 		columns = append(columns, a.column)
 	}
-	rows := a.query.WhereGe(t.date, from).WhereLt(t.date, to).Select(columns...)
+	rows := t.query.WhereGe(t.date, from).WhereLt(t.date, to).Select(columns...)
 	d := db.From(ctx).Dialect()
 	value := "1"
 	if a.column != "" {
@@ -505,7 +560,7 @@ func (t *Trend[M]) buckets(ctx context.Context, grain schema.Interval, from, to 
 
 // sql returns the SQL of the aggregate over value, a column's SQL: for an
 // exact average, the sum, which it divides itself.
-func (a *Aggregate[M]) sql(value string) string {
+func (a aggregate) sql(value string) string {
 	switch {
 	case a.function == functionCount:
 		return "count(*)"
@@ -572,10 +627,9 @@ func (t *Trend[M]) bounds(now time.Time) (time.Time, time.Time) {
 	return first, t.next(current)
 }
 
-// fill returns a value for each bucket from from until to: the aggregate
-// of its rows, 0 for a bucket without any, and the bucket that holds now
-// marked partial.
-func (t *Trend[M]) fill(from, to, now time.Time, rows []bucket) []TrendValue {
+// fill returns a value for each bucket from from until to: a over its rows,
+// 0 for a bucket without any, and the bucket that holds now marked partial.
+func (t *Trend[M]) fill(a aggregate, from, to, now time.Time, rows []bucket) []TrendValue {
 	var values []TrendValue
 	for start := from; start.Before(to); start = t.next(start) {
 		var own []bucket
@@ -587,7 +641,7 @@ func (t *Trend[M]) fill(from, to, now time.Time, rows []bucket) []TrendValue {
 		values = append(values, TrendValue{
 			Start:     start,
 			Interval:  t.interval,
-			Aggregate: combine(t.aggregate.function, t.aggregate.isExactAverage(), own),
+			Aggregate: combine(a.function, a.isExactAverage(), own),
 			Partial:   !now.Before(start) && now.Before(t.next(start)),
 		})
 	}
@@ -659,28 +713,86 @@ type partitionRow struct {
 	Count int64            `db:"counted"`
 }
 
-// Partition computes the aggregate per related record of relation, a
-// pointer to the probe's field of a belongs-to relationship, labelled by its
-// titleColumn, as one GROUP BY that joins the related model, in the order of
-// the labels. A row without a related record is left out:
+// Partition is an aggregate of a query's rows per related record of a
+// belongs-to relationship, labelled by a column of the related model, as
+// one GROUP BY that joins the related model, in the order of the labels,
+// which its terminal call computes once Labels names the column:
 //
-//	widgets.Count(posts).Partition(ctx, func(p *models.Post) **models.Category { return &p.Category }, "name")
-func (a *Aggregate[M]) Partition[R any](ctx context.Context, relation func(m *M) **R, titleColumn string) ([]PartitionValue, error) {
-	if a.problem != nil {
-		return nil, fmt.Errorf("a partition: %w", a.problem)
-	}
+//	widgets.NewPartition(posts, func(p *models.Post) **models.Category { return &p.Category }).
+//		Labels(func(c *models.Category) *string { return &c.Name }).
+//		Count(ctx)
+//
+// A row without a related record is left out.
+type Partition[M, R any] struct {
+	query    *model.Builder[M]
+	relation bind.Relation
+	title    string
+	problem  error
+}
+
+// NewPartition returns the partition of query's rows by relation, a pointer
+// to the probe's field of a belongs-to relationship, which Labels labels by
+// a column of the related model.
+func NewPartition[M, R any](query *model.Builder[M], relation func(m *M) **R) *Partition[M, R] {
 	probe, m := bind.NewProbe[M]()
 	found, err := probe.Relation(relation(m))
+	if err == nil && found.Kind != "belongs_to" {
+		err = fmt.Errorf("a partition groups by a belongs_to relationship's foreign key, but %s is a %s", found.Name, found.Kind)
+	}
+
+	return &Partition[M, R]{query: query, relation: found, problem: err}
+}
+
+// Labels labels each group with title, a pointer to the related probe's
+// text field, as the category's name.
+func (p *Partition[M, R]) Labels(title func(r *R) *string) *Partition[M, R] {
+	column, err := columnOf(title)
 	if err != nil {
-		return nil, fmt.Errorf("a partition: %w", err)
+		p.problem = cmp.Or(p.problem, fmt.Errorf("a partition's labels: %w", err))
+		return p
 	}
-	if found.Kind != "belongs_to" {
-		return nil, fmt.Errorf("a partition groups by a belongs_to relationship's foreign key, but %s is a %s", found.Name, found.Kind)
+	p.title = column
+
+	return p
+}
+
+// Count returns the number of the query's rows in each group.
+func (p *Partition[M, R]) Count(ctx context.Context) ([]PartitionValue, error) {
+	return p.get(ctx, countOf[M]())
+}
+
+// Sum returns the sum of column over the query's rows in each group.
+func (p *Partition[M, R]) Sum[V Summable](ctx context.Context, column func(m *M) *V) ([]PartitionValue, error) {
+	return p.get(ctx, over(functionSum, column))
+}
+
+// Avg returns the average of column over the query's rows in each group.
+func (p *Partition[M, R]) Avg[V Summable](ctx context.Context, column func(m *M) *V) ([]PartitionValue, error) {
+	return p.get(ctx, over(functionAvg, column))
+}
+
+// Min returns the smallest value of column among the query's rows in each
+// group.
+func (p *Partition[M, R]) Min[V Summable](ctx context.Context, column func(m *M) *V) ([]PartitionValue, error) {
+	return p.get(ctx, over(functionMin, column))
+}
+
+// Max returns the largest value of column among the query's rows in each
+// group.
+func (p *Partition[M, R]) Max[V Summable](ctx context.Context, column func(m *M) *V) ([]PartitionValue, error) {
+	return p.get(ctx, over(functionMax, column))
+}
+
+// get computes a per group of the partition.
+func (p *Partition[M, R]) get(ctx context.Context, a aggregate) ([]PartitionValue, error) {
+	if problem := cmp.Or(p.problem, a.problem); problem != nil {
+		return nil, fmt.Errorf("a partition: %w", problem)
 	}
+	if p.title == "" {
+		return nil, fmt.Errorf("a partition by %s labels its groups by a column of the related model: give it Labels", p.relation.Name)
+	}
+	found := p.relation
 	related := bind.TableOf(found.Related)
-	if _, err := bind.ColumnOf(found.Related, titleColumn); err != nil {
-		return nil, fmt.Errorf("a partition's labels: %w", err)
-	}
 	columns := []string{found.ForeignKey}
 	if a.column != "" && a.column != found.ForeignKey {
 		columns = append(columns, a.column)
@@ -690,16 +802,16 @@ func (a *Aggregate[M]) Partition[R any](ctx context.Context, relation func(m *M)
 	if a.column != "" {
 		value = dialect.Quote("halogen_rows." + a.column)
 	}
-	label := dialect.Quote(related + "." + titleColumn)
+	label := dialect.Quote(related + "." + p.title)
 	counted := "count(*)"
 	if a.column != "" {
 		counted = "count(" + value + ")"
 	}
-	read, err := db.TableSub(a.query.Select(columns...), "halogen_rows").
+	read, err := db.TableSub(p.query.Select(columns...), "halogen_rows").
 		Join(related, related+"."+found.OwnerKey, "=", "halogen_rows."+found.ForeignKey).
 		SelectRaw(label+" as label, "+a.sql(value)+" as aggregate, "+counted+" as counted").
-		GroupBy("halogen_rows."+found.ForeignKey, related+"."+titleColumn).
-		OrderBy(related + "." + titleColumn).
+		GroupBy("halogen_rows."+found.ForeignKey, related+"."+p.title).
+		OrderBy(related + "." + p.title).
 		Get[partitionRow](ctx)
 	if err != nil {
 		return nil, err

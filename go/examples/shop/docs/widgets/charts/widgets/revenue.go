@@ -45,14 +45,13 @@ func (Revenue) Heading(*widgets.Context[models.User, struct{}]) string {
 
 func (Revenue) Content(ctx context.Context, c *widgets.Context[models.User, struct{}]) (*widgets.Chart, error) {
 	period := c.ChartFilter(periods...)
-	revenue := widgets.Sum(c.Scope(model.Query[models.Order]()), func(o *models.Order) *numeric.Decimal { return &o.Total }).
-		Trend(func(o *models.Order) *time.Time { return &o.PlacedAt })
+	revenue := widgets.NewTrend(c.Scope(model.Query[models.Order]()), func(o *models.Order) *time.Time { return &o.PlacedAt })
 	if period == PeriodYear {
 		revenue = revenue.Per(schema.IntervalMonth).Last(12)
 	} else {
 		revenue = revenue.Per(schema.IntervalWeek).Last(13)
 	}
-	buckets, err := revenue.Get(ctx)
+	buckets, err := revenue.Sum(ctx, func(o *models.Order) *numeric.Decimal { return &o.Total })
 	if err != nil {
 		return nil, err
 	}
