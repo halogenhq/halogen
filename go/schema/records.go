@@ -13,7 +13,8 @@ type BulkActionRun struct {
 
 // BulkSelection is the records that a bulk action runs on: the selected ones by route key in Keys,
 // with their versions for an action that requires them, or with All, every record that the list's
-// search, filters and tab match but those in Except, deselected since.
+// search, filters and tab match but those in Except, deselected since. The two exclude each other: a
+// run refuses a body that sets both.
 type BulkSelection struct {
 	// All is whether the action runs on every record that the list's query matches.
 	All bool `json:"all,omitzero"`

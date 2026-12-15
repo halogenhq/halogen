@@ -912,7 +912,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         A: BulkAction<R>,
         T: TableOf<R::Model>,
     {
-        self.bulk_action::<R, A>(json!({ "all": true, "input": input_map(A::NAME, input) }))
+        self.bulk_action::<R, A>(json!({ "all": true, "except": [], "input": input_map(A::NAME, input) }))
     }
 
     /// Runs the bulk action `A` on every record that the list matches with the

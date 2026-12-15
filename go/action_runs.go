@@ -896,6 +896,16 @@ type bulkRun struct {
 	Versions map[string]any `json:"versions"`
 }
 
+// check refuses, with a 400, a run on some records and on every one, which
+// says nothing sure about what to run on.
+func (run bulkRun) check() error {
+	if run.All && (run.Keys != nil || run.Versions != nil) || !run.All && run.Except != nil {
+		return web.Errorf(http.StatusBadRequest, "Bad Request")
+	}
+
+	return nil
+}
+
 // bulkAction runs a toolbar action, POST bulk-actions/{action}, on each
 // selected record, each in its own transaction, then goes back with a toast
 // that sums the run up, and the run's outcome on each record in the flash's
@@ -930,6 +940,9 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	}
 	r = r.WithContext(context.WithValue(r.Context(), batchKey{}, str.ULID()))
 	run, err := r.Bind[bulkRun]()
+	if err == nil {
+		err = run.check()
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

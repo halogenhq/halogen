@@ -22,30 +22,33 @@ use crate::{ActionResult, Notification, NotificationAction, Panel, Resource};
 /// A run of a bulk action: on the route keys in `keys`, or with `all`, on every record that the
 /// table's search, filters and tab in the query string match but those in `except`, as the "select
 /// all" banner offers, with the modal's `input`. `versions` holds the selected rows' versions as
-/// the list showed them, by route key, for an action that requires them.
+/// the list showed them, by route key, for an action that requires them. [`selection`](Self::selection)
+/// refuses a body that mixes the two.
 #[derive(Deserialize, Validate)]
 #[validate(anyone)]
 pub(crate) struct BulkActionRun {
     #[serde(default)]
-    keys: Vec<String>,
+    keys: Option<Vec<String>>,
     #[serde(default)]
     all: bool,
     #[serde(default)]
-    except: Vec<String>,
+    except: Option<Vec<String>>,
     #[serde(default)]
-    versions: BTreeMap<String, Value>,
+    versions: Option<BTreeMap<String, Value>>,
     #[serde(default)]
     pub(super) input: Map<String, Value>,
 }
 
 impl BulkActionRun {
-    /// The records that the run selects.
-    fn selection(&self) -> Selection {
-        match self.all {
-            true => Selection::All {
-                except: self.except.clone(),
-            },
-            false => Selection::Keys(self.keys.clone()),
+    /// The records that the run selects: a `400` for a body that names some records and every one,
+    /// which says nothing sure about what to run on.
+    pub(super) fn selection(&self) -> laravel::Result<Selection> {
+        match (self.all, &self.keys, &self.except, &self.versions) {
+            (true, None, except, None) => Ok(Selection::All {
+                except: except.clone().unwrap_or_default(),
+            }),
+            (false, keys, None, _) => Ok(Selection::Keys(keys.clone().unwrap_or_default())),
+            _ => Err(laravel::abort(400)),
         }
     }
 
@@ -53,24 +56,24 @@ impl BulkActionRun {
     pub(super) fn versions(&self) -> BTreeMap<String, String> {
         self.versions
             .iter()
+            .flatten()
             .map(|(key, version)| (key.clone(), version_text(version)))
             .collect()
     }
 }
 
-/// The route keys of the records of `resource` that `run` selects, as its [`Selection`] resolves
-/// them with the table's search, filters and tab in `query`. None when they are more than `max`, the
-/// table's `max_selectable_records` or [`MAX_QUEUED_RECORDS`] for a queued action's run, which a
-/// danger toast then tells (D12).
+/// The route keys of the records of `resource` that `selection` resolves to with the table's search,
+/// filters and tab in `query`. None when they are more than `max`, the table's
+/// `max_selectable_records` or [`MAX_QUEUED_RECORDS`] for a queued action's run, which a danger toast
+/// then tells (D12).
 pub(super) async fn selected_up_to<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
-    (run, max): (&BulkActionRun, u64),
+    (selection, max): (&Selection, u64),
     query: &str,
 ) -> laravel::Result<Option<Vec<String>>> {
-    let keys = run
-        .selection()
+    let keys = selection
         .resolve_up_to(resource, user, TableQuery::parse(query), max)
         .await?;
     if keys.is_none() {
@@ -88,8 +91,8 @@ pub(super) async fn selected_up_to<U: PanelUser>(
 /// selection. A bulk collection action's own result, its toast and the page it leads to, stands in
 /// for the summary. A selection of more records than the table's `max_selectable_records` runs on
 /// none, and goes back with a danger toast (D12), as does `all` for an action that requires the
-/// rows' versions, which only the rows on the page carry. An unknown action is a `404`, and invalid
-/// input a `422` with the fields' errors.
+/// rows' versions, which only the rows on the page carry. An unknown action is a `404`, a selection
+/// of some records and every one a `400`, and invalid input a `422` with the fields' errors.
 ///
 /// A [queued](crate::ActionDefinition::queued) action validates the input and counts the run here,
 /// then queues its run on the selected keys, frozen as they resolve now, and goes back at once with
@@ -125,7 +128,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     else {
         return Err(laravel::abort(404));
     };
-    if refuses_all(&panel, &run, &definition)? {
+    let selection = run.selection()?;
+    if refuses_all(&panel, &selection, &definition)? {
         return Ok(Redirect::back().into_response());
     }
     let query = request.uri().query().unwrap_or_default();
@@ -133,7 +137,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         true => MAX_QUEUED_RECORDS,
         false => table.max_selectable_records,
     };
-    let Some(keys) = selected_up_to(&panel, &user, &**resource, (&run, max), query).await? else {
+    let Some(keys) = selected_up_to(&panel, &user, &**resource, (&selection, max), query).await? else {
         return Ok(Redirect::back().into_response());
     };
     let versions = run.versions();
@@ -214,14 +218,14 @@ pub(super) fn queued_response<U: PanelUser>(
     .respond(panel, referer)
 }
 
-/// Refuses a run with `all` of an action that requires the rows' versions, `definition`, with a
+/// Refuses a run on every record of an action that requires the rows' versions, `definition`, with a
 /// danger toast: the records that the selection matches beyond the page carry none.
 pub(super) fn refuses_all<U: PanelUser>(
     panel: &AnyPanel<U>,
-    run: &BulkActionRun,
+    selection: &Selection,
     definition: &crate::schema::Action,
 ) -> laravel::Result<bool> {
-    if !(run.all && definition.requires_version) {
+    if !(matches!(selection, Selection::All { .. }) && definition.requires_version) {
         return Ok(false);
     }
     Notification::new(panel.trans("bulk_actions.requires_selection", &[]))
@@ -352,8 +356,11 @@ mod tests {
             input: json!({ "reason": "spam" }).as_object().unwrap().clone(),
         };
         let run: BulkActionRun = serde_json::from_value(serde_json::to_value(keys).unwrap()).unwrap();
-        assert_eq!((run.keys, run.all), (vec!["4".to_owned(), "7".to_owned()], false));
-        assert_eq!(run.versions["4"], json!(2));
+        assert_eq!(
+            run.selection().unwrap(),
+            Selection::Keys(vec!["4".to_owned(), "7".to_owned()])
+        );
+        assert_eq!(run.versions()["4"], "2");
         assert_eq!(run.input["reason"], json!("spam"));
         let all = crate::schema::props::BulkActionRun {
             selection: BulkSelection::All {
@@ -363,7 +370,24 @@ mod tests {
             input: Map::new(),
         };
         let run: BulkActionRun = serde_json::from_value(serde_json::to_value(all).unwrap()).unwrap();
-        assert!(run.all);
-        assert_eq!(run.except, ["3"]);
+        assert_eq!(
+            run.selection().unwrap(),
+            Selection::All {
+                except: vec!["3".to_owned()]
+            }
+        );
+    }
+
+    #[test]
+    fn a_run_on_some_records_and_every_one_is_refused() {
+        for body in [
+            json!({ "keys": ["4"], "all": true, "except": ["3"] }),
+            json!({ "keys": [], "all": true, "except": [] }),
+            json!({ "keys": ["4"], "except": ["3"] }),
+            json!({ "all": true, "except": [], "versions": { "4": 2 } }),
+        ] {
+            let run: BulkActionRun = serde_json::from_value(body.clone()).unwrap();
+            assert_eq!(run.selection().unwrap_err().status(), StatusCode::BAD_REQUEST, "{body}");
+        }
     }
 }

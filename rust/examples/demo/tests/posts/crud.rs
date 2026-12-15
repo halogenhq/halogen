@@ -339,7 +339,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
     app.assert_database_missing("posts", json!({ "id": drafts[0].id }))
         .await;
 
-    // With `all`, the search and filters of the query string pick the records, and `keys` is ignored.
+    // With `all`, the search and filters of the query string pick the records.
     let rust = create!(Post::factory() { user: &editor, title: "Rust traps" })
         .recycle(&forge)
         .await?;
@@ -356,7 +356,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         )
         .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
-        .json(json!({ "all": true, "keys": [laravel.id.to_string()] }))
+        .json(json!({ "all": true, "except": [], "input": {} }))
         .await;
     response.assert_redirect_to("/admin/forge/posts");
     app.halogen()

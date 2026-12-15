@@ -208,14 +208,26 @@ impl Selected {
 /// What a run of a bulk action, when `is_bulk`, or of another action runs on, as `selected` names it.
 fn run_on(is_bulk: bool, selected: Selected) -> laravel::Result<RunOn> {
     if is_bulk {
-        let selection = match selected.all {
-            true => ClientSelection::All {
+        let narrows = selected.read.is_some()
+            || selected.search.is_some()
+            || !selected.filters.is_empty()
+            || !selected.except.is_empty();
+        let selection = match (selected.all, selected.keys.is_empty()) {
+            (true, true) => ClientSelection::All {
                 read: selected.read,
                 search: selected.search,
                 filters: selected.filters,
                 except: selected.except,
             },
-            false => ClientSelection::Keys(selected.keys),
+            (false, _) if !narrows => ClientSelection::Keys(selected.keys),
+            _ => {
+                return Err(InvalidInput::new()
+                    .with(
+                        "selection",
+                        "A selection is `keys`, or `all` with an optional `read`, `search`, `filters` and `except`.",
+                    )
+                    .into());
+            }
         };
         return Ok(RunOn::Records {
             selection,
@@ -338,6 +350,20 @@ mod tests {
         let invalid = error.downcast_ref::<InvalidInput>().unwrap();
         assert!(invalid.errors().contains_key("selection.keys"));
         assert!(invalid.errors().contains_key("selection.everything"));
+
+        for selection in [
+            json!({ "keys": ["7"], "all": true }),
+            json!({ "keys": ["7"], "except": ["8"] }),
+            json!({ "keys": ["7"], "read": "pending" }),
+        ] {
+            let body = json!({ "selection": selection });
+            let selected = Selected::of(body.as_object().unwrap()).unwrap();
+            let Err(error) = run_on(true, selected) else {
+                panic!("{body} runs");
+            };
+            let invalid = error.downcast_ref::<InvalidInput>().unwrap();
+            assert!(invalid.errors().contains_key("selection"), "{body}");
+        }
     }
 
     #[test]

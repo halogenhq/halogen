@@ -541,14 +541,14 @@ pub(crate) mod bulk_actions {
     use super::*;
 
     /// Runs a toolbar action on the selected related records, `POST .../relations/{relation}/bulk-actions/{action}`,
-    /// with `{ "keys": [..], "versions": {..}, "input": {..} }`, or `{ "all": true }` for every
-    /// record that the manager's search and filters in the query string match, then goes back with
-    /// the toast that sums the run up and its outcome in the flash, as a resource's bulk action does.
-    /// Each record is one of the owner's related records in the related resource's scope, and the
-    /// action's own `authorize` and, for one that changes it, the related policy's `update` must
-    /// allow it; the others are rejected. A [queued](crate::ActionDefinition::queued) action
-    /// validates the input and counts the run here, then queues its run on the selected keys, under
-    /// [`MAX_QUEUED_RECORDS`], and goes back at once.
+    /// with `{ "keys": [..], "versions": {..}, "input": {..} }`, or `{ "all": true, "except": [..],
+    /// "input": {..} }` for every other record that the manager's search and filters in the query
+    /// string match, then goes back with the toast that sums the run up and its outcome in the flash,
+    /// as a resource's bulk action does. Each record is one of the owner's related records in the
+    /// related resource's scope, and the action's own `authorize` and, for one that changes it, the
+    /// related policy's `update` must allow it; the others are rejected. A
+    /// [queued](crate::ActionDefinition::queued) action validates the input and counts the run here,
+    /// then queues its run on the selected keys, under [`MAX_QUEUED_RECORDS`], and goes back at once.
     pub(crate) async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -574,7 +574,8 @@ pub(crate) mod bulk_actions {
         else {
             return Err(laravel::abort(404));
         };
-        if refuses_all(&panel, &run, &definition)? {
+        let selection = run.selection()?;
+        if refuses_all(&panel, &selection, &definition)? {
             return Ok(Redirect::back().into_response());
         }
         let query = request.uri().query().unwrap_or_default();
@@ -582,7 +583,7 @@ pub(crate) mod bulk_actions {
             true => MAX_QUEUED_RECORDS,
             false => manager.schema().declared().table.max_selectable_records,
         };
-        let Some(keys) = selected_up_to(&panel, &user, &*manager, (&run, max), query).await? else {
+        let Some(keys) = selected_up_to(&panel, &user, &*manager, (&selection, max), query).await? else {
             return Ok(Redirect::back().into_response());
         };
         let versions = run.versions();

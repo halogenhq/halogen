@@ -3,8 +3,12 @@ package halogen
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
+	"net/http"
 	"reflect"
 	"testing"
+
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -36,6 +40,22 @@ func TestABulkRunReadsTheContractsBody(t *testing.T) {
 	all := sent[bulkRun](t, schema.BulkActionRun{BulkSelection: schema.BulkSelection{All: true, Except: []string{"3"}}, Input: map[string]jsontext.Value{}})
 	if !all.All || !reflect.DeepEqual(all.Except, []string{"3"}) {
 		t.Errorf("the run reads %+v", all)
+	}
+	if err := errors.Join(run.check(), all.check()); err != nil {
+		t.Errorf("the contract's bodies are refused: %v", err)
+	}
+}
+
+func TestABulkRunOnSomeRecordsAndEveryOneIsRefused(t *testing.T) {
+	for _, body := range []string{
+		`{"keys": ["4"], "all": true, "except": ["3"]}`,
+		`{"keys": [], "all": true, "except": []}`,
+		`{"keys": ["4"], "except": ["3"]}`,
+		`{"all": true, "except": [], "versions": {"4": 2}}`,
+	} {
+		if err := sent[bulkRun](t, jsontext.Value(body)).check(); web.StatusOf(err) != http.StatusBadRequest {
+			t.Errorf("%s answers %v, not a 400", body, err)
+		}
 	}
 }
 
