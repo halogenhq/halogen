@@ -1125,7 +1125,7 @@ mod tests {
         assert_eq!(stepped["withoutSeconds"], json!(true));
 
         let form = Form::<Post>::new().components((picker,));
-        for valid in ["2026-12-06T11:45:00Z", "2026-12-06T18:30:00+07:00", "2026-12-06"] {
+        for valid in ["2026-12-06T11:45:00Z", "2026-12-06T18:30:00+07:00"] {
             assert_eq!(
                 errors(&form, json!({ "published_at": valid })),
                 Vec::<String>::new(),
@@ -1135,6 +1135,11 @@ mod tests {
         assert_eq!(
             errors(&form, json!({ "published_at": "2026-12-06T11:40:00Z" })),
             ["The start field's minutes must be a multiple of 15."]
+        );
+        assert_eq!(
+            errors(&form, json!({ "published_at": "2026-12-06" })),
+            ["The start field must be a valid date."],
+            "a date without a time is on no step"
         );
         assert_eq!(
             errors(&form, json!({ "published_at": "2026-12-06T11:45:30Z" })),
