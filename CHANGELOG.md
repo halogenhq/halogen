@@ -45,7 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `halogenhq.dev/halogen/auth` is `halogenhq.dev/halogen/accounts`, and the panel's account setters are `Panel`'s own.
 - Go: `halogen.NewPanel` and `Panel.ActivityLogPage` take the ability's function, `func() auth.Ability[U]`, as `halogen.NewPanel("admin", policies.ViewPanel)`.
 - Go: `Panel.SocialLogin` takes only providers, and the user type finds its account through `accounts.HasSocialLogin`'s `FindForSocialLogin`.
-- Go: `TextColumn.Description`, `FileUpload.StoreFileNamesIn`, the fields' `DeriveFrom` and the form `Tab.BadgeCount` take typed field pointers.
+- Go: `TextColumn.Description`, `FileUpload.StoreFileNamesIn`, the fields' `DeriveFrom`, the form `Tab.BadgeCount`, `Table.DefaultSort`, the table `Tab.Filter` and `Tab.Constraint`, `Indicator.Removing`, `action.NewCopyClientAction` and `action.NewSetClientAction` take typed field pointers.
 - Go: `TextColumn` and `TextEntry` share one formatter, so a text entry gets the column's boot checks, and `schema.TextColumn` and `schema.TextEntry` embed `schema.TextFormat` with the wire unchanged.
 
 ### Removed

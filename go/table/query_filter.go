@@ -432,7 +432,7 @@ func (i *Indicator) Removable() *Indicator {
 // Removing lets the user remove the chip, which clears field, a pointer to
 // a field of the input that IndicatorsFunc receives, and keeps the input's
 // other fields.
-func (i *Indicator) Removing(field any) *Indicator {
+func (i *Indicator) Removing[V any](field *V) *Indicator {
 	i.removable, i.field = true, field
 
 	return i

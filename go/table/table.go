@@ -215,7 +215,7 @@ func (t *Table) Searchable(fields ...any) *Table {
 
 // DefaultSort sorts the list by the column of field, a pointer to a field of
 // the probe, in direction, while the query string sorts it by none.
-func (t *Table) DefaultSort(field any, direction SortDirection) *Table {
+func (t *Table) DefaultSort[V any](field *V, direction SortDirection) *Table {
 	t.defaultSort = []*Sort{{field: field, direction: direction}}
 
 	return t

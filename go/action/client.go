@@ -25,7 +25,7 @@ type ClientAction struct {
 // from's value as using turns it, as if the user had typed it:
 //
 //	action.NewSetClientAction("Generate from title", &p.Slug, &p.Title, schema.DeriveTransformSlug)
-func NewSetClientAction(label string, field, from any, using schema.DeriveTransform) *ClientAction {
+func NewSetClientAction[V, F any](label string, field *V, from *F, using schema.DeriveTransform) *ClientAction {
 	a := &ClientAction{labelText: label, transform: schema.FormTransformTypeSet, field: field, from: from, using: using}
 	a.self = a
 
@@ -34,7 +34,7 @@ func NewSetClientAction(label string, field, from any, using schema.DeriveTransf
 
 // NewCopyClientAction returns an action labelled label that copies field's
 // value to the clipboard.
-func NewCopyClientAction(label string, field any) *ClientAction {
+func NewCopyClientAction[V any](label string, field *V) *ClientAction {
 	a := &ClientAction{labelText: label, transform: schema.FormTransformTypeCopy, field: field}
 	a.self = a
 
