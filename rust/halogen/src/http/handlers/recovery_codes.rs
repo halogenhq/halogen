@@ -4,10 +4,9 @@
 use laravel::inertia;
 use laravel::prelude::*;
 
-use crate::PanelId;
-use crate::http::PanelUser;
 use crate::http::handlers::app_authentication::{Confirmation, app, confirm};
 use crate::{Notification, Panel, Status};
+use crate::{PanelId, PanelUser};
 
 /// Replaces the user's recovery codes with new ones, once a current code or a recovery code confirms
 /// it, and flashes them once as `recoveryCodes`. A `403` when the panel keeps users from replacing

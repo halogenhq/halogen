@@ -23,12 +23,11 @@ use super::{
     version_text,
 };
 use crate::form::Form;
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::panel_id::PanelKey;
 use crate::resource::{BoxFuture, ModelResource, TableQuery};
 use crate::schema::{self, BuiltinActionName};
-use crate::{PanelId, Resource};
+use crate::{PanelId, PanelUser, Resource};
 
 /// How many selected records a bulk action loads at once.
 pub const BULK_CHUNK: usize = 100;

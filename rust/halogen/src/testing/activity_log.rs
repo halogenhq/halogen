@@ -1,12 +1,11 @@
 use serde::Serialize;
 
 use super::{IntoFieldPath, TestPanel};
-use crate::Resource;
 use crate::action::ActionName;
 use crate::activity_log::{ActivityQuery, StoredActivity, key_text};
 use crate::events::{FieldChange, Origin};
-use crate::http::PanelUser;
 use crate::panel::Panels;
+use crate::{PanelUser, Resource};
 
 /// How many entries an assertion reads from the store at a time.
 const CHUNK: u64 = 100;

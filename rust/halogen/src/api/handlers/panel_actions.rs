@@ -7,9 +7,8 @@ use serde_json::{Map, Value, json};
 
 use crate::ai::{Decision, ResourceScope, Scope};
 use crate::api::{auth, problem};
-use crate::http::PanelUser;
 use crate::tenancy::Segments;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// Runs the action that the path names, with the body's `input`, as the page's header runs it: under
 /// the page's access check, the action's `authorize`, its rate limit and its input's rules, in the

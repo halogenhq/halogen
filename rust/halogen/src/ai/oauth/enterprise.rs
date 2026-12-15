@@ -42,7 +42,6 @@ use std::sync::Arc;
 use jsonwebtoken::errors::ErrorKind;
 use jsonwebtoken::jwk::{AlgorithmParameters, Jwk, JwkSet, KeyAlgorithm, KeyOperations, PublicKeyUse};
 use jsonwebtoken::{Algorithm, AlgorithmFamily, DecodingKey, Header, Validation};
-use laravel::auth::Authenticatable;
 use laravel::cache;
 use laravel::config::Section;
 use laravel::time::{Timestamp, ToSpan};
@@ -53,7 +52,7 @@ use super::client_metadata::{self, FetchError};
 use crate::ai::{Grant, ResourceScope, Scope};
 use crate::events::{self, AiClientAuthorized, AiGrantRefused};
 use crate::resource::BoxFuture;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// The grant type of a JWT authorization grant (RFC 7523), which a client presents an ID-JAG with,
 /// and which the server's metadata lists in `grant_types_supported` while the grant is on.
@@ -416,7 +415,7 @@ pub async fn exchange<U, I>(
     ip: &str,
 ) -> laravel::Result<Result<EnterpriseGrant<U>, Refusal>>
 where
-    U: Authenticatable + Serialize,
+    U: PanelUser,
     I: PanelId,
 {
     let outcome = match validate(request).await? {

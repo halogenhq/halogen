@@ -20,10 +20,9 @@ use sha2::{Digest, Sha256};
 use crate::ai::oauth::{AuthorizationError, AuthorizationRequest, OauthClient, PendingAuthorization, redirect_with};
 use crate::ai::resource_server::mcp_url;
 use crate::ai::{Grant, Mcp, Oauth, Scope};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema::{AiScope, ConsentResource, ConsentScope, OauthClientInfo, PageComponent};
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// The cache key under which a pending request waits for the user's answer. The cache keeps it rather
 /// than the session, which each request writes whole as it ends: a request of the same browser that

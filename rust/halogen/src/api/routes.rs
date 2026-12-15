@@ -20,10 +20,9 @@ use laravel::prelude::*;
 use super::auth::{AuthenticateApi, METADATA_PATH, metadata};
 use super::handlers::{self, Place, RouteParams, panel_actions, runs, search};
 use super::openapi;
-use crate::http::PanelUser;
 use crate::http::middleware::ReportMaintenance;
 use crate::panel::AnyPanel;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// The calls that one address makes a minute before its credential is read (D49), which the limits
 /// per credential and per user then narrow.

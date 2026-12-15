@@ -6,12 +6,11 @@ use laravel::view::Html;
 use serde_json::Value;
 
 use crate::database_notifications::store::UserNotifications;
-use crate::http::PanelUser;
 use crate::http::middleware::{appearance, is_dark, is_held, panel_access, request_user};
 use crate::panel::AnyPanel;
 use crate::panel::attribute;
 use crate::plugin::Versioned;
-use crate::{Admin, AssetModule, Panel, PanelId, i18n, navigation, render_hook, schema};
+use crate::{Admin, AssetModule, Panel, PanelId, PanelUser, i18n, navigation, render_hook, schema};
 
 pub(crate) struct HandleInertiaRequests<U, P: PanelId = Admin>(pub Panel<U, P>);
 

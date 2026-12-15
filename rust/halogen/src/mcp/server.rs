@@ -15,10 +15,10 @@ use tracing::Instrument;
 use super::context::Round;
 use super::tasks;
 use super::tools::{self, Failure, Tool, ToolError};
+use crate::PanelUser;
 use crate::ai::admission::{self, Limits};
 use crate::ai::{AiCaller, ResourceScope};
 use crate::events::{AuthorizationDenied, Origin, dispatch_security};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 
 /// Who calls the server: the user, through a credential, and the origin that the calls' writes carry.

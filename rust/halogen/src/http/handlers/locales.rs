@@ -8,9 +8,8 @@ use laravel::cookie::Cookie;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 
-use crate::http::PanelUser;
 use crate::i18n::LOCALE_COOKIE;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 #[laravel::input]
 #[validate(anyone)]

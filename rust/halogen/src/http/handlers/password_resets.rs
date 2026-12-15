@@ -11,18 +11,17 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
 
-use crate::PanelId;
 use crate::auth::timebox::Timebox;
 use crate::auth::{
     AuthSlugs, RequestPasswordReset, RequestPasswordResetFields, ResetPassword, ResetPasswordFields, validate,
 };
 use crate::events::{PasswordReset, PasswordResetRequested, dispatch_security};
 use crate::form::Form;
-use crate::http::PanelUser;
 use crate::http::handlers::auth::throttled;
 use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::{Notification, Panel, Status};
+use crate::{PanelId, PanelUser};
 
 /// Link requests from one IP address, as in Filament's `RequestPasswordReset`.
 const REQUEST_LIMIT: Limit = Limit::per_minute(2);

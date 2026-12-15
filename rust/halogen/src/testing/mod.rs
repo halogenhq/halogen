@@ -104,10 +104,9 @@ mod tenancy;
 mod theme;
 mod widgets;
 
+use crate::PanelUser;
 use laravel::Application;
-use laravel::auth::Authenticatable;
 use laravel::testing::{TestRequest, TestResponse};
-use serde::Serialize;
 
 pub use self::access_tokens::TestAccessToken;
 pub use self::activity_log::{ActivityEvent, LoggedActivity};
@@ -178,11 +177,11 @@ pub mod prelude {
 pub trait InteractsWithHalogen {
     /// The panel [`Admin`](crate::Admin), at the path that it registered. Call
     /// [`TestPanel::panel`] for another, as in `app.halogen().panel::<Write>()`.
-    fn halogen<U: Authenticatable + Serialize>(&self) -> TestPanel<'_, U>;
+    fn halogen<U: PanelUser>(&self) -> TestPanel<'_, U>;
 }
 
 impl InteractsWithHalogen for Application {
-    fn halogen<U: Authenticatable + Serialize>(&self) -> TestPanel<'_, U> {
+    fn halogen<U: PanelUser>(&self) -> TestPanel<'_, U> {
         TestPanel::new(self)
     }
 }

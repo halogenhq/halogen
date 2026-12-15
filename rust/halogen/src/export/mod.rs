@@ -45,7 +45,7 @@ pub use format::{Csv, ExportFormat, ExportedColumn, IntoExportFormats};
 pub(crate) use queued::{DIRECTORY, file_path, owner, place, work_directory, workplace_owner};
 pub use queued::{ExportJobs, PLAN_TIMEOUT, QueuedExport, RANGE_ROWS};
 
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::model_column::RelationKey;
 use crate::resource::TableQuery;
 use crate::schema;

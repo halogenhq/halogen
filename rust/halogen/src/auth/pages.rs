@@ -7,11 +7,11 @@ use laravel::routing::Router;
 use laravel::validation::Rules;
 use serde_json::{Map, Value};
 
+use crate::PanelUser;
 use crate::action::{Input, InputField};
 use crate::form::{
     Autocomplete, Checkbox, Form, FormComponent, FormInput, IntoComponents, Masked, Operation, TextInput,
 };
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 
 /// The panel's login page, `{panel}/login`, which [`Panel::login`](crate::Panel::login) replaces

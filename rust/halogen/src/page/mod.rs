@@ -29,9 +29,9 @@ pub(crate) use self::sub_navigation::{
 pub use self::sub_navigation::{NestedResource, SubNavigation, SubNavigationPage, nested_problems};
 pub use self::table::PageTable;
 pub(crate) use self::table::TABLE;
+use crate::PanelUser;
 use crate::cluster::ClusterInfo;
 use crate::form::FileRules;
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::navigation::{Badge, NavigationParent};
 use crate::resource::BoxFuture;

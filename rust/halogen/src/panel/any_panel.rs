@@ -5,9 +5,7 @@ use std::fmt::Display;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
-use laravel::auth::Authenticatable;
 use laravel::http::Request;
-use serde::Serialize;
 
 use super::mounted::current_name;
 use super::{AnyPanel, HomeUrl};
@@ -18,7 +16,7 @@ use crate::page::{AnyPage, Page, PanelPage, Registered};
 use crate::plugin::{AssetModule, Stylesheet};
 use crate::resource::Resource;
 use crate::theme::Preset;
-use crate::{i18n, schema, tenancy};
+use crate::{PanelUser, i18n, schema, tenancy};
 
 impl<U> AnyPanel<U> {
     /// The panel's name in the context: its ID type's and its user type's paths, as
@@ -163,7 +161,7 @@ impl<U> AnyPanel<U> {
     }
 }
 
-impl<U: Authenticatable + Serialize> AnyPanel<U> {
+impl<U: PanelUser> AnyPanel<U> {
     /// The locale of `request`: the one that [`locale_with`](Self::locale_with) picks, or without it
     /// the one that the user chose in the user menu, when it has messages, or else the panel's. While
     /// maintenance holds the request, the resolvers here see no user.

@@ -10,13 +10,12 @@ use laravel::auth::Ability;
 
 use super::build::{Found, activity_url, find, page_url, resource_url};
 use crate::boot::short_name;
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::page::PanelPage;
 use crate::panel::AnyPanel;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{self, Color, Icon};
-use crate::{Cluster, Resource};
+use crate::{Cluster, PanelUser, Resource};
 
 /// A URL for a user, such as a [`NavigationItem`]'s or the panel's home.
 pub(crate) type BoxUrl<U> = Arc<dyn Fn(&U) -> laravel::Result<String> + Send + Sync>;

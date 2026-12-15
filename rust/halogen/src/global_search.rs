@@ -58,9 +58,7 @@ use std::time::{Duration, Instant};
 
 use laravel::task;
 
-use crate::Resource;
 use crate::action::UrlAction;
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::model_column::{HasRelation, ModelColumn};
 use crate::panel::AnyPanel;
@@ -68,6 +66,7 @@ use crate::resource::BoxFuture;
 use crate::schema::{self, GlobalSearchResultGroup};
 use crate::table::Table;
 use crate::url::is_safe_url;
+use crate::{PanelUser, Resource};
 
 /// How many records a resource's global search returns, unless `global_search_results_limit` sets
 /// another. A palette is scanned rather than paged, and each record is authorized on its own.

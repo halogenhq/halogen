@@ -8,9 +8,9 @@ use laravel::hash::Password;
 use laravel::http::Request;
 
 use super::pages::{login_input, password_input};
+use crate::PanelUser;
 use crate::action::{Input, InputField};
 use crate::form::{Autocomplete, Form, FormComponent, IntoComponents, Masked, TextInput};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 
 /// The panel's registration page, `{panel}/register`, which

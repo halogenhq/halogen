@@ -18,9 +18,9 @@ use laravel::rate_limit::Limit;
 
 use crate::auth::user_param;
 use crate::events::{EmailChangeRequested, dispatch_security};
-use crate::http::{PanelUser, throttle};
+use crate::http::throttle;
 use crate::mail::{EmailChangeNotice, EmailChangeVerification};
-use crate::{Notification, Status};
+use crate::{Notification, PanelUser, Status};
 
 /// How long the link to the new address works.
 pub(crate) const VERIFICATION_MINUTES: i64 = 60;

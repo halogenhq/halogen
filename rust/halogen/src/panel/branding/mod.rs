@@ -15,12 +15,11 @@ use serde_json::{Value, json};
 
 use self::palette::{Palette, Rgb, Shades};
 use super::{AnyPanel, Panel};
-use crate::Color;
-use crate::http::PanelUser;
 use crate::panel_id::PanelId;
 use crate::renderer::PanelRenderer;
 use crate::schema::{self, Density, Icon, IconAlias, ThemeMode};
 use crate::theme::Preset;
+use crate::{Color, PanelUser};
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Branding {

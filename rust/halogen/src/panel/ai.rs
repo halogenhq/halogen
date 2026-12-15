@@ -4,13 +4,10 @@
 use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
-use laravel::auth::Authenticatable;
-use serde::Serialize;
-
 use super::{AnyPanel, Panel};
+use crate::PanelUser;
 use crate::ai::{AccessTokens, Mcp, Oauth};
 use crate::api::Api;
-use crate::http::PanelUser;
 use crate::panel_id::PanelId;
 use crate::store::{AccessTokenStore, EnterpriseIdentityStore, OauthStore};
 
@@ -48,7 +45,7 @@ impl<U> Clone for Ai<U> {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Keeps the users' personal access tokens, with which AI clients act as them, in the table of the
     /// model `S`, which `#[derive(halogen::AccessTokenStore)]` declares and `halogen:install --ai` writes.
     /// `halogen:prune` deletes the tokens that expired or were revoked more than a day ago.

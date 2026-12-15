@@ -7,7 +7,7 @@
 use laravel::rate_limit::{self, Limit, TooManyAttempts};
 
 use super::resource_server::AiCaller;
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::panel::AnyPanel;
 
 /// The limits of an interface's calls: those that every call counts against, and those that a call

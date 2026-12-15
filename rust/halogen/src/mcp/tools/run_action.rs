@@ -13,10 +13,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::{Answer, Call, Failure, Key, Tool, ToolError, can, has_every_action};
-use crate::Resource;
 use crate::action::version_text;
 use crate::ai::{Operation, ResourceScope, Scope};
-use crate::http::PanelUser;
 use crate::http::precognition;
 use crate::mcp::confirmation::{self, Ask};
 use crate::mcp::server::Caller;
@@ -24,6 +22,7 @@ use crate::mcp::tasks;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::{ActionTarget, ClientSelection, Exposed, ExposedAction, Interface, Ran, RunOn};
 use crate::schema::ActionItem;
+use crate::{PanelUser, Resource};
 
 /// How many records a confirmation names by their titles, before "and 2 more".
 const NAMED_RECORDS: usize = 3;

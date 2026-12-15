@@ -6,15 +6,14 @@ use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::PanelId;
 use crate::action::{QueuedRun, undo};
 use crate::export::owner;
-use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
 use crate::schema::{BuiltinActionName, Status};
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
+use crate::{PanelId, PanelUser};
 
 /// How long the link to a download action's file works, once.
 const DOWNLOAD_LIFETIME_MINUTES: i64 = 5;
@@ -221,8 +220,8 @@ fn download_key(token: &str) -> String {
 }
 
 pub(crate) mod downloads {
-    use crate::PanelId;
     use crate::tenancy::Segments;
+    use crate::{PanelId, PanelUser};
     use laravel::cache;
     use laravel::prelude::*;
 
@@ -230,7 +229,6 @@ pub(crate) mod downloads {
     use crate::Panel;
     use crate::action::start_download;
     use crate::export::owner;
-    use crate::http::PanelUser;
 
     /// Runs a download action that [`store`](super::store) checked, and streams its file: `GET
     /// {panel}/{resource}/action-downloads/{token}`, behind `ValidateSignature`. The link works once,
@@ -278,7 +276,7 @@ pub(crate) mod queued {
     use crate::tenancy::Segments;
     use laravel::prelude::*;
 
-    use crate::http::PanelUser;
+    use crate::PanelUser;
 
     /// Cancels one of the user's queued runs, `DELETE {panel}/queued-runs/{id}`, whose batch is `id`:
     /// its jobs that haven't started are skipped, and its notification counts their records as not

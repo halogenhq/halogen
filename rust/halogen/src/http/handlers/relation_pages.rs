@@ -11,9 +11,7 @@ use serde_json::{Map, Value};
 use super::field_options::{FieldOptions, parent, search};
 use super::relation_managers::manager_page;
 use super::resources::{self, page_schema};
-use crate::PanelId;
 use crate::form::Operation;
-use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::page::{
     ActivePage, AnyRecordPage, RecordFrame, SubPage, Submitted, record_breadcrumbs, record_page_path, relation_slug,
@@ -26,6 +24,7 @@ use crate::render_hook::{self, HookPage};
 use crate::schema::{PageComponent, Status};
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource, ResourcePage};
+use crate::{PanelId, PanelUser};
 
 /// A page of the record of `resource` whose route key is `key`, `GET {panel}/{resource}/{key}/{page}`:
 /// the record page or the relation page of that slug in the resource's sub-navigation, or else the

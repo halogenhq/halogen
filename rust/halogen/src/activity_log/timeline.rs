@@ -11,13 +11,12 @@ use serde_json::{Map, Value};
 
 use super::page::ActivityUrl;
 use super::store::{ActivityRecord, StoredActivity};
-use crate::Resource;
 use crate::events::{FieldChange, MASKED, Origin};
 use crate::form::FieldAccess;
-use crate::http::PanelUser;
 use crate::http::middleware::panel_user;
 use crate::panel::AnyPanel;
 use crate::schema::{self, ActivityKind, ActivityOrigin, ActivityOriginKind};
+use crate::{PanelUser, Resource};
 
 /// The events of the writes that have no action, which name their own kinds, with their labels' keys.
 pub(crate) const WRITES: [(&str, ActivityKind, &str); 3] = [

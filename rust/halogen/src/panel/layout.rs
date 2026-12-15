@@ -1,10 +1,8 @@
 //! The panel's layout: its density, the widths of its pages, its forms' defaults and the alert on
 //! leaving unsaved changes.
 
-use laravel::auth::Authenticatable;
-use serde::Serialize;
-
 use super::Panel;
+use crate::PanelUser;
 use crate::form::FormDefaults;
 use crate::panel_id::PanelId;
 use crate::schema::{Density, Width};
@@ -21,7 +19,7 @@ pub(crate) struct Layout {
     pub(crate) unsaved_changes_alerts: bool,
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Asks before leaving a form with unsaved changes, for a visit to another page as for closing
     /// or reloading the tab.
     pub fn unsaved_changes_alerts(mut self) -> Self {

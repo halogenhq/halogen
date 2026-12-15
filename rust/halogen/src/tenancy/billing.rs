@@ -13,9 +13,8 @@ use laravel::inertia;
 use laravel::prelude::*;
 
 use super::Tenant;
-use crate::http::PanelUser;
 use crate::resource::BoxFuture;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// The tenants' billing, which [`Panel::tenant_billing_provider`](crate::Panel::tenant_billing_provider)
 /// adds to a panel with tenants of the type `T`: the page that `{panel}/{tenant}/billing` answers,

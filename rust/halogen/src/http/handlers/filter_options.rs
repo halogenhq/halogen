@@ -4,13 +4,12 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use laravel::prelude::*;
 use serde_json::Value;
 
-use crate::Panel;
 use crate::PanelId;
 use crate::form::OPTIONS_LIMIT;
-use crate::http::PanelUser;
 use crate::resource::RecordOptions;
 use crate::schema::SelectOption;
 use crate::tenancy::Segments;
+use crate::{Panel, PanelUser};
 
 /// The options of a relationship filter: `GET {panel}/{resource}/filters/{filter}/options` answers
 /// `[{ "value", "label" }]`.

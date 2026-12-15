@@ -1,12 +1,11 @@
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
-use crate::Panel;
 use crate::PanelId;
-use crate::http::PanelUser;
 use crate::http::handlers::multi_factor_challenge::multi_factor_authentication;
 use crate::http::handlers::user_menu_actions;
 use crate::tenancy::Segments;
+use crate::{Panel, PanelUser};
 
 /// Runs an action that manages a host's multi-factor authentication provider, such as setting up
 /// codes by text message: `POST {panel}/multi-factor-authentication/{provider}/actions/{action}`,

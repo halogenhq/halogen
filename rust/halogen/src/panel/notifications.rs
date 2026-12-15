@@ -4,12 +4,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use laravel::auth::Authenticatable;
 use laravel::http::StatusCode;
 use laravel::time::ZonedDateTimeArithmetic;
-use serde::Serialize;
 
 use super::{AnyPanel, Panel};
+use crate::PanelUser;
 use crate::database_notifications::store::{self, UserNotifications};
 use crate::errors::ErrorNotifications;
 use crate::i18n::Label;
@@ -56,7 +55,7 @@ impl<U> Clone for Notifications<U> {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Where the toasts show: the top or bottom edge of the page, at its start, center or end, which
     /// follow the writing direction. They show at the bottom end unless set.
     pub fn notifications_position(mut self, position: NotificationsPosition) -> Self {

@@ -5,7 +5,6 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::Application;
-use laravel::auth::Authenticatable;
 use laravel::http::client::Attachment;
 use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
@@ -20,7 +19,6 @@ use crate::action::{
 };
 use crate::cluster::ClusterInfo;
 use crate::form::relation_name;
-use crate::http::PanelUser;
 use crate::page::{record_page_path, relation_slug};
 use crate::panel::{AnyPanel, Panels};
 use crate::relation_manager::{
@@ -32,8 +30,8 @@ use crate::table::SortDirection;
 use crate::tenancy::{Identified, Tenant};
 use crate::workplace::Workplace;
 use crate::{
-    Admin, Cluster, Dashboard, HasRelation, ModelColumn, ModelResource, Page, PanelId, PanelPage, RecordPage, Resource,
-    SavedViewChanges,
+    Admin, Cluster, Dashboard, HasRelation, ModelColumn, ModelResource, Page, PanelId, PanelPage, PanelUser,
+    RecordPage, Resource, SavedViewChanges,
 };
 
 /// Requests to a panel's resources, named after the resource's actions, such as
@@ -121,7 +119,7 @@ impl<M> TableOf<M> for () {}
 
 impl<M> TableOf<M> for Of<M> {}
 
-impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
+impl<'a, U: PanelUser> TestPanel<'a, U> {
     /// Requests to the panel [`Admin`].
     pub(super) fn new(app: &'a Application) -> Self {
         Self {
@@ -138,7 +136,7 @@ impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
     }
 }
 
-impl<'a, U: Authenticatable + Serialize, T> TestPanel<'a, U, T> {
+impl<'a, U: PanelUser, T> TestPanel<'a, U, T> {
     /// Sends the requests to the panel `P` instead, at the path and on the domain that it registered,
     /// as in `app.halogen().panel::<Write>().index::<DraftResource>()`, and reads `P`'s activity log
     /// for [`assert_activity_logged`](Self::assert_activity_logged). One test runs the same action in two
@@ -155,7 +153,7 @@ impl<'a, U: Authenticatable + Serialize, T> TestPanel<'a, U, T> {
     }
 }
 
-impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
+impl<'a, U: PanelUser> TestPanel<'a, U> {
     /// Requests to the registered panel whose ID type's path is `panel`, at its `path`, after its
     /// `domain`'s origin when it has one.
     pub(super) fn at(app: &'a Application, panel: &'static str, path: &str, domain: Option<&str>) -> Self {
@@ -174,7 +172,7 @@ impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
 /// Where the panel `P` of the users `U` answers in `app`, by its home route: its path, after its
 /// domain's origin when it has one, or `/{id}` when it isn't registered, as a panel that fails to
 /// boot.
-fn mounted<U: Authenticatable + Serialize, P: PanelId>(app: &Application) -> String {
+fn mounted<U: PanelUser, P: PanelId>(app: &Application) -> String {
     let Some(route) = app.routes().handled_by(crate::http::home::<U, P>).next() else {
         return format!("/{}", P::ID);
     };

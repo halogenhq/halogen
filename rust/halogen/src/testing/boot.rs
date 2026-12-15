@@ -1,8 +1,6 @@
-use laravel::auth::Authenticatable;
 use laravel::context::Context;
-use serde::Serialize;
 
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// Asserts that `panel` boots, with the checks that its boot runs: its resources' and pages' slugs,
 /// their labels, the related models of their relationships, which need resources of their own, what
@@ -24,7 +22,7 @@ use crate::{Panel, PanelId};
 ///
 /// With the report of every problem, as the boot fails with.
 #[track_caller]
-pub fn assert_panel_boots<U: Authenticatable + Serialize, P: PanelId>(panel: &Panel<U, P>) {
+pub fn assert_panel_boots<U: PanelUser, P: PanelId>(panel: &Panel<U, P>) {
     let checked = match Context::current() {
         Some(_) => {
             let config = laravel::config();

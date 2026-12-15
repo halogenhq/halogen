@@ -19,10 +19,9 @@ use serde_json::{Value, json};
 
 use super::problem::CONTENT_TYPE as PROBLEM;
 use crate::form::{FieldAccess, Operation as Write, fields_json_schema};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::{Exposure, Resource};
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// The name of the bearer credential's security scheme.
 const BEARER: &str = "accessToken";

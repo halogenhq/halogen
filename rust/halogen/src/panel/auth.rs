@@ -7,13 +7,13 @@ use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Duration;
 
-use laravel::auth::{Authenticatable, MustVerifyEmail};
+use laravel::auth::MustVerifyEmail;
 use laravel::mail::Address;
 use laravel::rate_limit::Limit;
 use laravel::time::ZonedDateTimeArithmetic;
-use serde::Serialize;
 
 use super::{AnyPanel, LOGIN_PAGE, Panel};
+use crate::PanelUser;
 use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
 use crate::auth::social::{Provider, SocialLogin};
@@ -22,7 +22,6 @@ use crate::auth::{
     MultiFactorAuthentication, MultiFactorAuthenticationProvider, PanelLogin, PanelRequestPasswordReset,
     PanelResetPassword, Registration, RequestPasswordReset, ResetPassword, confirmation, timebox,
 };
-use crate::http::PanelUser;
 use crate::http::routes::{self, Verification};
 use crate::panel_id::{Admin, PanelId};
 use crate::resource::Resource;
@@ -68,7 +67,7 @@ pub(crate) struct Profile {
     pub(crate) icon: Icon,
 }
 
-impl<U: Authenticatable + Serialize> Default for Auth<U> {
+impl<U: PanelUser> Default for Auth<U> {
     fn default() -> Self {
         Self {
             login: Some(routes::login::<PanelLogin<U>, Admin>),
@@ -114,7 +113,7 @@ impl<U> Clone for Auth<U> {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Sends guests to the application's own login page, marked `#[laravel::auth::page(login)]`,
     /// instead of the panel's.
     pub fn without_login(mut self) -> Self {

@@ -5,9 +5,8 @@ use laravel::prelude::*;
 
 use crate::action::queued;
 use crate::api::auth;
-use crate::http::PanelUser;
 use crate::tenancy::Segments;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// How the run goes, for the user who started it, in the panel and under the tenant that it runs
 /// in: `{ "id", "action", "status", "progress" }`, its status `queued`, `finished` or `cancelled`

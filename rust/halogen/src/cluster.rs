@@ -9,16 +9,15 @@ use laravel::auth::Access;
 use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 
-use crate::Panel;
 use crate::PanelId;
 use crate::form::FileRules;
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation};
 use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Icon};
+use crate::{Panel, PanelUser};
 
 /// Resources and pages that the navigation shows as one item, as Filament's clusters: the item leads
 /// to the first of them that the user may open, each one's pages live under the cluster's path, as

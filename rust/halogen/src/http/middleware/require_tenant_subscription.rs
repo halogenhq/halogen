@@ -1,12 +1,11 @@
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
-use crate::http::PanelUser;
 use crate::page::{SubPage, relation_slug};
 use crate::panel::AnyPanel;
 use crate::schema::Status;
 use crate::tenancy::PARENT;
-use crate::{Admin, Notification, Panel, PanelId, Resource};
+use crate::{Admin, Notification, Panel, PanelId, PanelUser, Resource};
 
 /// Keeps a tenant whose subscription the panel's
 /// [`BillingProvider`](crate::tenancy::BillingProvider) doesn't confirm out of the routes that need

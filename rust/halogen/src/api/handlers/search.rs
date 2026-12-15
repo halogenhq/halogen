@@ -8,8 +8,7 @@ use laravel::rate_limit::{self, Limit};
 use crate::ai::{self, Operation};
 use crate::api::auth;
 use crate::global_search;
-use crate::http::PanelUser;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// The searches that one user makes a minute through the API, as the palette's.
 const LIMIT: Limit = Limit::per_minute(60);

@@ -9,11 +9,10 @@ use serde_json::{Map, Value};
 use super::TestPanel;
 use super::panel::TableOf;
 use crate::export::{Csv, ExportFormat, ExportRequest, ExportedColumn};
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::import::{self, Caps, Row, csv};
 use crate::resource::{ResourceAbility, TableQuery};
-use crate::{ModelColumn, ModelResource, Resource};
+use crate::{ModelColumn, ModelResource, PanelUser, Resource};
 
 /// Which header of an import's file each of the import's columns reads, as the import dialog maps
 /// them, typed by the model's columns:

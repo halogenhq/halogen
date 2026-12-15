@@ -4,13 +4,12 @@
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
-use crate::Panel;
 use crate::PanelId;
 use crate::form::fields::rich_editor::Content;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema::{RichEditorBlockForm, RichEditorBlockPreview, SelectOption};
 use crate::tenancy::Segments;
+use crate::{Panel, PanelUser};
 
 /// The rich content of the editor `field` of the resource `slug`'s form, which `user` sees and may
 /// use: a `403` when the field is hidden from them or the resource's policy allows them neither to

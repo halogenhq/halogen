@@ -17,11 +17,11 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use laravel::auth::Authenticatable;
 use laravel::config::Config;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::PanelUser;
 use crate::cluster::ClusterInfo;
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{Dashboard, RegisteredDashboard};
@@ -533,7 +533,7 @@ impl fmt::Display for BootError {
     }
 }
 
-impl<U: Authenticatable + Serialize> panel::AnyPanel<U> {
+impl<U: PanelUser> panel::AnyPanel<U> {
     /// Checks that the panel can boot, without the application's final configuration (see
     /// [`check_with`](Self::check_with)).
     pub(crate) fn check(&self) -> Result<(), BootError> {

@@ -1,6 +1,6 @@
 //! The tenant menu: the request's tenant and the others of the user's that it switches to.
 
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema::{self, Icon};
 

@@ -23,10 +23,9 @@ use crate::ai::admission::{self, Limits};
 use crate::ai::resource_server::{self, AiCaller, Credential};
 use crate::ai::{Decision, Scope};
 use crate::events::{ACTOR, AuthorizationDenied, Origin, PANEL, dispatch_security};
-use crate::http::PanelUser;
 use crate::http::middleware::panel_access;
 use crate::panel::AnyPanel;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PanelUser};
 
 /// The path under a resource's URL of its protected resource's metadata (RFC 9728, section 3.1).
 pub(crate) const METADATA_PATH: &str = "/.well-known/oauth-protected-resource";

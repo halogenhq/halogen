@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use super::Panel;
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::navigation::{
     BoxNavigationBuilder, MenuItem, NavigationBuilder, NavigationGroup, NavigationItem, Shell, Sidebar,
 };

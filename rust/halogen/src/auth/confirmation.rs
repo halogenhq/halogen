@@ -14,7 +14,7 @@ use laravel::session::Session;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::http::precognition::Precognition;
 use crate::panel::AnyPanel;
 use crate::schema;

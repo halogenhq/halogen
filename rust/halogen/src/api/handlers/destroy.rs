@@ -4,10 +4,10 @@ use laravel::http::{NoContent, StatusCode};
 use laravel::prelude::*;
 
 use super::{Call, Place, RouteParams};
+use crate::PanelUser;
 use crate::action::version_text;
 use crate::ai::Operation;
 use crate::api::etag::IfMatch;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 
 /// Deletes the record whose route key the path names as the panel's `DeleteAction` does, once it is

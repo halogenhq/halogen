@@ -2,9 +2,8 @@ use laravel::http::{Method, Middleware, Next};
 use laravel::prelude::*;
 
 use crate::auth::multi_factor_authentication as mfa;
-use crate::http::PanelUser;
 use crate::http::handlers::multi_factor_challenge::PATH;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PanelUser};
 
 /// Sends a logged-in user who has a second factor on, and whose session hasn't passed their
 /// challenge, to the challenge, when the panel has

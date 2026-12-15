@@ -46,14 +46,13 @@ pub use workflow::{BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow
 
 use crate::export::{self, file_path, owner, work_directory};
 use crate::form::{Form, FormValue, disk};
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
 use crate::resource::ResourceAbility;
 use crate::schema::{self, Status};
 use crate::workplace::Workplace;
-use crate::{ModelColumn, Notification, NotificationAction, Resource};
+use crate::{ModelColumn, Notification, NotificationAction, PanelUser, Resource};
 
 /// The most rows a file may hold, unless [`ImportAction::max_rows`] sets another.
 pub const MAX_ROWS: u64 = 10_000;

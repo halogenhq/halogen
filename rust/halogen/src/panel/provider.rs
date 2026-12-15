@@ -5,13 +5,12 @@
 use std::marker::PhantomData;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
-use laravel::auth::Authenticatable;
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
-use serde::Serialize;
 
 use super::Panel;
 use super::mounted::Panels;
+use crate::PanelUser;
 use crate::api::problem::{self, ApiPaths};
 use crate::auth::current_password::CurrentPasswordCheck;
 use crate::csp::{ContentSecurityPolicy, Directive};
@@ -19,7 +18,7 @@ use crate::panel_id::PanelId;
 use crate::plugin::{PluginInstalls, Source};
 use crate::renderer::{PanelRenderer, Renderer};
 
-impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I> {
+impl<U: PanelUser, I: PanelId> ServiceProvider for Panel<U, I> {
     /// Loads Halogen's config sections, such as enterprise-managed authorization's, from the
     /// environment, and the sections of the plugins that no panel before this one added
     /// ([`Plugin::config`](crate::Plugin::config)).

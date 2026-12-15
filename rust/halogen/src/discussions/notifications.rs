@@ -12,8 +12,8 @@ use serde_json::Value;
 
 use super::context;
 use super::store::UserDiscussions;
+use crate::PanelUser;
 use crate::database_notifications::NotifiableKey;
-use crate::http::PanelUser;
 use crate::mail::DiscussionEmail;
 use crate::panel::{AnyPanel, Panels};
 use crate::resource::BoxFuture;

@@ -7,8 +7,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
 use crate::global_search::{groups, search_term, searched};
-use crate::http::PanelUser;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// The searches one user makes a minute, which the palette's debounce keeps well under.
 const LIMIT: Limit = Limit::per_minute(60);

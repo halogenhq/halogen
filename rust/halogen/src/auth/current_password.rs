@@ -6,7 +6,8 @@ use std::sync::Arc;
 use laravel::rate_limit::Limit;
 use laravel::validation::InvalidInput;
 
-use crate::http::{PanelUser, throttle};
+use crate::PanelUser;
+use crate::http::throttle;
 use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
 

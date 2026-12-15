@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::context::Context;
 use super::notifications::may_read;
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema;
 

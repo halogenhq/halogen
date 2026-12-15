@@ -3,13 +3,12 @@ use laravel::validation::{ValidRequest, Validate};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::Panel;
 use crate::PanelId;
 use crate::form::update_state;
-use crate::http::PanelUser;
 use crate::resource::Resource;
 use crate::schema::{FormStatePatch, Operation};
 use crate::tenancy::Segments;
+use crate::{Panel, PanelUser};
 
 /// The save that a form's page makes, which a live update and a form action are authorized as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, laravel::Enum)]

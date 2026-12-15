@@ -9,7 +9,7 @@ use std::sync::Arc;
 use laravel::auth::social;
 use laravel::routing::Router;
 
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::schema::{self, Icon};

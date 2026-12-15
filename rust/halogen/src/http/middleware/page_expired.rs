@@ -2,8 +2,7 @@ use laravel::http::middleware::{PreventRequestForgery, TokenMismatch};
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
-use crate::http::PanelUser;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PanelUser};
 
 /// Runs `PreventRequestForgery`, and turns its [`TokenMismatch`] for an Inertia visit, such as a
 /// save after the session expired, into a redirect back with a toast, so that the page and its form

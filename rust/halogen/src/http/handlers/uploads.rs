@@ -5,14 +5,13 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rules, ValidatesRequest};
 
 use super::relation_pages::find_record_page;
-use crate::PanelId;
 use crate::export::owner;
 use crate::form::{FileRules, Operation, UploadTarget, keep_upload, pending_upload_bytes, upload_rules};
-use crate::http::PanelUser;
 use crate::page::{parse_record_page_path, record_page_path};
 use crate::panel::AnyPanel;
 use crate::schema::UploadToken;
 use crate::{Panel, collaboration};
+use crate::{PanelId, PanelUser};
 
 /// The context key of the rules that the upload's field checks it with, which `StoreUpload::rules`
 /// reads, as it doesn't know the panel's user type.

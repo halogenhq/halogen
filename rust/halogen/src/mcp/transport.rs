@@ -5,10 +5,10 @@ use rmcp::transport::streamable_http_server::session::never::NeverSessionManager
 use rmcp::transport::{StreamableHttpServerConfig, StreamableHttpService};
 
 use super::server::{Caller, McpServer};
+use crate::PanelUser;
 use crate::ai::resource_server::insufficient_scope;
 use crate::ai::{AiCaller, Credential};
 use crate::events::Origin;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 
 /// Answers an authenticated call to the panel's MCP server: the streamable HTTP transport's

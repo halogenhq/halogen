@@ -3,9 +3,8 @@ use std::collections::BTreeSet;
 use laravel::time::ZonedDateTimeArithmetic;
 
 use super::TestPanel;
-use crate::Resource;
 use crate::ai::{Grant, Scope};
-use crate::http::PanelUser;
+use crate::{PanelUser, Resource};
 
 /// A personal access token that a test creates for a user of the panel, as New token on their
 /// profile would, without its confirmation: `app.halogen().access_token(&user)`, then the scopes,

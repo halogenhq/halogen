@@ -20,9 +20,7 @@ use super::bulk_action_runs::{
     BulkActionRun, bulk_response, bulk_undo, queued_response, refuses_all, selected_up_to, succeeded,
 };
 use super::resources::{default_labels, form_schema, hide_fields, option_labels, respond, respond_with};
-use crate::PanelId;
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
-use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
 use crate::relation_manager::{
@@ -35,6 +33,7 @@ use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Statu
 use crate::table::option_text;
 use crate::tenancy::{FiveSegments, Segments};
 use crate::{ActionResult, Notification, Panel, Resource, ResourcePage};
+use crate::{PanelId, PanelUser};
 
 /// The tabs of the managers that `resource`'s pages show `user`, those of the related resources that
 /// let them list their records and whose `is_visible` shows them for the owner, with each manager's

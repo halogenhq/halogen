@@ -2,16 +2,14 @@
 
 use std::fmt;
 
-use laravel::auth::Authenticatable;
 use laravel::url::RouteParam;
-use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::PanelId;
 use crate::form::Operation;
 use crate::panel::CURRENT_URL;
 use crate::resource::key_segment;
 use crate::tenancy;
+use crate::{PanelId, PanelUser};
 
 /// The own URL of the request's panel, or of the panel of the request that dispatched the job.
 fn current_panel_url() -> Option<String> {
@@ -25,7 +23,7 @@ fn current_panel_url() -> Option<String> {
 /// # Errors
 ///
 /// Fails when no panel of the users `U` is registered.
-pub fn current_url<U: Authenticatable + Serialize, K: RouteParam + ?Sized>(
+pub fn current_url<U: PanelUser, K: RouteParam + ?Sized>(
     page: ResourcePage<'_, K>,
     slug: &str,
     simple: bool,
@@ -142,7 +140,7 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
     /// # Errors
     ///
     /// Fails when the panel `P` of the users `U` isn't registered.
-    pub fn url<U: Authenticatable + Serialize, P: PanelId>(&self, slug: &str) -> laravel::Result<String> {
+    pub fn url<U: PanelUser, P: PanelId>(&self, slug: &str) -> laravel::Result<String> {
         let panel = match tenancy::current_url_in::<P>() {
             Some(tenant) => tenant,
             None => crate::http::home_url::<U, P>()?,
@@ -169,7 +167,7 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
     /// # Errors
     ///
     /// Fails when the panel `P` of the users `U` isn't registered.
-    pub fn simple_url<U: Authenticatable + Serialize, P: PanelId>(&self, slug: &str) -> laravel::Result<String> {
+    pub fn simple_url<U: PanelUser, P: PanelId>(&self, slug: &str) -> laravel::Result<String> {
         let modal = |name: &str, value: &str| -> laravel::Result<String> {
             let query = form_urlencoded::Serializer::new(String::new())
                 .append_pair(name, value)
@@ -187,11 +185,7 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
     /// request that dispatched the job, which a run's redirect and a notification's link follow, or
     /// else in the panel [`Admin`](crate::Admin): as [`url`](Self::url), or as
     /// [`simple_url`](Self::simple_url) for a `simple` resource.
-    pub(crate) fn current_url<U: Authenticatable + Serialize>(
-        &self,
-        slug: &str,
-        simple: bool,
-    ) -> laravel::Result<String> {
+    pub(crate) fn current_url<U: PanelUser>(&self, slug: &str, simple: bool) -> laravel::Result<String> {
         let Some(panel) = tenancy::current_url().or_else(current_panel_url) else {
             return match simple {
                 true => self.simple_url::<U, crate::Admin>(slug),

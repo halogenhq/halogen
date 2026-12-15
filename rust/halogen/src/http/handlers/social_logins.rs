@@ -6,15 +6,14 @@ use laravel::auth::{Auth, social};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 
-use crate::PanelId;
 use crate::auth::HasSocialLogin;
 use crate::auth::multi_factor_authentication;
 use crate::auth::social::Provider;
 use crate::events::{Lockout, LoggedIn, LoginFailed, dispatch_security};
-use crate::http::PanelUser;
 use crate::http::handlers::{dashboard, multi_factor_challenge};
 use crate::panel::AnyPanel;
 use crate::{Notification, Panel, Status};
+use crate::{PanelId, PanelUser};
 
 /// Failed logins through one provider's account, from one IP address.
 const LOGIN_LIMIT: Limit = Limit::per_minute(5);

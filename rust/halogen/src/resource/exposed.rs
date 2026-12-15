@@ -21,13 +21,12 @@ use crate::action::{
 };
 use crate::form::input::save_alone;
 use crate::form::{Form, Operation};
-use crate::http::PanelUser;
 use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::resource::pages::{self, Run};
 use crate::schema::RECORD_TITLE;
 use crate::table::{FilterValue, PaginationMode, Table};
-use crate::{ModelResource, Resource, ResourcePage};
+use crate::{ModelResource, PanelUser, Resource, ResourcePage};
 
 /// The most records that one page of a client's list holds, whatever the table's page sizes.
 pub const MAX_PER_PAGE: u64 = 50;

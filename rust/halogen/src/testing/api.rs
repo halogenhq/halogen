@@ -9,11 +9,10 @@ use serde_json::Value;
 
 use super::contract::{Wire, assert_contract};
 use super::{TestAccessToken, TestPanel};
-use crate::Resource;
 use crate::action::ActionName;
 use crate::ai::Scope;
 use crate::api::problem::CONTENT_TYPE;
-use crate::http::PanelUser;
+use crate::{PanelUser, Resource};
 
 /// A client of the panel's HTTP API for a test, which calls it as `user` would from a script. Its
 /// first request creates a personal access token of the user's, with [`Scope::Read`] unless

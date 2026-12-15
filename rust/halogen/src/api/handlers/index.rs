@@ -6,9 +6,9 @@ use laravel::validation::InvalidInput;
 use serde_json::Value;
 
 use super::{Call, Place, RouteParams};
+use crate::PanelUser;
 use crate::ai::Operation;
 use crate::api::problem;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
 use crate::resource::exposed::ListRequest;

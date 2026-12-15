@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::server::Caller;
 use super::tools::Answer;
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::panel::AnyPanel;
 
 /// How long a client may poll a task, in milliseconds: a day, as long as the panel follows a run.

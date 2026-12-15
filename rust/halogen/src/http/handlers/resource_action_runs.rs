@@ -2,10 +2,9 @@ use laravel::prelude::*;
 use serde_json::{Map, Value};
 
 use super::page_action_runs::respond;
-use crate::Panel;
 use crate::PanelId;
-use crate::http::PanelUser;
 use crate::tenancy::Segments;
+use crate::{Panel, PanelUser};
 
 /// Runs a resource action, one that runs on no record, `POST {panel}/{resource}/actions/{action}`,
 /// with the modal's input as the JSON body, under the action's `authorize`, then shows the action's

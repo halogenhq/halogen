@@ -6,15 +6,15 @@ use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::PanelId;
 use crate::export::{ExportRequest, owner};
-use crate::http::{PanelUser, throttle};
+use crate::http::throttle;
 use crate::relation_manager::bind;
 use crate::relation_manager::{Managed, scoped_query};
 use crate::resource::{ResourceAbility, TableQuery};
 use crate::schema::Status;
 use crate::tenancy::{self, Segments};
 use crate::{Notification, Panel, Resource};
+use crate::{PanelId, PanelUser};
 
 /// Exports one user starts a minute, across the panel's resources.
 const START_LIMIT: Limit = Limit::per_minute(10);
@@ -175,8 +175,8 @@ fn stream_key(token: &str) -> String {
 }
 
 pub(crate) mod streams {
-    use crate::PanelId;
     use crate::tenancy::Segments;
+    use crate::{PanelId, PanelUser};
     use laravel::cache;
     use laravel::prelude::*;
 
@@ -184,7 +184,6 @@ pub(crate) mod streams {
     use crate::Panel;
     use crate::events::{ExportDownloaded, dispatch_security};
     use crate::export::{owner, place};
-    use crate::http::PanelUser;
     use crate::relation_manager::reach;
 
     /// Streams the file of an export that [`store`](super::store) started: `GET
@@ -233,9 +232,9 @@ pub(crate) mod streams {
 }
 
 pub(crate) mod files {
-    use crate::PanelId;
     use crate::panel::AnyPanel;
     use crate::tenancy::Segments;
+    use crate::{PanelId, PanelUser};
     use laravel::http::Download;
     use laravel::inertia::{self, Props};
     use laravel::prelude::*;
@@ -244,7 +243,6 @@ pub(crate) mod files {
     use crate::events::{ExportDownloaded, dispatch_security};
     use crate::export::{file_path, owner, place, workplace_owner};
     use crate::form::disk;
-    use crate::http::PanelUser;
     use crate::relation_manager::Managed;
     use crate::relation_manager::bind;
     use crate::resource::ResourceAbility;

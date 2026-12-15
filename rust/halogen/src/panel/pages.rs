@@ -5,18 +5,14 @@ use std::any::TypeId;
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use laravel::auth::Authenticatable;
-use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::auth::Profile;
 use super::{AnyPanel, HomeUrl, Panel};
-use crate::ActionResult;
 use crate::boot::short_name;
 use crate::cluster::{ClusterInfo, RegisteredCluster};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
-use crate::http::PanelUser;
 use crate::page::{AnyPage, Page, PageOptions, PanelPage, Registered, SubPage};
 use crate::panel_id::PanelId;
 use crate::resource::exposed::ExposedAction;
@@ -24,6 +20,7 @@ use crate::resource::{BoxFuture, Resource};
 use crate::resource_url::RedirectPage;
 use crate::schema::Icon;
 use crate::widgets::{Widget, WidgetOptions, Widgets};
+use crate::{ActionResult, PanelUser};
 
 /// How the panel's resources write: in a transaction or not, and where their create and edit pages
 /// go once they save.
@@ -44,7 +41,7 @@ impl Default for Writes {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Wraps each write in a database transaction on the model's connection: the policy check,
     /// the validation, the resource's `before_*` and `after_*` hooks, and the write with the
     /// model's hooks, so that an error in any of them, such as a failing `after_save`, rolls the
@@ -80,7 +77,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Adds the resource `R`, which `#[halogen::resource]` declares, as the panel adds its pages,
     /// dashboard and plugins: `.resource::<PostResource>()`.
     ///

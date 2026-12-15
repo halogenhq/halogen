@@ -2,12 +2,11 @@ use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 
 use super::field_options::{parent, search};
-use crate::Panel;
 use crate::PanelId;
 use crate::dashboard::{self, AnyDashboard, Dashboard};
-use crate::http::PanelUser;
 use crate::schema::{PageComponent, SelectOption};
 use crate::tenancy::Segments;
+use crate::{Panel, PanelUser};
 
 /// The panel's own path, `GET {panel}`: its home page, or in a panel with
 /// [`tenant`](Panel::tenant)s, a redirect to the user's default tenant's home, as Filament's

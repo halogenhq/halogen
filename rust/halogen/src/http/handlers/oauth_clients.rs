@@ -11,8 +11,7 @@ use serde_json::json;
 
 use super::oauth_consents::server;
 use crate::ai::oauth::{OauthClientRow, OauthError, host_of};
-use crate::http::PanelUser;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// How many redirect URIs one client may register.
 const MAX_REDIRECT_URIS: usize = 10;

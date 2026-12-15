@@ -20,10 +20,9 @@ use super::url::{UrlAbility, UrlAction, UrlFn, safe_url};
 use super::{Action, Definition, Footer, Model, User};
 use crate::auth::confirmation;
 use crate::form::StoredFiles;
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::resource::{BoxFuture, ModelResource, ReplacedDelete, ReplacedSave};
-use crate::{NotificationAction, schema};
+use crate::{NotificationAction, PanelUser, schema};
 
 /// An action that [`Actions::add`] or [`Actions::add_url`] registered, with its type erased.
 ///

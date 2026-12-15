@@ -5,14 +5,13 @@
 
 use laravel::prelude::*;
 
-use crate::PanelId;
 use crate::auth::multi_factor_authentication::{self as mfa, EmailManagement};
 use crate::auth::{Challenge, MultiFactorAuthenticationProvider};
-use crate::http::PanelUser;
 use crate::http::handlers::app_authentication::invalid;
 use crate::http::handlers::multi_factor_challenge::{attempt, multi_factor_authentication};
 use crate::panel::AnyPanel;
 use crate::{Notification, Panel, Status};
+use crate::{PanelId, PanelUser};
 
 #[laravel::input]
 #[validate(authenticated)]

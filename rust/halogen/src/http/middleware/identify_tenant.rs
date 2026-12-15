@@ -1,8 +1,7 @@
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
-use crate::http::PanelUser;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PanelUser};
 
 /// Finds the tenant of a panel with [`tenant`](Panel::tenant)s that the route's `{tenant}` names, in
 /// its path or, with a [tenant domain](Panel::tenant_domain), in its host, as Filament's

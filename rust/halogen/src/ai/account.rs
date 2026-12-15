@@ -13,13 +13,12 @@ use laravel::time::{Timestamp, ToSpan, ZonedDateTime, ZonedDateTimeArithmetic};
 
 use super::oauth::ConnectedClient;
 use super::{AiAccess, Grant, Operation, PersonalAccessToken, Scope};
-use crate::Resource;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
 use crate::schema::props::{
     AccessTokenItem, AiAccessState, AiClientItem, AiGrantSummary, AiResourceOption, NewAccessTokenOptions,
 };
+use crate::{PanelUser, Resource};
 
 /// The path of the user's tokens under the page's, and under a user's record.
 pub(crate) const TOKENS: &str = "/access-tokens";

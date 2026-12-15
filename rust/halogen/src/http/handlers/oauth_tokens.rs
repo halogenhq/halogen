@@ -17,8 +17,7 @@ use crate::ai::Grant;
 use crate::ai::oauth::enterprise::{self, AssertionRequest, JWT_BEARER};
 use crate::ai::oauth::{AuthorizationRequest, OauthError};
 use crate::ai::resource_server::mcp_url;
-use crate::http::PanelUser;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// The requests of one client to the token endpoint, whatever its address.
 const CLIENT_LIMIT: Limit = Limit::per_minute(60);

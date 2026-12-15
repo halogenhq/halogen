@@ -1,9 +1,8 @@
 use laravel::http::{Method, Middleware, Next};
 use laravel::prelude::*;
 
-use crate::http::PanelUser;
 use crate::http::handlers::verification::SEND_LINK;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PanelUser};
 
 /// Keeps a user who hasn't verified their email address on the panel's prompt, when the panel has
 /// [`email_verification`](Panel::email_verification). It runs after [`Authenticate`](super::Authenticate).

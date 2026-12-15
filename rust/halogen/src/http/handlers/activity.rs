@@ -6,13 +6,12 @@ use laravel::inertia::{self, Page, Props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::Panel;
 use crate::PanelId;
 use crate::activity_log::page::{ActivitySource, table};
-use crate::http::PanelUser;
 use crate::resource::TableQuery;
 use crate::schema::{self, PageComponent, Version};
 use crate::table::{SourceQuery, TableSource};
+use crate::{Panel, PanelUser};
 
 /// The log's entries that the query asks for, under the ability that
 /// [`Panel::activity_log_page`] gives, in a table that filters them, searches them by record key,

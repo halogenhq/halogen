@@ -5,10 +5,9 @@ use laravel::http::Download;
 use serde_json::{Map, Value};
 
 use super::ActionName;
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
-use crate::{Notification, NotificationAction, Panel, PanelId, schema};
+use crate::{Notification, NotificationAction, Panel, PanelId, PanelUser, schema};
 
 /// What a run of an action leads to: the toast it shows, and the page it goes to, or the file it
 /// downloads. Without a [`redirect`](Self::redirect), the user stays on the page the action ran from.

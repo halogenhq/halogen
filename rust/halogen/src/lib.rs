@@ -47,6 +47,7 @@ mod options;
 mod page;
 mod panel;
 mod panel_id;
+mod panel_user;
 mod plugin;
 pub mod relation_manager;
 mod render_hook;
@@ -85,7 +86,6 @@ pub use halogen_schema::{
     Status, SubNavigationPosition, ThemeMode, UserMenuPosition, Width,
 };
 pub use hooks::{RelationManagerHooks, ResourceHooks, StoreHooks};
-pub use http::PanelUser;
 pub use model_column::{
     Boolean, Code, DateTime, FileNames, FilePath, HasRelation, HoldsValue, IntoModelColumns, ModelColumn, Numeric,
     Position, RichContent, Searchable, SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
@@ -99,6 +99,7 @@ pub use panel::{
     ThemeColor, any_user,
 };
 pub use panel_id::{Admin, PanelId, is_panel};
+pub use panel_user::PanelUser;
 pub use plugin::{AssetModule, ModuleTarget, Plugin, plugin};
 pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookPage, HookRegistration};

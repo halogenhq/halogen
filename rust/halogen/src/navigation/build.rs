@@ -9,14 +9,13 @@ use serde_json::Value;
 
 use super::items::{NavigationItem, NavigationParent, Registered, Target};
 use super::{NavigationBuilder, NavigationGroup};
-use crate::Resource;
 use crate::cluster::ClusterInfo;
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::BoxAbility;
 use crate::schema::{self, Icon};
+use crate::{PanelUser, Resource};
 
 /// The path of the panel's Activity page under the panel, or under its tenant.
 pub(super) const ACTIVITY_PATH: &str = "/activity";

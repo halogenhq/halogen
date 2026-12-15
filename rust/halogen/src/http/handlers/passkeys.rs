@@ -9,15 +9,14 @@ use laravel::http::header;
 use laravel::prelude::*;
 use laravel::session::Session;
 
-use crate::PanelId;
 use crate::auth::Challenge;
 use crate::auth::multi_factor_authentication::{self as mfa, PasskeyManagement};
-use crate::http::PanelUser;
 use crate::http::handlers::app_authentication::invalid;
 use crate::http::handlers::multi_factor_challenge::{attempt, multi_factor_authentication};
 use crate::panel::AnyPanel;
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Status};
+use crate::{PanelId, PanelUser};
 
 #[laravel::input]
 #[validate(authenticated)]

@@ -8,17 +8,16 @@ use laravel::rate_limit::{self, Limit, TooManyAttempts};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
-use crate::Panel;
 use crate::PanelId;
 use crate::auth::multi_factor_authentication;
 use crate::auth::timebox::Timebox;
 use crate::auth::{AuthSlugs, Login, LoginFields, validate};
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_security};
 use crate::form::Form;
-use crate::http::PanelUser;
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
 use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
+use crate::{Panel, PanelUser};
 
 /// Failed attempts at one login from one IP address.
 const LOGIN_LIMIT: Limit = Limit::per_minute(5);

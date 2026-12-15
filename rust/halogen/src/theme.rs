@@ -11,15 +11,13 @@ use cssparser::{
     AtRuleParser, CowRcStr, DeclarationParser, ParseError, Parser, ParserState, QualifiedRuleParser,
     RuleBodyItemParser, RuleBodyParser, StyleSheetParser, Token,
 };
-use laravel::auth::Authenticatable;
 use laravel::embed::Embedded;
-use serde::Serialize;
 
-use crate::Colors;
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::panel::AnyPanel;
 use crate::plugin::{Source, content_hash, is_plain_name};
 use crate::schema::Density;
+use crate::{Colors, PanelUser};
 
 /// A theme that a crate ships: a stylesheet of overrides of the design tokens under `:root`, `.dark` and each
 /// `[data-halogen-density]`, with rules on the frozen `data-halogen-*` hooks, and the fonts and images it loads, all
@@ -198,7 +196,7 @@ impl Preset {
 
 /// What keeps the panel's theme presets from loading, which the boot reports: each one's problems, two themes of
 /// one ID, and a theme whose ID is the namespace of an asset module that the panel serves.
-pub(crate) fn problems<U: Authenticatable + Serialize>(panel: &AnyPanel<U>) -> Vec<String> {
+pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     let presets = &panel.branding.presets;
     for (index, preset) in presets.iter().enumerate() {

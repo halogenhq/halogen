@@ -1,8 +1,7 @@
 use laravel::prelude::*;
 
-use crate::Panel;
 use crate::PanelId;
-use crate::http::PanelUser;
+use crate::{Panel, PanelUser};
 
 /// The panel's web app manifest, `GET {panel}/manifest.webmanifest`, which a browser fetches without
 /// the user's cookies, so it is the same for everyone. A panel without

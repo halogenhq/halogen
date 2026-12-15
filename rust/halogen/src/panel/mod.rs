@@ -26,8 +26,7 @@ use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
-use laravel::auth::{Ability, Authenticatable};
-use serde::Serialize;
+use laravel::auth::Ability;
 
 pub(crate) use self::abilities::before;
 pub use self::abilities::{AbilitySubject, AuthorizeWith, PanelAbility, PolicyAbility};
@@ -36,6 +35,7 @@ pub(crate) use self::branding::{Theme, attribute, css_length};
 pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id, current_name};
 pub(crate) use self::pages::PageActionRunner;
 pub use self::provider::HalogenServiceProvider;
+use crate::PanelUser;
 use crate::boot::BootChecks;
 use crate::dashboard::AnyDashboard;
 use crate::page::AnyPage;
@@ -145,7 +145,7 @@ impl<U> Clone for HomeUrl<U> {
     }
 }
 
-impl<U: Authenticatable + Serialize> Panel<U> {
+impl<U: PanelUser> Panel<U> {
     /// Creates the panel [`Admin`] that lets in the users the `access` policy method allows, such as
     /// `AdminPolicy::view_panel`. Pass [`any_user`] to let in every logged-in user. Name another
     /// panel with [`id`](Self::id).
@@ -224,7 +224,7 @@ impl<U, P: PanelId> DerefMut for Panel<U, P> {
 /// What [`Panel::login`] binds to the panel's ID type, which [`Panel::id`] otherwise carries over.
 const LOGIN_PAGE: &str = "its login page";
 /// The URL of the panel `P`'s own path, from its home route, which names its domain.
-fn root<U: Authenticatable + Serialize, P: PanelId>() -> laravel::Result<String> {
+fn root<U: PanelUser, P: PanelId>() -> laravel::Result<String> {
     crate::http::home_url::<U, P>()
 }
 /// A panel access rule that lets in every logged-in user, for development only.
@@ -238,6 +238,9 @@ pub fn any_user<U>(_user: &U) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use laravel::auth::Authenticatable;
+    use serde::Serialize;
+
     use super::*;
     use crate::NavigationItem;
 

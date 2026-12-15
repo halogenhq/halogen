@@ -12,7 +12,6 @@ use serde_json::{Map, Value};
 
 use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
 use crate::form::FormData;
-use crate::http::PanelUser;
 use crate::relation_manager::{
     CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction, ManagerModal,
 };
@@ -20,7 +19,7 @@ use crate::resource::{
     CreateWrite, DeleteWrite, ModelResource, RecordAbility, ReplacedCreate, ReplacedDelete, ReplacedSave, SaveWrite,
 };
 use crate::schema::BuiltinActionName;
-use crate::{Color, Icon, ResourcePage};
+use crate::{Color, Icon, PanelUser, ResourcePage};
 
 /// Opens a record's edit page, for the users whom the policy's `update` allows.
 #[derive(Debug)]

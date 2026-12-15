@@ -4,22 +4,13 @@ pub(crate) mod middleware;
 pub(crate) mod precognition;
 pub(crate) mod routes;
 
-use laravel::auth::Authenticatable;
 use laravel::rate_limit::{self, Limit};
-use serde::Serialize;
 
 pub(crate) use self::handlers::bulk_action_runs::summary as bulk_summary;
 pub(crate) use self::handlers::dashboard::show as home;
 use crate::page::Page;
 use crate::panel::AnyPanel;
-use crate::{Notification, PanelId, Status};
-
-/// A user of a panel: the host's authenticatable model, which the panel shares with its pages. Every
-/// type that is `Authenticatable` and `Serialize` is one, so that a plugin or a helper generic over
-/// the panel's users bounds its user type with `U: PanelUser`.
-pub trait PanelUser: Authenticatable + Serialize {}
-
-impl<U: Authenticatable + Serialize> PanelUser for U {}
+use crate::{Notification, PanelId, PanelUser, Status};
 
 /// The URL of the panel `P`'s home, its own path, from its home route, which names its domain.
 pub(crate) fn home_url<U: PanelUser, P: PanelId>() -> laravel::Result<String> {

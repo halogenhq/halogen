@@ -37,13 +37,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::{ActionDefinition, BulkOutcome, RecordOutcome};
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
 use crate::schema::{self, Status};
 use crate::workplace::Workplace;
-use crate::{Notification, Resource};
+use crate::{Notification, PanelUser, Resource};
 
 /// How long an in-request bulk run goes on before it stops between two records, well within the
 /// timeout that a proxy commonly gives a request. The records that it didn't get to are counted as

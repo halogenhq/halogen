@@ -14,17 +14,16 @@ use laravel::rate_limit::TooManyAttempts;
 use laravel::session::Session;
 use laravel::validation::InvalidInput;
 
-use crate::PanelId;
 use crate::auth::multi_factor_authentication::{self as mfa, PendingChallenge, PendingState};
 use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthentication, Prepared, attempt_challenge};
 use crate::events::{LoggedIn, dispatch_security};
-use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
 use crate::http::middleware::panel_access;
 use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::schema::props::{MultiFactorChallengeInput, MultiFactorChallengeProvider};
 use crate::{Notification, Panel, Status};
+use crate::{PanelId, PanelUser};
 
 /// The challenge's path under the panel's.
 pub(crate) const PATH: &str = "/multi-factor-authentication/challenge";

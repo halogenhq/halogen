@@ -9,8 +9,8 @@ use serde_json::{Map, Value};
 use super::definition::{self, RecordFn, Words};
 use super::run::{assert_no_uploads, check_modal};
 use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_not_builtin};
+use crate::PanelUser;
 use crate::form::Form;
-use crate::http::PanelUser;
 use crate::resource::BoxFuture;
 use crate::schema;
 

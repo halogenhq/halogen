@@ -4,10 +4,9 @@
 use laravel::auth::Access;
 
 use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
-use crate::Icon;
-use crate::http::PanelUser;
 use crate::resource::{RecordAbility, SoftDeletes};
 use crate::schema::BuiltinActionName;
+use crate::{Icon, PanelUser};
 
 /// Takes a record out of the trash, for the users whom the policy's `restore` allows. It shows on the
 /// records in the trash alone, which a [`TrashedFilter`](crate::table::TrashedFilter) lists, and the

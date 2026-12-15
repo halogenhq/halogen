@@ -32,8 +32,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::QueuedImport;
-use crate::ModelResource;
-use crate::http::PanelUser;
+use crate::{ModelResource, PanelUser};
 
 /// How many of an import's chunks one batch runs. The run waits once for each batch, so that an
 /// import of many chunks waits a few times rather than reading an inbox once for each chunk.

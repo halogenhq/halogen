@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 
 use super::context::Elicitation;
 use super::tools::{Call, Failure, Tool, ToolError};
-use crate::http::PanelUser;
+use crate::PanelUser;
 
 /// How long the user has to answer, in seconds, and the retried call to come.
 const LIFETIME_SECONDS: i64 = 300;

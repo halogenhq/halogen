@@ -42,11 +42,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::events::{ActionRan, BulkActionRan, RecordCreated, RecordDeleted, RecordUpdated};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema::props::PresenceMember;
 use crate::tenancy::Segments;
-use crate::{Panel, PanelId, Resource, schema};
+use crate::{Panel, PanelId, PanelUser, Resource, schema};
 
 /// The name that a database notification broadcast to its user arrives under, on their
 /// [user channel](user_channel).

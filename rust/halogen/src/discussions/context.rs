@@ -10,11 +10,10 @@ use serde_json::Value;
 
 use super::DiscussionChanged;
 use super::store::ContextRef;
-use crate::http::PanelUser;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
-use crate::{Resource, broadcast, schema};
+use crate::{PanelUser, Resource, broadcast, schema};
 
 /// How often an open sheet asks for new messages in a panel that doesn't broadcast, in seconds.
 const POLLING_INTERVAL: u32 = 10;

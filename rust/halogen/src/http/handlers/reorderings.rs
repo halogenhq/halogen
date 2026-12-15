@@ -1,11 +1,10 @@
 use laravel::prelude::*;
 
-use crate::PanelId;
-use crate::http::PanelUser;
 use crate::resource::Reordering;
 use crate::schema::Status;
 use crate::tenancy::Segments;
 use crate::{Notification, Panel};
+use crate::{PanelId, PanelUser};
 
 /// The order that the user put a reorderable list's records in, which the resource's reorder
 /// validates against its table.

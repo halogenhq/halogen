@@ -50,13 +50,12 @@ use crate::action::form_action::form_actions_problem;
 use crate::action::{Actions, BulkActions, RecordLessAction};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{Form, FormInput, OPTIONS_LIMIT, Operation, has_uploads, item_form_fields};
-use crate::http::PanelUser;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions, Resource};
 use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption, names};
 use crate::table::Table;
-use crate::{Badge, ResourcePage, Width};
+use crate::{Badge, PanelUser, ResourcePage, Width};
 
 /// The query string key that names the open manager tab, such as `?relation=posts`.
 pub const RELATION: &str = "relation";

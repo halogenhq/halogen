@@ -7,8 +7,7 @@ use laravel::prelude::*;
 use super::oauth_consents::server;
 use crate::ai::oauth::authorization_server_metadata;
 use crate::ai::oauth::enterprise::EnterpriseAuthorization;
-use crate::http::PanelUser;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// The server's metadata, `GET /.well-known/oauth-authorization-server{panel}`: its endpoints under
 /// the panel, the authorization code with `S256` PKCE, public clients known by their metadata

@@ -14,8 +14,8 @@ use laravel::rate_limit::{self, Limit, TooManyAttempts};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use crate::PanelUser;
 use crate::action::{MenuAction, UserMenuAction};
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::resource::BoxFuture;
 

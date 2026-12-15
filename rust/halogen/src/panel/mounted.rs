@@ -3,10 +3,8 @@
 use std::any::{Any, TypeId};
 use std::sync::{Arc, PoisonError, RwLock};
 
-use laravel::auth::Authenticatable;
-use serde::Serialize;
-
 use super::AnyPanel;
+use crate::PanelUser;
 use crate::boot::short_name;
 use crate::console::{PanelDoctor, PanelFiles};
 use crate::discussions::notifications::PanelDiscussions;
@@ -60,7 +58,7 @@ pub(crate) type OpenApiDocument = Arc<dyn Fn() -> laravel::Result<String> + Send
 impl Panels {
     /// Adds `panel`, or says why it can't share the application with the panels before it: one of
     /// its user type with its ID, or one on its domain at its path.
-    pub(crate) fn mount<U: Authenticatable + Serialize>(&self, panel: Arc<AnyPanel<U>>) -> Result<(), String> {
+    pub(crate) fn mount<U: PanelUser>(&self, panel: Arc<AnyPanel<U>>) -> Result<(), String> {
         let mut panels = self.0.write().unwrap_or_else(PoisonError::into_inner);
         let path = panel.path.trim_end_matches('/').to_owned();
         let domain = panel.domain.as_deref().map(str::to_ascii_lowercase);

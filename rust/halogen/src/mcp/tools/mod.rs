@@ -34,12 +34,11 @@ use serde_json::{Map, Value, json};
 
 use super::context::Round;
 use super::server::{Caller, McpServer};
-use crate::Resource;
 use crate::ai::{self, AiAccess, Decision, Operation, ResourceScope, Scope};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::{Exposed, Interface};
 use crate::tenancy::{Identified, TenantOwnership};
+use crate::{PanelUser, Resource};
 
 /// A tool of the panel's MCP server, which a client calls by its wire name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

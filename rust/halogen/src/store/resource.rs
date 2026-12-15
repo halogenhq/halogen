@@ -27,7 +27,6 @@ use crate::cluster::ClusterInfo;
 use crate::entries::Infolist;
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
 use crate::form::{Field, FieldAccess, FileRules, Form, FormData, ItemKeys, Operation, StoredFiles};
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, form_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
@@ -45,7 +44,7 @@ use crate::resource::{
 use crate::schema::{self, BuiltinActionName, Icon, Version, Width};
 use crate::table::{LazyStates, RecordUrl, Row, SortDirection, SourceQuery, Table, TableSource};
 use crate::trace::Trace;
-use crate::{ModelResource, RecordAbility, Resource, ResourcePage};
+use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage};
 
 /// How many records a page of the store holds when the panel reads them all, as a selection of
 /// every matching record and a count without a total do.

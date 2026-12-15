@@ -1,13 +1,13 @@
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
-use crate::PanelId;
 use crate::http::precognition::{self, Precognition};
 use crate::page::PanelPage;
 use crate::panel::AnyPanel;
 use crate::schema::Status;
 use crate::tenancy::Segments;
 use crate::{ActionResult, Notification, Panel};
+use crate::{PanelId, PanelUser};
 
 /// Runs an action in the header of a page, schema or custom, `POST {panel}/{slug}/actions/{action}`,
 /// with the modal's input as the JSON body, under the page's policy and the action's `authorize`,
@@ -36,7 +36,7 @@ pub(crate) async fn store<P: PanelPage, I: PanelId>(
 /// as a danger toast on the page. An unknown action stays a `404`, a denied one a `403`, invalid input
 /// a `422` with the fields' errors, and a run over the action's rate limit a `429`. A Precognition
 /// request (D29) validates the input and runs nothing, answering `204` when it is valid.
-pub(super) fn respond<U: crate::http::PanelUser>(
+pub(super) fn respond<U: PanelUser>(
     panel: &AnyPanel<U>,
     ran: laravel::Result<ActionResult>,
 ) -> laravel::Result<Response> {

@@ -1,13 +1,12 @@
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
-use crate::Panel;
 use crate::PanelId;
 use crate::action::MenuAction;
-use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
 use crate::tenancy::Segments;
+use crate::{Panel, PanelUser};
 
 /// Runs an action of the user menu, `POST {panel}/user-menu/actions/{action}`, for the logged-in user
 /// with the modal's input as the JSON body, under the action's `authorize`, then shows the action's

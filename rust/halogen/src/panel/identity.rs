@@ -3,19 +3,16 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use laravel::auth::Authenticatable;
-use serde::Serialize;
-
 use super::{AnyPanel, LOGIN_PAGE, Panel, root};
+use crate::PanelUser;
 use crate::auth::PanelLogin;
 use crate::boot::short_name;
-use crate::http::PanelUser;
 use crate::http::routes;
 use crate::panel_id::{PanelId, PanelKey};
 use crate::plugin::Target;
 use crate::renderer::{PanelRenderer, Renderer};
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Names the panel by the ID type `W`, as Filament's `id('write')`: the container holds it as
     /// `Panel<U, W>`, which its handlers inject, its routes are its own instantiations, and
     /// `url_in::<W>` links into it. Call it right after [`Panel::new`]: the panel fails to boot when

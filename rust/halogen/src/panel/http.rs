@@ -4,14 +4,13 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use laravel::auth::Authenticatable;
 use laravel::config::Config;
 use laravel::http::{IntoMiddleware, MiddlewareGroup};
 use laravel::routing::Router;
 use laravel::time::ZonedDateTimeArithmetic;
-use serde::Serialize;
 
 use super::{AnyPanel, Panel};
+use crate::PanelUser;
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::http::middleware::BlockSession;
 use crate::panel_id::PanelId;
@@ -53,7 +52,7 @@ impl Default for Http {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Mounts the routes that `register` adds under the panel's path and its middleware, the
     /// session, the locale, Inertia, the CSRF check and the Content Security Policy, for guests and
     /// users alike, as Filament's `Panel::routes`:
@@ -168,7 +167,7 @@ impl<U: Send + Sync + 'static, I: PanelId> Panel<U, I> {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Adds middleware to every route of the panel, its login page included. It runs after
     /// Halogen's own, inside the session, the locale, Inertia, the CSRF check and the Content Security
     /// Policy, so it can read the request's nonce with `laravel::view::csp_nonce()`.

@@ -1,10 +1,9 @@
 use laravel::prelude::*;
 
-use crate::Panel;
 use crate::PanelId;
 use crate::action::undo::{self, Undone};
-use crate::http::PanelUser;
 use crate::tenancy::Segments;
+use crate::{Panel, PanelUser};
 
 /// Undoes the run of an [undoable](crate::ActionDefinition::undoable) action, `POST
 /// {panel}/{resource}/undo/{id}`, which the "Undo" under the run's toast posts, then goes back with a

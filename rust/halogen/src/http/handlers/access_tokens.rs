@@ -16,12 +16,11 @@ use laravel::validation::InvalidInput;
 
 use crate::ai::account::{self, Offer, Refusal};
 use crate::auth::confirmation;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema::Status;
 use crate::schema::props::CreatedAccessToken;
 use crate::tenancy::Segments;
-use crate::{Notification, Panel, PanelId};
+use crate::{Notification, Panel, PanelId, PanelUser};
 
 /// The query that opens New token on the page that the confirm page returns to.
 pub(crate) const RESUME: &str = "new_token";
@@ -115,9 +114,8 @@ pub(crate) mod records {
 
     use super::revoked;
     use crate::ai::account;
-    use crate::http::PanelUser;
     use crate::tenancy::Segments;
-    use crate::{Panel, PanelId};
+    use crate::{Panel, PanelId, PanelUser};
 
     /// Revokes a token of the user whom the record is, `DELETE {panel}/{resource}/{key}/access-tokens/{id}`,
     /// on behalf of the logged-in admin, under the record's View page's policy and the policy's

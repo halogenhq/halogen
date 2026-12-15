@@ -6,11 +6,10 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::session::Session;
 
-use crate::Panel;
 use crate::PanelId;
-use crate::http::PanelUser;
 use crate::http::handlers::multi_factor_challenge::multi_factor_authentication;
 use crate::schema::PageComponent;
+use crate::{Panel, PanelUser};
 
 /// The page, with the profile's multi-factor section alone. Once the user has a provider on, it
 /// offers to continue to the page they asked for, or else the panel's home.

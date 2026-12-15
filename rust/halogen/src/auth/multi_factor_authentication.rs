@@ -17,6 +17,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::PanelUser;
 use crate::action::MenuAction;
 use crate::auth::{
     AppAuthentication, ChallengeInput, EmailAuthentication, HasAppAuthentication, HasEmailAuthentication,
@@ -24,7 +25,6 @@ use crate::auth::{
 };
 #[cfg(feature = "passkeys")]
 use crate::auth::{Challenge, HasPasskeys, PasskeyAuthentication};
-use crate::http::PanelUser;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::props::{
     AppAuthenticationState, EmailAuthenticationState, MultiFactorAuthenticationProviderState,

@@ -6,8 +6,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::{Answer, Call, Failure, Key, ToolError, truncated};
+use crate::PanelUser;
 use crate::ai::Operation;
-use crate::http::PanelUser;
 use crate::resource::exposed::Updated;
 
 #[derive(Deserialize, JsonSchema)]

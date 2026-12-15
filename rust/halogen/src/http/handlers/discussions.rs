@@ -11,14 +11,13 @@ use laravel::rate_limit::Limit;
 use laravel::routing::Router;
 use serde_json::Value;
 
-use crate::PanelId;
 use crate::discussions::context::{self, Context, DiscussionKey};
 use crate::discussions::{DiscussionDelivery, DiscussionReason, NewMessage, StoredMessage, markdown, mentions};
-use crate::http::PanelUser;
 use crate::page::Page;
 use crate::panel::AnyPanel;
 use crate::tenancy::Segments;
 use crate::{Notification, NotificationAction, Panel, schema};
+use crate::{PanelId, PanelUser};
 
 /// How many messages a page of the discussion holds.
 const PER_PAGE: u64 = 50;

@@ -7,11 +7,10 @@ use laravel::prelude::*;
 
 use crate::ai::Oauth;
 use crate::ai::account;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema::Status;
 use crate::tenancy::Segments;
-use crate::{Notification, Panel, PanelId};
+use crate::{Notification, Panel, PanelId, PanelUser};
 
 /// Adds the route of the user's own connected clients, among the routes of their account.
 pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router) {
@@ -43,9 +42,8 @@ pub(crate) mod records {
 
     use super::{revoked, server};
     use crate::ai::account;
-    use crate::http::PanelUser;
     use crate::tenancy::Segments;
-    use crate::{Panel, PanelId};
+    use crate::{Panel, PanelId, PanelUser};
 
     /// Revokes the access of a client of the user whom the record is,
     /// `DELETE {panel}/{resource}/{key}/ai-clients/{id}`, on behalf of the logged-in admin, under the

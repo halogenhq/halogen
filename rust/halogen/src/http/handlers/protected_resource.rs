@@ -7,8 +7,7 @@ use laravel::prelude::*;
 
 use crate::ai::oauth::protected_resource_metadata;
 use crate::ai::resource_server::{self, mcp_url};
-use crate::http::PanelUser;
-use crate::{Panel, PanelId, mcp};
+use crate::{Panel, PanelId, PanelUser, mcp};
 
 /// The protected resource's metadata, `GET /.well-known/oauth-protected-resource{panel}/mcp`: the
 /// MCP server's URL, the panel's authorization server when it turned OAuth on, the four scopes and

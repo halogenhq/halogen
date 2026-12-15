@@ -15,14 +15,13 @@ use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
-use crate::PanelId;
 use crate::auth::Challenge;
 use crate::auth::multi_factor_authentication::{self as mfa, AppManagement};
-use crate::http::PanelUser;
 use crate::http::handlers::multi_factor_challenge::{attempt, multi_factor_authentication};
 use crate::panel::AnyPanel;
 use crate::schema::props::AppAuthenticationSecret;
 use crate::{Notification, Panel, Status};
+use crate::{PanelId, PanelUser};
 
 /// The session key of the secret that waits for its code.
 const SECRET: &str = "halogen.multi_factor_authentication.app_secret";

@@ -20,7 +20,7 @@ pub use self::items::{Badge, NavigationItem, NavigationParent};
 pub(crate) use self::tenants::{tenant, tenants};
 pub use self::user_menu::MenuItem;
 pub(crate) use self::user_menu::user_menu;
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::i18n::Label;
 use crate::panel::css_length;
 use crate::schema::{

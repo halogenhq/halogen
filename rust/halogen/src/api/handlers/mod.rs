@@ -30,11 +30,10 @@ use super::etag::{IfMatch, etag};
 use super::problem;
 use crate::ai::resource_server::AiCaller;
 use crate::ai::{self, Operation};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::{Exposed, Interface};
 use crate::resource::{Exposure, key_segment};
-use crate::{Panel, PanelId, Resource};
+use crate::{Panel, PanelId, PanelUser, Resource};
 
 /// Where a resource answers under the API: at its slug, or a nested resource under its parent's
 /// records, `/{parent}/{parent_key}/{slug}`.

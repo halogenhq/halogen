@@ -13,14 +13,13 @@ use serde_json::Value;
 
 use super::chart::{ChartFilter, filter_value};
 use super::table::{self, TableDefaults};
-use crate::Resource;
 use crate::action::Input;
-use crate::http::PanelUser;
 use crate::model_column::HasQuery;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{ModelQuery, scoped_query};
 use crate::resource::{BoxAbility, BoxFuture, TableQuery};
 use crate::schema::{self, ColumnSpan, ContainerSize, Responsive};
+use crate::{PanelUser, Resource};
 
 /// The name of a widget on the wire, which `#[derive(halogen::widgets::Widget)]` implements: its type's
 /// name in the contract's kebab case, as `posts-overview` for `PostsOverview`, or the

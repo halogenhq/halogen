@@ -6,14 +6,13 @@ use std::marker::PhantomData;
 use laravel::pagination::Paginator;
 use serde_json::{Value, json};
 
-use crate::ModelResource;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::relation_manager::scoped_query;
 use crate::resource::{BoxFuture, Labels, TableQuery};
 use crate::schema::{self, Version};
 use crate::table::{Row, SourceQuery, Table, TableSource, source_problems};
 use crate::widgets::{TableDefaults, TableWidget, can_list, table_page};
+use crate::{ModelResource, PanelUser};
 
 /// The table under a schema page's form, which [`Page::table`](super::Page::table) gives: a
 /// resource's records or a [`TableSource`]'s rows. Its state lives under `table` in the page's query

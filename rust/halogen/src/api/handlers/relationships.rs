@@ -10,10 +10,10 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
 use super::{Place, RouteParams, body};
+use crate::PanelUser;
 use crate::action::{BulkOutcome, RecordOutcome};
 use crate::ai::{Decision, Scope};
 use crate::api::auth;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{BoundRelation, LINKED, ManagerAction};
 use crate::schema::{ActionItem, BuiltinActionName};

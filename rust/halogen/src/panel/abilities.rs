@@ -10,10 +10,10 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use laravel::auth::{Ability, Authenticatable};
-use serde::Serialize;
+use laravel::auth::Ability;
 
 use super::{AnyPanel, Panel};
+use crate::PanelUser;
 use crate::console::doctor::is_any_user;
 use crate::panel_id::PanelId;
 use crate::resource::{BoxAbility, BoxFuture, ResourceAbility};
@@ -27,7 +27,7 @@ pub(crate) struct Access<U> {
     pub(crate) authorize_with: Vec<BoxAuthorizeWith<U>>,
 }
 
-impl<U: Authenticatable + Serialize> Access<U> {
+impl<U: PanelUser> Access<U> {
     pub(crate) fn new<F, M>(rule: F) -> Self
     where
         F: Ability<U, (), M> + 'static,
@@ -153,7 +153,7 @@ where
 pub(crate) type BoxAuthorizeWith<U> =
     Arc<dyn for<'a> Fn(&'a U, PolicyAbility) -> BoxFuture<'a, Option<bool>> + Send + Sync>;
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Runs `hook` before each of the panel's policy checks, as Laravel's `Gate::before` and a
     /// laravel-rust policy's `before` do: `Some(true)` allows the ability, `Some(false)` denies it,
     /// and `None` lets the policy decide. The policies stay the panel's authorization, and the hook

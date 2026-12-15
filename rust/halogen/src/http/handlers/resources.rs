@@ -9,16 +9,15 @@ use serde_json::{Map, Value};
 
 use super::relation_managers::manager_props;
 use super::{form_action_runs, saved_views};
-use crate::PanelId;
 use crate::cluster::member_props;
 use crate::errors::debug_detail;
 use crate::form::{
     FieldAccess, file_urls, hydrate_extra_inputs, item_fields, item_search_result_labels, save_alone,
     search_result_labels,
 };
+use crate::http::memo;
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
-use crate::http::{PanelUser, memo};
 use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_badges};
 use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
@@ -32,6 +31,7 @@ use crate::table::LazyStates;
 use crate::tenancy::Segments;
 use crate::widgets::{Location, WidgetPage, resource_props};
 use crate::{Notification, Panel, RedirectPage, Resource, ResourcePage};
+use crate::{PanelId, PanelUser};
 
 /// The list: the resource's schema, its filters with their related records, a page of its records
 /// with what the user may do to each, its header's actions with what each is for the user, its

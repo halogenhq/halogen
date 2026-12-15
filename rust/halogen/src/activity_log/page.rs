@@ -18,7 +18,6 @@ use serde_json::Value;
 use super::ActivityReach;
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, SECURITY, WRITES};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
 use crate::schema;
@@ -26,7 +25,7 @@ use crate::table::{
     Constraint, DateFilter, Row, RowField, SelectFilter, SourcePage, SourceQuery, Table, TableSource, TextColumn,
 };
 use crate::tenancy::route_params_in;
-use crate::{Admin, PanelId, Resource};
+use crate::{Admin, PanelId, PanelUser, Resource};
 
 /// How many entries the source reads at a time while it fills a page.
 const CHUNK: u64 = 100;

@@ -4,10 +4,9 @@ use laravel::rate_limit::Limit;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
-use crate::PanelId;
 use crate::events::{ImportStarted, dispatch_security};
 use crate::export::{owner, place};
-use crate::http::{PanelUser, throttle};
+use crate::http::throttle;
 use crate::import::{MAX_COLUMNS, QueuedImport, Refused};
 use crate::panel::AnyPanel;
 use crate::relation_manager::Managed;
@@ -16,6 +15,7 @@ use crate::resource::ResourceAbility;
 use crate::schema::Status;
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
+use crate::{PanelId, PanelUser};
 
 /// Imports one user starts a minute, across the panel's resources.
 const START_LIMIT: Limit = Limit::per_minute(5);
@@ -165,13 +165,12 @@ fn megabytes(bytes: u64) -> u64 {
 }
 
 pub(crate) mod example {
-    use crate::PanelId;
     use crate::tenancy::Segments;
+    use crate::{PanelId, PanelUser};
     use laravel::http::Download;
     use laravel::prelude::*;
 
     use crate::export::{Csv, ExportFormat};
-    use crate::http::PanelUser;
     use crate::relation_manager::bind;
     use crate::resource::ResourceAbility;
     use crate::{Panel, Resource};
@@ -219,12 +218,11 @@ pub(crate) mod example {
 }
 
 pub(crate) mod failures {
-    use crate::PanelId;
     use crate::tenancy::Segments;
+    use crate::{PanelId, PanelUser};
     use laravel::prelude::*;
 
     use crate::export::{Csv, ExportFormat, file_path, owner, place, workplace_owner};
-    use crate::http::PanelUser;
     use crate::http::handlers::exports::files::{download, expired, is_id};
     use crate::import::failures_name;
     use crate::panel::AnyPanel;

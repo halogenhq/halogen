@@ -6,8 +6,6 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::widget::{Data, DataKind, WidgetContent, sealed};
-use crate::ModelResource;
-use crate::http::PanelUser;
 use crate::model_column::{HasQuery, IntoModelColumns, ModelColumn};
 use crate::panel::AnyPanel;
 use crate::relation_manager::ModelQuery;
@@ -15,6 +13,7 @@ use crate::resource::{IndexRecords, Narrowing, TableQuery};
 use crate::schema::props::SortLevel;
 use crate::schema::{self, ColumnSpan, Responsive};
 use crate::table::{FilterValue, SortDirection};
+use crate::{ModelResource, PanelUser};
 
 /// A widget of the records of the resource `R`, in `R`'s own table: its columns, search, sort,
 /// filters and pagination, and its records those of `R`'s query scope for the user, whom `R`'s policy

@@ -6,12 +6,11 @@ use laravel::str::Str;
 use serde_json::Value;
 
 use crate::form::FieldAccess;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::{SavedRecord, TableQuery, key_segment};
 use crate::schema::{self, Status};
 use crate::table::{EMPTY_OPTION, FilterValue};
-use crate::{ActionResult, Notification, NotificationAction, RedirectPage, Resource};
+use crate::{ActionResult, Notification, NotificationAction, PanelUser, RedirectPage, Resource};
 
 /// What the list applies of the query that the request asks for, which the `query` prop returns,
 /// so that the list shows what its records hold rather than what the query string said: the levels

@@ -3,12 +3,11 @@
 
 use laravel::prelude::*;
 
-use crate::Panel;
 use crate::PanelId;
 use crate::database_notifications::store::UserNotifications;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::tenancy::Segments;
+use crate::{Panel, PanelUser};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -45,12 +44,11 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
 
 /// All the user's notifications at once.
 pub(crate) mod all {
-    use crate::PanelId;
+    use crate::{PanelId, PanelUser};
     use laravel::prelude::*;
 
     use super::store;
     use crate::Panel;
-    use crate::http::PanelUser;
 
     /// Marks all the user's notifications as read: `PATCH {panel}/database-notifications`.
     pub(crate) async fn update<U: PanelUser, I: PanelId>(

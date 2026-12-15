@@ -6,9 +6,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{Answer, Call, Failure, Key, Tool};
+use crate::PanelUser;
 use crate::action::{ActionName, DeleteAction};
 use crate::ai::Operation;
-use crate::http::PanelUser;
 use crate::mcp::confirmation::{self, Ask};
 use crate::schema::ActionItem;
 

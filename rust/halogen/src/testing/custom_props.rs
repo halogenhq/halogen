@@ -1,9 +1,7 @@
-use laravel::auth::Authenticatable;
 use laravel::context::Context;
-use serde::Serialize;
 use serde_json::Value;
 
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// Asserts that the props that `panel` gives each of its asset modules' components named
 /// `component`, as its custom fields, columns and entries and its render hooks whose props are set
@@ -29,11 +27,7 @@ use crate::{Panel, PanelId};
 /// When `schema` isn't a JSON Schema, when the panel renders no `component` whose props are set once,
 /// and with every owner whose props `schema` doesn't describe, by each error's JSON pointer and rule.
 #[track_caller]
-pub fn assert_custom_props<U: Authenticatable + Serialize, P: PanelId>(
-    panel: &Panel<U, P>,
-    component: &str,
-    schema: &str,
-) {
+pub fn assert_custom_props<U: PanelUser, P: PanelId>(panel: &Panel<U, P>, component: &str, schema: &str) {
     let validator = validator(component, schema);
     let panel = match Context::current() {
         Some(_) => panel.with_plugins(Some(&laravel::config())),

@@ -9,10 +9,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
-use crate::http::PanelUser;
 use crate::schema::PageComponent;
 use crate::schema::props::PageError;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PanelUser};
 
 /// The cache key of the marker that `halogen:down` writes and `halogen:up` removes.
 pub(crate) const KEY: &str = "halogen.maintenance";

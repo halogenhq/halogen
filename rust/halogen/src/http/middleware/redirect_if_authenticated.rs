@@ -1,8 +1,7 @@
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
-use crate::http::PanelUser;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PanelUser};
 
 /// Sends logged-in users from the panel's guest pages to the panel's dashboard.
 pub(crate) struct RedirectIfAuthenticated<U, P: PanelId = Admin>(pub Panel<U, P>);

@@ -13,19 +13,18 @@ use laravel::rate_limit::{self, Limit};
 use laravel::session::Session;
 use laravel::validation::InvalidInput;
 
-use crate::Panel;
 use crate::PanelId;
 use crate::auth::confirmation::{self, PATH};
 use crate::auth::multi_factor_authentication as mfa;
 use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
 use crate::events::{PasswordConfirmationFailed, PasswordConfirmed, dispatch_security};
-use crate::http::PanelUser;
 use crate::http::handlers::auth::throttled;
 use crate::http::handlers::dashboard;
 use crate::http::handlers::multi_factor_challenge::code_sent;
 use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::schema::props::{MultiFactorChallengeInput, MultiFactorChallengeProvider};
+use crate::{Panel, PanelUser};
 
 /// Wrong answers of one user from one IP address, as the login allows for one login.
 const CONFIRMATION_LIMIT: Limit = Limit::per_minute(5);

@@ -3,12 +3,10 @@
 
 use std::borrow::Cow;
 
-use laravel::auth::Authenticatable;
 use laravel::config::Config;
-use serde::Serialize;
 
 use super::{AnyPanel, Panel};
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::panel_id::PanelId;
 use crate::plugin::{AssetModule, Stylesheet};
 use crate::render_hook::{HookComponent, HookRegistration, RegisteredHook};
@@ -41,7 +39,7 @@ impl<U> Clone for Assets<U> {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Loads the host's ES module, such as `AssetModule::new::<R>("/build/halogen-extensions/extensions.js")` for the
     /// renderer `R`, before the first page of the panel's layout. The module registers the components of the
     /// host's [`custom`](crate::custom) fields, columns, entries and pages:

@@ -10,8 +10,8 @@ use std::future::Future;
 use laravel::routing::Router;
 use laravel::session::Session;
 
+use crate::PanelUser;
 use crate::auth::multi_factor_authentication as mfa;
-use crate::http::PanelUser;
 
 /// The session key that holds the impersonator's key, as JSON, while they act as another user.
 pub(crate) const IMPERSONATOR: &str = "halogen.impersonator";

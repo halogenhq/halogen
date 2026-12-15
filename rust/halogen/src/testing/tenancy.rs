@@ -5,7 +5,6 @@ use std::any::TypeId;
 use std::sync::Arc;
 
 use laravel::Application;
-use laravel::auth::Authenticatable;
 use laravel::http::StatusCode;
 use laravel::http::client::Attachment;
 use laravel::testing::{MakesHttpRequests, TestRequest, TestResponse};
@@ -14,14 +13,13 @@ use serde_json::{Value, json};
 
 use super::{AssertsHalogenPages, ExportChoice, FormData, PassesMultiFactorChallenges, SubmitsHalogenForms, TestPanel};
 use crate::action::{DeleteAction, DeleteBulkAction};
-use crate::http::PanelUser;
 use crate::macro_support::{HasKey, StoredRecords};
 use crate::panel::{AnyPanel, Panels};
 use crate::resource::key_segment;
 use crate::tenancy::{self, Tenant};
-use crate::{ModelResource, Resource};
+use crate::{ModelResource, PanelUser, Resource};
 
-impl<U: Authenticatable + Serialize, T> TestPanel<'_, U, T> {
+impl<U: PanelUser, T> TestPanel<'_, U, T> {
     /// Sends the requests under `tenant`, at `{panel}/{tenant}`, where a panel with
     /// [`tenant`](crate::Panel::tenant)s answers its pages and resources, or on the tenant's host with
     /// a [tenant domain](crate::Panel::tenant_domain), as in

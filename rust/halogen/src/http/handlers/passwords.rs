@@ -5,10 +5,9 @@ use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::prelude::*;
 
-use crate::PanelId;
 use crate::auth::current_password::throttle_current_password;
-use crate::http::PanelUser;
 use crate::{Notification, Panel, Status};
+use crate::{PanelId, PanelUser};
 
 #[laravel::input]
 #[validate(authenticated)]

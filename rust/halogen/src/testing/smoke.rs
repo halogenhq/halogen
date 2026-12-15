@@ -9,11 +9,10 @@ use serde_json::{Map, Value};
 
 use super::{AssertableHalogenPage, AssertsHalogenPages, InteractsWithHalogen, PassesMultiFactorChallenges, TestPanel};
 use crate::action::DeleteAction;
-use crate::http::PanelUser;
 use crate::panel::Panels;
 use crate::resource::pages::visible_schema;
 use crate::schema::{Filter, Operation};
-use crate::{Admin, ModelResource, NestedResource, RecordAbility, Resource, tenancy};
+use crate::{Admin, ModelResource, NestedResource, PanelUser, RecordAbility, Resource, tenancy};
 
 /// The password that a create's password fields take, longer than any panel's minimum.
 const PASSWORD: &str = "smoke-Test-password-2026";

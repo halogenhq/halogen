@@ -1,8 +1,7 @@
 use laravel::http::{Method, Middleware, Next};
 use laravel::prelude::*;
 
-use crate::http::PanelUser;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PanelUser};
 
 /// The set-up page's path under the panel's.
 pub(crate) const SET_UP_PATH: &str = "/multi-factor-authentication/set-up";

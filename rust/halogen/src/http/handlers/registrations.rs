@@ -9,7 +9,6 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, ValidationError};
 use serde_json::{Map, Value};
 
-use crate::PanelId;
 use crate::auth::{AuthSlugs, NewAccount, Registration, RegistrationFields, validate};
 use crate::events::{Registered, dispatch_security};
 use crate::form::Form;
@@ -18,6 +17,7 @@ use crate::http::handlers::{dashboard, verification};
 use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::{Panel, auth};
+use crate::{PanelId, PanelUser};
 
 /// Sign-ups from one IP address, as in Filament's `Register`.
 const IP_LIMIT: Limit = Limit::per_minute(2);
@@ -138,6 +138,6 @@ fn form<P: Registration>(panel: &AnyPanel<P::User>) -> Form<P::Data> {
 }
 
 /// Where the sign-up form posts.
-pub(crate) fn url<U: crate::http::PanelUser>(panel: &AnyPanel<U>) -> String {
+pub(crate) fn url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     panel.url(&format!("/{}", panel.auth.slugs.registration))
 }

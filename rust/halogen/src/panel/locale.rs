@@ -4,11 +4,10 @@ use std::any::TypeId;
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use laravel::auth::Authenticatable;
 use laravel::http::Request;
-use serde::Serialize;
 
 use super::{AnyPanel, Panel};
+use crate::PanelUser;
 use crate::i18n::{self, Translator};
 use crate::panel_id::PanelId;
 use crate::resource::BoxFuture;
@@ -69,7 +68,7 @@ impl<U> Clone for Localization<U> {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Shows the panel in `locale`, a BCP 47 tag such as `vi` or `pt-BR`. It defaults to `en`, the
     /// locale of the messages that Halogen ships; another needs its messages from
     /// [`translations`](Self::translations), or the panel fails to boot. `<html lang dir>` follows the

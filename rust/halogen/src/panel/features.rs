@@ -4,18 +4,17 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use laravel::auth::{Ability, Authenticatable};
+use laravel::auth::Ability;
 use laravel::mail::Address;
 use laravel::notification::Receives;
 use laravel::time::ZonedDateTimeArithmetic;
-use serde::Serialize;
 
 use super::{AnyPanel, Panel};
+use crate::PanelUser;
 use crate::activity_log::ActivityLog;
 use crate::collaboration::drafts::Drafts;
 use crate::discussions::{DiscussionChannel, DiscussionMail, DiscussionNotification, DiscussionReason, Discussions};
 use crate::global_search::GlobalSearchProvider;
-use crate::http::PanelUser;
 use crate::panel_id::PanelId;
 use crate::resource::BoxAbility;
 use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
@@ -91,7 +90,7 @@ impl<U> Default for GlobalSearchOptions<U> {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Keeps the panel's activity log in the table of the model `S`, which
     /// `#[derive(halogen::ActivityLogStore)]` declares and `halogen:install --activity-log` writes: who created,
     /// updated or deleted which record, or ran which action on it, with the fields that changed, and

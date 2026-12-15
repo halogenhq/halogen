@@ -16,8 +16,8 @@ use std::sync::Arc;
 use laravel::context::{self, Context};
 use serde::{Deserialize, Serialize};
 
+use crate::PanelUser;
 use crate::events::{ORIGIN, Origin};
-use crate::http::PanelUser;
 use crate::panel::{AnyPanel, CURRENT, CURRENT_URL};
 use crate::tenancy::{Identified, Routing};
 
@@ -57,10 +57,7 @@ impl Workplace {
 
     /// The workplace of a request of `panel`, under `tenant` when it has one, whose writes come from
     /// the current request's origin.
-    pub(crate) fn of<U: laravel::auth::Authenticatable + Serialize>(
-        panel: &AnyPanel<U>,
-        tenant: Option<Identified>,
-    ) -> Self {
+    pub(crate) fn of<U: PanelUser>(panel: &AnyPanel<U>, tenant: Option<Identified>) -> Self {
         let root = panel.root_url("");
         Self {
             panel: Some(panel.name()),

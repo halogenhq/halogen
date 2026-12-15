@@ -15,12 +15,11 @@ use super::definition::{self, Authorization, Denied, RecordFn, UserBadgeFn, Word
 use super::run::{check_modal, input_json_schema, modal_for, modal_upload_rules, throttle, validate_with_files};
 use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit, Relationships};
-use crate::Badge;
 use crate::form::{FileRules, Form};
-use crate::http::PanelUser;
 use crate::resource::{BoxAbility, BoxFuture, ModelResource};
 use crate::schema::{self, BuiltinActionName};
 use crate::url::is_safe_url;
+use crate::{Badge, PanelUser};
 
 /// An action of the resource `R` that runs on no record, such as pulling a partner's feed into the
 /// posts. `authorize` decides whether the user may run it, and `handle` runs it with the input its

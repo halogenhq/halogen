@@ -20,8 +20,8 @@ use laravel::http::{HeaderValue, StatusCode, header};
 use laravel::prelude::*;
 
 use super::{Grant, Mcp, ResourceScope, Scope};
+use crate::PanelUser;
 use crate::events::{ACTOR, PANEL};
-use crate::http::PanelUser;
 use crate::http::middleware::panel_access;
 use crate::panel::AnyPanel;
 

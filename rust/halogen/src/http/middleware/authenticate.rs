@@ -3,9 +3,9 @@ use laravel::http::{Method, Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
 use crate::events::{ACTOR, AuthorizationDenied, Origin, PANEL, dispatch_security};
-use crate::http::{PanelUser, memo};
+use crate::http::memo;
 use crate::panel::AnyPanel;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PanelUser};
 
 /// Lets in only logged-in users that the panel's access rule allows. Guests go to the panel's
 /// login page, or to the application's when the panel has none.

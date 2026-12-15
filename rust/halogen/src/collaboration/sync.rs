@@ -25,15 +25,14 @@ use yrs::updates::decoder::Decode;
 use yrs::{Any, Doc, Out, ReadTxn, Transact, Update, Xml, XmlFragment, XmlOut};
 
 use super::drafts::{Document, PanelDrafts};
-use crate::PanelId;
 use crate::broadcast::{ChannelTenant, is_connected, key_text, panel_segment, segment};
 use crate::form::{Field, FieldAccess, FieldStates};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, SavedRecord};
 use crate::schema::{CollaborationAccepted, CollaborationSync, CollaborationUpdate, CollaborationUpdated, Operation};
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
+use crate::{PanelId, PanelUser};
 
 /// The message that relays an update on the document's channel.
 pub(crate) const UPDATED: &str = "halogen.collaboration";

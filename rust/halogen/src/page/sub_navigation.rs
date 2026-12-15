@@ -8,13 +8,12 @@ use std::sync::Arc;
 use laravel::inertia;
 
 use super::record::{AnyRecordPage, RecordPage, RegisteredRecordPage};
-use crate::http::PanelUser;
 use crate::http::routes::RECORD_SEGMENTS;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{ManagesRelation, OwnedBy, RelationManager};
 use crate::resource::{ErasedRecord, key_segment};
 use crate::schema::{self, Icon};
-use crate::{ModelResource, RecordAbility, Resource};
+use crate::{ModelResource, PanelUser, RecordAbility, Resource};
 
 /// The path of the record page at `page` under the record whose route key is `key`, of the resource
 /// at `resource`, as the page's schema gives it: `posts/12/seo-preview`, or under a cluster's path,

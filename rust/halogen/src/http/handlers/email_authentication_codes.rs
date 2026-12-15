@@ -4,12 +4,11 @@
 use laravel::prelude::*;
 use laravel::session::Session;
 
-use crate::Panel;
 use crate::PanelId;
 use crate::auth::Challenge;
-use crate::http::PanelUser;
 use crate::http::handlers::email_authentication::email;
 use crate::http::handlers::multi_factor_challenge::code_sent;
+use crate::{Panel, PanelUser};
 
 /// Mails the user a code, which replaces the last one, twice a minute at most, as the challenge's
 /// "Send a new code" does.

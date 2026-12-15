@@ -9,12 +9,12 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::session::Session;
 
-use crate::PanelId;
 use crate::http::handlers::dashboard;
-use crate::http::{PanelUser, throttle};
+use crate::http::throttle;
 use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::{Notification, Panel, Status};
+use crate::{PanelId, PanelUser};
 
 /// The session key that asks the prompt to send a link as it shows, which a save of the user's
 /// profile puts, since the save may have changed the address.

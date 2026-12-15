@@ -9,14 +9,13 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::resources::{hide_fields, option_labels, respond_with};
-use crate::PanelId;
 use crate::form::{Field, OptionFormGrant, file_urls, located, search_results};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, RecordOptions, SavedRecord, Update};
 use crate::schema::{self, Operation, OptionForm, SelectOption};
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
+use crate::{PanelId, PanelUser};
 
 /// What a select's options endpoint answers: its options, or with `?page=`, a relationship select's
 /// page of them with their total, as laravel-rust's paginator serializes it.

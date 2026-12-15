@@ -6,8 +6,8 @@ use std::sync::Arc;
 use laravel::auth::Ability;
 
 use super::build::is_visible;
+use crate::PanelUser;
 use crate::action::{MenuAction, UserMenuAction};
-use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::resource::BoxAbility;

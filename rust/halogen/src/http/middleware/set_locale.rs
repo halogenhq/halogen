@@ -1,9 +1,8 @@
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
-use crate::http::PanelUser;
 use crate::i18n;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PanelUser};
 
 /// Resolves the request's locale, in which the handlers' messages, the shared catalog and
 /// `<html lang dir>` are written, its formatting locale, in which numbers and dates are written, and

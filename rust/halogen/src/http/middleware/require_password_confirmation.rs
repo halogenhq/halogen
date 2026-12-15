@@ -2,8 +2,7 @@ use laravel::http::{Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
 use crate::auth::confirmation;
-use crate::http::PanelUser;
-use crate::{Admin, Panel, PanelId};
+use crate::{Admin, Panel, PanelId, PanelUser};
 
 /// Tells the panel's actions whether the logged-in user confirmed it's them within the panel's
 /// [`password_confirmation`](Panel::password_confirmation) timeout, and sends a visit whose run of an

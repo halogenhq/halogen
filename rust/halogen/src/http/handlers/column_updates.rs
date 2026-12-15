@@ -5,14 +5,13 @@ use serde_json::{Map, Value};
 
 use super::field_options::FieldOptions;
 use super::resources::ROW;
-use crate::PanelId;
 use crate::form::save_alone;
-use crate::http::PanelUser;
 use crate::resource::Update;
 use crate::schema::{self, BuiltinColumn, Status};
 use crate::table::columns::write_cell;
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
+use crate::{PanelId, PanelUser};
 
 /// Writes one column of a record from its cell in the list: `PATCH {panel}/{resource}/{key}/columns/{column}`
 /// with `{ "value", "version" }`, for a `ToggleColumn`, `CheckboxColumn`, `SelectColumn` or

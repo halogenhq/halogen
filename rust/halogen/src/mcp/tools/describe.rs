@@ -6,10 +6,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{Answer, Call, Failure, Tool, allowed, can, reachable, run_action, unknown_resource};
-use crate::Resource;
 use crate::ai::Operation;
-use crate::http::PanelUser;
 use crate::resource::exposed::Interface;
+use crate::{PanelUser, Resource};
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

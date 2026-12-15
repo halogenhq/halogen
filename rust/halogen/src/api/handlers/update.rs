@@ -6,8 +6,8 @@ use serde_json::Value;
 
 use super::show::{answer, tag};
 use super::{Call, Place, RouteParams, body};
+use crate::PanelUser;
 use crate::ai::Operation;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::Updated;
 

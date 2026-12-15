@@ -1,13 +1,12 @@
 //! The panel's own files: the uploads that wait for a save, and the files of queued exports and
 //! imports, on a private disk.
 
-use laravel::auth::Authenticatable;
 use laravel::config::Config;
 use laravel::config::filesystems::{DiskConfig, Filesystems};
 use laravel::time::ZonedDateTimeArithmetic;
-use serde::Serialize;
 
 use super::{AnyPanel, Panel};
+use crate::PanelUser;
 use crate::import::Importer;
 use crate::panel_id::PanelId;
 
@@ -36,7 +35,7 @@ impl Default for Files {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Refuses an upload, with a `422` on the file, once the uploads that one user's saves haven't
     /// taken yet would hold more than `bytes`. Without it, the per-user throttle of 60 uploads a
     /// minute and each field's `max_size` bound them.

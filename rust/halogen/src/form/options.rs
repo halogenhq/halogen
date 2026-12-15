@@ -6,16 +6,15 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-use crate::Resource;
 use crate::form::{
     FieldAccess, Form, item_fields, item_form_fields, item_search_result_labels, located, search_result_labels,
     search_results,
 };
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::RecordOptions;
 use crate::schema::SelectOption;
 use crate::schema::props::{OptionLabel, OptionLabels};
+use crate::{PanelUser, Resource};
 
 /// The options that `field` of `form`, a select of a page's own form or of its lists' items, offers
 /// `user`, whose `access` to the form decides what they may change, as a dashboard's filters, a

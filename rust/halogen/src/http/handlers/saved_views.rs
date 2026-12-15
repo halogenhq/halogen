@@ -13,8 +13,6 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, Sometimes};
 use serde_json::Value;
 
-use crate::PanelId;
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
 use crate::resource::pages::applied;
@@ -25,6 +23,7 @@ use crate::schema::{self, Status};
 use crate::table::saved_view::{view_layout, view_query};
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
+use crate::{PanelId, PanelUser};
 
 /// The header of a partial reload, which Inertia sends with the page's component, as a list's
 /// own visits do when they change its query.

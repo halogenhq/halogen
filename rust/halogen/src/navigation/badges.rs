@@ -11,7 +11,7 @@ use super::build::{
     Found, can_open, can_open_activity, find, is_visible, own_item, page_url, resource_type, resource_url,
 };
 use super::items::{Badge, NavigationItem};
-use crate::http::PanelUser;
+use crate::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema;
 

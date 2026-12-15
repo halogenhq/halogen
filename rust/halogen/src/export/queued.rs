@@ -44,11 +44,10 @@ use serde_json::Value;
 
 use super::{ExportAction, ExportRequest, ExportedColumn, Sheet};
 use crate::form::disk;
-use crate::http::PanelUser;
 use crate::relation_manager::{Managed, reach};
 use crate::schema::Status;
 use crate::workplace::Workplace;
-use crate::{Notification, NotificationAction};
+use crate::{Notification, NotificationAction, PanelUser};
 
 /// The directory of a files disk that holds the users' exported files and the failed rows of their
 /// imports, one directory for each user and resource.

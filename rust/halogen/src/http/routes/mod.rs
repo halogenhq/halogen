@@ -9,12 +9,10 @@ use laravel::inertia;
 use laravel::prelude::*;
 use laravel::session::StartSession;
 
-use crate::PanelId;
 use crate::cluster::InCluster;
 use crate::collaboration;
 use crate::custom::CustomPage;
 use crate::dashboard::Dashboard;
-use crate::http::PanelUser;
 use crate::http::handlers::{
     access_tokens, action_runs, activity, ai_clients, app_authentication, assets, auth, authorization_server,
     bulk_action_runs, column_updates, dashboard, database_notifications, discussions, email_authentication,
@@ -38,6 +36,7 @@ use crate::renderer::namespace;
 use crate::rich_content;
 use crate::tenancy::{PARENT, PARENT_KEY};
 use crate::{Panel, Renderer, csp};
+use crate::{PanelId, PanelUser};
 
 /// The first segments of the panel's own paths besides its login pages', whose slugs the panel sets.
 /// A fixed segment beats a resource's or a page's `/{slug}` whatever the method, so a slug among them

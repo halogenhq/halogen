@@ -21,13 +21,12 @@ use serde_json::{Map, Value};
 use crate::events::{ActionRan, BulkActionRan, FieldChange, MASKED};
 use crate::export::owner;
 use crate::form::save_alone;
-use crate::http::PanelUser;
 use crate::i18n;
 use crate::panel::AnyPanel;
 use crate::resource::Update;
 use crate::schema::Status;
 use crate::table::option_text;
-use crate::{Notification, NotificationAction, Resource};
+use crate::{Notification, NotificationAction, PanelUser, Resource};
 
 /// How long a run's undo works at most, for a toast that never told the server it closed.
 const LIFETIME_MINUTES: i64 = 10;

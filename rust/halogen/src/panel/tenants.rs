@@ -4,19 +4,17 @@
 use std::any::TypeId;
 use std::borrow::Cow;
 
-use laravel::auth::Authenticatable;
 use laravel::http::IntoMiddleware;
-use serde::Serialize;
 
 use super::Panel;
-use crate::ModelColumn;
 use crate::boot::short_name;
 use crate::navigation::MenuItem;
 use crate::page::Page;
 use crate::panel_id::PanelId;
 use crate::tenancy::{self, HasTenants, SlugAttribute, Tenant, TenantPage};
+use crate::{ModelColumn, PanelUser};
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Gives the panel tenants of the type `T`, such as the publications that a magazine's staff write
     /// for, as Filament's `tenant(Team::class)`: each user belongs to several, through
     /// [`HasTenants<T>`], and switches between them in the tenant menu at the top of the sidebar.

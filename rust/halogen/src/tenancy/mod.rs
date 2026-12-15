@@ -24,8 +24,8 @@ use serde::de::{DeserializeOwned, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
+use crate::PanelUser;
 use crate::boot::and_list;
-use crate::http::PanelUser;
 use crate::http::routes::{PANEL_SEGMENTS, TENANT_ROOT_SEGMENTS};
 use crate::model_column::HasKey;
 use crate::navigation::MenuItem;

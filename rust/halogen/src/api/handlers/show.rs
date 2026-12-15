@@ -5,9 +5,9 @@ use laravel::prelude::*;
 use serde_json::Value;
 
 use super::{Call, Place, RouteParams};
+use crate::PanelUser;
 use crate::ai::Operation;
 use crate::api::etag::{etag, none_match_fails};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::ExposedRecord;
 

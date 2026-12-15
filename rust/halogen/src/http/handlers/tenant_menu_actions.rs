@@ -2,10 +2,9 @@ use laravel::prelude::*;
 use serde_json::{Map, Value};
 
 use super::user_menu_actions;
-use crate::Panel;
 use crate::PanelId;
-use crate::http::PanelUser;
 use crate::tenancy::Segments;
+use crate::{Panel, PanelUser};
 
 /// Runs an action of the tenant menu, `POST {panel}/{tenant}/tenant-menu/actions/{action}`, for the
 /// logged-in user under the request's tenant, as an action of the user menu runs: an unknown action,

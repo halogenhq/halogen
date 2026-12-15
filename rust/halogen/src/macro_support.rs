@@ -54,13 +54,12 @@ use std::any::Any;
 use laravel::auth::Authenticatable;
 use serde_json::{Map, Value};
 
-use crate::Resource;
 use crate::events::{Origin, PANEL};
 use crate::form::{FieldAccess, Form, FormData, FormValue, Operation, OptionFormGrant};
-use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
 use crate::schema;
+use crate::{PanelUser, Resource};
 
 /// The future that `make` returns, built in a call of its own and kept on the heap, so that the future
 /// that awaits it holds a pointer rather than the future. A queue that runs its jobs inline, as the
@@ -76,7 +75,7 @@ where
 
 /// The URL of `page` of the resource at `slug` in the request's panel, as
 /// [`current_url`] gives it, with a record's page by the route key that `route_key` reads of it.
-pub fn page_url<U: Authenticatable + serde::Serialize, M: ?Sized>(
+pub fn page_url<U: PanelUser, M: ?Sized>(
     page: crate::ResourcePage<'_, M>,
     slug: &str,
     simple: bool,

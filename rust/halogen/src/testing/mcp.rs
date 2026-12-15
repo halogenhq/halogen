@@ -6,11 +6,10 @@ use laravel::testing::{MakesHttpRequests, TestRequest, TestResponse};
 use serde_json::{Map, Value, json};
 
 use super::{AssertsQueuedActions, TestAccessToken, TestPanel};
-use crate::Resource;
 use crate::action::ActionName;
 use crate::ai::Scope;
-use crate::http::PanelUser;
 use crate::mcp::Tool;
+use crate::{PanelUser, Resource};
 
 /// The protocol version that the client speaks: the newest that the server's SDK knows, which
 /// carries it in each request's headers and `_meta`.

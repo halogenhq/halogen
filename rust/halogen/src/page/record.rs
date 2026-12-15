@@ -16,14 +16,13 @@ use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{
     FileRules, Form, FormInput, ItemKeys, Operation, StoredFiles, UploadTarget, store_files, upload_rules,
 };
-use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
 use crate::http::routes::RECORD_SEGMENTS;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::{self, Icon, SelectOption, Width};
-use crate::{ModelResource, RecordAbility, Resource};
+use crate::{ModelResource, PanelUser, RecordAbility, Resource};
 
 /// A page of one record of a resource, such as a post's SEO preview or the contact details of a
 /// member of the staff: a form typed by its data, as a [`Page`](super::Page)'s is, that `mount` fills
