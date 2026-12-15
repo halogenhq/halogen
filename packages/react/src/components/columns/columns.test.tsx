@@ -92,7 +92,7 @@ describe('TextColumnCell', () => {
     });
 
     it('takes the tooltip, color, icon and description that the row carries for the cell', async () => {
-        const record = {
+        const record: ResourceRecord = {
             $cells: {
                 value: { tooltip: 'ada@example.com', color: 'danger', icon: 'pin', description: 'Two left' },
             },
@@ -260,7 +260,7 @@ describe('IconColumnCell', () => {
     });
 
     it('takes the icon, color and tooltip that the row carries for the cell', async () => {
-        const record = { $cells: { value: { icon: 'eye', color: 'warning', tooltip: 'Half full' } } };
+        const record: ResourceRecord = { $cells: { value: { icon: 'eye', color: 'warning', tooltip: 'Half full' } } };
         render(<IconColumnCell column={icons} value="students" record={record} />);
         const icon = await screen.findByRole('img', { name: 'students' });
         expect([...icon.classList]).toEqual(expect.arrayContaining(['lucide-eye', 'color-warning']));

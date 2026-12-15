@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -179,7 +180,7 @@ func TestAValidationMessageReplacesItsRulesMessageAndNamesTheAttribute(t *testin
 	resource := stories(t, func(inputs map[string]*bind.Input) {
 		inputs["title"].RequiredOn = []schema.Operation{schema.OperationCreate}
 		inputs["title"].Attribute = "headline"
-		inputs["title"].Messages = map[string]string{"required": "Give the story a :attribute."}
+		inputs["title"].Messages = map[string]i18n.Label{"required": i18n.LabelOf("Give the story a :attribute.")}
 	})
 
 	_, err := resource.validate(submit(http.MethodPost, `{"title":""}`), schema.OperationCreate, nil)

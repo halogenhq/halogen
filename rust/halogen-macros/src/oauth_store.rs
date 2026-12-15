@@ -316,7 +316,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                         if revoked == 0 {
                             return #ok(#none);
                         }
-                        let created = <Self as #oauth::OauthStore<#user>>::create_token(user, row).await?;
+                        let created = <Self as ::halogen::store::OauthStore<#user>>::create_token(user, row).await?;
                         #ok(#some(created))
                     })
                     .await

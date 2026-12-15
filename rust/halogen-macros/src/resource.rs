@@ -94,8 +94,8 @@ use self::writes::write_helpers;
 pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let block: ItemImpl = syn::parse2(item)?;
     match crate::args::Declared::parse(args)? {
-        crate::args::Declared::Store(args) => crate::store::expand(args, block),
-        crate::args::Declared::Model(args) => generate(args, block, None),
+        crate::args::Declared::Store(args) => crate::store::expand(*args, block),
+        crate::args::Declared::Model(args) => generate(*args, block, None),
     }
 }
 
