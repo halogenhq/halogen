@@ -206,7 +206,9 @@ impl Report {
             text.push('\n');
             plans(&mut text, scale);
         }
-        text.push_str("### Initial JavaScript per page\n\n| Page | Files | Size | gzip |\n|---|--:|--:|--:|\n");
+        if !self.bundle.is_empty() {
+            text.push_str("### Initial JavaScript per page\n\n| Page | Files | Size | gzip |\n|---|--:|--:|--:|\n");
+        }
         for page in &self.bundle {
             let _ = writeln!(
                 text,

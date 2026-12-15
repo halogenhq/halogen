@@ -23,7 +23,7 @@
 //! | `BENCH_SAMPLES` | `30` | The most samples of a case |
 //! | `BENCH_MIN_SAMPLES` | `5` | The fewest samples of a case, which `BENCH_CASE_SECONDS` can't cut |
 //! | `BENCH_CASE_SECONDS` | `10` | How long a case samples for, past its fewest samples |
-//! | `BENCH_CASES` | | The only cases to measure, as `posts: list,posts: bell reload` |
+//! | `BENCH_CASES` | | The only cases to measure, as `posts: list,posts: bell reload`, without the bundle |
 //! | `BENCH_PLAN_SECONDS` | `1200` | How long the run's plans may run their statements on MySQL and MariaDB |
 //! | `BENCH_REUSE` | | `1` keeps the database that a run with the same `APP_KEY` left, not `migrate:fresh --seed` |
 //! | `BENCH_OUT` | `target/bench/<engine>.json` | The JSON report |
@@ -146,7 +146,11 @@ async fn run(settings: Settings) -> laravel::Result<bool> {
             engine: settings.engine.clone(),
             server: plans::server(&settings.engine).await?,
             scales,
-            bundle: bundle::pages::<React>()?,
+            bundle: if settings.cases.is_empty() {
+                bundle::pages::<React>()?
+            } else {
+                Vec::new()
+            },
         };
 
         report.write(&settings.out)?;
