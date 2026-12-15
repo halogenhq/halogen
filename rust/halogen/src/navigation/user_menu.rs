@@ -8,6 +8,7 @@ use laravel::auth::Ability;
 use super::build::is_visible;
 use crate::action::{MenuAction, UserMenuAction};
 use crate::http::PanelUser;
+use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::resource::BoxAbility;
 use crate::schema::{self, Color, Icon};
@@ -45,7 +46,7 @@ impl<U> Clone for MenuTarget<U> {
 ///     .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
 /// ```
 pub struct MenuItem<U> {
-    label: Cow<'static, str>,
+    label: Label,
     target: MenuTarget<U>,
     icon: Option<Icon>,
     color: Option<Color>,
@@ -59,8 +60,9 @@ impl<U> std::fmt::Debug for MenuItem<U> {
 }
 
 impl<U: PanelUser> MenuItem<U> {
-    /// A link that the panel needs a [`url`](Self::url) for.
-    pub fn new(label: impl Into<Cow<'static, str>>) -> Self {
+    /// A link that the panel needs a [`url`](Self::url) for, labelled in words, or by a catalog's key,
+    /// which reads in the request's locale.
+    pub fn new(label: impl Into<Label>) -> Self {
         Self {
             label: label.into(),
             target: MenuTarget::None,
@@ -142,7 +144,7 @@ impl<U: PanelUser> MenuItem<U> {
             return Ok(None);
         }
         let item = schema::MenuItem {
-            label: self.label.to_string(),
+            label: self.label.text(),
             icon: self.icon,
             color: self.color,
             ..schema::MenuItem::default()

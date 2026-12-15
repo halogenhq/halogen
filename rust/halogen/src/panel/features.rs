@@ -7,23 +7,20 @@ use std::time::Duration;
 use laravel::auth::{Ability, Authenticatable};
 use laravel::mail::Address;
 use laravel::notification::Receives;
-use laravel::time::Span;
+use laravel::time::ZonedDateTimeArithmetic;
 use serde::Serialize;
 
 use super::{AnyPanel, Panel};
-use crate::activity_log::{ActivityLog, ActivityLogStore};
-use crate::collaboration::CollaborationDraftStore;
+use crate::activity_log::ActivityLog;
 use crate::collaboration::drafts::Drafts;
-use crate::discussions::{
-    DiscussionChannel, DiscussionMail, DiscussionNotification, DiscussionReason, DiscussionStore, Discussions,
-};
+use crate::discussions::{DiscussionChannel, DiscussionMail, DiscussionNotification, DiscussionReason, Discussions};
 use crate::global_search::GlobalSearchProvider;
 use crate::http::PanelUser;
 use crate::panel_id::PanelId;
 use crate::resource::BoxAbility;
-use crate::saved_views::SavedViewStore;
 use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
 use crate::schema::{Key, KeyBinding};
+use crate::store::{ActivityLogStore, CollaborationDraftStore, DiscussionStore, SavedViewStore};
 
 /// How long the palette waits for the user to stop typing before it searches the records, as
 /// Filament's `globalSearchDebounce` default.
@@ -96,7 +93,7 @@ impl<U> Default for GlobalSearchOptions<U> {
 
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Keeps the panel's activity log in the table of the model `S`, which
-    /// `#[halogen::activity_log]` declares and `halogen:install --activity-log` writes: who created,
+    /// `#[derive(halogen::ActivityLogStore)]` declares and `halogen:install --activity-log` writes: who created,
     /// updated or deleted which record, or ran which action on it, with the fields that changed, and
     /// who logged in or out, reset their password, was denied a page, or exported or imported records.
     ///
@@ -109,7 +106,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Each entry of a write is written in the write's transaction, and commits or rolls back with
     /// it. A record's View page shows its timeline to the users whom its policy's `view_activity`, or
     /// else its `view`, allows. A resource that `without_activity_log` leaves out records nothing.
-    pub fn activity_log<S: ActivityLogStore<U>>(mut self) -> Self {
+    pub fn activity_log<S: ActivityLogStore<U> + laravel::model::Model>(mut self) -> Self {
         self.checks.sets("activity_log");
         let (page, retention) = self
             .features
@@ -148,18 +145,19 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 
     /// Keeps the [`activity_log`](Self::activity_log)'s entries for `retention`, as in
     /// `.activity_log_retention(1.year())`, rather than forever: `halogen:prune`, which the
-    /// application schedules, deletes the panel's older entries. A span of months or years counts
+    /// application schedules, deletes the panel's older entries. A length of months or years counts
     /// back from the moment of the prune on the calendar.
     ///
     /// # Panics
     ///
     /// When `retention` isn't positive, so that the panel fails to build.
     #[track_caller]
-    pub fn activity_log_retention(mut self, retention: Span) -> Self {
+    pub fn activity_log_retention(mut self, retention: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let retention = retention.into();
         self.checks.sets("activity_log_retention");
         assert!(
-            retention.is_positive(),
-            "the activity log's retention `{retention}` isn't positive"
+            !crate::time::exact(retention).is_zero(),
+            "the activity log's retention isn't positive"
         );
         match &mut self.features.activity_log {
             Some(log) => log.retention = Some(retention),
@@ -181,7 +179,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// How long the palette waits for the user to stop typing before it searches the records: 500 ms
     /// unless set, as Filament's. The panel fails to boot when `debounce` is over 5 seconds, which
     /// no typing waits for.
-    pub fn global_search_debounce(mut self, debounce: Duration) -> Self {
+    pub fn global_search_debounce(mut self, debounce: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let debounce = crate::time::exact(debounce);
         self.checks.sets("global_search_debounce");
         if debounce > Duration::from_secs(5) {
             self.checks
@@ -243,7 +242,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 
     /// Keeps each user's views of the resources' lists in the table of the model `S`, which
-    /// `#[halogen::saved_view]` declares and `halogen:install --saved-views` writes, and gives every
+    /// `#[derive(halogen::SavedViewStore)]` declares and `halogen:install --saved-views` writes, and gives every
     /// list a Views menu in its toolbar, unless its table is
     /// [`without_saved_views`](crate::table::Table::without_saved_views):
     ///
@@ -264,14 +263,14 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// ```
     ///
     /// Others apply a shared view or save a copy of their own, and only its owner changes it.
-    pub fn saved_views<S: SavedViewStore<U>>(mut self) -> Self {
+    pub fn saved_views<S: SavedViewStore<U> + laravel::model::Model>(mut self) -> Self {
         self.checks.sets("saved_views");
         self.features.saved_views = Some(saved_view_store::of::<S, U>());
         self
     }
 
     /// Keeps the drafts of the [`collaborative`](crate::form::RichEditor::collaborative) fields in the
-    /// table of the model `S`, which `#[halogen::collaboration_draft]` declares and
+    /// table of the model `S`, which `#[derive(halogen::CollaborationDraftStore)]` declares and
     /// `halogen:install --collaboration` writes. The panel fails to boot with a collaborative field
     /// and no drafts.
     pub fn collaboration_drafts<S: CollaborationDraftStore>(mut self) -> Self {
@@ -292,11 +291,12 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// When `retention` isn't positive, so that the panel fails to build.
     #[track_caller]
-    pub fn collaboration_draft_retention(mut self, retention: Span) -> Self {
+    pub fn collaboration_draft_retention(mut self, retention: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let retention = retention.into();
         self.checks.sets("collaboration_draft_retention");
         assert!(
-            retention.is_positive(),
-            "the collaborative drafts' retention `{retention}` isn't positive"
+            !crate::time::exact(retention).is_zero(),
+            "the collaborative drafts' retention isn't positive"
         );
         match &mut self.features.collaboration_drafts {
             Some(drafts) => drafts.retention = retention,
@@ -312,7 +312,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
     /// Keeps the discussions of the resources and pages that ask for one, `#[halogen::resource(..,
     /// discussions)]` and `#[halogen::page(.., discussions)]`, in the table of the model `S`, which
-    /// `#[halogen::discussion]` declares and `halogen:install --discussions` writes:
+    /// `#[derive(halogen::DiscussionStore)]` declares and `halogen:install --discussions` writes:
     ///
     /// ```ignore
     /// Panel::new(AdminPolicy::view_panel)
@@ -322,7 +322,7 @@ impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
     ///
     /// A message notifies the users it mentions, and a reply its thread's participants, through the
     /// panel's [`database_notifications`](Self::database_notifications), which come first.
-    pub fn discussions<S: DiscussionStore<U>>(mut self) -> Self {
+    pub fn discussions<S: DiscussionStore<U> + laravel::model::Model>(mut self) -> Self {
         if self.notifications.database.is_none() {
             self.checks.problem(
                 "discussions notify through the panel's database notifications: call `database_notifications::<S>()` \

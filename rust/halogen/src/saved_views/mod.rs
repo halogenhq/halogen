@@ -6,11 +6,12 @@
 //! list's link, and each time it is applied, its state goes through the table's whitelist as it
 //! stands. The table and its queries live in the host, so that `halogen` builds without a database
 //! driver: `halogen:install --saved-views` writes the model, whose
-//! `#[halogen::saved_view(user = User)]` implements [`SavedViewStore`] for it.
+//! `#[derive(halogen::SavedViewStore)]` implements [`SavedViewStore`](crate::store::SavedViewStore) for it.
 //!
 //! ```ignore
 //! #[model(table = "saved_views")]
-//! #[halogen::saved_view(user = User)]
+//! #[derive(halogen::SavedViewStore)]
+//! #[saved_view(user = User)]
 //! pub struct SavedView {
 //!     pub id: Ulid,
 //!     pub user_id: i64,
@@ -29,4 +30,4 @@
 
 pub(crate) mod store;
 
-pub use self::store::{NewSavedView, SavedViewChanges, SavedViewStore};
+pub use self::store::{NewSavedView, SavedViewChanges};

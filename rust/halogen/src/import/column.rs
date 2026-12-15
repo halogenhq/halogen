@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use crate::ModelColumn;
 use crate::form::FormValue;
+use crate::i18n::Label;
 
 /// A column of the model `M` that an import writes from a column of the file, as in
 /// `ImportColumn::new(Subscriber::email).required_mapping()`.
@@ -33,7 +34,7 @@ type BoxCast = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 #[derive(Clone)]
 pub(super) struct Column {
     pub(super) name: &'static str,
-    pub(super) label: Option<String>,
+    pub(super) label: Option<Label>,
     pub(super) required_mapping: bool,
     pub(super) is_list: bool,
     pub(super) decode: fn(Value) -> Value,
@@ -105,8 +106,8 @@ impl<M> ImportColumn<M> {
     }
 
     /// Sets the label that the import's dialog shows, and that it matches the file's headers with,
-    /// which defaults to the form field's.
-    pub fn label(mut self, label: impl Into<String>) -> Self {
+    /// words or a catalog's key in the request's locale, which defaults to the form field's.
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
         self.column.label = Some(label.into());
         self
     }

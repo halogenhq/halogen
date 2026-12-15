@@ -97,7 +97,7 @@ func TestAPanelAddsActionsAndColumnsToEveryResourceUnderItsPolicy(t *testing.T) 
 	halogentest.CallAction(editor.Client, "/admin/clippings/hanoi.png", "pin", nil).AssertOK()
 	halogentest.CallAction(editor.Client, "/admin/clippings/hue.png", "pin", nil).AssertForbidden()
 	halogentest.CallResourceAction(editor.Client, "/admin/clippings", "sync", nil).AssertOK()
-	halogentest.CallBulkAction(editor.Client, "/admin/clippings", "archive", []string{"hanoi.png", "hue.png"}, nil).AssertOK()
+	halogentest.CallBulkAction(editor.Client, "/admin/clippings", "archive", []any{"hanoi.png", "hue.png"}, nil).AssertOK()
 	if want := []string{"pin clippings/hanoi.png", "sync clippings", "archive hanoi.png"}; !slices.Equal(ran, want) {
 		t.Errorf("the actions ran %v, want %v", ran, want)
 	}

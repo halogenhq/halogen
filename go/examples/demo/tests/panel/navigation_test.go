@@ -9,7 +9,6 @@ import (
 
 	"go.laravel.com/webtest"
 
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
@@ -44,9 +43,8 @@ func urls(items []schema.NavigationItem) []string {
 
 func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
-	admin := sidebar(t, actAs(client.Client.NewBrowser(), "admin").Get("/admin/forge/posts").AssertOK())
+	admin := sidebar(t, tests.As(t, client, models.RoleAdmin).Get("/admin/forge/posts").AssertOK())
 	if got := urls(admin[""].Items); len(got) != 0 {
 		t.Errorf("tags belong under posts, unexpected leading items %v", got)
 	}
@@ -86,7 +84,7 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	}
 
 	// A contributor files no post and reads no analytics.
-	contributor := actAs(client.Client.NewBrowser(), "contributor").Get("/admin/forge/posts").AssertOK()
+	contributor := tests.As(t, client, models.RoleContributor).Get("/admin/forge/posts").AssertOK()
 	desks := sidebar(t, contributor)
 	if posts := desks["Newsroom"].Items[0]; len(posts.Children) > 0 {
 		t.Errorf("the contributor's posts hold %v", urls(posts.Children))
@@ -98,17 +96,16 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 
 func TestTheStyleGuideIsInTheWritersUserMenu(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
 	// The profile leads every member's user menu, a writer's links their
 	// portal, and ends with their drafts' action in a group of its own.
-	contributor := actAs(client.Client.NewBrowser(), "contributor").Get("/admin/forge/posts").AssertOK()
+	contributor := tests.As(t, client, models.RoleContributor).Get("/admin/forge/posts").AssertOK()
 	links := contributor.Prop[[][]schema.MenuItem]("panel.userMenu.groups")
 	if len(links) != 2 || len(links[0]) != 3 || links[0][0].Label != "Profile" || links[0][1].Label != "Style guide" || *links[0][1].URL != "https://theforge.example/style-guide" || links[0][2].Label != "Contributor portal" || len(links[1]) != 1 || links[1][0].Label != "Clear my drafts" {
 		t.Errorf("the contributor's user menu holds %+v", links)
 	}
 
-	links = actAs(client.Client.NewBrowser(), "viewer").Get("/admin/forge/posts").AssertOK().Prop[[][]schema.MenuItem]("panel.userMenu.groups")
+	links = tests.As(t, client, models.RoleViewer).Get("/admin/forge/posts").AssertOK().Prop[[][]schema.MenuItem]("panel.userMenu.groups")
 	if len(links) != 1 || len(links[0]) != 1 || links[0][0].Label != "Profile" {
 		t.Errorf("the viewer's user menu holds %+v", links)
 	}
@@ -116,7 +113,7 @@ func TestTheStyleGuideIsInTheWritersUserMenu(t *testing.T) {
 
 func TestThePanelAsksBeforeLeavingUnsavedChanges(t *testing.T) {
 	client := tests.New(t)
-	halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").
+	tests.As(t, client, models.RoleEditor).
 		Get("/admin/forge/posts").
 		AssertProp("panel.unsavedChangesAlerts", true)
 }
@@ -151,9 +148,8 @@ func onceProps(t *testing.T, page *webtest.Response) (string, map[string]string)
 
 func TestTheBrowserKeepsTheSidebarFromPageToPage(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
-	editor := actAs(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	version, keys := onceProps(t, editor.Get("/admin/forge/posts").AssertOK())
 	for _, prop := range []string{"panel.navigation", "panel.userMenu", "panel.creatableResources"} {
 		if !strings.HasPrefix(keys[prop], "halogen.") {
@@ -170,7 +166,7 @@ func TestTheBrowserKeepsTheSidebarFromPageToPage(t *testing.T) {
 		AssertProp("panel.path", "/admin/forge")
 
 	// Another member's sidebar is theirs, under a key of their own.
-	_, author := onceProps(t, actAs(client.Client.NewBrowser(), "author").Get("/admin/forge/posts").AssertOK())
+	_, author := onceProps(t, tests.As(t, client, models.RoleAuthor).Get("/admin/forge/posts").AssertOK())
 	if author["panel.navigation"] == keys["panel.navigation"] {
 		t.Errorf("the author keeps the editor's sidebar, %s", author["panel.navigation"])
 	}

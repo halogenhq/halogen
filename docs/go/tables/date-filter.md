@@ -16,7 +16,7 @@ filament: DateFilter
 
 ## Usage
 
-Add a range of days that the orders were placed in to the orders list. Either end of the range may stay open.
+Filter the orders list by the days the orders were placed on. Either end of the range may stay open.
 
 ::include[../../../go/examples/shop/docs/tables/date-filter/admin/orders.go#tables/date-filter/1]{meta='title="admin/orders.go"'}
 
@@ -41,7 +41,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 |---|---|---|---|
 | [Clock time](#time) | `Time` | — | Adds a time of day to each end, to the minute. |
 
-`Label` names the filter, in words or with a catalog's label, `Name` sets its key in `?filter[name]=` in place of its column's name, and `AlwaysVisible` shows it whatever the user chooses. The setters that every filter shares are in the [table package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/table).
+Every filter also has `Label`, its name in words or from a catalog, `Name`, its key in `?filter[name]=` in place of its column's name, and `AlwaysVisible`, which shows it whatever the user chooses. The [table package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/table) lists these shared setters.
 
 ## The span in the URL
 
@@ -79,7 +79,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Testing
 
-Open the list with `filter[placed_at]=from..until` and count its records with `halogentest.AssertCountTableRecords`. Test the open ends and the last day of a range in the panel's time zone, UTC in Shop. Shop's seed holds hundreds of orders, so the test searches for its order's number to count that order alone.
+Open the list with `filter[placed_at]=from..until`, read its table with `halogentest.ReadList` and count the records with `AssertCountTableRecords`. Test the open ends and the last day of a range in the panel's time zone, UTC in Shop. Shop's seed holds hundreds of orders, so the test searches for its order's number to count that order alone.
 
 ::include[../../../go/examples/shop/docs/tables/date-filter/tests/orders_test.go#tables/date-filter/6]{meta='title="tests/orders_test.go"'}
 
@@ -89,3 +89,4 @@ Open the list with `filter[placed_at]=from..until` and count its records with `h
 - Reference: [QueryFilter](query-filter.md)
 - Reference: [TernaryFilter](ternary-filter.md)
 - How-to: [Configure time zones and formatting](../panels/time-zones.md)
+- Testing: [Test tables](../testing/tables.md)

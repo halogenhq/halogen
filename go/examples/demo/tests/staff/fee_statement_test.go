@@ -16,8 +16,7 @@ import (
 func TestAnAdminDownloadsAFreelancersFeeStatementOnceFromTheirRow(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	as := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	contributor := member(t, client, models.RoleContributor)
+	contributor := tests.Staff(t, client.Context(), models.RoleContributor)
 	key := strconv.FormatInt(contributor.ID, 10)
 	record := "/admin/forge/staff/" + key
 	paid, err := model.Query[models.Post]().Where("user_id", "=", contributor.ID).WhereNotNull("fee").Count(ctx)
@@ -25,14 +24,14 @@ func TestAnAdminDownloadsAFreelancersFeeStatementOnceFromTheirRow(t *testing.T) 
 		t.Fatalf("the contributor has %d paid posts, %v", paid, err)
 	}
 
-	admin := as(client.Client.NewBrowser(), "admin")
-	halogentest.AssertRecordActionVisible(t, admin.Get("/admin/forge/staff").AssertOK(), key, "download-fee-statement")
+	admin := tests.As(t, client, models.RoleAdmin)
+	halogentest.ReadList(t, admin.Get("/admin/forge/staff").AssertOK()).AssertRecordActionVisible(key, "download-fee-statement")
 	link := halogentest.CallAction(admin.From("/admin/forge/staff").WithoutRedirects(), record, "download-fee-statement", nil).
 		AssertStatus(http.StatusFound).
 		Header.Get("Location")
 
 	// The editor, who sees no fee, can't follow the admin's link either.
-	editor := as(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	editor.Get(link).AssertNotFound()
 
 	statement := admin.Get(link).AssertOK().AssertDownload(contributor.Name + " fee statement.csv")
@@ -42,6 +41,6 @@ func TestAnAdminDownloadsAFreelancersFeeStatementOnceFromTheirRow(t *testing.T) 
 	}
 	admin.Get(link).AssertNotFound()
 
-	halogentest.AssertRecordActionHidden(t, editor.Get("/admin/forge/staff").AssertOK(), key, "download-fee-statement")
+	halogentest.ReadList(t, editor.Get("/admin/forge/staff").AssertOK()).AssertRecordActionHidden(key, "download-fee-statement")
 	halogentest.CallAction(editor.From("/admin/forge/staff"), record, "download-fee-statement", nil).AssertForbidden()
 }

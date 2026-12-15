@@ -32,7 +32,7 @@ func prefixedDesk() *halogen.Panel[models.User] {
 
 func TestAProfileUnderATitlesPrefixManagesTheSecondFactor(t *testing.T) {
 	client := tests.New(t, withPanel(prefixedDesk()))
-	author := staff(t, client, models.RoleAuthor)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
 	browser := client.Client.NewBrowser().WithoutRedirects()
 	browser.PostJSON("/press/login", map[string]string{"email": author.Email, "password": "password"}).AssertRedirect("/press")
 

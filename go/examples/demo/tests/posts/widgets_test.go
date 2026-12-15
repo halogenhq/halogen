@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"go.laravel.com/date"
-	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
@@ -35,7 +34,7 @@ func published(chart schema.Chart) float64 {
 func publishNow(t *testing.T, ctx context.Context, writer *models.User, title string) {
 	t.Helper()
 	post := models.Post{
-		PublicationID: forgeID(t, ctx), UserID: writer.ID, Title: title, Slug: models.Slug(title),
+		PublicationID: tests.Forge(t, ctx).ID, UserID: writer.ID, Title: title, Slug: models.Slug(title),
 		Published: true, PublishedAt: new(date.Now(ctx).UTC().Add(-time.Minute)),
 	}
 	if err := model.Create(ctx, &post); err != nil {
@@ -43,31 +42,10 @@ func publishNow(t *testing.T, ctx context.Context, writer *models.User, title st
 	}
 }
 
-func forgeID(t *testing.T, ctx context.Context) int64 {
-	t.Helper()
-	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return forge.ID
-}
-
-func firstWith(t *testing.T, client *laraveltest.Client, role models.Role) *models.User {
-	t.Helper()
-	user, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return &user
-}
-
 func TestTheChartCountsThePostsTheListShows(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	as := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	editor, author := as(client.Client.NewBrowser(), "editor"), as(client.Client.NewBrowser(), "author")
+	editor, author := tests.As(t, client, models.RoleEditor), tests.As(t, client, models.RoleAuthor)
 	index := editor.Get("/admin/forge/posts").AssertOK().
 		AssertProp("headerWidgets.0.heading", "Published per week").
 		AssertProp("headerWidgets.0.whenVisible", true).
@@ -84,8 +62,8 @@ func TestTheChartCountsThePostsTheListShows(t *testing.T) {
 	mineBefore := published(halogentest.ChartData[widgets.PostsPerWeek](t, editor.Get("/admin/forge/posts?filter[mine]=1").AssertOK()))
 	theirsBefore := published(halogentest.ChartData[widgets.PostsPerWeek](t, author.Get("/admin/forge/posts").AssertOK()))
 
-	publishNow(t, ctx, firstWith(t, client, models.RoleEditor), "The editor's week")
-	publishNow(t, ctx, firstWith(t, client, models.RoleAuthor), "The author's week")
+	publishNow(t, ctx, tests.Staff(t, client.Context(), models.RoleEditor), "The editor's week")
+	publishNow(t, ctx, tests.Staff(t, client.Context(), models.RoleAuthor), "The author's week")
 
 	after := halogentest.ChartData[widgets.PostsPerWeek](t, editor.Get("/admin/forge/posts").AssertOK())
 	if got := published(after) - published(before); got != 2 {
@@ -107,8 +85,8 @@ func TestTheChartCountsThePostsTheListShows(t *testing.T) {
 func TestTheChartStaysAboveTheList(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
-	post, err := model.Query[models.Post]().WhereEq("publication_id", forgeID(t, ctx)).OrderBy("id").First(ctx)
+	editor := tests.As(t, client, models.RoleEditor)
+	post, err := model.Query[models.Post]().WhereEq("publication_id", tests.Forge(t, ctx).ID).OrderBy("id").First(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

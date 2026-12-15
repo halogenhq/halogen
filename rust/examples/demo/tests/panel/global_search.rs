@@ -11,7 +11,7 @@ use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::{ActingAsStaff, Masthead, Queries, forge, names, staff};
+use crate::support::{Masthead, Queries, forge, names, staff};
 
 #[laravel::test]
 async fn an_editor_finds_the_magazine_s_records_posts_first(app: Application) -> laravel::Result<()> {
@@ -34,7 +34,7 @@ async fn an_editor_finds_the_magazine_s_records_posts_first(app: Application) ->
         .halogen::<User>()
         .tenant(&forge)
         .global_search("release")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_global_search();
     assert_eq!(search.resources(), ["posts", "meetups", "venues"]);
@@ -87,7 +87,7 @@ async fn a_writer_finds_only_their_own_posts(app: Application) -> laravel::Resul
     app.halogen::<User>()
         .tenant(&forge)
         .global_search("release notes")
-        .acting_as_staff(&ann)
+        .acting_as_past_challenge(&ann)
         .await
         .assert_global_search()
         .assert_global_search_result_url::<PostResource, _>(mine.id, ResourcePage::View(&mine.id))
@@ -107,7 +107,7 @@ async fn a_vietnamese_editor_reads_the_details_in_vietnamese(app: Application) -
         .halogen::<User>()
         .tenant(&forge)
         .global_search("release notes")
-        .acting_as_staff(&minh)
+        .acting_as_past_challenge(&minh)
         .await
         .assert_global_search();
     let group = search
@@ -138,7 +138,7 @@ async fn a_contributor_s_post_opens_to_edit_as_their_policy_denies_its_view(app:
     app.halogen::<User>()
         .tenant(&forge)
         .global_search("release")
-        .acting_as_staff(&cam)
+        .acting_as_past_challenge(&cam)
         .await
         .assert_global_search()
         .assert_global_search_result_url::<PostResource, _>(post.id, ResourcePage::Edit(&post.id));
@@ -157,7 +157,7 @@ async fn subscribers_are_searched_only_for_the_community_team(app: Application) 
     app.halogen::<User>()
         .tenant(&forge)
         .global_search("ann")
-        .acting_as_staff(&masthead.viewer)
+        .acting_as_past_challenge(&masthead.viewer)
         .await
         .assert_global_search()
         .assert_global_search_group_missing::<SubscriberResource>();
@@ -166,7 +166,7 @@ async fn subscribers_are_searched_only_for_the_community_team(app: Application) 
     app.halogen::<User>()
         .tenant(&forge)
         .global_search("ann")
-        .acting_as_staff(&masthead.moderator)
+        .acting_as_past_challenge(&masthead.moderator)
         .await
         .assert_global_search()
         .assert_global_search_result_url::<SubscriberResource, _>(reader.id, ResourcePage::View(&reader.id))
@@ -186,7 +186,7 @@ async fn an_editor_finds_a_slot_of_a_programme_under_its_meetup(app: Application
         .halogen::<User>()
         .tenant(&forge)
         .global_search("async traits")
-        .acting_as_staff(&masthead.editor)
+        .acting_as_past_challenge(&masthead.editor)
         .await
         .assert_global_search();
     // A slot has no View page, so the result opens it to edit, under its meetup's path.
@@ -214,7 +214,7 @@ async fn an_editor_finds_a_slot_of_a_programme_under_its_meetup(app: Application
     app.halogen::<User>()
         .tenant(&forge)
         .global_search("async traits")
-        .acting_as_staff(&masthead.moderator)
+        .acting_as_past_challenge(&masthead.moderator)
         .await
         .assert_global_search()
         .assert_global_search_group_missing::<AgendaItemResource>();
@@ -232,7 +232,7 @@ async fn staff_are_found_by_name_or_email(app: Application) -> laravel::Result<(
         app.halogen::<User>()
             .tenant(&forge)
             .global_search(search)
-            .acting_as_staff(&admin)
+            .acting_as_past_challenge(&admin)
             .await
             .assert_global_search()
             .assert_global_search_result_url::<StaffResource, _>(dana.id, ResourcePage::View(&dana.id));
@@ -253,7 +253,7 @@ async fn an_empty_search_finds_nothing_without_a_query(app: Application) -> lara
         .halogen::<User>()
         .tenant(&forge)
         .global_search("   ")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_global_search();
     assert!(search.groups().is_empty());
@@ -271,14 +271,14 @@ async fn the_sixty_first_search_in_a_minute_is_throttled(app: Application) -> la
         app.halogen::<User>()
             .tenant(&forge)
             .global_search("")
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .await
             .assert_ok();
     }
     app.halogen::<User>()
         .tenant(&forge)
         .global_search("")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_status(429);
 
@@ -287,7 +287,7 @@ async fn the_sixty_first_search_in_a_minute_is_throttled(app: Application) -> la
     app.halogen::<User>()
         .tenant(&forge)
         .global_search("")
-        .acting_as_staff(&colleague)
+        .acting_as_past_challenge(&colleague)
         .await
         .assert_ok();
     Ok(())

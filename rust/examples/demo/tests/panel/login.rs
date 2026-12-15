@@ -7,13 +7,26 @@ use std::time::{Duration, Instant};
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
 use halogen::events::LoginFailed;
+use halogen::testing::app_authentication_code;
 use halogen::testing::prelude::*;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::{event, task};
 
-use crate::support::ActingAsStaff;
-use crate::support::{CHALLENGE, forge, pass_challenge, staff};
+use crate::support::{forge, staff};
+
+/// The panel's multi-factor challenge, where its password step leads staff.
+const CHALLENGE: &str = "/admin/multi-factor-authentication/challenge";
+
+/// Answers the challenge that `login`, the password step's answer, leads to, with the code that
+/// `member`'s authenticator app shows now, as the browser does.
+async fn pass_challenge(app: &Application, login: &TestResponse, member: &User) -> TestResponse {
+    login.assert_redirect_to(CHALLENGE);
+    app.post(CHALLENGE)
+        .with_cookies_from(login)
+        .json(json!({ "provider": "app", "code": app_authentication_code(member) }))
+        .await
+}
 
 #[laravel::test]
 async fn staff_log_in_through_the_panel(app: Application) -> laravel::Result<()> {
@@ -152,7 +165,7 @@ async fn logged_in_staff_skip_the_login_page_and_return_to_the_intended_page(app
     let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     app.get("/admin/login")
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect_to("/admin");
 

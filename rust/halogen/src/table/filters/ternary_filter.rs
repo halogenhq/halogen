@@ -3,6 +3,7 @@ use std::marker::PhantomData;
 use schemars::Schema;
 
 use crate::form::json_schema::one_of;
+use crate::i18n::Label;
 use crate::model_column::{HasQuery, ModelColumn, Ternary};
 use crate::schema;
 use crate::table::callback::{Argument, QueryClosure};
@@ -21,6 +22,9 @@ use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 pub struct TernaryFilter<M> {
     filter: Filter,
     schema: schema::TernaryFilter,
+    placeholder: Option<Label>,
+    true_label: Option<Label>,
+    false_label: Option<Label>,
     checks_null: bool,
     model: PhantomData<fn() -> M>,
 }
@@ -64,28 +68,31 @@ impl<M> TernaryFilter<M> {
         Self {
             filter,
             schema: schema::TernaryFilter::default(),
+            placeholder: None,
+            true_label: None,
+            false_label: None,
             checks_null,
             model: PhantomData,
         }
     }
 
     /// Sets the label of the choice that doesn't filter. The renderer says "All" without one.
-    pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
-        self.schema.placeholder = Some(placeholder.into());
+    pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
+        self.placeholder = Some(placeholder.into());
         self
     }
 
     /// Sets the label of the choice that keeps `true`, or set, values. The renderer says "Yes"
     /// without one.
-    pub fn true_label(mut self, label: impl Into<String>) -> Self {
-        self.schema.true_label = Some(label.into());
+    pub fn true_label(mut self, label: impl Into<Label>) -> Self {
+        self.true_label = Some(label.into());
         self
     }
 
     /// Sets the label of the choice that keeps `false`, or null, values. The renderer says "No"
     /// without one.
-    pub fn false_label(mut self, label: impl Into<String>) -> Self {
-        self.schema.false_label = Some(label.into());
+    pub fn false_label(mut self, label: impl Into<Label>) -> Self {
+        self.false_label = Some(label.into());
         self
     }
 
@@ -122,6 +129,9 @@ impl<M: 'static> TableFilter<M> for TernaryFilter<M> {
     fn to_schema(&self) -> schema::Filter {
         schema::TernaryFilter {
             filter: self.filter.base(),
+            placeholder: self.placeholder.as_ref().map(Label::text),
+            true_label: self.true_label.as_ref().map(Label::text),
+            false_label: self.false_label.as_ref().map(Label::text),
             ..self.schema.clone()
         }
         .into()

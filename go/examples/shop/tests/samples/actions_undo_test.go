@@ -41,7 +41,7 @@ func TestUndoRestoresTheShipmentOnce(t *testing.T) {
 	delivered := client.Create(factories.Order, func(o *models.Order) { o.Status = models.OrderStatusDelivered })
 	const list = "/admin/orders"
 	browser := client.ActingAs(&user).Client.From(list)
-	shipped := halogentest.CallBulkAction(browser, list, "mark-selected-as-shipped", []string{order.Number, delivered.Number}, nil)
+	shipped := halogentest.CallBulkAction(browser, list, "mark-selected-as-shipped", []any{order.Number, delivered.Number}, nil)
 	client.AssertDatabaseHas("orders", db.Values{"id": order.ID, "status": "shipped"})
 	undo := halogentest.UndoURL(t, shipped)
 	restored := browser.PostJSON(undo, map[string]any{})

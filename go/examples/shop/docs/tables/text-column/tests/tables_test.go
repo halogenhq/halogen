@@ -21,8 +21,9 @@ func TestOrdersExposeTheirTotal(t *testing.T) {
 		o.Total = numeric.MustParse("49.95")
 	})
 	page := client.ActingAs(&staff).Get("/admin/orders?search=" + order.Number).AssertOK()
-	halogentest.AssertTableColumnExists(t, page, "total")
-	halogentest.AssertCanSeeTableRecords(t, page, order.Number)
+	halogentest.ReadList(t, page).
+		AssertTableColumnExists("total").
+		AssertCanSeeTableRecords(order.Number)
 	page.AssertProp("records.data.0.total", "49.95")
 }
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { http } from '@inertiajs/core';
+import { http, HttpResponseError } from '@inertiajs/core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { actionUploadTarget, createUploadQueue, storedFileName, uploadFile } from './upload';
+import { createUploadQueue, storedFileName, uploadError, uploadFile } from './upload';
 import { trackRequests } from './writes';
 
 beforeAll(() => {
@@ -57,34 +57,17 @@ describe('uploadFile', () => {
     });
 });
 
-describe('actionUploadTarget', () => {
-    it("reads a resource's action, with its record or without, and a footer action's", () => {
-        const target = (url: string) => actionUploadTarget('resource', 'meetups', '/admin/meetups', url);
-        expect(target('/admin/meetups/7/actions/upload-slides?version=3')).toEqual({
-            resource: 'meetups',
-            record: '7',
-            action: 'upload-slides',
-        });
-        expect(target('/admin/meetups/actions/import')).toEqual({ resource: 'meetups', action: 'import' });
-        expect(target('/admin/meetups/a%2Fb/actions/publish.schedule')).toEqual({
-            resource: 'meetups',
-            record: 'a/b',
-            action: 'publish.schedule',
-        });
-    });
-
-    it("reads a page's header action, and takes no other endpoint", () => {
-        expect(actionUploadTarget('page', 'profile', '/admin/profile', '/admin/profile/actions/reset')).toEqual({
-            page: 'profile',
-            action: 'reset',
-        });
+describe('uploadError', () => {
+    it("reads the file's first error, or else the refusal's message", () => {
+        const answer = (status: number, body: unknown) =>
+            new HttpResponseError('Failed', { status, data: JSON.stringify(body), headers: {} });
         expect(
-            actionUploadTarget('page', 'profile', '/admin/profile', '/admin/profile/1/actions/reset'),
-        ).toBeUndefined();
-        expect(
-            actionUploadTarget('resource', 'posts', '/admin/posts', '/admin/posts/1/comments/2/actions/hide'),
-        ).toBeUndefined();
-        expect(actionUploadTarget('resource', 'posts', '/admin/posts', '/admin/postsx/actions/hide')).toBeUndefined();
+            uploadError(answer(422, { message: 'Too big.', errors: { file: ['The cover may be 2 MB at most.'] } })),
+        ).toBe('The cover may be 2 MB at most.');
+        expect(uploadError(answer(403, { message: 'You may not change the cover.' }))).toBe(
+            'You may not change the cover.',
+        );
+        expect(uploadError(new Error('offline'))).toBeUndefined();
     });
 });
 

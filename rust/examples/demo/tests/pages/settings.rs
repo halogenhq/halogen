@@ -22,7 +22,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::{ActingAsStaff, forge, names, staff};
+use crate::support::{forge, names, staff};
 
 async fn publication() -> laravel::Result<Setting> {
     create!(Setting::factory() { tagline: "Software, written well." }).await
@@ -55,14 +55,14 @@ async fn an_invalid_submit_goes_back_with_the_errors(app: Application) -> larave
         .tenant(&forge)
         .submit::<SettingsPage>(settings("", "{ not json"))
         .submitted_from(&app.halogen().tenant(&forge).page_url::<SettingsPage>())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await;
     refused.assert_redirect_back_with_errors(&["site_name", "structured_data"]);
     // The errors show by their fields, without a toast.
     app.halogen()
         .tenant(&forge)
         .page::<SettingsPage>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .with_cookies_from(&refused)
         .await
         .assert_halogen()
@@ -83,7 +83,7 @@ async fn a_precognition_request_validates_without_submitting(app: Application) -
         app.halogen()
             .tenant(&forge)
             .submit::<SettingsPage>(settings(site_name, "{}"))
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .header("accept", "application/json")
             .header("precognition", "true")
     };
@@ -120,7 +120,7 @@ async fn a_submit_saves_in_the_panels_transaction(app: Application) -> laravel::
     app.halogen()
         .tenant(&forge)
         .submit::<SettingsPage>(settings("The Anvil", "{}"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     assert_eq!(Setting::current().await?.site_name, "The Anvil");
@@ -137,13 +137,13 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
         app.halogen()
             .tenant(&forge)
             .page::<SettingsPage>()
-            .acting_as_staff(&user)
+            .acting_as_past_challenge(&user)
             .await
             .assert_forbidden();
         app.halogen()
             .tenant(&forge)
             .submit::<SettingsPage>(settings("Nope", "{}"))
-            .acting_as_staff(&user)
+            .acting_as_past_challenge(&user)
             .await
             .assert_forbidden();
     }
@@ -156,7 +156,7 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
         app.halogen()
             .tenant(&forge)
             .page::<SettingsPage>()
-            .acting_as_staff(&reader)
+            .acting_as_past_challenge(&reader)
             .await
             .assert_ok()
             .assert_halogen()
@@ -169,7 +169,7 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
         app.halogen()
             .tenant(&forge)
             .submit::<SettingsPage>(settings("Nope", "{}"))
-            .acting_as_staff(&reader)
+            .acting_as_past_challenge(&reader)
             .await
             .assert_forbidden()
             .assert_see("Only editors change the settings.");
@@ -187,7 +187,7 @@ async fn purging_the_cache_starts_a_new_generation_of_the_websites_pages(app: Ap
         app.halogen()
             .tenant(&forge)
             .call_page_action::<SettingsPage, PurgeCache>(())
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
 
     purge()
@@ -202,7 +202,7 @@ async fn purging_the_cache_starts_a_new_generation_of_the_websites_pages(app: Ap
     app.halogen()
         .tenant(&forge)
         .call_page_action::<SettingsPage, PurgeCache>(())
-        .acting_as_staff(&staff(Role::Viewer).await?)
+        .acting_as_past_challenge(&staff(Role::Viewer).await?)
         .await
         .assert_forbidden();
     assert_eq!(cache::get::<i64>(PAGE_CACHE_GENERATION).await?, Some(2));
@@ -223,7 +223,7 @@ async fn a_test_email_goes_out_from_the_contact_address_before_it_is_saved(app: 
                     .set(Settings::site_name, "The Forge")
                     .set(Settings::contact_email, from),
             )
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
 
     let refused = send("not an address").await;
@@ -249,7 +249,7 @@ async fn a_test_email_goes_out_from_the_contact_address_before_it_is_saved(app: 
         .call_page_form_action::<SettingsPage, SendTestEmail>(
             FormData::new().set(Settings::contact_email, "desk@example.com"),
         )
-        .acting_as_staff(&staff(Role::Viewer).await?)
+        .acting_as_past_challenge(&staff(Role::Viewer).await?)
         .await
         .assert_forbidden();
     Ok(())
@@ -269,7 +269,7 @@ async fn an_editor_sends_five_test_emails_an_hour(app: Application) -> laravel::
                     .set(Settings::site_name, "The Forge")
                     .set(Settings::contact_email, "desk@example.com"),
             )
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
 
     for _ in 0..5 {
@@ -309,7 +309,7 @@ async fn an_admin_invites_staff_who_then_set_their_password(app: Application) ->
             invitee("Hoa Nguyen", "Hoa@Example.com", Role::Author),
             invitee("Khoa Le", "khoa@example.com", Role::Moderator),
         ]))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .with_password_confirmed(&admin)
         .follow_redirects()
         .await
@@ -353,7 +353,7 @@ async fn each_invitee_is_validated_and_a_colleague_is_invited_once(app: Applicat
         app.halogen()
             .tenant(&forge)
             .call_page_action::<SettingsPage, InviteStaff>(invitation(staff))
-            .acting_as_staff(&admin)
+            .acting_as_past_challenge(&admin)
             .with_password_confirmed(&admin)
             .header("accept", "application/json")
     };
@@ -390,7 +390,7 @@ async fn only_admins_invite_staff(app: Application) -> laravel::Result<()> {
         .halogen()
         .tenant(&forge)
         .page::<SettingsPage>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     page.assert_page_action_visible::<PurgeCache>()
@@ -399,7 +399,7 @@ async fn only_admins_invite_staff(app: Application) -> laravel::Result<()> {
     app.halogen()
         .tenant(&forge)
         .call_page_action::<SettingsPage, InviteStaff>(invitation(vec![invitee("Hoa", "hoa@example.com", Role::Admin)]))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .with_password_confirmed(&editor)
         .await
         .assert_forbidden();
@@ -421,7 +421,7 @@ async fn inviting_staff_waits_for_the_admin_to_confirm_it_is_them(app: Applicati
             "hoa@example.com",
             Role::Author,
         )]))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .header("x-inertia", "true")
         .header("referer", "http://localhost/admin/forge/website/settings")
         .await;

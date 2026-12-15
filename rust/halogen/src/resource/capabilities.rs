@@ -34,6 +34,7 @@ use crate::discussions::{DiscussionKey, RecordDiscussion};
 use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FileRules};
+use crate::i18n::Label;
 use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
 use crate::navigation::{Badge, NavigationParent};
@@ -237,8 +238,8 @@ pub trait ResourceNavigation<U>: Send + Sync {
     fn navigation_label(&self) -> String;
     /// The icon of the resource's sidebar item, if any.
     fn navigation_icon(&self) -> Option<Icon>;
-    /// The label of the sidebar group the resource's item is in, if any.
-    fn navigation_group(&self) -> Option<String>;
+    /// The sidebar group the resource's item is in, if any, matched by its key.
+    fn navigation_group(&self) -> Option<Label>;
     /// The item's place in its group, lowest first.
     fn navigation_sort(&self) -> Option<i32>;
     /// Whether the sidebar has an item for the resource, which `navigation = false` leaves out.
@@ -861,7 +862,7 @@ pub trait ResourceActions<U>: Send + Sync {
     }
 
     /// What the modal of the record action named `action` shows of the record whose route key is
-    /// `key`, which the pages load as their `actionModal` prop when it opens (see
+    /// `key`, which the modal reads as it opens (see
     /// [`Actions::modal`](crate::action::Actions::modal)): a footer action's reads `input`, its
     /// parent's input. The record and the action are found and authorized as for
     /// [`run_action`](Self::run_action). None by default, which is a `404`.

@@ -8,10 +8,11 @@ use app::admin::profile::ProfilePage;
 use std::time::Duration;
 
 use app::models::{OauthClient, OauthToken, Role, User};
-use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthStore, OauthTokenRow};
+use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthTokenRow};
 use halogen::ai::{Grant, Oauth};
 use halogen::events::{AiClientAuthorized, AiClientRevoked, AiScopeElevated, AuthorizationDenied, Origin};
 use halogen::mcp::Tool;
+use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{McpResponse, assert_security_event};
 use laravel::event;
@@ -20,7 +21,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 
 const MCP: &str = "http://localhost/admin/mcp";
 const ISSUER: &str = "http://localhost/admin";
@@ -72,7 +73,7 @@ async fn allow(app: &Application, linh: &User, page: &TestResponse, scopes: &[&s
         .unwrap()
         .to_owned();
     app.post("/admin/oauth/authorize")
-        .acting_as_staff(linh)
+        .acting_as_past_challenge(linh)
         .with_cookies_from(page)
         .json(json!({ "request": request, "allow": true, "scopes": scopes, "resources": [] }))
         .await
@@ -94,7 +95,10 @@ fn code_of(answer: &TestResponse) -> String {
 /// A code for `read` of the client, which Linh allows on the consent page the first time, and which
 /// her consent answers at once afterwards.
 async fn read_code(app: &Application, linh: &User, client_id: &str) -> String {
-    let page = app.get(authorize_url(client_id, "read")).acting_as_staff(linh).await;
+    let page = app
+        .get(authorize_url(client_id, "read"))
+        .acting_as_past_challenge(linh)
+        .await;
     match page.status().is_redirection() {
         true => code_of(&page),
         false => code_of(&allow(app, linh, &page, &["read"]).await),
@@ -123,7 +127,10 @@ async fn call(app: &Application, user: &User, token: &str) -> McpResponse {
 /// Connects a client for `linh` with `scope`, and returns its `client_id` and its token response.
 async fn connect(app: &Application, linh: &User, scope: &str) -> (String, Value) {
     let client_id = register(app).await;
-    let page = app.get(authorize_url(&client_id, scope)).acting_as_staff(linh).await;
+    let page = app
+        .get(authorize_url(&client_id, scope))
+        .acting_as_past_challenge(linh)
+        .await;
     let scopes: Vec<String> = scope
         .split(' ')
         .map(|scope| scope.split(':').next().unwrap().to_owned())
@@ -159,7 +166,7 @@ async fn a_client_without_a_working_credential_gets_the_challenge_never_the_logi
 
     // The panel's session is no credential of the MCP server's.
     app.post("/admin/mcp")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .json(json!({}))
         .await
         .assert_status(401);
@@ -207,7 +214,7 @@ async fn linh_connects_claude_without_delete_and_later_allows_its_step_up(app: A
     // Claude asks for Read, Write and Delete on Posts.
     let page = app
         .get(authorize_url(&client_id, "read:posts write:posts delete:posts"))
-        .acting_as_staff(&linh)
+        .acting_as_past_challenge(&linh)
         .await;
     page.assert_ok()
         .assert_header("x-frame-options", "DENY")
@@ -240,14 +247,14 @@ async fn linh_connects_claude_without_delete_and_later_allows_its_step_up(app: A
     // A request within what she allowed goes back with a code at once.
     let again = app
         .get(authorize_url(&client_id, "read:posts"))
-        .acting_as_staff(&linh)
+        .acting_as_past_challenge(&linh)
         .await;
     code_of(&again);
 
     // Claude's later Publish asks for Actions, and she allows the step-up.
     let step_up = app
         .get(authorize_url(&client_id, "read:posts write:posts actions:posts"))
-        .acting_as_staff(&linh)
+        .acting_as_past_challenge(&linh)
         .await;
     step_up
         .assert_halogen()
@@ -271,14 +278,17 @@ async fn a_denied_or_untrusted_request_issues_no_code(app: Application) -> larav
     let linh = staff(Role::Admin).await?;
     let client_id = register(&app).await;
 
-    let page = app.get(authorize_url(&client_id, "read")).acting_as_staff(&linh).await;
+    let page = app
+        .get(authorize_url(&client_id, "read"))
+        .acting_as_past_challenge(&linh)
+        .await;
     let request = page.assert_inertia().page().props["request"]
         .as_str()
         .unwrap()
         .to_owned();
     let denied = app
         .post("/admin/oauth/authorize")
-        .acting_as_staff(&linh)
+        .acting_as_past_challenge(&linh)
         .with_cookies_from(&page)
         .json(json!({ "request": request, "allow": false }))
         .await;
@@ -288,7 +298,7 @@ async fn a_denied_or_untrusted_request_issues_no_code(app: Application) -> larav
     assert!(param(location, "code").is_none());
     // The pending request is answered once.
     app.post("/admin/oauth/authorize")
-        .acting_as_staff(&linh)
+        .acting_as_past_challenge(&linh)
         .with_cookies_from(&denied)
         .json(json!({ "request": request, "allow": true, "scopes": ["read"] }))
         .await
@@ -296,24 +306,24 @@ async fn a_denied_or_untrusted_request_issues_no_code(app: Application) -> larav
 
     // A redirect URI that the client didn't register never receives the user.
     let foreign = authorize_url(&client_id, "read").replace(&encoded(CALLBACK), &encoded("https://evil.test/callback"));
-    let refused = app.get(foreign).acting_as_staff(&linh).await;
+    let refused = app.get(foreign).acting_as_past_challenge(&linh).await;
     refused.assert_status(400);
     refused.assert_header_missing("location");
     app.get(authorize_url("unknown-client", "read"))
-        .acting_as_staff(&linh)
+        .acting_as_past_challenge(&linh)
         .await
         .assert_status(400);
 
     // Any other mistake goes back to the client with its error.
     let without_resource = authorize_url(&client_id, "read").replace(&format!("&resource={}", encoded(MCP)), "");
-    let response = app.get(without_resource).acting_as_staff(&linh).await;
+    let response = app.get(without_resource).acting_as_past_challenge(&linh).await;
     assert_eq!(
         param(response.header("location").unwrap(), "error").as_deref(),
         Some("invalid_target")
     );
     let offline = app
         .get(authorize_url(&client_id, "read offline_access"))
-        .acting_as_staff(&linh)
+        .acting_as_past_challenge(&linh)
         .await;
     assert_eq!(
         param(offline.header("location").unwrap(), "error").as_deref(),
@@ -326,7 +336,10 @@ async fn a_denied_or_untrusted_request_issues_no_code(app: Application) -> larav
 async fn a_consent_page_is_answered_in_the_session_that_opened_it(app: Application) -> laravel::Result<()> {
     let linh = staff(Role::Admin).await?;
     let client_id = register(&app).await;
-    let page = app.get(authorize_url(&client_id, "read")).acting_as_staff(&linh).await;
+    let page = app
+        .get(authorize_url(&client_id, "read"))
+        .acting_as_past_challenge(&linh)
+        .await;
     let request = page.assert_inertia().page().props["request"]
         .as_str()
         .unwrap()
@@ -335,7 +348,7 @@ async fn a_consent_page_is_answered_in_the_session_that_opened_it(app: Applicati
     // The pending request waits outside the session, which each request writes whole as it ends, yet
     // only the browser that opened the page answers it.
     app.post("/admin/oauth/authorize")
-        .acting_as_staff(&linh)
+        .acting_as_past_challenge(&linh)
         .json(json!({ "request": request, "allow": true, "scopes": ["read"] }))
         .await
         .assert_status(400);
@@ -538,7 +551,7 @@ async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Applica
         .halogen()
         .tenant(&forge)
         .page::<ProfilePage>()
-        .acting_as_staff(&linh)
+        .acting_as_past_challenge(&linh)
         .await
         .assert_halogen()
         .ai_access()
@@ -548,7 +561,7 @@ async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Applica
     assert_eq!(claude.host.as_deref(), Some("127.0.0.1"));
     assert_eq!(claude.grant.scopes, ["read"]);
     app.delete(format!("{}/{}", access.clients_url.unwrap(), claude.id))
-        .acting_as_staff(&linh)
+        .acting_as_past_challenge(&linh)
         .from("http://localhost/admin/forge/profile")
         .await
         .assert_redirect_back();

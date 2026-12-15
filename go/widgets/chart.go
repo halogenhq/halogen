@@ -169,8 +169,9 @@ func (c *Chart) EmptyState(empty *EmptyState) *Chart {
 	return c
 }
 
-// Schema returns the chart as the contract describes it.
-func (c *Chart) Schema() schema.Chart {
+// Schema returns the chart as the contract describes it, with its empty
+// state's labels in the locale of ctx.
+func (c *Chart) Schema(ctx context.Context) schema.Chart {
 	chart := c.chart
 	if chart.Labels == nil {
 		chart.Labels = []string{}
@@ -179,7 +180,7 @@ func (c *Chart) Schema() schema.Chart {
 		chart.Datasets = []schema.ChartDataset{}
 	}
 	if c.emptyState != nil {
-		chart.EmptyState = new(c.emptyState.state)
+		chart.EmptyState = new(c.emptyState.schema(ctx))
 	}
 
 	return chart
@@ -189,12 +190,12 @@ func (*Chart) component() string   { return "ChartWidget" }
 func (*Chart) whenVisible() bool   { return true }
 func (*Chart) model() reflect.Type { return nil }
 
-func (c *Chart) data(context.Context, bind.WidgetRun) (any, error) {
+func (c *Chart) data(ctx context.Context, _ bind.WidgetRun) (any, error) {
 	if err := errors.Join(c.problems...); err != nil {
 		return nil, err
 	}
 
-	return c.Schema(), nil
+	return c.Schema(ctx), nil
 }
 
 // Dataset is a series of a chart's values.

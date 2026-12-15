@@ -1,8 +1,9 @@
 //! The contract's checks of what a feature test receives, with the `contract-checks` feature: every
 //! page's props, its flash and its errors, and the JSON that the test kit reads (the global search,
-//! a form's state, a select's options and option form, an upload's token, a JSON request's
-//! validation errors and the HTTP API's problems), each validated against Halogen's contract (`halogen_schema::contract`), so that
-//! a backend that drifts from the wire fails its host's tests. Without the feature, nothing is checked.
+//! a form's state, a select's options and option form, an action's modal, an upload's token, a JSON
+//! request's validation errors and the HTTP API's problems), each validated against Halogen's contract
+//! (`halogen_schema::contract`), so that a backend that drifts from the wire fails its host's tests.
+//! Without the feature, nothing is checked.
 
 use serde_json::Value;
 
@@ -30,6 +31,8 @@ pub(crate) enum Wire {
     OptionPage,
     /// The modal of a relationship select's option form.
     OptionForm,
+    /// What an action's modal shows of one record.
+    ActionModal,
     /// The token that an upload answers.
     UploadToken,
     /// The errors of a `422` to a JSON request.
@@ -105,6 +108,7 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
         Wire::Options => "schema.schema.json#/$defs/SelectOption".to_owned(),
         Wire::OptionPage => "paginator.schema.json#/$defs/SelectOptionPaginator".to_owned(),
         Wire::OptionForm => "schema.schema.json#/$defs/OptionForm".to_owned(),
+        Wire::ActionModal => "schema.schema.json#/$defs/ActionModal".to_owned(),
         Wire::UploadToken => "uploads.schema.json#/$defs/UploadToken".to_owned(),
         Wire::ValidationErrorResponse => "errors.schema.json#/$defs/ValidationErrorResponse".to_owned(),
         Wire::Problem => "errors.schema.json#/$defs/Problem".to_owned(),
@@ -248,6 +252,8 @@ mod tests {
         assert_contract(Wire::ValidationErrorResponse, "the errors", &errors);
         assert!(check(&Wire::ValidationErrorResponse, &json!({ "errors": { "status": [] } })).is_err());
         assert!(check(&Wire::OptionForm, &json!({ "heading": 3 })).is_err());
+        assert_contract(Wire::ActionModal, "the modal", &json!({ "heading": "Publish" }));
+        assert!(check(&Wire::ActionModal, &json!({ "heading": 3 })).is_err());
     }
 
     #[test]

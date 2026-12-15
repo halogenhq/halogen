@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
-use laravel::time::{SignedDuration, Span, Timestamp, ToSpan};
+use laravel::time::{SignedDuration, Timestamp, ToSpan, ZonedDateTimeArithmetic};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
@@ -123,7 +123,7 @@ impl<U> fmt::Debug for TokenCredential<U> {
 }
 
 /// The table of the users' personal access tokens, `halogen_access_tokens`, which the host's model
-/// implements with `#[halogen::access_token(user = User)]` and `halogen:install --ai` writes with
+/// implements with `#[derive(halogen::AccessTokenStore)]` and `halogen:install --ai` writes with
 /// its migration.
 ///
 /// Each query of a user's tokens filters by the user's key, so that one of another user's tokens is
@@ -151,7 +151,18 @@ pub trait AccessTokenStore<U>: Send + Sync + 'static {
     fn prune(before: Timestamp) -> impl Future<Output = laravel::Result<u64>> + Send;
 
     /// Whether the database has the table, which `halogen:doctor` checks.
-    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send;
+    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
+    where
+        Self: laravel::model::Model + Sized,
+    {
+        async {
+            let table = <Self as laravel::model::Model>::META.table;
+            crate::model_database::connection::<Self>()?
+                .schema()
+                .has_table(table)
+                .await
+        }
+    }
 }
 
 /// The store of one host model, typed by the panel's user but not by the model.
@@ -173,7 +184,7 @@ trait UserAccessTokens<U>: Send + Sync {
 
 struct Store<S, U>(PhantomData<fn() -> (S, U)>);
 
-impl<S: AccessTokenStore<U>, U: Sync + 'static> UserAccessTokens<U> for Store<S, U> {
+impl<S: AccessTokenStore<U> + laravel::model::Model, U: Sync + 'static> UserAccessTokens<U> for Store<S, U> {
     fn create<'a>(&self, user: &'a U, row: AccessTokenRow) -> BoxFuture<'a, PersonalAccessToken> {
         Box::pin(S::create(user, row))
     }
@@ -226,7 +237,7 @@ impl<U> fmt::Debug for AccessTokens<U> {
 
 impl<U: Authenticatable> AccessTokens<U> {
     /// The tokens of the model `S`'s table.
-    pub fn of<S: AccessTokenStore<U>>() -> Self {
+    pub fn of<S: AccessTokenStore<U> + laravel::model::Model>() -> Self {
         Self {
             store: Arc::new(Store::<S, U>(PhantomData)),
         }
@@ -339,7 +350,7 @@ pub struct PendingAccessToken<'a, U> {
     user: &'a U,
     name: String,
     grant: Grant,
-    expires_in: Option<Span>,
+    expires_in: Option<ZonedDateTimeArithmetic>,
 }
 
 impl<U> fmt::Debug for PendingAccessToken<'_, U> {
@@ -361,8 +372,8 @@ impl<U> PendingAccessToken<'_, U> {
 
     /// Stops the token after `lifetime`, such as `30.days()`, which is at most the panel's
     /// [`max_token_lifetime`](Mcp::max_token_lifetime).
-    pub fn expires_in(mut self, lifetime: Span) -> Self {
-        self.expires_in = Some(lifetime);
+    pub fn expires_in(mut self, lifetime: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        self.expires_in = Some(lifetime.into());
         self
     }
 }

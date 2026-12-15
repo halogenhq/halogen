@@ -31,7 +31,7 @@ func TestOnlyAdminsCanEditTheFeaturedFlag(t *testing.T) {
 	}
 	reader := client.ActingAs(&staff)
 	found := reader.Get("/admin/products?search=Aria").AssertOK()
-	halogentest.AssertCountTableRecords(t, found, 1)
+	halogentest.ReadList(t, found).AssertCountTableRecords(1)
 	found.AssertProp("records.data.0.name", "Aria Wireless Headphones")
 	reader.Get(edit).AssertForbidden()
 }

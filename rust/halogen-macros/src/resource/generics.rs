@@ -243,10 +243,8 @@ struct Rewrite<'a> {
 
 impl Rewrite<'_> {
     fn argument(&self) -> GenericArgument {
-        GenericArgument::Type(Type::Path(TypePath {
-            qself: None,
-            path: self.param.clone().into(),
-        }))
+        let param = self.param;
+        GenericArgument::Type(syn::parse_quote!(#param))
     }
 
     /// Appends the parameter to `arguments`, unless they end with it.

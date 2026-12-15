@@ -132,9 +132,8 @@ func Panel() *halogen.Panel[models.User] {
 		// The newsroom's log shows what the strict policy refused, as when a
 		// plugin's update injects a style. The venues' maps draw
 		// OpenStreetMap's tiles.
-		ContentSecurityPolicy(func(csp *halogen.ContentSecurityPolicy) *halogen.ContentSecurityPolicy {
-			return csp.ReportToPanel().Add(halogen.DirectiveImgSrc, "https://tile.openstreetmap.org")
-		}).
+		ContentSecurityPolicy(halogen.DirectiveImgSrc, "https://tile.openstreetmap.org").
+		ContentSecurityPolicyReportToPanel().
 		DatabaseNotifications(Notifications).
 		// A mention notifies only those who may read the post or the issue,
 		// and says whom it didn't. It goes by email too, so that the editors

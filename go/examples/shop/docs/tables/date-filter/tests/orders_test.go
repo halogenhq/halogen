@@ -24,7 +24,7 @@ func TestTheListKeepsTheOrdersOfASpan(t *testing.T) {
 	for span, count := range map[string]int{"2026-11-01..2026-11-30": 1, "2026-12-01..": 0} {
 		response := client.ActingAs(&admin).Get("/admin/orders?filter[placed_at]=" + span + "&search=" + order.Number)
 
-		halogentest.AssertCountTableRecords(t, response, count)
+		halogentest.ReadList(t, response).AssertCountTableRecords(count)
 	}
 }
 

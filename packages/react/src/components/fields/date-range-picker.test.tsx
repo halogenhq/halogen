@@ -105,7 +105,9 @@ describe('DateRangePickerField', () => {
                     end={props(ends, 'ends_at')}
                 />,
             );
-            const classes = ['Starts at', 'Ends at'].map((label) => screen.getByLabelText(label).className.split(' '));
+            const classes = ['Starts at', 'Ends at'].map((label) =>
+                screen.getByLabelText(label).closest('[data-slot="input-group"]')!.className.split(' '),
+            );
             cleanup();
             return classes;
         };

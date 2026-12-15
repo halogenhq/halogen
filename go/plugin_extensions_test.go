@@ -52,9 +52,7 @@ func TestPluginBootAndPanelExtensions(t *testing.T) {
 			return nil
 		}).Plugins(reportsPlugin{calls: &calls}).Stylesheet("https://styles.example.org/print.css").
 			Stylesheet("https://styles.example.org/print.css").
-			ContentSecurityPolicy(func(c *halogen.ContentSecurityPolicy) *halogen.ContentSecurityPolicy {
-				return c.Add(halogen.DirectiveStyleSrc, "https://styles.example.org")
-			})
+			ContentSecurityPolicy(halogen.DirectiveStyleSrc, "https://styles.example.org")
 	})
 	if !slices.Equal(calls, []string{"reports/admin", "The Forge"}) {
 		t.Fatalf("boot order: %v", calls)

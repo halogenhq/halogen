@@ -2,7 +2,8 @@
 
 pub mod trait_sample {
     //#region plugins/reference/1
-    use halogen::{HasLabel, Icon, NavigationItem, Panel, Plugin};
+    use halogen::i18n::Label;
+    use halogen::{Icon, NavigationItem, Panel, Plugin};
     use halogen_react::React;
     use laravel::config::Section;
 
@@ -20,13 +21,13 @@ pub mod trait_sample {
     /// Links the panel to the shop's storefront.
     #[derive(Default)]
     pub struct CatalogLinks {
-        group: Option<&'static (dyn HasLabel + Sync)>,
+        group: Option<Label>,
     }
 
     impl CatalogLinks {
         /// Files the Storefront link under the panel's sidebar `group`.
-        pub fn navigation_group(mut self, group: &'static (dyn HasLabel + Sync)) -> Self {
-            self.group = Some(group);
+        pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
+            self.group = Some(group.into());
             self
         }
     }
@@ -45,7 +46,7 @@ pub mod trait_sample {
                 .url(config.storefront.clone())
                 .icon(Icon::Store)
                 .open_url_in_new_tab();
-            panel.navigation_item(match self.group {
+            panel.navigation_item(match self.group.clone() {
                 Some(group) => storefront.group(group),
                 None => storefront,
             })
@@ -55,20 +56,21 @@ pub mod trait_sample {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
-            .plugin_with(CatalogLinks::default().navigation_group(&Department::Catalog))
+            .plugin_with(CatalogLinks::default().navigation_group(Department::Catalog))
     }
     //#endregion plugins/reference/1
 }
 
 pub mod reading_plugin {
     //#region plugins/reference/2
-    use halogen::{HasLabel, Panel, Plugin};
+    use halogen::i18n::Label;
+    use halogen::{Panel, Plugin};
 
     use crate::models::User;
 
     #[derive(Default)]
     pub struct CatalogLinks {
-        group: Option<&'static (dyn HasLabel + Sync)>,
+        group: Option<Label>,
     }
 
     impl Plugin<User> for CatalogLinks {
@@ -87,7 +89,7 @@ pub mod reading_plugin {
     /// link.
     async fn group() -> laravel::Result<String> {
         let links = halogen::plugin::<CatalogLinks>().await?;
-        Ok(links.group.map(|group| group.label()).unwrap_or_default())
+        Ok(links.group.as_ref().map(Label::text).unwrap_or_default())
     }
     //#endregion plugins/reference/2
 }
@@ -178,9 +180,10 @@ pub mod settings_add_up {
                         .group(Department::Catalog)
                         .open_url_in_new_tab(),
                 )
-                .content_security_policy(|csp| {
-                    csp.add(Directive::ImgSrc, ["https://images.supplier.example"])
-                })
+                .content_security_policy(
+                    Directive::ImgSrc,
+                    ["https://images.supplier.example"],
+                )
         }
     }
     //#endregion plugins/reference/7

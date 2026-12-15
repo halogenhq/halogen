@@ -48,10 +48,10 @@ error[E0277]: `laravel::model::Column<Customer, std::string::String>` isn't a co
 |---|---|---|---|
 | [Choices](#options-1) | `options` | `(value, label)` pairs | Pairs stored values with labels. |
 | [Enum choices](#enum_options) | `enum_options` | None | Reads the choices from the column type. |
-| [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | Names the unrestricted choice. |
+| [Empty value text](#placeholder) | `placeholder` | `impl Into<Label>` | Names the unrestricted choice. |
 | [Multiple choices](#multiple) | `multiple` | None | Matches any selected value. |
 | [Empty choice](#empty_option) | `empty_option` | None | Finds missing values or relations. |
-| [Empty choice label](#empty_option_label) | `empty_option_label` | `impl Into<String>` | Names the missing-value choice. |
+| [Empty choice label](#empty_option_label) | `empty_option_label` | `impl Into<Label>` | Names the missing-value choice. |
 | [Search](#searchable) | `searchable` | None | Lets users search the options. |
 | [Default value](#default) | `default` | a value, or a list of values | Applies an initial selection. |
 | [Relationship choices](#selectfilterrelationship) | `SelectFilter::relationship` | a relation and a title column | Lists related records by title. |
@@ -83,7 +83,7 @@ Use `enum_options()` in the products filter tuple to offer every status in decla
 
 ### Empty value text [#placeholder]
 
-`placeholder` names the choice that drops the status restriction. The product example uses **Any status** in place of the translated **All**.
+`placeholder` names the choice that drops the status restriction, in words or by a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog). The product example uses **Any status** in place of the translated **All**.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.placeholder)
 

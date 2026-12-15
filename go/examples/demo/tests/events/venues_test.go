@@ -54,7 +54,7 @@ func optionForm(t *testing.T, browser *webtest.Client, venue models.Venue) (sche
 
 func TestAModeratorBooksAVenueFromTheMeetupAndFixesItsDetails(t *testing.T) {
 	client := tests.New(t)
-	organiser := moderator(t, client)
+	organiser := tests.As(t, client, models.RoleModerator)
 	select_ := halogentest.ReadFormPage(t, organiser.Get("/admin/forge/meetups/create").AssertOK()).Field("venue_id")
 	if select_["createOptionForm"] != true || select_["editOptionForm"] != true {
 		t.Errorf("the venue select is %v", select_)
@@ -88,7 +88,7 @@ func TestAModeratorBooksAVenueFromTheMeetupAndFixesItsDetails(t *testing.T) {
 func TestTheVenueModalKeepsTheDoorCodeWithTheCommunityTeam(t *testing.T) {
 	client := tests.New(t)
 	loft := venueNamed(t, client, "The Forge Loft")
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	// An editor may fix the venue, but its modal carries neither the
 	// details' field nor their values.
@@ -109,7 +109,7 @@ func TestTheVenueModalKeepsTheDoorCodeWithTheCommunityTeam(t *testing.T) {
 		t.Errorf("the first photo's URL is %q", photo)
 	}
 
-	_, record = optionForm(t, moderator(t, client), loft)
+	_, record = optionForm(t, tests.As(t, client, models.RoleModerator), loft)
 	if details := record["details"]; !strings.Contains(string(details), `"Door code":"2468#"`) {
 		t.Errorf("the moderator's modal holds the details %s", details)
 	}
@@ -118,7 +118,7 @@ func TestTheVenueModalKeepsTheDoorCodeWithTheCommunityTeam(t *testing.T) {
 func TestAViewerBooksNoVenueFromTheMeetup(t *testing.T) {
 	client := tests.New(t)
 	loft := venueNamed(t, client, "The Forge Loft")
-	viewer := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "viewer")
+	viewer := tests.As(t, client, models.RoleViewer)
 	viewer.PostJSON("/admin/forge/meetups/fields/venue_id/option-form", venue("Elsewhere", "Huế", nil)).AssertForbidden()
 	viewer.Get("/admin/forge/meetups/fields/venue_id/option-form/" + itoa(loft.ID)).AssertForbidden()
 	viewer.WithoutRedirects().From("/admin/forge/meetups").
@@ -131,7 +131,7 @@ func TestAViewerBooksNoVenueFromTheMeetup(t *testing.T) {
 
 func TestTheVenueFormWritesItsLogisticsAndItsPhotos(t *testing.T) {
 	client := tests.New(t)
-	organiser := moderator(t, client)
+	organiser := tests.As(t, client, models.RoleModerator)
 	photo := organiser.WithHeader("Accept", "application/json").
 		Upload("/admin/forge/uploads", url.Values{"resource": {"venues"}, "field": {"photos"}}, webtest.FakeImage("file", "loft.png", 64, 48)).
 		AssertOK().
@@ -178,7 +178,7 @@ func TestTheViewPageShowsTheLogisticsAndKeepsTheDetailsWithTheCommunityTeam(t *t
 	client := tests.New(t)
 	loft := venueNamed(t, client, "The Forge Loft")
 	show := "/admin/forge/venues/" + itoa(loft.ID)
-	page := moderator(t, client).Get(show).AssertOK().
+	page := tests.As(t, client, models.RoleModerator).Get(show).AssertOK().
 		AssertProp("record.details.Door code", "2468#").
 		AssertProp("record.name", "The Forge Loft")
 	// The photos are paths on the public disk, which the page sends as their
@@ -190,7 +190,7 @@ func TestTheViewPageShowsTheLogisticsAndKeepsTheDetailsWithTheCommunityTeam(t *t
 
 	// The door code and the Wi-Fi stay with the community team: a board
 	// member reads the rest.
-	viewer := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "viewer")
+	viewer := tests.As(t, client, models.RoleViewer)
 	viewer.Get(show).AssertOK().
 		AssertPropMissing("record.details").
 		AssertProp("record.city", "Hanoi")
@@ -198,7 +198,7 @@ func TestTheViewPageShowsTheLogisticsAndKeepsTheDetailsWithTheCommunityTeam(t *t
 
 func TestTheVenuesShowAsCardsThatTheBrowserSortsAndSearches(t *testing.T) {
 	client := tests.New(t)
-	moderator := client.ActingAs(staff(t, client, models.RoleModerator))
+	moderator := client.ActingAs(tests.Staff(t, client.Context(), models.RoleModerator))
 	venues, err := model.Query[models.Venue]().Count(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -211,5 +211,5 @@ func TestTheVenuesShowAsCardsThatTheBrowserSortsAndSearches(t *testing.T) {
 		AssertProp("resource.table.columnsLayout.1.from", "xs").
 		AssertProp("resource.table.columnsLayout.1.components.0.type", "stack").
 		AssertProp("resource.table.columnsLayout.1.components.0.components.1.name", "city")
-	halogentest.AssertCountTableRecords(t, list, venues)
+	halogentest.ReadList(t, list).AssertCountTableRecords(venues)
 }

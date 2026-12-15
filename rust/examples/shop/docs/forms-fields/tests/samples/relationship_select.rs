@@ -3,7 +3,8 @@
 mod testing {
     //#region forms/relationship-select/16
     use app::admin::resources::ProductResource;
-    use app::models::{Tag, User};
+    use app::models::{Product, Tag, User};
+    use halogen::testing::FieldPath;
     use halogen::testing::prelude::*;
     use laravel::testing::prelude::*;
 
@@ -20,12 +21,18 @@ mod testing {
         };
 
         app.halogen()
-            .create_option::<ProductResource, Tag>("tags", wireless())
+            .create_option::<ProductResource, Tag>(
+                FieldPath::relationship(Product::tags),
+                wireless(),
+            )
             .acting_as(&staff)
             .await
             .assert_forbidden();
         app.halogen()
-            .create_option::<ProductResource, Tag>("tags", wireless())
+            .create_option::<ProductResource, Tag>(
+                FieldPath::relationship(Product::tags),
+                wireless(),
+            )
             .acting_as(&admin)
             .await
             .assert_redirect();
@@ -35,7 +42,7 @@ mod testing {
         let options = app
             .halogen()
             .search("wire")
-            .options::<ProductResource>("tags")
+            .options::<ProductResource>(FieldPath::relationship(Product::tags))
             .acting_as(&staff)
             .await
             .assert_ok()

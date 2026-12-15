@@ -14,9 +14,11 @@ Configure the sources your content needs through the panel's Content Security Po
 
 ## Allow the sources your content needs
 
-`Panel.ContentSecurityPolicy` hands your function the panel's `*halogen.ContentSecurityPolicy`, and `Add` extends one of its directives. Supply each source on its own, nonempty and without whitespace, semicolons or commas:
+`Panel.ContentSecurityPolicy` takes a directive and the sources to allow in it, beside the panel's own. Supply each source as its own string, nonempty and without whitespace, semicolons or commas:
 
 ::include[../../../go/examples/shop/docs/deployment/csp/admin/panel.go#deployment/csp/1]{meta='title="admin/panel.go"'}
+
+Each call adds to the calls before it, so call it once per directive. A plugin's sources join yours, and neither can remove the other's.
 
 | Directive | CSP directive | Content |
 |---|---|---|
@@ -35,8 +37,6 @@ The panel's `Register` refuses a malformed source, `'unsafe-eval'`, `'unsafe-inl
 ```text
 halogen: the admin panel's Content Security Policy: its script-src: the panel's scripts run only its own, so it can't allow 'unsafe-eval'
 ```
-
-Each call receives the policy as the calls before it left it, your own and then your plugins', and returns it. A function that drops a source an earlier call allowed stops the boot too, so add to the policy you receive rather than building another.
 
 ## Inspect the default policy
 
@@ -66,17 +66,21 @@ document.head.append(style);
 
 ## Collect violation reports
 
-`ReportToPanel` accepts reports at the panel's `POST {panel}/csp-reports` without a session or CSRF token. It allows 60 requests per minute per address and 64 KiB bodies, logs at most 20 violations per request at the warning level and reads both the Reporting API's and `report-uri`'s formats. A body in neither format gets `400`.
-
-Logs omit query strings, fragments and blocked-code samples but retain paths. Restrict access to the logs and keep secrets out of paths. `ReportTo(url)` selects an external collector instead; both forms add `report-uri` and `report-to` to the policy and send the `Reporting-Endpoints` header.
+`ContentSecurityPolicyReportToPanel` accepts reports at the panel's `POST {panel}/csp-reports` without a session or CSRF token. It allows 60 requests per minute per address and 64 KiB bodies, logs at most 20 violations per request at the warning level and reads both the Reporting API's and `report-uri`'s formats. A body in neither format gets `400`.
 
 ::include[../../../go/examples/shop/docs/deployment/csp/reports/panel.go#deployment/csp/4]{meta='title="admin/panel.go"'}
 
+Logs omit query strings, fragments and blocked-code samples but retain paths. Restrict access to the logs and keep secrets out of paths.
+
+`ContentSecurityPolicyReportTo(url)` selects an external collector instead. Both add `report-uri` and `report-to` to the policy and send the `Reporting-Endpoints` header, and the last call decides where the reports go. The choice is the host's: a plugin that sets the destination after the panel did stops the boot.
+
 ## Roll out a stricter policy
 
-Use `ReportOnly` while exercising every affected workflow: the panel sends the policy as `Content-Security-Policy-Report-Only`, so browsers report what it would refuse and refuse nothing. Inspect missing nonces and required origins, correct them and remove `ReportOnly` to enforce. Keep reports enabled and test custom components under the enforced policy.
+Use `ContentSecurityPolicyReportOnly` while exercising every affected workflow: the panel sends the policy as `Content-Security-Policy-Report-Only`, so browsers report what it would refuse and refuse nothing.
 
 ::include[../../../go/examples/shop/docs/deployment/csp/rollout/panel.go#deployment/csp/5]{meta='title="admin/panel.go"'}
+
+Inspect missing nonces and required origins and correct them. Then remove `ContentSecurityPolicyReportOnly` to enforce the policy, keep the reports enabled and test custom components again.
 
 ## Troubleshooting
 

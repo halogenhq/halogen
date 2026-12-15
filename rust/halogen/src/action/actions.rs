@@ -256,8 +256,8 @@ impl<R: ModelResource> Actions<R> {
         path.try_fold(action, |action, footer| action.footer(footer))
     }
 
-    /// What the modal of the action named `name` shows of `record` to `user`, which the page loads
-    /// as the `actionModal` prop when it opens: the input its fields start from, with the labels of
+    /// What the modal of the action named `name` shows of `record` to `user`, which the modal reads
+    /// as it opens: the input its fields start from, with the labels of
     /// the records that its relationship selects choose, its heading and description, and its
     /// content's entries. `attributes` is the record as its model serializes it.
     ///

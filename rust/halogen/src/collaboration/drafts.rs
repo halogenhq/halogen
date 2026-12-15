@@ -2,7 +2,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use laravel::time::Span;
+use laravel::time::{Span, ZonedDateTimeArithmetic};
 
 use crate::resource::BoxFuture;
 
@@ -11,7 +11,7 @@ use crate::resource::BoxFuture;
 pub(crate) const DEFAULT_RETENTION_DAYS: i64 = 30;
 
 /// The table of the collaborative fields' drafts, which the host's model implements with
-/// `#[halogen::collaboration_draft]`: one draft per document, a field of a record of a resource of
+/// `#[derive(halogen::CollaborationDraftStore)]`: one draft per document, a field of a record of a resource of
 /// a panel, which holds the Yjs document's state, every update merged into it.
 pub trait CollaborationDraftStore: Send + Sync + 'static {
     /// The document's draft, if it has one.
@@ -93,7 +93,7 @@ impl<S: CollaborationDraftStore> PanelDrafts for Store<S> {
 #[derive(Clone)]
 pub(crate) struct Drafts {
     pub(crate) store: Arc<dyn PanelDrafts>,
-    pub(crate) retention: Span,
+    pub(crate) retention: ZonedDateTimeArithmetic,
 }
 
 impl Drafts {
@@ -101,7 +101,7 @@ impl Drafts {
     pub(crate) fn of<S: CollaborationDraftStore>() -> Self {
         Self {
             store: Arc::new(Store::<S>(PhantomData)),
-            retention: Span::new().days(DEFAULT_RETENTION_DAYS),
+            retention: Span::new().days(DEFAULT_RETENTION_DAYS).into(),
         }
     }
 }

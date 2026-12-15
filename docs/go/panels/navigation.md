@@ -21,6 +21,8 @@ Name each group by its label, which a resource's `NavigationGroup` and a page's 
 
 ::include[../../../go/examples/shop/docs/panels/navigation/groups/panel.go#panels/navigation/1]{meta='title="admin/panel.go"'}
 
+A label is words or a label of one of your [catalogs](languages.md#label-your-own-fields-from-a-catalog). An item joins the group whose label has the same key, a catalog's key or the words themselves, so it finds its group in every language.
+
 The items without a group lead, the home dashboard among them. The declared groups follow in their order, and the groups that items name without a declaration come last. A group without an item that the user may see is left out. Items with a `NavigationSort` come first in their group, lowest first, then the others in the panel's order. A resource's `ViewAny` and a page's policy decide who sees its item.
 
 A group's `Icon` replaces its items' icons with one shape, and in the sidebar collapsed to its rail the group becomes a menu. `Collapsible` lets the user fold the group, and `Collapsed` starts it folded. The browser keeps each choice until the user logs out.
@@ -42,13 +44,13 @@ Add links with `navigation.NewItem` and the panel's `NavigationItems`:
 | `OpenURLInNewTab` | Nothing | Opens in another browser tab |
 | `Icon` | `schema.Icon` | The item's icon |
 | `ActiveIcon` | `schema.Icon` | The icon while the item's page is open |
-| `Group` | A label | The group it joins |
+| `Group` | `string` or an `i18n.Label` | The group it joins |
 | `Sort` | `int` | Its position within the group |
 | `VisibleFor` | `func() auth.Ability[U]` | Who sees the item |
 | `BadgeFunc` | `func(ctx context.Context, user *U) (*schema.NavigationBadge, error)` | A badge that loads after the page |
 | `ParentItem` | A resource or page of the panel | The item that it nests under |
 
-`navigation.NewItem` takes the item's label as words or a label of one of your [catalogs](languages.md#label-your-own-fields-from-a-catalog), which resolves in the request's locale each time the navigation is built. A literal URL stays as written. Give a panel destination a `URLFunc` that builds its URL from the resource, such as `orders.CreateURL(ctx)`, so that its URL follows the panel's path, a cluster and a tenant. Visibility governs the item; the destination still authorizes its own requests. The boot refuses an item without a label, an item that leads nowhere, and a resource's or a page's item with a URL of its own.
+`navigation.NewItem` takes the item's own label the same way, and reads a catalog's in the request's locale each time the navigation is built. A literal URL stays as written. Give a panel destination a `URLFunc` that builds its URL from the resource, such as `orders.CreateURL(ctx)`, so that its URL follows the panel's path, a cluster and a tenant. Visibility governs the item; the destination still authorizes its own requests. The boot refuses an item without a label, an item that leads nowhere, and a resource's or a page's item with a URL of its own.
 
 `navigation.NewResourceItem`, `NewPageItem` and `NewClusterItem` stand for a registered resource, page or [cluster](clusters.md#show-counts-in-the-cluster): the item takes the place of the one that the panel adds for it, and keeps its label, icon, group, sort, parent, active icon and badge unless it sets its own. A destination that the panel doesn't register fails the boot:
 

@@ -37,9 +37,9 @@ func otherTitles(t *testing.T, page *webtest.Response) []string {
 func TestAWriterOfTheForgeAloneFindsNoTraceOfTheAnvil(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	anvil, writer := title(t, ctx, "anvil"), staff(t, client, models.RoleAuthor)
+	anvil, writer := title(t, ctx, "anvil"), tests.Staff(t, ctx, models.RoleAuthor)
 	theirs := create(t, ctx, &models.Post{PublicationID: anvil.ID, UserID: writer.ID, Title: "Rust on the RP2350", Slug: "rust-on-the-rp2350"})
-	browser := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author").WithHeader("Accept", "application/json")
+	browser := tests.As(t, client, models.RoleAuthor).WithHeader("Accept", "application/json")
 
 	// The routes under a title, with The Anvil's slug, and The Anvil's own
 	// post wherever the route names a record: the panel answers each as it
@@ -84,7 +84,7 @@ func TestAWriterOfTheForgeAloneFindsNoTraceOfTheAnvil(t *testing.T) {
 	}
 
 	// The tenant menu names The Forge under its label, and lists no other title.
-	page := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author").Get("/admin/forge/posts").AssertOK()
+	page := tests.As(t, client, models.RoleAuthor).Get("/admin/forge/posts").AssertOK()
 	page.AssertProp("panel.tenant.name", "The Forge")
 	page.AssertProp("panel.tenant.label", "Current publication")
 	if others := otherTitles(t, page); len(others) != 0 {
@@ -94,7 +94,7 @@ func TestAWriterOfTheForgeAloneFindsNoTraceOfTheAnvil(t *testing.T) {
 
 func TestTheSectionEditorSwitchesBetweenTheTitlesSheServes(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	// The panel's own path leads to the publisher's first title that she
 	// serves.
@@ -127,7 +127,7 @@ func TestAnAdminRunsEveryTitleWithoutBeingListed(t *testing.T) {
 func TestANewTitleTakesNoOtherTitlesSlugNorAPathOfThePanel(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	admin := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+	admin := tests.As(t, client, models.RoleAdmin)
 	count := func() int {
 		n, err := model.Query[models.Publication]().Count(ctx)
 		if err != nil {
@@ -158,7 +158,7 @@ func TestANewTitleTakesNoOtherTitlesSlugNorAPathOfThePanel(t *testing.T) {
 
 func TestANewTitleIsRegisteredUnderAButtonThatSaysSo(t *testing.T) {
 	client := tests.New(t)
-	admin := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "admin")
+	admin := tests.As(t, client, models.RoleAdmin)
 	page := admin.Get("/admin/new").AssertOK()
 	page.AssertProp("page.submitLabel", "Register publication")
 

@@ -14,6 +14,7 @@ use halogen::action::{Actions, BulkActions, RecordOutcome};
 use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
+use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Input, Resource, ResourceActions, Status};
 use laravel::auth::Access;
@@ -28,7 +29,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::edit_of;
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 
 #[laravel::test]
 async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application) -> laravel::Result<()> {
@@ -42,7 +43,7 @@ async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -87,7 +88,7 @@ async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: App
         .halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     let reviewed = list
@@ -103,7 +104,7 @@ async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: App
             post.id,
             edit_of(&post).set(Post::title, "Rewritten").version(reviewed.clone()),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from(&app.halogen().tenant(&forge).edit_url::<PostResource>(post.id))
         .await
         .assert_redirect();
@@ -113,7 +114,7 @@ async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: App
             .tenant(&forge)
             .versions([(post.id, version)])
             .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .from("/admin/forge/posts")
             .follow_redirects()
     };
@@ -149,7 +150,7 @@ async fn the_modal_input_is_validated_and_typed(app: Application) -> laravel::Re
     for published_at in ["next week", "2018-12-31T10:00:00Z"] {
         app.post(&url)
             .json(json!({ "published_at": published_at }))
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .await
             .assert_unprocessable()
             .assert_invalid(&["published_at"]);
@@ -160,7 +161,7 @@ async fn the_modal_input_is_validated_and_typed(app: Application) -> laravel::Re
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: Some(at) })
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     assert_eq!(Post::find_or_fail(post.id).await?.published_at, Some(at));
@@ -183,7 +184,7 @@ async fn a_record_that_does_not_offer_the_action_forbids_it(app: Application) ->
         app.halogen()
             .tenant(&forge)
             .call_action::<PostResource, Publish>(key, PublishInput { published_at: None })
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
             .await
             .assert_forbidden();
     }
@@ -202,13 +203,13 @@ async fn an_unknown_action_or_a_record_outside_the_scope_is_missing(app: Applica
 
     app.post(format!("/admin/forge/posts/{}/actions/unpublish", mine.id))
         .json(json!({}))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_not_found();
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, Publish>(theirs.id, PublishInput { published_at: None })
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_not_found();
     Ok(())
@@ -229,7 +230,7 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_record_action_enabled::<Publish>(syndicated.id)
@@ -243,7 +244,7 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
         .assert_record_action_visible::<Publish>(syndicated.id)
@@ -251,7 +252,7 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<Publish>(pitched.id)
@@ -275,7 +276,7 @@ async fn one_action_features_a_post_or_unfeatures_it(app: Application) -> larave
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_action_has_label::<Feature>("Feature")
@@ -296,7 +297,7 @@ async fn one_action_features_a_post_or_unfeatures_it(app: Application) -> larave
         app.halogen()
             .tenant(&forge)
             .call_action::<PostResource, Feature>(post.id, ())
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .from("/admin/forge/posts")
             .follow_redirects()
             .await
@@ -319,7 +320,7 @@ async fn a_writer_learns_who_features_posts(app: Application) -> laravel::Result
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
         .equals(
@@ -329,7 +330,7 @@ async fn a_writer_learns_who_features_posts(app: Application) -> laravel::Result
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, Feature>(post.id, ())
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_forbidden();
     assert!(!Post::find_or_fail(post.id).await?.featured);
@@ -347,7 +348,7 @@ async fn changing_the_author_writes_it_and_dispatches_action_ran(app: Applicatio
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, ChangeAuthor>(post.id, ChangeAuthorInput { user_id: author.id })
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -378,7 +379,7 @@ async fn handing_a_post_to_the_writer_who_has_it_halts(app: Application) -> lara
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, ChangeAuthor>(post.id, ChangeAuthorInput { user_id: author.id })
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -398,7 +399,7 @@ async fn the_select_sends_the_users_key_as_text(app: Application) -> laravel::Re
 
     app.post(format!("/admin/forge/posts/{}/actions/change-author", post.id))
         .json(json!({ "user_id": author.id.to_string() }))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     assert_eq!(Post::find_or_fail(post.id).await?.user_id, author.id);
@@ -415,13 +416,13 @@ async fn the_new_author_is_one_the_post_forms_author_select_offers(app: Applicat
 
     app.post(&url)
         .json(json!({ "user_id": i64::MAX }))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_unprocessable()
         .assert_invalid_messages(&[("user_id", "The selected new author is invalid.")]);
     app.post(&url)
         .json(json!({}))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_unprocessable()
         .assert_invalid(&["user_id"]);
@@ -440,7 +441,7 @@ async fn only_an_editor_hands_a_post_over(app: Application) -> laravel::Result<(
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, ChangeAuthor>(mine.id, ChangeAuthorInput { user_id: editor.id })
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_forbidden();
     assert_eq!(Post::find_or_fail(mine.id).await?.user_id, author.id);
@@ -453,41 +454,33 @@ async fn change_author_opens_on_the_posts_current_author(app: Application) -> la
     let editor = staff(Role::Editor).await?;
     let author = create!(User::factory().has(User::publications, &forge).author() { name: "An Pham" }).await?;
     let post = create!(Post::factory() { user: &author }).recycle(&forge).await?;
-    let version = version(&app, &editor).await;
 
-    let page = app
+    let modal = app
         .halogen()
         .tenant(&forge)
-        .action_modal::<PostResource, ChangeAuthor>(post.id, &version)
-        .acting_as_staff(&editor)
-        .await;
-    page.assert_ok();
-    let inertia = page.assert_inertia();
-    let props = &inertia.page().props;
-    assert_eq!(props["actionModal"]["fill"], json!({ "user_id": author.id }));
-    assert_eq!(props["actionModal"]["optionLabels"], json!({ "user_id": "An Pham" }));
-    assert!(
-        props.get("records").is_none(),
-        "the partial reload sends the modal alone"
-    );
+        .action_modal::<PostResource, ChangeAuthor>(post.id)
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_action_modal();
+    assert_eq!(modal.fill.unwrap()["user_id"], json!(author.id));
+    assert_eq!(modal.option_labels["user_id"], "An Pham");
 
     // The modal is the run's: a writer who may not hand the post over gets the run's refusal.
     let mine = create!(Post::factory() { user: &author }).recycle(&forge).await?;
     app.halogen()
         .tenant(&forge)
-        .action_modal::<PostResource, ChangeAuthor>(mine.id, &self::version(&app, &author).await)
-        .acting_as_staff(&author)
+        .action_modal::<PostResource, ChangeAuthor>(mine.id)
+        .acting_as_past_challenge(&author)
         .await
         .assert_forbidden();
-    // A URL action opens no modal: the typed helper takes none, so the list's reload is written out.
-    app.get(format!("/admin/forge/posts?action=open-original&record={}", post.id))
-        .acting_as_staff(&editor)
-        .header("x-inertia", "true")
-        .header("x-inertia-version", version)
-        .header("x-inertia-partial-component", "Halogen/Resources/Index")
-        .header("x-inertia-partial-data", "actionModal")
-        .await
-        .assert_not_found();
+    // A URL action opens no modal: the typed helper takes none, so the modal's read is written out.
+    app.get(format!(
+        "/admin/forge/posts/{}/action-modal?action=open-original",
+        post.id
+    ))
+    .acting_as_past_challenge(&editor)
+    .await
+    .assert_not_found();
     Ok(())
 }
 
@@ -502,14 +495,16 @@ async fn a_precognition_request_validates_the_input_and_runs_nothing(app: Applic
     let precognition = |input: Value| {
         app.post(format!("/admin/forge/posts/{}/actions/change-author", post.id))
             .json(input)
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .precognitive_only([ChangeAuthorInput::user_id])
     };
 
     precognition(json!({ "user_id": author.id }))
         .await
         .assert_precognition_valid();
-    precognition(json!({})).await.assert_precognition_invalid(&["user_id"]);
+    precognition(json!({}))
+        .await
+        .assert_precognition_invalid([ChangeAuthorInput::user_id]);
     assert_eq!(Post::find_or_fail(post.id).await?.user_id, editor.id);
     events.assert_not_dispatched::<ActionRan>();
     Ok(())
@@ -522,13 +517,12 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
     let post = create!(Post::factory() { user: &editor, title: "Draft" })
         .recycle(&forge)
         .await?;
-    let version = version(&app, &editor).await;
     let next_year = Timestamp::now() + (24 * 365).hours();
 
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals(
@@ -544,27 +538,24 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
     let publish = app
         .halogen()
         .tenant(&forge)
-        .action_modal::<PostResource, Publish>(post.id, &version)
-        .acting_as_staff(&editor)
-        .await;
-    publish.assert_ok();
-    assert_eq!(
-        publish.assert_inertia().page().props["actionModal"]["footerActions"],
-        json!({ "schedule-post": {} })
-    );
+        .action_modal::<PostResource, Publish>(post.id)
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_action_modal();
+    let offered: Vec<_> = publish.footer_actions.unwrap().into_keys().collect();
+    assert_eq!(offered, ["schedule-post"]);
 
-    // "Schedule instead" starts from Publish's input once it is valid. The renderer asks for JSON, which
-    // changes nothing in the page that a valid input gets.
+    // "Schedule instead" starts from Publish's input once it is valid.
     let footer_modal = |parent: Value| {
         app.halogen()
             .tenant(&forge)
-            .footer_action_modal::<PostResource, Publish, SchedulePost>(post.id, parent, &version)
-            .acting_as_staff(&editor)
+            .footer_action_modal::<PostResource, Publish, SchedulePost>(post.id, parent)
+            .acting_as_past_challenge(&editor)
     };
-    let opened = footer_modal(json!({ "published_at": next_year })).await;
-    opened.assert_ok();
-    let inertia = opened.assert_inertia();
-    assert!(inertia.page().props["actionModal"]["fill"]["publish_on"].is_string());
+    let opened = footer_modal(json!({ "published_at": next_year }))
+        .await
+        .assert_action_modal();
+    assert!(opened.fill.unwrap()["publish_on"].is_string());
     // An invalid one answers with its fields' errors, which Publish's modal shows as the footer's closes.
     footer_modal(json!({ "published_at": "someday" }))
         .await
@@ -580,7 +571,7 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
                     publish_on: Some(publish_on),
                 },
             )
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
     schedule(Timestamp::now())
         .await
@@ -613,7 +604,7 @@ async fn only_staff_who_moderate_comments_see_add_comment(app: Application) -> l
         app.halogen()
             .tenant(&forge)
             .show::<PostResource>(post.id)
-            .acting_as_staff(&staff(role).await?)
+            .acting_as_past_challenge(&staff(role).await?)
             .await
             .assert_halogen()
             .equals("actionStates.add-comment.url", add_comment.clone());
@@ -623,14 +614,14 @@ async fn only_staff_who_moderate_comments_see_add_comment(app: Application) -> l
         app.halogen()
             .tenant(&forge)
             .show::<PostResource>(post.id)
-            .acting_as_staff(&reader)
+            .acting_as_past_challenge(&reader)
             .await
             .assert_halogen()
             .missing("actionStates.add-comment");
         app.halogen()
             .tenant(&forge)
             .create::<CommentResource>()
-            .acting_as_staff(&reader)
+            .acting_as_past_challenge(&reader)
             .await
             .assert_forbidden();
     }
@@ -640,17 +631,11 @@ async fn only_staff_who_moderate_comments_see_add_comment(app: Application) -> l
 /// The request as the panel's page sends it: an Inertia visit from the list.
 fn visit(request: TestRequest, user: &User, version: &str) -> TestRequest {
     request
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .from("/admin/forge/posts")
         .header("x-inertia", "true")
         .header("x-inertia-version", version)
         .header("accept", "text/html, application/xhtml+xml")
-}
-
-/// The panel's asset version, which an Inertia visit sends.
-async fn version(app: &Application, user: &User) -> String {
-    let page = app.get("/admin/forge").acting_as_staff(user).await;
-    page.assert_inertia().page().version.clone()
 }
 
 #[track_caller]
@@ -678,7 +663,7 @@ async fn a_record_action_over_its_rate_limit_is_a_429_with_a_toast(app: Applicat
     let author = staff(Role::Author).await?;
     let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     let other = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
-    let version = version(&app, &editor).await;
+    let version = app.halogen::<User>().asset_version().await;
     let change_author = |post: &Post, to: &User| {
         let input = ChangeAuthorInput { user_id: to.id };
         visit(
@@ -975,7 +960,7 @@ async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_use
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
         .equals("resource.table.selectable", true)
@@ -997,7 +982,7 @@ async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_use
                 posts: vec![mine.id, theirs.id],
             },
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -1016,7 +1001,7 @@ async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_use
                 posts: vec![mine.id; 1001],
             },
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_status(422);
     Ok(())

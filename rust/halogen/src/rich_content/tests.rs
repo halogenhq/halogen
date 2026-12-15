@@ -12,11 +12,7 @@ pub(crate) struct Quote {
     pub(crate) year: Option<u16>,
 }
 
-impl Input for Quote {
-    fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
-        Ok(serde_json::from_value(Value::Object(values))?)
-    }
-}
+impl Input for Quote {}
 
 impl CustomBlock for Quote {
     const ID: &'static str = "quote";

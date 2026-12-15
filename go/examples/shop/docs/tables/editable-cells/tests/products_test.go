@@ -20,7 +20,7 @@ func TestStaffCannotFeatureAProduct(t *testing.T) {
 	product := client.Create(factories.Product, func(p *models.Product) { p.Name = "Linen armchair" })
 	browser := client.ActingAs(&staff).Client
 	page := browser.Get("/admin/products?search=Linen").AssertOK()
-	halogentest.AssertCanSeeTableRecords(t, page, product.Slug)
+	halogentest.ReadList(t, page).AssertCanSeeTableRecords(product.Slug)
 	halogentest.UpdateColumn(browser, "/admin/products/"+product.Slug, "featured", true, nil).AssertForbidden()
 	stored, err := model.Find[models.Product](client.Context(), product.ID)
 	if err != nil {

@@ -18,7 +18,7 @@ Before you start, declare a resource with its table, as Shop's orders have one.
 
 ## Add the tabs
 
-`Table.Tabs` takes `table.NewTab` values, each named for its value in `?tab=name`. A tab's label is its name in sentence case, "To ship" for `to_ship`, unless `Label` sets other words or a catalog's label, which reads in the request's locale. `Filter` takes a pointer to a field of the probe and a value of the field's type, and keeps the records whose column equals it; `nil` keeps those whose column is null. `Icon` shows an icon before the label.
+`Table.Tabs` takes `table.NewTab` values, each named for its value in `?tab=name`. A tab's label is its name in sentence case, "To ship" for `to_ship`, unless `Label` gives it other words or a catalog's label, which reads in the request's locale. `Filter` takes a pointer to a field of the probe and a value of the field's type, and keeps the records whose column equals it; `nil` keeps those whose column is null. `Icon` shows an icon before the label.
 
 The open tab narrows the list together with the search and the filters. A name in the URL that no tab has opens the default tab, the first unless `DefaultTab` names another.
 
@@ -56,7 +56,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Test a tab
 
-Open the list with `?tab=` and assert the records that the tab keeps and those it leaves out, with `halogentest.AssertCanSeeTableRecords` and `AssertCanNotSeeTableRecords`. Shop's seed holds hundreds of orders, so the test searches for each order's number to keep it on the first page.
+Open the list with `?tab=` and read its table with `halogentest.ReadList`. `AssertCanSeeTableRecords` takes the route keys of the records that the tab keeps, an order's number in Shop, and `AssertCanNotSeeTableRecords` those of the records it leaves out. Shop's seed holds hundreds of orders, so the test searches for each order's number to keep it on the first page.
 
 ::include[../../../go/examples/shop/docs/tables/tabs/tests/orders_test.go#tables/tabs/5]{meta='title="tests/orders_test.go"'}
 
@@ -65,3 +65,4 @@ Open the list with `?tab=` and assert the records that the tab keeps and those i
 - Reference: [QueryFilter](query-filter.md)
 - Reference: [TernaryFilter](ternary-filter.md)
 - Reference: [DateFilter](date-filter.md)
+- Testing: [Test tables](../testing/tables.md)

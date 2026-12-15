@@ -14,16 +14,16 @@ categories.workspace = true
 [lib]
 proc-macro = true
 
-[features]
-# `SearchMode::Engine`, whose search the generated code runs through `laravel::search`.
-search = []
-
 [dependencies]
+# Reads the macros' arguments into typed structs, with its did-you-mean for a misspelt one.
+darling = "0.24.1"
 # The contract's naming rule, which derives a type's IDs and titles from its name.
 halogen-schema = { path = "../halogen-schema", version = "0.3.0" }
 proc-macro2 = "1"
 quote = "1"
-syn = { version = "2", features = ["full", "visit", "visit-mut"] }
+# Reads serde's attributes as serde does, so an input's keys follow its `rename`, `rename_all` and `flatten`.
+serde_derive_internals = "0.30.0"
+syn = { version = "3", features = ["full", "visit", "visit-mut"] }
 
 [dev-dependencies]
 halogen = { path = "../halogen" }

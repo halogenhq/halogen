@@ -278,10 +278,6 @@ mod tests {
     }
 
     impl Input for Reading {
-        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
-            Ok(serde_json::from_value(Value::Object(values))?)
-        }
-
         fn from_query(mut values: Map<String, Value>) -> Map<String, Value> {
             for value in values.values_mut() {
                 if let Some(number) = value.as_str().and_then(|text| text.parse::<u32>().ok()) {

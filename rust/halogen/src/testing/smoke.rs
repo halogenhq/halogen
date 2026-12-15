@@ -174,7 +174,7 @@ where
         let edit = smoke
             .visit(smoke.panel().edit::<R>(&key), user, smoke.page("Edit"), "the edit page")
             .await;
-        let input = edit_input(&edit);
+        let input = edit.submitted_values();
 
         let (index_url, create_url, edit_url, show_url) = (
             smoke.panel().index_url::<R>(),
@@ -185,8 +185,7 @@ where
         let updated = smoke
             .panel()
             .update_raw::<R>(&key, &input)
-            .acting_as(user)
-            .with_multi_factor_challenge_passed(user)
+            .acting_as_past_challenge(user)
             .from(&index_url)
             .await;
         smoke.saved(&updated, "an update with the edit page's input", |to| {
@@ -196,19 +195,13 @@ where
         let deleted = smoke
             .panel()
             .call_action::<R, DeleteAction>(&key, ())
-            .acting_as(user)
-            .with_multi_factor_challenge_passed(user)
+            .acting_as_past_challenge(user)
             .from(&edit_url)
             .await;
         smoke.saved(&deleted, "a delete", |to| to == index_url);
         if R::SOFT_DELETES {
             // The record is in the trash, where its pages still reach it for a restore.
-            let list = smoke
-                .panel()
-                .index::<R>()
-                .acting_as(user)
-                .with_multi_factor_challenge_passed(user)
-                .await;
+            let list = smoke.panel().index::<R>().acting_as_past_challenge(user).await;
             smoke.expect(&list, "the list after a delete into the trash", |status| {
                 status == StatusCode::OK
             });
@@ -217,12 +210,7 @@ where
                 .await
                 .assert_can_not_see_table_records([&key]);
         } else {
-            let gone = smoke
-                .panel()
-                .edit::<R>(&key)
-                .acting_as(user)
-                .with_multi_factor_challenge_passed(user)
-                .await;
+            let gone = smoke.panel().edit::<R>(&key).acting_as_past_challenge(user).await;
             smoke.expect(&gone, "the deleted record's edit page", |status| {
                 status == StatusCode::NOT_FOUND
             });
@@ -231,8 +219,7 @@ where
         let created = smoke
             .panel()
             .store_raw::<R>(create_input(&edit))
-            .acting_as(user)
-            .with_multi_factor_challenge_passed(user)
+            .acting_as_past_challenge(user)
             .from(&create_url)
             .await;
         smoke.saved(&created, "a create of the deleted record's values", |to| {
@@ -381,8 +368,7 @@ where
                         let options = self
                             .panel()
                             .filter_options::<R>(name)
-                            .acting_as(user)
-                            .with_multi_factor_challenge_passed(user)
+                            .acting_as_past_challenge(user)
                             .await;
                         self.expect(&options, &format!("the options of the `{name}` filter"), |status| {
                             status == StatusCode::OK
@@ -408,12 +394,7 @@ where
         let abilities = self.denied_abilities(denied, record).await?;
         let key = self.route_key(record)?;
         let refused = |status: StatusCode| status == StatusCode::FORBIDDEN || status == StatusCode::NOT_FOUND;
-        let panel_access = self
-            .panel()
-            .index::<R>()
-            .acting_as(denied)
-            .with_multi_factor_challenge_passed(denied)
-            .await;
+        let panel_access = self.panel().index::<R>().acting_as_past_challenge(denied).await;
         assert!(
             !abilities.is_empty() || panel_access.status() == StatusCode::FORBIDDEN,
             "the `{}` smoke test's denied user may do everything that the resource does",
@@ -424,7 +405,7 @@ where
         let edit = self
             .visit(self.panel().edit::<R>(&key), user, self.page("Edit"), "the edit page")
             .await;
-        let input = edit_input(&edit);
+        let input = edit.submitted_values();
         let (index_url, create_url) = (self.panel().index_url::<R>(), self.panel().create_url::<R>());
 
         if is_denied("view_any") {
@@ -433,35 +414,23 @@ where
             });
         }
         if is_denied("create") {
-            let page = self
-                .panel()
-                .create::<R>()
-                .acting_as(denied)
-                .with_multi_factor_challenge_passed(denied)
-                .await;
+            let page = self.panel().create::<R>().acting_as_past_challenge(denied).await;
             self.expect(&page, "the create page, to a denied user", refused);
             let created = self
                 .panel()
                 .store_raw::<R>(create_input(&edit))
-                .acting_as(denied)
-                .with_multi_factor_challenge_passed(denied)
+                .acting_as_past_challenge(denied)
                 .from(&create_url);
             self.refused_write(created, "a create by a denied user", &create_url)
                 .await;
         }
         if is_denied("update") {
-            let page = self
-                .panel()
-                .edit::<R>(&key)
-                .acting_as(denied)
-                .with_multi_factor_challenge_passed(denied)
-                .await;
+            let page = self.panel().edit::<R>(&key).acting_as_past_challenge(denied).await;
             self.expect(&page, "the edit page, to a denied user", refused);
             let updated = self
                 .panel()
                 .update_raw::<R>(&key, &input)
-                .acting_as(denied)
-                .with_multi_factor_challenge_passed(denied)
+                .acting_as_past_challenge(denied)
                 .from(&index_url);
             self.refused_write(updated, "an update by a denied user", &index_url)
                 .await;
@@ -470,17 +439,11 @@ where
             let deleted = self
                 .panel()
                 .call_action::<R, DeleteAction>(&key, ())
-                .acting_as(denied)
-                .with_multi_factor_challenge_passed(denied)
+                .acting_as_past_challenge(denied)
                 .from(&index_url)
                 .await;
             self.expect(&deleted, "a delete by a denied user", refused);
-            let kept = self
-                .panel()
-                .edit::<R>(&key)
-                .acting_as(user)
-                .with_multi_factor_challenge_passed(user)
-                .await;
+            let kept = self.panel().edit::<R>(&key).acting_as_past_challenge(user).await;
             self.expect(
                 &kept,
                 "the edit page of a record that a denied user deleted",
@@ -504,7 +467,7 @@ where
     /// Sends `request` as `user`, and asserts that it answers the Halogen page `component` of the
     /// resource.
     async fn visit(&self, request: TestRequest, user: &R::User, component: &str, step: &str) -> AssertableHalogenPage {
-        let response = request.acting_as(user).with_multi_factor_challenge_passed(user).await;
+        let response = request.acting_as_past_challenge(user).await;
         self.expect(&response, step, |status| status == StatusCode::OK);
         let page = response.assert_halogen();
         page.component(component).resource::<R>();
@@ -544,47 +507,53 @@ where
     }
 }
 
-/// What the edit page's form, or a simple resource's edit modal, submits, with the record's version,
-/// as the page sends them in an update.
-fn edit_input(page: &AssertableHalogenPage) -> Map<String, Value> {
-    let mut input = page.submitted_form(Operation::Edit);
-    if let Some(version) = page.form_record().and_then(|record| record.get("version")) {
-        input.insert("version".to_owned(), version.clone());
-    }
-    input
-}
-
 /// The record of `page`, an edit page, as the create page's form submits it: with each password
 /// field filled in, and no upload, as a create has none of the record's files.
 fn create_input(page: &AssertableHalogenPage) -> Map<String, Value> {
     let mut input = page.submitted_form(Operation::Create);
-    let mut fields = Vec::new();
     if let Some(components) = page.prop("resource.form.components") {
-        form_fields(components, &mut fields);
+        fill_passwords_and_leave_out_files(components, &mut input);
     }
-    for field in fields {
-        let Some(name) = field["name"].as_str() else {
-            continue;
-        };
-        match field["component"].as_str() {
-            Some("TextInput") if field["type"] == "password" => {
+    input
+}
+
+/// Fills in each password of the fields of `components` in `input`, and removes each upload, in the
+/// items of a list too.
+fn fill_passwords_and_leave_out_files(components: &Value, input: &mut Map<String, Value>) {
+    for component in components.as_array().into_iter().flatten() {
+        let name = component["name"].as_str().unwrap_or_default();
+        match component["component"].as_str() {
+            Some("TextInput") if component["type"] == "password" => {
                 input.insert(name.to_owned(), Value::String(PASSWORD.to_owned()));
             }
             Some("FileUpload") => {
                 input.remove(name);
             }
-            _ => {}
+            Some("Repeater") => {
+                for item in items_of(input, name) {
+                    if let Some(values) = item.as_object_mut() {
+                        fill_passwords_and_leave_out_files(&component["children"], values);
+                    }
+                }
+            }
+            Some("Builder") => {
+                for item in items_of(input, name) {
+                    let mut blocks = component["blocks"].as_array().into_iter().flatten();
+                    let block = blocks.find(|block| block["name"] == item["type"]);
+                    let values = item.get_mut("data").and_then(Value::as_object_mut);
+                    if let (Some(block), Some(values)) = (block, values) {
+                        fill_passwords_and_leave_out_files(&block["children"], values);
+                    }
+                }
+            }
+            _ => fill_passwords_and_leave_out_files(&component["children"], input),
         }
     }
-    input
 }
 
-/// The fields among `components`, inside layouts or not.
-fn form_fields<'a>(components: &'a Value, fields: &mut Vec<&'a Value>) {
-    for component in components.as_array().into_iter().flatten() {
-        fields.push(component);
-        form_fields(&component["children"], fields);
-    }
+/// The items of the list `name` in `input`.
+fn items_of<'a>(input: &'a mut Map<String, Value>, name: &str) -> impl Iterator<Item = &'a mut Value> {
+    input.get_mut(name).and_then(Value::as_array_mut).into_iter().flatten()
 }
 
 /// The path and query string of `url`, without its scheme and host.
@@ -597,7 +566,37 @@ fn path_and_query(url: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    #[test]
+    fn a_create_fills_in_the_passwords_and_leaves_out_the_files_of_a_lists_items_too() {
+        let photo = json!({ "component": "FileUpload", "name": "photo" });
+        let pin = json!({ "component": "TextInput", "name": "pin", "type": "password" });
+        let components = json!([
+            { "component": "Section", "children": [photo, pin] },
+            { "component": "Repeater", "name": "speakers", "children": [photo, { "component": "TextInput", "name": "name" }] },
+            { "component": "Builder", "name": "sections", "blocks": [{ "name": "sponsor", "children": [photo, pin] }] },
+        ]);
+        let mut input = match json!({
+            "photo": "a.png",
+            "speakers": [{ "name": "Ann", "photo": "ann.png" }],
+            "sections": [{ "type": "sponsor", "data": { "photo": "b.png" } }, { "type": "gone", "data": { "photo": "c.png" } }],
+        }) {
+            Value::Object(input) => input,
+            _ => unreachable!(),
+        };
+        fill_passwords_and_leave_out_files(&components, &mut input);
+        assert_eq!(
+            Value::Object(input),
+            json!({
+                "pin": PASSWORD,
+                "speakers": [{ "name": "Ann" }],
+                "sections": [{ "type": "sponsor", "data": { "pin": PASSWORD } }, { "type": "gone", "data": { "photo": "c.png" } }],
+            })
+        );
+    }
 
     #[test]
     fn a_location_is_compared_by_its_path() {

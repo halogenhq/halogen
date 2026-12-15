@@ -16,8 +16,7 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::edit_of;
-use crate::support::staff;
-use crate::support::{ActingAsStaff, anvil, forge};
+use crate::support::{anvil, forge, staff};
 
 /// The application as it runs with Reverb.
 fn with_reverb() -> Application {
@@ -42,7 +41,7 @@ async fn join(app: &Application, user: &User, publication: &Publication, post: &
             "socket_id": "1234.5678",
             "channel_name": format!("presence-halogen.admin.{}.posts.{}", publication.slug, post.id),
         }))
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .await
 }
 
@@ -62,7 +61,7 @@ async fn a_save_tells_the_other_browsers_by_the_ids_of_the_post_and_its_editor(
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&renamed))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
 
@@ -102,7 +101,7 @@ async fn a_delete_tells_the_open_forms_that_the_post_is_gone(app: Application) -
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, DeleteAction>(post.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
 
@@ -128,7 +127,7 @@ async fn the_post_form_reloads_the_post_on_its_channel_and_names_its_presence(ap
         .halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     let channel = format!("halogen.admin.forge.posts.{}", post.id);
@@ -154,7 +153,7 @@ async fn without_reverb_the_post_form_is_neither_live_nor_present(app: Applicati
         .halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     page.missing("presence");
@@ -208,7 +207,7 @@ async fn a_titles_channels_answer_its_own_staff_alone(app: Application) -> larav
     let subscribe = |endpoint: &str, channel: String| {
         app.post(endpoint)
             .json(json!({ "socket_id": "1234.5678", "channel_name": channel }))
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
 
     // The Forge's editor hears The Forge's posts, at The Forge's endpoint alone.
@@ -245,7 +244,7 @@ async fn publishing_a_contributors_post_shows_its_author_a_toast(app: Applicatio
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
 

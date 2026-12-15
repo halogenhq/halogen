@@ -7,6 +7,7 @@ use serde_json::{Number, Value};
 
 use crate::form::rules::text_rules;
 use crate::form::{Field, FormValue, RuleKind, derived, field, trimmed};
+use crate::i18n::Label;
 use crate::model_column::{ModelColumn, Numeric, Text, TextInputValue};
 use crate::schema::{self, Autocapitalize, Autocomplete, Icon, InputMode, TextInputType};
 
@@ -43,8 +44,8 @@ pub struct TextInput<M, V, S = Unmasked> {
     min_value: Option<Number>,
     max_value: Option<Number>,
     step: Option<Number>,
-    prefix: Option<String>,
-    suffix: Option<String>,
+    prefix: Option<Label>,
+    suffix: Option<Label>,
     prefix_icon: Option<Icon>,
     suffix_icon: Option<Icon>,
     model: PhantomData<fn() -> M>,
@@ -492,13 +493,13 @@ impl<M, V, S> TextInput<M, V, S> {
     }
 
     /// Shows text before the input, such as `https://` or a currency sign. It isn't part of the value.
-    pub fn prefix(mut self, prefix: impl Into<String>) -> Self {
+    pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
         self.prefix = Some(prefix.into());
         self
     }
 
     /// Shows text after the input, such as a unit. It isn't part of the value.
-    pub fn suffix(mut self, suffix: impl Into<String>) -> Self {
+    pub fn suffix(mut self, suffix: impl Into<Label>) -> Self {
         self.suffix = Some(suffix.into());
         self
     }
@@ -563,8 +564,8 @@ impl<M, V, S> TextInput<M, V, S> {
             min_value: self.min_value.clone(),
             max_value: self.max_value.clone(),
             step: self.step.clone(),
-            prefix: self.prefix.clone(),
-            suffix: self.suffix.clone(),
+            prefix: self.prefix.as_ref().map(Label::text),
+            suffix: self.suffix.as_ref().map(Label::text),
             prefix_icon: self.prefix_icon,
             suffix_icon: self.suffix_icon,
         }

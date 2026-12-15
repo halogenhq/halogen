@@ -36,7 +36,7 @@ export default function AuthLayout({ title, description, children }: LayoutProps
                         <CardTitle>
                             <h1 className="page-title">{title}</h1>
                         </CardTitle>
-                        {description && <p className="page-description">{description}</p>}
+                        {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
                     </CardHeader>
                     <CardContent>{children}</CardContent>
                 </Card>

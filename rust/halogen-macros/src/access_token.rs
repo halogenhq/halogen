@@ -1,8 +1,7 @@
+use darling::FromDeriveInput;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Fields, ItemStruct, Path, Type};
-
-use crate::args;
+use syn::{DeriveInput, Fields, ItemStruct, Path, Type};
 
 /// The columns of the personal access tokens' table, as `halogen:install --ai` writes its model.
 const COLUMNS: [&str; 9] = [
@@ -17,9 +16,18 @@ const COLUMNS: [&str; 9] = [
     "created_at",
 ];
 
-/// `#[halogen::access_token(user = User)]` on the model of the personal access tokens' table.
-pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    let user = args::user(args, "#[halogen::access_token(user = User)]")?;
+/// The arguments of `#[access_token(..)]`.
+#[derive(FromDeriveInput)]
+#[darling(attributes(access_token), supports(struct_named))]
+struct Args {
+    #[darling(flatten)]
+    user: crate::args::UserArg,
+}
+
+/// `#[derive(halogen::AccessTokenStore)]` with its `#[access_token(user = User)]`, on the model of the personal access tokens' table.
+pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
+    let input: DeriveInput = syn::parse2(item.clone())?;
+    let user = Args::from_derive_input(&input)?.user.user();
     let model: ItemStruct = syn::parse2(item)?;
     let user_key = user_key_type(&model)?;
     let ident = &model.ident;
@@ -44,9 +52,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     };
 
     Ok(quote! {
-        #model
-
-        impl #ai::AccessTokenStore<#user> for #ident {
+        impl ::halogen::store::AccessTokenStore<#user> for #ident {
             async fn create(user: &#user, row: #ai::AccessTokenRow) -> ::laravel::Result<#ai::PersonalAccessToken> {
                 let #ai::AccessTokenRow { name, token_hash, grant, expires_at } = row;
                 let user_id: #user_key = ::core::clone::Clone::clone(#user_meta.key.get(user));
@@ -116,15 +122,6 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
                     .filter(#ident::expires_at.lt(before) | #ident::revoked_at.lt(before))
                     .delete()
                     .await
-            }
-
-            async fn has_table() -> ::laravel::Result<bool> {
-                let meta = <#ident as ::laravel::model::Model>::META;
-                let connection = match meta.connection {
-                    ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
-                    ::core::option::Option::None => ::laravel::db::default_connection()?,
-                };
-                connection.schema().has_table(meta.table).await
             }
         }
     })
@@ -241,6 +238,10 @@ fn user_key_type(model: &ItemStruct) -> syn::Result<&Type> {
 mod tests {
     use super::*;
 
+    fn expand(args: TokenStream, model: TokenStream) -> syn::Result<TokenStream> {
+        super::expand(quote!(#[access_token(#args)] #model))
+    }
+
     fn model() -> TokenStream {
         quote!(
             pub struct AccessToken {
@@ -261,7 +262,7 @@ mod tests {
     fn implements_the_store_over_the_user_s_key() {
         let tokens = expand(quote!(user = User), model()).unwrap().to_string();
         assert!(
-            tokens.contains(":: halogen :: ai :: AccessTokenStore < User > for AccessToken"),
+            tokens.contains(":: halogen :: store :: AccessTokenStore < User > for AccessToken"),
             "{tokens}"
         );
         assert!(tokens.contains("let user_id : i64 ="), "{tokens}");
@@ -299,9 +300,6 @@ mod tests {
             "{error}"
         );
         let error = expand(quote!(model = User), model()).unwrap_err().to_string();
-        assert!(
-            error.contains("expected `#[halogen::access_token(user = User)]`"),
-            "{error}"
-        );
+        assert_eq!(error, "Unknown field: `model`. Available values: `user`");
     }
 }

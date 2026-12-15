@@ -46,6 +46,7 @@ mod relation_manager;
 mod resource;
 mod row;
 mod saved_view;
+mod serde_names;
 mod store;
 mod widget;
 
@@ -333,12 +334,16 @@ fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::T
     }
 }
 
-/// Makes a `#[model]` the table of the users' database notifications, which `halogen:install
-/// --notifications` writes with its migration:
+/// Implements `halogen::store::DatabaseNotificationStore` on the `#[model]` of the users' database
+/// notifications, which `halogen:install --notifications` writes with its migration, with typed
+/// queries that each filter by the user's key, so that one of another user's notifications is a
+/// `404`. It also makes the user receive `halogen::Database`, whose notifications the user's key
+/// routes:
 ///
 /// ```ignore
 /// #[model(table = "notifications")]
-/// #[halogen::database_notification(user = User)]
+/// #[derive(halogen::DatabaseNotificationStore)]
+/// #[database_notification(user = User)]
 /// pub struct DatabaseNotification {
 ///     pub id: Ulid,
 ///     pub user_id: i64,
@@ -346,245 +351,105 @@ fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::T
 ///     pub read_at: Option<Timestamp>,
 ///     pub created_at: Timestamp,
 /// }
-///
-/// Panel::new(AdminPolicy::view_panel).database_notifications::<DatabaseNotification>()
 /// ```
 ///
-/// The macro implements `halogen::DatabaseNotificationStore<User>` for the model, with typed queries
-/// that each filter by the user's key, so that one of another user's notifications is a `404`. It
-/// also implements `Receives<halogen::Database>` for `User`, whose key is where the channel stores
-/// a notification, so `Notification::new("Export ready").send_to_database(&user)` compiles.
-///
-/// Arguments:
-///
-/// - `user`: the panel's user model, `crate::models::User` by default.
-#[proc_macro_attribute]
-pub fn database_notification(args: TokenStream, item: TokenStream) -> TokenStream {
-    database_notification::expand(args.into(), item.into())
+/// `user` is the panel's user model, `crate::models::User` by default. Read
+/// [Database notifications](https://halogenhq.dev/rust/docs/0.x/notifications/database).
+#[proc_macro_derive(DatabaseNotificationStore, attributes(database_notification))]
+pub fn database_notification_store(item: TokenStream) -> TokenStream {
+    database_notification::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
 
-/// Makes a `#[model]` the table of the panel's activity log, which `halogen:install --activity-log`
-/// writes with its migration:
+/// Implements `halogen::store::ActivityLogStore` on the `#[model]` of the panel's activity log, which
+/// `halogen:install --activity-log` writes with its migration, with typed queries of a panel's
+/// entries, newest first, that load each entry's user: `#[derive(halogen::ActivityLogStore)]` with
+/// `#[activity_log(user = User)]`, after `#[model(table = "activity_log")]`.
 ///
-/// ```ignore
-/// #[model(table = "activity_log")]
-/// #[halogen::activity_log(user = User)]
-/// pub struct ActivityEntry {
-///     pub id: Ulid,
-///     pub user_id: Option<i64>,
-///     pub panel: String,
-///     pub resource: Option<String>,
-///     pub record_key: Option<String>,
-///     pub event: String,
-///     pub batch: Option<String>,
-///     pub tenant: Option<String>,
-///     pub origin: Option<Json<halogen::events::Origin>>,
-///     pub changes: Json<Vec<halogen::events::FieldChange>>,
-///     pub created_at: Timestamp,
-/// }
-///
-/// Panel::new(AdminPolicy::view_panel).activity_log::<ActivityEntry>()
-/// ```
-///
-/// The macro implements `halogen::activity_log::ActivityLogStore<User>` for the model, with typed
-/// queries of a panel's entries, newest first, that load each entry's user.
-///
-/// Arguments:
-///
-/// - `user`: the panel's user model, `crate::models::User` by default.
-#[proc_macro_attribute]
-pub fn activity_log(args: TokenStream, item: TokenStream) -> TokenStream {
-    activity_log::expand(args.into(), item.into())
+/// `user` is the panel's user model, `crate::models::User` by default. Read
+/// [Activity log](https://halogenhq.dev/rust/docs/0.x/resources/activity-log).
+#[proc_macro_derive(ActivityLogStore, attributes(activity_log))]
+pub fn activity_log_store(item: TokenStream) -> TokenStream {
+    activity_log::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
 
-/// Makes a `#[model]` the table of the panel's discussions, which `halogen:install --discussions`
-/// writes with its migration:
+/// Implements `halogen::store::DiscussionStore` on the `#[model]` of the panel's discussions, which
+/// `halogen:install --discussions` writes with its migration, with typed queries of a context's
+/// messages that load their authors, and makes the user receive `halogen::DiscussionChannel`:
+/// `#[derive(halogen::DiscussionStore)]` with `#[discussion(user = User, search = [User::name])]`,
+/// after `#[model(table = "halogen_discussion_messages")]`.
 ///
-/// ```ignore
-/// #[model(table = "halogen_discussion_messages")]
-/// #[halogen::discussion(user = User, search = [User::name, User::email])]
-/// pub struct DiscussionMessage {
-///     pub id: Ulid,
-///     pub user_id: Option<i64>,
-///     pub panel: String,
-///     pub context_type: String,
-///     pub context_key: String,
-///     pub parent_id: Option<Ulid>,
-///     pub body: String,
-///     pub mentions: Json<Vec<serde_json::Value>>,
-///     pub edited_at: Option<Timestamp>,
-///     pub deleted_at: Option<Timestamp>,
-///     pub created_at: Timestamp,
-/// }
-///
-/// Panel::new(AdminPolicy::view_panel)
-///     .database_notifications::<DatabaseNotification>()
-///     .discussions::<DiscussionMessage>()
-/// ```
-///
-/// The macro implements `halogen::DiscussionStore<User>` for the model, with typed queries of a
-/// context's messages that load their authors, and makes `User` receive
-/// `halogen::DiscussionChannel`, which delivers the discussions' notifications.
-///
-/// Arguments:
-///
-/// - `user`: the panel's user model, `crate::models::User` by default.
-/// - `search`: the user's columns that the mention picker searches, `[User::name]` by default.
-#[proc_macro_attribute]
-pub fn discussion(args: TokenStream, item: TokenStream) -> TokenStream {
-    discussion::expand(args.into(), item.into())
+/// `user` is the panel's user model, `crate::models::User` by default, and `search` the user's
+/// columns that the mention picker searches, `[User::name]` by default. Read
+/// [Discussions](https://halogenhq.dev/rust/docs/0.x/realtime/discussions).
+#[proc_macro_derive(DiscussionStore, attributes(discussion))]
+pub fn discussion_store(item: TokenStream) -> TokenStream {
+    discussion::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
 
-/// Makes a `#[model]` the table of the collaborative fields' drafts, which `halogen:install
-/// --collaboration` writes with its migration:
-///
-/// ```ignore
-/// #[model(table = "halogen_collaboration_drafts")]
-/// #[halogen::collaboration_draft]
-/// pub struct CollaborationDraft {
-///     pub id: Ulid,
-///     pub panel: String,
-///     pub resource: String,
-///     pub record_key: String,
-///     pub field: String,
-///     pub state: Vec<u8>,
-///     pub version: i64,
-///     pub created_at: Timestamp,
-///     pub updated_at: Timestamp,
-/// }
-///
-/// Panel::new(AdminPolicy::view_panel).collaboration_drafts::<CollaborationDraft>()
-/// ```
-///
-/// The macro implements `halogen::collaboration::CollaborationDraftStore` for the model: one draft
-/// per document, a field of a record of a resource of a panel, whose state a write replaces only at
-/// the version it read, so that no update is lost.
-#[proc_macro_attribute]
-pub fn collaboration_draft(args: TokenStream, item: TokenStream) -> TokenStream {
-    collaboration_draft::expand(args.into(), item.into())
+/// Implements `halogen::store::CollaborationDraftStore` on the `#[model]` of the collaborative
+/// fields' drafts, which `halogen:install --collaboration` writes with its migration: one draft per
+/// document, whose state a write replaces only at the version it read, so that no update is lost.
+/// `#[derive(halogen::CollaborationDraftStore)]` goes after
+/// `#[model(table = "halogen_collaboration_drafts")]` and takes no attribute. Read
+/// [Collaborative editing](https://halogenhq.dev/rust/docs/0.x/realtime/collaborative-editing).
+#[proc_macro_derive(CollaborationDraftStore)]
+pub fn collaboration_draft_store(item: TokenStream) -> TokenStream {
+    collaboration_draft::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
 
-/// Makes a `#[model]` the table of the users' saved views of the lists, which `halogen:install
-/// --saved-views` writes with its migration:
+/// Implements `halogen::store::SavedViewStore` on the `#[model]` of the users' saved views of the
+/// lists, which `halogen:install --saved-views` writes with its migration, with typed queries of one
+/// list that each filter by the user's key, or by the view's sharing for the views a user may apply:
+/// `#[derive(halogen::SavedViewStore)]` with `#[saved_view(user = User)]`, after
+/// `#[model(table = "saved_views")]`.
 ///
-/// ```ignore
-/// #[model(table = "saved_views")]
-/// #[halogen::saved_view(user = User)]
-/// pub struct SavedView {
-///     pub id: Ulid,
-///     pub user_id: i64,
-///     pub panel: String,
-///     pub resource: String,
-///     pub name: String,
-///     pub state: Json<halogen::schema::props::TableState>,
-///     pub shared: bool,
-///     pub is_default: bool,
-///     pub created_at: Timestamp,
-///     pub updated_at: Timestamp,
-/// }
-///
-/// Panel::new(AdminPolicy::view_panel).saved_views::<SavedView>()
-/// ```
-///
-/// The macro implements `halogen::SavedViewStore<User>` for the model, with typed queries of one
-/// list that each filter by the user's key, or by the view's sharing for the views a user may
-/// apply, so that a change to another user's view is a `404`.
-///
-/// Arguments:
-///
-/// - `user`: the panel's user model, `crate::models::User` by default.
-#[proc_macro_attribute]
-pub fn saved_view(args: TokenStream, item: TokenStream) -> TokenStream {
-    saved_view::expand(args.into(), item.into())
+/// `user` is the panel's user model, `crate::models::User` by default. Read
+/// [Saved views](https://halogenhq.dev/rust/docs/0.x/tables/saved-views).
+#[proc_macro_derive(SavedViewStore, attributes(saved_view))]
+pub fn saved_view_store(item: TokenStream) -> TokenStream {
+    saved_view::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
 
-/// Makes a `#[model]` the table of the users' personal access tokens, with which AI clients act as
-/// them, which `halogen:install --ai` writes with its migration:
+/// Implements `halogen::store::AccessTokenStore` on the `#[model]` of the users' personal access
+/// tokens, which `halogen:install --ai` writes with its migration, with typed queries that filter a
+/// user's tokens by the user's key and load a token by its key, with its user, for the guard:
+/// `#[derive(halogen::AccessTokenStore)]` with `#[access_token(user = User)]`, after
+/// `#[model(table = "halogen_access_tokens")]`.
 ///
-/// ```ignore
-/// #[model(table = "halogen_access_tokens")]
-/// #[halogen::access_token(user = User)]
-/// pub struct AccessToken {
-///     pub id: Ulid,
-///     pub user_id: i64,
-///     pub name: String,
-///     #[serde(skip)]
-///     pub token_hash: String,
-///     pub scopes: Json<halogen::ai::Grant>,
-///     pub expires_at: Timestamp,
-///     pub last_used_at: Option<Timestamp>,
-///     pub revoked_at: Option<Timestamp>,
-///     pub created_at: Timestamp,
-/// }
-///
-/// Panel::new(AdminPolicy::view_panel).access_tokens::<AccessToken>()
-/// ```
-///
-/// The macro implements `halogen::ai::AccessTokenStore<User>` for the model, with typed queries that
-/// each filter a user's tokens by the user's key, so that revoking another user's token is a `404`,
-/// and that load a token by its key, with its user, for the guard.
-///
-/// Arguments:
-///
-/// - `user`: the panel's user model, `crate::models::User` by default.
-#[proc_macro_attribute]
-pub fn access_token(args: TokenStream, item: TokenStream) -> TokenStream {
-    access_token::expand(args.into(), item.into())
+/// `user` is the panel's user model, `crate::models::User` by default. Read
+/// [Access](https://halogenhq.dev/rust/docs/0.x/integrations/access).
+#[proc_macro_derive(AccessTokenStore, attributes(access_token))]
+pub fn access_token_store(item: TokenStream) -> TokenStream {
+    access_token::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
 
-/// Makes a `#[model]` the table of the clients of a panel's OAuth 2.1 authorization server, and
-/// implements the server's store over it and the models of the users' consents, the authorization
-/// codes, the tokens and the identity provider's users linked to the panel's, which
-/// `halogen:install --ai` writes with their migration:
+/// Implements `halogen::store::OauthStore` and `halogen::store::EnterpriseIdentityStore` on the
+/// `#[model]` of the clients of a panel's OAuth 2.1 authorization server, over it and the models of
+/// the users' consents, the authorization codes, the tokens and the identity provider's users linked
+/// to the panel's, which `halogen:install --ai` writes with their migration:
+/// `#[derive(halogen::OauthStore)]` with `#[oauth(user = User)]`, after
+/// `#[model(table = "halogen_oauth_clients")]`. A user found by a verified email address needs an
+/// `email` column and `MustVerifyEmail`.
 ///
-/// ```ignore
-/// #[model(table = "halogen_oauth_clients")]
-/// #[halogen::oauth_store(user = User)]
-/// pub struct OauthClient {
-///     pub id: Ulid,
-///     pub client_id: String,
-///     pub name: String,
-///     pub client_uri: Option<String>,
-///     pub logo_uri: Option<String>,
-///     pub redirect_uris: Json<Vec<String>>,
-///     pub is_registered: bool,
-///     pub created_at: Timestamp,
-///     pub updated_at: Timestamp,
-/// }
-///
-/// Panel::new(AdminPolicy::view_panel)
-///     .mcp(Mcp::new().oauth())
-///     .oauth::<OauthClient>()
-/// ```
-///
-/// The macro implements `halogen::ai::oauth::OauthStore<User>` for the model, with typed queries
-/// that filter a user's consents by the user's key and find a code or a token by its SHA-256 alone,
-/// and that rotate a refresh token in one transaction on the tokens model's connection, and
-/// `halogen::ai::oauth::enterprise::EnterpriseIdentityStore<User>`, which finds the user of an
-/// identity provider's subject by its link, or the first time by a verified email address: the user
-/// model needs an `email` column and `MustVerifyEmail`.
-///
-/// Arguments:
-///
-/// - `user`: the panel's user model, `crate::models::User` by default.
-/// - `consents`, `codes`, `tokens` and `identities`: the models of the other tables,
-///   `crate::models::OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity` by
-///   default.
-#[proc_macro_attribute]
-pub fn oauth_store(args: TokenStream, item: TokenStream) -> TokenStream {
-    oauth_store::expand(args.into(), item.into())
+/// `user` is the panel's user model, `crate::models::User` by default, and `consents`, `codes`,
+/// `tokens` and `identities` the models of the other tables, `crate::models::OauthConsent`,
+/// `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity` by default. Read
+/// [OAuth](https://halogenhq.dev/rust/docs/0.x/integrations/oauth).
+#[proc_macro_derive(OauthStore, attributes(oauth))]
+pub fn oauth_store(item: TokenStream) -> TokenStream {
+    oauth_store::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

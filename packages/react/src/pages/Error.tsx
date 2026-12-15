@@ -71,7 +71,9 @@ export default function Error({ error, description }: Props) {
             <div className="flex max-w-md flex-col items-center gap-1">
                 <p className="text-label text-muted-foreground">{error.status}</p>
                 <h1 className="page-title">{title}</h1>
-                <p className="page-description">{description ?? errorDescription(t, error)}</p>
+                <p className="mt-1 text-sm text-pretty text-muted-foreground">
+                    {description ?? errorDescription(t, error)}
+                </p>
             </div>
             {actions}
         </main>

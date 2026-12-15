@@ -46,7 +46,7 @@ func invitee(t *testing.T, client *laraveltest.Client) *models.User {
 func TestTheProfileLeadsTheUserMenuAndSavesTheStaffMembersOwnDetails(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	author := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 
 	panel := author.Get("/admin/forge").AssertOK().Prop[schema.Panel]("panel")
 	if panel.UserMenu == nil || len(panel.UserMenu.Groups) == 0 || panel.UserMenu.Groups[0][0].Label != "Profile" ||
@@ -108,7 +108,7 @@ func TestAPasswordUpdateKeepsThisSessionAndEndsTheOthers(t *testing.T) {
 
 func TestTheProfilesCurrentPasswordBudgetRunsOutWithAToast(t *testing.T) {
 	client := tests.New(t)
-	author := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 	wrong := map[string]any{"current_password": "wrong", "password": "new-password", "password_confirmation": "new-password"}
 	for range 5 {
 		author.PutJSON("/admin/forge/password", wrong).AssertUnprocessable()
@@ -221,7 +221,7 @@ func TestTheVerificationPromptSendsTwoLinksAMinute(t *testing.T) {
 	resend().AssertStatus(429)
 	mail.AssertQueuedTimes[auth.VerificationEmail](2)
 
-	author := as(client.Client.NewBrowser(), "author@example.com").WithoutRedirects()
+	author := tests.As(t, client, models.RoleAuthor).WithoutRedirects()
 	author.PostJSON("/admin/verify-email", map[string]any{}).AssertRedirect("/admin")
 	mail.AssertQueuedTimes[auth.VerificationEmail](2)
 }

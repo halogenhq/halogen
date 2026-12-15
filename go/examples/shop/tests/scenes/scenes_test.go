@@ -338,23 +338,23 @@ var pageScenes = map[string]pageScene{
 // by its ID, as the contract describes it: a stats overview, which holds a
 // sample's lone stat, or a chart.
 var widgetScenes = map[string]func() any{
-	"widgets/stats/2":   func() any { return stats.Warehouses().Schema() },
+	"widgets/stats/2":   func() any { return stats.Warehouses().Schema(context.Background()) },
 	"widgets/stats/4":   overview(stats.Carrier),
 	"widgets/stats/9":   overview(stats.ShippingThisMonth),
 	"widgets/stats/10":  overview(stats.Customers),
 	"widgets/stats/11":  overview(stats.Returns),
 	"widgets/stats/13":  overview(stats.RisingReturns),
 	"widgets/stats/14":  overview(stats.Pending),
-	"widgets/charts/2":  func() any { return charts.OrdersPerDay().Schema() },
-	"widgets/charts/4":  func() any { return charts.PricesAndSales().Schema() },
-	"widgets/charts/5":  func() any { return charts.OrdersAndReturns().Schema() },
-	"widgets/charts/11": func() any { return charts.NothingSold().Schema() },
+	"widgets/charts/2":  func() any { return charts.OrdersPerDay().Schema(context.Background()) },
+	"widgets/charts/4":  func() any { return charts.PricesAndSales().Schema(context.Background()) },
+	"widgets/charts/5":  func() any { return charts.OrdersAndReturns().Schema(context.Background()) },
+	"widgets/charts/11": func() any { return charts.NothingSold().Schema(context.Background()) },
 }
 
 // overview returns the content of the stats overview that holds a sample's
 // lone stat, as the Rust scene draws it.
 func overview(stat func() *widgets.Stat) func() any {
-	return func() any { return widgets.NewStatsOverview(stat()).Schema() }
+	return func() any { return widgets.NewStatsOverview(stat()).Schema(context.Background()) }
 }
 
 // toastScenes builds the notification of each previewed Go sample of the

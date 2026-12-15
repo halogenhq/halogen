@@ -1,16 +1,10 @@
 import type { Action, ActionGroup, ActionItem, DropdownPlacement, RecordActionState, Width } from '@halogenhq/core';
 import { MoreHorizontalIcon } from 'lucide-react';
 import { Fragment, use, useRef, useState } from 'react';
-import {
-    ActionMenuItem,
-    ActionTrigger,
-    PopupContainer,
-    TriggerContent,
-    triggerButton,
-} from '@/components/actions/action-trigger';
+import { ActionMenuItem, ActionTrigger, PopupContainer, TriggerContent } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { Icon } from '@/components/icon';
-import { Button } from '@/components/ui/button';
+import { ActionButton } from '@/components/patterns/action-button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import {
     DropdownMenu,
@@ -125,9 +119,17 @@ function Menu({ group, states, running, onRun, bulk, joined, inline }: Props) {
     const label = group.label ?? t(bulk ? 'table.actions.open_bulk' : 'table.actions.open');
     const icon = group.icon ? <Icon name={group.icon} /> : view === 'iconButton' && <MoreHorizontalIcon />;
     const button = (
-        <Button {...triggerButton(view, group, label, { joined, inline })}>
+        <ActionButton
+            view={view}
+            size={group.size}
+            color={group.color}
+            outlined={group.outlined}
+            joined={joined}
+            inline={inline}
+            aria-label={view === 'iconButton' || group.labeledFrom ? label : undefined}
+        >
             <TriggerContent view={view} style={group} label={label} icon={icon} />
-        </Button>
+        </ActionButton>
     );
     // An icon button shows the group's own label or tooltip as its tooltip; the default "Open actions" needs none.
     const tooltip = group.tooltip ?? (view === 'iconButton' ? group.label : undefined);

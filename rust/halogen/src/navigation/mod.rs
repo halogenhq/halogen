@@ -20,8 +20,8 @@ pub use self::items::{Badge, NavigationItem, NavigationParent};
 pub(crate) use self::tenants::{tenant, tenants};
 pub use self::user_menu::MenuItem;
 pub(crate) use self::user_menu::user_menu;
-use crate::HasLabel;
 use crate::http::PanelUser;
+use crate::i18n::Label;
 use crate::panel::css_length;
 use crate::schema::{
     self, DatabaseNotificationsPosition, Icon, ScreenSize, SidebarCollapsible, SubNavigationPosition, UserMenuPosition,
@@ -100,7 +100,7 @@ pub(crate) type BoxNavigationBuilder<U> = Arc<dyn Fn(NavigationBuilder<U>, &U) -
 /// adds them.
 pub struct NavigationBuilder<U> {
     groups: Vec<NavigationGroup>,
-    items: Vec<(Option<String>, NavigationItem<U>)>,
+    items: Vec<(Option<Label>, NavigationItem<U>)>,
 }
 
 impl<U> std::fmt::Debug for NavigationBuilder<U> {
@@ -214,12 +214,14 @@ impl Sidebar {
     }
 }
 
-/// A group of the sidebar, as Filament's navigation groups. The host types its groups, usually as an
-/// enum whose [`HasLabel`] names each, which a resource joins with
-/// `#[halogen::resource(navigation_group = Desk::Newsroom)]` and a [`NavigationItem`] with
-/// [`group`](NavigationItem::group), so that a misspelt group doesn't compile. The groups that
-/// [`Panel::navigation_groups`](crate::Panel::navigation_groups) and
-/// [`Panel::navigation_group`](crate::Panel::navigation_group) add come in their order, with their
+/// A group of the sidebar, as Filament's navigation groups. A group is its label, and the panel
+/// matches groups by the label's key: a catalog's key, or the words themselves, as Filament keys an
+/// enum's group by its case rather than its text. The host types its groups, usually as an enum that
+/// derives [`HasLabel`](crate::HasLabel), which turns each value into its label, and which a resource
+/// joins with `#[halogen::resource(navigation_group = Desk::Newsroom)]` and a [`NavigationItem`] with
+/// [`group`](NavigationItem::group), so that a misspelt group doesn't compile. The heading follows the
+/// request's locale. The groups that [`Panel::navigation_groups`](crate::Panel::navigation_groups)
+/// and [`Panel::navigation_group`](crate::Panel::navigation_group) add come in their order, with their
 /// icons:
 ///
 /// ```ignore
@@ -239,17 +241,17 @@ impl Sidebar {
 /// is. Expanded, each item shows its own icon and the group's heading none.
 #[derive(Debug, Clone)]
 pub struct NavigationGroup {
-    label: String,
+    label: Label,
     icon: Option<Icon>,
     collapsible: bool,
     collapsed: bool,
 }
 
 impl NavigationGroup {
-    /// The group `group`, headed by its label.
-    pub fn new(group: impl HasLabel) -> Self {
+    /// The group `group`, a value of the host's type of groups or a label, headed by its label.
+    pub fn new(group: impl Into<Label>) -> Self {
         Self {
-            label: group.label(),
+            label: group.into(),
             icon: None,
             collapsible: false,
             collapsed: false,
@@ -276,7 +278,7 @@ impl NavigationGroup {
         self
     }
 
-    /// Takes from `later`, a group of the same label added after this one, the settings that this one
+    /// Takes from `later`, a group of the same key added after this one, the settings that this one
     /// leaves unset.
     fn merge(&mut self, later: NavigationGroup) {
         self.icon = self.icon.or(later.icon);
@@ -285,9 +287,9 @@ impl NavigationGroup {
     }
 }
 
-/// Adds `group` after `groups`, or merges it into the one of its label that `groups` has.
+/// Adds `group` after `groups`, or merges it into the one of its key that `groups` has.
 pub(crate) fn add_group(groups: &mut Vec<NavigationGroup>, group: NavigationGroup) {
-    match groups.iter_mut().find(|known| known.label == group.label) {
+    match groups.iter_mut().find(|known| known.label.matches(&group.label)) {
         Some(known) => known.merge(group),
         None => groups.push(group),
     }

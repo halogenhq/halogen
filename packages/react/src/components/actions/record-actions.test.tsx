@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Action, ActionItem, ActionView, Color, RecordActionState, Resource } from '@halogenhq/core';
-import { http, router, usePage } from '@inertiajs/react';
+import { http, router } from '@inertiajs/react';
 import { checkPattern, settle } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -61,7 +61,7 @@ function renderActions(
     defaults?: RunOptions,
 ) {
     function Row() {
-        const runner = useActionRunner('posts', '/admin/posts', undefined, undefined, defaults);
+        const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts', defaults });
         return (
             <>
                 <RecordActions
@@ -116,7 +116,7 @@ describe('RowActions', () => {
     function renderRow(states: Record<string, RecordActionState>, selected: string[] = []) {
         const items: ActionItem[] = [publish, edit, destroy];
         function Row() {
-            const runner = useActionRunner('posts', '/admin/posts');
+            const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts' });
             return (
                 <>
                     <RowActions
@@ -149,7 +149,7 @@ describe('RowActions', () => {
     it("keeps a card's joined buttons and menu a line high, with their targets in their hit areas", () => {
         const items: ActionItem[] = [{ group: [archive, { ...publish, icon: 'send' }], buttonGroup: true }, destroy];
         function Card() {
-            const runner = useActionRunner('posts', '/admin/posts');
+            const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts' });
             return (
                 <RowActions
                     items={items}
@@ -186,7 +186,7 @@ describe('RowActions', () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const copy: Action = { ...archive, name: 'copy', label: 'Copy', selectedRecordsField: 'posts' };
         function Row({ selected }: { selected: string[] }) {
-            const runner = useActionRunner('posts', '/admin/posts');
+            const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts' });
             return (
                 <RowActions
                     items={[copy]}
@@ -452,20 +452,19 @@ describe('RecordActions', () => {
         // The focus starts on the heading, so that Enter deletes nothing before the user reads what goes.
         await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('heading')));
         const submit = within(dialog).getByRole('button', { name: 'Delete post' });
-        expect(submit.className).toContain('bg-danger');
+        expect(submit.className).toContain('bg-(--tone)');
+        expect(submit.className).toContain('color-danger');
         fireEvent.click(submit);
         expect(post).toHaveBeenCalledWith('/admin/posts/1/actions/delete', {}, expect.anything());
     });
 
-    it('shows the built-in View in a modal from a partial reload of the View page', async () => {
+    it("shows the built-in View in a modal from the resource's record view", async () => {
         const request = vi.fn().mockResolvedValue({
             data: JSON.stringify({
-                component: 'Halogen/Resources/View',
-                props: {
-                    resource: { ...resource, form: { columns: {}, components: [] } },
-                    record: { id: 1, title: 'Hello' },
-                    optionLabels: {},
-                },
+                resource: { ...resource, form: { columns: {}, components: [] } },
+                record: { id: 1, title: 'Hello' },
+                optionLabels: {},
+                entryUrls: {},
             }),
         });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
@@ -476,10 +475,7 @@ describe('RecordActions', () => {
         });
         expect(await screen.findByText('View Hello')).not.toBeNull();
         expect(request).toHaveBeenCalledWith(
-            expect.objectContaining({
-                url: '/admin/posts/1',
-                headers: expect.objectContaining({ 'X-Inertia-Partial-Component': 'Halogen/Resources/View' }),
-            }),
+            expect.objectContaining({ method: 'get', url: '/admin/posts/1/record-view' }),
         );
     });
 
@@ -487,19 +483,16 @@ describe('RecordActions', () => {
         windowWidth(390);
         const request = vi.fn().mockResolvedValue({
             data: JSON.stringify({
-                component: 'Halogen/Resources/View',
-                props: {
-                    resource: {
-                        ...resource,
-                        form: {
-                            columns: {},
-                            components: [{ component: 'TextInput', name: 'title', label: 'Title', required: false }],
-                        },
+                resource: {
+                    ...resource,
+                    form: {
+                        columns: {},
+                        components: [{ component: 'TextInput', name: 'title', label: 'Title', required: false }],
                     },
-                    record: { id: 1, title: 'Hello' },
-                    optionLabels: {},
-                    entryUrls: {},
                 },
+                record: { id: 1, title: 'Hello' },
+                optionLabels: {},
+                entryUrls: {},
             }),
         });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
@@ -536,7 +529,7 @@ describe('RecordActions', () => {
         const heading = within(warning).getByRole('heading');
         const icon = heading.querySelector('svg');
         expect(icon?.getAttribute('aria-hidden')).toBe('true');
-        expect(icon?.getAttribute('class')).toContain('text-danger-text');
+        expect(icon?.getAttribute('class')).toContain('color-danger');
         // Inline in the heading's first line, which a phone's centred header centres with its text (rather than a flex
         // row whose icon stays at the start).
         expect(icon?.getAttribute('class')?.split(' ')).toEqual(
@@ -605,14 +598,9 @@ describe('RecordActions', () => {
         windowWidth(390);
         const request = vi.fn().mockResolvedValue({
             data: JSON.stringify({
-                component: 'Halogen/Resources/Index',
-                props: {
-                    actionModal: {
-                        footerActions: {
-                            schedule: { disabled: true, tooltip: 'Only editors schedule posts.' },
-                            feature: { authorizationNotification: 'Only editors feature posts.' },
-                        },
-                    },
+                footerActions: {
+                    schedule: { disabled: true, tooltip: 'Only editors schedule posts.' },
+                    feature: { authorizationNotification: 'Only editors feature posts.' },
                 },
             }),
         });
@@ -679,16 +667,17 @@ const COLORS: Color[] = ['primary', 'gray', 'success', 'warning', 'danger', 'inf
 
 describe('ActionTrigger', () => {
     it.each(COLORS)('fills a button in %s, or outlines it with `outlined`', (color) => {
-        expect(triggerClasses({ ...archive, color }, 'button')).toContain(`bg-${color} text-${color}-foreground`);
-        const outlined = triggerClasses({ ...archive, color, outlined: true }, 'button');
-        expect(outlined).toContain(`border-${color} text-${color}-text`);
-        expect(outlined).not.toContain(`bg-${color} `);
+        const filled = triggerClasses({ ...archive, color }, 'button').split(' ');
+        expect(filled).toEqual(expect.arrayContaining(['bg-(--tone)', 'text-(--tone-foreground)', `color-${color}`]));
+        const outlined = triggerClasses({ ...archive, color, outlined: true }, 'button').split(' ');
+        expect(outlined).toEqual(expect.arrayContaining(['border-(--tone)', 'text-(--tone-text)', `color-${color}`]));
+        expect(outlined).not.toContain('bg-(--tone)');
     });
 
     // P72 audit: the registry's outline is the page's grey in light mode and a grey slab with a grey border in dark.
     it.each(COLORS)('outlines a button in %s on the card, in its colour in dark mode', (color) => {
         const outlined = triggerClasses({ ...archive, color, outlined: true }, 'button').split(' ');
-        expect(outlined).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent', `dark:border-${color}`]));
+        expect(outlined).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent', 'dark:border-(--tone)']));
         expect(outlined).not.toContain('dark:border-input');
         expect(outlined).not.toContain('bg-background');
     });
@@ -700,8 +689,10 @@ describe('ActionTrigger', () => {
     });
 
     it.each(COLORS)('colors the text of a link and an icon button in %s', (color) => {
-        expect(triggerClasses({ ...archive, color }, 'link')).toContain(`text-${color}-text`);
-        expect(triggerClasses({ ...archive, color, icon: 'pencil' }, 'iconButton')).toContain(`text-${color}-text`);
+        expect(triggerClasses({ ...archive, color }, 'link')).toContain(`text-(--tone-text) color-${color}`);
+        expect(triggerClasses({ ...archive, color, icon: 'pencil' }, 'iconButton')).toContain(
+            `text-(--tone-text) color-${color}`,
+        );
     });
 
     // P72 audit 6: a row's action recedes unless its color means something.
@@ -709,7 +700,7 @@ describe('ActionTrigger', () => {
         render(<ActionTrigger action={archive} state={{}} view="link" running={false} onRun={() => {}} />);
         const trigger = screen.getByRole('button', { name: 'Archive' });
         expect(trigger.className).toContain('hover:bg-muted');
-        expect(trigger.className).not.toMatch(/text-primary|underline-offset|(^|\s)px-0(\s|$)/);
+        expect(trigger.className).not.toMatch(/(^|\s)color-|underline-offset|(^|\s)px-0(\s|$)/);
         expect(trigger.getAttribute('data-halogen-button')).toBe('link');
         expect(trigger.hasAttribute('data-halogen-color')).toBe(false);
     });
@@ -739,7 +730,7 @@ describe('ActionTrigger', () => {
         const trigger = screen.getByRole('button', { name: 'Archive' });
         const classes = trigger.className.split(' ');
         expect(classes).toEqual(
-            expect.arrayContaining(['h-auto', 'p-0', 'text-primary-text', 'hover:underline', 'relative', 'hit-area']),
+            expect.arrayContaining(['h-auto', 'p-0', 'color-primary', 'hover:underline', 'relative', 'hit-area']),
         );
         expect(classes).not.toContain('h-control-sm');
         expect(classes).not.toContain('hover:bg-muted');
@@ -755,14 +746,14 @@ describe('ActionTrigger', () => {
                 onRun={() => {}}
             />,
         );
-        expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('text-danger-text');
+        expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('color-danger');
     });
 
     // P72 T72.3: a card's first line is a line of text too, but its link is a record's action, a neutral ghost button
     // as in the table's row, and only an action's own colour colours it.
     it("keeps a card's link a neutral ghost button a line high, coloured only by the action", () => {
         function Card({ action }: { action: Action }) {
-            const runner = useActionRunner('posts', '/admin/posts');
+            const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts' });
             return (
                 <RowActions
                     items={[action]}
@@ -781,10 +772,10 @@ describe('ActionTrigger', () => {
         const { rerender } = render(<Card action={archive} />);
         const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
         expect(classes).toEqual(expect.arrayContaining(['hover:bg-muted', 'h-6', 'relative', 'hit-area']));
-        expect(classes.filter((name) => /^text-(primary|.*-text)$|underline/.test(name))).toEqual([]);
+        expect(classes.filter((name) => /^color-|underline/.test(name))).toEqual([]);
         rerender(<Card action={{ ...archive, color: 'success' }} />);
         const coloured = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
-        expect(coloured).toEqual(expect.arrayContaining(['hover:bg-muted', 'text-success-text']));
+        expect(coloured).toEqual(expect.arrayContaining(['hover:bg-muted', 'color-success']));
         expect(coloured.filter((name) => /underline/.test(name))).toEqual([]);
     });
 
@@ -798,7 +789,7 @@ describe('ActionTrigger', () => {
     // An entry's suffix follows a line of text, as a field's hint does.
     it("keeps a record's inline action a line high, with its target in its hit area", () => {
         function Suffix() {
-            const runner = useActionRunner('posts', '/admin/posts');
+            const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts' });
             return (
                 <RecordActions
                     items={[{ ...changeAuthor, icon: 'user-pen' }]}
@@ -840,8 +831,8 @@ describe('ActionTrigger', () => {
     });
 
     it.each(COLORS)('tints a badge in %s, and in gray without a color', (color) => {
-        expect(triggerClasses({ ...archive, color }, 'badge')).toContain(`bg-${color}-subtle text-${color}-text`);
-        expect(triggerClasses(archive, 'badge')).toContain('bg-gray-subtle text-gray-text');
+        expect(triggerClasses({ ...archive, color }, 'badge')).toContain(`text-(--tone-text) color-${color}`);
+        expect(triggerClasses(archive, 'badge')).toContain('text-(--tone-text) color-gray');
     });
 
     it('sizes a trigger, puts its icon after its label, and shows a count after them', () => {
@@ -867,7 +858,7 @@ describe('ActionTrigger', () => {
         expect(trigger.children[1].tagName.toLowerCase()).toBe('svg');
         const badge = trigger.lastElementChild as HTMLElement;
         expect(badge.textContent).toBe('3 Three waiting');
-        expect(badge.className).toContain('bg-warning-subtle');
+        expect(badge.className).toContain('color-warning');
         expect(badge.className).not.toContain('absolute');
         expect(badge.className).toContain('text-count');
     });
@@ -904,7 +895,7 @@ describe('ActionTrigger', () => {
         expect(count.textContent).toBe('40');
         expect(count.className).not.toContain('absolute');
         expect(count.className).toContain('text-count');
-        expect(count.className).toContain('bg-warning-subtle');
+        expect(count.className).toContain('color-warning');
     });
 
     it('shows the label once its container is as wide as `labeledFrom`, and names the trigger by it below', () => {
@@ -965,7 +956,7 @@ describe('ActionTrigger', () => {
             />,
         );
         const trigger = screen.getByRole('button', { name: /Unfeature/ });
-        expect(trigger.className).toContain('bg-gray');
+        expect(trigger.className).toContain('color-gray');
         expect(trigger.textContent).toBe('Unfeature1');
     });
 
@@ -1058,9 +1049,9 @@ describe('ActionGroupMenu', () => {
         expect(screen.getByRole('group').getAttribute('data-slot')).toBe('button-group');
         // P72: outlines in two colours met at the seam; the group's outline is neutral and its icons keep their colour.
         const joined = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
-        expect(joined).toEqual(expect.arrayContaining(['bg-card', 'text-success-text']));
-        expect(joined).not.toContain('border-success');
-        expect(joined).not.toContain('dark:border-success');
+        expect(joined).toEqual(expect.arrayContaining(['bg-card', 'text-(--tone-text)', 'color-success']));
+        expect(joined).not.toContain('border-(--tone)');
+        expect(joined).not.toContain('dark:border-(--tone)');
         fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
         expect(onRun).toHaveBeenCalledWith(publish, expect.anything());
     });
@@ -1151,58 +1142,35 @@ describe('Deep links', () => {
     function renderAt(address: string, actions: ActionItem[]) {
         window.history.replaceState({}, '', address);
         function List() {
-            const runner = useActionRunner('posts', '/admin/posts', actions);
+            const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts', deepLinks: actions });
             return <>{runner.modal}</>;
         }
         render(<List />);
     }
 
-    // Until the returned function puts the shared page back.
-    function mockPage() {
-        const page = vi.mocked(usePage).getMockImplementation()!;
-        vi.mocked(usePage).mockImplementation(() => ({
-            ...page(),
-            url: '/admin/posts',
-            component: 'Halogen/Resources/Index',
-        }));
-        return () => vi.mocked(usePage).mockImplementation(page);
-    }
-
-    it("opens the action's modal on the record once the page authorizes it, and drops the link", async () => {
-        const restore = mockPage();
+    it("opens the action's modal on the record once the server authorizes it, and drops the link", async () => {
         const replace = vi.spyOn(router, 'replace').mockImplementation(() => {});
-        const request = vi.fn().mockResolvedValue({
-            data: JSON.stringify({ component: 'Halogen/Resources/Index', props: { actionModal: {} } }),
-        });
+        const request = vi.fn().mockResolvedValue({ data: '{}' });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        try {
-            renderAt('/admin/posts?page=2&action=publish&record=12', [archive, { group: [publish] }]);
-            expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts?page=2' }));
-            expect(await screen.findByRole('alertdialog')).not.toBeNull();
-            expect(request).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    url: '/admin/posts?action=publish&record=12',
-                    headers: expect.objectContaining({ 'X-Inertia-Partial-Data': 'actionModal' }),
-                }),
-            );
-        } finally {
-            restore();
-        }
+        renderAt('/admin/posts?page=2&action=publish&record=12', [archive, { group: [publish] }]);
+        expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts?page=2' }));
+        expect(await screen.findByRole('alertdialog')).not.toBeNull();
+        expect(request).toHaveBeenCalledWith(
+            expect.objectContaining({
+                url: '/admin/posts/12/action-modal',
+                params: { action: 'publish' },
+            }),
+        );
     });
 
-    it('shows a refusal, and no modal, when the page denies the action', async () => {
-        const restore = mockPage();
+    it('shows a refusal, and no modal, when the server denies the action', async () => {
         vi.spyOn(router, 'replace').mockImplementation(() => {});
         const request = vi.fn().mockRejectedValue(new Error('403'));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        try {
-            renderAt('/admin/posts?action=publish&record=12', [publish]);
-            // The modal's chunk loads first, then asks the page, so the refusal comes once both have settled.
-            await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ status: 'danger' })));
-            expect(screen.queryByRole('alertdialog')).toBeNull();
-        } finally {
-            restore();
-        }
+        renderAt('/admin/posts?action=publish&record=12', [publish]);
+        // The modal's chunk loads first, then asks the server, so the refusal comes once both have settled.
+        await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ status: 'danger' })));
+        expect(screen.queryByRole('alertdialog')).toBeNull();
     });
 
     it('never runs an action without a modal from an address', async () => {
@@ -1219,7 +1187,7 @@ describe('Deep links', () => {
 
 describe("A table widget's runs", () => {
     const widget = 'widget:latest-posts';
-    const defaults = { only: [widget, 'navigationBadges'], modalFrom: '/admin/posts' };
+    const defaults = { only: [widget, 'navigationBadges'] };
 
     it("reload the widget and the navigation's badges alone, rather than every widget of the dashboard", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
@@ -1246,37 +1214,23 @@ describe("A table widget's runs", () => {
         );
     });
 
-    it("ask the resource's list for their modal's record, which the dashboard doesn't serve", async () => {
-        const page = vi.mocked(usePage).getMockImplementation()!;
-        vi.mocked(usePage).mockImplementation(() => ({ ...page(), url: '/admin', component: 'Halogen/Dashboard' }));
+    it("read their modal's record from the resource, which the dashboard serves none of", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const request = vi.fn().mockResolvedValue({
-            data: JSON.stringify({ component: 'Halogen/Resources/Index', props: { actionModal: {} } }),
-        });
+        const request = vi.fn().mockResolvedValue({ data: '{}' });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        try {
-            renderActions([{ ...publish, recordModal: true }], { publish: {} }, widget, defaults);
-            await act(async () => {
-                fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
-            });
-            const dialog = await screen.findByRole('alertdialog', { name: 'Publish “Hello”' });
-            expect(request).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    url: '/admin/posts?action=publish&record=1',
-                    headers: expect.objectContaining({
-                        'X-Inertia-Partial-Component': 'Halogen/Resources/Index',
-                        'X-Inertia-Partial-Data': 'actionModal',
-                    }),
-                }),
-            );
-            fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
-            expect(post).toHaveBeenCalledWith(
-                '/admin/posts/1/actions/publish',
-                {},
-                expect.objectContaining({ only: [widget, 'navigationBadges'] }),
-            );
-        } finally {
-            vi.mocked(usePage).mockImplementation(page);
-        }
+        renderActions([{ ...publish, recordModal: true }], { publish: {} }, widget, defaults);
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+        });
+        const dialog = await screen.findByRole('alertdialog', { name: 'Publish “Hello”' });
+        expect(request).toHaveBeenCalledWith(
+            expect.objectContaining({ url: '/admin/posts/1/action-modal', params: { action: 'publish' } }),
+        );
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+        expect(post).toHaveBeenCalledWith(
+            '/admin/posts/1/actions/publish',
+            {},
+            expect.objectContaining({ only: [widget, 'navigationBadges'] }),
+        );
     });
 });

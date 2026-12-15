@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, UnsubscribeSelected};
 use app::admin::resources::{SubscriberInput, SubscriberResource};
 use app::models::{Role, Subscriber, SubscriberStatus, User};
+use halogen::table::SortDirection;
 use halogen::testing::prelude::*;
+use halogen::testing::{AssertableHalogenPage, SavedViewChoice};
 use halogen::{Notification, NotificationAction, Status};
 use laravel::db::Json;
 use laravel::mail::{self, Message};
@@ -19,8 +21,7 @@ use laravel::time::Timestamp;
 use laravel::{notification, queue, url};
 use serde_json::{Value, json};
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 async fn reader(email: &str, status: SubscriberStatus) -> laravel::Result<Subscriber> {
     let forge = forge().await?;
@@ -46,7 +47,7 @@ async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Applic
     let subscribers = || app.halogen().tenant(&forge).index::<SubscriberResource>();
 
     subscribers()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_ok()
         .assert_halogen()
@@ -64,7 +65,7 @@ async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Applic
         .equals("resource.table.toolbarActions.1.requiresConfirmation", true);
     for role in [Role::Author, Role::Contributor, Role::Viewer] {
         subscribers()
-            .acting_as_staff(&staff(role).await?)
+            .acting_as_past_challenge(&staff(role).await?)
             .await
             .assert_forbidden();
     }
@@ -81,7 +82,7 @@ async fn the_list_paints_before_its_readers_arrive(app: Application) -> laravel:
         .halogen()
         .tenant(&forge)
         .index::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen();
     page.equals("resource.table.lazyLoaded", true)
@@ -122,7 +123,7 @@ async fn a_search_of_readers_is_kept_in_no_saved_view(app: Application) -> larav
     app.halogen()
         .tenant(&forge)
         .index::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("resource.table.withoutSavedViews", true)
@@ -131,7 +132,7 @@ async fn a_search_of_readers_is_kept_in_no_saved_view(app: Application) -> larav
         .tenant(&forge)
         .search("ada@example.com")
         .save_view::<SubscriberResource>(SavedViewChoice::new("Ada"))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
     Ok(())
@@ -154,7 +155,7 @@ async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: App
     app.halogen()
         .tenant(&forge)
         .index::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .load_table()
@@ -169,7 +170,7 @@ async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: App
         .tenant(&forge)
         .filter(Subscriber::status, SubscriberStatus::Pending)
         .index::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .load_table()
@@ -218,7 +219,7 @@ async fn the_list_counts_its_first_ten_thousand_readers_and_a_search_counts_exac
             .tenant(&forge)
             .query(pairs)
             .index::<SubscriberResource>()
-            .acting_as_staff(&moderator)
+            .acting_as_past_challenge(&moderator)
     };
 
     list(vec![("per_page", "50")])
@@ -280,7 +281,7 @@ async fn every_bounced_reader_but_two_is_unsubscribed_at_once(app: Application) 
         .tenant(&forge)
         .filter(Subscriber::status, SubscriberStatus::Bounced)
         .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(kept, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     let status =
@@ -317,7 +318,7 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
         .tenant(&forge)
         .sort_computed("name", SortDirection::Asc)
         .index::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .load_table()
@@ -330,7 +331,7 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
         .tenant(&forge)
         .search("binh")
         .index::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .load_table()
@@ -345,7 +346,7 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
             .tenant(&forge)
             .query([(format!("search_columns[{column}]"), search)])
             .index::<SubscriberResource>()
-            .acting_as_staff(&moderator)
+            .acting_as_past_challenge(&moderator)
     };
     let page = search("name", "tran").await.assert_halogen().load_table().await;
     page.equals("query.searchColumns", json!({ "name": "tran" }))
@@ -382,7 +383,7 @@ async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Appl
                     .set(Subscriber::email, email)
                     .set(Subscriber::first_name, first_name),
             )
-            .acting_as_staff(&moderator)
+            .acting_as_past_challenge(&moderator)
     };
 
     // The team adds one reader after another, so the create returns to the list. The address is
@@ -436,10 +437,14 @@ async fn the_team_can_add_a_pending_reader_without_the_confirmation_email(app: A
         .halogen()
         .tenant(&forge)
         .create::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
-        .assert_halogen();
-    assert_eq!(page.form_field("send_confirmation")["default"], json!(true));
+        .assert_halogen()
+        .resource::<SubscriberResource>();
+    assert_eq!(
+        page.form_field(SubscriberInput::send_confirmation)["default"],
+        json!(true)
+    );
     app.halogen()
         .tenant(&forge)
         .store::<SubscriberResource>(
@@ -448,7 +453,7 @@ async fn the_team_can_add_a_pending_reader_without_the_confirmation_email(app: A
                 .set(Subscriber::first_name, "An")
                 .set(SubscriberInput::send_confirmation, false),
         )
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     mail.assert_nothing_sent();
@@ -471,7 +476,7 @@ async fn support_reads_a_reader_on_their_view_page(app: Application) -> laravel:
     app.halogen()
         .tenant(&forge)
         .show::<SubscriberResource>(subscriber.id)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_ok()
         .assert_halogen()
@@ -487,7 +492,7 @@ async fn support_reads_a_reader_on_their_view_page(app: Application) -> laravel:
     app.halogen()
         .tenant(&forge)
         .show::<SubscriberResource>(subscriber.id)
-        .acting_as_staff(&staff(Role::Viewer).await?)
+        .acting_as_past_challenge(&staff(Role::Viewer).await?)
         .await
         .assert_forbidden();
     Ok(())
@@ -512,7 +517,7 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
         .halogen()
         .tenant(&forge)
         .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([ann.id, bao.id], input())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from(&app.halogen().tenant(&forge).index_url::<SubscriberResource>())
         .follow_redirects()
         .await;
@@ -537,7 +542,7 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
     app.halogen()
         .tenant(&forge)
         .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([chi.id], input())
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_redirect();
     mail.assert_queued_times::<Message>(1);
@@ -575,7 +580,7 @@ async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: App
         .tenant(&forge)
         .filter(Subscriber::status, SubscriberStatus::Subscribed)
         .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(Vec::<i64>::new(), ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from(&app.halogen().tenant(&forge).index_url::<SubscriberResource>())
         .follow_redirects()
         .await
@@ -621,7 +626,7 @@ async fn a_queued_run_stops_once_its_member_leaves_the_title(app: Application) -
         .tenant(&forge)
         .filter(Subscriber::status, SubscriberStatus::Subscribed)
         .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(Vec::<i64>::new(), ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     forge.users().detach(&moderator).await?;
@@ -649,14 +654,14 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
         .tenant(&forge)
         .filter(Subscriber::status, SubscriberStatus::Subscribed)
         .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(Vec::<i64>::new(), ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     let page = app
         .halogen()
         .tenant(&forge)
         .index::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen();
     let id = page
@@ -671,12 +676,18 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
             .is_some_and(|url| url.ends_with(&cancel))
     );
 
-    app.delete(&cancel).acting_as_staff(&colleague).await.assert_not_found();
-    app.delete(&cancel).acting_as_staff(&moderator).await.assert_redirect();
+    app.delete(&cancel)
+        .acting_as_past_challenge(&colleague)
+        .await
+        .assert_not_found();
+    app.delete(&cancel)
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_redirect();
     app.halogen()
         .tenant(&forge)
         .index::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("queuedRuns.0.isCancelled", true);
@@ -697,7 +708,7 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
     app.halogen()
         .tenant(&forge)
         .index::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("queuedRuns", json!([]));
@@ -707,7 +718,7 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
 /// The panel's asset version, which a partial reload sends.
 async fn version(app: &Application, user: &User) -> String {
     app.get("/admin/forge")
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .await
         .assert_inertia()
         .page()
@@ -724,7 +735,7 @@ async fn reload(app: &Application, user: &User, props: &str) -> TestResponse {
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "Halogen/Resources/Index")
         .header("x-inertia-partial-data", props)
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .await
 }
 
@@ -739,7 +750,7 @@ async fn the_list_charts_the_audience_above_it(app: Application) -> laravel::Res
     app.halogen()
         .tenant(&forge)
         .index::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .equals("headerWidgets.0.name", "audience-growth")
@@ -779,7 +790,7 @@ async fn the_audience_growth_goes_back_as_far_as_its_filter_picks(app: Applicati
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "Halogen/Resources/Index")
         .header("x-inertia-partial-data", "widget:audience-growth")
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen_partial_reload()
     };
@@ -834,7 +845,7 @@ async fn a_readers_vietnamese_name_is_found_with_or_without_accents(app: Applica
             .tenant(&forge)
             .search(search)
             .index::<SubscriberResource>()
-            .acting_as_staff(&moderator)
+            .acting_as_past_challenge(&moderator)
     };
     for search in ["huong tran", "HƯƠNG", "Trần"] {
         found(search)
@@ -914,7 +925,7 @@ async fn a_segment_keeps_the_readers_who_match_every_rule_and_any_of_an_or_group
             ])),
         )
         .index::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .load_table()
@@ -930,7 +941,7 @@ async fn a_segment_keeps_the_readers_who_match_every_rule_and_any_of_an_or_group
             segment(json!([{ "constraint": "first_name", "operator": "starts_with.inverse", "value": "an" }])),
         )
         .index::<SubscriberResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .load_table()
@@ -957,7 +968,7 @@ async fn a_segment_on_an_unlisted_column_or_past_100_rules_is_not_run(app: Appli
             .tenant(&forge)
             .filter_named("builder", segment(rules))
             .index::<SubscriberResource>()
-            .acting_as_staff(&moderator)
+            .acting_as_past_challenge(&moderator)
     };
     let rule = json!({ "constraint": "first_name", "operator": "contains", "value": "ann" });
 

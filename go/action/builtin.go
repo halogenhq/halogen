@@ -39,7 +39,7 @@ func (b *builtin[T]) bind(kind bind.ActionKind) *bind.Action {
 	}
 	b.trigger.apply(&action.Schema, "")
 	b.bindLabel(action)
-	b.modal.apply(&action.Schema)
+	b.modal.apply(action)
 	flag(&action.Schema.InModal, b.inModal)
 
 	return action

@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
@@ -36,6 +37,7 @@ type RelationManager[O, R any, U auth.Authenticatable] struct {
 	relation func(owner *O) any
 	declared *Resource[R, U]
 	title    string
+	titleKey *i18n.Label
 	icon     schema.Icon
 	eager    bool
 	badge    func(ctx context.Context, owner *O) (*schema.NavigationBadge, error)
@@ -90,9 +92,10 @@ func (createAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: bind.NewBuiltinAction(bind.BuiltinCreate, bind.ActionPage)}, nil
 }
 
-// Title sets the text of the manager's tab and heading.
-func (m *RelationManager[O, R, U]) Title(title string) *RelationManager[O, R, U] {
-	m.title = title
+// Title sets the text of the manager's tab and heading: words, or a
+// catalog's label, which reads in the request's locale.
+func (m *RelationManager[O, R, U]) Title[T i18n.Words](title T) *RelationManager[O, R, U] {
+	m.title, m.titleKey = wordsOf(title)
 
 	return m
 }
@@ -338,8 +341,11 @@ func (m *RelationManager[O, R, U]) user() reflect.Type {
 	return reflect.TypeFor[U]()
 }
 
-func (m *RelationManager[O, R, U]) tab() schema.RelationManagerTab {
+func (m *RelationManager[O, R, U]) tab(ctx context.Context) schema.RelationManagerTab {
 	label := m.title
+	if m.titleKey != nil {
+		label = m.titleKey.Message(ctx)
+	}
 	if label == "" {
 		label = names.Headline(m.resolved.Name)
 	}
@@ -773,7 +779,7 @@ type relationManaging interface {
 	ownerModel() reflect.Type
 	relatedModel() reflect.Type
 	user() reflect.Type
-	tab() schema.RelationManagerTab
+	tab(ctx context.Context) schema.RelationManagerTab
 	isEager() bool
 	hasBadge() bool
 	hasVisibility() bool

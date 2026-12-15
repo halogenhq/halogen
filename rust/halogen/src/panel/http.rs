@@ -8,11 +8,11 @@ use laravel::auth::Authenticatable;
 use laravel::config::Config;
 use laravel::http::{IntoMiddleware, MiddlewareGroup};
 use laravel::routing::Router;
-use laravel::time::{Span, SpanTotal, Unit};
+use laravel::time::ZonedDateTimeArithmetic;
 use serde::Serialize;
 
 use super::{AnyPanel, Panel};
-use crate::csp::ContentSecurityPolicy;
+use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::http::middleware::BlockSession;
 use crate::panel_id::PanelId;
 use crate::plugin::Plugin;
@@ -122,7 +122,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 
     /// Adds `plugin`, configured in code for this panel through its own builder, as in
-    /// `.plugin_with(Redirects::default().navigation_group(&Desk::Administration))`, as Filament's
+    /// `.plugin_with(Redirects::default().navigation_group(Desk::Administration))`, as Filament's
     /// `$panel->plugin(Plugin::make()->...)`. It registers its resources, pages, navigation items,
     /// render hooks, widgets and asset modules as the panel registers itself, with its section of
     /// the application's configuration, and its pages, handlers, hooks and jobs read this value with
@@ -177,35 +177,72 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Adds sources to the panel's strict [`ContentSecurityPolicy`], which every response of the
-    /// panel carries, such as the CDN that serves the users' avatars:
+    /// Allows `sources`, such as `https://cdn.example.com` or `https:`, in `directive` of the panel's
+    /// strict [Content Security Policy](crate::csp), which every response of the panel carries,
+    /// besides the panel's own, such as the CDN that serves the users' avatars:
     ///
     /// ```ignore
     /// Panel::new(AdminPolicy::view_panel)
-    ///     .content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]))
+    ///     .content_security_policy(Directive::ImgSrc, ["https://cdn.example.com"])
     /// ```
     ///
-    /// `configure` receives the policy as the calls before it left it, the host's and then its
-    /// plugins', so a plugin that allows its CDN keeps the host's sources. The panel fails to boot
-    /// when `configure` drops a source that an earlier call allowed, as a policy built anew would,
-    /// and when a plugin changes where the reports go, or whether the policy only reports, after the
-    /// host set it.
+    /// Each call adds to the sources of the calls before it, the host's and then its plugins', so a
+    /// plugin that allows its CDN keeps the host's sources.
+    ///
+    /// # Panics
+    ///
+    /// When a source is empty, or holds whitespace, `;` or `,`, which would end the directive or the
+    /// policy, and when it adds `'unsafe-eval'`, `'unsafe-inline'`, `'unsafe-hashes'` or `*` to
+    /// `script-src`, which the panel's strict script policy never allows, or `'unsafe-inline'` to
+    /// `style-src`, whose elements need the nonce.
+    #[track_caller]
     pub fn content_security_policy(
         mut self,
-        configure: impl FnOnce(ContentSecurityPolicy) -> ContentSecurityPolicy,
+        directive: Directive,
+        sources: impl IntoIterator<Item = impl Into<String>>,
     ) -> Self {
-        let earlier = Arc::clone(&self.http.content_security_policy);
-        let policy = configure((*earlier).clone());
-        if !policy.keeps_sources_of(&earlier) {
-            self.checks.problem(
-                "its `content_security_policy` drops a source that an earlier call allowed: add to the policy that \
-                 the closure receives, rather than building another"
-                    .to_owned(),
-            );
-        }
-        for setting in policy.changed_settings(&earlier) {
-            self.checks.sets(setting);
-        }
+        let policy = ContentSecurityPolicy::clone(&self.http.content_security_policy).add(directive, sources);
+        self.http.content_security_policy = Arc::new(policy);
+        self
+    }
+
+    /// Asks browsers to report each violation of the panel's Content Security Policy to `url`, such as
+    /// a reporting service's endpoint, with the policy's `report-to`, which the `Reporting-Endpoints`
+    /// header names, and the older `report-uri`, which the browsers without the Reporting API read.
+    /// The panel fails to boot when a plugin sets where the reports go after the host or another
+    /// plugin did.
+    ///
+    /// # Panics
+    ///
+    /// When `url` is empty, or holds whitespace, `;` or `,`.
+    #[track_caller]
+    pub fn content_security_policy_report_to(mut self, url: impl Into<String>) -> Self {
+        self.checks.sets("content_security_policy_report_to");
+        let policy = ContentSecurityPolicy::clone(&self.http.content_security_policy).report_to(url);
+        self.http.content_security_policy = Arc::new(policy);
+        self
+    }
+
+    /// Asks browsers to report each violation to the panel's own `POST {panel}/csp-reports`, which
+    /// logs it at the `warn` level, with the page's path, the directive, the refused source's origin
+    /// and where in which script it happened, and never the page's query or a sample of the refused
+    /// code. Each address sends at most 60 reports a minute, of at most 64 KB. It sets where the
+    /// reports go, as [`content_security_policy_report_to`](Self::content_security_policy_report_to)
+    /// does.
+    pub fn content_security_policy_report_to_panel(mut self) -> Self {
+        self.checks.sets("content_security_policy_report_to");
+        let policy = ContentSecurityPolicy::clone(&self.http.content_security_policy).report_to_panel();
+        self.http.content_security_policy = Arc::new(policy);
+        self
+    }
+
+    /// Sends the policy as `Content-Security-Policy-Report-Only`: browsers report what it would refuse,
+    /// and refuse nothing. Roll a stricter policy out with it and a report destination, then enforce
+    /// it once the reports are quiet. The panel fails to boot when a plugin sets it after the host or
+    /// another plugin did.
+    pub fn content_security_policy_report_only(mut self) -> Self {
+        self.checks.sets("content_security_policy_report_only");
+        let policy = ContentSecurityPolicy::clone(&self.http.content_security_policy).report_only();
         self.http.content_security_policy = Arc::new(policy);
         self
     }
@@ -239,32 +276,26 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// # Panics
     ///
-    /// When `lock` is shorter than a second, or counts months or years, whose length varies, so that
-    /// the panel fails to build.
+    /// When `lock` is shorter than a second, so that the panel fails to build.
     #[track_caller]
-    pub fn session_lock(mut self, lock: Span) -> Self {
-        let seconds = seconds(lock, "session lock");
-        assert!(seconds >= 1.0, "the session lock `{lock}` is shorter than a second");
+    pub fn session_lock(mut self, lock: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let lock = crate::time::exact(lock);
+        assert!(
+            lock >= Duration::from_secs(1),
+            "the session lock of {lock:?} is shorter than a second"
+        );
         self.checks.sets("session_lock");
-        self.http.session_lock.get_or_insert_default().lock = Duration::from_secs_f64(seconds);
+        self.http.session_lock.get_or_insert_default().lock = lock;
         self
     }
 
     /// Lets a request wait at most `wait` for the lock that another request of its session holds,
     /// rather than 10 seconds, as in `.session_lock_wait(5.seconds())`. A request that doesn't get it
     /// in time answers `423 Locked` with `Retry-After: 1`, after which the renderer sends a visit once
-    /// more. A wait of zero answers at once.
-    ///
-    /// # Panics
-    ///
-    /// When `wait` is negative, or counts months or years, whose length varies, so that the panel
-    /// fails to build.
-    #[track_caller]
-    pub fn session_lock_wait(mut self, wait: Span) -> Self {
-        let seconds = seconds(wait, "session lock's wait");
-        assert!(seconds >= 0.0, "the session lock's wait `{wait}` is negative");
+    /// more. A wait of zero, or a negative one, answers at once.
+    pub fn session_lock_wait(mut self, wait: impl Into<ZonedDateTimeArithmetic>) -> Self {
         self.checks.sets("session_lock_wait");
-        self.http.session_lock.get_or_insert_default().wait = Duration::from_secs_f64(seconds);
+        self.http.session_lock.get_or_insert_default().wait = crate::time::exact(wait);
         self
     }
 
@@ -293,13 +324,6 @@ pub(crate) fn problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
         .collect()
 }
 
-/// The seconds of `span`, whose days are 24 hours long.
-#[track_caller]
-fn seconds(span: Span, what: &str) -> f64 {
-    span.total(SpanTotal::from(Unit::Second).days_are_24_hours())
-        .unwrap_or_else(|error| panic!("the {what} `{span}` has no fixed length: {error}"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -319,5 +343,25 @@ mod tests {
               tenants has none of: drop it"
             ]
         );
+    }
+
+    #[test]
+    fn each_content_security_policy_call_adds_to_the_sources_before_it() {
+        let panel = Panel::new(crate::any_user::<User>)
+            .content_security_policy(Directive::ImgSrc, ["https://cdn.example.com"])
+            .content_security_policy(Directive::ImgSrc, ["https://avatars.example.com"])
+            .content_security_policy_report_to_panel();
+        let header = panel.http.content_security_policy.header("abc", None);
+        assert!(
+            header.contains("; img-src 'self' data: blob: https://cdn.example.com https://avatars.example.com;"),
+            "{header}"
+        );
+        assert!(panel.http.content_security_policy.reports_to_panel());
+    }
+
+    #[test]
+    #[should_panic(expected = "can't allow `'unsafe-eval'`")]
+    fn the_panel_never_evaluates_a_script_from_a_string() {
+        let _ = Panel::new(crate::any_user::<User>).content_security_policy(Directive::ScriptSrc, ["'unsafe-eval'"]);
     }
 }

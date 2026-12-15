@@ -2,7 +2,7 @@ use std::future::Future;
 
 use halogen::custom::{CustomPage, PageHandler, PageHandlers};
 use halogen::i18n::{Label, timezone};
-use halogen::{Badge, HasLabel, Icon, PanelPage, ResourcePage, Width};
+use halogen::{Badge, Icon, PanelPage, ResourcePage, Width};
 use laravel::auth::{Ability, Access};
 use laravel::http::Query;
 use laravel::time::tz::TimeZone;
@@ -85,11 +85,14 @@ impl PanelPage for CalendarPage {
 
     const SLUG: &'static str = "calendar";
     const NAVIGATION_ICON: Option<Icon> = Some(Icon::Calendar);
-    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Events);
     const NAVIGATION_SORT: Option<i32> = Some(3);
 
     fn title() -> Label {
         "Calendar".into()
+    }
+
+    fn navigation_group() -> Option<Label> {
+        Some(Desk::Events.into())
     }
 }
 

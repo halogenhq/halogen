@@ -1050,6 +1050,37 @@
             ],
             "type": "object"
         },
+        "DiscussionMessageWrite": {
+            "additionalProperties": false,
+            "description": "The JSON body of a message, `POST {record}/discussion`, or of its edit, `PATCH {record}/discussion/{message}`, which keeps the message's place in its thread and sends no `parentId`.",
+            "properties": {
+                "body": {
+                    "description": "The message, as Markdown.",
+                    "maxLength": 10000,
+                    "type": "string"
+                },
+                "mentions": {
+                    "description": "The keys of the users whom the message mentions.",
+                    "items": {
+                        "$ref": "./records.schema.json#/$defs/RecordKey"
+                    },
+                    "type": "array"
+                },
+                "parentId": {
+                    "description": "The ID of the message that it replies to, or none for a message of its own.",
+                    "maxLength": 26,
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "body",
+                "mentions"
+            ],
+            "type": "object"
+        },
         "DiscussionThread": {
             "additionalProperties": false,
             "description": "A page of a discussion, which `GET {context}/discussion` answers: its messages, oldest first, up to\nthe newest, or up to the message before which the request asked.",
@@ -2095,6 +2126,48 @@
             ],
             "unevaluatedProperties": false
         },
+        "RecordView": {
+            "additionalProperties": false,
+            "description": "What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.",
+            "properties": {
+                "entryUrls": {
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "description": "The URLs that the record's entries link to, by name.",
+                    "type": "object"
+                },
+                "fileUrls": {
+                    "$ref": "./records.schema.json#/$defs/FileUrls",
+                    "description": "The URLs of the files that the form's file fields hold, which only the form needs."
+                },
+                "lazyEntries": {
+                    "additionalProperties": {
+                        "$ref": "./schema.schema.json#/$defs/EntryStates"
+                    },
+                    "description": "The states of the entries of the infolist's lazy sections, by section key.",
+                    "type": "object"
+                },
+                "optionLabels": {
+                    "$ref": "./schema.schema.json#/$defs/OptionLabels",
+                    "description": "The labels of the records that the form's relationship fields have chosen, which only the form needs."
+                },
+                "record": {
+                    "$ref": "./records.schema.json#/$defs/ResourceRecord",
+                    "description": "The record, with the states of the entries that the infolist shows outside lazy sections."
+                },
+                "resource": {
+                    "$ref": "./schema.schema.json#/$defs/Resource",
+                    "description": "The resource, as the user may see it on the record."
+                }
+            },
+            "required": [
+                "resource",
+                "record",
+                "entryUrls"
+            ],
+            "type": "object"
+        },
         "RegisteredPasskey": {
             "additionalProperties": false,
             "description": "A passkey that the user registered.",
@@ -2306,17 +2379,6 @@
                 {
                     "type": "object",
                     "properties": {
-                        "actionModal": {
-                            "anyOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/ActionModal"
-                                },
-                                {
-                                    "type": "null"
-                                }
-                            ],
-                            "description": "What the modal of the record action that the URL names shows, which the page asks for when\nthe modal opens."
-                        },
                         "actionStates": {
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/RecordActionState"
@@ -2470,17 +2532,6 @@
                 {
                     "type": "object",
                     "properties": {
-                        "actionModal": {
-                            "anyOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/ActionModal"
-                                },
-                                {
-                                    "type": "null"
-                                }
-                            ],
-                            "description": "What the modal of the record action that the URL names shows of its record, which the page\nasks for when the modal opens."
-                        },
                         "actionStates": {
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/RecordActionState"
@@ -2506,17 +2557,6 @@
                         "canCreate": {
                             "description": "Whether the user may create a record.",
                             "type": "boolean"
-                        },
-                        "expansion": {
-                            "anyOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/EntryStates"
-                                },
-                                {
-                                    "type": "null"
-                                }
-                            ],
-                            "description": "The states of the table's expansion's entries on the record that the query string's `expand`\nnames, which the page asks for as the record's row expands."
                         },
                         "filterIndicators": {
                             "additionalProperties": {
@@ -2720,17 +2760,6 @@
                 {
                     "type": "object",
                     "properties": {
-                        "actionModal": {
-                            "anyOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/ActionModal"
-                                },
-                                {
-                                    "type": "null"
-                                }
-                            ],
-                            "description": "What the modal of the manager's row action that the URL names shows, which the page asks for\nwhen the modal opens."
-                        },
                         "breadcrumbs": {
                             "description": "The page's breadcrumbs: the owner's list, the owner record and the page itself.",
                             "items": {
@@ -2795,17 +2824,6 @@
                 {
                     "type": "object",
                     "properties": {
-                        "actionModal": {
-                            "anyOf": [
-                                {
-                                    "$ref": "./schema.schema.json#/$defs/ActionModal"
-                                },
-                                {
-                                    "type": "null"
-                                }
-                            ],
-                            "description": "What the modal of the record action that the URL names shows, which the page asks for when\nthe modal opens."
-                        },
                         "actionStates": {
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/RecordActionState"

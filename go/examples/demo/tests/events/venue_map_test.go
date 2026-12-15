@@ -32,7 +32,7 @@ func componentSchema(t *testing.T, name string) []byte {
 
 func TestAnOrganiserPinsAVenueOnTheMapThatItsViewPageShows(t *testing.T) {
 	client := tests.New(t)
-	organiser := moderator(t, client)
+	organiser := tests.As(t, client, models.RoleModerator)
 	create := organiser.Get("/admin/forge/venues/create").AssertOK()
 	picker := halogentest.ReadFormPage(t, create).Field("location")
 	if picker["component"] != "MapPicker" || picker["custom"] != "field" || picker["label"] != "Location" {
@@ -69,7 +69,7 @@ func TestTheDashboardLeadsToTheNextMeetupOnItsVenuesMap(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page := moderator(t, client).Get("/admin/forge").AssertOK()
+	page := tests.As(t, client, models.RoleModerator).Get("/admin/forge").AssertOK()
 	shown := halogentest.CustomWidgetData[widgets.NextMeetup, widgets.NextMeetupData](t, page, componentSchema(t, "next-meetup"))
 	if shown.Title == nil || *shown.Title != next.Title || shown.StartsAt == nil || *shown.StartsAt != next.StartsAt.Format(time.RFC3339) {
 		t.Errorf("the dashboard shows %+v as the next meetup, not %s", shown, next.Title)

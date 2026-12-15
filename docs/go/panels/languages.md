@@ -79,9 +79,18 @@ Give your own labels a key type of their own, and their messages a catalog of `i
 
 ::include[../../../go/examples/shop/docs/panels/languages/catalog/products.go#panels/languages/9]{meta='title="admin/products.go"'}
 
-The keys are constants of `ShopText`, so your code names a key that the compiler checks rather than a string, and the catalog's name is their namespace, which never meets Halogen's keys. `Text.Label(ShopTextInStock)` resolves in the request's locale.
+The keys are constants of `ShopText`, so your code names a key that the compiler checks rather than a string, and the catalog's name is their namespace, which never meets Halogen's keys. `Text.Label(ShopTextInStock)` returns an `i18n.Label`, which reads in the locale of each request that shows it.
 
-Every label that Halogen shows takes a catalog's `i18n.Label` where it takes words: a builder's `Label`, a resource's `ModelLabel`, `PluralModelLabel` and `NavigationLabel`, a page's title and `NavigationLabel`, a cluster's title, a navigation item's and a navigation group's label. Halogen pluralizes and title-cases English words alone, so a model label from a catalog needs its plural, and a plural from one its navigation label.
+Every setter whose argument the panel shows takes `i18n.Words`, a `string` or an `i18n.Label`. That covers:
+
+- labels, headings, descriptions, placeholders, tooltips, prefixes and suffixes
+- the texts of a modal, of an empty list and of a select's search
+- validation messages and the names they give a field
+- page and cluster titles, navigation labels and navigation groups
+
+Helper text, hints and text slots also take Markdown, as `form.Markdown`. A constructor that names its component by its words, such as `form.NewSection("Shipping")` or `form.NewTab("Details")`, takes a `string` alone.
+
+Halogen pluralizes and title-cases English words alone, so a model label from a catalog needs its plural, and a plural from one its navigation label.
 
 A message with a value takes it as a placeholder:
 

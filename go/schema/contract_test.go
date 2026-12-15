@@ -227,7 +227,6 @@ func presenceReader(t *testing.T, name string) func(jsontext.Value) error {
 		"PagesShowProps":                                  roundTrip[schema.PagesShowProps],
 		"ResourcesEditProps":                              roundTrip[schema.ResourcesEditProps],
 		"ResourcesIndexProps":                             roundTrip[schema.ResourcesIndexProps],
-		"ResourcesRelatedProps":                           roundTrip[schema.ResourcesRelatedProps],
 		"ResourcesViewProps":                              roundTrip[schema.ResourcesViewProps],
 		"SharedProps":                                     roundTrip[schema.SharedProps],
 		"Panel":                                           roundTrip[schema.Panel],
@@ -235,6 +234,8 @@ func presenceReader(t *testing.T, name string) func(jsontext.Value) error {
 		"BuiltinComponent":                                roundTrip[schema.BuiltinComponent],
 		"BuiltinColumn":                                   roundTrip[schema.BuiltinColumn],
 		"HostPageProps":                                   roundTrip[schema.HostPageProps],
+		"SavedViewWrite":                                  roundTrip[schema.SavedViewWrite],
+		"DiscussionMessageWrite":                          roundTrip[schema.DiscussionMessageWrite],
 	}[name]
 	if !ok {
 		t.Fatalf("the presence cases of %s have no Go type", name)

@@ -37,7 +37,7 @@ its table's status column writes through the form's field of the same column, wh
 | [Disabled choices](#disabled_options_with) | `DisabledOptionsFunc` | `func(string) bool` | Marks some choices unavailable. |
 | [Related records](#selectcolumnrelationship) | `Relationship` | Relationship pointer and title column | Loads records from a resource. |
 | [Choice search](#searchable_options) | `SearchableOptions` | None | Filters choices as the user types. |
-| [Empty value text](#placeholder) | `Placeholder` | `string` | Labels the empty choice. |
+| [Empty value text](#placeholder) | `Placeholder` | `string` or an `i18n.Label` | Labels the empty choice. |
 | [Clearing opt-out](#without_selectable_placeholder) | `WithoutSelectablePlaceholder` | None | Prevents clearing. |
 | [Save before display](#without_optimistic) | `WithoutOptimistic` | None | Waits for a successful save. |
 | [Disabled cells](#disabled_with) | `DisabledFunc` | `func(*models.Order) bool` for orders | Locks particular rows. |
@@ -100,7 +100,7 @@ The open select requests `GET /admin/products/columns/category_id/options`. Halo
 
 ### Empty value text [#placeholder]
 
-[Placeholder](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectColumn.Placeholder) supplies the text shown when the field is empty. Choosing that option clears a nullable field if the form accepts the change.
+[Placeholder](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectColumn.Placeholder) supplies the text shown when the field is empty, in words or as a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog). Choosing that option clears a nullable field if the form accepts the change.
 
 ### Clearing opt-out [#without_selectable_placeholder]
 
@@ -136,7 +136,7 @@ Use `halogentest.UpdateColumn` to send a valid choice and then an invalid one. R
 
 ::include[../../../go/examples/shop/docs/tables/select-column/tests/orders_test.go#tables/select-column/10]{meta='title="tests/orders_test.go"'}
 
-Check denied and stale writes too. For a relationship, check `halogentest.AssertCellLabel` on the list, then request the options endpoint with `?search=Coffee` to verify the choices available to that user.
+Check denied and stale writes too. For a relationship, check the label of the chosen record on the list with `AssertCellLabel` of `halogentest.ReadList`, then request the options endpoint with `?search=Coffee` to verify the choices available to that user.
 
 ## See also
 

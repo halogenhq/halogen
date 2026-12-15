@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 
 /// The draft of a collaborative field of a record, which its open forms write together until one saves.
 #[model(table = "halogen_collaboration_drafts")]
-#[halogen::collaboration_draft]
+#[derive(halogen::CollaborationDraftStore)]
 pub struct CollaborationDraft {
     pub id: Ulid,
     pub panel: String,

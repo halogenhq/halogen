@@ -55,7 +55,7 @@ func token(response *webtest.Response) string {
 
 func TestUploadedSlidesJoinTheMeetupsUnderTheirOwnNames(t *testing.T) {
 	client := tests.New(t)
-	organiser := moderator(t, client)
+	organiser := tests.As(t, client, models.RoleModerator)
 	rust := night(t, client, "Rust night", map[string]string{"slides/intro.pdf": "Intro.pdf"})
 
 	slides := token(uploadFor(organiser, rust, "upload-slides", "slides", deck("Async Rust.pdf")))
@@ -81,7 +81,7 @@ func TestUploadedSlidesJoinTheMeetupsUnderTheirOwnNames(t *testing.T) {
 
 func TestAnActionsUploadServesThatActionAlone(t *testing.T) {
 	client := tests.New(t)
-	organiser := moderator(t, client)
+	organiser := tests.As(t, client, models.RoleModerator)
 	rust := night(t, client, "Rust night", map[string]string{})
 	page := "/admin/forge/meetups/" + itoa(rust.ID)
 
@@ -114,10 +114,10 @@ func TestAnActionsUploadServesThatActionAlone(t *testing.T) {
 func TestOnlyWhoeverRunsTheActionUploadsForIt(t *testing.T) {
 	client := tests.New(t)
 	rust := night(t, client, "Rust night", map[string]string{})
-	viewer := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "viewer")
+	viewer := tests.As(t, client, models.RoleViewer)
 	uploadFor(viewer, rust, "upload-slides", "slides", deck("Async Rust.pdf")).AssertForbidden()
 
-	organiser := moderator(t, client)
+	organiser := tests.As(t, client, models.RoleModerator)
 	// An action without such a field, and no such action.
 	for _, action := range []string{"edit", "publish"} {
 		uploadFor(organiser, rust, action, "slides", deck("Async Rust.pdf")).AssertNotFound()
@@ -131,7 +131,7 @@ func TestOnlyWhoeverRunsTheActionUploadsForIt(t *testing.T) {
 func TestTheFormOffersEachDeckUnderItsName(t *testing.T) {
 	client := tests.New(t)
 	rust := night(t, client, "Rust night", map[string]string{})
-	page := halogentest.ReadFormPage(t, moderator(t, client).Get("/admin/forge/meetups/"+itoa(rust.ID)+"/edit").AssertOK())
+	page := halogentest.ReadFormPage(t, tests.As(t, client, models.RoleModerator).Get("/admin/forge/meetups/"+itoa(rust.ID)+"/edit").AssertOK())
 	slides := page.Field("slides")
 	if slides["fileNamesField"] != "slide_names" || slides["downloadable"] != true || slides["maxSize"] != 20_480.0 {
 		t.Errorf("the slides are %v", slides)
@@ -143,7 +143,7 @@ func TestTheFormOffersEachDeckUnderItsName(t *testing.T) {
 
 func TestASpeakersDeckUploadsUpToTheSlidesMaxSizeAndNoFurther(t *testing.T) {
 	client := tests.New(t)
-	organiser := moderator(t, client).WithHeader("Accept", "application/json")
+	organiser := tests.As(t, client, models.RoleModerator).WithHeader("Accept", "application/json")
 	sized := func(megabytes int) webtest.File {
 		file := deck("talk.pdf")
 		file.Content = append(file.Content, make([]byte, megabytes<<20)...)

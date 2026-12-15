@@ -395,6 +395,18 @@ type DiscussionMessage struct {
 	ParentID *string `json:"parentId,omitzero"`
 }
 
+// DiscussionMessageWrite is the JSON body of a message, `POST {record}/discussion`, or of its edit,
+// `PATCH {record}/discussion/{message}`, which keeps the message's place in its thread and sends no
+// ParentID.
+type DiscussionMessageWrite struct {
+	// Body is the message, as Markdown.
+	Body string `json:"body"`
+	// Mentions is the keys of the users whom the message mentions.
+	Mentions []RecordKey `json:"mentions"`
+	// ParentID is the ID of the message that it replies to, or null for a message of its own.
+	ParentID Nullable[string] `json:"parentId,omitzero"`
+}
+
 // DiscussionThread is a page of a discussion, which `GET {context}/discussion` answers: its
 // messages, oldest first, up to the newest, or up to the message before which the request asked.
 type DiscussionThread struct {
@@ -693,6 +705,26 @@ type RelationManagerTable struct {
 	Summaries *TableSummaries `json:"summaries,omitzero"`
 }
 
+// RecordView is what a record's View page shows of it in a modal, `GET
+// {resource}/{key}/record-view`, under the policy's `view`: the record's infolist with every
+// lazy section's entries, or else its form read-only with the labels and URLs that the form shows.
+type RecordView struct {
+	// EntryURLs is the URLs that the record's entries link to, by name.
+	EntryURLs map[string]string `json:"entryUrls"`
+	// FileURLs is the URLs of the files that the form's file fields hold, which only the form needs.
+	FileURLs FileURLs `json:"fileUrls,omitzero"`
+	// LazyEntries is the states of the entries of the infolist's lazy sections, by section key.
+	LazyEntries map[string]EntryStates `json:"lazyEntries,omitzero"`
+	// OptionLabels is the labels of the records that the form's relationship fields have chosen,
+	// which only the form needs.
+	OptionLabels OptionLabels `json:"optionLabels,omitzero"`
+	// Record is the record, with the states of the entries that the infolist shows outside lazy
+	// sections.
+	Record ResourceRecord `json:"record"`
+	// Resource is the resource, as the user may see it on the record.
+	Resource Resource `json:"resource"`
+}
+
 // ResourcesCreateProps is the props of a resource's create page, `Halogen/Resources/Create`.
 type ResourcesCreateProps struct {
 	SharedProps
@@ -723,9 +755,6 @@ type ResourcesCreateProps struct {
 type ResourcesEditProps struct {
 	SharedProps
 
-	// ActionModal is what the modal of the record action that the URL names shows, which the page asks
-	// for when the modal opens.
-	ActionModal Nullable[ActionModal] `json:"actionModal,omitzero"`
 	// ActionStates is what each of the header's actions is on the record, by name.
 	ActionStates map[string]RecordActionState `json:"actionStates"`
 	// CanView is whether the user may open the record's View page, which its breadcrumb then links to.
@@ -780,9 +809,6 @@ type ResourcesEditProps struct {
 type ResourcesIndexProps struct {
 	SharedProps
 
-	// ActionModal is what the modal of the record action that the URL names shows of its record, which
-	// the page asks for when the modal opens.
-	ActionModal Nullable[ActionModal] `json:"actionModal,omitzero"`
 	// ActionStates is what each action of the header and the table's toolbar that runs on no record is
 	// for the user, by name.
 	ActionStates map[string]RecordActionState `json:"actionStates"`
@@ -792,9 +818,6 @@ type ResourcesIndexProps struct {
 	Can RecordAbilities `json:"can,omitzero"`
 	// CanCreate is whether the user may create a record.
 	CanCreate bool `json:"canCreate"`
-	// Expansion is the states of the table's expansion's entries on the record that the query string's
-	// `expand` names, which the page asks for as the record's row expands.
-	Expansion Nullable[EntryStates] `json:"expansion,omitzero"`
 	// FilterIndicators is what the custom filters that the query sets keep, by filter name, as their
 	// `indicators` say: none for a filter without them, whose chip shows its label.
 	FilterIndicators map[string][]FilterIndicator `json:"filterIndicators,omitzero"`
@@ -866,9 +889,6 @@ type ResourcesIndexProps struct {
 type ResourcesRelatedProps struct {
 	SharedProps
 
-	// ActionModal is what the modal of the manager's row action that the URL names shows, which the
-	// page asks for when the modal opens.
-	ActionModal Nullable[ActionModal] `json:"actionModal,omitzero"`
 	// Breadcrumbs is the page's breadcrumbs: the owner's list, the owner record and the page itself.
 	Breadcrumbs []Breadcrumb `json:"breadcrumbs"`
 	// Record is the owner record's route key and title.
@@ -897,9 +917,6 @@ type ResourcesRelatedProps struct {
 type ResourcesViewProps struct {
 	SharedProps
 
-	// ActionModal is what the modal of the record action that the URL names shows, which the page asks
-	// for when the modal opens.
-	ActionModal Nullable[ActionModal] `json:"actionModal,omitzero"`
 	// ActionStates is what each of the header's actions is on the record, by name.
 	ActionStates map[string]RecordActionState `json:"actionStates"`
 	// Activity is the record's timeline, newest first, a page at a time, which the page asks for as

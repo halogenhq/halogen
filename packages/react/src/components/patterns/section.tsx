@@ -1,98 +1,148 @@
 import { ChevronDownIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { disclosureToggle } from '@/components/fields/control-state';
+import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/cn';
 
-/** How a section is drawn: a card, a card with tighter padding, or its content alone under its title. */
+// A card, a card with tighter padding, or the content alone under its title.
 export type SectionVariant = 'card' | 'compact' | 'flat';
 
-interface SectionProps {
-    title?: ReactNode;
-    description?: ReactNode;
-    /** The header's actions, at its end. */
-    actions?: ReactNode;
-    variant?: SectionVariant;
-    /** Sets the title and description beside the content once the section is wide enough for both. */
-    aside?: boolean;
-    /** Makes the title a trigger that shows and hides the content, open first unless `defaultOpen` is false. */
-    collapsible?: boolean;
-    defaultOpen?: boolean;
-    className?: string;
-    children?: ReactNode;
-}
+// Names the section, which is a group that assistive technology announces by it, and the toggle that `collapsible`
+// shows in its header, so a collapsible section has one. A collapsed section keeps its content mounted, so that its
+// fields still submit.
+type SectionTitle =
+    | { title?: ReactNode; collapsible?: false }
+    | { title: Exclude<ReactNode, boolean | null | undefined>; collapsible?: boolean };
 
-/** A section of a page, a form or a modal: a title, a description and actions above content laid out by its width. */
+export type SectionProps = Omit<
+    ComponentProps<typeof Collapsible>,
+    'title' | 'render' | 'open' | 'defaultOpen' | 'onOpenChange'
+> & {
+    icon?: ReactNode;
+    // 3 for a section inside another, whose title sits a level down.
+    headingLevel?: 2 | 3;
+    description?: ReactNode;
+    // At the header's end, before a collapsible section's toggle.
+    actions?: ReactNode;
+    // Under the content, such as the section's own save.
+    footer?: ReactNode;
+    variant?: SectionVariant;
+    // On the inset surface, as a secondary card's.
+    secondary?: boolean;
+    // Sets the title beside the content once the section is wide enough for both.
+    aside?: boolean;
+    open?: boolean;
+    defaultOpen?: boolean;
+    onOpenChange?: (open: boolean) => void;
+} & SectionTitle;
+
 export function Section({
     title,
+    icon,
+    headingLevel = 2,
     description,
     actions,
+    footer,
     variant = 'card',
+    secondary = false,
     aside = false,
     collapsible = false,
+    open,
     defaultOpen = true,
+    onOpenChange,
     className,
     children,
+    ...props
 }: SectionProps) {
-    const [open, setOpen] = useState(defaultOpen);
-    const heading = title && (
-        <h2 className="section-title flex items-center gap-1.5">
-            {collapsible ? (
-                <CollapsibleTrigger className="group/section-trigger flex items-center gap-1.5 text-start">
-                    {title}
-                    <ChevronDownIcon
-                        aria-hidden="true"
-                        className="size-4 text-muted-foreground transition-transform group-data-open/section-trigger:rotate-180"
-                    />
-                </CollapsibleTrigger>
-            ) : (
-                title
-            )}
-        </h2>
-    );
-    const header = (title || description || actions) && (
-        <div className="section-header">
+    const headingId = useId();
+    const [opened, setOpened] = useState(defaultOpen);
+    const expanded = !collapsible || (open ?? opened);
+    const Heading = headingLevel === 3 ? 'h3' : 'h2';
+    const header = (title || description || actions || collapsible) && (
+        <div
+            data-slot="section-header"
+            className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2 px-(--section-inset) pt-(--section-inset)"
+        >
             <div className="min-w-0">
-                {heading}
-                {description && <p className="section-description">{description}</p>}
+                {title && (
+                    <Heading id={headingId} className="flex items-center gap-2 text-section-title">
+                        {icon}
+                        {title}
+                    </Heading>
+                )}
+                {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
             </div>
-            {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+            {(actions || collapsible) && (
+                <div className="flex shrink-0 items-center gap-2">
+                    {actions}
+                    {collapsible && (
+                        <CollapsibleTrigger
+                            render={
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    className={cn('relative hit-area', disclosureToggle)}
+                                    aria-labelledby={headingId}
+                                />
+                            }
+                        >
+                            <ChevronDownIcon
+                                aria-hidden="true"
+                                className={cn('transition-transform', expanded && 'rotate-180')}
+                            />
+                        </CollapsibleTrigger>
+                    )}
+                </div>
+            )}
         </div>
     );
-    const body = <div className="section-body">{children}</div>;
-    const content = collapsible ? <CollapsibleContent>{body}</CollapsibleContent> : body;
-    const layout = aside ? (
-        <div className="section-aside">
-            {header}
-            {content}
-        </div>
-    ) : (
-        <>
-            {header}
-            {content}
-        </>
+    const content = (
+        <CollapsibleContent keepMounted className="min-w-0">
+            <SectionBody>{children}</SectionBody>
+            {footer && (
+                <div className="flex flex-wrap items-center gap-2 px-(--section-inset) pb-(--section-inset)">
+                    {footer}
+                </div>
+            )}
+        </CollapsibleContent>
     );
-    const classes = cn('section-card', className);
-    const variantAttribute = variant === 'card' ? undefined : variant;
-    return collapsible ? (
+    return (
         <Collapsible
-            open={open}
-            onOpenChange={setOpen}
-            render={<section />}
+            role={title ? 'group' : undefined}
+            aria-labelledby={title ? headingId : undefined}
+            {...props}
+            open={expanded}
+            onOpenChange={(next) => {
+                setOpened(next);
+                onOpenChange?.(next);
+            }}
             data-halogen-section=""
-            data-halogen-state={open ? 'expanded' : 'collapsed'}
-            data-variant={variantAttribute}
-            className={classes}
+            data-halogen-state={expanded ? 'expanded' : 'collapsed'}
+            data-variant={variant === 'card' ? undefined : variant}
+            className={cn('section-card', secondary && variant !== 'flat' && 'bg-inset!', className)}
         >
-            {layout}
+            {aside ? (
+                <div className="section-aside">
+                    {header}
+                    {content}
+                </div>
+            ) : (
+                <>
+                    {header}
+                    {content}
+                </>
+            )}
         </Collapsible>
-    ) : (
-        <section
-            data-halogen-section=""
-            data-halogen-state="expanded"
-            data-variant={variantAttribute}
-            className={classes}
-        >
-            {layout}
-        </section>
+    );
+}
+
+// A card's body, which lays out what it holds by the card's own width.
+export function SectionBody({ children }: { children: ReactNode }) {
+    return (
+        <div data-slot="section-body" className="@container min-w-0 p-(--section-inset)">
+            {children}
+        </div>
     );
 }

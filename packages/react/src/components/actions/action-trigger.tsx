@@ -3,19 +3,16 @@ import {
     isSafeUrl,
     type Action,
     type ActionGroup,
-    type ActionSize,
     type ActionView,
-    type Color,
     type ContainerSize,
     type NavigationBadge,
     type RecordActionState,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
-import { createContext, use, useId, type ComponentProps, type ReactNode } from 'react';
+import { createContext, use, useId, type ReactNode } from 'react';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
-import { controlSurface } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
+import { ActionButton, type ActionButtonProps } from '@/components/patterns/action-button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -48,26 +45,6 @@ type Place = {
 export const PopupContainer = createContext<HTMLElement | null>(null);
 
 type TriggerStyle = Pick<ActionGroup, 'color' | 'outlined' | 'size' | 'iconPosition' | 'labeledFrom' | 'badge'>;
-
-type Size = {
-    label: 'xs' | 'sm' | 'default' | 'lg';
-    icon: 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg';
-    height?: string;
-    square?: string;
-};
-
-// The density's token beside the registry's size wins in the stylesheet, so a trigger follows the density and a
-// coarse pointer as the controls beside it do.
-const SIZES: Record<ActionSize, Size> = {
-    xs: { label: 'xs', icon: 'icon-xs' },
-    sm: { label: 'sm', icon: 'icon-sm', height: 'h-control-sm', square: 'size-control-sm' },
-    md: { label: 'default', icon: 'icon', height: 'h-control', square: 'size-control' },
-    lg: { label: 'lg', icon: 'icon-lg', height: 'h-control-lg', square: 'size-control-lg' },
-};
-
-// A trigger in a line of text is a row's small one in the registry's extra small box, whose own sizes would shrink its
-// text and glyph too.
-const LINE: Size = { label: 'sm', icon: 'icon-sm', height: 'h-6', square: 'size-6' };
 
 const LABELED_FROM: Record<ContainerSize, string> = {
     xs: 'hidden @xs:inline',
@@ -107,94 +84,6 @@ function onRecord(action: Action, state: RecordActionState | undefined): Action 
         color: state.color ?? action.color,
         badge: state.badge ?? action.badge,
     };
-}
-
-type ButtonHooks = {
-    'data-halogen-button': 'solid' | 'outline' | 'link' | 'icon' | 'badge';
-    'data-halogen-color': Color | undefined;
-};
-
-// A link and an icon button are neutral ghost buttons unless the action gives them a color, which then colors their
-// text: color marks what means something, as danger does, rather than every row's action. A joined icon button keeps
-// the group's neutral outline, since outlines in two colours meet at its seam. A trigger in a line of text keeps that
-// high, and its hit area takes the pointer's target.
-export function triggerButton(
-    view: ActionView,
-    style: TriggerStyle,
-    label: string,
-    { joined = false, inline = false, hint = false }: Place = {},
-): ComponentProps<typeof Button> & ButtonHooks {
-    const line = inline || hint;
-    const size = line ? LINE : SIZES[style.size ?? 'sm'];
-    const color = style.color ?? undefined;
-    const shared = cn('data-disabled:cursor-not-allowed data-disabled:opacity-50', line && 'relative hit-area');
-    const named = view === 'iconButton' || style.labeledFrom ? label : undefined;
-    switch (view) {
-        case 'button':
-            return {
-                variant: color && !style.outlined ? 'default' : 'outline',
-                size: size.label,
-                className: cn(
-                    size.height,
-                    color && !style.outlined
-                        ? colorClass(color, 'solid')
-                        : [controlSurface, color && colorClass(color, 'outline')],
-                    shared,
-                ),
-                'aria-label': named,
-                'data-halogen-button': color && !style.outlined ? 'solid' : 'outline',
-                'data-halogen-color': color,
-            };
-        case 'link':
-            if (hint)
-                return {
-                    variant: 'link',
-                    className: cn('h-auto p-0', colorClass(color ?? 'primary', 'text'), shared),
-                    'aria-label': named,
-                    'data-halogen-button': 'link',
-                    'data-halogen-color': color,
-                };
-            return {
-                variant: 'ghost',
-                size: size.label,
-                className: cn(size.height, color && colorClass(color, 'text'), shared),
-                'aria-label': named,
-                'data-halogen-button': 'link',
-                'data-halogen-color': color,
-            };
-        case 'iconButton':
-            return joined
-                ? {
-                      variant: 'outline',
-                      size: size.icon,
-                      className: cn(size.square, controlSurface, color && colorClass(color, 'text'), shared),
-                      'aria-label': named,
-                      'data-halogen-button': 'icon',
-                      'data-halogen-color': color,
-                  }
-                : {
-                      variant: 'ghost',
-                      size: size.icon,
-                      className: cn(size.square, color && colorClass(color, 'text'), shared),
-                      'aria-label': named,
-                      'data-halogen-button': 'icon',
-                      'data-halogen-color': color,
-                  };
-        case 'badge':
-            return {
-                variant: 'ghost',
-                size: 'xs',
-                className: cn(
-                    'h-5 rounded-sm px-1.5 hover:ring-1 hover:ring-current/30 aria-expanded:ring-1',
-                    colorClass(color ?? 'gray', 'subtle'),
-                    style.outlined && 'border-current bg-card',
-                    shared,
-                ),
-                'aria-label': named,
-                'data-halogen-button': 'badge',
-                'data-halogen-color': color ?? 'gray',
-            };
-    }
 }
 
 export function TriggerContent({
@@ -282,19 +171,28 @@ export function ActionTrigger({
     ) : null;
     // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
     const tooltip = state.tooltip ?? action.tooltip ?? (view === 'iconButton' || labeledFrom ? label : undefined);
-    const props = triggerButton(view, action, label, { joined, inline, hint });
-    // The selection bar draws the trigger under a coarse pointer's target.
-    if (bulk) props.className = cn(props.className, 'relative hit-area');
+    const props: ActionButtonProps = {
+        view,
+        size: action.size,
+        color: action.color,
+        outlined: action.outlined,
+        joined,
+        inline,
+        hint,
+        'aria-label': view === 'iconButton' || labeledFrom ? label : undefined,
+        // The selection bar draws the trigger under a coarse pointer's target.
+        className: bulk ? 'relative hit-area' : undefined,
+    };
     const content = <TriggerContent view={view} style={action} label={label} icon={icon} running={running} />;
     const reason = state.disabled ? (state.tooltip ?? action.tooltip) : undefined;
     if (reason) return <DisabledTrigger button={props} content={content} reason={reason} container={container} />;
     const trigger =
         state.url && !state.disabled && !action.inModal ? (
-            <Button {...props} render={link(state.url, action, panel.path)}>
+            <ActionButton {...props} render={link(state.url, action, panel.path)}>
                 {content}
-            </Button>
+            </ActionButton>
         ) : (
-            <Button
+            <ActionButton
                 {...props}
                 disabled={state.disabled === true || running}
                 focusableWhenDisabled
@@ -302,7 +200,7 @@ export function ActionTrigger({
                 onClick={(event) => onRun(event.currentTarget)}
             >
                 {content}
-            </Button>
+            </ActionButton>
         );
     if (!tooltip) return trigger;
     return (
@@ -324,7 +222,7 @@ export function DisabledTrigger({
     reason,
     container,
 }: {
-    button: ComponentProps<typeof Button>;
+    button: ActionButtonProps;
     content: ReactNode;
     reason: string;
     container?: HTMLElement;
@@ -334,7 +232,7 @@ export function DisabledTrigger({
         <Popover openOnHover delay={REASON_DELAY}>
             <PopoverTrigger
                 render={
-                    <Button
+                    <ActionButton
                         {...button}
                         aria-disabled
                         aria-describedby={id}

@@ -27,7 +27,7 @@ mod authorization;
 pub mod client_metadata;
 pub mod enterprise;
 mod metadata;
-mod store;
+pub(crate) mod store;
 
 use std::fmt;
 use std::sync::Arc;
@@ -43,12 +43,12 @@ pub(crate) use authorization::{AuthorizationError, AuthorizationRequest, Pending
 pub(crate) use metadata::{authorization_server_metadata, protected_resource_metadata};
 pub use store::{
     AuthorizationCode, AuthorizationCodeRow, ConnectedClient, Consent, OauthClient, OauthClientRow, OauthCredential,
-    OauthStore, OauthToken, OauthTokenRow,
+    OauthToken, OauthTokenRow,
 };
 
 use self::client_metadata::ClientMetadataError;
 use self::enterprise::{EnterpriseIdentities, EnterpriseIdentityStore};
-use self::store::{Store, UserOauthStore};
+use self::store::{OauthStore, Store, UserOauthStore};
 use super::{Grant, Mcp};
 use crate::events::{self, AiClientAuthorized, AiClientRevoked, AiScopeElevated};
 

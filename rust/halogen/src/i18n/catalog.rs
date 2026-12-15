@@ -176,6 +176,21 @@ impl Label {
             Text::Key { .. } => None,
         }
     }
+
+    /// Whether `other` is the same label in every locale: the same words, or the same catalog's key.
+    pub(crate) fn matches(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (Text::Words(words), Text::Words(others)) => words == others,
+            (
+                Text::Key { key, messages },
+                Text::Key {
+                    key: other,
+                    messages: others,
+                },
+            ) => key == other && std::ptr::eq(messages(), others()),
+            _ => false,
+        }
+    }
 }
 
 impl std::fmt::Debug for Label {
@@ -215,13 +230,14 @@ impl<C: Catalog> From<C> for Label {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::sync::LazyLock;
 
     use super::*;
 
+    /// A catalog with `en` and `vi` messages, which other modules' tests take labels from.
     #[derive(Clone, Copy)]
-    enum Forge {
+    pub(crate) enum Forge {
         Calendar,
         MeetupsThisWeek,
     }
@@ -304,6 +320,21 @@ mod tests {
         );
         assert_eq!(Label::from(Forge::Calendar).text(), "Calendar");
         assert_eq!(Label::from("Starts").text(), "Starts");
+    }
+
+    #[test]
+    fn a_label_matches_the_same_words_or_the_same_key() {
+        assert!(Label::from("Desk").matches(&Label::from(String::from("Desk"))));
+        assert!(Label::from(Forge::Calendar).matches(&Label::from(Forge::Calendar)));
+        assert!(!Label::from(Forge::Calendar).matches(&Label::from(Forge::MeetupsThisWeek)));
+        assert!(
+            !Label::from(Forge::Calendar).matches(&Label::from("Calendar")),
+            "a key is the same label in every locale, words in one"
+        );
+        assert!(
+            !Label::from(Forge::Calendar).matches(&Label::from(Broken::Calendar)),
+            "another catalog's key is another label"
+        );
     }
 
     #[test]

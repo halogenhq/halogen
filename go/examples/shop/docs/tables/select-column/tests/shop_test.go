@@ -55,7 +55,7 @@ func TestStatusRestrictions(t *testing.T) {
 			record := "/admin/orders/" + order.Number
 			if name == "cell" {
 				page := browser.Get("/admin/orders?search=" + order.Number).AssertOK()
-				halogentest.AssertCellDisabled(t, page, order.Number, "status")
+				halogentest.ReadList(t, page).AssertCellDisabled(order.Number, "status")
 				halogentest.UpdateColumn(browser, record, "status", models.OrderStatusPending, nil).AssertForbidden()
 			} else {
 				halogentest.UpdateColumn(browser, record, "status", models.OrderStatusShipped, nil).AssertUnprocessable().AssertInvalid("status")

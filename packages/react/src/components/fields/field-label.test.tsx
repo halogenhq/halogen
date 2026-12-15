@@ -39,7 +39,7 @@ describe("a field's label and helper text", () => {
         controlled('', (props) => <TextInputField component={component} {...props} />);
         const hint = document.getElementById('title-hint')!;
         expect(hint.querySelector('code')?.textContent).toBe('https://');
-        expect(hint.className).toContain('text-warning-text');
+        expect(hint.className).toContain('color-warning');
         const description = document.getElementById('title-description')!;
         expect(description.querySelector('a')?.getAttribute('href')).toBe('https://theforge.test/style');
     });

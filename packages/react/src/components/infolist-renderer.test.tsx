@@ -133,7 +133,7 @@ describe('InfolistRenderer', () => {
         render(<InfolistRenderer infolist={section} record={record} entryUrls={{}} fillsPage />);
         const card = screen.getByRole('group', { name: 'Body' }).closest('.section-card')!;
         expect(card.querySelector('.entry-rows')).not.toBeNull();
-        expect(card.querySelector('.section-body .rounded-lg.border')).toBeNull();
+        expect(card.querySelector('[data-slot="section-body"] .rounded-lg.border')).toBeNull();
     });
 
     it('leaves no entry loose on a page: the entries that no section holds share a card (U7)', () => {

@@ -65,7 +65,7 @@ func Query[I any](ctx context.Context, inputs []bind.Input, texts map[string]any
 		if field.Exists != nil {
 			own = append(own[:len(own):len(own)], field.Exists)
 		}
-		rules = append(rules, Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: WithMessages(own, field.Messages), Label: field.AttributeIn(ctx)})
+		rules = append(rules, Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: WithMessages(own, field.MessagesIn(ctx)), Label: field.AttributeIn(ctx)})
 	}
 	failed, err := validation.Validator{}.Validate(ctx, validation.Input{Target: wire.Interface(), Data: sent, Invalid: invalid, Fields: rules})
 	if err != nil || len(failed) > 0 {

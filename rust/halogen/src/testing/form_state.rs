@@ -8,7 +8,7 @@ use laravel::testing::{TestRequest, TestResponse};
 use serde_json::{Map, Value, json};
 
 use super::contract::{Wire, assert_contract};
-use super::{FormData, IntoInput};
+use super::{FormData, IntoInput, PassesMultiFactorChallenges};
 use crate::ModelColumn;
 use crate::form::{Block, BlockList, FormValue, ItemList};
 use crate::schema::FormStatePatch;
@@ -32,7 +32,7 @@ use crate::schema::FormStatePatch;
 /// request, which an error answers as any other, such as `403`: [`FormStateResponse`] reaches the
 /// framework's `TestResponse` assertions too.
 pub struct TestFormState<M> {
-    pub(super) request: TestRequest,
+    request: TestRequest,
     target: Target,
     key: Option<String>,
     field: Option<String>,
@@ -182,6 +182,13 @@ impl<M> TestFormState<M> {
     /// Sends the request as `user`, as the framework's `TestRequest::acting_as` does.
     pub fn acting_as<U: Authenticatable>(mut self, user: &U) -> Self {
         self.request = self.request.acting_as(user);
+        self
+    }
+
+    /// Sends the request as `user`, past their multi-factor challenge, as
+    /// [`PassesMultiFactorChallenges::acting_as_past_challenge`] does.
+    pub fn acting_as_past_challenge<U: Authenticatable>(mut self, user: &U) -> Self {
+        self.request = self.request.acting_as_past_challenge(user);
         self
     }
 }

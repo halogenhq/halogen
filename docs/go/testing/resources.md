@@ -21,9 +21,9 @@ Visit the resource's list URL, append `/create` for Create or append the route k
 
 ## Assert on a page
 
-Check the status before the page component. Use `AssertInertia` and `AssertProp` for the component and individual props. The `halogentest` helpers check the page against the contract and let you refer to columns, fields and entries by name.
+Check the status before the page component. Use `AssertInertia` and `AssertProp` for the component and individual props. Each kind of page has a reader in `halogentest` that checks it against the contract and names its columns, fields and entries: `ReadList` for a list, `ReadFormPage` for Create and Edit, `ReadInfolist` for View and `ReadRelationManager` for a relation manager's table.
 
-Here the count and the two record assertions check that the search found the right order. The Edit assertions check both the value of `record.status` and the presence of the number field. Request deferred props separately with `ReloadOnly`.
+Here the count and the two record assertions, chained on the list that `ReadList` returns, check that the search found the right order. The Edit assertions check both the value of `record.status` and the presence of the number field. Request deferred props separately with `ReloadOnly`.
 
 ## Read a failure
 
@@ -73,7 +73,7 @@ Delete a product on a resource that uses [TrashedFilter](../tables/trashed-filte
 
 ## Test a relation manager
 
-Pass the owner's record URL and the relation name to `halogentest.NewRelationManager`. For an order's items, open the manager with `Page(browser)` and pass the response and `"items"` to `halogentest.ReadRelationManager`. Use `AssertCanSeeRecords` to check the item keys.
+Name the manager with `halogentest.NewRelationManager(record, relation)`, the owner's record URL and the relation, such as `NewRelationManager("/admin/orders/10263", "items")`. `Page(browser)` opens its tab, and `halogentest.ReadRelationManager(t, response, "items")` returns its table, which has [a list's assertions](tables.md#search-sort-and-filter-the-list): `AssertCanSeeTableRecords` for the items' keys, `AssertRecordAllowed` for what the user may do with one and `AssertRecordActionVisible` for its row's actions.
 
 Send an update through the same manager with an item key from another order. Verify that the request fails and the other order's item keeps its values. The related resource's policy and scope still apply.
 

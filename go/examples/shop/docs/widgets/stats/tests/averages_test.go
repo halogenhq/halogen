@@ -37,7 +37,7 @@ func TestAnAverageOfTotalsRoundsHalfToEvenAtTheirScale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(widgets.NewStatsOverview(stat).Schema().Stats[0].Value); got != `"10.12"` {
+	if got := string(widgets.NewStatsOverview(stat).Schema(ctx).Stats[0].Value); got != `"10.12"` {
 		t.Errorf("the orders average %s, not \"10.12\"", got)
 	}
 	days, err := widgets.NewTrend(orders(), func(o *models.Order) *time.Time { return &o.PlacedAt }).Per(schema.IntervalDay).Last(1).Avg(ctx, total)

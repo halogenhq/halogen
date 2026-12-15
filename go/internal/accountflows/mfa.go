@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/crypt"
@@ -95,8 +96,8 @@ func (m *MultiFactor[U]) Check() error {
 		if _, ok := any(new(U)).(mail.Recipient); !ok {
 			problems = append(problems, fmt.Errorf("%s needs MailAddress() mail.Address for email authentication", t))
 		}
-		if email.CodeExpiryMinutes < 1 {
-			problems = append(problems, errors.New("CodeExpiryMinutes must be positive"))
+		if email.CodeExpiry < time.Second {
+			problems = append(problems, errors.New("CodeExpiry must be at least a second"))
 		}
 	}
 

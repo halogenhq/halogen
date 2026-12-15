@@ -53,7 +53,7 @@ func AssertBulkBatch(t testing.TB, fake *queuetest.Fake, jobs int) {
 }
 
 // AssertQueuedOutcome checks a record after the jobs run and before the finishing job.
-func AssertQueuedOutcome(t testing.TB, ctx context.Context, batch queue.Batched, key string, want schema.Outcome) {
+func AssertQueuedOutcome(t testing.TB, ctx context.Context, batch queue.Batched, key any, want schema.Outcome) {
 	t.Helper()
 	for _, job := range batch.Jobs {
 		source, ok := job.(interface {
@@ -67,15 +67,15 @@ func AssertQueuedOutcome(t testing.TB, ctx context.Context, batch queue.Batched,
 			t.Fatal(err)
 		}
 		for _, record := range records {
-			if record.Key == key {
+			if record.Key == keyText(key) {
 				if record.Outcome != want {
-					t.Fatalf("halogentest: record %s got %s, want %s", key, record.Outcome, want)
+					t.Fatalf("halogentest: record %s got %s, want %s", keyText(key), record.Outcome, want)
 				}
 				return
 			}
 		}
 	}
-	t.Fatalf("halogentest: no outcome for record %s in %s", key, batch.Name)
+	t.Fatalf("halogentest: no outcome for record %s in %s", keyText(key), batch.Name)
 }
 
 // QueuedRun returns the batch of the run of one of the resource's own

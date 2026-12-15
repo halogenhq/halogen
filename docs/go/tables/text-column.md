@@ -51,9 +51,9 @@ Keep the number as text and use `DateTime()` on `&o.PlacedAt`.
 | [Column search input](#searchable_individually) | [`SearchableIndividually`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.SearchableIndividually) | No argument | Add a search box under the header. |
 | [Global search opt-out](#without_global_search) | [`WithoutGlobalSearch`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.WithoutGlobalSearch) | No argument | Exclude a column from the shared search. |
 | [Supporting value](#description) | [`Description`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Description) | a pointer to another field | Show a second attribute below the value. |
-| [Prefix](#prefix) | [`Prefix`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `string` | Put text before the value. |
-| [Suffix](#suffix) | [`Suffix`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `string` | Put text after the value. |
-| [Empty value text](#placeholder) | [`Placeholder`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Placeholder) | `string` | Explain an empty cell. |
+| [Prefix](#prefix) | [`Prefix`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `string` or an `i18n.Label` | Put text before the value. |
+| [Suffix](#suffix) | [`Suffix`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `string` or an `i18n.Label` | Put text after the value. |
+| [Empty value text](#placeholder) | [`Placeholder`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Placeholder) | `string` or an `i18n.Label` | Explain an empty cell. |
 | [Default value](#default) | [`Default`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Default) | `any` | Supply a display value. |
 | [Visible value limit](#limit) | [`Limit`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `int` | Limit visible characters. |
 | [Word limit](#words) | [`Words`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `int` | Stop at a word boundary. |
@@ -64,7 +64,7 @@ Keep the number as text and use `DateTime()` on `&o.PlacedAt`.
 | [Font family](#font_family) | [`FontFamily`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `schema.FontFamily` | Select a theme font. |
 | [Icon](#icon) | [`Icon`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `schema.Icon` | Place an icon before the text. |
 | [Clipboard copying](#copyable) | [`Copyable`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | No argument | Offer a copy button. |
-| [Hover and focus text](#tooltip) | [`Tooltip`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Tooltip) | `string` | Explain a value on hover or focus. |
+| [Hover and focus text](#tooltip) | [`Tooltip`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Tooltip) | `string` or an `i18n.Label` | Explain a value on hover or focus. |
 | [Badges](#badge) | [`Badge`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | No argument | Display a badge. |
 | [Fallback color](#color) | [`Color`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `schema.Color` | Choose a base color. |
 | [Value colors](#colors) | [`Colors`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn) | `...schema.ValueColor` | Map stored values to colors. |
@@ -76,7 +76,9 @@ Keep the number as text and use `DateTime()` on `&o.PlacedAt`.
 | [Cell action](#action) | [`Action[A]`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Action) | No argument | Offer a record action in the cell. |
 | [Cell navigation opt-out](#without_click) | [`WithoutClick`](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.WithoutClick) | No argument | Leave clicks to the browser. |
 
-`M` stands for the resource's model. The [table package](https://pkg.go.dev/halogenhq.dev/halogen/table) also lists shared column options such as `Label`, `Width` and `Toggleable`. The format's setters, `Prefix`, `Suffix`, `Limit`, `Words`, `LineClamp`, `Size`, `Weight`, `FontFamily`, `Icon`, `Copyable`, `Badge`, `Color`, `Colors` and `Labels`, are the ones that an [infolist's text entry](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry) takes too, and both check them against the field's type at boot. The column embeds them from another package, so pkg.go.dev doesn't list them, and their links lead to the `TextColumn` type. Each function below can replace `OrdersTable` on the resource for the model it takes.
+`M` stands for the resource's model. An `i18n.Label` is a key of a [catalog](../panels/languages.md), which each request reads in its own language.
+
+The [table package](https://pkg.go.dev/halogenhq.dev/halogen/table) also lists shared column options such as `Label`, `Width` and `Toggleable`. The format's setters, `Prefix`, `Suffix`, `Limit`, `Words`, `LineClamp`, `Size`, `Weight`, `FontFamily`, `Icon`, `Copyable`, `Badge`, `Color`, `Colors` and `Labels`, are the ones that an [infolist's text entry](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry) takes too, and both check them against the field's type at boot. The column embeds them from another package, so pkg.go.dev doesn't list them, and their links lead to the `TextColumn` type. Each function below can replace `OrdersTable` on the resource for the model it takes.
 
 ## Finding records
 
@@ -274,7 +276,7 @@ Register [`MarkAsShipped`](../actions/write-an-action.md) in `RecordActions` and
 
 ## Testing
 
-Use [`halogentest.AssertTableColumnExists`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#AssertTableColumnExists) to check the schema. Then check the record by its route key and the raw amount in `records.data`. The browser adds the currency symbol.
+Read the list with [`halogentest.ReadList`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ReadList). `AssertTableColumnExists` checks that the table has the column, and `AssertCanSeeTableRecords` finds the record by its route key. Compare the raw amount in `records.data`: the browser adds the currency symbol.
 
 ::include[../../../go/examples/shop/docs/tables/text-column/tests/tables_test.go#tables/text-column/34]{meta='title="tests/tables_test.go"'}
 

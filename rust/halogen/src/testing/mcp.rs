@@ -5,7 +5,7 @@ use laravel::queue::QueueFake;
 use laravel::testing::{MakesHttpRequests, TestRequest, TestResponse};
 use serde_json::{Map, Value, json};
 
-use super::{QueueAssertions, TestAccessToken, TestPanel};
+use super::{AssertsQueuedActions, TestAccessToken, TestPanel};
 use crate::Resource;
 use crate::action::ActionName;
 use crate::ai::Scope;

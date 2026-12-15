@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -134,6 +135,46 @@ func TestABulkActionHeadsItsSummaryWithItsTitles(t *testing.T) {
 	}
 	if bound.Action.SuccessTitle != "Pinned." || bound.Action.FailureTitle != "Some comments weren't pinned." {
 		t.Errorf("the summary's titles are %q and %q", bound.Action.SuccessTitle, bound.Action.FailureTitle)
+	}
+}
+
+type moderation string
+
+const moderationConfirm moderation = "moderation.confirm"
+
+// confirmed is a record action whose modal and tooltip read a catalog's
+// label in the request's locale.
+type confirmed struct{ runs }
+
+func (confirmed) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
+	label := i18n.NewCatalog("moderation", moderationConfirm).
+		Messages("en", []byte(`{"moderation.confirm": "Hide the comment?"}`)).
+		Messages("vi", []byte(`{"moderation.confirm": "Ẩn bình luận?"}`)).
+		Label(moderationConfirm)
+	return d.Tooltip(label).ModalHeading(label).ModalDescription("Readers stop seeing it.").ModalSubmitActionLabel(label)
+}
+
+func (confirmed) Handle(context.Context, *comment, *editor, struct{}) (*Result, error) {
+	return nil, nil
+}
+
+func TestAnActionsWordsReadInTheRequestsLocale(t *testing.T) {
+	bound, err := NewRecordAction[comment, editor, struct{}](confirmed{}).BindAction(bind.ActionTarget{Model: reflect.TypeFor[comment]()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	action := bound.Action
+	if *action.Schema.ModalHeading != "Hide the comment?" || *action.Schema.ModalDescription != "Readers stop seeing it." {
+		t.Errorf("the bound modal is %+v", action.Schema)
+	}
+	vi := i18n.WithLocale(t.Context(), "vi")
+	for _, key := range []string{"tooltip", "modalHeading", "modalSubmitActionLabel"} {
+		if got := action.Text(vi, key, ""); got != "Ẩn bình luận?" {
+			t.Errorf("the %s reads %q in vi", key, got)
+		}
+	}
+	if _, ok := action.Texts["modalDescription"]; ok {
+		t.Error("words read as they are, in every locale")
 	}
 }
 

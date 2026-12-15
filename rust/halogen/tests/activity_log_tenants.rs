@@ -4,12 +4,11 @@
 use std::sync::Mutex;
 
 use halogen::action::{Actions, BulkActions, DeleteAction};
-use halogen::activity_log::{
-    ActivityLogStore, ActivityQuery, ActivityRecord, ActivityTimelinePage, NewActivity, StoredActivity,
-};
+use halogen::activity_log::{ActivityQuery, ActivityRecord, ActivityTimelinePage, NewActivity, StoredActivity};
 use halogen::form::{Form, TextInput};
-use halogen::store::{Capability, RecordStore};
+use halogen::store::{ActivityLogStore, Capability, RecordStore};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use halogen::{
     Action, ActionDefinition, ActionResult, Admin, BulkCollectionAction, Panel, PanelId, ResourcePage, Row, Status,
@@ -173,7 +172,6 @@ impl BulkCollectionAction<ImageResource> for Shortlist {
     policy = ImagePolicy,
     user = User,
     slug = "media",
-    view = true,
     without_create_page,
     without_edit_page
 )]
@@ -210,7 +208,6 @@ impl halogen::StoreHooks for ImageResource {
     policy = ImagePolicy,
     user = User,
     slug = "archive",
-    view = true,
     without_create_page,
     without_edit_page,
     without_activity_log
@@ -232,8 +229,11 @@ impl halogen::StoreHooks for ArchiveResource {
 /// The entries that [`Log`] holds, in the order they were written, shared by every test of the file.
 static ENTRIES: Mutex<Vec<(String, NewActivity)>> = Mutex::new(Vec::new());
 
-/// The activity log's table, in memory.
-struct Log;
+/// The activity log's table, in memory, a model only to name its table to `halogen:doctor`.
+#[laravel::model::model(table = "activity_log")]
+struct Log {
+    id: i64,
+}
 
 impl Log {
     fn stored(id: &str, entry: &NewActivity) -> StoredActivity<User> {

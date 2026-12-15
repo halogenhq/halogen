@@ -13,18 +13,21 @@ pub(super) fn doctor(args: &Args) -> TokenStream {
         .as_ref()
         .expect("`Args::parse` requires a resource's policy");
     let policy_name = quote!(#policy).to_string().replace(' ', "");
-    let view = if args.view { "view" } else { "update" };
+    let method = |method: &str| format!("{policy_name}::{method}");
+    let (view, update) = (method("view"), method("update"));
+    let view = quote!(("view", ::std::string::String::from(if declares_view() { #view } else { #update })));
     let abilities = [
         ("view_any", "view_any"),
-        ("view", view),
         ("create", "create"),
         ("update", "update"),
         ("delete", "delete"),
     ]
-    .map(|(ability, method)| {
-        let method = format!("{policy_name}::{method}");
-        quote!((#ability, ::std::string::String::from(#method)))
+    .map(|(ability, name)| {
+        let name = method(name);
+        quote!((#ability, ::std::string::String::from(#name)))
     });
+    let [view_any, create, update, delete] = abilities;
+    let abilities = [view_any, view, create, update, delete];
     let is_projected = !args.without_projection;
     let parent_key = match &args.parent_relationship {
         Some(relation) => {
@@ -41,10 +44,7 @@ pub(super) fn doctor(args: &Args) -> TokenStream {
     quote! {
         ::core::option::Option::Some(::std::boxed::Box::pin(async move {
             let meta = <ResourceModel as ::laravel::model::Model>::META;
-            let connection = match meta.connection {
-                ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
-                ::core::option::Option::None => ::laravel::db::default_connection()?,
-            };
+            let connection = ::halogen::macro_support::connection::<ResourceModel>()?;
             let columns = connection.schema().columns(meta.table).await?;
             let rows = match columns.is_empty() {
                 true => 0,

@@ -9,7 +9,7 @@ use laravel::prelude::*;
 use serde_json::{Map, Value};
 
 use super::field_options::{FieldOptions, parent, search};
-use super::relation_managers::{self, manager_page};
+use super::relation_managers::manager_page;
 use super::resources::{self, page_schema};
 use crate::PanelId;
 use crate::form::Operation;
@@ -194,7 +194,7 @@ async fn relation_page<U: PanelUser>(
     let query_string = request.uri().query().unwrap_or_default().to_owned();
     let (table_panel, table_user, table_resource, registered_manager) =
         (panel.clone(), user.clone(), Arc::clone(resource), registered.clone());
-    let (table_key, table_query) = (key.to_owned(), query_string.clone());
+    let (table_key, table_query) = (key.to_owned(), query_string);
     let table = inertia::lazy(async move || {
         let manager = registered_manager.manager();
         let owner = table_resource
@@ -230,9 +230,6 @@ async fn relation_page<U: PanelUser>(
         .with(prop_name(name), table);
     if let Some(badges) = sub_navigation_badges(panel, user, resource, key).await? {
         props = props.with("subNavigationBadges", badges);
-    }
-    if let Some(modal) = relation_managers::modal_prop(panel, user, resource, key, &query_string) {
-        props = props.with("actionModal", modal);
     }
     Ok(inertia::render(PageComponent::ResourcesRelated, props)
         .without_ssr()

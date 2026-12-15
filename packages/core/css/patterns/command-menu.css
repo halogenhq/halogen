@@ -2,6 +2,6 @@
 @utility command-menu {
     & [data-slot='command-item'][data-highlighted],
     & [data-slot='kbd'] {
-        background-color: var(--accent);
+        @apply bg-accent;
     }
 }

@@ -9,7 +9,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { recordsTotal } from '@halogenhq/core/table';
-import { http, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
@@ -18,6 +18,7 @@ import { builtinName } from '@/components/actions/builtin-actions';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
 import { DataTable } from '@/components/table/data-table';
 import { RelationManagerForm } from '@/components/relation-managers/relation-manager-form';
+import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
@@ -59,7 +60,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
     const resource = table.resource;
     const url = `${recordUrl(`${panel.path}/${owner.slug}`, owner, record)}/relations/${encodeURIComponent(name)}`;
     const prop = managerProp(name);
-    const rowRunner = useActionRunner(resource.slug, url);
+    const rowRunner = useActionRunner({ slug: resource.slug, resourceUrl: url });
     const [opened, setOpened] = useState<Opened | null>(null);
     const relatedUrl = (related: ResourceRecord) => recordUrl(url, resource, related);
     // Every run reloads the manager's table alone.
@@ -73,12 +74,11 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
     // a record action does, under the related record's URL.
     const open = async (action: Action, related: ResourceRecord, viewing: boolean) => {
         try {
-            const response = await http.getClient().request({
-                method: 'get',
-                url: viewing ? `${relatedUrl(related)}?operation=view` : relatedUrl(related),
-                headers: { Accept: 'application/json' },
+            const form = await getJson<Opened>(relatedUrl(related), {
+                params: viewing ? { operation: 'view' } : {},
+                background: false,
             });
-            setOpened({ ...(JSON.parse(response.data) as Opened), action, readOnly: viewing });
+            setOpened({ ...form, action, readOnly: viewing });
         } catch {
             toast({ title: t('relation_managers.failed'), status: 'danger' });
         }

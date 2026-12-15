@@ -2,14 +2,14 @@ import DOMPurify from 'dompurify';
 import {
     isBlankText,
     errorId,
-    proseClass,
     type FieldProps,
     type MarkdownEditor,
     type MarkdownEditorTool,
     type MessageKey,
+    type UploadTarget,
 } from '@halogenhq/core';
 import { markdownImage, withImageSources } from '@halogenhq/core/rich-content';
-import { uploadError, uploadFile, type UploadTarget } from '@halogenhq/core/upload';
+import { uploadError, uploadFile } from '@halogenhq/core/upload';
 import { usePage } from '@inertiajs/react';
 import { matchesShortcut } from '@ui-sdk/core';
 import {
@@ -275,7 +275,7 @@ function Preview({ markdown }: { markdown: string }) {
     if (isBlankText(markdown)) {
         return <p className="text-sm text-muted-foreground">{t('forms.fields.editor.nothing_to_preview')}</p>;
     }
-    return <div className={proseClass} dangerouslySetInnerHTML={{ __html: html }} />;
+    return <div className="rich-content" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 export function renderMarkdown(markdown: string): string {

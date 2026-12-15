@@ -130,6 +130,7 @@ type Table struct {
 	emptyHeading          string
 	searchPlaceholder     string
 	emptyDescription      string
+	texts                 texts
 	emptyIcon             schema.Icon
 	presentation
 	filtersForm    filtersForm
@@ -167,6 +168,9 @@ type Column interface {
 	bind(probe *bind.Probe) (bound, error)
 	// options returns what the column's setters set beside its schema.
 	options() columnOptions
+	// requestTexts returns the catalog's labels of the column's texts by
+	// their prop, which each request reads in its locale.
+	requestTexts() texts
 }
 
 // New returns a table of columns.
@@ -404,23 +408,32 @@ func (t *Table) SearchDebounce(delay time.Duration) *Table {
 }
 
 // SearchPlaceholder sets the search input's placeholder, in place of the
-// one that names the searched columns, as in "Search title or slug".
-func (t *Table) SearchPlaceholder(placeholder string) *Table {
-	t.searchPlaceholder = placeholder
+// one that names the searched columns, as in "Search title or slug": words,
+// or a catalog's label, which reads in the request's locale.
+func (t *Table) SearchPlaceholder[T i18n.Words](placeholder T) *Table {
+	var key *i18n.Label
+	t.searchPlaceholder, key = wordsOf(placeholder)
+	t.texts.set("searchPlaceholder", key)
 
 	return t
 }
 
-// EmptyStateHeading sets the heading that an empty list shows.
-func (t *Table) EmptyStateHeading(heading string) *Table {
-	t.emptyHeading = heading
+// EmptyStateHeading sets the heading that an empty list shows: words, or a
+// catalog's label.
+func (t *Table) EmptyStateHeading[T i18n.Words](heading T) *Table {
+	var key *i18n.Label
+	t.emptyHeading, key = wordsOf(heading)
+	t.texts.set("emptyStateHeading", key)
 
 	return t
 }
 
-// EmptyStateDescription sets the text under an empty list's heading.
-func (t *Table) EmptyStateDescription(description string) *Table {
-	t.emptyDescription = description
+// EmptyStateDescription sets the text under an empty list's heading:
+// words, or a catalog's label.
+func (t *Table) EmptyStateDescription[T i18n.Words](description T) *Table {
+	var key *i18n.Label
+	t.emptyDescription, key = wordsOf(description)
+	t.texts.set("emptyStateDescription", key)
 
 	return t
 }
@@ -503,6 +516,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			problems = append(problems, fmt.Errorf("the table's column %d: %w", i+1, err))
 			continue
 		}
+		column.texts = declared.requestTexts()
 		options := declared.options()
 		if options.hidden {
 			hidden = append(hidden, column.base.Name)
@@ -739,18 +753,20 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		adjustment.Index = len(table.Schema.Filters) - 1
 		adjust(&table, adjustment)
 	}
-	problems = append(problems, t.filtersForm.layOutFilters(&table.Schema), t.bindGroups(probe, &table, hidden), t.bindExpansion(probe, &table))
+	problems = append(problems, t.filtersForm.layOutFilters(&table), t.bindGroups(probe, &table, hidden), t.bindExpansion(probe, &table))
+	adjust(&table, bind.TableAdjustment{Part: bind.TableSelf, Texts: t.texts.messages()})
 	problems = append(problems, t.clientSideProblems(&table, maxSelectable, names)...)
 	t.present(&table.Schema, names)
 	for _, column := range columns {
-		label := column.label
+		label, own := column.label, column.texts.messages()
+		summaries := slices.DeleteFunc(slices.Clone(column.summaries), func(summary bind.Summary) bool { return summary.Label == nil })
 		column, err := column.schema()
 		if err != nil {
 			problems = append(problems, err)
 			continue
 		}
 		table.Schema.Columns = append(table.Schema.Columns, column)
-		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: messageOf(label)})
+		adjust(&table, bind.TableAdjustment{Part: bind.TableColumn, Index: len(table.Schema.Columns) - 1, Label: messageOf(label), Texts: own, Summaries: summaries})
 	}
 	problems = append(problems, t.reorder.bind(probe, &table, t.defaultSort), settled(&table), t.searchProblem(), t.cursorProblem(&table))
 	t.searching(&table)
@@ -760,9 +776,39 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 
 // adjust adds adjustment to the table's, unless it changes nothing.
 func adjust(table *bind.Table, adjustment bind.TableAdjustment) {
-	if adjustment.Label != nil || len(adjustment.Form) > 0 {
+	if adjustment.Label != nil || len(adjustment.Form) > 0 || len(adjustment.Texts) > 0 || len(adjustment.Constraints) > 0 || len(adjustment.Summaries) > 0 {
 		table.Adjustments = append(table.Adjustments, adjustment)
 	}
+}
+
+// texts are the catalog's labels of a column's, a filter's or the table's
+// own texts by their prop, which each request reads in its locale.
+type texts map[string]*i18n.Label
+
+// set records label as the text of prop, nil for words, the same in every
+// locale.
+func (t *texts) set(prop string, label *i18n.Label) {
+	if *t == nil {
+		*t = texts{}
+	}
+	(*t)[prop] = label
+}
+
+// messages returns the functions that read the labels in a request's
+// locale, by their prop, none for words.
+func (t texts) messages() map[string]func(ctx context.Context) string {
+	var messages map[string]func(ctx context.Context) string
+	for prop, label := range t {
+		if label == nil {
+			continue
+		}
+		if messages == nil {
+			messages = map[string]func(ctx context.Context) string{}
+		}
+		messages[prop] = label.Message
+	}
+
+	return messages
 }
 
 // wordsOf returns words as the schema shows them at boot, its message in en

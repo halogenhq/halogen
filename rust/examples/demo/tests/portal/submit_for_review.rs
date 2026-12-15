@@ -12,7 +12,7 @@ use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 
 /// A writer of The Forge, with The Forge.
 async fn forge_writer(role: Role) -> laravel::Result<(Publication, User)> {
@@ -33,7 +33,7 @@ async fn a_writer_sends_their_draft_to_the_editors_from_its_row(app: Application
 
     admin
         .index::<PostResource>()
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_halogen()
         .assert_record_action_visible::<SubmitForReview>(draft.id)
@@ -41,7 +41,7 @@ async fn a_writer_sends_their_draft_to_the_editors_from_its_row(app: Application
 
     admin
         .call_action::<PostResource, SubmitForReview>(draft.id, ())
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .from(&admin.index_url::<PostResource>())
         .follow_redirects()
         .await
@@ -96,7 +96,7 @@ async fn a_post_already_in_review_or_another_writers_stays_where_it_is_in_both_p
 
     admin
         .call_action::<PostResource, SubmitForReview>(in_review.id, ())
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_forbidden();
     portal
@@ -107,7 +107,7 @@ async fn a_post_already_in_review_or_another_writers_stays_where_it_is_in_both_p
     // A writer reaches no colleague's post at all.
     admin
         .call_action::<PostResource, SubmitForReview>(theirs.id, ())
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_not_found();
     portal

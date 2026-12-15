@@ -16,7 +16,7 @@ use laravel::model::{BelongsTo, HasMany, model};
 use serde_json::{Value, json};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
-#[halogen::resource(model = Post, policy = PostPolicy, view = true, record_title_attribute = Post::title)]
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl halogen::ResourceHooks for PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((

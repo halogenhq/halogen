@@ -144,12 +144,12 @@ func (b *CustomBlock[C]) bindForm(ctx context.Context) (schema.Form, []bind.Inpu
 		return components
 	})
 	what := "the " + b.id + " block's form"
-	components, inputs, err := items.bind(what)
+	form, err := items.bind(what)
 	if built != nil {
 		return schema.Form{}, nil, built
 	}
 	problems := []error{err}
-	for _, input := range inputs {
+	for _, input := range form.inputs {
 		if input.Upload != nil || input.Related != nil || input.Link != nil || len(input.Parents) > 0 || input.VisibleFor != nil || input.EditableFor != nil {
 			problems = append(problems, fmt.Errorf("the %s field of %s can't upload files, choose a model's records, follow other fields or have a policy: a block's form takes a form's own fields", input.Field.Column, what))
 		}
@@ -158,7 +158,12 @@ func (b *CustomBlock[C]) bindForm(ctx context.Context) (schema.Form, []bind.Inpu
 		return schema.Form{}, nil, err
 	}
 
-	return schema.Form{Columns: items.columns, Components: components}, inputs, nil
+	components, err := form.shown(ctx)
+	if err != nil {
+		return schema.Form{}, nil, err
+	}
+
+	return schema.Form{Columns: items.columns, Components: components}, form.inputs, nil
 }
 
 func (b *CustomBlock[C]) decode(config jsontext.Value) (*C, bool) {

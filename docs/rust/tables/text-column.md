@@ -56,9 +56,9 @@ error[E0277]: a date component can't show a column of type `String`
 | [Column search input](#searchable_individually) | `searchable_individually` | None | Adds a dedicated input. |
 | [Global search opt-out](#without_global_search) | `without_global_search` | None | Excludes this target from the shared input. |
 | [Supporting value](#description) | `description` | a model column | Displays another field below the value. |
-| [Prefix](#prefix) | `prefix` | `impl Into<String>` | Prepends text. |
-| [Suffix](#suffix) | `suffix` | `impl Into<String>` | Appends text. |
-| [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | Explains a missing value. |
+| [Prefix](#prefix) | `prefix` | `impl Into<Label>` | Prepends text. |
+| [Suffix](#suffix) | `suffix` | `impl Into<Label>` | Appends text. |
+| [Empty value text](#placeholder) | `placeholder` | `impl Into<Label>` | Explains a missing value. |
 | [Default value](#default) | `default` | `impl Into<V>` | Formats a substitute value. |
 | [Visible value limit](#limit) | `limit` | `u32` | Limits characters. |
 | [Word limit](#words) | `words` | `u32` | Limits whole words. |
@@ -69,10 +69,10 @@ error[E0277]: a date component can't show a column of type `String`
 | [Font family](#font_family) | `font_family` | `FontFamily` | Chooses a theme font family. |
 | [Icon](#icon) | `icon` | `Icon` | Places a symbol before the value. |
 | [Clipboard copying](#copyable) | `copyable` | None | Copies the value to the clipboard. |
-| [Hover and focus text](#tooltip) | `tooltip` | `impl Into<String>` | Shows a fixed tooltip. |
+| [Hover and focus text](#tooltip) | `tooltip` | `impl Into<Label>` | Shows a fixed tooltip. |
 | [Badges](#badge) | `badge` | None | Encloses the value in a badge. |
 | [Fallback color](#color) | `color` | `Color` | Sets a base color. |
-| [Value colors](#colors) | `colors` | `(value, Color) pairs` | Maps values to colors. |
+| [Value colors](#colors) | `colors` | pairs of a value and a `Color` | Maps values to colors. |
 | [Value labels](#labels) | `labels` | pairs of a value and a label | Maps values to readable names. |
 | [Record descriptions](#description_with) | `description_with` | `Fn(&M) -> impl Into<Option<String>>` | Computes supporting text. |
 | [Record tooltips](#tooltip_with) | `tooltip_with` | `Fn(&M) -> impl Into<Option<String>>` | Computes hover and focus text. |
@@ -132,6 +132,8 @@ To search phone numbers only through their own input, pair `searchable_individua
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.without_global_search)
 
 ## Text
+
+The fixed texts of a column, its prefix, suffix, placeholder and tooltip, take words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Supporting value [#description]
 

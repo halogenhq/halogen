@@ -69,7 +69,7 @@ pub trait ResourceConfiguration: Default + Send + Sync + 'static {
     }
 
     /// The navigation group of the registration's item, in place of the resource's, such as
-    /// `Some(Desk::Administration.to_label())`. A registration in a cluster takes none.
+    /// `Some(Desk::Administration.into())`. A registration in a cluster takes none.
     fn navigation_group(&self) -> Option<Label> {
         None
     }

@@ -22,6 +22,8 @@ Shop's minimum `panel()` returns a `Panel<User>`. It takes the admission rule fr
 
 Call `providers.add(admin::panel())` in `src/app.rs`. The tables give the defaults before your builder changes them. See the [Panel API](https://docs.rs/halogen/latest/halogen/struct.Panel.html) for signatures and bounds.
 
+Every method that takes a length of time takes `impl Into<laravel::time::ZonedDateTimeArithmetic>`, so pass a `Span` such as `2.days()`, with `laravel::time::ToSpan` in scope, or a `std::time::Duration`.
+
 ## Identity and destinations
 
 | Method | Default | What you set |
@@ -54,7 +56,9 @@ Choose one owner for the panel root. A home dashboard conflicts with a home URL.
 | `unsaved_changes_alerts` | Off | Warn before leaving a changed form |
 | `form_defaults` | `FormDefaults::new()` | [Field defaults](../forms/field-basics.md) |
 | `without_history_encryption` | History encrypted | Allow plain browser history and drafts |
-| `content_security_policy` | Strict policy | [Allowed origins](../deployment/csp.md) |
+| `content_security_policy` | The panel's own sources | [Sources to allow](../deployment/csp.md) in a directive, beside the calls before |
+| `content_security_policy_report_to`, `content_security_policy_report_to_panel` | No reports | [Where browsers report violations](../deployment/csp.md#collect-violation-reports) |
+| `content_security_policy_report_only` | Policy enforced | [Report violations without blocking them](../deployment/csp.md#roll-out-a-stricter-policy) |
 | `session_lock`, `session_lock_wait` | 10 seconds each | [Lock duration and wait](../deployment/deployment.md#run-one-request-of-a-session-at-a-time) |
 | `without_session_lock` | Lock on | Allow concurrent requests in a session |
 | `readiness_route` | Off | Expose `/ready` with six requests per minute and `503` during [maintenance](../deployment/deployment.md#hold-the-panels-in-maintenance) |
@@ -74,13 +78,13 @@ A resource can override the redirects. The transactions cover the pages' writes 
 | `files_disk` | Application default | Disk for pending uploads and generated files |
 | `allow_public_files_disk` | Public disks rejected | Permit public storage |
 | `max_pending_upload_bytes` | No aggregate cap | Unclaimed bytes per user |
-| `exports_retention` | Seven days | Retention for export and import files |
+| `exports_retention` | Seven days | Retention for export and import files, of at least a second |
 
-Shop caps pending uploads at 64 MiB per user and selects the local disk. Import `laravel::time::ToSpan` to express the retention as `2.days()`.
+Shop caps pending uploads at 64 MiB per user, selects the local disk and keeps generated files for two days.
 
 ::include[../../../rust/examples/shop/docs/panels/src/configuration.rs#panels/configuration/3]{meta='title="src/admin/mod.rs"'}
 
-Field size limits still apply. Use a fixed duration of at least one second and schedule pruning. [Files and retention](../deployment/files.md) covers disk visibility and expired downloads.
+Field size limits still apply. A retention of a month or a year counts from the moment the panel builds. Schedule pruning to delete the expired files: [Files and retention](../deployment/files.md) covers it, with disk visibility and expired downloads.
 
 ## Account flows
 
@@ -166,7 +170,7 @@ Declare [ownership or sharing](../tenancy/ownership.md) on each model-backed res
 | `database_notifications_polling_interval`, `without_database_notifications_polling` | Poll every 30 seconds | Change or stop polling |
 | `database_notifications_position`, `notifications_position` | `Topbar`, `BottomEnd` | Bell and toast positions |
 | `activity_log`, `activity_log_page` | Off | [Log storage and access](../resources/activity-log.md) |
-| `activity_log_retention` | Forever | Calendar retention |
+| `activity_log_retention` | Forever | Calendar retention, counted back from each prune |
 | `discussions`, `discussion_mail` | Off | [Discussion storage and email](../realtime/discussions.md) |
 | `saved_views` | Off | [Saved lists](../tables/saved-views.md) |
 | `collaboration_drafts`, `collaboration_draft_retention` | Off, 30 days | [Shared drafts](../realtime/collaborative-editing.md) and retention |

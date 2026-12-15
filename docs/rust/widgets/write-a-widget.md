@@ -86,13 +86,15 @@ Full visits and partial reloads check visibility before computing content. Denie
 |---|---|
 | `visible_for(ability)` | Check access before loading |
 | `eager()` | Include data in the initial response |
-| `poll(Duration)` | Refresh periodically between writes |
+| `poll(interval)` | Refresh periodically between writes |
 | `live::<Model>()` | Refresh on resource broadcasts |
 | `cache(fresh, stale)` | Serve cached data while refreshing stale values |
 | `column_span(n)`, `column_span_full()` | Choose grid width |
 | `visible_from(ContainerSize)` | Hide below a container width |
 | `placeholder_height(pixels)` | Reserve space during loading |
 | `on(WidgetPage)` | Select one resource page kind per call |
+
+`poll` and `cache` take lengths of time: a `std::time::Duration`, or a span such as `10.minutes()` with `laravel::time::ToSpan` imported.
 
 Most content loads in a separate request. [Charts](charts.md) wait until visible to load their data and drawing code. A failed request leaves a retry control in that widget.
 

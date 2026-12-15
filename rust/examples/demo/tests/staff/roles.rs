@@ -14,8 +14,7 @@ use laravel::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 const CONFIRM: &str = "/admin/confirm-password";
 
@@ -36,7 +35,7 @@ async fn a_role_change_waits_for_the_admin_to_confirm_it_is_them_then_resumes(ap
         .halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ChangeRole>(writer.id, to(Role::Editor))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .header("x-inertia", "true")
         .header("referer", "http://localhost/admin/forge/staff?search=An")
         .await;
@@ -96,7 +95,7 @@ async fn a_confirmation_lasts_three_hours_and_belongs_to_its_user(app: Applicati
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ChangeRole>(writer.id, to(Role::Editor))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .with_password_confirmed(&admin)
         .header("x-inertia", "true")
         .await
@@ -108,7 +107,7 @@ async fn a_confirmation_lasts_three_hours_and_belongs_to_its_user(app: Applicati
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ChangeRole>(writer.id, to(Role::Author))
-        .acting_as_staff(&other)
+        .acting_as_past_challenge(&other)
         .with_password_confirmed(&admin)
         .header("x-inertia", "true")
         .await
@@ -119,7 +118,7 @@ async fn a_confirmation_lasts_three_hours_and_belongs_to_its_user(app: Applicati
         .halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ChangeRole>(writer.id, to(Role::Author))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .with_password_confirmed(&admin);
     app.travel(3.hours().seconds(1));
     confirmed.await.assert_status(423);
@@ -137,14 +136,14 @@ async fn only_admins_change_a_role_and_never_their_own(app: Application) -> lara
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ChangeRole>(admin.id, to(Role::Editor))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .with_password_confirmed(&admin)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ChangeRole>(writer.id, to(Role::Editor))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .with_password_confirmed(&editor)
         .await
         .assert_forbidden();
@@ -169,10 +168,11 @@ async fn the_edit_form_shows_the_role_without_changing_it(app: Application) -> l
     app.halogen()
         .tenant(&forge)
         .edit::<StaffResource>(writer.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
-        .assert_form_field_disabled("role")
+        .resource::<StaffResource>()
+        .assert_form_field_disabled(User::role)
         .equals("record.role", "author");
     app.halogen()
         .tenant(&forge)
@@ -183,7 +183,7 @@ async fn the_edit_form_shows_the_role_without_changing_it(app: Application) -> l
                 .set(User::email, "ann@example.com")
                 .set(User::role, Role::Admin),
         )
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect_to(format!("/admin/forge/staff/{}/edit", writer.id));
     let saved = User::find_or_fail(writer.id).await?;

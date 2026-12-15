@@ -4,25 +4,29 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::AssertableHalogenPage;
-use super::form::shown_components;
+use super::form::{nested, shown_components};
+use crate::ModelResource;
+use crate::testing::IntoEntryName;
 
-impl<R> AssertableHalogenPage<R> {
-    /// Assert that the infolist of a View page, or the form of another page, has the entry `name`, the
-    /// name of its column, as `title`, of its relationship's column, as `user__name`, or of its
-    /// `TextEntry::computed`.
+impl<R: ModelResource> AssertableHalogenPage<R> {
+    /// Assert that the infolist of a View page, or the form of another page, has the entry of `entry`:
+    /// a column, as `Post::title`, a relationship's column, as `EntryName::relationship(Post::user,
+    /// User::name)`, or a computed entry, as `EntryName::computed("word_count")`.
     #[track_caller]
-    pub fn assert_infolist_entry_exists(&self, name: &str) -> &Self {
-        self.entry(name);
+    pub fn assert_infolist_entry_exists(&self, entry: impl IntoEntryName<R::Model>) -> &Self {
+        self.entry(entry.into_entry_name().as_str());
         self
     }
 
-    /// Assert that the page hides the entry `name`, so that it receives nothing of it: its or a
+    /// Assert that the page hides the entry of `entry`, so that it receives nothing of it: its or a
     /// layout's `visible_for` or `visible_with` leaves it out of the page's infolist, or its or a
     /// layout's `hidden_on` or `visible_on` out of the page's operation.
     #[track_caller]
-    pub fn assert_infolist_entry_hidden(&self, name: &str) -> &Self {
+    pub fn assert_infolist_entry_hidden(&self, entry: impl IntoEntryName<R::Model>) -> &Self {
+        let entry = entry.into_entry_name();
+        let name = entry.as_str();
         let mut components = Vec::new();
-        shown_components(self.entry_components(), self.operation(), &mut components);
+        shown_components(self.entry_components(), Some(self.operation()), &mut components);
         let shown: Vec<&str> = components
             .into_iter()
             .filter(|component| is_entry(component))
@@ -33,12 +37,14 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
-    /// Assert that the page shows the entry `name` with the state `expected`, as the record's value
-    /// of the column or the entry's `computed` closure gives it. A lazy section's entries load once it shows,
-    /// apart from the page: assert on the page that `reload_only(&["lazyEntries.activity"])` gives,
-    /// at `lazyEntries.activity.values.<name>`.
+    /// Assert that the page shows the entry of `entry` with the state `expected`, as the record's
+    /// value of the column or the entry's `computed` closure gives it. A lazy section's entries load
+    /// once it shows, apart from the page: assert on the page that
+    /// `reload_only(&["lazyEntries.activity"])` gives, at `lazyEntries.activity.values.<name>`.
     #[track_caller]
-    pub fn assert_infolist_entry_state(&self, name: &str, expected: impl Serialize) -> &Self {
+    pub fn assert_infolist_entry_state(&self, entry: impl IntoEntryName<R::Model>, expected: impl Serialize) -> &Self {
+        let entry = entry.into_entry_name();
+        let name = entry.as_str();
         if let (_, Some(section)) = self.entry(name) {
             self.fail(format!(
                 "expected the state of the entry `{name}`, whose lazy section loads once it shows: assert on \
@@ -77,7 +83,7 @@ pub(super) fn find_entry<'a>(
         if component["name"] == name && is_entry(component) {
             Some((component, lazy))
         } else {
-            find_entry(&component["children"], name, component["lazy"].as_str().or(lazy))
+            find_entry(nested(component)?, name, component["lazy"].as_str().or(lazy))
         }
     })
 }
@@ -87,6 +93,8 @@ pub(super) fn entry_names<'a>(components: &'a Value, names: &mut Vec<&'a str>) {
         if is_entry(component) {
             names.extend(component["name"].as_str());
         }
-        entry_names(&component["children"], names);
+        if let Some(children) = nested(component) {
+            entry_names(children, names);
+        }
     }
 }

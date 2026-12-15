@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json};
 use super::field_rules::UUID;
 use super::*;
 use crate::form::{Checkbox, DateTimePicker, Form, Operation, Select, TextInput, Textarea, Toggle, field};
+use crate::i18n::TestCatalog;
 use crate::model_column::ModelColumn;
 use crate::model_column::fixtures::Post;
 
@@ -1049,6 +1050,25 @@ fn validation_messages_and_attributes_replace_the_rules_own() {
         [
             "Keep the headline under 5 characters.",
             "Another post has this headline.",
+        ]
+    );
+}
+
+#[test]
+fn validation_messages_and_attributes_may_be_a_catalogs_keys() {
+    let form = Form::<Post>::new().components((
+        TextInput::new(Post::TITLE)
+            .required()
+            .validation_attribute(TestCatalog::Calendar),
+        Checkbox::new(Post::PUBLISHED)
+            .accepted()
+            .validation_message(RuleKind::Accepted, TestCatalog::Calendar),
+    ));
+    assert_eq!(
+        errors(&form, Operation::Create, json!({ "published": false })),
+        [
+            ("title".to_owned(), vec!["The Calendar field is required.".to_owned()]),
+            ("published".to_owned(), vec!["Calendar".to_owned()]),
         ]
     );
 }

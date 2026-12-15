@@ -6,13 +6,13 @@
 use app::admin::resources::{StaffInput, StaffResource};
 use app::models::{Category, Role, User};
 use halogen::Status;
+use halogen::testing::FieldPath;
 use halogen::testing::prelude::*;
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
 
-use crate::support::ActingAsStaff;
 use crate::support::{Masthead, forge, staff};
 
 /// A staff member's name, email and role, which the form requires.
@@ -31,7 +31,7 @@ async fn staff_are_created_with_validation(app: Application) -> laravel::Result<
     app.halogen()
         .tenant(&forge)
         .store::<StaffResource>(FormData::new().set(User::name, "").set(User::email, "nope"))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .submitted_from("/admin/forge/staff/create")
         .await
         .assert_redirect_back_with_errors(&["name", "email"]);
@@ -39,7 +39,7 @@ async fn staff_are_created_with_validation(app: Application) -> laravel::Result<
     app.halogen()
         .tenant(&forge)
         .store::<StaffResource>(member("Taken", &admin.email, Role::Author))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_unprocessable()
         .assert_invalid(&["email"]);
@@ -55,7 +55,7 @@ async fn staff_are_created_with_validation(app: Application) -> laravel::Result<
             "password": "secret123",
             "password_confirmation": "secret123",
         }))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect_contains("/edit");
 
@@ -89,17 +89,18 @@ async fn a_password_is_typed_twice_masked_and_hashed(app: Application) -> larave
         .halogen()
         .tenant(&forge)
         .edit::<StaffResource>(pat.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
-        .assert_halogen();
-    let password = edit.form_field("password");
+        .assert_halogen()
+        .resource::<StaffResource>();
+    let password = edit.form_field(User::password);
     assert_eq!(
         (&password["component"], &password["type"]),
         (&json!("TextInput"), &json!("password"))
     );
     assert_eq!(password["revealable"], true);
     assert_eq!(password["minLength"], 8);
-    let confirmation = edit.form_field("password_confirmation");
+    let confirmation = edit.form_field(StaffInput::password_confirmation);
     assert_eq!(
         (&confirmation["label"], &confirmation["type"]),
         (&json!("Confirm password"), &json!("password"))
@@ -115,7 +116,7 @@ async fn a_password_is_typed_twice_masked_and_hashed(app: Application) -> larave
     };
     let before = User::find_or_fail(pat.id).await?.password;
     update("", "")
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect_contains("/edit");
     let after = User::find_or_fail(pat.id).await?.password;
@@ -133,14 +134,14 @@ async fn a_password_is_typed_twice_masked_and_hashed(app: Application) -> larave
         (&*long, &*long),
     ] {
         update(password, confirmation)
-            .acting_as_staff(&admin)
+            .acting_as_past_challenge(&admin)
             .await
             .assert_unprocessable()
             .assert_invalid(&["password"]);
     }
 
     update("correct horse", "correct horse")
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect_contains("/edit");
     app.assert_database_missing(
@@ -154,10 +155,11 @@ async fn a_password_is_typed_twice_masked_and_hashed(app: Application) -> larave
     app.halogen()
         .tenant(&forge)
         .edit::<StaffResource>(pat.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
-        .assert_form_field_exists("password_confirmation")
+        .resource::<StaffResource>()
+        .assert_form_field_exists(StaffInput::password_confirmation)
         .missing("record.password")
         .missing("record.password_confirmation");
     Ok(())
@@ -172,7 +174,7 @@ async fn only_admins_invite_staff_and_edit_another_admin(app: Application) -> la
         app.halogen()
             .tenant(&forge)
             .create::<StaffResource>()
-            .acting_as_staff(member)
+            .acting_as_past_challenge(member)
             .await
             .assert_forbidden();
     }
@@ -180,14 +182,14 @@ async fn only_admins_invite_staff_and_edit_another_admin(app: Application) -> la
         .halogen()
         .tenant(&forge)
         .store::<StaffResource>(member("New", "new@example.com", Role::Author))
-        .acting_as_staff(&masthead.editor)
+        .acting_as_past_challenge(&masthead.editor)
         .from("/admin/forge/staff")
         .await;
     denied.assert_redirect_to("/admin/forge/staff");
     app.halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(&masthead.editor)
+        .acting_as_past_challenge(&masthead.editor)
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
@@ -199,21 +201,21 @@ async fn only_admins_invite_staff_and_edit_another_admin(app: Application) -> la
     app.halogen()
         .tenant(&forge)
         .edit::<StaffResource>(admin.id)
-        .acting_as_staff(&masthead.editor)
+        .acting_as_past_challenge(&masthead.editor)
         .await
         .assert_forbidden();
     let denied = app
         .halogen()
         .tenant(&forge)
         .update::<StaffResource>(admin.id, member("Changed", "changed@example.com", Role::Admin))
-        .acting_as_staff(&masthead.editor)
+        .acting_as_past_challenge(&masthead.editor)
         .from("/admin/forge/staff")
         .await;
     denied.assert_redirect_to("/admin/forge/staff");
     app.halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(&masthead.editor)
+        .acting_as_past_challenge(&masthead.editor)
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
@@ -234,10 +236,11 @@ async fn a_writer_edits_their_own_record_but_not_their_role(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .edit::<StaffResource>(author.id)
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
-        .assert_form_field_read_only("role")
+        .resource::<StaffResource>()
+        .assert_form_field_read_only(User::role)
         .equals("record.role", "author");
     app.halogen()
         .tenant(&forge)
@@ -245,7 +248,7 @@ async fn a_writer_edits_their_own_record_but_not_their_role(app: Application) ->
             author.id,
             member("Ann Pham", &author.email, Role::Admin).set(User::bio, "Writes about Rust."),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_redirect_to(format!("/admin/forge/staff/{}/edit", author.id));
     let reloaded = User::find_or_fail(author.id).await?;
@@ -269,37 +272,29 @@ async fn an_avatar_is_stored_on_the_public_disk(app: Application) -> laravel::Re
         .halogen()
         .tenant(&forge)
         .edit::<StaffResource>(writer.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
-        .form_field("avatar")
+        .resource::<StaffResource>()
+        .form_field(User::avatar)
         .clone();
     assert_eq!(avatar["component"], "FileUpload");
     assert_eq!(avatar["image"], true);
 
     let uploaded = app
-        .post("/admin/forge/uploads")
-        .acting_as_staff(&admin)
-        .header("accept", "application/json")
-        .form([
-            ("resource", "staff"),
-            ("field", "avatar"),
-            ("record", &writer.id.to_string()),
-        ])
-        .attach("file", Attachment::fake_image("portrait.png", 64, 64))
+        .halogen()
+        .tenant(&forge)
+        .edit_upload::<StaffResource>(writer.id, User::avatar, Attachment::fake_image("portrait.png", 64, 64))
+        .acting_as_past_challenge(&admin)
         .await;
-    uploaded.assert_ok();
-    let token = uploaded.json()["token"]
-        .as_str()
-        .expect("the upload's token")
-        .to_owned();
+    let token = uploaded.assert_upload_token();
     app.halogen()
         .tenant(&forge)
         .update::<StaffResource>(
             writer.id,
             member(&writer.name, &writer.email, Role::Author).set(User::avatar, &token),
         )
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_to(format!("/admin/forge/staff/{}/edit", writer.id));
@@ -315,7 +310,7 @@ async fn an_avatar_is_stored_on_the_public_disk(app: Application) -> laravel::Re
         .halogen()
         .tenant(&forge)
         .edit::<StaffResource>(writer.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
     let url = edit
@@ -343,10 +338,11 @@ async fn beats_are_checked_from_the_categories(app: Application) -> laravel::Res
         .halogen()
         .tenant(&forge)
         .create::<StaffResource>()
-        .acting_as_staff(&staff(Role::Admin).await?)
+        .acting_as_past_challenge(&staff(Role::Admin).await?)
         .await
         .assert_halogen()
-        .form_field("categories")
+        .resource::<StaffResource>()
+        .form_field(FieldPath::relationship(User::categories))
         .clone();
     assert_eq!(beats["component"], "CheckboxList");
     assert_eq!(beats["label"], "Beats");
@@ -361,7 +357,7 @@ async fn beats_are_checked_from_the_categories(app: Application) -> laravel::Res
             member(&writer.name, &writer.email, Role::Author)
                 .set_relationship(User::categories, [news.id, releases.id]),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to(format!("/admin/forge/staff/{}/edit", writer.id));
     let mut covered: Vec<String> = writer
@@ -380,7 +376,7 @@ async fn beats_are_checked_from_the_categories(app: Application) -> laravel::Res
             writer.id,
             member(&writer.name, &writer.email, Role::Author).set_relationship(User::categories, [releases.id]),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     let covered: Vec<i64> = writer
@@ -403,7 +399,7 @@ async fn the_view_page_tells_when_the_email_was_verified(app: Application) -> la
     app.halogen()
         .tenant(&forge)
         .show::<StaffResource>(colleague.id)
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen()
         .component("Halogen/Resources/View")
@@ -413,7 +409,7 @@ async fn the_view_page_tells_when_the_email_was_verified(app: Application) -> la
     app.halogen()
         .tenant(&forge)
         .edit::<StaffResource>(colleague.id)
-        .acting_as_staff(&staff(Role::Admin).await?)
+        .acting_as_past_challenge(&staff(Role::Admin).await?)
         .await
         .assert_halogen()
         .component("Halogen/Resources/Edit")
@@ -423,7 +419,7 @@ async fn the_view_page_tells_when_the_email_was_verified(app: Application) -> la
     app.halogen()
         .tenant(&forge)
         .edit::<StaffResource>(colleague.id)
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
     Ok(())
@@ -438,8 +434,8 @@ async fn the_time_zone_is_found_among_every_zone_as_the_admin_types(app: Applica
         .halogen()
         .tenant(&forge)
         .search("sao pa")
-        .options::<StaffResource>("timezone")
-        .acting_as_staff(&admin)
+        .options::<StaffResource>(User::timezone)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_options();
     let found: Vec<_> = found
@@ -456,7 +452,7 @@ async fn the_time_zone_is_found_among_every_zone_as_the_admin_types(app: Applica
     app.halogen()
         .tenant(&forge)
         .edit::<StaffResource>(dung.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
         .equals("optionLabels.timezone", "America/Sao Paulo");
@@ -475,7 +471,7 @@ async fn a_staff_member_away_from_the_newsroom_gets_their_time_zone(app: Applica
                 dung.id,
                 member("Dung", &dung.email, Role::Viewer).set(User::timezone, zone.map(str::to_owned)),
             )
-            .acting_as_staff(&admin)
+            .acting_as_past_challenge(&admin)
     };
 
     update(Some("Mars/Olympus"))
@@ -503,7 +499,7 @@ async fn the_password_section_saves_alone(app: Application) -> laravel::Result<(
         .halogen()
         .tenant(&forge)
         .edit::<StaffResource>(tess.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await;
     let page = page.assert_halogen();
     let security = page
@@ -525,7 +521,7 @@ async fn the_password_section_saves_alone(app: Application) -> laravel::Result<(
             app.halogen().tenant(&forge).show_url::<StaffResource>(tess.id)
         ))
         .json(json!({ "password": password, "password_confirmation": password, "version": version }))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
     };
     save("correct horse", &opened)
         .follow_redirects()

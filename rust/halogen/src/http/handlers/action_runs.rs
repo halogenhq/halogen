@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use laravel::inertia::{self, Prop};
+use laravel::inertia;
 use laravel::prelude::*;
 use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
@@ -163,44 +163,50 @@ pub(super) fn sent_version(request: &Request) -> Option<String> {
         .map(|(_, version)| version.into_owned())
 }
 
-/// The `actionModal` prop of the pages that run record actions, the list and the record's edit and
-/// View pages: what the modal of the action that the query string's `action` names shows of the
-/// record whose route key is its `record` (see
-/// [`ResourceActions::action_modal`](crate::ResourceActions::action_modal)). The page asks for it, as
-/// an optional prop that a partial reload names, when a modal that shows the record opens. A footer
-/// action's modal reads its parent's input from `input`, as JSON. The reload asks for JSON, so a
-/// parent's invalid input is a `422` with its fields' errors, and a refusal a `403` with its message,
-/// rather than the page that a visit goes back to.
-pub(super) fn modal_prop<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    user: &U,
-    resource: &Arc<dyn Resource<U>>,
-    query: &str,
-) -> Prop {
-    let (mut action, mut key, mut input) = (None, None, None);
-    for (name, value) in form_urlencoded::parse(query.as_bytes()) {
-        match &*name {
-            "action" => action = Some(value.into_owned()),
-            "record" => key = Some(value.into_owned()),
-            "input" => input = Some(value.into_owned()),
-            _ => {}
-        }
-    }
-    let (panel, user, resource) = (panel.clone(), user.clone(), Arc::clone(resource));
-    inertia::optional(async move || {
-        let (Some(action), Some(key)) = (action, key) else {
-            return Err(laravel::abort(404));
-        };
-        let input = input
+/// The query string of a record action's modal: the action's name and, for a footer action, its
+/// parent's input as JSON.
+#[laravel::query]
+pub(crate) struct ModalQuery {
+    action: Option<String>,
+    input: Option<String>,
+}
+
+impl ModalQuery {
+    /// The action's name, a `404` without one, and the parent's input, a `400` when it isn't a JSON
+    /// object.
+    pub(super) fn into_parts(self) -> laravel::Result<(String, Option<Map<String, Value>>)> {
+        let action = self.action.ok_or_else(|| laravel::abort(404))?;
+        let input = self
+            .input
             .map(|input| serde_json::from_str::<Map<String, Value>>(&input))
             .transpose()
             .map_err(|_| laravel::abort(400))?;
-        let related = panel.related_resources(&*resource);
-        resource
-            .actions()
-            .action_modal(&user, &key, &action, input, &related)
-            .await
-    })
+        Ok((action, input))
+    }
+}
+
+/// What the modal of a record action shows of its record, `GET
+/// {panel}/{resource}/{key}/action-modal?action={name}`, as a
+/// [`schema::ActionModal`](crate::schema::ActionModal) in JSON (see
+/// [`ResourceActions::action_modal`](crate::ResourceActions::action_modal)), which the modal reads as it
+/// opens, under the run's authorization: a refusal is a `403` with its message, and an unknown action
+/// or record a `404`. A footer action's modal, as `publish.schedule-post`, reads its parent's input
+/// from `input`, as JSON, which the parent's rules validate: invalid input is a `422` with its fields'
+/// errors. The answer is never cached.
+pub(crate) async fn modal<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, key))): Params<Segments<(String, String)>>,
+    Query(query): Query<ModalQuery>,
+) -> laravel::Result<Response> {
+    let (action, input) = query.into_parts()?;
+    let resource = panel.resource_at(&user, &slug).await?;
+    let related = panel.related_resources(&*resource);
+    let modal = resource
+        .actions()
+        .action_modal(&user, &key, &action, input, &related)
+        .await?;
+    Ok(super::uncached(modal))
 }
 
 /// The label in the panel's words of the built-in action named `name` that undoes a run from its
@@ -284,5 +290,36 @@ pub(crate) mod queued {
     ) -> laravel::Result<Redirect> {
         crate::action::queued::cancel(&user, &id).await?;
         Ok(Redirect::back())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn query(action: Option<&str>, input: Option<&str>) -> ModalQuery {
+        ModalQuery {
+            action: action.map(str::to_owned),
+            input: input.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn a_modal_reads_its_action_and_a_footers_parent_input() {
+        let (action, input) = query(Some("publish.schedule-post"), Some(r#"{"note":"Soon"}"#))
+            .into_parts()
+            .unwrap();
+        assert_eq!(action, "publish.schedule-post");
+        assert_eq!(input.unwrap()["note"], json!("Soon"));
+        assert!(query(Some("publish"), None).into_parts().unwrap().1.is_none());
+    }
+
+    #[test]
+    fn a_modal_without_its_action_is_missing_and_one_with_malformed_input_is_bad() {
+        let status = |query: ModalQuery| query.into_parts().unwrap_err().status();
+        assert_eq!(status(query(None, None)), StatusCode::NOT_FOUND);
+        assert_eq!(status(query(Some("publish"), Some("[1]"))), StatusCode::BAD_REQUEST);
     }
 }

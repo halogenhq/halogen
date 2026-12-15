@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
@@ -33,8 +34,9 @@ type Items struct {
 type ItemKind struct {
 	// Block is the type of a builder's block, "" for a repeater's item.
 	Block string
-	// Label is the block's label, which an error over the list names.
-	Label string
+	// Label is the block's label, which an error over the list names in the
+	// request's locale.
+	Label i18n.Label
 	// MaxItems is how many blocks of the type the list takes at most, or 0
 	// for any.
 	MaxItems int

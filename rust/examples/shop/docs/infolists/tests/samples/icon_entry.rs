@@ -21,7 +21,8 @@ mod testing {
             .acting_as(&admin)
             .await
             .assert_halogen()
-            .assert_infolist_entry_state("featured", true);
+            .resource::<ProductResource>()
+            .assert_infolist_entry_state(Product::featured, true);
         Ok(())
     }
     //#endregion infolists/icon-entry/12

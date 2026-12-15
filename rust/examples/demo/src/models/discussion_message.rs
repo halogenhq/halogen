@@ -8,7 +8,8 @@ use crate::models::User;
 /// A message of a discussion of a record or a page, in Markdown, which may reply to another and
 /// mention users.
 #[model(table = "halogen_discussion_messages")]
-#[halogen::discussion(user = User)]
+#[derive(halogen::DiscussionStore)]
+#[discussion(user = User)]
 pub struct DiscussionMessage {
     pub id: Ulid,
     pub user_id: Option<i64>,

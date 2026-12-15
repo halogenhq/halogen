@@ -25,7 +25,7 @@ export function PageHeader({
     headingProps?: ComponentProps<'h1'>;
 }) {
     return (
-        <div className={cn('page-header', className)} {...props}>
+        <div className={cn('@container flex min-w-0 flex-col gap-2', className)} {...props}>
             {breadcrumbs}
             <div className="page-header-row">
                 <div className="min-w-0">
@@ -33,12 +33,12 @@ export function PageHeader({
                     <h1 {...headingProps} className={cn('page-title', headingProps?.className)}>
                         {title}
                     </h1>
-                    {description && <p className="page-description">{description}</p>}
+                    {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
                     {afterHeading}
                 </div>
                 {actions && <div className="page-header-actions">{actions}</div>}
             </div>
-            {filters && <div className="page-header-filters">{filters}</div>}
+            {filters && <div className="min-w-0 pt-2">{filters}</div>}
         </div>
     );
 }

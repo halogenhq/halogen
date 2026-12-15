@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::widget::{Data, WidgetContent, sealed};
 use crate::ModelResource;
+use crate::i18n::Label;
 use crate::model_column::ModelColumn;
 use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, StatComparison};
 use crate::table::FilterValue;
@@ -83,9 +84,10 @@ impl Stat {
         self
     }
 
-    /// The text under the figure, such as "32k increase".
-    pub fn description(mut self, description: impl Into<String>) -> Self {
-        self.0.description = Some(description.into());
+    /// The text under the figure, such as "32k increase": words or a catalog's key, in the request's
+    /// locale.
+    pub fn description(mut self, description: impl Into<Label>) -> Self {
+        self.0.description = Some(description.into().text());
         self
     }
 
@@ -242,17 +244,18 @@ impl<R: ModelResource> Default for ListUrl<R> {
 pub struct EmptyState(schema::WidgetEmptyState);
 
 impl EmptyState {
-    /// An empty state headed `heading`.
-    pub fn new(heading: impl Into<String>) -> Self {
+    /// An empty state headed `heading`: words or a catalog's key, in the request's locale.
+    pub fn new(heading: impl Into<Label>) -> Self {
         Self(schema::WidgetEmptyState {
-            heading: heading.into(),
+            heading: heading.into().text(),
             ..schema::WidgetEmptyState::default()
         })
     }
 
-    /// The text under the heading, such as what to do next.
-    pub fn description(mut self, description: impl Into<String>) -> Self {
-        self.0.description = Some(description.into());
+    /// The text under the heading, such as what to do next: words or a catalog's key, in the
+    /// request's locale.
+    pub fn description(mut self, description: impl Into<Label>) -> Self {
+        self.0.description = Some(description.into().text());
         self
     }
 
@@ -264,9 +267,9 @@ impl EmptyState {
 
     /// A link labelled `label` to `url`, a page of the panel, such as a resource's create page that
     /// `PostResource::url(ResourcePage::Create)` gives.
-    pub fn action(mut self, label: impl Into<String>, url: impl Into<String>) -> Self {
+    pub fn action(mut self, label: impl Into<Label>, url: impl Into<String>) -> Self {
         self.0.action = Some(schema::WidgetLink {
-            label: label.into(),
+            label: label.into().text(),
             url: url.into(),
         });
         self
@@ -282,6 +285,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::i18n::TestCatalog;
     use crate::widgets::widget::DataKind;
 
     fn data(content: impl WidgetContent) -> Value {
@@ -348,6 +352,28 @@ mod tests {
                     "icon": "calendar-days",
                     "action": { "label": "Plan a meetup", "url": "/admin/meetups/create" },
                 },
+            })
+        );
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    fn an_empty_states_words_read_in_the_requests_locale(_app: laravel::Application) {
+        crate::i18n::set_locale("vi");
+        let empty = EmptyState::new(TestCatalog::Calendar)
+            .description(TestCatalog::Calendar)
+            .action(TestCatalog::Calendar, "/admin/meetups/create");
+        assert_eq!(
+            serde_json::to_value(empty.into_schema()).unwrap(),
+            json!({
+                "heading": "Lịch",
+                "description": "Lịch",
+                "action": { "label": "Lịch", "url": "/admin/meetups/create" },
             })
         );
     }

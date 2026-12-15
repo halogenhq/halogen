@@ -7,10 +7,11 @@
 use app::admin::actions::{AddSpeakers, AddSpeakersInput, AddSpeakersToSelected};
 use app::admin::resources::MeetupResource;
 use app::models::{Meetup, MeetupPolicy, Role, Speaker, User};
-use halogen::action::{ActionName, BulkActions, Fail, RecordOutcome, ReplicateAction, Skip};
+use halogen::action::{ActionName, BulkActions, Fail, Outcome, RecordOutcome, ReplicateAction, Skip};
 use halogen::events::RecordCreated;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
+use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
 use halogen::{ActionDefinition, BulkAction, Notification, ResourceActions, Status};
 use laravel::auth::Access;
@@ -21,8 +22,7 @@ use laravel::testing::prelude::*;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde_json::json;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 use crate::{error_names, meetup};
 
 fn speaker(name: &str, minutes: i32, email: Option<&str>) -> Speaker {
@@ -68,7 +68,7 @@ async fn a_record_actions_items_are_validated_and_keep_only_their_fields(app: Ap
         .halogen()
         .tenant(&forge)
         .call_action::<MeetupResource, AddSpeakers>(saved.id, invalid())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&refused), INVALID);
@@ -78,13 +78,13 @@ async fn a_record_actions_items_are_validated_and_keep_only_their_fields(app: Ap
         .halogen()
         .tenant(&forge)
         .call_action::<MeetupResource, AddSpeakers>(saved.id, with_extra_fields())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await;
     added.assert_redirect();
     app.halogen()
         .tenant(&forge)
         .index::<MeetupResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .with_cookies_from(&added)
         .await
         .assert_halogen()
@@ -112,7 +112,7 @@ async fn a_touring_speaker_joins_every_upcoming_meetup(app: Application) -> lara
         .tenant(&forge)
         .filter_named("upcoming", true)
         .call_bulk_action_on_matching::<MeetupResource, AddSpeakersToSelected>(adding(vec![speaker("Linh", 30, None)]))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     for key in [hanoi.id, saigon.id] {
@@ -133,7 +133,7 @@ async fn only_the_community_team_adds_speakers(app: Application) -> laravel::Res
     app.halogen()
         .tenant(&forge)
         .index::<MeetupResource>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<AddSpeakers>(saved.id);
@@ -141,7 +141,7 @@ async fn only_the_community_team_adds_speakers(app: Application) -> laravel::Res
     app.halogen()
         .tenant(&forge)
         .call_action::<MeetupResource, AddSpeakers>(saved.id, with_extra_fields())
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
 
@@ -151,14 +151,14 @@ async fn only_the_community_team_adds_speakers(app: Application) -> laravel::Res
         .halogen()
         .tenant(&forge)
         .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([saved.id], with_extra_fields())
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .from(&index)
         .await;
     skipped.assert_redirect_to(&index);
     app.halogen()
         .tenant(&forge)
         .index::<MeetupResource>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .with_cookies_from(&skipped)
         .await
         .assert_halogen()
@@ -182,7 +182,7 @@ async fn a_tour_goes_on_every_selected_meetup_or_on_none(app: Application) -> la
         .halogen()
         .tenant(&forge)
         .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([hanoi.id, full.id], with_extra_fields())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from(&index)
         .await;
     refused.assert_redirect_to(&index);
@@ -190,7 +190,7 @@ async fn a_tour_goes_on_every_selected_meetup_or_on_none(app: Application) -> la
         .halogen()
         .tenant(&forge)
         .index::<MeetupResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .with_cookies_from(&refused)
         .await;
     let page = page.assert_halogen();
@@ -365,7 +365,7 @@ async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application
     app.halogen()
         .tenant(&forge)
         .index::<MeetupResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .assert_record_action_visible::<ReplicateAction>(march.id)
@@ -376,7 +376,7 @@ async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application
         .halogen()
         .tenant(&forge)
         .call_action::<MeetupResource, ReplicateAction>(march.id, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await;
     let april = Meetup::first_where(Meetup::id.ne(march.id)).await?.expect("the copy");
     copied.assert_redirect_to(app.halogen().tenant(&forge).edit_url::<MeetupResource>(april.id));
@@ -394,14 +394,14 @@ async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application
     app.halogen()
         .tenant(&forge)
         .index::<MeetupResource>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<ReplicateAction>(march.id);
     app.halogen()
         .tenant(&forge)
         .call_action::<MeetupResource, ReplicateAction>(march.id, ())
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_forbidden();
     assert_eq!(Meetup::query().count().await?, 2);

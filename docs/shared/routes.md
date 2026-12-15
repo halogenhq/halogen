@@ -127,6 +127,9 @@ A dashboard other than the home dashboard answers GET `{panel}/{dashboard}`. Eac
 | PATCH | `/{key}` | Update record |
 | PATCH | `/{key}/columns/{column}` | Editable-cell save |
 | POST | `/{key}/actions/{action}` | Record action, including built-in delete |
+| GET | [`/{key}/action-modal`](#record-reads) | What a record action's modal shows |
+| GET | [`/{key}/expansion`](#record-reads) | Entries of a list row's expansion |
+| GET | [`/{key}/record-view`](#record-reads) | What the View page shows, for a modal |
 | POST | `/actions/{action}` | Resource action |
 | POST | `/bulk-actions/{action}` | Selected-record action |
 | POST | `/reorderings` | Save a new order of the dragged records |
@@ -151,6 +154,37 @@ A dashboard other than the home dashboard answers GET `{panel}/{dashboard}`. Eac
 
 Deletion through the browser is an action POST. The bearer API's DELETE operation is a separate protocol. An export's file carries the media type of the format that wrote it.
 
+### Request bodies
+
+Each body is JSON and has its own contract definition.
+
+| Request | Definition | Holds |
+|---|---|---|
+| A bulk action's run | `BulkActionRun` | The modal's `input` beside a `BulkSelection`: either `keys` with optional `versions`, or `all` with optional `except` |
+| A saved view | `SavedViewWrite` | `name`, `query`, `layout`, `shared` and `isDefault`. A POST needs `name`, and a PATCH keeps what it leaves out. |
+| A discussion's message | `DiscussionMessageWrite` | `body`, `mentions` and optional `parentId`. An edit sends no `parentId`. |
+
+A bulk run selects some records or every one that matches. A body that mixes the two, such as `keys` beside `all`, is a `400` and runs on none.
+
+### Record reads
+
+The browser reads these endpoints as a modal opens or a row expands. Each sits under its record's route key.
+
+| Suffix after `{panel}/{resource}/{key}` | Query string | Answer | Who may read it |
+|---|---|---|---|
+| `/action-modal` | `action` and, for a footer action, `input` | `ActionModal` | A user who may run the action on the record |
+| `/expansion` | None | `EntryStates` | A user who may list the resource |
+| `/record-view` | None | `RecordView` | A user who may view the record |
+
+A footer action goes after its parent, as `publish.schedule-post`. `input` holds the parent modal's input as a JSON object, which the parent's rules validate first.
+
+```http
+GET /admin/orders/12/action-modal?action=change-customer
+Accept: application/json
+```
+
+A refusal is a `403` with its message. A missing `action`, a record outside the user's query scope, or a table without an expansion is a `404`. Invalid parent input is a `422` with its fields' errors, and an `input` that isn't a JSON object a `400`. Every answer carries `Cache-Control: no-store`. On a panel that lets guests in, a guest reads an expansion and a record view as the list and the View page show them.
+
 ## Record pages and relations
 
 A record's own pages sit under its key. The record is found within its resource's scope and the current tenant before the page's policy runs, so a key that the user can't reach answers `404`:
@@ -161,13 +195,26 @@ A record's own pages sit under its key. The record is found within its resource'
 | PATCH | `/{page}` | Save a record page's form |
 | GET | `/{page}/fields/{field}/options` | A record page's relationship options |
 
-A record page's save carries the record's version, as the edit page's does. A relation page shows a relation manager's table on a page of the record's sub-navigation.
+A record page's save carries the record's version, as the edit page's does. A relation page shows a relation manager's table on a page of the record's sub-navigation. None of these pages can take the slug of a [record read](#record-reads): the panel refuses it at boot.
 
-A relation manager's routes sit under `{panel}/{resource}/{key}/relations/{relation}`. POST on it creates a related record; GET and PATCH on `/{related}` load or save one. Row actions use `/{related}/actions/{action}`, bulk actions `/bulk-actions/{action}`, and attach or associate actions `/actions/{action}`. Its form's state goes to `/form-state`, and select options come from `/fields/{field}/options` or `/actions/{action}/fields/{field}/options`. Its exports and imports use `/exports`, `/exports/{file}`, `/imports`, `/imports/example` and `/imports/{import}/failures`.
+A relation manager's routes sit under `{panel}/{resource}/{key}/relations/{relation}`:
+
+| Method | Suffix | Result |
+|---|---|---|
+| POST | Empty | Create a related record |
+| GET, PATCH | `/{related}` | Load or save a related record |
+| POST | `/{related}/actions/{action}` | Row action |
+| GET | `/{related}/action-modal` | What a row action's modal shows, as a [record read](#record-reads) |
+| POST | `/bulk-actions/{action}` | Bulk action |
+| POST | `/actions/{action}` | Attach, associate or another table action |
+| POST | `/form-state` | Live field-state round trip |
+| GET | `/fields/{field}/options`, `/actions/{action}/fields/{field}/options` | Relationship options of the form or of an action |
+| POST | `/exports`, `/imports` | Start export or import |
+| GET | `/exports/{file}`, `/imports/example`, `/imports/{import}/failures` | Queued file, example CSV or failed rows |
 
 ## Nested resources
 
-A nested resource's list is a page of its parent record, `{panel}/{parent}/{parent_key}/{resource}`, and POST on that path stores a record. Every other route of a resource follows beneath that prefix: `/create`, `/{key}`, `/{key}/edit`, `/{key}/actions/{action}`, `/{key}/columns/{column}`, `/bulk-actions/{action}`, `/reorderings`, `/exports`, `/imports`, `/saved-views`, `/form-state`, `/form-actions/{action}`, the select and filter options, and the record pages and relation managers of its own records. The parent record is checked within its resource's scope before a child record is exposed, and the nested resource's slug alone, without a parent record, answers `404`.
+A nested resource's list is a page of its parent record, `{panel}/{parent}/{parent_key}/{resource}`, and POST on that path stores a record. Every other route of a resource follows beneath that prefix: `/create`, `/{key}`, `/{key}/edit`, `/{key}/actions/{action}`, `/{key}/columns/{column}`, the record reads `/{key}/action-modal`, `/{key}/expansion` and `/{key}/record-view`, `/bulk-actions/{action}`, `/reorderings`, `/exports`, `/imports`, `/saved-views`, `/form-state`, `/form-actions/{action}`, the select and filter options, and the record pages and relation managers of its own records. The parent record is checked within its resource's scope before a child record is exposed, and the nested resource's slug alone, without a parent record, answers `404`.
 
 ## Discussions
 

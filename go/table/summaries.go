@@ -21,10 +21,11 @@ type Summarizer interface {
 // summary is what a Summarizer keeps: what it computes, and its label and
 // locale.
 type summary struct {
-	kind    schema.SummaryKind
-	label   string
-	locale  string
-	problem error
+	kind     schema.SummaryKind
+	label    string
+	labelKey *i18n.Label
+	locale   string
+	problem  error
 }
 
 // summarizer is what every summary shares, over the summary type S, which
@@ -34,9 +35,10 @@ type summarizer[S any] struct {
 	s    summary
 }
 
-// Label heads the summary's value with label rather than its kind's word.
-func (s *summarizer[S]) Label(label string) S {
-	s.s.label = label
+// Label heads the summary's value with label, words or a catalog's label,
+// rather than its kind's word.
+func (s *summarizer[S]) Label[T i18n.Words](label T) S {
+	s.s.label, s.s.labelKey = wordsOf(label)
 
 	return s.self
 }
@@ -156,7 +158,7 @@ func (c *TextColumn) bindSummaries(field bind.Field) ([]schema.Summarizer, []bin
 			summarizer.Locale = new(s.locale)
 		}
 		summarizers = append(summarizers, summarizer)
-		summaries = append(summaries, bind.Summary{Kind: s.kind, Type: held, Integer: isInteger(held)})
+		summaries = append(summaries, bind.Summary{Kind: s.kind, Type: held, Integer: isInteger(held), Label: messageOf(s.labelKey)})
 	}
 
 	return summarizers, summaries, errors.Join(problems...)

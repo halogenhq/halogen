@@ -1,11 +1,12 @@
 import { isObject, type Alignment, type Component, type EntryStates, type RepeatableEntry } from '@halogenhq/core';
+import { gridColumns, type PerSize } from '@halogenhq/core/grid';
 import type { ReactNode } from 'react';
-import * as grid from '@/components/fields/grid';
+import { GridLayout } from '@/components/fields/grid';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 
 /** Renders the components of a schema in a grid of `columns` columns, with the values and URLs of `states`. */
-export type RenderSchema = (components: Component[], columns: grid.PerSize<number>, states: EntryStates) => ReactNode;
+export type RenderSchema = (components: Component[], columns: PerSize<number>, states: EntryStates) => ReactNode;
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
@@ -74,7 +75,7 @@ export function RepeatableEntryContent({
                                                                 column.alignment,
                                                         } as Component,
                                                     ],
-                                                    grid.gridColumns({}),
+                                                    gridColumns({}),
                                                     item,
                                                 )}
                                         </TableCell>
@@ -87,20 +88,17 @@ export function RepeatableEntryContent({
             </div>
         );
     }
-    const columns = grid.gridColumns(component.columns);
+    const columns = gridColumns(component.columns);
     // First and last items only mark the outside edges in a single column.
     const rows = nested && contained && !Object.values(component.grid ?? {}).some((count) => count > 1);
     return (
-        <grid.GridLayout
-            columns={grid.gridColumns(component.grid ?? {})}
-            className={rows ? 'entry-rows gap-y-0' : 'gap-3'}
-        >
+        <GridLayout columns={gridColumns(component.grid ?? {})} className={rows ? 'entry-rows gap-y-0' : 'gap-3'}>
             {items.map((item, index) => (
                 <div key={index} className={cn('min-w-0', contained && !nested && 'rounded-lg border p-4')}>
                     {renderSchema(component.children, columns, item)}
                 </div>
             ))}
-        </grid.GridLayout>
+        </GridLayout>
     );
 }
 

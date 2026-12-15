@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -139,6 +140,162 @@ func TestAFormPageReportsTheErrorsThatItShowsAndThoseItLacks(t *testing.T) {
 	}
 	if !reflect.DeepEqual(recorded.failures, want) {
 		t.Errorf("the page reports\n%q\nnot\n%q", recorded.failures, want)
+	}
+}
+
+// meetupForm is a meetup's form: a repeater of speakers and a builder of sections, with a speaker's
+// fields that the other fields of their item hide and disable.
+const meetupForm = `[
+	{ "component": "TextInput", "name": "title" },
+	{ "component": "Section", "children": [{
+		"component": "Repeater",
+		"name": "speakers",
+		"minItems": 1,
+		"children": [
+			{ "component": "TextInput", "name": "name" },
+			{ "component": "Grid", "children": [
+				{ "component": "Toggle", "name": "remote", "default": true },
+				{ "component": "TextInput", "name": "fee", "type": "number" }
+			] },
+			{ "component": "TextInput", "name": "link", "visibleWhen": { "op": "isTrue", "field": "remote" } },
+			{ "component": "TextInput", "name": "room", "disabledWhen": { "op": "isTrue", "field": "remote" } }
+		]
+	}] },
+	{ "component": "Builder", "name": "sections", "blocks": [
+		{ "name": "sponsor", "children": [
+			{ "component": "TextInput", "name": "title", "maxLength": 80 },
+			{ "component": "FileUpload", "name": "logo" }
+		] },
+		{ "name": "story", "children": [{ "component": "Select", "name": "post_id", "hiddenOn": ["create"] }] }
+	] }
+]`
+
+// decoded returns source, JSON, as a T.
+func decoded[T any](t *testing.T, source string) T {
+	t.Helper()
+	var value T
+	if err := json.Unmarshal([]byte(source), &value); err != nil {
+		t.Fatal(err)
+	}
+
+	return value
+}
+
+// started returns the form of components as operation's page starts it on record, if any.
+func started(t *testing.T, components string, operation schema.Operation, record string) *formState {
+	t.Helper()
+	var values map[string]any
+	if record != "" {
+		values = decoded[map[string]any](t, record)
+	}
+	state, err := newFormState(decoded[[]any](t, components), operation, values)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return state
+}
+
+func TestAFieldOfAListsItemsIsFoundByItsPathAlone(t *testing.T) {
+	components := decoded[[]any](t, meetupForm)
+	if field := findField(components, "speakers.fee"); field["type"] != "number" {
+		t.Errorf("speakers.fee is %v", field)
+	}
+	if field := findField(components, "sections.sponsor.title"); field["maxLength"] != 80.0 {
+		t.Errorf("sections.sponsor.title is %v", field)
+	}
+	for _, missing := range []string{"fee", "logo", "speakers.logo", "sections.title", "sections.story.title", "title.name"} {
+		if field := findField(components, missing); field != nil {
+			t.Errorf("%s is %v", missing, field)
+		}
+	}
+	var paths []string
+	fieldPaths(components, "", &paths)
+	want := []string{
+		"title", "speakers", "speakers.name", "speakers.remote", "speakers.fee", "speakers.link", "speakers.room",
+		"sections", "sections.sponsor.title", "sections.sponsor.logo", "sections.story.post_id",
+	}
+	if !slices.Equal(paths, want) {
+		t.Errorf("the form's fields are %v, not %v", paths, want)
+	}
+}
+
+func TestAListsItemsStartAndSubmitAsTheirOwnFieldsDo(t *testing.T) {
+	for _, test := range []struct {
+		operation    schema.Operation
+		record, want string
+	}{
+		{schema.OperationCreate, "", `{
+			"title": "",
+			"speakers": [{ "name": "", "remote": true, "fee": null, "link": "", "room": "" }],
+			"sections": []
+		}`},
+		{schema.OperationEdit, `{
+			"title": "Go night",
+			"speakers": [{ "id": 4, "name": "Ann", "remote": false, "fee": "50" }, "broken"],
+			"sections": [{ "type": "sponsor", "data": { "title": null } }, { "type": "gone", "data": { "title": null } }]
+		}`, `{
+			"title": "Go night",
+			"speakers": [{ "id": 4, "name": "Ann", "remote": false, "fee": 50, "link": "", "room": "" }, "broken"],
+			"sections": [
+				{ "type": "sponsor", "data": { "title": "", "logo": null } },
+				{ "type": "gone", "data": { "title": null } }
+			]
+		}`},
+	} {
+		got := started(t, meetupForm, test.operation, test.record).submitted
+		if want := decoded[map[string]any](t, test.want); !reflect.DeepEqual(got, want) {
+			t.Errorf("the %s form submits %v, not %v", test.operation, got, want)
+		}
+	}
+}
+
+func TestAFieldOfAListsItemsIsHiddenAndDisabledOverItsItemsValues(t *testing.T) {
+	for record, want := range map[string][2]bool{
+		`{ "speakers": [{ "remote": false }] }`:                     {true, false},
+		`{ "speakers": [{ "remote": true }] }`:                      {false, true},
+		`{ "speakers": [{ "remote": false }, { "remote": true }] }`: {false, false},
+		`{ "speakers": [] }`:                                        {false, true},
+	} {
+		state := started(t, meetupForm, schema.OperationEdit, record)
+		if got := [2]bool{state.isHidden("speakers.link"), state.isDisabled("speakers.room")}; got != want {
+			t.Errorf("%s hides the link and disables the room as %v, not %v", record, got, want)
+		}
+	}
+	if !started(t, meetupForm, schema.OperationCreate, "").isHidden("sections.story.post_id") {
+		t.Error("the create page shows a block's field that HiddenOn hides there")
+	}
+	if started(t, meetupForm, schema.OperationEdit, "").isHidden("sections.story.post_id") {
+		t.Error("the edit page hides a block's field that it shows")
+	}
+}
+
+func TestAListThatThePageHidesOrDisablesDoesSoToItsItemsFields(t *testing.T) {
+	state := started(t, `[
+		{ "component": "Repeater", "name": "speakers", "hiddenOn": ["create"], "children": [{ "component": "TextInput", "name": "name" }] },
+		{ "component": "Repeater", "name": "hosts", "disabled": true, "children": [{ "component": "TextInput", "name": "name" }] }
+	]`, schema.OperationCreate, "")
+	if !state.isHidden("speakers.name") || state.isHidden("hosts.name") || !state.isDisabled("hosts.name") || len(state.submitted) > 0 {
+		t.Errorf("the hidden speakers and the disabled hosts submit %v", state.submitted)
+	}
+}
+
+func TestAnEditorAndASliderStartAsTheBrowsersFormStoreGivesThem(t *testing.T) {
+	const components = `[
+		{ "component": "MarkdownEditor", "name": "body" },
+		{ "component": "RichEditor", "name": "story", "json": true },
+		{ "component": "CodeEditor", "name": "snippet", "nullable": true },
+		{ "component": "Slider", "name": "discount", "minValue": 5, "maxValue": 30 },
+		{ "component": "Slider", "name": "ages", "minValue": 0, "maxValue": 99, "range": true },
+		{ "component": "TreeSelect", "name": "category_id", "default": "" }
+	]`
+	want := map[string]any{"body": "", "story": nil, "snippet": nil, "discount": 5.0, "ages": []any{0.0, 99.0}, "category_id": nil}
+	if got := started(t, components, schema.OperationCreate, "").submitted; !reflect.DeepEqual(got, want) {
+		t.Errorf("the create form submits %v, not %v", got, want)
+	}
+	edit := started(t, components, schema.OperationEdit, `{ "discount": "12.5", "ages": ["18", 65] }`).submitted
+	if want := []any{18.0, 65.0}; edit["discount"] != 12.5 || !reflect.DeepEqual(edit["ages"], want) {
+		t.Errorf("the edit form submits %v", edit)
 	}
 }
 

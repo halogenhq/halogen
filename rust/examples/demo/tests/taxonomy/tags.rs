@@ -8,8 +8,7 @@ use halogen::{Resource, Status};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 const LIST: &str = "/admin/forge/tags";
 
@@ -27,11 +26,11 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
 
     // There is no create or edit page: the list's URL opens its modal, where `create` and `edit` go.
     app.get("/admin/forge/tags/create")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_not_found();
     app.get(format!("/admin/forge/tags/{}/edit", rust.id))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_not_found();
     assert_eq!(
@@ -46,7 +45,7 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
         .halogen()
         .tenant(&forge)
         .index::<TagResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await;
     let page = list.assert_halogen();
     page.equals("simple", true).missing("recordModal");
@@ -57,7 +56,7 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
     app.halogen()
         .tenant(&forge)
         .create::<TagResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .has("recordModal")
@@ -65,7 +64,7 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
     app.halogen()
         .tenant(&forge)
         .edit::<TagResource>(rust.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("recordModal.record.name", "Rust")
@@ -76,14 +75,14 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
     app.halogen()
         .tenant(&forge)
         .store::<TagResource>(tag("WebAssembly", "webassembly"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
     app.halogen()
         .tenant(&forge)
         .update::<TagResource>(rust.id, tag("Rust", "rustlang"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(LIST)
         .follow_redirects()
         .await
@@ -109,7 +108,7 @@ async fn the_editors_curate_the_tags(app: Application) -> laravel::Result<()> {
     app.halogen()
         .tenant(&forge)
         .index::<TagResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
         .equals("canCreate", false);
@@ -117,19 +116,19 @@ async fn the_editors_curate_the_tags(app: Application) -> laravel::Result<()> {
     app.halogen()
         .tenant(&forge)
         .create::<TagResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
         .edit::<TagResource>(rust.id)
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
         .index::<TagResource>()
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_forbidden();
     Ok(())

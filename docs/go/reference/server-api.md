@@ -32,7 +32,7 @@ Each path below is relative to the module. Application code imports these public
 |---|---|
 | `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |
 | `activitylog` | The database log and its entries |
-| `auth` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |
+| `accounts` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |
 | `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |
 | `databasenotifications` | `New` creates the storage for the [notification drawer](../notifications/index.md) |
 | `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `NewMessage` and `StoredMessage`, and `NewChannel` returns the notification channel that delivers their mentions and replies |
@@ -40,8 +40,8 @@ Each path below is relative to the module. Application code imports these public
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | Export columns, CSV and workbook output |
 | `form` | [Fields](../forms/index.md), layouts, expressions, validation rules, `FileVisibility` and `FormData`, the record and input that the write hooks receive |
-| `halogentest` | [Feature test helpers](../testing/index.md), contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema` and `AssertStoreConforms` |
-| `i18n` | Catalogs, labels, the request's locale and [time zone](../panels/time-zones.md) |
+| `halogentest` | [Feature test helpers](../testing/index.md), the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema` and `AssertStoreConforms` |
+| `i18n` | [Catalogs and labels](../panels/languages.md), `Words`, which a setter of shown text takes, the request's locale and [time zone](../panels/time-zones.md) |
 | `imports` | Column mapping and validation for imported records |
 | `navigation` | Groups, links, the navigation builder and [menu items](../panels/user-menu.md) |
 | `richcontent` | Rich-text blocks, mentions, merge tags and rendering |
@@ -63,7 +63,8 @@ Each path below is relative to the module. Application code imports these public
 | External records | `TableSource`, `NewStoreResource`, `StoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`, `Stored` |
 | Messages and live updates | `NewNotification`, `NewNotificationAction`, [write and broadcast events](events.md) |
 | Stores of optional features | `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore` |
-| Extensions | `Plugin`, `NewRenderHook`, `NewAssetModule`, `NewEmbeddedAssetModule`, `ContentSecurityPolicy` |
+| Extensions | `Plugin`, `NewRenderHook`, `NewAssetModule`, `NewEmbeddedAssetModule` |
+| Browser protections | `Directive` and its constants, such as `DirectiveImgSrc`, which [`Panel.ContentSecurityPolicy`](../deployment/csp.md) takes |
 
 `PanelResource[U]` is what a panel of users `U` lists. `NewResource` and `NewStoreResource` are the only ways to make one, and the method that carries `U` is unexported, so `Resources` refuses a resource of another user type at compile time. A `PanelResource` offers `Labels`, its slug and labels, which a plugin or a `ResourcesFunc` picks a resource out by.
 
@@ -71,13 +72,15 @@ A `Resource` keeps its builder methods, its URL helpers (`IndexURL`, `CreateURL`
 
 A table source lists rows, and a record store implements one interface per operation it offers. `StoreUpdater`, for one, receives the key, the version, the validated form data and the user, and returns a `Stored` that tells a save from a stale edit. `NewStoreResource` returns a `StoreResource`, whose setters are the ones a store serves: a query scope, soft deletes, global search, relation managers, exports, imports, tenant ownership and the other features that read a model's table aren't among them.
 
+## The stores
+
 The store of each optional feature is an interface of the root package, which the panel's setter takes: `Discussions`, `CollaborationDrafts`, `DatabaseNotifications` and `SavedViews`. The package of the same name implements it over a database table, as `savedviews.New("saved_views")` does, and an application may pass its own implementation. A `DiscussionStore` of the application's own registers `discussions.NewChannel()` once, in its package or in `laravel.Options.NotificationChannels`, which lets the queue deliver the messages' notifications. A nil store, such as a `*savedviews.Views` that was never set, leaves its feature off.
 
 ## Declarations and builders [#the-macros]
 
 `halogen.NewResource[models.Product, models.User]()` takes the model's type and the user's. In the form's callback, `form.NewTextInput(&p.Name)` takes a pointer to a field of the product that the builder hands it, so the compiler checks the field's type. At registration the panel resolves each pointer to its column and reports every invalid declaration together.
 
-A page declares its data as a struct, an action implements the methods its constructor asks for, and a catalog declares its keys with `i18n.NewCatalog`. A storage implementation is registered on the panel that uses it; [optional capabilities](optional-features.md) lists what the application registers.
+A page declares its data as a struct, an action implements the methods its constructor asks for, and a catalog declares its keys with `i18n.NewCatalog`. A setter of shown words has a type parameter `T i18n.Words`, so it takes a string or a catalog's `i18n.Label`. A storage implementation is registered on the panel that uses it; [optional capabilities](optional-features.md) lists what the application registers.
 
 ## Reading the installed API [#reading-docsrs]
 

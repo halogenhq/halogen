@@ -35,10 +35,11 @@ use std::sync::Arc;
 
 use halogen::cluster::ClusterInfo;
 use halogen::events::{RecordCreated, RecordUpdated};
+use halogen::i18n::Label;
 use halogen::schema::PageComponent;
 use halogen::{
-    AnyPanel, AssetModule, Cluster, CustomElements, HasLabel, HookComponent, HookPage, Icon, NavigationItem, Panel,
-    PanelId, PanelUser, Plugin, RenderHook, Resource,
+    AnyPanel, AssetModule, Cluster, CustomElements, HookComponent, HookPage, Icon, NavigationItem, Panel, PanelId,
+    PanelUser, Plugin, RenderHook, Resource,
 };
 use laravel::config::{Config, Env, Section};
 use laravel::container::Registrar;
@@ -100,7 +101,7 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 /// `.plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())`.
 pub struct Redirects<R> {
     cluster: Option<ClusterInfo>,
-    navigation_group: Option<&'static (dyn HasLabel + Sync)>,
+    navigation_group: Option<Label>,
     posts: PhantomData<fn() -> R>,
 }
 
@@ -119,15 +120,15 @@ impl<R> Redirects<R> {
     /// sub-navigation, and the link to Search Console under the cluster's sidebar group.
     pub fn cluster<C: Cluster>(mut self) -> Self {
         self.cluster = Some(ClusterInfo::of::<C>());
-        self.navigation_group = C::NAVIGATION_GROUP;
+        self.navigation_group = C::navigation_group();
         self
     }
 
     /// Files the redirects, Check a link and the link to Search Console under the application's
     /// sidebar `group`, which are otherwise among the items that lead the sidebar.
-    pub fn navigation_group(mut self, group: &'static (dyn HasLabel + Sync)) -> Self {
+    pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
         self.cluster = None;
-        self.navigation_group = Some(group);
+        self.navigation_group = Some(group.into());
         self
     }
 }
@@ -172,14 +173,14 @@ where
             .open_url_in_new_tab()
             .icon(Icon::SearchCheck)
             .visible_for(RedirectPolicy::create::<U>);
-        let (cluster, group) = (self.cluster, self.navigation_group);
-        let search_console = match group {
+        let (cluster, group) = (self.cluster, self.navigation_group.clone());
+        let search_console = match group.clone() {
             Some(group) => search_console.group(group),
             None => search_console,
         };
         let placement = Placement {
             cluster,
-            group: group.filter(|_| cluster.is_none()),
+            group: group.clone().filter(|_| cluster.is_none()),
         };
         panel
             .configured_resource(RedirectResource::<U>::with_configuration(placement))

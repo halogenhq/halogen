@@ -134,30 +134,17 @@ fn find() -> TokenStream {
 }
 
 /// Runs `write` in a transaction on the model's connection, which reads the user's row again with
-/// `lock_for_update`, so that two requests that change the same list take turns. SQLite drops `FOR
-/// UPDATE`, so there the transaction first takes the write lock with a write that changes no row, as
-/// `BEGIN IMMEDIATE` would (U24).
+/// `lock_for_update`, so that two requests that change the same list take turns. On SQLite, which
+/// drops `FOR UPDATE`, Halogen's `transaction` takes the write lock first (U24).
 fn locked(write: TokenStream) -> TokenStream {
     quote! {
-        let connection = match meta.connection {
-            ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
-            ::core::option::Option::None => ::laravel::db::default_connection()?,
-        };
-        let sqlite = connection.driver() == ::laravel::db::Driver::Sqlite;
-        connection
-            .transaction(async |_| {
-                if sqlite {
-                    Self::query()
-                        .filter(::laravel::db::raw!("1 = 0"))
-                        .update_values(::laravel::db::Values::new().set(meta.key.name(), ::laravel::db::col(meta.key.name())))
-                        .await?;
-                }
-                let ::core::option::Option::Some(locked) = ::core::clone::Clone::clone(&row).lock_for_update().first().await? else {
-                    return ::core::result::Result::Ok(::core::default::Default::default());
-                };
-                #write
-            })
-            .await
+        ::halogen::macro_support::transaction::<Self, _>(true, async || {
+            let ::core::option::Option::Some(locked) = ::core::clone::Clone::clone(&row).lock_for_update().first().await? else {
+                return ::core::result::Result::Ok(::core::default::Default::default());
+            };
+            #write
+        })
+        .await
     }
 }
 

@@ -1,0 +1,25 @@
+{
+    "description": "The fields of `DiscussionMessageWrite` that a message may leave out, send as `null` or send with a value.",
+    "ref": "pages.schema.json#/$defs/DiscussionMessageWrite",
+    "document": {
+        "body": "Ready for the copy desk, @Ada?",
+        "mentions": [
+            3
+        ]
+    },
+    "cases": [
+        {
+            "field": "parentId",
+            "state": "absent"
+        },
+        {
+            "field": "parentId",
+            "state": "null"
+        },
+        {
+            "field": "parentId",
+            "state": "value",
+            "value": "01JF6Z3Q8M5W7X9Y2A4B6C8D0E"
+        }
+    ]
+}

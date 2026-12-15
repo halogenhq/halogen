@@ -15,6 +15,7 @@ use halogen::events::RecordUpdated;
 use halogen::form::{FileUpload, Form, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
+use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, Row, any_user, schema};
 use laravel::auth::Access;

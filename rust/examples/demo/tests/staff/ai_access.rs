@@ -14,7 +14,7 @@ use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use serde_json::{Value, json};
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 
 /// Where the profile's New token posts, and its Revoke deletes, under The Forge.
 const TOKENS: &str = "/admin/forge/access-tokens";
@@ -34,7 +34,7 @@ async fn an_editor_creates_a_read_token_for_posts_and_comments_that_shows_once(
 
     let created = app
         .post(TOKENS)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .with_password_confirmed(&editor)
         .json(read_token("Claude Code", &["posts", "comments"]))
         .await;
@@ -62,7 +62,7 @@ async fn an_editor_creates_a_read_token_for_posts_and_comments_that_shows_once(
         .halogen()
         .tenant(&forge)
         .page::<ProfilePage>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await;
     assert!(!profile.text().contains(&plain_text));
     let access = profile
@@ -83,7 +83,7 @@ async fn an_editor_creates_a_read_token_for_posts_and_comments_that_shows_once(
         .halogen()
         .tenant(&forge)
         .page::<ProfilePage>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .ai_access()
@@ -99,7 +99,7 @@ async fn a_new_token_waits_for_a_recent_confirmation_and_opens_again_after_it(ap
 
     let response = app
         .post(TOKENS)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("http://localhost/admin/forge/profile")
         .json(read_token("Claude Code", &[]))
         .await;
@@ -119,7 +119,7 @@ async fn a_viewer_is_offered_read_alone_and_a_forged_write_is_refused(app: Appli
         .halogen()
         .tenant(&forge)
         .page::<ProfilePage>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen()
         .ai_access()
@@ -131,7 +131,7 @@ async fn a_viewer_is_offered_read_alone_and_a_forged_write_is_refused(app: Appli
 
     let forged = app
         .post(TOKENS)
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .with_password_confirmed(&viewer)
         .json(json!({ "name": "Script", "scopes": ["read", "write"], "resources": [], "expiresInDays": 30 }))
         .await;
@@ -140,13 +140,13 @@ async fn a_viewer_is_offered_read_alone_and_a_forged_write_is_refused(app: Appli
 
     // Nor does a token outlive the panel's lifetimes, or cover a resource that the user can't open.
     app.post(TOKENS)
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .with_password_confirmed(&viewer)
         .json(json!({ "name": "Script", "scopes": ["read"], "resources": [], "expiresInDays": 365 }))
         .await
         .assert_status(422);
     app.post(TOKENS)
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .with_password_confirmed(&viewer)
         .json(read_token("Script", &["settings"]))
         .await
@@ -166,7 +166,7 @@ async fn new_token_leaves_out_the_subscribers_whose_data_stays_out_of_ai_clients
         .halogen()
         .tenant(&forge)
         .page::<ProfilePage>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .ai_access()
@@ -179,7 +179,7 @@ async fn new_token_leaves_out_the_subscribers_whose_data_stays_out_of_ai_clients
     assert!(!offer.resources.iter().any(|resource| resource.value == "subscribers"));
 
     app.post(TOKENS)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .with_password_confirmed(&moderator)
         .json(read_token("Script", &["subscribers"]))
         .await
@@ -204,14 +204,14 @@ async fn staff_revoke_their_own_tokens_and_no_one_else_s(app: Application) -> la
 
     // A colleague's token is no token of theirs.
     app.delete(format!("{TOKENS}/{}", theirs.id))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("http://localhost/admin/forge/profile")
         .await
         .assert_not_found();
 
     let revoked = app
         .delete(format!("{TOKENS}/{}", theirs.id))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from("http://localhost/admin/forge/profile")
         .await;
     revoked.assert_redirect_back();
@@ -246,7 +246,7 @@ async fn an_admin_revokes_a_contributor_s_forgotten_token_from_his_staff_page(ap
         .halogen()
         .tenant(&forge)
         .show::<StaffResource>(contributor.id)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
         .ai_access()
@@ -267,14 +267,17 @@ async fn an_admin_revokes_a_contributor_s_forgotten_token_from_his_staff_page(ap
     app.halogen()
         .tenant(&forge)
         .show::<StaffResource>(contributor.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .missing("aiAccess.tokens");
-    app.delete(&url).acting_as_staff(&editor).await.assert_forbidden();
+    app.delete(&url)
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_forbidden();
 
     app.delete(&url)
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .from(&format!("http://localhost/admin/forge/staff/{}", contributor.id))
         .await
         .assert_redirect_back();

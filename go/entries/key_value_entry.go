@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -27,16 +28,22 @@ func NewKeyValueEntry[V any](field *V) *KeyValueEntry {
 	return e
 }
 
-// KeyLabel sets the heading of the keys' column.
-func (e *KeyValueEntry) KeyLabel(label string) *KeyValueEntry {
-	e.pairs.KeyLabel = &label
+// KeyLabel sets the heading of the keys' column: words, or a catalog's
+// label, which reads in the request's locale.
+func (e *KeyValueEntry) KeyLabel[T i18n.Words](label T) *KeyValueEntry {
+	words, key := wordsOf(label)
+	e.pairs.KeyLabel = &words
+	e.setText("keyLabel", key)
 
 	return e
 }
 
-// ValueLabel sets the heading of the values' column.
-func (e *KeyValueEntry) ValueLabel(label string) *KeyValueEntry {
-	e.pairs.ValueLabel = &label
+// ValueLabel sets the heading of the values' column: words, or a catalog's
+// label.
+func (e *KeyValueEntry) ValueLabel[T i18n.Words](label T) *KeyValueEntry {
+	words, key := wordsOf(label)
+	e.pairs.ValueLabel = &words
+	e.setText("valueLabel", key)
 
 	return e
 }

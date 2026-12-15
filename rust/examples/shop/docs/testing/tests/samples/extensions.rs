@@ -83,6 +83,7 @@ mod check_custom_components_props {
 mod check_record_store {
     //#region testing/extensions/6
     use app::models::User;
+    use halogen::testing::StoreFixtures;
     use halogen::testing::prelude::*;
     use serde::Serialize;
 

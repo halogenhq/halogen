@@ -31,7 +31,7 @@ use crate::{Notification, schema};
 /// }
 /// ```
 ///
-/// `#[halogen::database_notification(user = User)]` makes `User` receive it. A notification whose
+/// `#[derive(halogen::DatabaseNotificationStore)]` makes `User` receive it. A notification whose
 /// action opens a URL outside the allowed schemes fails to send, and nothing is stored.
 #[derive(Debug, Clone, Copy)]
 pub struct Database;

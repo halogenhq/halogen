@@ -7,26 +7,24 @@ mod test_autosave {
     use halogen::testing::prelude::*;
     use laravel::testing::prelude::*;
 
-    /// The product's Edit form as it opens, with the fields that its save requires.
-    fn edit_of(product: &Product) -> FormData<Product> {
-        FormData::new()
-            .set(Product::name, &product.name)
-            .set(Product::slug, &product.slug)
-            .set(Product::sku, &product.sku)
-            .set(Product::price, product.price.clone())
-            .set(Product::category_id, product.category_id)
-    }
-
     #[laravel::test]
     async fn an_autosave_keeps_the_description(app: Application) -> laravel::Result<()> {
         let admin = User::factory().create().await?;
         let product = Product::factory().create().await?;
         let description = "<p>Closed-back, 40 hours a charge.</p>";
 
+        let edit = app
+            .halogen()
+            .edit::<ProductResource>(&product.slug)
+            .acting_as(&admin)
+            .await
+            .assert_halogen()
+            .resource::<ProductResource>();
         app.halogen()
             .autosave::<ProductResource>(
                 &product.slug,
-                edit_of(&product).set(Product::description, Some(description.to_owned())),
+                edit.submitted()
+                    .set(Product::description, Some(description.to_owned())),
             )
             .acting_as(&admin)
             .await

@@ -35,43 +35,43 @@ filament: TextInput
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Email addresses](#email) | `email` |  | Check an email address. |
-| [Telephone numbers](#tel) | `tel` |  | Check a phone number. |
-| [Web addresses](#url) | `url` |  | Check a web address. |
-| [Password entry](#password) | `password` |  | Mask the input. |
-| [Password visibility](#revealable) | `revealable` | None | Let users inspect their entry. |
-| [Current password verification](#current_password) | `current_password` | None | Verify the signed-in user's password. |
-| [Locale-aware currency](#money) | `money` | ISO 4217 code | Format currency by locale. |
-| [Numeric text](#numeric) | `numeric` |  | Require numeric text. |
-| [Whole numbers](#integer) | `integer` |  | Require whole numbers. |
-| [Minimum value](#min_value) | `min_value` | the column's number | Set a lower bound. |
-| [Maximum value](#max_value) | `max_value` | the column's number | Set an upper bound. |
-| [Movement increment](#step) | `step` | the column's number | Set the browser increment. |
-| [Required multiples](#multiple_of) | `multiple_of` | the column's number | Enforce a divisor. |
-| [Greater than another field](#gt) | `gt` | another number column | Require a greater value. |
-| [At least another field](#gte) | `gte` | another number column | Allow equality or greater. |
-| [Less than another field](#lt) | `lt` | another number column | Require a smaller value. |
-| [At most another field](#lte) | `lte` | another number column | Allow equality or smaller. |
-| [Leading text](#prefix) | `prefix` | `impl Into<String>` | Add leading text. |
-| [Trailing text](#suffix) | `suffix` | `impl Into<String>` | Add trailing text. |
-| [Leading icon](#prefix_icon) | `prefix_icon` | `Icon` | Add a leading icon. |
-| [Trailing icon](#suffix_icon) | `suffix_icon` | `Icon` | Add a trailing icon. |
-| [Copy button](#copyable) | `copyable` | None | Offer a clipboard button. |
-| [Leading server action](#prefix_action) | `prefix_action` | Action type parameter | Run a server action before the input. |
-| [Trailing server action](#suffix_action) | `suffix_action` | Action type parameter | Run a server action after the input. |
-| [Leading browser action](#prefix_client_action) | `prefix_client_action` | `ClientAction` | Place a local action first. |
-| [Trailing browser action](#suffix_client_action) | `suffix_client_action` | `ClientAction` | Place a local action last. |
-| [Input masks](#mask) | `mask` | `Money` or `Pattern` | Guide entry with a pattern. |
-| [Suggested text](#datalist) | `datalist` | values | Offer suggestions. |
-| [Touch-keyboard capitalization](#autocapitalize) | `autocapitalize` | `Autocapitalize` | Hint at capitalization. |
-| [Browser autofill](#autocomplete) | `autocomplete` | `Autocomplete` | Identify the autofill value. |
-| [Whitespace removal](#trim) | `trim` |  | Trim surrounding whitespace. |
-| [Preserved whitespace](#without_trim) | `without_trim` | None | Preserve surrounding whitespace. |
-| [Character removal](#strip_characters) | `strip_characters` | characters | Remove specified characters. |
-| [Derived text](#derive_from) | `derive_from` | columns and a `Derive` or a template | Follow another field. |
-| [Text from a template](#derive_from_template) | `derive_from_template` | columns and a `Derive` or a template | Combine several values. |
-| [Initial value](#default) | `default` | A value compatible with the column | Set a fixed Create value. |
-| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute a Create value. |
+| [Email addresses](#email) | `email` | None | Checks an email address. |
+| [Telephone numbers](#tel) | `tel` | None | Checks a phone number. |
+| [Web addresses](#url) | `url` | None | Checks a web address. |
+| [Password entry](#password) | `password` | None | Masks the input. |
+| [Password visibility](#revealable) | `revealable` | None | Lets users inspect their entry. |
+| [Current password verification](#current_password) | `current_password` | None | Verifies the signed-in user's password. |
+| [Locale-aware currency](#money) | `money` | an ISO 4217 code | Formats currency by locale. |
+| [Numeric text](#numeric) | `numeric` | None | Requires numeric text. |
+| [Whole numbers](#integer) | `integer` | None | Requires whole numbers. |
+| [Minimum value](#min_value) | `min_value` | the column's number | Sets a lower bound. |
+| [Maximum value](#max_value) | `max_value` | the column's number | Sets an upper bound. |
+| [Movement increment](#step) | `step` | the column's number | Sets the browser increment. |
+| [Required multiples](#multiple_of) | `multiple_of` | the column's number | Enforces a divisor. |
+| [Greater than another field](#gt) | `gt` | another number column | Requires a greater value. |
+| [At least another field](#gte) | `gte` | another number column | Requires an equal or greater value. |
+| [Less than another field](#lt) | `lt` | another number column | Requires a smaller value. |
+| [At most another field](#lte) | `lte` | another number column | Requires an equal or smaller value. |
+| [Leading text](#prefix) | `prefix` | `impl Into<Label>` | Adds leading text. |
+| [Trailing text](#suffix) | `suffix` | `impl Into<Label>` | Adds trailing text. |
+| [Leading icon](#prefix_icon) | `prefix_icon` | `Icon` | Adds a leading icon. |
+| [Trailing icon](#suffix_icon) | `suffix_icon` | `Icon` | Adds a trailing icon. |
+| [Copy button](#copyable) | `copyable` | None | Offers a clipboard button. |
+| [Leading server action](#prefix_action) | `prefix_action` | an action type | Runs a server action before the input. |
+| [Trailing server action](#suffix_action) | `suffix_action` | an action type | Runs a server action after the input. |
+| [Leading browser action](#prefix_client_action) | `prefix_client_action` | `ClientAction` | Places a local action first. |
+| [Trailing browser action](#suffix_client_action) | `suffix_client_action` | `ClientAction` | Places a local action last. |
+| [Input masks](#mask) | `mask` | `Money` or `Pattern` | Guides entry with a pattern. |
+| [Suggested text](#datalist) | `datalist` | texts | Offers suggestions. |
+| [Touch-keyboard capitalization](#autocapitalize) | `autocapitalize` | `Autocapitalize` | Hints at capitalization. |
+| [Browser autofill](#autocomplete) | `autocomplete` | `Autocomplete` | Identifies the autofill value. |
+| [Whitespace removal](#trim) | `trim` | None | Trims surrounding whitespace. |
+| [Preserved whitespace](#without_trim) | `without_trim` | None | Preserves surrounding whitespace. |
+| [Character removal](#strip_characters) | `strip_characters` | characters | Removes specified characters. |
+| [Derived text](#derive_from) | `derive_from` | a column and a `Derive` | Follows another field. |
+| [Text from a template](#derive_from_template) | `derive_from_template` | columns and a template | Combines several values. |
+| [Initial value](#default) | `default` | a value compatible with the column | Sets a fixed Create value. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Computes a Create value. |
 
 [Field basics](field-basics.md) covers shared settings. [Validation rules](validation-rules.md) lists constraints and messages.
 
@@ -209,7 +209,7 @@ To attach the comparison to the sale price, use `lt` on that field. Include a re
 
 ## Look
 
-Affixes help users read the value. The submitted input excludes the decorations.
+Affixes help users read the value. The submitted input excludes the decorations. The text of one takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Leading text [#prefix]
 

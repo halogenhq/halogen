@@ -69,17 +69,6 @@ func unsubscribed(t *testing.T, ctx context.Context) int {
 	return count
 }
 
-// member returns the staff member who first took role.
-func member(t *testing.T, ctx context.Context, role models.Role) *models.User {
-	t.Helper()
-	user, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return &user
-}
-
 // Unsubscribing a partner's closed list selects more readers than a request
 // writes in time, so it runs on the queue: a job for each chunk of 100
 // readers, each of which checks the policy and the action again, and a
@@ -90,7 +79,7 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 	keys := closedList(t, ctx, 250)
 	queue := queuetest.New(client)
 	notifications := notificationtest.New(client)
-	linh := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+	linh := tests.As(t, client, models.RoleAdmin)
 
 	halogentest.CallBulkAction(linh.From(subscribersList), subscribersList, "unsubscribe-selected", keys, nil).
 		AssertRedirect(subscribersList).
@@ -122,7 +111,7 @@ func TestUnsubscribingAWholeListRunsOnTheQueueAChunkAtATime(t *testing.T) {
 	if count := unsubscribed(t, ctx); count != 250 {
 		t.Errorf("the run left %d of 250 readers unsubscribed", count)
 	}
-	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, member(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
 		return n.Title == "Unsubscribe: done for 249, skipped 1." && n.Status == schema.StatusWarning
 	})
 }
@@ -135,8 +124,8 @@ func TestAQueuedRunStopsOnceItsMemberLeavesTheTitle(t *testing.T) {
 	ctx := client.Context()
 	keys := closedList(t, ctx, 150)
 	queue := queuetest.New(client)
-	moderator := member(t, ctx, models.RoleModerator)
-	browser := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "moderator")
+	moderator := tests.Staff(t, ctx, models.RoleModerator)
+	browser := tests.As(t, client, models.RoleModerator)
 
 	halogentest.CallBulkAction(browser.From(subscribersList), subscribersList, "unsubscribe-selected", keys, nil).
 		AssertRedirect(subscribersList)
@@ -166,8 +155,7 @@ func TestAQueuedRunIsCancelledByTheMemberWhoStartedIt(t *testing.T) {
 	ctx := client.Context()
 	keys := closedList(t, ctx, 250)
 	notifications := notificationtest.New(client)
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	linh := actAs(client.Client.NewBrowser(), "admin")
+	linh := tests.As(t, client, models.RoleAdmin)
 
 	halogentest.CallBulkAction(linh.From(subscribersList), subscribersList, "unsubscribe-selected", keys, nil).
 		AssertRedirect(subscribersList)
@@ -184,7 +172,7 @@ func TestAQueuedRunIsCancelledByTheMemberWhoStartedIt(t *testing.T) {
 		t.Errorf("the run cancels at %s, want %s", url, cancel)
 	}
 
-	actAs(client.Client.NewBrowser(), "moderator").Delete(cancel).AssertNotFound()
+	tests.As(t, client, models.RoleModerator).Delete(cancel).AssertNotFound()
 	linh.WithoutRedirects().From(subscribersList).Delete(cancel).AssertRedirect(subscribersList)
 	linh.Get(subscribersList).AssertProp("queuedRuns.0.isCancelled", true)
 
@@ -192,7 +180,7 @@ func TestAQueuedRunIsCancelledByTheMemberWhoStartedIt(t *testing.T) {
 	if count := unsubscribed(t, ctx); count != 0 {
 		t.Errorf("the cancelled run unsubscribed %d readers", count)
 	}
-	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, member(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
 		return n.Title == "Unsubscribe: done for 0, skipped 250." && n.Body != nil && *n.Body == "250 not attempted: the run was cancelled."
 	})
 	// A cancelled run shows once more, then leaves the pages.
@@ -248,18 +236,18 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 	sent := mailtest.New(client)
 	notifications := notificationtest.New(client)
 	events := eventtest.New(client, eventtest.Only(halogen.ActionRan{}, halogen.BulkActionRan{}))
-	linh := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+	linh := tests.As(t, client, models.RoleAdmin)
 
 	page := linh.Get(view).AssertOK().
 		AssertProp("headerActions.0.name", "send-issue").
 		AssertProp("headerActions.0.requiresConfirmation", true)
-	halogentest.AssertRecordActionEnabled(t, page, "", "send-issue")
-	halogentest.AssertRecordActionDisabled(t, linh.Get(issues+strconv.FormatInt(empty.ID, 10)), "", "send-issue", "")
+	halogentest.AssertRecordActionEnabled(t, page, "send-issue")
+	halogentest.AssertRecordActionDisabled(t, linh.Get(issues+strconv.FormatInt(empty.ID, 10)), "send-issue", "")
 
 	halogentest.CallAction(linh.From(view), view, "send-issue", nil).
 		AssertRedirect(view).
 		AssertFlash("toasts.0.title", "Send is running in the background.")
-	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, member(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
+	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, tests.Staff(t, ctx, models.RoleAdmin), func(n schema.Notification) bool {
 		return n.Title == fmt.Sprintf("Sent to %d readers.", readers) && n.Status == schema.StatusSuccess
 	})
 	// The run on the queue is the issue's own, as a send during the request.
@@ -281,7 +269,7 @@ func TestTheViewPageSendsTheIssueToTheSubscribedReadersOnce(t *testing.T) {
 	}
 
 	// A sent issue goes out once.
-	halogentest.AssertRecordActionHidden(t, linh.Get(view), "", "send-issue")
+	halogentest.AssertRecordActionHidden(t, linh.Get(view), "send-issue")
 	halogentest.CallAction(linh, view, "send-issue", nil).AssertForbidden()
 	sent.AssertQueuedTimes[admin.IssueEmail](readers)
 }

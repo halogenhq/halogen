@@ -1,6 +1,7 @@
 use std::marker::PhantomData;
 
 use super::content;
+use crate::i18n::Label;
 use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility};
 
 /// A placeholder among a form's components for something that has nothing to show yet, with an
@@ -13,8 +14,8 @@ use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility};
 ///     .visible_when(field(Issue::sponsor_id).blank())
 /// ```
 pub struct EmptyState<M> {
-    heading: String,
-    description: Option<String>,
+    heading: Label,
+    description: Option<Label>,
     icon: Option<Icon>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
@@ -34,8 +35,9 @@ impl<M> std::fmt::Debug for EmptyState<M> {
 }
 
 impl<M> EmptyState<M> {
-    /// A placeholder headed `heading`, which says what has nothing to show.
-    pub fn new(heading: impl Into<String>) -> Self {
+    /// A placeholder headed `heading`, which says what has nothing to show, as words or a key of the
+    /// application's [`Catalog`](crate::i18n::Catalog).
+    pub fn new(heading: impl Into<Label>) -> Self {
         Self {
             heading: heading.into(),
             description: None,
@@ -49,7 +51,7 @@ impl<M> EmptyState<M> {
     }
 
     /// Shows `description` under the heading, such as what to do next.
-    pub fn description(mut self, description: impl Into<String>) -> Self {
+    pub fn description(mut self, description: impl Into<Label>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -62,8 +64,8 @@ impl<M> EmptyState<M> {
 
     fn to_builtin(&self) -> schema::EmptyState {
         schema::EmptyState {
-            heading: self.heading.clone(),
-            description: self.description.clone(),
+            heading: self.heading.text(),
+            description: self.description.as_ref().map(Label::text),
             icon: self.icon,
             column_span: self.column_span,
             column_start: self.column_start,
@@ -81,6 +83,7 @@ mod tests {
 
     use super::*;
     use crate::form::{FormComponent, Operation};
+    use crate::i18n::TestCatalog;
     use crate::model_column::fixtures::Post;
 
     #[test]
@@ -99,6 +102,27 @@ mod tests {
                 "icon": "inbox",
                 "hiddenOn": ["create"],
             })
+        );
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    fn its_words_read_in_the_requests_locale(_app: laravel::Application) {
+        let empty = EmptyState::<Post>::new(TestCatalog::Calendar).description(TestCatalog::Calendar);
+        let shown = || serde_json::to_value(FormComponent::<Post>::to_schema(&empty)).unwrap();
+        assert_eq!(
+            shown(),
+            json!({ "component": "EmptyState", "heading": "Calendar", "description": "Calendar" })
+        );
+        crate::i18n::set_locale("vi");
+        assert_eq!(
+            shown(),
+            json!({ "component": "EmptyState", "heading": "Lịch", "description": "Lịch" })
         );
     }
 }

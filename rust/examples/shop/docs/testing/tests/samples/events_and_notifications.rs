@@ -6,17 +6,10 @@ mod assert_write_event {
     use app::admin::resources::{CustomerResource, OrderResource};
     use app::models::{Customer, Order, User};
     use halogen::events::{ActionRan, RecordUpdated};
+    use halogen::testing::assert_write_event;
     use halogen::testing::prelude::*;
     use laravel::event;
     use laravel::testing::prelude::*;
-
-    /// The customer's Edit form as it opens, with the fields that its save requires.
-    fn edit_of(customer: &Customer) -> FormData<Customer> {
-        FormData::new()
-            .set(Customer::name, &customer.name)
-            .set(Customer::email, &customer.email)
-            .set(Customer::country, &customer.country)
-    }
 
     #[laravel::test]
     async fn a_move_and_a_shipment_leave_their_events(
@@ -26,11 +19,18 @@ mod assert_write_event {
         let customer = Customer::factory().create().await?;
         let order = Order::factory().create().await?;
 
+        let edit = app
+            .halogen()
+            .edit::<CustomerResource>(customer.id)
+            .acting_as(&staff)
+            .await
+            .assert_halogen()
+            .resource::<CustomerResource>();
         let events = event::fake();
         app.halogen()
             .update::<CustomerResource>(
                 customer.id,
-                edit_of(&customer).set(Customer::country, "Japan"),
+                edit.submitted().set(Customer::country, "Japan"),
             )
             .acting_as(&staff)
             .await
@@ -62,6 +62,7 @@ mod assert_security_event {
     //#region testing/events-and-notifications/2
     use app::models::User;
     use halogen::events::LoginFailed;
+    use halogen::testing::assert_security_event;
     use halogen::testing::prelude::*;
     use laravel::event;
     use laravel::testing::prelude::*;

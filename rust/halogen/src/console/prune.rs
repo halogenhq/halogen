@@ -3,7 +3,7 @@ use std::sync::Arc;
 use laravel::console::{Console, command};
 use laravel::prelude::*;
 use laravel::stream::TryStreamExt;
-use laravel::time::{Span, ZonedDateTime};
+use laravel::time::{ZonedDateTime, ZonedDateTimeArithmetic};
 
 use crate::Resource;
 use crate::activity_log::store::PruneActivity;
@@ -31,14 +31,14 @@ pub(crate) struct PanelFiles {
     /// import failed on, and the rows that a batch which never finished left behind.
     retention: i64,
     /// The activity log whose older entries go, with its panel's path and how long they stay.
-    activity_log: Option<(String, Span, Arc<dyn PruneActivity>)>,
+    activity_log: Option<(String, ZonedDateTimeArithmetic, Arc<dyn PruneActivity>)>,
     /// The resources with an import of their own or of a relation manager, whose record of the rows
     /// that old imports wrote goes.
     imports: Vec<Arc<dyn PruneImportedRows>>,
     /// The discussions, whose messages of the records that no longer exist go.
     discussions: Option<PruneDiscussions>,
     /// The collaborative fields' drafts, whose idle ones go, with their panel's path and how long they stay.
-    collaboration_drafts: Option<(String, Span, Arc<dyn PanelDrafts>)>,
+    collaboration_drafts: Option<(String, ZonedDateTimeArithmetic, Arc<dyn PanelDrafts>)>,
     /// The users' personal access tokens, whose expired and revoked ones go a day later.
     access_tokens: Option<Arc<dyn PruneAccessTokens>>,
     /// The OAuth server's codes and tokens, whose expired and revoked ones go a day later.
@@ -223,9 +223,16 @@ async fn prune_panel(files: &PanelFiles, console: &mut Console) -> bool {
         }
     }
     if let Some((panel, retention, store)) = &files.activity_log {
-        match prune_activity(&**store, panel, *retention).await {
-            Ok(deleted) => console.success(format!(
-                "Deleted {deleted} activity log entries older than {retention:#}."
+        let pruned = match retained_since(laravel::now(), *retention, "the activity log's retention") {
+            Ok(since) => {
+                let deleted = store.prune(panel, &since).await;
+                deleted.map(|deleted| (deleted, since))
+            }
+            Err(error) => Err(error),
+        };
+        match pruned {
+            Ok((deleted, since)) => console.success(format!(
+                "Deleted {deleted} activity log entries written before {since}."
             )),
             Err(error) => {
                 laravel::report(error);
@@ -248,12 +255,15 @@ async fn prune_panel(files: &PanelFiles, console: &mut Console) -> bool {
     }
     if let Some((panel, retention, store)) = &files.collaboration_drafts {
         let pruned = match retained_since(laravel::now(), *retention, "the collaborative drafts' retention") {
-            Ok(since) => store.prune(panel, &since).await,
+            Ok(since) => {
+                let deleted = store.prune(panel, &since).await;
+                deleted.map(|deleted| (deleted, since))
+            }
             Err(error) => Err(error),
         };
         match pruned {
-            Ok(deleted) => console.success(format!(
-                "Deleted {deleted} collaborative drafts left idle for more than {retention:#}."
+            Ok((deleted, since)) => console.success(format!(
+                "Deleted {deleted} collaborative drafts left idle since {since}."
             )),
             Err(error) => {
                 laravel::report(error);
@@ -304,22 +314,11 @@ fn ulid_text(millis: u64, random: u128) -> String {
     text.parse::<laravel::str::Ulid>().map_or(text, |id| id.to_string())
 }
 
-/// Deletes the entries of the activity log of `panel` written more than `retention` ago, counted back
-/// on the calendar from now, and returns how many it deleted.
-async fn prune_activity(store: &dyn PruneActivity, panel: &str, retention: Span) -> laravel::Result<u64> {
-    store
-        .prune(
-            panel,
-            &retained_since(laravel::now(), retention, "the activity log's retention")?,
-        )
-        .await
-}
-
 /// The moment `retention` before `now`, counted back on the calendar, in RFC 3339.
-fn retained_since(now: ZonedDateTime, retention: Span, what: &str) -> laravel::Result<String> {
+fn retained_since(now: ZonedDateTime, retention: ZonedDateTimeArithmetic, what: &str) -> laravel::Result<String> {
     let before = now
         .checked_sub(retention)
-        .map_err(|error| laravel::Error::msg(format!("{what} `{retention}`: {error}")))?;
+        .map_err(|error| laravel::Error::msg(format!("{what}: {error}")))?;
     Ok(before.timestamp().to_string())
 }
 
@@ -385,7 +384,7 @@ mod tests {
 
     struct Memory;
 
-    impl crate::collaboration::CollaborationDraftStore for Memory {
+    impl crate::store::CollaborationDraftStore for Memory {
         async fn find(_: &crate::collaboration::Document<'_>) -> laravel::Result<Option<crate::collaboration::Draft>> {
             Ok(None)
         }
@@ -430,7 +429,6 @@ mod tests {
             ("/members", days_ago(90)),
         ];
         let drafts = crate::collaboration::drafts::Drafts::of::<Memory>();
-        assert_eq!(drafts.retention.get_days(), 30, "a month unless the panel sets one");
         let since = retained_since(
             now.to_zoned_datetime(laravel::time::tz::TimeZone::UTC),
             drafts.retention,

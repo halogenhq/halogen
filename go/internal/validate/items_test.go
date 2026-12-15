@@ -1,12 +1,16 @@
 package validate_test
 
 import (
+	"encoding/json/jsontext"
 	"errors"
 	"net/http"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/validate"
 )
@@ -26,5 +30,43 @@ func TestAListOverTheItemsItProcessesIsA413(t *testing.T) {
 	failure, ok := errors.AsType[*web.Error](err)
 	if !ok || failure.Status != http.StatusRequestEntityTooLarge || failure.Message != "The `speakers` field processes at most 2 items." {
 		t.Errorf("a list past its cap fails with %#v", err)
+	}
+}
+
+func TestTheErrorOverABlocksMostNamesItInTheRequestsLocale(t *testing.T) {
+	type sponsor struct {
+		Name string `json:"name"`
+	}
+	type block struct {
+		Type string         `json:"type"`
+		Data jsontext.Value `json:"data"`
+	}
+	type letter struct {
+		Sections db.JSON[[]block] `json:"sections"`
+	}
+	catalog := i18n.NewCatalog("forge", "sponsor").
+		Messages("en", []byte(`{"sponsor": "Sponsor"}`)).
+		Messages("vi", []byte(`{"sponsor": "Nhà tài trợ"}`))
+	probe, l := bind.NewProbe[letter]()
+	bound, err := form.New(form.NewBuilder(&l.Sections).
+		Block(form.NewBuilderBlock("sponsor", func(s *sponsor) []form.Component {
+			return []form.Component{form.NewTextInput(&s.Name)}
+		}).Label(catalog.Label("sponsor")).MaxItems(1))).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for locale, want := range map[string]string{
+		"en": "The sections field holds at most 1 Sponsor block.",
+		"vi": "The sections field holds at most 1 Nhà tài trợ block.",
+	} {
+		r := run(`{"sections":[{"type":"sponsor","data":{"name":"Ferris"}},{"type":"sponsor","data":{"name":"Gopher"}}]}`)
+		_, err := validate.Input[letter](r.WithContext(i18n.WithLocale(r.Context(), locale)), "", bound.Inputs)
+		invalid, ok := errors.AsType[*web.InputError](err)
+		if !ok {
+			t.Fatalf("a second sponsor answers %v", err)
+		}
+		if len(invalid.Fields) != 1 || invalid.Fields[0].Field != "sections" || invalid.Fields[0].Messages[0] != want {
+			t.Errorf("a second sponsor fails with %+v in %s", invalid.Fields, locale)
+		}
 	}
 }

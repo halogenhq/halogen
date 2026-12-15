@@ -68,7 +68,7 @@ func TestThePanelBootsWithItsBilling(t *testing.T) {
 
 func TestASubscribedTitleOpensItsPages(t *testing.T) {
 	client := tests.New(t, withPanel(billedDesk()))
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	editor.Get("/press/forge/tags").AssertOK()
 	editor.Get("/press/forge/masthead").AssertOK().
@@ -79,7 +79,7 @@ func TestASubscribedTitleOpensItsPages(t *testing.T) {
 
 func TestAnUnsubscribedTitlesVisitGoesToItsBillingWithAToast(t *testing.T) {
 	client := tests.New(t, withPanel(billedDesk()))
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	version := versionOf(t, editor.Get("/press/forge/masthead").AssertOK())
 
 	editor.WithoutRedirects().WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).Get("/press/anvil/tags").
@@ -93,7 +93,7 @@ func TestAnUnsubscribedTitlesVisitGoesToItsBillingWithAToast(t *testing.T) {
 
 func TestAResourceOrAPageThatNeedsNoSubscriptionStaysOpen(t *testing.T) {
 	client := tests.New(t, withPanel(billedDesk()))
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	editor.Get("/press/anvil/categories").AssertOK()
 	editor.Get("/press/anvil/style-guide").AssertOK()
@@ -105,7 +105,7 @@ func TestAnUnsubscribedTitlesWriteRunsNothing(t *testing.T) {
 	ctx := client.Context()
 	anvil := title(t, ctx, "anvil")
 	tag := create(t, ctx, &models.Tag{PublicationID: anvil.ID, Name: "Soldering", Handle: "soldering"})
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	update := "/press/anvil/tags/" + strconv.FormatInt(tag.ID, 10)
 	name := func() string {
 		stored, err := model.Find[models.Tag](ctx, tag.ID)
@@ -127,7 +127,7 @@ func TestAnUnsubscribedTitlesWriteRunsNothing(t *testing.T) {
 
 func TestTheBillingPageAndTheLogoutStayOpen(t *testing.T) {
 	client := tests.New(t, withPanel(billedDesk()))
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	version := versionOf(t, editor.Get("/press/forge/masthead").AssertOK())
 
 	editor.Get("/press/anvil/billing").AssertRedirect("https://billing.example.com/portal/anvil")
@@ -169,7 +169,7 @@ func TestANestedResourceNeedsItsSubscriptionUnderItsParentsRecord(t *testing.T) 
 		return n
 	}
 	before := count()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	parent := "/press/anvil/meetups/" + strconv.FormatInt(meetup.ID, 10)
 
 	editor.Get("/press/anvil/meetups").AssertOK()

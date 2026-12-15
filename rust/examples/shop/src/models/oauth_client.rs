@@ -9,7 +9,8 @@ use crate::models::User;
 /// An AI client that staff connect to the shop's MCP server, such as Claude, known by its
 /// metadata document or registered, which holds the store of the panel's OAuth server.
 #[model(table = "halogen_oauth_clients")]
-#[halogen::oauth_store(user = User)]
+#[derive(halogen::OauthStore)]
+#[oauth(user = User)]
 pub struct OauthClient {
     pub id: Ulid,
     pub client_id: String,

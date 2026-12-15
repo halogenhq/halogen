@@ -48,7 +48,7 @@ function TenantPopover({
     const t = useTranslator();
     const [open, setOpen] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
-    const runner = useActionRunner('tenant-menu', `${tenant.url}/tenant-menu`);
+    const runner = useActionRunner({ slug: 'tenant-menu', resourceUrl: `${tenant.url}/tenant-menu` });
     const close = () => setOpen(false);
 
     const entry = (item: MenuItem, fallback?: LucideIcon) => {

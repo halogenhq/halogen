@@ -30,7 +30,7 @@ describe('hookProblems', () => {
         `);
         expect(hookProblems(root)).toEqual([
             "<div data-halogen-panel>: data-halogen-panel isn't a frozen hook",
-            '<button data-halogen-button="primary">: data-halogen-button takes solid, outline, ghost, link, icon, badge, not "primary"',
+            '<button data-halogen-button="primary">: data-halogen-button takes solid, outline, link, icon, badge, not "primary"',
             '<span data-halogen-color="teal">: data-halogen-color takes a schema color, not "teal"',
             '<div data-halogen-card="wide">: data-halogen-card marks its part by its presence, and takes no value',
             '<a data-halogen-navigation-item data-halogen-state="open">: data-halogen-state is one of active, inactive, not "open"',

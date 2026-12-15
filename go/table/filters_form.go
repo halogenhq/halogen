@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
 )
@@ -89,6 +91,9 @@ func (t *Table) FiltersFormSchema(parts ...FiltersFormPart) *Table {
 // [FiltersSection].
 type FiltersFormPart interface {
 	filtersFormPart() schema.FiltersFormComponent
+	// requestTexts returns the catalog's labels of the part's texts by their
+	// prop, which each request reads in its locale.
+	requestTexts() texts
 }
 
 // FiltersGrid is a grid of some of a table's filters in its filters form, in
@@ -126,6 +131,7 @@ func (g *FiltersGrid) filtersFormPart() schema.FiltersFormComponent {
 type FiltersSection struct {
 	heading     string
 	description string
+	texts       texts
 	columns     *schema.Responsive[int]
 	collapsible bool
 	filters     []string
@@ -137,9 +143,12 @@ func NewFiltersSection(heading string) *FiltersSection {
 	return &FiltersSection{heading: heading}
 }
 
-// Description sets the text under the heading.
-func (s *FiltersSection) Description(description string) *FiltersSection {
-	s.description = description
+// Description sets the text under the heading: words, or a catalog's label,
+// which reads in the request's locale.
+func (s *FiltersSection) Description[T i18n.Words](description T) *FiltersSection {
+	var key *i18n.Label
+	s.description, key = wordsOf(description)
+	s.texts.set("description", key)
 
 	return s
 }
@@ -186,9 +195,14 @@ func (s *FiltersSection) filtersFormPart() schema.FiltersFormComponent {
 	return part
 }
 
+func (g *FiltersGrid) requestTexts() texts { return nil }
+
+func (s *FiltersSection) requestTexts() texts { return s.texts }
+
 // layOutFilters writes the filters form into table, whose filters are bound,
 // and returns what its parts name that the table lacks.
-func (f filtersForm) layOutFilters(table *schema.Table) error {
+func (f filtersForm) layOutFilters(bound *bind.Table) error {
+	table := &bound.Schema
 	layout := table.FiltersLayout
 	table.FiltersFormColumns = grid.Columns(filtersFormColumns)
 	if f.columns != nil {
@@ -222,6 +236,7 @@ func (f filtersForm) layOutFilters(table *schema.Table) error {
 			named = append(named, name)
 		}
 		table.FiltersFormSchema = append(table.FiltersFormSchema, component)
+		adjust(bound, bind.TableAdjustment{Part: bind.TableFiltersForm, Index: len(table.FiltersFormSchema) - 1, Texts: part.requestTexts().messages()})
 	}
 
 	return errors.Join(problems...)

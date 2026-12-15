@@ -16,7 +16,7 @@ pub mod add_authorized_reports_page {
     //#region widgets/dashboards/3
     use halogen::i18n::Label;
     use halogen::widgets::Widgets;
-    use halogen::{Dashboard, HasLabel, Icon, PanelPage};
+    use halogen::{Dashboard, Icon, PanelPage};
     use laravel::auth::Access;
 
     use crate::admin::Department;
@@ -30,12 +30,14 @@ pub mod add_authorized_reports_page {
         type User = User;
         const SLUG: &'static str = "reports";
         const NAVIGATION_ICON: Option<Icon> = Some(Icon::ChartLine);
-        const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> =
-            Some(&Department::Sales);
         const NAVIGATION_SORT: Option<i32> = Some(3);
 
         fn title() -> Label {
             "Reports".into()
+        }
+
+        fn navigation_group() -> Option<Label> {
+            Some(Department::Sales.into())
         }
     }
 

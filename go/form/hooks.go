@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 
 	"halogenhq.dev/halogen/i18n"
@@ -102,15 +103,17 @@ func (f *field[F]) MutateDehydratedStateFunc[V any](hook func(value V) V) F {
 // within outer's form, the props that each request gives it.
 func (f *field[F]) finish(component *schema.Component, input *bind.Input, outer visibility) error {
 	problems := f.hook(input)
+	input.LabelKey = f.labelKey
 	props := f.requestProps()
 	if props != nil {
 		outer.adjusting.mark(component, bind.Adjustment{Props: props})
 	}
-	if f.labelKey != nil {
+	switch {
+	case f.attribute != nil:
+		input.AttributeFunc = f.attribute.Message
+	case f.labelKey != nil:
 		label := *f.labelKey
-		if f.attribute == "" {
-			input.AttributeFunc = func(ctx context.Context) string { return attributeOf(label.Message(ctx)) }
-		}
+		input.AttributeFunc = func(ctx context.Context) string { return attributeOf(label.Message(ctx)) }
 	}
 
 	return errors.Join(problems...)
@@ -234,25 +237,47 @@ func hydrate(hooks []typedHook, stored jsontext.Value) (jsontext.Value, error) {
 // that takes none.
 func (f *field[F]) requestProps() func(ctx context.Context) (map[string]any, error) {
 	texts := map[string]i18n.Label{}
-	for prop, label := range map[string]*i18n.Label{
-		"label":       f.labelKey,
-		"placeholder": f.placeholderKey,
-		"helperText":  f.helperTextKey,
-		"hint":        f.hintKey,
-	} {
+	labels := map[string]*i18n.Label{
+		"label":           f.labelKey,
+		"placeholder":     f.placeholderKey,
+		"helperText":      f.helperTextKey,
+		"hint":            f.hintKey,
+		"hintIconTooltip": f.hintIconTooltipKey,
+	}
+	if own, ok := any(f.self).(interface{ requestTexts() map[string]*i18n.Label }); ok {
+		maps.Copy(labels, own.requestTexts())
+	}
+	for prop, label := range labels {
 		if label != nil {
 			texts[prop] = *label
 		}
 	}
+	var ownProps func(ctx context.Context) (map[string]any, error)
+	if own, ok := any(f.self).(interface {
+		requestOwnProps() func(ctx context.Context) (map[string]any, error)
+	}); ok {
+		ownProps = own.requestOwnProps()
+	}
+	slots := f.presentation.requestSlots()
 	liveByDefault := f.presentation.liveValidation == nil
 	seconds, followsSeconds := any(f.self).(interface{ followsSeconds() bool })
 	secondsByDefault := followsSeconds && seconds.followsSeconds()
-	if len(texts) == 0 && !liveByDefault && !secondsByDefault {
+	if len(texts) == 0 && ownProps == nil && slots == nil && !liveByDefault && !secondsByDefault {
 		return nil
 	}
 
 	return func(ctx context.Context) (map[string]any, error) {
 		props := map[string]any{}
+		if ownProps != nil {
+			own, err := ownProps(ctx)
+			if err != nil {
+				return nil, err
+			}
+			maps.Copy(props, own)
+		}
+		if slots != nil {
+			maps.Copy(props, slots(ctx))
+		}
 		for prop, label := range texts {
 			props[prop] = label.Message(ctx)
 		}

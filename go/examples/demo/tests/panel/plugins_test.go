@@ -87,7 +87,7 @@ func TestASlugThatThePluginTakesFailsTheBootNamingIt(t *testing.T) {
 
 func TestWritersReadTheRedirectsBannerOnPostEditPagesAndGuestsGetNone(t *testing.T) {
 	client := tests.New(t)
-	author := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 	dashboard := author.Get("/admin/forge").AssertOK()
 	hooks := dashboard.Prop[[]map[string]any]("panel.renderHooks")
 	if len(hooks) != 1 || hooks[0]["hook"] != "pageHeaderHeadingAfter" || hooks[0]["component"] != "RedirectsNotice" ||
@@ -125,20 +125,19 @@ func sidebarItem(t *testing.T, browser *webtest.Client, label string) (*schema.N
 
 func TestTheEditorsFindLostLinksInSearchConsole(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
-	console, _ := sidebarItem(t, actAs(client.Client.NewBrowser(), "editor"), "Search Console")
+	console, _ := sidebarItem(t, tests.As(t, client, models.RoleEditor), "Search Console")
 	if console == nil || console.URL != "https://search.google.com/search-console/index?resource_id=https://theforge.example/" ||
 		console.OpenURLInNewTab == nil || !*console.OpenURLInNewTab || console.Icon != "search-check" {
 		t.Errorf("the editor's Search Console is %+v", console)
 	}
-	if console, _ := sidebarItem(t, actAs(client.Client.NewBrowser(), "viewer"), "Search Console"); console != nil {
+	if console, _ := sidebarItem(t, tests.As(t, client, models.RoleViewer), "Search Console"); console != nil {
 		t.Errorf("viewers keep no links, but see %+v", console)
 	}
 }
 
 func TestThePluginsLinkFilesUnderTheDeskOfTheClusterThatHoldsItsPages(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	for _, label := range []string{"Website", "Search Console"} {
 		if _, group := sidebarItem(t, editor, label); group != "Administration" {
 			t.Errorf("%s is in %q", label, group)
@@ -164,7 +163,7 @@ func TestThePluginsCodeReadsThePluginThatThePanelAdded(t *testing.T) {
 
 func TestThePluginsStylesheetFollowsThePanels(t *testing.T) {
 	client := tests.New(t)
-	author := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 	html := author.Get("/admin/forge").AssertOK().Body
 	theme, plugin := strings.Index(html, "theme.css?id="), strings.Index(html, `/vendor/redirects/redirects.css?id=`)
 	if theme < 0 || plugin < theme {
@@ -179,8 +178,7 @@ func TestTheEditorsNoticeCountsTheRedirectsThatLeadNowhere(t *testing.T) {
 	if err := model.Create(ctx, &redirects.Redirect{FromPath: "/posts/rust-weekly", ToPath: "/posts/rust-in-2027"}); err != nil {
 		t.Fatal(err)
 	}
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	page := actAs(client.Client.NewBrowser(), "editor").Get("/admin/forge").AssertOK().AssertPropMissing("renderHookProps")
+	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge").AssertOK().AssertPropMissing("renderHookProps")
 	hooks := page.Prop[[]map[string]any]("panel.renderHooks")
 	notice := slices.IndexFunc(hooks, func(hook map[string]any) bool { return hook["component"] == "BrokenLinksNotice" })
 	if notice < 0 || hooks[notice]["hook"] != "sidebarNavEnd" || hooks[notice]["props"] != nil {
@@ -197,7 +195,7 @@ func TestTheEditorsNoticeCountsTheRedirectsThatLeadNowhere(t *testing.T) {
 
 	// A writer keeps no links, so neither the notice nor its props are
 	// theirs.
-	page = actAs(client.Client.NewBrowser(), "author").Get("/admin/forge").AssertOK()
+	page = tests.As(t, client, models.RoleAuthor).Get("/admin/forge").AssertOK()
 	if slices.ContainsFunc(page.Prop[[]map[string]any]("panel.renderHooks"), func(hook map[string]any) bool { return hook["component"] == "BrokenLinksNotice" }) {
 		t.Error("the author gets the editors' notice")
 	}

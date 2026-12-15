@@ -12,7 +12,6 @@ use halogen::{Notification, Status};
 use laravel::event;
 use laravel::testing::prelude::*;
 
-use crate::support::ActingAsStaff;
 use crate::support::{draft, forge, pending_comment, staff};
 
 /// Approves `comments` from the queue's selection as `moderator`, and returns the URL of the undo
@@ -22,7 +21,7 @@ async fn approve_selected(app: &Application, moderator: &User, comments: &[i64])
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<CommentResource, ApproveSelected>(comments.iter().copied(), ())
-        .acting_as_staff(moderator)
+        .acting_as_past_challenge(moderator)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
@@ -47,14 +46,14 @@ async fn a_moderator_undoes_a_bulk_approve_but_for_a_comment_changed_since(app: 
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, MarkAsSpam>(comments[0], ())
-        .acting_as_staff(&colleague)
+        .acting_as_past_challenge(&colleague)
         .await
         .assert_redirect();
 
     let events = event::fake();
     app.halogen::<User>()
         .undo(&undo)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
@@ -93,7 +92,7 @@ async fn an_approval_from_a_posts_comments_page_is_undone_from_its_toast(app: Ap
 
     let undo = comments
         .call_action::<Approve>(comment.id, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from(&from)
         .follow_redirects()
         .await
@@ -106,12 +105,12 @@ async fn an_approval_from_a_posts_comments_page_is_undone_from_its_toast(app: Ap
 
     app.halogen::<User>()
         .undo(&undo)
-        .acting_as_staff(&colleague)
+        .acting_as_past_challenge(&colleague)
         .await
         .assert_not_found();
     app.halogen::<User>()
         .undo(&undo)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from(&from)
         .follow_redirects()
         .await
@@ -135,22 +134,22 @@ async fn an_undo_works_once_for_whom_ran_it_until_its_toast_closes_or_it_expires
 
     app.halogen::<User>()
         .undo(&undo)
-        .acting_as_staff(&colleague)
+        .acting_as_past_challenge(&colleague)
         .await
         .assert_not_found();
     app.halogen::<User>()
         .undo(&undo.replace("/comments/", "/posts/"))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
     app.halogen::<User>()
         .undo(&undo)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     app.halogen::<User>()
         .undo(&undo)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
     assert_eq!(Comment::find_or_fail(first).await?.status, CommentStatus::Pending);
@@ -159,17 +158,17 @@ async fn an_undo_works_once_for_whom_ran_it_until_its_toast_closes_or_it_expires
     let closed = approve_selected(&app, &moderator, &[third]).await;
     app.halogen::<User>()
         .forget_undo(&closed)
-        .acting_as_staff(&colleague)
+        .acting_as_past_challenge(&colleague)
         .await
         .assert_not_found();
     app.halogen::<User>()
         .forget_undo(&closed)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_status(204);
     app.halogen::<User>()
         .undo(&closed)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
     assert_eq!(Comment::find_or_fail(third).await?.status, CommentStatus::Approved);
@@ -178,7 +177,7 @@ async fn an_undo_works_once_for_whom_ran_it_until_its_toast_closes_or_it_expires
     app.travel(11.minutes());
     app.halogen::<User>()
         .undo(&expired)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
     assert_eq!(Comment::find_or_fail(second).await?.status, CommentStatus::Approved);

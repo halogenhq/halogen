@@ -5,6 +5,7 @@ mod check_reads_writes_across {
     use app::admin::resources::OrderResource;
     use app::models::{Order, User};
     use halogen::tenancy::Tenant;
+    use halogen::testing::assert_tenant_isolation;
     use halogen::testing::prelude::*;
     use laravel::Application;
 

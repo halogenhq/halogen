@@ -377,10 +377,7 @@ where
 
     /// Sends `request` as the user, past their multi-factor challenge.
     async fn send(&self, request: TestRequest) -> TestResponse {
-        request
-            .acting_as(self.user)
-            .with_multi_factor_challenge_passed(self.user)
-            .await
+        request.acting_as_past_challenge(self.user).await
     }
 
     /// Sends `request`, and asserts that its status is one that `expected` accepts.

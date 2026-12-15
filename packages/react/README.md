@@ -4,7 +4,7 @@
 
 Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-This package draws Halogen's Inertia pages, forms, tables, actions and widgets with React. Each backend's renderer package embeds its prebuilt bundle. Install the npm package to build an application theme or frontend components.
+This package draws Halogen's Inertia pages, forms, tables, actions and widgets with React. Each backend's renderer package embeds its prebuilt bundle. Install the npm package to build an application theme, or components that use the panel's own patterns.
 
 ## Install
 
@@ -16,14 +16,15 @@ Keep both packages on the same Halogen release as your backend.
 
 ## Example
 
-Draw a custom stock column inside a Halogen table:
+Draw a custom column that shows the stock with the panel's status badge:
 
 ```tsx
 import type { CustomColumnProps } from '@halogenhq/core';
-import { Badge } from '@halogenhq/react';
+import { StatusBadge } from '@halogenhq/react';
 
-export default function StockLevel({ value }: CustomColumnProps) {
-    return <Badge variant="outline">{String(value ?? '')}</Badge>;
+export default function StockLevel({ value }: CustomColumnProps<unknown, number>) {
+    if (value === null) return null;
+    return <StatusBadge color={value > 0 ? 'success' : 'danger'}>{value}</StatusBadge>;
 }
 ```
 

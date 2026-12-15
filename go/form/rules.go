@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -64,24 +65,26 @@ const (
 	RuleKindCurrentPassword  RuleKind = "current_password"
 )
 
-// ValidationAttribute names the field attribute in its validation messages,
-// rather than by its label, as in "The post title field is required."
-func (f *field[F]) ValidationAttribute(attribute string) F {
-	f.attribute = attribute
+// ValidationAttribute names the field attribute, words or a catalog's
+// label, in its validation messages, rather than by its label, as in "The
+// post title field is required."
+func (f *field[F]) ValidationAttribute[T i18n.Words](attribute T) F {
+	f.attribute = new(i18n.LabelOf(attribute))
 
 	return f.self
 }
 
-// ValidationMessage replaces the message of the field's rules of kind, which
-// may name the field as :attribute:
+// ValidationMessage replaces the message of the field's rules of kind with
+// message, words or a catalog's label, which may name the field as
+// :attribute:
 //
 //	form.NewTextInput(&c.Name).Unique().ValidationMessage(form.RuleKindUnique, "Another section already has this :attribute.")
-func (f *field[F]) ValidationMessage(kind RuleKind, message string) F {
+func (f *field[F]) ValidationMessage[T i18n.Words](kind RuleKind, message T) F {
 	f.messages = maps.Clone(f.messages)
 	if f.messages == nil {
-		f.messages = map[string]string{}
+		f.messages = map[string]i18n.Label{}
 	}
-	f.messages[string(kind)] = message
+	f.messages[string(kind)] = i18n.LabelOf(message)
 
 	return f.self
 }

@@ -23,10 +23,11 @@ func TestStaffSeeOnlyPendingOrdersInThePendingTab(t *testing.T) {
 	})
 
 	page := client.ActingAs(&staff).Get("/admin/orders?tab=pending&search=8700").AssertOK()
-	halogentest.AssertTableColumnExists(t, page, "number")
-	halogentest.AssertCountTableRecords(t, page, 1)
-	halogentest.AssertCanSeeTableRecords(t, page, pending.Number)
-	halogentest.AssertCanNotSeeTableRecords(t, page, shipped.Number)
+	halogentest.ReadList(t, page).
+		AssertTableColumnExists("number").
+		AssertCountTableRecords(1).
+		AssertCanSeeTableRecords(pending.Number).
+		AssertCanNotSeeTableRecords(shipped.Number)
 }
 
 //#endregion testing/index/2

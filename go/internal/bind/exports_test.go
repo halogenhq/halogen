@@ -1,8 +1,11 @@
 package bind
 
 import (
+	"context"
 	"slices"
 	"testing"
+
+	"halogenhq.dev/halogen/i18n"
 )
 
 func TestAQueuedExportKeepsTheColumnsThatItsRequestChose(t *testing.T) {
@@ -35,5 +38,26 @@ func TestAQueuedExportKeepsTheColumnsThatItsRequestChose(t *testing.T) {
 	moved := Sheet{asked[1], asked[0], asked[2]}
 	if kept, ok := moved.Frozen(frozen); ok {
 		t.Errorf("a sheet whose columns moved keeps %v", kept.Names())
+	}
+}
+
+func TestAnExportsAndAnImportsLabelsReadInTheLocaleOfTheirRequest(t *testing.T) {
+	catalog := i18n.NewCatalog("newsroom", "fee").
+		Messages("en", []byte(`{"fee": "Fee"}`)).
+		Messages("vi", []byte(`{"fee": "Nhuận bút"}`))
+	own := []ExportColumn{{Name: "fee", Label: catalog.Label("fee")}, {Name: "reading_time"}}
+	importer := Importer{Columns: []ImportColumn{{Name: "amount", Label: catalog.Label("fee"), Required: true}}}
+	for locale, want := range map[string]string{"en": "Fee", "vi": "Nhuận bút"} {
+		ctx := i18n.WithLocale(context.Background(), locale)
+		sheet := NewSheet(ctx, nil, own, true, nil)
+		if sheet[0].Label != want || sheet[1].Label != "Reading time" {
+			t.Errorf("the headers in %s are %q and %q", locale, sheet[0].Label, sheet[1].Label)
+		}
+		if got := importer.Schema(ctx).Columns[0].Label; got != want {
+			t.Errorf("the import in %s offers %q", locale, got)
+		}
+		if positions, missing := importer.Map(ctx, []string{"Title", want}, nil); len(missing) > 0 || positions["amount"] != 1 {
+			t.Errorf("a file headed %q in %s maps to %v", want, locale, positions)
+		}
 	}
 }

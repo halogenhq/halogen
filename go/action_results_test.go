@@ -21,8 +21,8 @@ func TestARunThatDidPartOfItsWorkShowsAWarningThatListsItsSteps(t *testing.T) {
 	}
 	ctx := i18n.WithLocale(context.Background(), i18n.English)
 	partial := &bind.Partial{
-		Completed:  []bind.Step{{Label: "Emailed the readers"}},
-		Incomplete: []bind.Step{{Label: "Posted to the partner feed", Reason: "The feed is down"}},
+		Completed:  []bind.Step{{Label: i18n.LabelOf("Emailed the readers")}},
+		Incomplete: []bind.Step{{Label: i18n.LabelOf("Posted to the partner feed"), Reason: i18n.LabelOf("The feed is down")}},
 	}
 
 	body := "Issue 12."

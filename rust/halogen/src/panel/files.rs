@@ -4,7 +4,7 @@
 use laravel::auth::Authenticatable;
 use laravel::config::Config;
 use laravel::config::filesystems::{DiskConfig, Filesystems};
-use laravel::time::{Span, SpanTotal, Unit};
+use laravel::time::ZonedDateTimeArithmetic;
 use serde::Serialize;
 
 use super::{AnyPanel, Panel};
@@ -63,22 +63,22 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 
     /// Keeps the files of queued exports and imports, the downloads that their notifications link to
-    /// and the rows that an import failed on, for `retention`, in days of 24 hours or shorter units,
-    /// as in `.exports_retention(30.days())`, rather than for a week. A download of an older file
-    /// answers that it expired, even before `halogen:prune` deletes it.
+    /// and the rows that an import failed on, for `retention`, as in `.exports_retention(30.days())`,
+    /// rather than for a week. A month or a year counts from the moment the panel builds. A download
+    /// of an older file answers that it expired, even before `halogen:prune` deletes it.
     ///
     /// # Panics
     ///
-    /// When `retention` isn't positive, or counts months or years, whose length varies, so that the
-    /// panel fails to build.
+    /// When `retention` is shorter than a second, so that the panel fails to build.
     #[track_caller]
-    pub fn exports_retention(mut self, retention: Span) -> Self {
-        let seconds = retention
-            .total(SpanTotal::from(Unit::Second).days_are_24_hours())
-            .unwrap_or_else(|error| panic!("the exports' retention `{retention}` has no fixed length: {error}"));
-        assert!(seconds >= 1.0, "the exports' retention `{retention}` isn't positive");
+    pub fn exports_retention(mut self, retention: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let retention = crate::time::exact(retention);
+        assert!(
+            retention.as_secs() >= 1,
+            "the exports' retention of {retention:?} isn't positive"
+        );
         self.checks.sets("exports_retention");
-        self.files.exports_retention = seconds as i64;
+        self.files.exports_retention = i64::try_from(retention.as_secs()).unwrap_or(i64::MAX);
         self
     }
 
@@ -215,7 +215,11 @@ mod tests {
         assert_eq!(panel().files.exports_retention, 7 * 86_400, "a week unless set");
         assert_eq!(panel().exports_retention(36.hours()).files.exports_retention, 36 * 3600);
         assert_eq!(panel().exports_retention(2.days()).files.exports_retention, 2 * 86_400);
-        for retention in [1.month(), 0.days(), (-1).days()] {
+        assert!(
+            panel().exports_retention(1.month()).files.exports_retention >= 28 * 86_400,
+            "a month counts from now"
+        );
+        for retention in [0.days(), (-1).days()] {
             let built = catch_unwind(AssertUnwindSafe(|| panel().exports_retention(retention)));
             assert!(built.is_err(), "{retention}");
         }

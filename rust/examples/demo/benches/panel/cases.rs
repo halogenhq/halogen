@@ -8,6 +8,7 @@ use app::admin::resources::{CommentResource, PostResource, SubscriberResource};
 use app::models::{Post, Role, Subscriber, SubscriberStatus, User};
 use halogen::action::DeleteBulkAction;
 use halogen::export::MAX_ROWS;
+use halogen::table::SortDirection;
 use halogen::testing::prelude::*;
 use laravel::db::Json;
 use laravel::model::{create, row};
@@ -34,8 +35,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     let forge = forge().await?;
     let version = app
         .get("/admin/forge")
-        .acting_as(&admin)
-        .with_multi_factor_challenge_passed(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_inertia()
         .page()
@@ -64,8 +64,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     let page = visit(
         panel()
             .index::<SubscriberResource>()
-            .acting_as(&moderator)
-            .with_multi_factor_challenge_passed(&moderator),
+            .acting_as_past_challenge(&moderator),
     )
     .await
     .assert_inertia();
@@ -86,8 +85,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         Ok(reload(
             panel()
                 .index::<SubscriberResource>()
-                .acting_as(&moderator)
-                .with_multi_factor_challenge_passed(&moderator),
+                .acting_as_past_challenge(&moderator),
         ))
     })
     .await;
@@ -96,8 +94,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .search("pham")
                 .index::<SubscriberResource>()
-                .acting_as(&moderator)
-                .with_multi_factor_challenge_passed(&moderator),
+                .acting_as_past_challenge(&moderator),
         ))
     })
     .await;
@@ -106,8 +103,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .sort_computed("name", SortDirection::Asc)
                 .index::<SubscriberResource>()
-                .acting_as(&moderator)
-                .with_multi_factor_challenge_passed(&moderator),
+                .acting_as_past_challenge(&moderator),
         ))
     })
     .await;
@@ -116,9 +112,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             .filter(Subscriber::status, SubscriberStatus::Pending)
             .filter(Subscriber::confirmed_at, false);
         Ok(reload(
-            list.index::<SubscriberResource>()
-                .acting_as(&moderator)
-                .with_multi_factor_challenge_passed(&moderator),
+            list.index::<SubscriberResource>().acting_as_past_challenge(&moderator),
         ))
     })
     .await;
@@ -129,8 +123,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .query([("page", (readers / 50 / 2).max(1)), ("total", readers)])
                 .index::<SubscriberResource>()
-                .acting_as(&moderator)
-                .with_multi_factor_challenge_passed(&moderator),
+                .acting_as_past_challenge(&moderator),
         ))
     })
     .await;
@@ -147,8 +140,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
                         .set(Subscriber::status, SubscriberStatus::Subscribed)
                         .set(Subscriber::interests, Json(vec!["events".to_owned()])),
                 )
-                .acting_as(&moderator)
-                .with_multi_factor_challenge_passed(&moderator))
+                .acting_as_past_challenge(&moderator))
         })
         .await
         .map(|case| case.samples as u64);
@@ -177,8 +169,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             .await?;
         Ok(panel()
             .call_bulk_action::<SubscriberResource, DeleteBulkAction>(keys, ())
-            .acting_as(&moderator)
-            .with_multi_factor_challenge_passed(&moderator))
+            .acting_as_past_challenge(&moderator))
     })
     .await;
     let left = Subscriber::query().filter(Subscriber::id.gt(last)).delete().await?;
@@ -191,12 +182,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
 
     // The posts: the editors' list, numbered and counted, searched, sorted and filtered, and the bell's reload.
     run.visit("posts: list", async |_| {
-        Ok(visit(
-            panel()
-                .index::<PostResource>()
-                .acting_as(&admin)
-                .with_multi_factor_challenge_passed(&admin),
-        ))
+        Ok(visit(panel().index::<PostResource>().acting_as_past_challenge(&admin)))
     })
     .await;
     run.visit("posts: search", async |_| {
@@ -204,8 +190,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .search("kubernetes")
                 .index::<PostResource>()
-                .acting_as(&admin)
-                .with_multi_factor_challenge_passed(&admin),
+                .acting_as_past_challenge(&admin),
         ))
     })
     .await;
@@ -214,8 +199,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .search("linh tran")
                 .index::<PostResource>()
-                .acting_as(&admin)
-                .with_multi_factor_challenge_passed(&admin),
+                .acting_as_past_challenge(&admin),
         ))
     })
     .await;
@@ -236,8 +220,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .search("pho")
                 .index::<PostResource>()
-                .acting_as(&admin)
-                .with_multi_factor_challenge_passed(&admin),
+                .acting_as_past_challenge(&admin),
         )
     };
     run.visit("posts: search for pho", async |_| Ok(search_pho())).await;
@@ -262,8 +245,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .query([("page", total.div_ceil(10).max(1)), ("total", total)])
                 .index::<PostResource>()
-                .acting_as(&admin)
-                .with_multi_factor_challenge_passed(&admin),
+                .acting_as_past_challenge(&admin),
         ))
     })
     .await;
@@ -272,8 +254,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .sort(Post::title, SortDirection::Asc)
                 .index::<PostResource>()
-                .acting_as(&admin)
-                .with_multi_factor_challenge_passed(&admin),
+                .acting_as_past_challenge(&admin),
         ))
     })
     .await;
@@ -282,29 +263,20 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .filter(Post::published, true)
                 .index::<PostResource>()
-                .acting_as(&admin)
-                .with_multi_factor_challenge_passed(&admin),
+                .acting_as_past_challenge(&admin),
         ))
     })
     .await;
     run.visit("posts: bell reload", async |_| {
-        Ok(visit(
-            panel()
-                .index::<PostResource>()
-                .acting_as(&admin)
-                .with_multi_factor_challenge_passed(&admin),
-        )
-        .header("x-inertia-partial-component", "Halogen/Resources/Index")
-        .header("x-inertia-partial-data", "unreadDatabaseNotificationsCount"))
+        Ok(visit(panel().index::<PostResource>().acting_as_past_challenge(&admin))
+            .header("x-inertia-partial-component", "Halogen/Resources/Index")
+            .header("x-inertia-partial-data", "unreadDatabaseNotificationsCount"))
     })
     .await;
     let post: i64 = Post::query().max(Post::id).await?.unwrap_or_default();
     run.visit("posts: edit", async |_| {
         Ok(visit(
-            panel()
-                .edit::<PostResource>(post)
-                .acting_as(&admin)
-                .with_multi_factor_challenge_passed(&admin),
+            panel().edit::<PostResource>(post).acting_as_past_challenge(&admin),
         ))
     })
     .await;
@@ -331,8 +303,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
                 storage::disk("local")?.delete_directory("halogen-files").await?;
                 Ok(panel()
                     .export::<PostResource>()
-                    .acting_as(&admin)
-                    .with_multi_factor_challenge_passed(&admin)
+                    .acting_as_past_challenge(&admin)
                     .follow_redirects())
             },
             async || {
@@ -376,23 +347,13 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     // The moderation queue, whose Post filter and tab badges read the posts and the comments. The moderator's default
     // view, their spam sweep, redirects the list to its tab, which the browser follows.
     run.visit("comments: list", async |_| {
-        Ok(visit(
-            panel()
-                .index::<CommentResource>()
-                .acting_as(&moderator)
-                .with_multi_factor_challenge_passed(&moderator),
-        )
-        .follow_redirects())
+        Ok(visit(panel().index::<CommentResource>().acting_as_past_challenge(&moderator)).follow_redirects())
     })
     .await;
 
     // The dashboard, whose widgets aggregate the posts, the comments and the subscribers.
     run.visit("dashboard", async |_| {
-        Ok(visit(
-            app.get("/admin/forge")
-                .acting_as(&admin)
-                .with_multi_factor_challenge_passed(&admin),
-        ))
+        Ok(visit(app.get("/admin/forge").acting_as_past_challenge(&admin)))
     })
     .await;
 

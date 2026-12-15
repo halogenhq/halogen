@@ -1,56 +1,31 @@
 /*
- * The page header: the breadcrumbs, the title and its description beside the actions, then the page's filters. The
- * header is a container, so the actions sit under the title while the header is narrow and at the row's end once it
- * holds both.
+ * The page header's row: the title and its description beside the actions. The header is a container, so the actions
+ * sit under the title while the header is narrow and at the row's end once it holds both.
  */
 
-@utility page-header {
-    container-type: inline-size;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-width: 0;
-}
-
 @utility page-header-row {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    min-width: 0;
+    @apply flex min-w-0 flex-col gap-3;
 
     @container (width >= 32rem) {
-        flex-direction: row;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 1rem;
+        @apply flex-row items-start justify-between gap-4;
 
         & > :first-child {
-            flex: 0 1 auto;
+            @apply flex-initial;
         }
     }
 }
 
 /* The page title, 24 / 32 semibold, and 20 / 28 on a phone, where the window is the page. */
 @utility page-title {
-    font-size: var(--text-xl);
-    line-height: var(--text-xl--line-height);
+    @apply text-xl wrap-anywhere;
     font-weight: var(--text-page-title--font-weight);
     letter-spacing: var(--text-page-title--letter-spacing);
-    overflow-wrap: anywhere;
     outline: none;
 
     @variant sm {
         font-size: var(--text-page-title);
         line-height: var(--text-page-title--line-height);
     }
-}
-
-@utility page-description {
-    margin-top: 0.25rem;
-    font-size: var(--text-sm);
-    line-height: var(--text-sm--line-height);
-    color: var(--muted-foreground);
-    text-wrap: pretty;
 }
 
 /*
@@ -60,37 +35,27 @@
  * whose user may run none of its actions leaves the box empty, which then takes no gap of the row.
  */
 @utility page-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
+    @apply flex min-w-0 items-center gap-2;
 
     &:empty {
-        display: none;
+        @apply hidden;
     }
 
     & > [role='group'] {
-        flex: 1 1 auto;
-        min-width: 0;
+        @apply min-w-0 flex-auto;
     }
 
     @container (width >= 32rem) {
+        @apply justify-end;
         flex: 1 1 40%;
-        justify-content: flex-end;
-        min-height: var(--text-xl--line-height);
+        min-height: calc(var(--text-xl) * var(--text-xl--line-height));
 
         @variant sm {
             min-height: var(--text-page-title--line-height);
         }
 
         & > [role='group'] {
-            justify-content: flex-end;
+            @apply justify-end;
         }
     }
-}
-
-/* The page's filters, across the header's whole width under the title and its actions. */
-@utility page-header-filters {
-    min-width: 0;
-    padding-top: 0.5rem;
 }

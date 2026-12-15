@@ -54,7 +54,8 @@ type Options = {
     rules: RowRules;
     expansion: ReturnType<typeof useRowExpansion>;
     hasRowHooks: boolean;
-    onPreview: (url: string) => void;
+    // Previews the record whose route key is given in the View modal.
+    onPreview: (key: string) => void;
 };
 
 // What the rows' cells read of a visit's records, which keeps its identity while they stay, so that the rows a render
@@ -213,7 +214,7 @@ export function useRowsContext({
                 if (event.type !== 'click' || !isRowClick(event) || !clicks(record, true)) return;
                 if (recordClick === 'select') toggleSelected();
                 else if (recordClick === 'expand') toggleExpanded(key(record));
-                else latest.current.onPreview(recordUrl(base, resource, record));
+                else latest.current.onPreview(key(record));
             },
         };
     }, [

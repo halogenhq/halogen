@@ -1,5 +1,5 @@
 //! What the code that Halogen's macros generate names: `#[halogen::resource]`,
-//! `#[halogen::relation_manager]`, `#[halogen::page]`, `#[halogen::database_notification]` and the
+//! `#[halogen::relation_manager]`, `#[halogen::page]`, `#[derive(halogen::DatabaseNotificationStore)]` and the
 //! derives.
 //!
 //! An application never names these items: it reaches them through what the macros generate, and
@@ -9,7 +9,7 @@
 
 pub use crate::action::bulk::{BULK_CHUNK, BulkOutcome, BulkRun};
 pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
-pub use crate::action::input::{InputOf, Normalize, decode_input, input_json_schema};
+pub use crate::action::input::{InputOf, Normalize, input_json_schema, normalize_input};
 pub use crate::action::queued::{TimeBudget, finish_run, follow_run, queued_actions, run_chunk};
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::auth::app_authentication::remaining_recovery_codes;
@@ -43,7 +43,9 @@ pub use crate::table::columns::image_column::resolve_image_urls;
 pub use crate::table::columns::select_column::label_related_cells;
 pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::reorder::check_reorder_keys;
-pub use crate::table::search::{fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query};
+pub use crate::table::search::{
+    engine_searched, engine_text_fields, fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query,
+};
 pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
 
@@ -194,8 +196,8 @@ pub fn index_full_text<M: 'static>(table: &mut crate::table::Table<M>, is_text: 
 }
 
 /// The milliseconds of a resource's `autosave` delay, as its schema carries them.
-pub fn milliseconds(delay: std::time::Duration) -> u32 {
-    u32::try_from(delay.as_millis()).unwrap_or(u32::MAX)
+pub fn milliseconds(delay: impl Into<laravel::time::ZonedDateTimeArithmetic>) -> u32 {
+    u32::try_from(crate::time::exact(delay).as_millis()).unwrap_or(u32::MAX)
 }
 
 /// The schema of a resource's `table`, whose records' title is the column `title`, which heads each

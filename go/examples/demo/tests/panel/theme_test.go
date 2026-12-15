@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"halogenhq.dev/halogen/halogentest"
-
 	"demo/models"
 	"demo/tests"
 )
@@ -48,8 +46,7 @@ func TestThePanelLoadsTheMagazinesAssetModuleAndTheme(t *testing.T) {
 
 func TestEachStaffMemberShowsWithTheirPortrait(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
-	editor := actAs(client.Client.NewBrowser(), "editor").Get("/admin/forge").AssertOK()
+	editor := tests.As(t, client, models.RoleEditor).Get("/admin/forge").AssertOK()
 	if url := editor.Prop[*string]("auth.user.avatarUrl"); url == nil || !strings.HasPrefix(*url, "/storage/") {
 		t.Errorf("the editor's avatar is %v", url)
 	}

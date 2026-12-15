@@ -36,8 +36,9 @@ func TestLowStockListsTheProductsToReorder(t *testing.T) {
 
 	response := client.ActingAs(&admin).Get("/admin/products?filter[low_stock]=1&search=Trail")
 
-	halogentest.AssertCanSeeTableRecords(t, response, short.Slug)
-	halogentest.AssertCanNotSeeTableRecords(t, response, stocked.Slug)
+	halogentest.ReadList(t, response).
+		AssertCanSeeTableRecords(short.Slug).
+		AssertCanNotSeeTableRecords(stocked.Slug)
 }
 
 //#endregion tables/query-filter/6

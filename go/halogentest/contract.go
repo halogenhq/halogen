@@ -24,6 +24,7 @@ const (
 	DefinitionValidationErrors = "errors.schema.json#/$defs/ValidationErrors"
 	DefinitionHostPageProps    = "pages.schema.json#/$defs/HostPageProps"
 	DefinitionFormActionResult = "schema.schema.json#/$defs/FormActionResult"
+	DefinitionActionModal      = "schema.schema.json#/$defs/ActionModal"
 )
 
 // contractValidator compiles the contract's definitions once each, offline, against the files that

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use laravel::auth::Ability;
 use laravel::inertia::{self, LiveListener, Props};
-use laravel::time::Span;
+use laravel::time::ZonedDateTimeArithmetic;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -338,7 +338,7 @@ pub struct WidgetOptions<U> {
     visible_for: Option<BoxAbility<U>>,
     poll: Option<Duration>,
     live: Vec<TypeId>,
-    cache: Option<(Span, Span)>,
+    cache: Option<(ZonedDateTimeArithmetic, ZonedDateTimeArithmetic)>,
     eager: bool,
     column_span: Responsive<ColumnSpan>,
     placeholder_height: Option<u32>,
@@ -397,7 +397,8 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
 
     /// Reloads the widget's data every `interval` while the page is open. A widget that reloads
     /// [`live`](Self::live) polls only where the panel reaches no Reverb server.
-    pub fn poll(mut self, interval: Duration) -> Self {
+    pub fn poll(mut self, interval: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let interval = crate::time::exact(interval);
         self.poll = Some(interval);
         self
     }
@@ -421,8 +422,12 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
     /// is, and until `stale` it still shows while it is computed again in the background. The cache
     /// key holds the widget, the page's validated filters, its table query or record, the user,
     /// whose query scope the data follows, and in a panel with tenants, the request's tenant.
-    pub fn cache(mut self, fresh: Span, stale: Span) -> Self {
-        self.cache = Some((fresh, stale));
+    pub fn cache(
+        mut self,
+        fresh: impl Into<ZonedDateTimeArithmetic>,
+        stale: impl Into<ZonedDateTimeArithmetic>,
+    ) -> Self {
+        self.cache = Some((fresh.into(), stale.into()));
         self
     }
 

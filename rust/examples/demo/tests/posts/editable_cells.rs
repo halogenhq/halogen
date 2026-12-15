@@ -10,7 +10,7 @@ use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::{ActingAsStaff, draft, forge, staff};
+use crate::support::{draft, forge, staff};
 
 /// The post's version as its row in the list carries it, which a cell's write sends.
 async fn row_version(app: &Application, user: &User, post: &Post) -> Value {
@@ -18,7 +18,7 @@ async fn row_version(app: &Application, user: &User, post: &Post) -> Value {
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .await
         .assert_halogen()
         .prop(&format!("recordVersions.{}", post.id))
@@ -38,7 +38,7 @@ async fn a_writer_corrects_their_posts_reading_time_in_its_row(app: Application)
         .tenant(&forge)
         .versions([(post.id, version)])
         .update_column::<PostResource, _>(post.id, Post::reading_time, 12)
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -51,22 +51,22 @@ async fn a_writer_corrects_their_posts_reading_time_in_its_row(app: Application)
         app.halogen()
             .tenant(&forge)
             .update_column::<PostResource, _>(post.id, Post::reading_time, minutes)
-            .acting_as_staff(&writer)
+            .acting_as_past_challenge(&writer)
             .header("accept", "application/json")
             .await
-            .assert_halogen_invalid(&["reading_time"]);
+            .assert_halogen_invalid([Post::reading_time]);
     }
     // A writer's list holds their own posts alone, so a colleague's isn't found.
     app.halogen()
         .tenant(&forge)
         .update_column::<PostResource, _>(colleagues.id, Post::reading_time, 12)
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_not_found();
     app.halogen()
         .tenant(&forge)
         .update_column::<PostResource, _>(colleagues.id, Post::reading_time, 12)
-        .acting_as_staff(&staff(Role::Viewer).await?)
+        .acting_as_past_challenge(&staff(Role::Viewer).await?)
         .await
         .assert_forbidden();
 
@@ -74,7 +74,7 @@ async fn a_writer_corrects_their_posts_reading_time_in_its_row(app: Application)
     app.halogen()
         .tenant(&forge)
         .update_column::<PostResource, _>(post.id, Post::reading_time, Value::Null)
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .from("/admin/forge/posts")
         .await
         .assert_redirect();
@@ -98,7 +98,7 @@ async fn closing_comments_over_a_newer_save_writes_nothing(app: Application) -> 
         .tenant(&forge)
         .versions([(post.id, version.clone())])
         .update_column::<PostResource, _>(post.id, Post::comments_enabled, false)
-        .acting_as_staff(&colleague)
+        .acting_as_past_challenge(&colleague)
         .from("/admin/forge/posts")
         .await
         .assert_redirect();
@@ -107,7 +107,7 @@ async fn closing_comments_over_a_newer_save_writes_nothing(app: Application) -> 
         .tenant(&forge)
         .versions([(post.id, version)])
         .update_column::<PostResource, _>(post.id, Post::comments_enabled, true)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await

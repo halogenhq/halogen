@@ -2,6 +2,7 @@ package bind
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -64,7 +66,9 @@ type Exporter struct {
 
 // ExportColumn is a column that an export adds to its table's, or changes.
 type ExportColumn struct {
-	Name, Label string
+	Name string
+	// Label is the column's header, "" for the table's column's own.
+	Label       i18n.Label
 	Unprotected bool
 	State       func(record any) any
 	Format      func(value any) string
@@ -139,8 +143,9 @@ type Sheet []SheetColumn
 // own columns, each changing the table's column of its name or added after
 // them, but those of the withheld columns. Selected says whether the dialog
 // starts with the columns checked: a column that the table hides until the
-// user shows it starts unchecked either way.
-func NewSheet(columns []schema.Column, own []ExportColumn, selected bool, withheld []string) Sheet {
+// user shows it starts unchecked either way. The labels read in the locale
+// of ctx.
+func NewSheet(ctx context.Context, columns []schema.Column, own []ExportColumn, selected bool, withheld []string) Sheet {
 	var sheet Sheet
 	for _, column := range columns {
 		var builtin schema.BuiltinColumn
@@ -178,8 +183,8 @@ func NewSheet(columns []schema.Column, own []ExportColumn, selected bool, withhe
 			sheet = append(sheet, SheetColumn{Name: column.Name, Label: Field{Column: column.Name}.Label(), Selected: selected})
 			at = len(sheet) - 1
 		}
-		if column.Label != "" {
-			sheet[at].Label = column.Label
+		if label := column.Label.Message(ctx); label != "" {
+			sheet[at].Label = label
 		}
 		sheet[at].Protected, sheet[at].own = !column.Unprotected, column
 	}

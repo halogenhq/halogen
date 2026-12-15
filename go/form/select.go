@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -40,6 +41,7 @@ type Labeled interface {
 // that the server finds from other fields' values.
 type Select struct {
 	field[*Select]
+	textKeys
 
 	options                []schema.SelectOption
 	groups                 []schema.OptionGroup
@@ -420,28 +422,43 @@ func (s *Select) Reorderable() *Select {
 
 // SearchPrompt sets the text that a searchable select shows before the user
 // types.
-func (s *Select) SearchPrompt(text string) *Select {
-	return s.message("searchPrompt", text)
+func (s *Select) SearchPrompt[T i18n.Words](text T) *Select {
+	words, key := wordsOf(text)
+	s.textKeys.set("searchPrompt", key)
+
+	return s.message("searchPrompt", words)
 }
 
 // NoSearchResultsMessage sets the text shown when a search finds nothing.
-func (s *Select) NoSearchResultsMessage(text string) *Select {
-	return s.message("noSearchResults", text)
+func (s *Select) NoSearchResultsMessage[T i18n.Words](text T) *Select {
+	words, key := wordsOf(text)
+	s.textKeys.set("noSearchResultsMessage", key)
+
+	return s.message("noSearchResults", words)
 }
 
 // NoOptionsMessage sets the text shown when the select has no options.
-func (s *Select) NoOptionsMessage(text string) *Select {
-	return s.message("noOptions", text)
+func (s *Select) NoOptionsMessage[T i18n.Words](text T) *Select {
+	words, key := wordsOf(text)
+	s.textKeys.set("noOptionsMessage", key)
+
+	return s.message("noOptions", words)
 }
 
 // LoadingMessage sets the text shown while the options load.
-func (s *Select) LoadingMessage(text string) *Select {
-	return s.message("loading", text)
+func (s *Select) LoadingMessage[T i18n.Words](text T) *Select {
+	words, key := wordsOf(text)
+	s.textKeys.set("loadingMessage", key)
+
+	return s.message("loading", words)
 }
 
 // SearchingMessage sets the text shown while a search runs.
-func (s *Select) SearchingMessage(text string) *Select {
-	return s.message("searching", text)
+func (s *Select) SearchingMessage[T i18n.Words](text T) *Select {
+	words, key := wordsOf(text)
+	s.textKeys.set("searchingMessage", key)
+
+	return s.message("searching", words)
 }
 
 func (s *Select) message(key, text string) *Select {
@@ -477,8 +494,10 @@ func (s *Select) WithoutSelectablePlaceholder() *Select {
 }
 
 // Prefix shows text before the select.
-func (s *Select) Prefix(text string) *Select {
-	s.prefix = text
+func (s *Select) Prefix[T i18n.Words](text T) *Select {
+	var key *i18n.Label
+	s.prefix, key = wordsOf(text)
+	s.textKeys.set("prefix", key)
 
 	return s
 }
@@ -491,8 +510,10 @@ func (s *Select) PrefixIcon(icon schema.Icon) *Select {
 }
 
 // Suffix shows text after the select.
-func (s *Select) Suffix(text string) *Select {
-	s.suffix = text
+func (s *Select) Suffix[T i18n.Words](text T) *Select {
+	var key *i18n.Label
+	s.suffix, key = wordsOf(text)
+	s.textKeys.set("suffix", key)
 
 	return s
 }

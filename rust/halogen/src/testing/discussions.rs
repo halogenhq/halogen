@@ -131,8 +131,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 /// then delivers one that was queued to a user as the queue's worker does, after whatever the test
 /// changed meanwhile, such as the user's access to the record.
 ///
-/// [`deliver_discussion_notification`]: DiscussionNotificationAssertions::deliver_discussion_notification
-pub trait DiscussionNotificationAssertions {
+/// [`deliver_discussion_notification`]: AssertsDiscussionNotifications::deliver_discussion_notification
+pub trait AssertsDiscussionNotifications {
     /// Assert that a message of a discussion notified `user`.
     ///
     /// # Panics
@@ -178,7 +178,7 @@ pub trait DiscussionNotificationAssertions {
         N: NotifiedBy<DiscussionNotification> + Receives<DiscussionChannel>;
 }
 
-impl DiscussionNotificationAssertions for NotificationFake {
+impl AssertsDiscussionNotifications for NotificationFake {
     #[track_caller]
     fn assert_discussion_notified(&self, user: &impl NotifiedBy<DiscussionNotification>) -> &Self {
         self.assert_sent_to::<DiscussionNotification>(user)
@@ -231,7 +231,7 @@ impl DiscussionNotificationAssertions for NotificationFake {
 /// app.halogen().post_message::<PostResource>(post.id, MessageInput::new("Ready?")).acting_as(&bao).await;
 /// broadcasts.assert_discussion_broadcast::<PostResource, User>(post.id);
 /// ```
-pub trait DiscussionBroadcastAssertions {
+pub trait AssertsDiscussionBroadcasts {
     /// Assert that a message of the discussion of the record of `R` whose primary key is `key`
     /// changed, on the record's channel, `private-halogen.{panel}.{resource}.{key}`, with the
     /// message's ID alone.
@@ -242,7 +242,7 @@ pub trait DiscussionBroadcastAssertions {
     fn assert_discussion_broadcast<R: Resource<U> + Default, U>(&self, key: impl Serialize) -> &Self;
 }
 
-impl DiscussionBroadcastAssertions for BroadcastFake {
+impl AssertsDiscussionBroadcasts for BroadcastFake {
     #[track_caller]
     fn assert_discussion_broadcast<R: Resource<U> + Default, U>(&self, key: impl Serialize) -> &Self {
         let key = serde_json::to_value(key).expect("the key serializes to JSON");
@@ -289,7 +289,7 @@ impl DiscussionBroadcastAssertions for BroadcastFake {
 /// notifications.deliver_discussion_notification(&minh).await?;
 /// mails.assert_discussion_mailed(&minh);
 /// ```
-pub trait DiscussionMailAssertions {
+pub trait AssertsDiscussionMail {
     /// Assert that a discussion's notification was mailed to `user`'s address, as the user
     /// type gives it.
     ///
@@ -310,7 +310,7 @@ pub trait DiscussionMailAssertions {
         for<'a> &'a N: Into<Address>;
 }
 
-impl DiscussionMailAssertions for MailFake {
+impl AssertsDiscussionMail for MailFake {
     #[track_caller]
     fn assert_discussion_mailed<N>(&self, user: &N) -> &Self
     where

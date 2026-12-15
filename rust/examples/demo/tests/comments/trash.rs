@@ -14,7 +14,6 @@ use laravel::event;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::ActingAsStaff;
 use crate::support::{draft, forge, pending_comment, staff};
 
 /// Puts `comment` in the trash as a moderator does from its row.
@@ -23,7 +22,7 @@ async fn trash(app: &Application, comment: i64) -> laravel::Result<()> {
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, DeleteAction>(comment, ())
-        .acting_as_staff(&staff(Role::Moderator).await?)
+        .acting_as_past_challenge(&staff(Role::Moderator).await?)
         .from("/admin/forge/comments")
         .await
         .assert_redirect();
@@ -42,7 +41,7 @@ async fn a_moderators_delete_puts_the_comment_in_the_trash_out_of_the_queue(app:
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, DeleteAction>(deleted.id, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
@@ -59,7 +58,7 @@ async fn a_moderators_delete_puts_the_comment_in_the_trash_out_of_the_queue(app:
             .tenant(&forge)
             .query(query)
             .index::<CommentResource>()
-            .acting_as_staff(&moderator)
+            .acting_as_past_challenge(&moderator)
     };
     list(None)
         .await
@@ -87,7 +86,7 @@ async fn a_moderators_delete_puts_the_comment_in_the_trash_out_of_the_queue(app:
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, DeleteAction>(deleted.id, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_forbidden();
     Ok(())
@@ -112,7 +111,7 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
             .tenant(&forge)
             .query([("filter[trashed]", "0")])
             .index::<CommentResource>()
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
     };
     trashed(&editor)
         .await
@@ -128,13 +127,13 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, RestoreAction>(comment.id, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, ForceDeleteAction>(comment.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_forbidden();
 
@@ -142,7 +141,7 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, RestoreAction>(comment.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
@@ -154,20 +153,20 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, RestoreAction>(comment.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, ForceDeleteAction>(comment.id, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_forbidden();
 
     app.halogen()
         .tenant(&forge)
         .call_action::<CommentResource, ForceDeleteAction>(unwanted.id, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
@@ -192,7 +191,7 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<CommentResource, DeleteBulkAction>([first], ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
@@ -204,16 +203,19 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
         .halogen()
         .tenant(&forge)
         .call_bulk_action::<CommentResource, DeleteBulkAction>([second, third], ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
         .assert_notified(Status::Success, "Deleted 2.")
         .undo_url();
-    app.post(&undo).acting_as_staff(&moderator).await.assert_not_found();
     app.post(&undo)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_not_found();
+    app.post(&undo)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
@@ -228,7 +230,7 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<CommentResource, RestoreBulkAction>([first, second], ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/comments")
         .follow_redirects()
         .await
@@ -254,7 +256,7 @@ async fn a_posts_comments_page_deletes_into_the_trash_and_leaves_it_out(app: App
 
     comments
         .call_action::<DeleteAction>(gone.id, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from(&from)
         .follow_redirects()
         .await
@@ -267,7 +269,7 @@ async fn a_posts_comments_page_deletes_into_the_trash_and_leaves_it_out(app: App
     // An editor's delete offers the Restore that the comments' own list offers, under their slug.
     let restore = comments
         .call_action::<DeleteAction>(slip.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(&from)
         .follow_redirects()
         .await
@@ -278,12 +280,12 @@ async fn a_posts_comments_page_deletes_into_the_trash_and_leaves_it_out(app: App
     assert!(Comment::find_or_fail(slip.id).await?.deleted_at.is_some());
     app.halogen::<User>()
         .undo(&restore)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
     app.halogen::<User>()
         .undo(&restore)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(&from)
         .follow_redirects()
         .await
@@ -291,7 +293,11 @@ async fn a_posts_comments_page_deletes_into_the_trash_and_leaves_it_out(app: App
         .assert_notification(Notification::new("Undone.").status(Status::Success));
     assert_eq!(Comment::find_or_fail(slip.id).await?.deleted_at, None);
 
-    let page = comments.page().acting_as_staff(&moderator).await.assert_halogen();
+    let page = comments
+        .page()
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_halogen();
     let mut shown: Vec<i64> = page
         .prop(&format!("{}.records.data", comments.prop()))
         .and_then(Value::as_array)
@@ -317,7 +323,7 @@ async fn a_comment_in_the_trash_leaves_its_posts_count_and_view(app: Application
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("records.data.0.comments_count", 1);
@@ -325,7 +331,7 @@ async fn a_comment_in_the_trash_leaves_its_posts_count_and_view(app: Application
         .halogen()
         .tenant(&forge)
         .show::<PostResource>(post.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     view.reload_only(&["lazyEntries.dates-words-and-comments"])

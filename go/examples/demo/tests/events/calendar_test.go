@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
 	"demo/admin"
@@ -22,15 +21,13 @@ import (
 // The Calendar's tests run in 2030, a year that the seed's posts and
 // meetups, dated from the day the seed runs, never reach.
 
-// calendarAt returns a client of The Forge whose clock stands at now, and
-// a browser of each persona.
-func calendarAt(t *testing.T, now time.Time) (*laraveltest.Client, func(persona string) *webtest.Client) {
+// calendarAt returns a client of The Forge whose clock stands at now.
+func calendarAt(t *testing.T, now time.Time) *laraveltest.Client {
 	t.Helper()
 	client := tests.New(t)
 	client.TravelTo(now)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
-	return client, func(persona string) *webtest.Client { return actAs(client.Client.NewBrowser(), persona) }
+	return client
 }
 
 // written creates post at The Forge.
@@ -96,14 +93,14 @@ func events(page *webtest.Response) []admin.CalendarEvent {
 
 func TestTheCalendarShowsTheMonthsPostsAndMeetupsOnTheirDays(t *testing.T) {
 	now := time.Date(2030, time.March, 10, 12, 0, 0, 0, time.UTC)
-	client, as := calendarAt(t, now)
-	editor := staff(t, client, models.RoleEditor)
+	client := calendarAt(t, now)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
 	published(t, client, editor, "Rust 1.92 lands", now, false)
 	published(t, client, editor, "An old story", now.AddDate(0, 0, -400), false)
 	written(t, client, models.Post{UserID: editor.ID, Title: "A draft", Stage: models.StageDraft})
 	held(t, client, "Rust Hanoi", now)
 
-	page := as("editor").Get("/admin/forge/calendar").AssertOK().
+	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge/calendar").AssertOK().
 		AssertInertia("Calendar").
 		AssertProp("title", "Calendar").
 		AssertProp("maxContentWidth", "full").
@@ -138,8 +135,8 @@ func TestTheCalendarShowsTheMonthsPostsAndMeetupsOnTheirDays(t *testing.T) {
 }
 
 func TestTheCalendarShowsEachEventOnItsDayInTheReadersZone(t *testing.T) {
-	client, as := calendarAt(t, time.Date(2030, time.March, 10, 12, 0, 0, 0, time.UTC))
-	admin := staff(t, client, models.RoleAdmin)
+	client := calendarAt(t, time.Date(2030, time.March, 10, 12, 0, 0, 0, time.UTC))
+	admin := tests.Staff(t, client.Context(), models.RoleAdmin)
 	if err := model.Update(client.Context(), admin, db.Values{"timezone": "Europe/Berlin"}); err != nil {
 		t.Fatal(err)
 	}
@@ -147,58 +144,58 @@ func TestTheCalendarShowsEachEventOnItsDayInTheReadersZone(t *testing.T) {
 	// Berlin.
 	held(t, client, "Rust Hanoi", time.Date(2030, time.March, 4, 20, 0, 0, 0, time.UTC))
 
-	for persona, want := range map[string]string{"editor": "2030-03-05", "admin": "2030-03-04"} {
+	for role, want := range map[models.Role]string{models.RoleEditor: "2030-03-05", models.RoleAdmin: "2030-03-04"} {
 		var shown []string
-		for _, day := range days(as(persona).Get("/admin/forge/calendar").AssertOK()) {
+		for _, day := range days(tests.As(t, client, role).Get("/admin/forge/calendar").AssertOK()) {
 			if len(day.Events) > 0 {
 				shown = append(shown, day.Date)
 			}
 		}
 		if !slices.Equal(shown, []string{want}) {
-			t.Errorf("the %s sees the meetup on %v", persona, shown)
+			t.Errorf("the %s sees the meetup on %v", role, shown)
 		}
 	}
 }
 
 func TestTheCalendarShowsWritersTheirOwnPostsThatAreStillOut(t *testing.T) {
 	now := time.Date(2030, time.March, 10, 12, 0, 0, 0, time.UTC)
-	client, as := calendarAt(t, now)
-	editor, author := staff(t, client, models.RoleEditor), staff(t, client, models.RoleAuthor)
+	client := calendarAt(t, now)
+	editor, author := tests.Staff(t, client.Context(), models.RoleEditor), tests.Staff(t, client.Context(), models.RoleAuthor)
 	published(t, client, author, "Mine", now, false)
 	published(t, client, editor, "The editor's", now, false)
 	published(t, client, author, "Withdrawn", now, true)
 
-	for persona, want := range map[string][]string{"author": {"Mine"}, "editor": {"Mine", "The editor's"}} {
+	for role, want := range map[models.Role][]string{models.RoleAuthor: {"Mine"}, models.RoleEditor: {"Mine", "The editor's"}} {
 		var posts []string
-		for _, event := range events(as(persona).Get("/admin/forge/calendar").AssertOK()) {
+		for _, event := range events(tests.As(t, client, role).Get("/admin/forge/calendar").AssertOK()) {
 			if event.Kind == "post" {
 				posts = append(posts, event.Title)
 			}
 		}
 		slices.Sort(posts)
 		if !slices.Equal(posts, want) {
-			t.Errorf("the %s sees %v", persona, posts)
+			t.Errorf("the %s sees %v", role, posts)
 		}
 	}
 }
 
 func TestEachEventLinksToThePageItsReaderMayOpen(t *testing.T) {
 	now := time.Date(2030, time.March, 10, 12, 0, 0, 0, time.UTC)
-	client, as := calendarAt(t, now)
-	post := published(t, client, staff(t, client, models.RoleContributor), "A freelancer's piece", now, false)
+	client := calendarAt(t, now)
+	post := published(t, client, tests.Staff(t, client.Context(), models.RoleContributor), "A freelancer's piece", now, false)
 	meetup := held(t, client, "Rust Hanoi", now)
 	view := "/admin/forge/posts/" + itoa(post.ID)
 	organise := "/admin/forge/meetups/" + itoa(meetup.ID) + "/edit"
 
 	// Contributors open no View page, but edit their own post; only the
 	// community team organises meetups.
-	for persona, want := range map[string][2]string{
-		"editor":      {view, organise},
-		"moderator":   {view, organise},
-		"contributor": {view + "/edit", ""},
-		"viewer":      {view, ""},
+	for role, want := range map[models.Role][2]string{
+		models.RoleEditor:      {view, organise},
+		models.RoleModerator:   {view, organise},
+		models.RoleContributor: {view + "/edit", ""},
+		models.RoleViewer:      {view, ""},
 	} {
-		shown := events(as(persona).Get("/admin/forge/calendar").AssertOK())
+		shown := events(tests.As(t, client, role).Get("/admin/forge/calendar").AssertOK())
 		var urls [2]string
 		for i, event := range shown {
 			if event.URL != nil {
@@ -206,15 +203,15 @@ func TestEachEventLinksToThePageItsReaderMayOpen(t *testing.T) {
 			}
 		}
 		if len(shown) != 2 || urls != want {
-			t.Errorf("the %s's events link to %v", persona, urls)
+			t.Errorf("the %s's events link to %v", role, urls)
 		}
 	}
 }
 
 func TestTheCalendarHasASidebarItemAtTheEventsDesk(t *testing.T) {
-	_, as := calendarAt(t, time.Date(2030, time.March, 10, 12, 0, 0, 0, time.UTC))
+	client := calendarAt(t, time.Date(2030, time.March, 10, 12, 0, 0, 0, time.UTC))
 
-	for _, group := range as("editor").Get("/admin/forge").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation") {
+	for _, group := range tests.As(t, client, models.RoleEditor).Get("/admin/forge").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation") {
 		if group.Label == nil || *group.Label != "Events" {
 			continue
 		}
@@ -229,21 +226,21 @@ func TestTheCalendarHasASidebarItemAtTheEventsDesk(t *testing.T) {
 
 func TestTheCalendarCountsTheMeetupsOfTheWeekInItsBadge(t *testing.T) {
 	now := time.Date(2030, time.March, 10, 12, 0, 0, 0, time.UTC)
-	client, as := calendarAt(t, now)
+	client := calendarAt(t, now)
 	held(t, client, "Rust Hanoi", now)
 	held(t, client, "Async Saigon", now.Add(48*time.Hour))
 	held(t, client, "Next month", now.AddDate(0, 0, 30))
 
-	as("author").Get("/admin/forge").AssertOK().
+	tests.As(t, client, models.RoleAuthor).Get("/admin/forge").AssertOK().
 		AssertProp("panel.hasNavigationBadges", true).
 		ReloadOnly("navigationBadges").
 		AssertProp("navigationBadges./admin/forge/calendar", map[string]any{"label": "2", "tooltip": "Meetups this week"})
 }
 
 func TestTheCalendarPagesFromMonthToMonth(t *testing.T) {
-	client, as := calendarAt(t, time.Date(2030, time.March, 10, 12, 0, 0, 0, time.UTC))
+	client := calendarAt(t, time.Date(2030, time.March, 10, 12, 0, 0, 0, time.UTC))
 	held(t, client, "New Year's Rust", time.Date(2030, time.January, 8, 11, 0, 0, 0, time.UTC))
-	editor := as("editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	page := editor.Get("/admin/forge/calendar?month=2030-01").AssertOK().
 		AssertProp("props.month", "2030-01").
@@ -258,7 +255,7 @@ func TestTheCalendarPagesFromMonthToMonth(t *testing.T) {
 }
 
 func TestAnOrganiserDropsAMeetupOnAnotherDay(t *testing.T) {
-	client, as := calendarAt(t, time.Date(2030, time.March, 2, 12, 0, 0, 0, time.UTC))
+	client := calendarAt(t, time.Date(2030, time.March, 2, 12, 0, 0, 0, time.UTC))
 	// 18:00 in Hanoi on 4 March until 20:00, with registration closing at
 	// noon.
 	startsAt := time.Date(2030, time.March, 4, 11, 0, 0, 0, time.UTC)
@@ -267,7 +264,7 @@ func TestAnOrganiserDropsAMeetupOnAnotherDay(t *testing.T) {
 	if err := model.Create(client.Context(), &meetup); err != nil {
 		t.Fatal(err)
 	}
-	organiser := as("moderator")
+	organiser := tests.As(t, client, models.RoleModerator)
 
 	page := organiser.Get("/admin/forge/calendar").AssertOK()
 	moveURL := page.Prop[string]("props.moveUrl")
@@ -297,9 +294,9 @@ func TestAnOrganiserDropsAMeetupOnAnotherDay(t *testing.T) {
 
 func TestOnlyTheCommunityTeamMovesMeetups(t *testing.T) {
 	now := time.Date(2030, time.March, 10, 12, 0, 0, 0, time.UTC)
-	client, as := calendarAt(t, now)
+	client := calendarAt(t, now)
 	meetup := held(t, client, "Rust Hanoi", now)
-	author := as("author")
+	author := tests.As(t, client, models.RoleAuthor)
 
 	page := author.Get("/admin/forge/calendar").AssertOK().AssertProp("props.moveUrl", nil)
 	if shown := events(page); len(shown) != 1 || shown[0].Meetup != nil {

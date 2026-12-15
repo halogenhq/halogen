@@ -4,6 +4,7 @@ mod search_sort_filter_list {
     //#region testing/tables/1
     use app::admin::resources::ProductResource;
     use app::models::{Category, Product, ProductStatus, User};
+    use halogen::table::SortDirection;
     use halogen::testing::prelude::*;
     use laravel::model::create;
     use laravel::testing::prelude::*;

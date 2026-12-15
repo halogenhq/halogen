@@ -12,42 +12,42 @@ prerequisites:
 filament: Database notifications
 ---
 
-Keep alerts and download links behind the bell so users can return to them on a later visit. Choose [database delivery](index.md) when a message must outlast the request.
+Keep alerts and download links behind the bell, where users find them again on a later visit. [Database delivery](index.md) is for a message that must outlast its request.
 
 ## Register the store
 
-Generate the storage model and run its migration.
+Generate the model and run its migration.
 
 ```sh
 laravel halogen:install --notifications
 laravel migrate
 ```
 
-The generated `DatabaseNotification` stores the serialized message, recipient, creation time and optional read time. The attribute implements the store and makes `User` a recipient of `halogen::Database`.
+The generated `DatabaseNotification` keeps the serialized message, its recipient, when it was created and when it was read. It derives `halogen::DatabaseNotificationStore` after its `#[model(..)]`, with `#[database_notification(user = User)]`: the derive implements `halogen::store::DatabaseNotificationStore` with queries that each filter by the user's key, and makes `User` a recipient of `halogen::Database`.
 
 ::include[../../../rust/examples/shop/src/models/database_notification.rs#notifications/database/2]{meta='title="src/models/database_notification.rs"'}
 
-Match `user_id` to the user's key type. The generated foreign key removes messages when the user is deleted. Register the storage model with the panel.
+`user_id` holds the user's key type, and its foreign key deletes a user's messages with the user. Register the model with the panel.
 
 ::include[../../../rust/examples/shop/docs/notifications/src/database.rs#notifications/database/3]{meta='title="src/admin/mod.rs"'}
 
-The bell counts unread messages for the signed-in user. Reading or changing another user's notification returns `404`. Messages follow the user across tenants, so build links with the intended tenant context.
+The bell counts the signed-in user's unread messages, and reading or changing another user's notification is a `404`. A user's messages follow them across tenants, so build each link in the tenant it means.
 
 ## Send a notification to a user
 
-When stock falls to five units or fewer, call `tell_low_stock` with the admin and product. It builds the Edit URL from the slug and calls `send_to_database` immediately.
+When stock falls to five units or fewer, `tell_low_stock` takes the admin and the product, builds the Edit URL from the product's slug and calls `send_to_database` at once.
 
 ::include[../../../rust/examples/shop/docs/notifications/src/database.rs#notifications/database/4]{meta='title="src/admin/stock.rs"'}
 
-The drawer uses the same title, body and action as this toast example.
+The drawer shows the same title, body and action as this toast.
 
 ::include[../../../rust/examples/shop/docs/notifications/src/database.rs#notifications/database/5]{meta='preview="The database notification shown as a toast, titled Pulse Sport Earbuds is running low, with a package icon, 5 left in stock and a Restock link."'}
 
-**Restock** marks the message read before opening Edit. The resource still checks the user's scope and policy.
+**Restock** marks the message read before it opens the Edit page, where the resource still checks the user's scope and policy.
 
 ## Queue delivery to several users
 
-For a sold-out product, select the admins and pass their slice to `laravel::notification::to`. Queue one message for that audience.
+For a sold-out product, select the admins and pass them to `laravel::notification::to`, which queues one message for them.
 
 ::include[../../../rust/examples/shop/docs/notifications/src/database.rs#notifications/database/6]{meta='title="src/admin/stock.rs"'}
 
@@ -55,43 +55,43 @@ For Pulse Sport Earbuds the helper builds this danger message.
 
 ::include[../../../rust/examples/shop/docs/notifications/src/database.rs#notifications/database/7]{meta='preview="The database notification shown as a danger toast titled Pulse Sport Earbuds sold out."'}
 
-Queued delivery waits for commit. A rollback discards it. Run a [queue worker](../deployment/workers.md) to process committed jobs. The channel checks action URLs before storage and propagates storage errors.
+A queued delivery waits for the transaction's commit, and a rollback discards it. A [queue worker](../deployment/workers.md) runs the committed jobs. The channel checks the action URLs before it stores a message, and passes on the store's errors.
 
-To use database delivery alongside other channels, return `halogen::Notification` from a method marked `#[via(halogen::Database)]`. This `OrderCancelled` notification reads the number from its order.
+To deliver to the database beside other channels, return a `halogen::Notification` from a method marked `#[via(halogen::Database)]`. This `OrderCancelled` notification reads the number from its order.
 
 ::include[../../../rust/examples/shop/docs/notifications/tests/samples/database.rs#notifications/database/8]{meta='title="src/notifications/order_cancelled.rs"'}
 
-For order 10263 the database method produces this content.
+For order 10263 the database method gives this content.
 
 ::include[../../../rust/examples/shop/docs/notifications/src/database.rs#notifications/database/9]{meta='preview="The database notification shown as a danger toast titled Order #10263 was cancelled."'}
 
 ## Read and refresh messages
 
-Open the bell to see the latest messages first. Scrolling loads batches of 20. Users can mark individual messages read or unread, delete them, mark all read or clear the list. A failed optimistic change rolls back and shows an error.
+The bell opens on the latest messages, and scrolling loads them 20 at a time. Users mark a message read or unread, delete it, mark them all read or clear the list. A change that fails rolls back and says so.
 
-The count loads on visits and polls every 30 seconds. Set the interval to one minute with `Duration::from_secs(60)`.
+The count loads on each visit and polls every 30 seconds; `Duration::from_secs(60)` polls once a minute.
 
 ::include[../../../rust/examples/shop/docs/notifications/src/database.rs#notifications/database/10]{meta='title="src/admin/mod.rs"'}
 
-Polling waits during writes. An increase announces the change and refreshes an open drawer. An interval below one millisecond fails boot. Use `without_database_notifications_polling()` to disable the timer. [Broadcasts](broadcast.md) can still refresh the count.
+Polling waits while a write runs. A higher count announces itself and refreshes an open drawer. An interval under a millisecond fails the boot, and `without_database_notifications_polling()` turns the timer off, while [broadcasts](broadcast.md) still refresh the count.
 
 ## Place the bell
 
-The bell defaults to the header. Choose `DatabaseNotificationsPosition::Sidebar` to place it in the sidebar.
+The bell sits in the header, and `DatabaseNotificationsPosition::Sidebar` moves it to the sidebar.
 
 ::include[../../../rust/examples/shop/docs/notifications/src/database.rs#notifications/database/11]{meta='title="src/admin/mod.rs"'}
 
-A collapsed sidebar keeps the icon and count accessible. Top navigation and layouts without navigation use the header. Without a top bar, the bell goes in the sidebar.
+A collapsed sidebar keeps the icon and the count within reach. Top navigation and layouts without navigation keep the bell in the header, and a layout without a top bar puts it in the sidebar.
 
-A custom component can call [`openDatabaseNotifications`](../../shared/javascript-core.md) to open the drawer. It has no effect without database delivery.
+A custom component opens the drawer with [`openDatabaseNotifications`](../../shared/javascript-core.md), which does nothing without database delivery.
 
 ## Prune read messages
 
-Schedule `prune_notifications` daily to delete messages read more than 90 days ago.
+Schedule `prune_notifications` daily to delete the messages read more than 90 days ago.
 
 ::include[../../../rust/examples/shop/docs/notifications/tests/samples/database.rs#notifications/database/12]{meta='title="src/console/mod.rs"'}
 
-The cutoff applies to `read_at`. Unread messages remain even when their creation date falls outside the retention period.
+The cutoff reads `read_at`, so an unread message stays however old it is.
 
 ## Test recipients and content
 
@@ -99,11 +99,11 @@ Install `notification::fake()` before calling the queued helper. The test define
 
 ::include[../../../rust/examples/shop/docs/notifications/tests/samples/database.rs#notifications/database/13]{meta='title="tests/stock.rs"'}
 
-The admin assertion checks the title's ending. The second assertion rules out delivery to staff.
+The admin's assertion checks the title's ending, and the second rules out a delivery to staff.
 
 ## Troubleshooting
 
-For a missing bell, check the unread query in the log and run [the doctor](../deployment/doctor.md) to check the table. For a missing queued message, check commit and worker status. An unsafe action URL blocks either delivery path.
+When the bell stays empty, check the unread query in the log and run [the doctor](../deployment/doctor.md), which checks the table. When a queued message never arrives, check that its transaction committed and that a worker runs. An unsafe action URL stops either delivery.
 
 ## See also
 

@@ -1,0 +1,58 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The modal of a record action reads what it shows of its record as JSON, under the run's authorization: an editor opens Publish on a writer's draft and gets its description and the footer action it offers, a contributor is refused with the policy's status and message, \"Schedule instead\" refuses its parent's invalid input with the fields' errors, and an action that the posts don't have is missing. No cache keeps the answer.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/action-modal",
+                "query": { "action": "publish" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "Cache-Control": "no-store" },
+                "json": {
+                    "description": "Readers see “TypeScript 6 in practice” on the website.",
+                    "footerActions": { "schedule-post": {} },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2/action-modal",
+                "persona": "contributor",
+                "query": { "action": "publish" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403, "json": { "message": "An editor publishes your posts." } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/action-modal",
+                "query": { "action": "publish.schedule-post", "input": "{\"published_at\":\"someday\"}" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "The publish at field must be a valid date.",
+                    "errors": { "published_at": ["The publish at field must be a valid date."] }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/action-modal",
+                "query": { "action": "retire" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        }
+    ]
+}

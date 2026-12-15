@@ -16,7 +16,7 @@ import (
 
 func TestAnEditorCreatesATagFromThePostFormWhichTheSelectChooses(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	tags := halogentest.ReadFormPage(t, editor.Get("/admin/forge/posts/create").AssertOK()).Field("tags")
 	if tags["createOptionForm"] != true || tags["editOptionForm"] != nil {
@@ -60,8 +60,7 @@ func TestAnEditorCreatesATagFromThePostFormWhichTheSelectChooses(t *testing.T) {
 
 func TestAWriterWhomTheTagPolicyKeepsFromCreatingTagsSeesNoCreateButton(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
-	author := actAs(client.Client.NewBrowser(), "author").WithoutRedirects()
+	author := tests.As(t, client, models.RoleAuthor).WithoutRedirects()
 
 	tags := halogentest.ReadFormPage(t, author.Get("/admin/forge/posts/create").AssertOK()).Field("tags")
 	if _, ok := tags["createOptionForm"]; ok {
@@ -74,7 +73,7 @@ func TestAWriterWhomTheTagPolicyKeepsFromCreatingTagsSeesNoCreateButton(t *testi
 	}
 
 	// A select without an option form has none to open, whoever asks.
-	editor := actAs(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	editor.Get("/admin/forge/posts/fields/category_id/option-form").AssertForbidden()
 	editor.Get("/admin/forge/posts/fields/tags/option-form/1").AssertForbidden()
 }

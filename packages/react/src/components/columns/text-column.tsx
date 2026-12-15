@@ -7,7 +7,6 @@ import {
     formatDate,
     formatNumber,
     limitWords,
-    proseClass,
     splitList,
     type TextColumn,
     type TextSize,
@@ -44,6 +43,11 @@ export const FONT_WEIGHTS: Record<FontWeight, string> = {
 };
 
 export const FONT_FAMILIES: Record<FontFamily, string> = { sans: 'font-sans', serif: 'font-serif', mono: 'font-mono' };
+
+// Cuts a text after the lines that the style of `lines` sets.
+export const LINE_CLAMP = 'line-clamp-(--lines)';
+
+export const lines = (count: number) => ({ '--lines': count }) as CSSProperties;
 
 // A `truncate` cell, such as a table's title, keeps its value and description to one line each.
 export function TextColumnCell({
@@ -91,9 +95,7 @@ export function TextColumnCell({
               })?.text
             : undefined;
     const tooltip = own?.tooltip ?? column.tooltip ?? dateTooltip;
-    const clamp: CSSProperties | undefined = column.lineClamp
-        ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: column.lineClamp, overflow: 'hidden' }
-        : undefined;
+    const clamp = column.lineClamp ? lines(column.lineClamp) : undefined;
     const type = cn(
         column.size && TEXT_SIZES[column.size],
         column.weight && FONT_WEIGHTS[column.weight],
@@ -108,7 +110,7 @@ export function TextColumnCell({
         // The server rendered the Markdown, or took the HTML, and sanitized it with the rich editor's allow-list.
         content = (
             <div
-                className={cn(proseClass, 'whitespace-normal', type)}
+                className={cn('rich-content whitespace-normal', type, clamp && LINE_CLAMP)}
                 style={clamp}
                 dangerouslySetInnerHTML={{ __html: String(state) }}
             />
@@ -151,7 +153,10 @@ export function TextColumnCell({
             truncate && !tooltip && layout === 'block truncate' ? (
                 <CutText className={type}>{shown}</CutText>
             ) : (
-                <span className={cn(layout, type)} style={column.wrap ? clamp : undefined}>
+                <span
+                    className={cn(layout, type, column.wrap && clamp && LINE_CLAMP)}
+                    style={column.wrap ? clamp : undefined}
+                >
                     {shown}
                 </span>
             );

@@ -4,6 +4,7 @@ mod read_exports_rows {
     //#region testing/exports-and-imports/1
     use app::admin::resources::OrderResource;
     use app::models::{Order, OrderStatus, User};
+    use halogen::testing::ExportChoice;
     use halogen::testing::prelude::*;
     use laravel::model::create;
     use laravel::testing::prelude::*;
@@ -45,6 +46,7 @@ mod write_imports_row {
     use app::admin::resources::CustomerResource;
     use app::models::{Customer, User};
     use halogen::testing::prelude::*;
+    use halogen::testing::{ImportMapping, ImportOutcome};
     use laravel::testing::prelude::*;
 
     #[laravel::test]
@@ -92,6 +94,7 @@ mod send_file_import_dialog {
     //#region testing/exports-and-imports/3
     use app::admin::resources::CustomerResource;
     use app::models::{Customer, User};
+    use halogen::testing::ImportMapping;
     use halogen::testing::prelude::*;
     use laravel::testing::prelude::*;
 

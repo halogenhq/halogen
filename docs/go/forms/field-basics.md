@@ -39,34 +39,34 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Field label](#label) | `Label` | `string` or an `i18n.Label` | Replace the column-derived label with words or a catalog's label. |
-| [Accessible-only label](#hidden_label) | `HiddenLabel` |  | Hide the visible label while preserving the control's accessible name. |
-| [Label beside the input](#inline_label) | `InlineLabel` |  | Place the label beside the input from the `sm` container size, 24 rem, up. |
-| [Empty input hint](#placeholder) | `Placeholder` | `string` or an `i18n.Label` | Display example text while a control is empty. |
-| [Supporting text](#helper_text) | `HelperText` | `string`, `form.Markdown` or an `i18n.Label` | Associate a description below the field with its control. |
-| [Label-row hint](#hint) | `Hint` | `string`, `form.Markdown` or an `i18n.Label` | Place a short description at the end of the label row. |
-| [Hint icon](#hint_icon) | `HintIcon` | `schema.Icon` | Place an icon beside the hint, or alone when there is no hint text. |
-| [Hint color](#hint_color) | `HintColor` | `schema.Color` | Apply a semantic color to the hint and its icon. |
-| [Hint explanation](#hint_icon_tooltip) | `HintIconTooltip` | `string` | Provide hover and focus text for the hint icon, also exposed as its accessible description. |
-| [Content after the label](#after_label) | `AfterLabel` | `*form.Slot` | Insert a text or icon slot between the label and hint. |
-| [Content below the input](#below_content) | `BelowContent` | `*form.Slot` | Insert a slot after helper text. |
-| [Required value](#required) | `Required` |  | Require a value on Create and Edit. |
-| [Operation-specific requirement](#required_on) | `RequiredOn` | `...schema.Operation` | Require a value on the supplied operations. |
-| [Hidden required mark](#without_required_mark) | `WithoutRequiredMark` |  | Remove the label's visible and accessible required mark while retaining the rule and control's required state. |
-| [Initial value](#default) | `Default` | a value of the column's type | Use a fixed Create value, including when a writable field is omitted from the create request. |
-| [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Compute the Create value for the request, whose context carries the user. |
-| [Excluded operation](#hidden_on) | `HiddenOn` | `...schema.Operation` | Omit a field on the supplied Create, Edit or View operations. |
-| [Included operations](#visible_on) | `VisibleOn` | `...schema.Operation` | Limit a field to the supplied operations. |
-| [Disabled control](#disabled) | `Disabled` |  | Show the field as inactive and exclude it from validation and writes. |
-| [Operation-specific disabling](#disabled_on) | `DisabledOn` | `...schema.Operation` | Disable the field on the supplied operations and exclude it from their validation and writes. |
-| [Read-only value](#read_only) | `ReadOnly` |  | Show the value without accepting changes. |
-| [Initial focus](#autofocus) | `Autofocus` |  | Request focus when the page opens. |
-| [Grid span](#column_span) | `ColumnSpan`, `ResponsiveColumnSpan` | `int`, or a `schema.Responsive[schema.ColumnSpan]` | Choose a fixed or responsive number of parent-grid columns for the component. |
-| [Full grid row](#column_span_full) | `ColumnSpanFull` |  | Span every column of the parent grid at every container size. |
-| [Starting grid column](#column_start) | `ColumnStart` | `schema.Responsive[int]` | Choose a one-based starting column, optionally with responsive values. |
-| [Visual grid order](#column_order) | `ColumnOrder` | `schema.Responsive[int]` | Place negative orders before unordered components and positive orders after them. |
-| [Server action beside the hint](#hint_action) | `HintAction` | `action.NewFormAction(...)` | Place a form action beside the label-row hint. |
-| [Browser action beside the hint](#hint_client_action) | `HintAction` | a client action | Place a client action beside the hint, such as filling a slug or copying a value. |
+| [Field label](#label) | `Label` | `string` or an `i18n.Label` | Replaces the column-derived label. |
+| [Accessible-only label](#hidden_label) | `HiddenLabel` | None | Hides the visible label while preserving the control's accessible name. |
+| [Label beside the input](#inline_label) | `InlineLabel` | None | Places the label beside the input from the `sm` container size, 24 rem, up. |
+| [Empty input hint](#placeholder) | `Placeholder` | `string` or an `i18n.Label` | Displays example text while a control is empty. |
+| [Supporting text](#helper_text) | `HelperText` | `string`, `form.Markdown` or an `i18n.Label` | Associates a description below the field with its control. |
+| [Label-row hint](#hint) | `Hint` | `string`, `form.Markdown` or an `i18n.Label` | Places a short description at the end of the label row. |
+| [Hint icon](#hint_icon) | `HintIcon` | `schema.Icon` | Places an icon beside the hint, or alone when there is no hint text. |
+| [Hint color](#hint_color) | `HintColor` | `schema.Color` | Applies a semantic color to the hint and its icon. |
+| [Hint explanation](#hint_icon_tooltip) | `HintIconTooltip` | `string` or an `i18n.Label` | Provides hover and focus text for the hint icon, also exposed as its accessible description. |
+| [Content after the label](#after_label) | `AfterLabel` | `*form.Slot` | Inserts a text or icon slot between the label and hint. |
+| [Content below the input](#below_content) | `BelowContent` | `*form.Slot` | Inserts a slot after helper text. |
+| [Required value](#required) | `Required` | None | Requires a value on Create and Edit. |
+| [Operation-specific requirement](#required_on) | `RequiredOn` | `...schema.Operation` | Requires a value on the supplied operations. |
+| [Hidden required mark](#without_required_mark) | `WithoutRequiredMark` | None | Removes the label's visible and accessible required mark while retaining the rule and control's required state. |
+| [Initial value](#default) | `Default` | a value of the column's type | Uses a fixed Create value, including when a writable field is omitted from the create request. |
+| [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Computes the Create value for the request, whose context carries the user. |
+| [Excluded operation](#hidden_on) | `HiddenOn` | `...schema.Operation` | Omits a field on the supplied Create, Edit or View operations. |
+| [Included operations](#visible_on) | `VisibleOn` | `...schema.Operation` | Limits a field to the supplied operations. |
+| [Disabled control](#disabled) | `Disabled` | None | Shows the field as inactive and excludes it from validation and writes. |
+| [Operation-specific disabling](#disabled_on) | `DisabledOn` | `...schema.Operation` | Disables the field on the supplied operations and excludes it from their validation and writes. |
+| [Read-only value](#read_only) | `ReadOnly` | None | Shows the value without accepting changes. |
+| [Initial focus](#autofocus) | `Autofocus` | None | Requests focus when the page opens. |
+| [Grid span](#column_span) | `ColumnSpan`, `ResponsiveColumnSpan` | `int`, or a `schema.Responsive[schema.ColumnSpan]` | Chooses a fixed or responsive number of parent-grid columns for the component. |
+| [Full grid row](#column_span_full) | `ColumnSpanFull` | None | Spans every column of the parent grid at every container size. |
+| [Starting grid column](#column_start) | `ColumnStart` | `schema.Responsive[int]` | Chooses a one-based starting column, optionally with responsive values. |
+| [Visual grid order](#column_order) | `ColumnOrder` | `schema.Responsive[int]` | Places negative orders before unordered components and positive orders after them. |
+| [Server action beside the hint](#hint_action) | `HintAction` | `action.NewFormAction(...)` | Places a form action beside the label-row hint. |
+| [Browser action beside the hint](#hint_client_action) | `HintAction` | a client action | Places a client action beside the hint, such as filling a slug or copying a value. |
 
 The operations are the constants of package `schema`: `schema.OperationCreate`, `schema.OperationEdit` and `schema.OperationView`. [Expressions](expressions.md), [validation](validation.md) and [transformation hooks](transforming-values.md) each have their own guide. `VisibleFor` and `EditableFor` show a field to, and let it be changed by, the users whom a policy ability allows; `Rules` adds any of Laravel for Go's validation rules.
 
@@ -74,9 +74,11 @@ The operations are the constants of package `schema`: `schema.OperationCreate`, 
 
 A sentence-case column name supplies the default label. Labels identify controls; helper text and hints add their accessible descriptions. A placeholder alone cannot replace a label.
 
+Every text here takes words or a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), which reads in the request's locale. Helper text and hints also take `form.Markdown`, which the server renders and sanitizes.
+
 ### Field label [#label]
 
-`Label` replaces the column-derived label with words or a catalog's label, which reads in the request's locale.
+`Label` replaces the column-derived label, such as **Number** with **Order number** on an order:
 
 ::include[../../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/2]{meta='title="admin/orders.go"'}
 
@@ -108,7 +110,7 @@ A sentence-case column name supplies the default label. Labels identify controls
 
 ### Supporting text [#helper_text]
 
-`HelperText` associates a description below the field with its control. Words, `form.Markdown` and a catalog's label are supported; Markdown is rendered and sanitized on the server.
+`HelperText` associates a description below the field with its control.
 
 ::include[../../../go/examples/shop/docs/forms/field-basics/admin/products.go#forms/field-basics/6]{meta='title="admin/products.go"'}
 
@@ -116,7 +118,7 @@ A sentence-case column name supplies the default label. Labels identify controls
 
 ### Label-row hint [#hint]
 
-`Hint` places a short description at the end of the label row. Words and sanitized Markdown contribute to the accessible description.
+`Hint` places a short description at the end of the label row, which contributes to the accessible description.
 
 ::include[../../../go/examples/shop/docs/forms/field-basics/admin/orders.go#forms/field-basics/7]{meta='title="admin/orders.go"'}
 

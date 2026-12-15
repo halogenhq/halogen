@@ -9,6 +9,7 @@ use serde_json::Value;
 use crate::action::Input;
 use crate::entries::{EntryBase, EntryKind, entry, entry_component, form_entry};
 use crate::form::{Field, FormValue, HostLayout, LayoutChild, field};
+use crate::i18n::Label;
 use crate::model_column::{HoldsValue, ModelColumn, Searchable};
 use crate::schema::{self, Custom};
 use crate::table::columns::CellStates;
@@ -293,7 +294,7 @@ pub struct HostColumn<M, V> {
     column: Column,
     component: &'static str,
     props: Value,
-    tooltip: Option<String>,
+    tooltip: Option<Label>,
     description: Option<&'static str>,
     cells: CellStates<M>,
     model: PhantomData<fn() -> (M, V)>,
@@ -355,7 +356,7 @@ impl<M, V> HostColumn<M, V> {
     }
 
     /// Shows `tooltip` on hover or focus of each cell, around the component.
-    pub fn tooltip(mut self, tooltip: impl Into<String>) -> Self {
+    pub fn tooltip(mut self, tooltip: impl Into<Label>) -> Self {
         self.tooltip = Some(tooltip.into());
         self
     }
@@ -393,7 +394,7 @@ impl<M: 'static, V: 'static> TableColumn<M> for HostColumn<M, V> {
         schema::CustomColumn {
             component: self.component.into(),
             column: self.column.base(),
-            tooltip: self.tooltip.clone(),
+            tooltip: self.tooltip.as_ref().map(Label::text),
             description: self.description.map(Into::into),
             custom: Custom::Column,
             props: self.props.clone(),

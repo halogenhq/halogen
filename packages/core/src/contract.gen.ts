@@ -3203,11 +3203,6 @@ export type PagesShowProps = SharedProps & {
  */
 export type ResourcesIndexProps = SharedProps & {
     /**
-     * What the modal of the record action that the URL names shows of its record, which the page
-     * asks for when the modal opens.
-     */
-    actionModal?: ActionModal | null;
-    /**
      * What each action of the header and the table's toolbar that runs on no record is for the
      * user, by name.
      */
@@ -3226,11 +3221,6 @@ export type ResourcesIndexProps = SharedProps & {
      * Whether the user may create a record.
      */
     canCreate: boolean;
-    /**
-     * The states of the table's expansion's entries on the record that the query string's `expand`
-     * names, which the page asks for as the record's row expands.
-     */
-    expansion?: EntryStates | null;
     /**
      * What the custom filters that the query sets keep, by filter name, as their `indicators`
      * say: none for a filter without them, whose chip shows its label.
@@ -3407,11 +3397,6 @@ export type ResourcesCreateProps = SharedProps & {
  */
 export type ResourcesEditProps = SharedProps & {
     /**
-     * What the modal of the record action that the URL names shows, which the page asks for when
-     * the modal opens.
-     */
-    actionModal?: ActionModal | null;
-    /**
      * What each of the header's actions is on the record, by name.
      */
     actionStates: {
@@ -3513,11 +3498,6 @@ export type ResourcesEditProps = SharedProps & {
  * via the `definition` "ResourcesViewProps".
  */
 export type ResourcesViewProps = SharedProps & {
-    /**
-     * What the modal of the record action that the URL names shows, which the page asks for when
-     * the modal opens.
-     */
-    actionModal?: ActionModal | null;
     /**
      * What each of the header's actions is on the record, by name.
      */
@@ -3635,11 +3615,6 @@ export type ResourcesViewProps = SharedProps & {
  * via the `definition` "ResourcesRelatedProps".
  */
 export type ResourcesRelatedProps = SharedProps & {
-    /**
-     * What the modal of the manager's row action that the URL names shows, which the page asks for
-     * when the modal opens.
-     */
-    actionModal?: ActionModal | null;
     /**
      * The page's breadcrumbs: the owner's list, the owner record and the page itself.
      */
@@ -4408,6 +4383,26 @@ export interface DiscussionUser {
     name: string;
 }
 /**
+ * The JSON body of a message, `POST {record}/discussion`, or of its edit, `PATCH {record}/discussion/{message}`, which keeps the message's place in its thread and sends no `parentId`.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "DiscussionMessageWrite".
+ */
+export interface DiscussionMessageWrite {
+    /**
+     * The message, as Markdown.
+     */
+    body: string;
+    /**
+     * The keys of the users whom the message mentions.
+     */
+    mentions: RecordKey[];
+    /**
+     * The ID of the message that it replies to, or none for a message of its own.
+     */
+    parentId?: string | null;
+}
+/**
  * A page of a discussion, which `GET {context}/discussion` answers: its messages, oldest first, up to
  * the newest, or up to the message before which the request asked.
  *
@@ -4653,6 +4648,42 @@ export interface OauthClientInfo {
      * The client's name, such as `Claude`.
      */
     name: string;
+}
+/**
+ * What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.
+ *
+ * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
+ * via the `definition` "RecordView".
+ */
+export interface RecordView {
+    /**
+     * The URLs that the record's entries link to, by name.
+     */
+    entryUrls: {
+        [k: string]: string;
+    };
+    /**
+     * The URLs of the files that the form's file fields hold, which only the form needs.
+     */
+    fileUrls?: FileUrls;
+    /**
+     * The states of the entries of the infolist's lazy sections, by section key.
+     */
+    lazyEntries?: {
+        [k: string]: EntryStates;
+    };
+    /**
+     * The labels of the records that the form's relationship fields have chosen, which only the form needs.
+     */
+    optionLabels?: OptionLabels;
+    /**
+     * The record, with the states of the entries that the infolist shows outside lazy sections.
+     */
+    record: ResourceRecord;
+    /**
+     * The resource, as the user may see it on the record.
+     */
+    resource: Resource;
 }
 /**
  * The tables of a record's relation managers, each under its prop, `relationManager:{relation}`, which loads with the page when the manager is eager or its tab is open, and otherwise when its tab shows.
@@ -4991,6 +5022,34 @@ export interface TableLayout {
     pinned: string[];
 }
 /**
+ * The JSON body that saves a list's state as a view, `POST {resource}/saved-views`, which needs a `name`, or changes one of the user's views, `PATCH {resource}/saved-views/{id}`, which keeps what it leaves out. Sharing a view takes the policy's `share_views`.
+ *
+ * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema
+ * via the `definition` "SavedViewWrite".
+ */
+export interface SavedViewWrite {
+    /**
+     * Whether a visit to the list without a query applies the view.
+     */
+    isDefault?: boolean;
+    /**
+     * The layout of the list's columns, or none to leave the viewer's as it is.
+     */
+    layout?: TableLayout | null;
+    /**
+     * The view's name.
+     */
+    name?: string;
+    /**
+     * The list's query string, without its `?`, or none for the list's defaults.
+     */
+    query?: string | null;
+    /**
+     * Whether the team sees the view.
+     */
+    shared?: boolean;
+}
+/**
  * The views of a list that a user may apply: their own, then those that others share with the
  * team, each in name order.
  *
@@ -5138,6 +5197,47 @@ export interface TableQueryString {
         | undefined;
 }
 /**
+ * The JSON body of a bulk action's run, `POST {resource}/bulk-actions/{action}` and a relation manager's: the records that it runs on, beside the modal's input.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "BulkActionRun".
+ */
+export type BulkActionRun = BulkSelection & {
+    /**
+     * The modal's input, by field.
+     */
+    input: {
+        [k: string]: unknown;
+    };
+};
+/**
+ * The records that a bulk action runs on: the selected ones by route key, with their versions for an action that requires them, or every record that the list's search, filters and tab match but those deselected since. Its parts stay open, so that `BulkActionRun` closes them with its `input`.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "BulkSelection".
+ */
+export type BulkSelection =
+    | {
+          /**
+           * The route keys of the selected records.
+           */
+          keys: string[];
+          /**
+           * The selected records' versions as the page showed them, for an action that requires them.
+           */
+          versions?: RecordVersions;
+      }
+    | {
+          /**
+           * Every record that the list's query matches.
+           */
+          all: true;
+          /**
+           * The route keys of the records deselected since.
+           */
+          except: string[];
+      };
+/**
  * What the user may do to a record, as the `can` props name it.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
@@ -5174,6 +5274,16 @@ export interface HalogenContractV1Records {
  */
 export interface BulkActionNames {
     [k: string]: string[];
+}
+/**
+ * The version token (D24) of each record of a table's page that a bulk action requiring versions
+ * may select, by route key, which the action's run sends back for the selected records.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "RecordVersions".
+ */
+export interface RecordVersions {
+    [k: string]: RecordVersion;
 }
 /**
  * The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an
@@ -5271,22 +5381,22 @@ export interface RecordUrls {
     [k: string]: string | null;
 }
 /**
- * The version token (D24) of each record of a table's page that a bulk action requiring versions
- * may select, by route key, which the action's run sends back for the selected records.
- *
- * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
- * via the `definition` "RecordVersions".
- */
-export interface RecordVersions {
-    [k: string]: RecordVersion;
-}
-/**
- * A record's attributes, by column name, as the record's pages and tables receive them (D11). The columns are the host's, so the object is open: an extension point. A key past `2^53 - 1` arrives as a string.
+ * A record's attributes, by column name, as the record's pages and tables receive them (D11), beside what the server adds under keys that start with `$`. The columns are the host's, so the object is open: an extension point. A key past `2^53 - 1` arrives as a string.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
  * via the `definition` "ResourceRecord".
  */
 export interface ResourceRecord {
+    /**
+     * What the columns' closures, such as `TextColumn::tooltip_with`, give the record's cells, by column name, on a list's row.
+     */
+    $cells?: {
+        [k: string]: CellState;
+    };
+    /**
+     * What the resource's `record_title` gives the record, which its pages and toasts show in place of its title attribute.
+     */
+    $title?: string;
     [k: string]: unknown;
 }
 /**
@@ -9406,8 +9516,8 @@ export interface Action {
      */
     queued?: boolean;
     /**
-     * Whether the modal opens with what the page loads for its record, as the `actionModal` prop: the
-     * input it starts from, its heading and description, or its content's entries.
+     * Whether the modal opens with what `GET {resource}/{key}/action-modal` answers for its record: the input
+     * it starts from, its heading and description, or its content's entries.
      */
     recordModal?: boolean;
     /**
@@ -10628,8 +10738,11 @@ export interface ActionGroup {
     view?: ActionView;
 }
 /**
- * What an action's modal shows of one record, which the page loads as its `actionModal` prop when
- * the modal opens, under the run's authorization.
+ * What an action's modal shows of one record, which the modal reads as it opens, under the run's
+ * authorization: `GET {resource}/{key}/action-modal?action={name}`, or a relation manager's `GET
+ * {resource}/{key}/relations/{relation}/{related}/action-modal`, with a footer action's parent input as
+ * JSON in `input`. A refusal is a `403` with an `ErrorResponse`, a footer action's invalid parent
+ * input a `422` with a `ValidationErrorResponse`, and an unknown action or record a `404`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "ActionModal".
@@ -10922,7 +11035,7 @@ export interface QueryConstraint {
 }
 /**
  * What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one
- * record's cell. The list's row carries it under `CELL_STATES`, and it wins over the column's own
+ * record's cell. The list's row carries it under `$cells`, and it wins over the column's own
  * props.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -13377,40 +13490,55 @@ export interface SubNavigationItem {
  * via the `definition` "FileFieldValue".
  */
 export type FileFieldValue = string | string[] | null;
+/**
+ * The multipart form of `POST {panel}/uploads`, beside its `file`: what the upload is for and the field that takes the file. A field in a repeater item or a builder block is named by its path, such as `speakers.headshot`.
+ *
+ * This interface was referenced by `HalogenContractV1Uploads`'s JSON-Schema
+ * via the `definition` "UploadRequest".
+ */
+export type UploadRequest = UploadTarget & {
+    /**
+     * The field's path.
+     */
+    field: string;
+};
+/**
+ * What an upload is for, which its token binds to: a resource's form, with `record` on a record's edit page, or the modal of one of its actions, with `record` for an action that runs on one; or a page's form by its path under the panel, with `action` for the modal of one of a schema page's header actions. A footer action's modal names it after the action that it opens from, as `publish.schedule-post`. Its parts stay open, so that `UploadRequest` closes them with its `field`.
+ *
+ * This interface was referenced by `HalogenContractV1Uploads`'s JSON-Schema
+ * via the `definition` "UploadTarget".
+ */
+export type UploadTarget =
+    | {
+          /**
+           * The resource's slug.
+           */
+          resource: string;
+          /**
+           * The route key of the record that the form edits or the action runs on.
+           */
+          record?: string;
+          /**
+           * The action's name, such as `upload-slides`.
+           */
+          action?: string;
+      }
+    | {
+          /**
+           * The page's path under the panel, as `Page.slug` gives it: a schema page's slug, a record page's path on its record, as `posts/12/seo-preview`, or empty for the panel's home dashboard.
+           */
+          page: string;
+          /**
+           * The name of the page's header action.
+           */
+          action?: string;
+      };
 
 /**
  * A file field's uploads: the request, its token and the field's value.
  */
 export interface HalogenContractV1Uploads {
     [k: string]: unknown;
-}
-/**
- * The multipart form of `POST {panel}/uploads`, beside its `file`: what the upload is for. A resource's form names `resource` and `field`, with `record` for an update; a resource's action adds `action`; a schema page names `page` and `field`, with `action` for one of its header actions; a record page names `page`, its path on the record, and `field`. A field in a repeater item or a builder block is named by its path, such as `speakers.headshot`.
- *
- * This interface was referenced by `HalogenContractV1Uploads`'s JSON-Schema
- * via the `definition` "UploadRequest".
- */
-export interface UploadRequest {
-    /**
-     * The resource's slug.
-     */
-    resource?: string;
-    /**
-     * The page's path under the panel, as `Page.slug` gives it: a schema page's slug, or a record page's path on its record, as `posts/12/seo-preview`.
-     */
-    page?: string;
-    /**
-     * The action's name, such as `upload-slides`.
-     */
-    action?: string;
-    /**
-     * The field's path.
-     */
-    field: string;
-    /**
-     * The route key of the record that the form edits or the action runs on.
-     */
-    record?: string;
 }
 /**
  * What an upload answers: the token that the form submits in the file's place, opaque to the browser. It binds to what the upload is for, to the field's path and to the session.

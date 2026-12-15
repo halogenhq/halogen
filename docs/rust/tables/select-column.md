@@ -56,7 +56,7 @@ OrderResource's SelectColumn `status` writes through the form's field of its nam
 | [Related records](#selectcolumnrelationship) | `SelectColumn::relationship` | a foreign key and a title column | Loads records for a foreign key. |
 | [Disabled choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Blocks individual values. |
 | [Choice search](#searchable_options) | `searchable_options` | None | Filters the cell's options as users type. |
-| [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | Describes an empty selection. |
+| [Empty value text](#placeholder) | `placeholder` | `impl Into<Label>` | Describes an empty selection. |
 | [Clearing opt-out](#without_selectable_placeholder) | `without_selectable_placeholder` | None | Prevents clearing a selection. |
 | [Save before display](#without_optimistic) | `without_optimistic` | None | Waits for a successful save. |
 | [Disabled cells](#disabled_with) | `disabled_with` | `Fn(&Order) -> bool` | Locks a row's entire select. |
@@ -129,7 +129,7 @@ A CSV export uses the stored key.
 
 ### Empty value text [#placeholder]
 
-Set `placeholder` to describe an empty choice. Selecting it clears a nullable value when the column allows clearing.
+Set `placeholder` to describe an empty choice, in words or by a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog). Selecting it clears a nullable value when the column allows clearing.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectColumn.html#method.placeholder)
 

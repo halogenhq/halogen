@@ -9,6 +9,7 @@ use laravel::auth::Access;
 use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 
+use crate::Panel;
 use crate::PanelId;
 use crate::form::FileRules;
 use crate::http::PanelUser;
@@ -18,7 +19,6 @@ use crate::page::{AnyPage, Navigation};
 use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Icon};
-use crate::{HasLabel, Panel};
 
 /// Resources and pages that the navigation shows as one item, as Filament's clusters: the item leads
 /// to the first of them that the user may open, each one's pages live under the cluster's path, as
@@ -64,8 +64,11 @@ pub trait Cluster: Send + Sync + 'static {
     /// The icon of its navigation item, if any.
     const NAVIGATION_ICON: Option<Icon> = None;
 
-    /// The [`NavigationGroup`](crate::NavigationGroup) of its item, such as `Some(&Desk::Administration)`.
-    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = None;
+    /// The [`NavigationGroup`](crate::NavigationGroup) of its item, such as
+    /// `Some(Desk::Administration.into())`, matched by its key.
+    fn navigation_group() -> Option<Label> {
+        None
+    }
 
     /// Its item's place in its group, lowest first.
     const NAVIGATION_SORT: Option<i32> = None;
@@ -82,7 +85,7 @@ pub struct ClusterInfo {
     navigation_label: fn() -> Label,
     breadcrumb: fn() -> Label,
     pub(crate) navigation_icon: Option<Icon>,
-    pub(crate) navigation_group: Option<&'static (dyn HasLabel + Sync)>,
+    navigation_group: fn() -> Option<Label>,
     pub(crate) navigation_sort: Option<i32>,
 }
 
@@ -96,7 +99,7 @@ impl ClusterInfo {
             navigation_label: C::navigation_label,
             breadcrumb: C::breadcrumb,
             navigation_icon: C::NAVIGATION_ICON,
-            navigation_group: C::NAVIGATION_GROUP,
+            navigation_group: C::navigation_group,
             navigation_sort: C::NAVIGATION_SORT,
         }
     }
@@ -210,7 +213,7 @@ impl<U: PanelUser> AnyPage<U> for RegisteredCluster<U> {
         Some(Navigation {
             label: self.info.navigation_label(),
             icon: self.info.navigation_icon,
-            group: self.info.navigation_group,
+            group: (self.info.navigation_group)(),
             sort: self.info.navigation_sort,
             parent: None,
             active_icon: None,
@@ -506,11 +509,12 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
         };
         if let Some(group) = resource.navigation().navigation_group() {
             problems.push(format!(
-                "the resource `{}` joins the cluster `{}` and the navigation group `{group}`: a member of a \
+                "the resource `{}` joins the cluster `{}` and the navigation group `{}`: a member of a \
                  cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give \
                  the group to the cluster instead",
                 resource.identity().slug(),
-                cluster.name()
+                cluster.name(),
+                group.text()
             ));
         }
         if resource.identity().parent_model().is_some() {

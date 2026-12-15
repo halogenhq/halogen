@@ -19,10 +19,11 @@ func TestStaffFindAnOrderByNumber(t *testing.T) {
 	browser := client.ActingAs(&staff)
 
 	list := browser.Get("/admin/orders?search=" + order.Number).AssertOK()
-	halogentest.AssertTableColumnExists(t, list, "number")
-	halogentest.AssertCountTableRecords(t, list, 1)
-	halogentest.AssertCanSeeTableRecords(t, list, order.Number)
-	halogentest.AssertCanNotSeeTableRecords(t, list, other.Number)
+	halogentest.ReadList(t, list).
+		AssertTableColumnExists("number").
+		AssertCountTableRecords(1).
+		AssertCanSeeTableRecords(order.Number).
+		AssertCanNotSeeTableRecords(other.Number)
 
 	edit := browser.Get("/admin/orders/"+order.Number+"/edit").AssertOK().
 		AssertInertia("Halogen/Resources/Edit").

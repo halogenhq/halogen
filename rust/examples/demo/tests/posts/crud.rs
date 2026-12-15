@@ -5,13 +5,13 @@ use app::admin::resources::PostResource;
 use app::models::{Post, Role, Stage, User};
 use halogen::Status;
 use halogen::action::{DeleteAction, DeleteBulkAction};
+use halogen::table::SortDirection;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Map;
 
 use crate::edit_of;
-use crate::support::ActingAsStaff;
 use crate::support::{Queries, draft, forge, staff};
 
 #[laravel::test]
@@ -34,7 +34,7 @@ async fn posts_are_created_through_the_model_hooks_and_events(app: Application) 
             "published_at": "2026-12-02T10:00:00Z",
             "lock_version": 99,
         }))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -68,7 +68,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
         .component("Halogen/Resources/Edit")
@@ -85,7 +85,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
                 .set(Post::slug, "ignored")
                 .set(Post::published_at, None),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -102,7 +102,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&updated).set(Post::excerpt, None))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(
@@ -115,21 +115,21 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_forbidden();
     let denied = app
         .halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Hijacked"))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .from("/admin/forge/posts")
         .await;
     denied.assert_redirect_to("/admin/forge/posts");
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
@@ -139,7 +139,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>("not-a-key")
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_not_found();
     Ok(())
@@ -160,7 +160,7 @@ async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) 
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, DeleteAction>(published.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .await
         .assert_forbidden()
@@ -169,7 +169,7 @@ async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) 
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, DeleteAction>(draft.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to("/admin/forge/posts");
     app.assert_database_missing("posts", json!({ "id": draft.id })).await;
@@ -217,7 +217,7 @@ async fn viewers_delete_no_post(app: Application) -> laravel::Result<()> {
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, DeleteAction>(draft.id, ())
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .from("/admin/forge/posts")
         .await
         .assert_forbidden();
@@ -229,7 +229,7 @@ async fn viewers_delete_no_post(app: Application) -> laravel::Result<()> {
         panel.call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(()),
     ] {
         request
-            .acting_as_staff(&viewer)
+            .acting_as_past_challenge(&viewer)
             .from("/admin/forge/posts")
             .await
             .assert_forbidden();
@@ -249,15 +249,16 @@ async fn a_new_post_belongs_to_the_staff_member_who_writes_it(app: Application) 
         .halogen()
         .tenant(&forge)
         .create::<PostResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
-        .assert_halogen();
-    assert_eq!(page.form_field("user_id")["hiddenOn"], json!(["create"]));
+        .assert_halogen()
+        .resource::<PostResource>();
+    assert_eq!(page.form_field(Post::user_id)["hiddenOn"], json!(["create"]));
     for (user_id, title) in [(editor.id, "Impersonated"), (424242, "Orphan")] {
         app.halogen()
             .tenant(&forge)
             .store::<PostResource>(FormData::new().set(Post::user_id, user_id).set(Post::title, title))
-            .acting_as_staff(&author)
+            .acting_as_past_challenge(&author)
             .await
             .assert_redirect_contains("/edit");
         let post = Post::first_where(Post::title.eq(title)).await?.expect("created");
@@ -273,7 +274,7 @@ async fn a_new_post_belongs_to_the_staff_member_who_writes_it(app: Application) 
                 .set(Post::user_id, editor.id)
                 .set(Post::title, "Reassigned"),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     let post = Post::find_or_fail(post.id).await?;
@@ -288,7 +289,7 @@ async fn create_another_returns_to_a_blank_create_form(app: Application) -> lara
 
     app.post("/admin/forge/posts?_another=1")
         .json(json!({ "user_id": editor.id, "title": "One of many" }))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -320,14 +321,14 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
             [published.id, drafts[0].id, drafts[1].id, drafts[1].id, 424242],
             (),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts?page=2")
         .await;
     response.assert_redirect_to("/admin/forge/posts?page=2");
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .with_cookies_from(&response)
         .await
         .assert_halogen()
@@ -338,7 +339,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
     app.assert_database_missing("posts", json!({ "id": drafts[0].id }))
         .await;
 
-    // With `all`, the search and filters of the query string pick the records, and `keys` is ignored.
+    // With `all`, the search and filters of the query string pick the records.
     let rust = create!(Post::factory() { user: &editor, title: "Rust traps" })
         .recycle(&forge)
         .await?;
@@ -353,15 +354,15 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
             )
             .as_str(),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
-        .json(json!({ "all": true, "keys": [laravel.id.to_string()] }))
+        .json(json!({ "all": true, "except": [], "input": {} }))
         .await;
     response.assert_redirect_to("/admin/forge/posts");
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .with_cookies_from(&response)
         .await
         .assert_halogen()
@@ -372,7 +373,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<PostResource, DeleteBulkAction>([published.id], ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -383,7 +384,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         "/admin/forge/posts/bulk-actions/archive",
     ] {
         app.post(url)
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .json(json!({ "keys": [] }))
             .await
             .assert_not_found();
@@ -408,7 +409,7 @@ async fn all_matching_posts_are_bulk_deleted_across_pages(app: Application) -> l
     app.halogen()
         .tenant(&forge)
         .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -442,7 +443,7 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
         .tenant(&forge)
         .filter_relationship(Post::user, bob.id)
         .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -456,7 +457,7 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
             ["abc".to_owned(), "4.2".to_owned(), anns[0].id.to_string()],
             (),
         )
-        .acting_as_staff(&ann)
+        .acting_as_past_challenge(&ann)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -478,7 +479,7 @@ async fn bulk_deletions_are_capped(app: Application) -> laravel::Result<()> {
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<PostResource, DeleteBulkAction>((1_000_001..=1_001_000).chain([post.id]), ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -504,7 +505,7 @@ async fn a_delete_from_the_list_keeps_its_search_filters_and_page(app: Applicati
         app.halogen()
             .tenant(&forge)
             .call_action::<PostResource, DeleteAction>(post.id, ())
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .from(from)
     };
     delete(&posts[0], list).await.assert_redirect_to(list);
@@ -550,7 +551,7 @@ async fn a_page_past_the_last_shows_the_last_page_and_counts_once(app: Applicati
         .tenant(&forge)
         .query([("page", 999)])
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("records.current_page", 2)
@@ -583,7 +584,7 @@ async fn posts_that_sort_alike_appear_on_exactly_one_page(app: Application) -> l
             .sort(Post::published_at, SortDirection::Asc)
             .query([("page", page)])
             .index::<PostResource>()
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .await
             .assert_halogen();
         let records = page.prop("records.data").and_then(|records| records.as_array());

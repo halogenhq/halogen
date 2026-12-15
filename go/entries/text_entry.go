@@ -170,5 +170,9 @@ func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 		}
 	}
 
+	for prop, label := range textformat.Texts(&e.formatter) {
+		e.setText(prop, label)
+	}
+
 	return e.finish(probe, b, schema.BuiltinComponent{TextEntry: &text}, joinErrors([]error{err, formatErr}))
 }

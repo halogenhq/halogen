@@ -1,8 +1,7 @@
+use darling::FromDeriveInput;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::meta::ParseNestedMeta;
-use syn::parse::Parser;
-use syn::{Fields, ItemStruct, Path, Type};
+use syn::{DeriveInput, Fields, ItemStruct, Path, Type};
 
 /// The columns of the saved views' table, as `halogen:install --saved-views` writes its model.
 const COLUMNS: [&str; 10] = [
@@ -18,9 +17,18 @@ const COLUMNS: [&str; 10] = [
     "updated_at",
 ];
 
-/// `#[halogen::saved_view(user = User)]` on the model of the saved views' table.
-pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    let user = parse_user(args)?;
+/// The arguments of `#[saved_view(..)]`.
+#[derive(FromDeriveInput)]
+#[darling(attributes(saved_view), supports(struct_named))]
+struct Args {
+    #[darling(flatten)]
+    user: crate::args::UserArg,
+}
+
+/// `#[derive(halogen::SavedViewStore)]` with its `#[saved_view(user = User)]`, on the model of the saved views' table.
+pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
+    let input: DeriveInput = syn::parse2(item.clone())?;
+    let user = Args::from_derive_input(&input)?.user.user();
     let model: ItemStruct = syn::parse2(item)?;
     let user_key = user_key_type(&model)?;
     let ident = &model.ident;
@@ -55,9 +63,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     };
 
     Ok(quote! {
-        #model
-
-        impl ::halogen::SavedViewStore<#user> for #ident {
+        impl ::halogen::store::SavedViewStore<#user> for #ident {
             async fn views(
                 user: &#user,
                 panel: &str,
@@ -144,15 +150,6 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
                     _ => ::core::result::Result::Ok(()),
                 }
             }
-
-            async fn has_table() -> ::laravel::Result<bool> {
-                let meta = <#ident as ::laravel::model::Model>::META;
-                let connection = match meta.connection {
-                    ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
-                    ::core::option::Option::None => ::laravel::db::default_connection()?,
-                };
-                connection.schema().has_table(meta.table).await
-            }
         }
     })
 }
@@ -216,23 +213,6 @@ pub(crate) fn share_views_method(user: &Path) -> TokenStream {
     }
 }
 
-/// The `user = User` argument, `crate::models::User` without it.
-fn parse_user(args: TokenStream) -> syn::Result<Path> {
-    let mut user = None;
-    syn::meta::parser(|meta: ParseNestedMeta| {
-        if !meta.path.is_ident("user") {
-            return Err(meta.error("expected `#[halogen::saved_view(user = User)]`"));
-        }
-        if user.is_some() {
-            return Err(meta.error("duplicate argument"));
-        }
-        user = Some(meta.value()?.parse()?);
-        Ok(())
-    })
-    .parse2(args)?;
-    Ok(user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)))
-}
-
 /// The type of the model's `user_id`, after checking that it has every column of the table.
 fn user_key_type(model: &ItemStruct) -> syn::Result<&Type> {
     let Fields::Named(fields) = &model.fields else {
@@ -265,6 +245,10 @@ fn user_key_type(model: &ItemStruct) -> syn::Result<&Type> {
 mod tests {
     use super::*;
 
+    fn expand(args: TokenStream, model: TokenStream) -> syn::Result<TokenStream> {
+        super::expand(quote!(#[saved_view(#args)] #model))
+    }
+
     fn model() -> TokenStream {
         quote!(
             pub struct SavedView {
@@ -286,7 +270,7 @@ mod tests {
     fn implements_the_store_filtered_by_the_users_key() {
         let tokens = expand(quote!(user = User), model()).unwrap().to_string();
         assert!(
-            tokens.contains(":: halogen :: SavedViewStore < User > for SavedView"),
+            tokens.contains(":: halogen :: store :: SavedViewStore < User > for SavedView"),
             "{tokens}"
         );
         assert!(tokens.contains("let user_id : i64 ="), "{tokens}");
@@ -311,10 +295,6 @@ mod tests {
         .to_string();
         assert!(error.contains("the saved views' model has no `panel`"), "{error}");
         let error = expand(quote!(model = User), model()).unwrap_err();
-        assert!(
-            error
-                .to_string()
-                .contains("expected `#[halogen::saved_view(user = User)]`")
-        );
+        assert_eq!(error.to_string(), "Unknown field: `model`. Available values: `user`");
     }
 }

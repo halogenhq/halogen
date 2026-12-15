@@ -22,14 +22,14 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// Group is a group of the sidebar, which items join by its label, and which
-// shows in the order that the panel declares its groups.
+// Group is a group of the sidebar, which items join by its label's key, a
+// catalog's key or the words themselves, and which shows in the order that
+// the panel declares its groups.
 type Group struct {
-	label        string
-	catalogLabel *i18n.Label
-	icon         schema.Icon
-	collapsible  bool
-	collapsed    bool
+	label       i18n.Label
+	icon        schema.Icon
+	collapsible bool
+	collapsed   bool
 }
 
 // NewGroup returns the group labeled label: words, or a catalog's label,
@@ -38,10 +38,7 @@ type Group struct {
 //
 //	navigation.NewGroup(newsroom.Label(DeskNewsroom))
 func NewGroup[T i18n.Words](label T) *Group {
-	g := &Group{}
-	g.label, g.catalogLabel = wordsOf(label)
-
-	return g
+	return &Group{label: i18n.LabelOf(label)}
 }
 
 // wordsOf returns words as they read at boot, a catalog's label's message
@@ -77,22 +74,16 @@ func (g *Group) Collapsed() *Group {
 	return g
 }
 
-// Label returns the group's label as it reads at boot, which its items
-// name.
-func (g *Group) Label() string {
+// Label returns the group's label, whose key its items name.
+func (g *Group) Label() i18n.Label {
 	return g.label
 }
 
 // Schema returns the group as the sidebar receives it in the locale of ctx,
 // with no items yet.
 func (g *Group) Schema(ctx context.Context) schema.NavigationGroup {
-	label := g.label
-	if g.catalogLabel != nil {
-		label = g.catalogLabel.Message(ctx)
-	}
-
 	return schema.NavigationGroup{
-		Label:       new(label),
+		Label:       new(g.label.Message(ctx)),
 		Icon:        g.icon,
 		Collapsible: flag(g.collapsible),
 		Collapsed:   flag(g.collapsed),
@@ -113,7 +104,7 @@ type Item[U any] struct {
 	parent       any
 	icon         schema.Icon
 	active       schema.Icon
-	group        string
+	group        i18n.Label
 	sort         *int64
 	newTab       bool
 	visible      func() auth.Ability[U]
@@ -194,9 +185,9 @@ func (i *Item[U]) ActiveIcon(icon schema.Icon) *Item[U] {
 }
 
 // Group puts the item in the group labeled label: words, or a catalog's
-// label.
+// label, matched by its key.
 func (i *Item[U]) Group[T i18n.Words](label T) *Item[U] {
-	i.group, _ = wordsOf(label)
+	i.group = i18n.LabelOf(label)
 
 	return i
 }
@@ -279,8 +270,9 @@ func (i *Item[U]) Parent() any {
 	return i.parent
 }
 
-// GroupLabel returns the label of the item's own group, empty for none.
-func (i *Item[U]) GroupLabel() string {
+// GroupLabel returns the label of the item's own group, whose key is empty
+// for none.
+func (i *Item[U]) GroupLabel() i18n.Label {
 	return i.group
 }
 
@@ -292,7 +284,7 @@ func (i *Item[U]) IsVisible(ctx context.Context) (bool, error) {
 // Overlay returns target, the item of the resource or the page that the
 // item stands for, in group, with the item's own group, icon, active icon,
 // sort and new tab in place of the target's.
-func (i *Item[U]) Overlay(target schema.NavigationItem, group string) (schema.NavigationItem, string) {
+func (i *Item[U]) Overlay(target schema.NavigationItem, group i18n.Label) (schema.NavigationItem, i18n.Label) {
 	if i.icon != "" {
 		target.Icon = i.icon
 	}
@@ -303,20 +295,23 @@ func (i *Item[U]) Overlay(target schema.NavigationItem, group string) (schema.Na
 		target.Sort = i.sort
 	}
 	target.OpenURLInNewTab = flag(i.newTab)
+	if i.group.Key() != "" {
+		group = i.group
+	}
 
-	return target, cmp.Or(i.group, group)
+	return target, group
 }
 
 // Resolve returns the item and the label of its group for the user on ctx,
 // and false when its VisibleFor hides it from them.
-func (i *Item[U]) Resolve(ctx context.Context) (schema.NavigationItem, string, bool, error) {
+func (i *Item[U]) Resolve(ctx context.Context) (schema.NavigationItem, i18n.Label, bool, error) {
 	visible, err := allows(ctx, i.visible)
 	if err != nil || !visible {
-		return schema.NavigationItem{}, "", false, err
+		return schema.NavigationItem{}, i18n.Label{}, false, err
 	}
 	url, err := leadsTo(ctx, i.url, i.urlFunc)
 	if err != nil {
-		return schema.NavigationItem{}, "", false, err
+		return schema.NavigationItem{}, i18n.Label{}, false, err
 	}
 
 	label := i.label
@@ -362,7 +357,7 @@ type Builder[U any] struct {
 
 // grouped is an item of a Builder in the group labeled group.
 type grouped[U any] struct {
-	group string
+	group i18n.Label
 	item  *Item[U]
 }
 
@@ -386,7 +381,7 @@ func (b *Builder[U]) Items(items ...*Item[U]) *Builder[U] {
 // settings, takes from the second those that the first leaves unset, and
 // takes the items of both.
 func (b *Builder[U]) Group(group *Group, items ...*Item[U]) *Builder[U] {
-	index := slices.IndexFunc(b.groups, func(known *Group) bool { return known.label == group.label })
+	index := slices.IndexFunc(b.groups, func(known *Group) bool { return known.label.Equal(group.label) })
 	if index < 0 {
 		// A copy, since a host may add one group to the builders of many
 		// requests.
@@ -410,10 +405,10 @@ func (b *Builder[U]) Groups() []*Group {
 	return b.groups
 }
 
-// All returns each item with the label of its group, empty for none, in the
-// order that the builder adds them.
-func (b *Builder[U]) All() iter.Seq2[string, *Item[U]] {
-	return func(yield func(string, *Item[U]) bool) {
+// All returns each item with the label of its group, whose key is empty for
+// none, in the order that the builder adds them.
+func (b *Builder[U]) All() iter.Seq2[i18n.Label, *Item[U]] {
+	return func(yield func(i18n.Label, *Item[U]) bool) {
 		for _, entry := range b.items {
 			if !yield(entry.group, entry.item) {
 				return

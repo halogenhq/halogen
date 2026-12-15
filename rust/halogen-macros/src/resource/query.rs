@@ -61,7 +61,7 @@ pub(super) fn queries(declaration: &Declaration) -> TokenStream {
                         searched(builder, table, &searchable, search, SearchMode::Contains).await?
                     }
                     (::core::option::Option::None, SearchMode::Engine) => {
-                        let (searched, over) = engine_searched(builder, table, search).await?;
+                        let (searched, over) = ::halogen::macro_support::engine_searched(builder, table, search).await?;
                         capped = over;
                         searched
                     }

@@ -3,29 +3,25 @@
 //! elsewhere, the set-up that admins and editors can't skip, and the reset that an admin does for a
 //! colleague who lost their phone.
 
-use std::collections::BTreeMap;
-
 use app::admin::actions::ResetMultiFactorAuthentication;
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
-use base64::Engine;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use halogen::Status;
 use halogen::auth::{AppAuthentication, HasAppAuthentication, HasEmailAuthentication, HasPasskeys};
 use halogen::mail::EmailAuthenticationCode;
 use halogen::testing::prelude::*;
+use halogen::testing::{FakeAuthenticator, app_authentication_code};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use laravel::{db, mail, task};
-use p256::ecdsa::signature::Signer;
-use p256::ecdsa::{Signature, SigningKey};
-use serde_cbor_2::Value as Cbor;
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
-use crate::support::{ActingAsStaff, CHALLENGE, forge, staff};
+use crate::support::{forge, staff};
+
+/// The panel's multi-factor challenge, where its password step leads staff.
+const CHALLENGE: &str = "/admin/multi-factor-authentication/challenge";
 
 const SET_UP: &str = "/admin/multi-factor-authentication/set-up";
 
@@ -108,104 +104,6 @@ async fn of_two_challenges_that_send_one_code_at_once_one_passes(app: Applicatio
     Ok(())
 }
 
-/// A platform authenticator of the tests, such as a laptop's, with one passkey: a P-256 key whose
-/// credential it makes with WebAuthn's `none` attestation and whose assertions it signs once the user
-/// verified themselves, for the relying party `http://localhost`, the tests' `APP_URL`.
-struct Authenticator {
-    key: SigningKey,
-    id: Vec<u8>,
-}
-
-impl Authenticator {
-    fn new() -> Self {
-        Self {
-            key: SigningKey::from_slice(&[7; 32]).expect("a P-256 scalar"),
-            id: b"forge-work-laptop".to_vec(),
-        }
-    }
-
-    /// The JSON of the credential that `navigator.credentials.create` returns for `options`, the
-    /// ceremony's options that the panel answered.
-    fn create(&self, options: &Value) -> String {
-        let point = self.key.verifying_key().to_sec1_point(false);
-        let coordinate = |value: Option<&[u8]>| Cbor::Bytes(value.expect("an uncompressed point").to_vec());
-        // The credential's public key as COSE writes it: EC2, ES256, P-256, x and y.
-        let public_key = Cbor::Map(BTreeMap::from([
-            (Cbor::Integer(1), Cbor::Integer(2)),
-            (Cbor::Integer(3), Cbor::Integer(-7)),
-            (Cbor::Integer(-1), Cbor::Integer(1)),
-            (Cbor::Integer(-2), coordinate(point.x().map(|x| x.as_slice()))),
-            (Cbor::Integer(-3), coordinate(point.y().map(|y| y.as_slice()))),
-        ]));
-        let id_length = u16::try_from(self.id.len()).expect("a short credential ID");
-        // The user was present and verified, and the credential's data follows, with a zero AAGUID.
-        let authenticator_data = [
-            authenticator_data(0x45, 0),
-            [0; 16].to_vec(),
-            id_length.to_be_bytes().to_vec(),
-            self.id.clone(),
-            serde_cbor_2::to_vec(&public_key).expect("the key's CBOR"),
-        ]
-        .concat();
-        let attestation = Cbor::Map(BTreeMap::from([
-            (Cbor::Text("fmt".into()), Cbor::Text("none".into())),
-            (Cbor::Text("attStmt".into()), Cbor::Map(BTreeMap::new())),
-            (Cbor::Text("authData".into()), Cbor::Bytes(authenticator_data)),
-        ]));
-        json!({
-            "id": URL_SAFE_NO_PAD.encode(&self.id),
-            "rawId": URL_SAFE_NO_PAD.encode(&self.id),
-            "type": "public-key",
-            "response": {
-                "attestationObject": URL_SAFE_NO_PAD.encode(serde_cbor_2::to_vec(&attestation).expect("the CBOR")),
-                "clientDataJSON": URL_SAFE_NO_PAD.encode(client_data("webauthn.create", options)),
-            },
-        })
-        .to_string()
-    }
-
-    /// The JSON of the assertion that `navigator.credentials.get` returns for `options`, with the
-    /// signature counter at `counter`.
-    fn get(&self, options: &Value, counter: u32) -> String {
-        // The user was present and verified.
-        let authenticator_data = authenticator_data(0x05, counter);
-        let client_data = client_data("webauthn.get", options);
-        let signed = [authenticator_data.as_slice(), Sha256::digest(&client_data).as_slice()].concat();
-        let signature: Signature = self.key.sign(&signed);
-        json!({
-            "id": URL_SAFE_NO_PAD.encode(&self.id),
-            "rawId": URL_SAFE_NO_PAD.encode(&self.id),
-            "type": "public-key",
-            "response": {
-                "authenticatorData": URL_SAFE_NO_PAD.encode(&authenticator_data),
-                "clientDataJSON": URL_SAFE_NO_PAD.encode(&client_data),
-                "signature": URL_SAFE_NO_PAD.encode(signature.to_der().as_bytes()),
-                "userHandle": null,
-            },
-        })
-        .to_string()
-    }
-}
-
-/// The authenticator data's head: the relying party's ID hashed, the flags and the counter.
-fn authenticator_data(flags: u8, counter: u32) -> Vec<u8> {
-    [
-        Sha256::digest(b"localhost").as_slice(),
-        &[flags],
-        &counter.to_be_bytes(),
-    ]
-    .concat()
-}
-
-/// The client data that the browser writes for a ceremony of `kind` over `options`' challenge.
-fn client_data(kind: &str, options: &Value) -> Vec<u8> {
-    let challenge = &options["publicKey"]["challenge"];
-    assert!(challenge.is_string(), "the ceremony's options: {options}");
-    json!({ "type": kind, "challenge": challenge, "origin": "http://localhost", "crossOrigin": false })
-        .to_string()
-        .into_bytes()
-}
-
 /// The options of the passkey ceremony that the challenge page `response` started.
 fn passkey_options(response: &TestResponse) -> Value {
     response
@@ -218,16 +116,16 @@ fn passkey_options(response: &TestResponse) -> Value {
 #[laravel::test]
 async fn a_passkey_answers_the_challenge_that_asked_for_it_and_no_earlier_one(app: Application) -> laravel::Result<()> {
     let author = staff(Role::Author).await?;
-    let laptop = Authenticator::new();
+    let laptop = FakeAuthenticator::with_id(b"forge-work-laptop");
     let created = app
         .get("/admin/multi-factor-authentication/passkeys/create")
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .header("accept", "application/json")
         .await;
     created.assert_ok().assert_header("cache-control", "no-store");
     app.post("/admin/multi-factor-authentication/passkeys")
         .with_cookies_from(&created)
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .json(json!({ "name": "Work laptop", "credential": laptop.create(&created.json()) }))
         .from("/admin/forge/profile")
         .await
@@ -282,7 +180,7 @@ async fn a_passkey_answers_the_challenge_that_asked_for_it_and_no_earlier_one(ap
 async fn set_up_app(app: &Application, member: &User) -> (Vec<String>, TestResponse) {
     let created = app
         .get("/admin/multi-factor-authentication/app/create")
-        .acting_as_staff(member)
+        .acting_as_past_challenge(member)
         .header("accept", "application/json")
         .await;
     created.assert_ok().assert_header("cache-control", "no-store");
@@ -298,7 +196,7 @@ async fn set_up_app(app: &Application, member: &User) -> (Vec<String>, TestRespo
     let stored = app
         .post("/admin/multi-factor-authentication/app")
         .with_cookies_from(&created)
-        .acting_as_staff(member)
+        .acting_as_past_challenge(member)
         .json(json!({ "code": code }))
         .from("/admin/forge/profile")
         .await;
@@ -307,7 +205,7 @@ async fn set_up_app(app: &Application, member: &User) -> (Vec<String>, TestRespo
     let profile = app
         .get("/admin/forge/profile")
         .with_cookies_from(&stored)
-        .acting_as_staff(&member)
+        .acting_as_past_challenge(&member)
         .await;
     let page = profile.assert_halogen();
     page.assert_notified(Status::Success, "Authenticator app turned on.")
@@ -336,7 +234,7 @@ async fn recovery_codes_show_once_and_are_stored_hashed_and_encrypted(app: Appli
     let again = app
         .get("/admin/forge/profile")
         .with_cookies_from(&profile)
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await;
     again.assert_ok();
     for code in &codes {
@@ -576,7 +474,10 @@ async fn a_session_logged_in_elsewhere_meets_the_challenge_first(app: Applicatio
         .await
         .assert_ok();
     // The test kit's marker stands for a passed challenge.
-    app.get("/admin/forge/posts").acting_as_staff(&editor).await.assert_ok();
+    app.get("/admin/forge/posts")
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_ok();
     Ok(())
 }
 
@@ -590,16 +491,16 @@ async fn admins_and_editors_set_a_second_factor_up_before_anything_else(app: App
         .create()
         .await?;
     app.get("/admin/forge/posts")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to(SET_UP);
     app.get("/admin/forge/posts")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .header("accept", "application/json")
         .await
         .assert_forbidden();
     app.get(SET_UP)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .component("Halogen/Auth/SetUpRequiredMultiFactorAuthentication")
@@ -612,12 +513,18 @@ async fn admins_and_editors_set_a_second_factor_up_before_anything_else(app: App
         .without_multi_factor_authentication()
         .create()
         .await?;
-    app.get("/admin/forge/posts").acting_as_staff(&author).await.assert_ok();
+    app.get("/admin/forge/posts")
+        .acting_as_past_challenge(&author)
+        .await
+        .assert_ok();
 
     // Once the editor's app is on, the panel lets them on.
     set_up_app(&app, &editor).await;
     let editor = User::find_or_fail(editor.id).await?;
-    app.get("/admin/forge/posts").acting_as_staff(&editor).await.assert_ok();
+    app.get("/admin/forge/posts")
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_ok();
     Ok(())
 }
 
@@ -636,7 +543,7 @@ async fn colleagues_read_whether_a_member_has_a_second_factor(app: Application) 
         app.halogen()
             .tenant(&forge)
             .edit::<StaffResource>(member.id)
-            .acting_as_staff(&admin)
+            .acting_as_past_challenge(&admin)
             .await
             .assert_halogen()
             .equals("record.multi_factor_authentication", set_up);
@@ -657,26 +564,26 @@ async fn an_admin_resets_a_colleagues_second_factors(app: Application) -> larave
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ResetMultiFactorAuthentication>(author.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_forbidden();
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ResetMultiFactorAuthentication>(admin.id, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_forbidden();
 
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ResetMultiFactorAuthentication>(author.id, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect();
     app.halogen()
         .tenant(&forge)
         .call_action::<StaffResource, ResetMultiFactorAuthentication>(editor.id, ())
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect();
     let author = User::find_or_fail(author.id).await?;
@@ -698,7 +605,7 @@ async fn an_admin_resets_a_colleagues_second_factors(app: Application) -> larave
     app.halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<ResetMultiFactorAuthentication>(editor.id);

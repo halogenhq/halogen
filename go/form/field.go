@@ -54,6 +54,7 @@ type field[F any] struct {
 	hintIcon            schema.Icon
 	hintColor           schema.Color
 	hintIconTooltip     string
+	hintIconTooltipKey  *i18n.Label
 	hiddenLabel         bool
 	inlineLabel         bool
 	withoutRequiredMark bool
@@ -80,8 +81,8 @@ type field[F any] struct {
 	uniqueWhere       any
 	rules             []validation.Rule
 	columnRules       []func(probe *bind.Probe) (validation.Rule, error)
-	attribute         string
-	messages          map[string]string
+	attribute         *i18n.Label
+	messages          map[string]i18n.Label
 	visibleFor        func(ctx context.Context) (bool, error)
 	editableFor       func(ctx context.Context) (bool, error)
 	presentation      presentation
@@ -279,9 +280,9 @@ func (f *field[F]) HintIcon(icon schema.Icon) F {
 }
 
 // HintIconTooltip sets the tooltip of the hint's icon, which then shows as a
-// button that the keyboard reaches.
-func (f *field[F]) HintIconTooltip(tooltip string) F {
-	f.hintIconTooltip = tooltip
+// button that the keyboard reaches: words, or a catalog's label.
+func (f *field[F]) HintIconTooltip[T i18n.Words](tooltip T) F {
+	f.hintIconTooltip, f.hintIconTooltipKey = wordsOf(tooltip)
 
 	return f.self
 }
@@ -603,9 +604,9 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 	if f.disabled || f.readOnly {
 		unwritten = operations
 	}
-	attribute := f.attribute
-	if attribute == "" {
-		attribute = attributeOf(label)
+	attribute := attributeOf(label)
+	if f.attribute != nil {
+		attribute = f.attribute.Message(context.Background())
 	}
 	input := bind.Input{
 		Field:        column,

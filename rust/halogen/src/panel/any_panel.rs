@@ -2,6 +2,7 @@
 
 use std::any::TypeId;
 use std::fmt::Display;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
@@ -16,6 +17,7 @@ use crate::http::middleware::request_user;
 use crate::page::{AnyPage, Page, PanelPage, Registered};
 use crate::plugin::{AssetModule, Stylesheet};
 use crate::resource::Resource;
+use crate::theme::Preset;
 use crate::{i18n, schema, tenancy};
 
 impl<U> AnyPanel<U> {
@@ -257,6 +259,27 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             .flat_map(AssetModule::stylesheet_files)
             .chain(self.assets.stylesheets.iter().cloned())
             .collect()
+    }
+
+    /// The panel's Inertia asset version: the content hashes of the renderer's script and fonts, of
+    /// the page's stylesheet, the renderer's or the host's theme that replaces it, of the asset
+    /// modules, of the theme presets' stylesheets and of the stylesheets that the host and the plugins
+    /// add, folded into one, so that a deploy that changes any of them reloads the pages that browsers
+    /// have open. It holds no origin, so that every host name of the application agrees on it. None
+    /// for a panel without a renderer.
+    pub(crate) fn asset_version(&self) -> Option<String> {
+        let renderer = self.renderer?;
+        let stylesheet = match &self.branding.host_theme {
+            Some(theme) => theme.version(),
+            None => renderer.hash("app.css"),
+        };
+        let bundle = [renderer.hash("app.js"), renderer.hash("fonts.css"), stylesheet];
+        let modules = self.loaded_modules().map(|module| module.versioned().version);
+        let presets = self.branding.presets.iter().map(Preset::version);
+        let stylesheets = self.stylesheets().into_iter().map(|stylesheet| stylesheet.version());
+        Some(fold_hashes(
+            bundle.into_iter().chain(modules).chain(presets).chain(stylesheets),
+        ))
     }
 
     /// The palette's search as the pages share it: none when the panel turned it off, or none of its
@@ -594,5 +617,37 @@ impl<U> Clone for AnyPanel<U> {
             writes: self.writes,
             tenancy: self.tenancy.clone(),
         }
+    }
+}
+
+/// The asset version of the content `hashes`, in order: a hash of them all, in hex. An asset whose
+/// hash is unknown counts as such.
+fn fold_hashes(hashes: impl IntoIterator<Item = Option<String>>) -> String {
+    let mut hasher = DefaultHasher::new();
+    for hash in hashes {
+        hash.hash(&mut hasher);
+    }
+    format!("{:016x}", hasher.finish())
+}
+
+#[cfg(test)]
+mod asset_version_tests {
+    use super::fold_hashes;
+
+    #[test]
+    fn a_changed_module_hash_changes_the_version() {
+        let hashes = |module: &str| [Some("app".into()), Some("css".into()), Some(module.into())];
+        let current = fold_hashes(hashes("3f9a"));
+        assert_eq!(current, fold_hashes(hashes("3f9a")));
+        assert_ne!(current, fold_hashes(hashes("b71c")));
+        assert_ne!(
+            current,
+            fold_hashes([Some("app".into()), Some("css".into())]),
+            "a new module changes it"
+        );
+        assert!(
+            current.len() == 16 && current.bytes().all(|byte| byte.is_ascii_hexdigit()),
+            "{current}"
+        );
     }
 }

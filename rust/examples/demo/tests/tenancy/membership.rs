@@ -6,13 +6,14 @@ use app::admin::pages::{NewPublication, RegisterPublicationPage};
 use app::admin::resources::PostResource;
 use app::models::{Post, Publication, Role, User};
 use halogen::ai::Scope;
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use laravel::http::Method;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::{ActingAsStaff, anvil, forge, staff};
+use crate::support::{anvil, forge, staff};
 
 /// The names in the tenant menu's list of the user's other titles, which the menu loads as it opens.
 async fn other_titles(page: &AssertableHalogenPage) -> Vec<String> {
@@ -75,12 +76,12 @@ async fn a_writer_of_the_forge_alone_finds_no_trace_of_the_anvil(app: Applicatio
         let response = if path == mcp || path.starts_with(&api) {
             request.token(&token).await
         } else {
-            request.acting_as_staff(&writer).await
+            request.acting_as_past_challenge(&writer).await
         };
         assert_eq!(response.status(), 404, "{method} {path}");
     }
     app.get("/admin/press/calendar")
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_not_found();
     app.get("/write/anvil/calendar")
@@ -94,7 +95,7 @@ async fn a_writer_of_the_forge_alone_finds_no_trace_of_the_anvil(app: Applicatio
         .halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await;
     let page = page.assert_halogen();
     page.equals("panel.tenant.name", "The Forge");
@@ -116,7 +117,7 @@ async fn mcp_and_the_api_answer_an_unreachable_title_as_a_missing_one(app: Appli
         };
         for slug in [anvil.slug.as_str(), "press"] {
             request(slug)
-                .acting_as_staff(&writer)
+                .acting_as_past_challenge(&writer)
                 .await
                 .assert_status(401)
                 .assert_header_contains("www-authenticate", "Bearer ");
@@ -138,14 +139,14 @@ async fn the_section_editor_switches_between_the_titles_she_serves(app: Applicat
 
     // The panel's own path leads to the publisher's first title that she serves.
     app.get("/admin")
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to("/admin/forge");
     let page = app
         .halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await;
     let page = page.assert_halogen();
     assert_eq!(other_titles(&page).await, ["The Anvil"]);
@@ -162,11 +163,14 @@ async fn an_admin_runs_every_title_without_being_listed(app: Application) -> lar
         app.halogen()
             .tenant(title)
             .index::<PostResource>()
-            .acting_as_staff(&admin)
+            .acting_as_past_challenge(&admin)
             .await
             .assert_ok();
     }
-    app.get("/admin/press").acting_as_staff(&admin).await.assert_not_found();
+    app.get("/admin/press")
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_not_found();
     Ok(())
 }
 
@@ -183,7 +187,7 @@ async fn a_new_title_takes_no_other_titles_slug(app: Application) -> laravel::Re
 
     app.halogen()
         .submit::<RegisterPublicationPage>(title(&forge.slug))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .header("accept", "application/json")
         .await
         .assert_unprocessable()
@@ -192,7 +196,7 @@ async fn a_new_title_takes_no_other_titles_slug(app: Application) -> laravel::Re
 
     app.halogen()
         .submit::<RegisterPublicationPage>(title("forge-weekly"))
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect();
     assert_eq!(Publication::query().count().await?, before + 1);
@@ -203,10 +207,10 @@ async fn a_new_title_takes_no_other_titles_slug(app: Application) -> laravel::Re
 async fn an_admin_without_a_title_lands_on_registration(app: Application) -> laravel::Result<()> {
     let admin = User::factory().role(Role::Admin).create().await?;
     app.get("/admin")
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_redirect_to("/admin/new");
-    app.get("/admin/new").acting_as_staff(&admin).await.assert_ok();
+    app.get("/admin/new").acting_as_past_challenge(&admin).await.assert_ok();
     Ok(())
 }
 
@@ -214,7 +218,7 @@ async fn an_admin_without_a_title_lands_on_registration(app: Application) -> lar
 async fn a_new_title_is_registered_under_a_button_that_says_so(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;
     app.get("/admin/new")
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .await
         .assert_halogen()
         .equals("page.submitLabel", json!("Register publication"));

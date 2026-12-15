@@ -1,4 +1,4 @@
-export { type SavedViewBody, savedViewsUrl, viewUrl, viewQuery, activeView, viewGroups } from './saved-views';
+export { savedViewsUrl, viewUrl, viewQuery, activeView, viewGroups } from './saved-views';
 export { type RowTarget, rowTarget } from './record';
 export { isEditableColumn, isCustomColumn } from './table-columns';
 export { type GroupedRows, groupParam, groupRows, joinGroups, groupId, groupTitle } from './table-group';

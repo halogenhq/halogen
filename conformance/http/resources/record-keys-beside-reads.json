@@ -1,0 +1,152 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "No read of a record takes a record's place: an editor keeps sections whose slugs are the reads' names, opens each one's View page, reads its View in a modal and renames it.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "name": "Expansion", "slug": "expansion", "parent_id": null, "color": null }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories/expansion" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "name": "Expansion", "slug": "expansion", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories/expansion/record-view",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "record": { "name": "Expansion", "slug": "expansion", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/categories/expansion",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "name": "Expansion packs", "slug": "expansion", "parent_id": null, "color": null }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories/expansion" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "name": "Expansion packs", "slug": "expansion", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "name": "Record view", "slug": "record-view", "parent_id": null, "color": null }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories/record-view" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "name": "Record view", "slug": "record-view", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories/record-view/record-view",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "record": { "name": "Record view", "slug": "record-view", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/categories/record-view",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "name": "Record views", "slug": "record-view", "parent_id": null, "color": null }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories/record-view" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "name": "Record views", "slug": "record-view", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "name": "Action modal", "slug": "action-modal", "parent_id": null, "color": null }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories/action-modal" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "name": "Action modal", "slug": "action-modal", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/categories/action-modal/record-view",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "record": { "name": "Action modal", "slug": "action-modal", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/categories/action-modal",
+                "inertia": true,
+                "from": "/admin/forge/categories",
+                "json": { "name": "Action modals", "slug": "action-modal", "parent_id": null, "color": null }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/categories" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/categories/action-modal" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "record": { "name": "Action modals", "slug": "action-modal", "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

@@ -35,7 +35,7 @@ type Cluster struct {
 	// which a request reads in its locale.
 	titleKey, labelKey, breadcrumbKey *i18n.Label
 	icon                              schema.Icon
-	group                             string
+	group                             i18n.Label
 	sort                              *int64
 }
 
@@ -74,17 +74,17 @@ func (c *Cluster) NavigationIcon(icon schema.Icon) *Cluster {
 }
 
 // NavigationGroup puts the cluster's item in the sidebar's group labeled
-// label: words, or a catalog's label.
+// label: words, or a catalog's label, matched by its key.
 func (c *Cluster) NavigationGroup[T i18n.Words](label T) *Cluster {
-	c.group, _ = wordsOf(label)
+	c.group = i18n.LabelOf(label)
 
 	return c
 }
 
 // GroupLabel returns the label of the sidebar group that holds the
-// cluster's item, empty for none, as a plugin that files its own items
-// beside the cluster reads it.
-func (c *Cluster) GroupLabel() string {
+// cluster's item, whose key is empty for none, as a plugin that files its
+// own items beside the cluster reads it.
+func (c *Cluster) GroupLabel() i18n.Label {
 	return c.group
 }
 

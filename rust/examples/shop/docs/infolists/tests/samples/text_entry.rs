@@ -19,7 +19,8 @@ mod testing {
             .acting_as(&admin)
             .await
             .assert_halogen()
-            .assert_infolist_entry_state("name", "Aria Wireless Headphones");
+            .resource::<ProductResource>()
+            .assert_infolist_entry_state(Product::name, "Aria Wireless Headphones");
         Ok(())
     }
     //#endregion infolists/text-entry/38

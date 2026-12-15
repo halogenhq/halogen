@@ -48,9 +48,9 @@ macro_rules! modifiers {
 
             /// Sends the form's state for the field's
             /// [`after_state_updated`](Self::after_state_updated) once its value has stopped
-            /// changing for `delay`, as in `live_debounced(Duration::from_millis(500))`.
-            pub fn live_debounced(mut self, delay: ::std::time::Duration) -> Self {
-                self.field.set_live($crate::form::live::debounced(delay));
+            /// changing for `delay`, as in `live_debounced(500.milliseconds())`.
+            pub fn live_debounced(mut self, delay: impl Into<::laravel::time::ZonedDateTimeArithmetic>) -> Self {
+                self.field.set_live($crate::form::live::debounced($crate::time::exact(delay)));
                 self
             }
 

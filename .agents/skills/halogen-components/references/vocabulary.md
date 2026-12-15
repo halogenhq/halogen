@@ -18,6 +18,7 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | page | A panel screen served through Inertia, including resource pages, record pages, schema pages, custom pages and dashboards | view, route |
 | cluster | Resources and pages sharing a path prefix, navigation item and sub-navigation | group, module |
 | navigation item | A destination in the sidebar, top bar or sub-navigation | menu item, link |
+| navigation group | A labelled set of navigation items. Its label is its identity: two items share a group when their labels have the same catalog key, or the same words outside a catalog | section, category, menu |
 | navigation parent | The resource or page whose navigation item contains another item | parent resource, group |
 | active icon | The icon shown while that navigation item is active | selected icon, current icon |
 | plugin | A package that adds resources, pages, assets or settings to the panels that install it | extension, add-on |
@@ -63,6 +64,7 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | item | One element of a repeater, builder or repeatable entry | record, row, entry |
 | default | The starting state for a field on Create | placeholder, initial value |
 | relative date | The reference point for a picker comparison, today or the current instant | calendar day, deadline |
+| length of time | How long a setting waits, polls, keeps or lasts, as a typed value that carries its unit | interval in seconds, timeout number |
 | operation | What the form does with the record, Create, Edit or View | context, mode, page |
 | write | A create, update, delete or action run that changes a record | save, mutation |
 | replaced write | The resource or action supplies the write inside the resource's usual write path | override, custom write |
@@ -95,7 +97,7 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | props | A page's Inertia props or a host component's properties | state, payload |
 | page component | An Inertia component name from `PageComponent` | template, view, route name |
 | catalog | Messages by key in a panel's locale | translations, lang file, dictionary |
-| label | Words supplied directly or resolved through a catalog | title, caption, name |
+| label | Words, or a catalog's key read in the request's locale, that name or explain something on a page | title, caption, name |
 | toast | A transient message flashed in the `toasts` array | notification, alert, flash |
 | notification | A message presented by a toast or the panel bell | toast, alert |
 | custom element | A web component hosted through the shared property and event contract | widget, plugin |
@@ -120,14 +122,22 @@ Flags take no boolean argument. Where panel defaults control a field, offer both
 
 Follow [the contract](../../../../contract/README.md) for schema booleans. Use the setter's word in camelCase, omit the default and spell opt-outs `withoutX`. A repeater sends `withoutReordering` to prevent moves. A table sends `reorderable` to allow them. Use `openUrlInNewTab` for `open_url_in_new_tab` and `OpenURLInNewTab`. Reserve predicate prefixes for questions in code and state in page props such as `canCreate`. A select restricts choices across repeater items with `distinct_sibling_options()` or `DistinctSiblingOptions()`, which sends `distinctSiblingOptions`.
 
+### What an argument takes
+
+- **Shown words take a label.** Every setter whose argument the renderer shows as text takes `impl Into<Label>` in Rust and a type parameter `T i18n.Words` in Go: words, or a catalog's key read in the request's locale. That covers labels, headings, descriptions, placeholders, helper text, hints, tooltips, prefixes, suffixes, messages and modal texts. A text that may also be Markdown takes `impl Into<form::Text>` in Rust and `string`, `form.Markdown(..)` or an `i18n.Label` in Go. Store the label and resolve it when the request's schema is built.
+- **Data and identities stay strings.** Values that come from records or options, storage names, URLs, CSS lengths and formats take `impl Into<String>` or `string`. A layout's constructor, such as a tab's, takes plain words because they give the component its key.
+- **Lengths of time take a length of time.** Rust takes `impl Into<laravel::time::ZonedDateTimeArithmetic>`, which a `Span` such as `30.days()` or a `std::time::Duration` gives, as the framework's own setters do. Go takes `time.Duration`. The setter's name carries no unit, so it is `code_expiry`, never `code_expiry_minutes`.
+- **Other units stay in the parameter.** `min_size`, `max_size` and `file_attachments_max_size` take kilobytes, as do `MinSize`, `MaxSize` and `FileAttachmentsMaxSize`.
+- **Additive settings add.** A setting that collects values, such as a panel's Content Security Policy, its navigation groups or its plugins' assets, adds with each call and never hands the caller the whole collection. `content_security_policy(directive, sources)` and `ContentSecurityPolicy(directive, sources...)` allow sources; `content_security_policy_report_to`, `_report_to_panel` and `_report_only` each set one value, which a plugin can't change after the host.
+
 ### Methods and types
 
 - Construct with `new` or a name describing the source, such as `computed`, `relationship`, `join_row` or `with_relations`. Only Rust constructors start with `with_`. Use verbs for operations such as `set_version` and `apply_defaults`.
 - Name getters for their results. Predicates start with `is_`, `has_`, `can_` or `should_` in Rust and `Is`, `Has`, `Can` or `Should` in Go. A comparison can be a verb such as `contains`. Map access can use `get` or `Get`. Rust's `FormData::insert` mutates borrowed data and `set` chains on owned data.
 - Name hooks for their moment with `on_`, `before_` or `after_` and `On`, `Before` or `After`. Keep `mutate_before_save` for the change before a save. A state formatter uses `format_state_with` or `FormatStateFunc`.
 - Name a replaced write for the write. Resources use `create_record`, `save_record` and `delete_record`. Individual actions take `create_with`, `save_with` or `delete_with`.
-- Keep Laravel validation names, including `required_if`, `required_with`, `starts_with` and `unique_where`. Here `with` names the rule. In a test kit or catalog, a suffix can name extra arguments, as in `export_with` and `message_with`.
-- Preserve units in parameters. `min_size`, `max_size` and `file_attachments_max_size` take kilobytes, as do `MinSize`, `MaxSize` and `FileAttachmentsMaxSize`. A select filter offers an empty choice with `empty_option()` or `EmptyOption()`.
+- Keep Laravel validation names, including `required_if`, `required_with`, `starts_with` and `unique_where`. Here `with` names the rule. In a test kit or catalog, a suffix can name extra arguments, as in `export_with` and `message_with`. A select filter offers an empty choice with `empty_option()` or `EmptyOption()`.
+- Declare a page, cluster or navigation item through one set of names. A Rust page or cluster has `title()`, `navigation_label()` and `navigation_group()`, which return a `Label` or an `Option<Label>` since a label can't be a constant, beside the constants `SLUG`, `NAVIGATION_ICON` and `NAVIGATION_SORT`. Go's `Title`, `NavigationLabel`, `NavigationGroup`, `NavigationIcon` and `NavigationSort` take the same values.
 
 ## Where Go's shape differs
 
@@ -146,17 +156,18 @@ Keep the same concept when a language requires a different declaration. Go check
 | List table headers | `form::TableColumn` and `entries::TableColumn` | `form.NewTableColumn` and `entries.NewTableColumn` return the type in the corresponding package |
 | Nested data | Derived input keys and block variants | `Schema[I]`, `Simple[I]` and `form.NewBuilderBlock[B]` use probes over plain structs. A string names each block. Repeatable entries and filter forms also receive probes |
 | Options | `HasOptions` and `enum_options` | `EnumOptions` takes the constants implementing `form.Labeled` explicitly and reads `Label()` because Go has no derive. `form.Option` pairs a value with its label |
+| Typed group names | A `HasLabel` enum converts into a `Label`, as in `NavigationGroup::new(Department::Sales)` | A constant or a catalog's label names the group, as in `NavigationGroup(sales)`, since Go has no conversion trait |
 | Pairs | Tuples in `colors`, `labels`, `icons` and `floating_toolbars` | `table.ValueColor`, `table.ValueLabel` and `table.ValueIcon` build pairs with an `any` value. `FloatingToolbar` takes one node per call because Go has no tuples |
 | Choices with data | `Is::Above(100)`, `Sort::asc`, `Sort::named` | `table.IsAbove(100)` constructs a constraint value. `table.NewSort` and `table.NewNamedSort` take an explicit direction. Go constants cannot carry arguments |
-| One setting with two shapes | `columns`, `column_span` and `toolbar_buttons` accept conversions | Go names both shapes, `Columns` and `ResponsiveColumns`, `ColumnSpan` and `ResponsiveColumnSpan`, `ToolbarButtons` and `ToolbarItems`. Both languages use `from` or `From` on a responsive value. For words, `i18n.Words` accepts a string or catalog label just as `Into<Label>` does |
+| One setting with two shapes | `columns`, `column_span` and `toolbar_buttons` accept conversions | Go names both shapes, `Columns` and `ResponsiveColumns`, `ColumnSpan` and `ResponsiveColumnSpan`, `ToolbarButtons` and `ToolbarItems`. Both languages use `from` or `From` on a responsive value |
 | Callbacks | `_with` takes a server closure or configures a builder | `Func` runs on the server. Pass configured builders directly, as in `RecordActions`. A callback doing I/O or reading the request takes `ctx context.Context` first and returns an error. A pure formatter needs neither |
-| Query methods | Attributes such as `#[tab]`, `#[ternary]`, `#[filter]`, `#[sort]` and `#[search]` select methods | Builders take functions directly. Use `QueryFunc` for a tab, ternary filter, named filter or sort, `QueryWithFunc` for a filter query receiving the form input, and `SearchFunc` for a table search |
+| Query closures | `Tab::query_with`, `TernaryFilter::query(..).query_with`, `QueryFilter::new(..).query_with`, `CustomFilter::new(..).query_with`, `Sort::named(..).query_with` and `Table::search_with`. Each closure takes the model's query first | `QueryFunc` on a tab, ternary filter, query filter, custom filter, select filter or named sort, and `SearchFunc` on a table. A filter whose form collects an input passes the input to its function last |
 | Action | `add::<Publish>()`, `call_action::<Publish>()` | `action.NewRecordAction(Publish{})` infers types from the value's methods. The interfaces are `action.Record`, `action.Bulk`, `action.Form`, `action.Resource` and `action.Page`. A reference to an action already offered takes its type, as in `SuffixAction[Publish]()` |
-| URL assertion | `assert_record_action_has_url` takes a URL action, record key and destination | `halogentest.AssertRecordActionHasURL` takes the test, response, record key, action name and destination |
+| Table assertions | `assert_can_see_table_records`, `assert_record_action_has_url(&action, key, url)` on the page a test reads | `halogentest.ReadList(t, response)` and `ReadRelationManager(t, response, relation)` return values that share one set of chained assertions, such as `AssertCanSeeTableRecords(58)` and `AssertRecordActionHasURL(58, "preview", url)`. A record page's header keeps its package functions, such as `halogentest.AssertRecordActionHasURL(t, page, "preview", url)`. A key is any value that names a record |
 | Section actions | `InfolistActions` groups record actions and URLs | `entries.HeaderAction` and `entries.HeaderURLAction` distinguish record actions on the shared `form.Section` from form actions |
 | Resource reference | `resource::<PostResource>()` | Go passes the registered resource value to `Resources` and `NavigationParentItem` because resources are values |
-| Panel-wide actions | `handle` and `authorize` receive `&dyn ResourceIdentity<U>`. Read the resource slug with `resource.slug()` | `Handle` and `Authorize` receive `slug string`. Package `action` can identify the resource without importing the panel package. Record and bulk handlers also receive the record’s route key |
+| Panel-wide actions | `handle` and `authorize` receive `&dyn ResourceIdentity<U>`. Read the resource slug with `resource.slug()` | `Handle` and `Authorize` receive `slug string`. Package `action` can identify the resource without importing the panel package. Record and bulk handlers also receive the record's route key |
 | Search results | `search_results_with` makes `option_label_with` available | The boot check pairs `SearchResultsFunc` with `OptionLabelsFunc` for the selected values. `OptionLabelFunc` labels one related record |
 | Host component | A component type carries its name and props | Register the component name and pass props to `NewRenderHook`, `NewCustomEntry` or `EmptyState`. Check props with `halogentest.AssertCustomProps` against the host's JSON Schema |
-| Custom page | A type implements `CustomPage` | `NewCustomPage` takes a `CustomPageDefinition` and returns a `*CustomPage` with the registration settings for one panel |
+| Page declarations | `impl halogen::PanelPage` declares every page's user, slug, cluster, title and navigation, `impl halogen::CustomPage` adds a custom page's component and props, and `#[halogen::page]` goes on `impl halogen::Page` or `impl halogen::RecordPage` | A page is a value: `NewPage`, `NewCustomPage` and `NewDashboard` take what Rust's traits declare, and setters take the rest. `NewCustomPage` takes a `CustomPageDefinition` and returns a `*CustomPage` with the registration settings for one panel |
 | Rich editor plugin | `RichEditorPlugin` supplies associated constants | `richcontent.Plugin` holds the name, elements, nodes and marks as a value because Go has no associated constants |

@@ -267,7 +267,7 @@ func (pg *resourcePages[U]) triggerState(r *web.Request, action *bind.Action, re
 	if denial != nil {
 		message, ok := denialMessage(denial)
 		if !ok && action.DeniedMessage != "" && denial.Status == http.StatusForbidden {
-			message, ok = action.DeniedMessage, true
+			message, ok = action.Text(r.Context(), "deniedMessage", action.DeniedMessage), true
 		}
 		switch {
 		case ok && action.Denied == bind.DeniedTooltip:
@@ -835,9 +835,9 @@ func (p *Panel[U]) toastOf(ctx context.Context, result *bind.Result) *Notificati
 	list := func(steps []bind.Step) string {
 		texts := make([]string, len(steps))
 		for i, step := range steps {
-			texts[i] = step.Label
-			if step.Reason != "" {
-				texts[i] = p.trans(ctx, "actions.partial.step_because", map[string]string{"label": step.Label, "reason": step.Reason})
+			texts[i] = step.Label.Message(ctx)
+			if reason := step.Reason.Message(ctx); reason != "" {
+				texts[i] = p.trans(ctx, "actions.partial.step_because", map[string]string{"label": texts[i], "reason": reason})
 			}
 		}
 		return strings.Join(texts, ", ")
@@ -896,6 +896,16 @@ type bulkRun struct {
 	Versions map[string]any `json:"versions"`
 }
 
+// check refuses, with a 400, a run on some records and on every one, which
+// says nothing sure about what to run on.
+func (run bulkRun) check() error {
+	if run.All && (run.Keys != nil || run.Versions != nil) || !run.All && run.Except != nil {
+		return web.Errorf(http.StatusBadRequest, "Bad Request")
+	}
+
+	return nil
+}
+
 // bulkAction runs a toolbar action, POST bulk-actions/{action}, on each
 // selected record, each in its own transaction, then goes back with a toast
 // that sums the run up, and the run's outcome on each record in the flash's
@@ -930,6 +940,9 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	}
 	r = r.WithContext(context.WithValue(r.Context(), batchKey{}, str.ULID()))
 	run, err := r.Bind[bulkRun]()
+	if err == nil {
+		err = run.check()
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -1566,7 +1579,7 @@ func checkChosen(r *web.Request, resource anyResource, inputs []bind.Input, inpu
 			choice.related, choice.offered = panel.resourceOf(field.Related)
 			choice.holds = offered.Holds
 		}
-		rules[i] = validate.Field{Ptr: scratch.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages([]validation.Rule{choice}, field.Messages), Label: field.AttributeIn(r)}
+		rules[i] = validate.Field{Ptr: scratch.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages([]validation.Rule{choice}, field.MessagesIn(r)), Label: field.AttributeIn(r)}
 	}
 	failed, err := validation.Validator{}.Validate(r.Context(), validation.Input{Target: scratch.Interface(), Fields: rules})
 	switch {

@@ -5,7 +5,6 @@ use quote::{quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::{Ident, ImplItem, LitStr};
 
-use super::search::engine_mode;
 use crate::args::{Args, GlobalColumn};
 
 /// The global search's code: the items beside the resource, and its methods of `Resource`.
@@ -53,22 +52,6 @@ pub(super) fn global_search(
             items: TokenStream::new(),
             methods: TokenStream::new(),
         });
-    };
-    // The engine matches a term in every text field of the model's index, so the search asks it only
-    // when each of those is a column that the user may search, and otherwise searches the columns.
-    let engine_covers = match hook("table").and_then(engine_mode) {
-        Some(_) => quote! {
-            ::laravel::search::Index::of::<ResourceModel>()
-                .fields
-                .iter()
-                .filter(|field| field.text.is_some())
-                .all(|field| {
-                    columns
-                        .iter()
-                        .any(|column| column.relation().is_none() && column.name() == field.name)
-                })
-        },
-        None => quote!(false),
     };
     if is_manager {
         return Err(syn::Error::new(
@@ -156,7 +139,6 @@ pub(super) fn global_search(
         TokenStream::new(),
         quote!(::std::vec::Vec::new()),
     );
-    let has_view = args.view;
     let belongs_to = (!belongs_to.is_empty()).then(|| {
         quote! {
             let _ = |model: &ResourceModel| {
@@ -258,8 +240,18 @@ pub(super) fn global_search(
         ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
             use ::halogen::table::SearchMode;
             let mode = ::halogen::macro_support::search_mode(&table);
-            if SEARCHES_ENGINE && matches!(mode, SearchMode::Engine) && #engine_covers {
-                return ::core::result::Result::Ok(engine_searched(builder, table, search).await?.0);
+            // The engine matches a term in every text field of the model's index, so the search asks it
+            // only when each of those is a column that the user may search, and otherwise searches the
+            // columns.
+            let engine_fields = ::halogen::macro_support::engine_text_fields(table);
+            let engine_covers = !engine_fields.is_empty()
+                && engine_fields.iter().all(|field| {
+                    columns
+                        .iter()
+                        .any(|column| column.relation().is_none() && column.name() == *field)
+                });
+            if matches!(mode, SearchMode::Engine) && engine_covers {
+                return ::core::result::Result::Ok(::halogen::macro_support::engine_searched(builder, table, search).await?.0);
             }
             let index = global.full_text_columns(table, is_text_column);
             let terms = table.search_terms(search);
@@ -372,7 +364,7 @@ pub(super) fn global_search(
             let mut results = ::std::vec::Vec::new();
             for record in &records {
                 #parent_check
-                let can_view = #has_view
+                let can_view = declares_view()
                     && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed();
                 let page = if can_view {
                     ::halogen::ResourcePage::View(record)
@@ -450,7 +442,7 @@ pub(super) fn global_search(
                     let records = trace.query(builder.get()).await?;
                     let mut found = ::std::vec::Vec::new();
                     for record in &records {
-                        let reaches = (#has_view
+                        let reaches = (declares_view()
                             && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed())
                             || allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed();
                         if !reaches {

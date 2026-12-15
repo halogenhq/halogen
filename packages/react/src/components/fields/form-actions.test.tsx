@@ -197,7 +197,7 @@ describe('a client action', () => {
         await renderForm({});
         const classes = screen.getByRole('button', { name: 'Generate from title' }).className.split(' ');
         expect(classes).toEqual(
-            expect.arrayContaining(['h-auto', 'p-0', 'text-primary-text', 'hover:underline', 'relative', 'hit-area']),
+            expect.arrayContaining(['h-auto', 'p-0', 'color-primary', 'hover:underline', 'relative', 'hit-area']),
         );
     });
 

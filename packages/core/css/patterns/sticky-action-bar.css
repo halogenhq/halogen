@@ -11,34 +11,23 @@
 @utility sticky-action-bar {
     --sticky-action-bar-bleed-start: var(--page-padding);
     --sticky-action-bar-bleed-end: var(--page-padding);
-    position: sticky;
-    bottom: 0;
-    z-index: var(--layer-sticky);
+    @apply sticky bottom-0 z-sticky;
     container: sticky-action-bar / scroll-state;
     margin-inline: calc(var(--sticky-action-bar-bleed-start) * -1) calc(var(--sticky-action-bar-bleed-end) * -1);
 }
 
 @utility sticky-action-bar-row {
     --sticky-action-bar-tone: color-mix(in oklab, var(--background) 92%, transparent);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.5rem;
-    padding-block: 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+    @apply flex flex-wrap items-center justify-end gap-2 border-t border-t-transparent;
+    padding-block: --spacing(3) calc(--spacing(3) + env(safe-area-inset-bottom));
     padding-inline: var(--sticky-action-bar-bleed-start) var(--sticky-action-bar-bleed-end);
-    border-top: 1px solid transparent;
 
     @supports not (container-type: scroll-state) {
-        border-top-color: var(--border);
-        background-color: var(--sticky-action-bar-tone);
-        backdrop-filter: blur(8px);
+        @apply border-t-border bg-(--sticky-action-bar-tone) backdrop-blur-sm;
     }
 
     @container sticky-action-bar scroll-state(stuck: bottom) {
-        border-top-color: var(--border);
-        background-color: var(--sticky-action-bar-tone);
-        backdrop-filter: blur(8px);
+        @apply border-t-border bg-(--sticky-action-bar-tone) backdrop-blur-sm;
     }
 }
 
@@ -54,10 +43,10 @@
 }
 
 :root {
-    --toast-offset-bottom: 1rem;
+    --toast-offset-bottom: --spacing(4);
 }
 
 :root:has([data-sticky-action-bar]) {
-    --sticky-offset-bottom: calc(var(--control-h) + 1.5rem + env(safe-area-inset-bottom));
-    --toast-offset-bottom: calc(var(--sticky-offset-bottom) + 1rem);
+    --sticky-offset-bottom: calc(var(--control-h) + --spacing(6) + env(safe-area-inset-bottom));
+    --toast-offset-bottom: calc(var(--sticky-offset-bottom) + --spacing(4));
 }

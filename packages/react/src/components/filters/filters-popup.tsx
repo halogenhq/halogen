@@ -1,10 +1,10 @@
 import type { FilterValue, Width } from '@halogenhq/core';
 import { defersFilters } from '@halogenhq/core/filters';
 import { useId, useState, type ReactNode } from 'react';
-import { FiltersButton } from '@/components/filters/filters-button';
 import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';
 import { Button } from '@/components/ui/button';
 import { DialogTitle } from '@/components/ui/dialog';
+import { FilterButton } from '@/components/patterns/filter-button';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { SheetContent } from '@/components/patterns/sheet';
@@ -42,7 +42,7 @@ function FiltersDropdown(props: FiltersProps) {
     const { filtersFormWidth } = props.table;
     return (
         <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger render={<FiltersButton values={props.values} />} />
+            <PopoverTrigger render={<FilterButton count={Object.keys(props.values).length} />} />
             <PopoverContent
                 align="end"
                 aria-labelledby={heading}
@@ -86,7 +86,9 @@ function FiltersDialog({ sheet, ...props }: FiltersProps & { sheet: boolean }) {
             <FiltersForm {...props} deferred={defersFilters(props.table, 'modal')} onApplied={() => setOpen(false)} />
         </>
     );
-    const trigger = <FiltersButton values={props.values} aria-haspopup="dialog" onClick={() => setOpen(true)} />;
+    const trigger = (
+        <FilterButton count={Object.keys(props.values).length} aria-haspopup="dialog" onClick={() => setOpen(true)} />
+    );
 
     if (sheet)
         return (

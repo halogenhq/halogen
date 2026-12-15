@@ -2,7 +2,7 @@
 //! posts that the user may list in weeks stacked by section, follows the list's "My posts" toggle,
 //! and shows on the list alone.
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 use app::admin::resources::PostResource;
 use app::admin::widgets::PostsPerWeek;
 use app::models::{Category, Post, Role, User};
@@ -43,7 +43,7 @@ async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel:
         .halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     index
@@ -69,7 +69,7 @@ async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel:
         .tenant(&forge)
         .filter_named("mine", true)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     assert_eq!(published(&mine.widget_data::<PostsPerWeek>().await), 1.0);
@@ -79,7 +79,7 @@ async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel:
         .halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen();
     assert_eq!(published(&theirs.widget_data::<PostsPerWeek>().await), 1.0);
@@ -101,7 +101,7 @@ async fn the_chart_stays_above_the_list(app: Application) -> laravel::Result<()>
         (panel.edit_url::<PostResource>(post.id), "Halogen/Resources/Edit"),
         (panel.show_url::<PostResource>(post.id), "Halogen/Resources/View"),
     ] {
-        let page = app.get(&url).acting_as_staff(&editor).await;
+        let page = app.get(&url).acting_as_past_challenge(&editor).await;
         let version = page.assert_inertia().page().version.clone();
         page.assert_halogen()
             .equals("headerWidgets", json!([]))
@@ -111,7 +111,7 @@ async fn the_chart_stays_above_the_list(app: Application) -> laravel::Result<()>
             .header("x-inertia-version", version)
             .header("x-inertia-partial-component", component)
             .header("x-inertia-partial-data", "widget:posts-per-week")
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .await
             .assert_halogen_partial_reload()
             .missing("widget:posts-per-week");

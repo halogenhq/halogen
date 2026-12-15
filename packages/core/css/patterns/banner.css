@@ -5,35 +5,17 @@
  */
 
 @utility status-banner {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem 0.625rem;
-    padding: 0.75rem 1rem;
-    border: 1px solid;
-    border-radius: var(--radius-lg);
-    font-size: var(--text-sm);
-    line-height: var(--text-sm--line-height);
+    @apply flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border px-4 py-3 text-sm;
 
     & > svg {
-        flex: none;
-        width: 1rem;
-        height: 1rem;
+        @apply size-4 flex-none;
     }
 
     & > div:not([data-banner-actions]) {
-        flex: 1 1 16rem;
-        min-width: 0;
+        @apply min-w-0 grow basis-64;
     }
 
     & > [data-banner-actions] {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        margin-inline-start: auto;
+        @apply ms-auto flex flex-wrap gap-2;
     }
-}
-
-@utility status-banner-title {
-    font-weight: 500;
 }

@@ -143,7 +143,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 			return read.recordURLs, err
 		})
 	}
-	pg.listProps(r, query, rows, &page, lazyLoaded)
+	pg.listProps(query, rows, &page, lazyLoaded)
 	scrollProps(declared, rows, &page)
 	page.SavedViews = pg.savedViewsProp(r, declared.Table)
 	if lazyLoaded {
@@ -172,7 +172,6 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		page.Simple = new(true)
 		page.RecordModal = pg.recordModal(r)
 	}
-	page.ActionModal = pg.actionModal(r, recordView)
 	pg.panel.liveList(r, resource, &page, deref(declared.Table.InfiniteScroll))
 	if page.SubNavigation, page.SubNavigationBadges, err = pg.listSubNavigation(r); err != nil {
 		return web.Fail(err)
@@ -329,61 +328,76 @@ func isForbidden(err error) bool {
 	return errors.As(err, &status) && status.StatusCode() == http.StatusForbidden
 }
 
-// actionModal returns the prop of what the modal of the record action that
-// the query string's action names shows of the record that its record
-// names, which the page asks for as the modal opens, under the run's
-// authorization. On a record's page, a relation in the query string names
-// the manager whose row action it is, on a related record. A footer
-// action's name follows its parent's, as publish.schedule-post, and its
-// modal starts from the parent's input that the query string's input sends.
-func (pg *resourcePages[U]) actionModal(r *web.Request, page recordPage) *inertia.Prop {
-	query := r.URL.Query()
-	name, key, relation := query.Get("action"), query.Get("record"), query.Get(relationQuery)
+// modal answers GET {resource}/{key}/action-modal?action={name} with what the
+// modal of the record action that action names shows of the record whose
+// route key is key, as the modal reads it while it opens, under the run's
+// authorization: a refusal is a 403 with its message and an unknown action or
+// record a 404. A footer action's name follows its parent's, as
+// publish.schedule-post, and its modal starts from the parent's input that
+// input sends as JSON, which the parent's rules validate. The answer is never
+// cached.
+func (pg *resourcePages[U]) modal(r *web.Request) *web.Response {
+	return pg.modalOn(r, r.PathValue("record"))
+}
 
-	return inertia.Optional(func(context.Context) (schema.ActionModal, error) {
-		actions := pg
-		if relation != "" {
-			mp, err := pg.bindManagerNamed(r, relation, page)
-			if err != nil {
-				return schema.ActionModal{}, err
-			}
-			actions = mp.resourcePages
-		}
-		action, ok := actions.recordAction(name)
-		if !ok || key == "" {
-			return schema.ActionModal{}, web.Errorf(http.StatusNotFound, "Not Found")
-		}
-		record, err := actions.resource.find(r, key)
-		if err != nil {
-			return schema.ActionModal{}, err
-		}
-		if err := actions.offers(r, action, record); err != nil {
-			return schema.ActionModal{}, err
-		}
-		var modal schema.ActionModal
-		switch {
-		case action.Parent != nil:
-			modal, err = actions.footerModal(r, action, record)
-		case action.Modal != nil:
-			modal, err = action.Modal(r, record)
-		}
-		if err == nil && len(modal.Fill) > 0 {
-			modal.OptionLabels, err = actions.modalLabels(r, action, modal.Fill)
-		}
-		if err != nil {
+// modalOn answers modal for the record whose route key is key.
+func (pg *resourcePages[U]) modalOn(r *web.Request, key string) *web.Response {
+	modal, err := pg.modalOf(r, key)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(modal).WithHeader("Cache-Control", "no-store")
+}
+
+// relationModal answers GET {record}/relations/{relation}/{key}/action-modal
+// as modal does, for a row action of the manager of relation, bound to the
+// record as its run binds it, on the related record whose route key is key.
+func (pg *resourcePages[U]) relationModal(r *web.Request) *web.Response {
+	mp, err := pg.bindManager(r, recordEdit)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return mp.modalOn(r, r.PathValue("related"))
+}
+
+// modalOf returns what modal answers of the record whose route key is key.
+func (pg *resourcePages[U]) modalOf(r *web.Request, key string) (schema.ActionModal, error) {
+	action, ok := pg.recordAction(r.URL.Query().Get("action"))
+	if !ok {
+		return schema.ActionModal{}, web.Errorf(http.StatusNotFound, "Not Found")
+	}
+	record, err := pg.resource.find(r, key)
+	if err != nil {
+		return schema.ActionModal{}, err
+	}
+	if err := pg.offers(r, action, record); err != nil {
+		return schema.ActionModal{}, err
+	}
+	var modal schema.ActionModal
+	switch {
+	case action.Parent != nil:
+		modal, err = pg.footerModal(r, action, record)
+	case action.Modal != nil:
+		modal, err = action.Modal(r, record)
+	}
+	if err == nil && len(modal.Fill) > 0 {
+		modal.OptionLabels, err = pg.modalLabels(r, action, modal.Fill)
+	}
+	if err != nil {
+		return modal, err
+	}
+	if action.Content != nil {
+		if modal.Content, err = modalContent(r, action.Content, record); err != nil {
 			return modal, err
 		}
-		if action.Content != nil {
-			if modal.Content, err = modalContent(r, action.Content, record); err != nil {
-				return modal, err
-			}
-		}
-		if action.Parent == nil && len(action.Footers) > 0 {
-			modal.FooterActions, err = actions.footerStates(r, action, record)
-		}
+	}
+	if action.Parent == nil && len(action.Footers) > 0 {
+		modal.FooterActions, err = pg.footerStates(r, action, record)
+	}
 
-		return modal, err
-	})
+	return modal, err
 }
 
 // recordModal returns the prop of a simple resource's modal: blank for a
@@ -603,7 +617,6 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		FileURLs: inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
 			return pg.fileURLs(ctx, attributes, true)
 		}),
-		ActionModal: pg.actionModal(r, recordView),
 	}
 	if page.Heading, err = pg.recordHeading(r, schema.OperationView, record); err != nil {
 		return web.Fail(err)
@@ -695,7 +708,6 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 			}
 			return pg.fileURLs(ctx, attributes, viewer)
 		}),
-		ActionModal: pg.actionModal(r, recordEdit),
 	}
 	if page.SubNavigation, page.SubNavigationBadges, err = pg.pageSubNavigation(r, record, "edit"); err != nil {
 		return web.Fail(err)

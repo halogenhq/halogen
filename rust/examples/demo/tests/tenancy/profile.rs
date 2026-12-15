@@ -8,7 +8,7 @@ use laravel::http::client::Attachment;
 use laravel::storage;
 use laravel::testing::prelude::*;
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 
 #[laravel::test]
 async fn an_admin_gives_the_title_its_logo(app: Application) -> laravel::Result<()> {
@@ -19,8 +19,11 @@ async fn an_admin_gives_the_title_its_logo(app: Application) -> laravel::Result<
     let uploaded = app
         .halogen()
         .tenant(&forge)
-        .page_upload::<EditPublicationProfilePage>("logo", Attachment::fake_image("forge.png", 256, 256))
-        .acting_as_staff(&admin)
+        .page_upload::<EditPublicationProfilePage>(
+            PublicationProfile::logo,
+            Attachment::fake_image("forge.png", 256, 256),
+        )
+        .acting_as_past_challenge(&admin)
         .await;
     let logo = uploaded.assert_upload_token();
 
@@ -31,7 +34,7 @@ async fn an_admin_gives_the_title_its_logo(app: Application) -> laravel::Result<
                 .set(PublicationProfile::name, &forge.name)
                 .set(PublicationProfile::logo, &logo),
         )
-        .acting_as_staff(&admin)
+        .acting_as_past_challenge(&admin)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect();
@@ -52,8 +55,11 @@ async fn an_editor_uploads_no_logo(app: Application) -> laravel::Result<()> {
 
     app.halogen()
         .tenant(&forge)
-        .page_upload::<EditPublicationProfilePage>("logo", Attachment::fake_image("forge.png", 256, 256))
-        .acting_as_staff(&editor)
+        .page_upload::<EditPublicationProfilePage>(
+            PublicationProfile::logo,
+            Attachment::fake_image("forge.png", 256, 256),
+        )
+        .acting_as_past_challenge(&editor)
         .await
         .assert_forbidden();
     Ok(())

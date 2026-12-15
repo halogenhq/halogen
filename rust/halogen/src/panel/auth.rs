@@ -10,7 +10,7 @@ use std::time::Duration;
 use laravel::auth::{Authenticatable, MustVerifyEmail};
 use laravel::mail::Address;
 use laravel::rate_limit::Limit;
-use laravel::time::{Span, SpanTotal, Unit};
+use laravel::time::ZonedDateTimeArithmetic;
 use serde::Serialize;
 
 use super::{AnyPanel, LOGIN_PAGE, Panel};
@@ -289,7 +289,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 
     /// Lets guests, visitors who haven't logged in, open the lists and the View pages of the
     /// resources whose policy lets a guest in: a `view_any` that takes `Option<&User>` for the list,
-    /// and with `view = true`, a `view` that takes `Option<&User>` for the View page, as Laravel's
+    /// and a `view` that takes `Option<&User>` for the View page, as Laravel's
     /// policies let guests in with `?User`. A policy method that takes `&User` denies a guest without
     /// running, so the panel's other resources and pages stay for its users.
     ///
@@ -319,21 +319,16 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// # Panics
     ///
-    /// When `timeout` isn't positive, or counts months or years, whose length varies, so that the
-    /// panel fails to build.
+    /// When `timeout` is shorter than a second, so that the panel fails to build.
     #[track_caller]
-    pub fn password_confirmation(mut self, timeout: Span) -> Self {
-        let seconds = timeout
-            .total(SpanTotal::from(Unit::Second).days_are_24_hours())
-            .unwrap_or_else(|error| {
-                panic!("the password confirmation's timeout `{timeout}` has no fixed length: {error}")
-            });
+    pub fn password_confirmation(mut self, timeout: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let timeout = crate::time::exact(timeout);
         assert!(
-            seconds >= 1.0,
-            "the password confirmation's timeout `{timeout}` isn't positive"
+            timeout.as_secs() >= 1,
+            "the password confirmation's timeout of {timeout:?} isn't positive"
         );
         self.checks.sets("password_confirmation");
-        self.auth.password_confirmation_timeout = seconds as i64;
+        self.auth.password_confirmation_timeout = i64::try_from(timeout.as_secs()).unwrap_or(i64::MAX);
         self
     }
 
@@ -348,16 +343,16 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// # Panics
     ///
-    /// When `budget` isn't positive, or counts months or years, whose length varies, so that the
-    /// panel fails to build.
+    /// When `budget` is shorter than a millisecond, so that the panel fails to build.
     #[track_caller]
-    pub fn timebox(mut self, budget: Span) -> Self {
-        let milliseconds = budget
-            .total(SpanTotal::from(Unit::Millisecond).days_are_24_hours())
-            .unwrap_or_else(|error| panic!("the timebox `{budget}` has no fixed length: {error}"));
-        assert!(milliseconds >= 1.0, "the timebox `{budget}` isn't positive");
+    pub fn timebox(mut self, budget: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let budget = crate::time::exact(budget);
+        assert!(
+            budget >= Duration::from_millis(1),
+            "the timebox of {budget:?} isn't positive"
+        );
         self.checks.sets("timebox");
-        self.auth.timebox = Duration::from_millis(milliseconds as u64);
+        self.auth.timebox = budget;
         self
     }
 

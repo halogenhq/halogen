@@ -26,7 +26,7 @@ var reverb = laraveltest.Env(map[string]string{
 
 func TestAMeetupsAgendaBadgeReloadsOnTheWritesOfItsSlots(t *testing.T) {
 	client := tests.New(t, reverb)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	meetup, err := model.Query[models.Meetup]().WhereEq("title", "WebAssembly beyond the browser").First(client.Context())
 	if err != nil {
 		t.Fatal(err)

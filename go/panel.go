@@ -84,7 +84,7 @@ type Panel[U auth.Authenticatable] struct {
 	passwordReset         bool
 	account               accountOptions
 	customPages           []*CustomPage[U]
-	csp                   ContentSecurityPolicy
+	csp                   contentSecurityPolicy
 	errorNotifications    errorNotifications
 	checks                bootChecks
 	extensions            panelExtensions
@@ -97,7 +97,7 @@ type Panel[U auth.Authenticatable] struct {
 	assets  *panelAssets
 	// served is csp as the responses carry it, with the broadcast server
 	// that the browser connects to.
-	served *ContentSecurityPolicy
+	served *contentSecurityPolicy
 }
 
 // NewPanel returns the panel id, served at /id, which lets in the users whom
@@ -316,7 +316,7 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	p.broadcasting.register(app.Config())
 	p.served = p.csp.clone()
 	if p.broadcasting.connection != nil {
-		p.served.Add(DirectiveConnectSrc, websocketOrigin(p.broadcasting.connection))
+		p.served.add(DirectiveConnectSrc, websocketOrigin(p.broadcasting.connection))
 	}
 	if p.broadcasting.enabled {
 		app.Listeners(append(p.recordListeners(), p.importListeners()...)...)

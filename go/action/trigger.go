@@ -21,6 +21,7 @@ type trigger[T any] struct {
 	color        schema.Color
 	view         schema.ActionView
 	tooltip      string
+	tooltipKey   *i18n.Label
 	outlined     bool
 	size         schema.ActionSize
 	iconPosition schema.IconPosition
@@ -33,13 +34,29 @@ type trigger[T any] struct {
 //
 //	action.NewRecordAction(SubmitForReview{}).Label(portal.Label(PortalSubmitForReview))
 func (t *trigger[T]) Label[L i18n.Words](label L) T {
-	if catalog, ok := any(label).(i18n.Label); ok {
-		t.label, t.catalogLabel = catalog.Message(context.Background()), &catalog
-	} else {
-		t.label, t.catalogLabel = any(label).(string), nil
-	}
+	t.label, t.catalogLabel = wordsOf(label)
 
 	return t.self
+}
+
+// wordsOf returns words as they read at boot, a catalog's label's message
+// in en, with the label that a request reads in its locale.
+func wordsOf[L i18n.Words](words L) (string, *i18n.Label) {
+	if label, ok := any(words).(i18n.Label); ok {
+		return label.Message(context.Background()), &label
+	}
+
+	return any(words).(string), nil
+}
+
+// messageOf returns the function that reads label in a request's locale, or
+// nil for words, the same in every locale.
+func messageOf(label *i18n.Label) func(ctx context.Context) string {
+	if label == nil {
+		return nil
+	}
+
+	return label.Message
 }
 
 // Icon sets the trigger's icon.
@@ -85,9 +102,10 @@ func (t *trigger[T]) Badge() T {
 	return t.self
 }
 
-// Tooltip sets the text that shows as the pointer rests on the trigger.
-func (t *trigger[T]) Tooltip(tooltip string) T {
-	t.tooltip = tooltip
+// Tooltip sets the text that shows as the pointer rests on the trigger:
+// words, or a catalog's label, which reads in the request's locale.
+func (t *trigger[T]) Tooltip[L i18n.Words](tooltip L) T {
+	t.tooltip, t.tooltipKey = wordsOf(tooltip)
 
 	return t.self
 }
@@ -152,11 +170,14 @@ func (t *trigger[T]) apply(action *schema.Action, label string) {
 	}
 }
 
-// bindLabel gives action the catalog's label that the trigger sets, which a
-// page reads in its request's locale.
+// bindLabel gives action the catalog's label and tooltip that the trigger
+// sets, which a page reads in its request's locale.
 func (t *trigger[T]) bindLabel(action *bind.Action) {
 	if t.catalogLabel != nil {
 		action.LabelKey, action.LabelFunc = "", t.catalogLabel.Message
+	}
+	if t.tooltip != "" {
+		action.SetText("tooltip", messageOf(t.tooltipKey))
 	}
 }
 
@@ -182,6 +203,9 @@ type modal[T any] struct {
 	heading                      string
 	description                  string
 	submitLabel                  string
+	headingKey                   *i18n.Label
+	descriptionKey               *i18n.Label
+	submitLabelKey               *i18n.Label
 	icon                         schema.Icon
 	iconColor                    schema.Color
 	width                        schema.Width
@@ -193,24 +217,26 @@ type modal[T any] struct {
 	slideOverPosition            schema.SlideOverPosition
 }
 
-// ModalHeading sets the modal's heading in place of the action's label.
-func (m *modal[T]) ModalHeading(heading string) T {
-	m.heading = heading
+// ModalHeading sets the modal's heading in place of the action's label:
+// words, or a catalog's label, which reads in the request's locale.
+func (m *modal[T]) ModalHeading[L i18n.Words](heading L) T {
+	m.heading, m.headingKey = wordsOf(heading)
 
 	return m.self
 }
 
-// ModalDescription sets the text under the modal's heading.
-func (m *modal[T]) ModalDescription(description string) T {
-	m.description = description
+// ModalDescription sets the text under the modal's heading: words, or a
+// catalog's label.
+func (m *modal[T]) ModalDescription[L i18n.Words](description L) T {
+	m.description, m.descriptionKey = wordsOf(description)
 
 	return m.self
 }
 
 // ModalSubmitActionLabel sets the label of the modal's button that runs the
-// action.
-func (m *modal[T]) ModalSubmitActionLabel(label string) T {
-	m.submitLabel = label
+// action: words, or a catalog's label.
+func (m *modal[T]) ModalSubmitActionLabel[L i18n.Words](label L) T {
+	m.submitLabel, m.submitLabelKey = wordsOf(label)
 
 	return m.self
 }
@@ -280,10 +306,24 @@ func (m *modal[T]) SlideOverPosition(position schema.SlideOverPosition) T {
 	return m.self
 }
 
-// apply sets the modal on action, then its width by Halogen's default when
-// it sets none: medium for a slide-over or a confirmation without a form,
-// and two extra large for a form.
-func (m *modal[T]) apply(action *schema.Action) {
+// apply sets the modal on bound, with the words that a catalog gives, which
+// a page reads in its request's locale, then its width by Halogen's default
+// when it sets none: medium for a slide-over or a confirmation without a
+// form, and two extra large for a form.
+func (m *modal[T]) apply(bound *bind.Action) {
+	for key, text := range map[string]struct {
+		words string
+		label *i18n.Label
+	}{
+		"modalHeading":           {m.heading, m.headingKey},
+		"modalDescription":       {m.description, m.descriptionKey},
+		"modalSubmitActionLabel": {m.submitLabel, m.submitLabelKey},
+	} {
+		if text.words != "" {
+			bound.SetText(key, messageOf(text.label))
+		}
+	}
+	action := &bound.Schema
 	if m.heading != "" {
 		action.ModalHeading = &m.heading
 	}

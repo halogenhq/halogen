@@ -12,7 +12,6 @@ pub mod infolist_resource {
     #[halogen::resource(
         model = Product,
         policy = ProductPolicy,
-        view = true,
         record_title_attribute = Product::name
     )]
     impl halogen::ResourceHooks for ProductResource {

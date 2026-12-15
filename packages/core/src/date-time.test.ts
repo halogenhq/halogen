@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import type { DateTimePicker } from './contract.gen';
+import { nativeText, partsOf, steppedTimes, toWire, wireOf, withSeconds, zoneNote } from './date-time';
+
+const date = { withoutTime: true } as DateTimePicker;
+const wallTime = { withoutTimezone: true } as DateTimePicker;
+const instant = {} as DateTimePicker;
+
+describe('a date and time picker', () => {
+    it('shows and writes a date, a wall time and an instant in its zone', () => {
+        expect(partsOf('2026-12-02', date, 'UTC')).toEqual({ date: '2026-12-02', time: null });
+        expect(wireOf({ date: '2026-12-02', time: null }, date, 'UTC')).toBe('2026-12-02');
+
+        expect(partsOf('2026-12-02T17:05', wallTime, 'Asia/Ho_Chi_Minh')).toEqual({
+            date: '2026-12-02',
+            time: '17:05:00',
+        });
+        expect(wireOf({ date: '2026-12-02', time: '17:05' }, wallTime, 'Asia/Ho_Chi_Minh')).toBe('2026-12-02T17:05:00');
+
+        expect(partsOf('2026-12-02T10:00:00.000Z', instant, 'Asia/Ho_Chi_Minh')).toEqual({
+            date: '2026-12-02',
+            time: '17:00:00',
+        });
+        expect(wireOf({ date: '2026-12-02', time: '17:00:00' }, instant, 'Asia/Ho_Chi_Minh')).toBe(
+            '2026-12-02T10:00:00.000Z',
+        );
+    });
+
+    it('writes nothing without a date, and a date picked without a time at midnight', () => {
+        expect(wireOf({ date: null, time: '10:00:00' }, instant, 'UTC')).toBeNull();
+        expect(wireOf({ date: '2026-12-02', time: null }, instant, 'UTC')).toBe('2026-12-02T00:00:00.000Z');
+        expect(partsOf('', instant, 'UTC')).toEqual({ date: null, time: null });
+        expect(partsOf('not a time', wallTime, 'UTC')).toEqual({ date: null, time: null });
+    });
+
+    it('takes the zone’s offset on each side of a daylight saving change', () => {
+        const berlin = (day: string, time: string) => wireOf({ date: day, time }, instant, 'Europe/Berlin');
+        expect(berlin('2026-03-28', '12:00:00')).toBe('2026-03-28T11:00:00.000Z');
+        expect(berlin('2026-03-29', '03:30:00')).toBe('2026-03-29T01:30:00.000Z');
+        // The hour that the clock skips lands an hour later, where the clock shows it.
+        expect(berlin('2026-03-29', '02:30:00')).toBe('2026-03-29T01:30:00.000Z');
+        expect(berlin('2026-10-25', '12:00:00')).toBe('2026-10-25T11:00:00.000Z');
+        expect(partsOf('2026-03-29T01:30:00.000Z', instant, 'Europe/Berlin')).toEqual({
+            date: '2026-03-29',
+            time: '03:30:00',
+        });
+    });
+
+    it('notes the offset of an instant’s zone alone', () => {
+        const parts = { date: '2026-12-02', time: '10:00:00' };
+        expect(zoneNote(date, parts, 'Asia/Ho_Chi_Minh', 'en')).toBeNull();
+        expect(zoneNote(wallTime, parts, 'Asia/Ho_Chi_Minh', 'en')).toBeNull();
+        expect(zoneNote(instant, parts, 'Asia/Ho_Chi_Minh', 'en')).toEqual({
+            name: 'Asia/Ho_Chi_Minh',
+            offset: 'GMT+7',
+        });
+        expect(zoneNote(instant, { date: '2026-07-01', time: '10:00:00' }, 'Europe/Berlin', 'en')?.offset).toBe(
+            'GMT+2',
+        );
+    });
+
+    it('lists the stepped times within the bounds', () => {
+        expect(steppedTimes(6, 30, '06:00:00', '18:00:00')).toEqual([
+            '06:00:00',
+            '06:30:00',
+            '12:00:00',
+            '12:30:00',
+            '18:00:00',
+        ]);
+        expect(steppedTimes(12, 60)).toEqual(['00:00:00', '12:00:00']);
+        expect(withSeconds('17:05')).toBe('17:05:00');
+        expect(withSeconds('17:05:09.250')).toBe('17:05:09');
+    });
+
+    it('reads and writes the browser’s own input in the zone', () => {
+        expect(nativeText('2026-12-02T10:00:00.000Z', instant, 'Asia/Ho_Chi_Minh', 16)).toBe('2026-12-02T17:00');
+        expect(nativeText('2026-12-02T17:05', wallTime, 'UTC', 19)).toBe('2026-12-02T17:05:00');
+        expect(nativeText('2026-12-02T10:00:00.000Z', date, 'UTC', 10)).toBe('2026-12-02');
+        expect(toWire('2026-12-02T17:00', false, 'Asia/Ho_Chi_Minh')).toBe('2026-12-02T10:00:00.000Z');
+        expect(toWire('2026-12-02T17:00', true, 'Asia/Ho_Chi_Minh')).toBe('2026-12-02T17:00');
+        expect(toWire('', false, 'UTC')).toBe('');
+    });
+});

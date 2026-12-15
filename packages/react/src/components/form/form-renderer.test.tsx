@@ -339,7 +339,7 @@ describe('FormRenderer layout', () => {
         expect(heading('Slug').querySelector('[aria-hidden="true"]')!.className).toContain('leading-none');
         // A date's input is as high as a text input and an affixed one, the density's control height.
         const date = await screen.findByLabelText('Published at');
-        expect(date.className).toMatch(/(^|\s)h-control(\s|$)/);
+        expect(date.closest('[data-slot="input-group"]')!.className).toMatch(/(^|\s)h-control(\s|$)/);
         expect(screen.getByLabelText('Title').className).toMatch(/(^|\s)h-control(\s|$)/);
         expect(screen.getByLabelText('Slug').closest('[data-slot="input-group"]')!.className).toMatch(
             /(^|\s)h-control(\s|$)/,
@@ -358,25 +358,10 @@ describe('FormRenderer layout', () => {
             },
         ] as Component[];
         renderForm(undefined, schema);
-        // A field drawn in a row, such as a toggle beside its label, keeps its own layout.
-        const inline =
-            '@sm:[&>[role=group]:not([data-orientation=horizontal])]:grid @sm:[&>[role=group]:not([data-orientation=horizontal])]:grid-cols-3';
-        expect(item('Title').className).not.toContain(inline);
-        expect(item('Slug').className).toContain(inline);
-        expect(item('Email').className).toContain(inline);
-        // The heading keeps the first column: the rule that moves the control to the other two leaves it out.
-        expect(item('Slug').className).toContain(
-            '@sm:[&>[role=group]:not([data-orientation=horizontal])>:not([popover],:first-child)]:col-start-2',
-        );
-        expect(item('Slug').className).not.toContain(
-            '@sm:[&>[role=group]:not([data-orientation=horizontal])>:not([popover])]:col-start-2',
-        );
-        // A heading with a hint or its actions spans the columns, its label in the first, the rest above the control.
-        expect(item('Slug').className).toContain(
-            '@sm:[&>[role=group]:not([data-orientation=horizontal])>:first-child:has(>:nth-child(2))]:grid-cols-subgrid',
-        );
-        // A field drawn in a row lines up with the other fields' controls, in the other two columns.
-        expect(item('Slug').className).toContain('@sm:[&>[role=group][data-orientation=horizontal]]:col-start-2');
+        // Core's `inline-label` lays the label beside the control, on the field and on each field of the layout.
+        expect(item('Title').className.split(' ')).not.toContain('inline-label');
+        expect(item('Slug').className.split(' ')).toContain('inline-label');
+        expect(item('Email').className.split(' ')).toContain('inline-label');
     });
 });
 
@@ -434,7 +419,7 @@ describe("FormRenderer's page template", () => {
             const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
             // The grid reads its own container, inside the section's body, whatever the window's width.
             expect(grid.parentElement!.className).toBe('@container');
-            expect(grid.closest('.section-body')).not.toBeNull();
+            expect(grid.closest('[data-slot="section-body"]')).not.toBeNull();
             expect(grid.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
             expect(grid.style.getPropertyValue('--grid-columns')).toBe('repeat(1, minmax(0, 1fr))');
             expect(grid.style.getPropertyValue('--grid-columns-md')).toBe('repeat(2, minmax(0, 1fr))');

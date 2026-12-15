@@ -5,8 +5,6 @@ import (
 
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen/halogentest"
-
 	"demo/models"
 	"demo/tests"
 )
@@ -14,7 +12,7 @@ import (
 func TestAnAdminBudgetsTheFeesOfThePageAndOfEveryPostTheListKeeps(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	admin := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+	admin := tests.As(t, client, models.RoleAdmin)
 
 	list := admin.Get("/admin/forge/posts").AssertOK()
 	all, err := model.Query[models.Post]().WhereEq("publication_id", 1).Sum[int64](ctx, "fee")

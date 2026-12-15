@@ -15,42 +15,11 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// The assertions on what a page offers the user: the abilities and the
-// actions of its table's records, its header's actions, and the toasts that
-// the write it followed flashed. Each reads response, a page of the panel,
-// checks its props and its flash against the contract, and fails t with
-// what it expected and what the page holds.
-
-// AssertRecordAllowed asserts that the list lets the user ability the record
-// whose route key is key, as its can prop tells the table: view, update or
-// delete.
-func AssertRecordAllowed(t testing.TB, response *webtest.Response, ability schema.RecordAbility, key any) {
-	t.Helper()
-	readTable(t, response).assertAbility(ability, key, true)
-}
-
-// AssertRecordForbidden asserts that the list doesn't let the user ability
-// the record whose route key is key: the policy denies it, so the request
-// would be refused.
-func AssertRecordForbidden(t testing.TB, response *webtest.Response, ability schema.RecordAbility, key any) {
-	t.Helper()
-	readTable(t, response).assertAbility(ability, key, false)
-}
-
-// AssertBulkActionVisible asserts that the list offers the toolbar action
-// named name on the selected records: the toolbar holds it, in a group or
-// not, and a record of the page allows it.
-func AssertBulkActionVisible(t testing.TB, response *webtest.Response, name string) {
-	t.Helper()
-	readTable(t, response).assertBulkAction(name, true)
-}
-
-// AssertBulkActionHidden asserts that the list doesn't offer the toolbar
-// action named name: no record of the page allows it.
-func AssertBulkActionHidden(t testing.TB, response *webtest.Response, name string) {
-	t.Helper()
-	readTable(t, response).assertBulkAction(name, false)
-}
+// The assertions on what a page offers the user: its header's actions and
+// the toasts that the write it followed flashed. Each reads response, a page
+// of the panel, checks its props and its flash against the contract, and
+// fails t with what it expected and what the page holds. A list's table has
+// its own, which ReadList gives.
 
 // AssertHeaderActionVisible asserts that the header of a resource's page
 // shows the action named name: an edit or View page's action that has a
@@ -262,6 +231,12 @@ type tableResource struct {
 		RecordActions  jsontext.Value `json:"recordActions"`
 		ToolbarActions jsontext.Value `json:"toolbarActions"`
 		HeaderActions  jsontext.Value `json:"headerActions"`
+		Columns        []struct {
+			Name string `json:"name"`
+		} `json:"columns"`
+		Filters []struct {
+			Name string `json:"name"`
+		} `json:"filters"`
 	} `json:"table"`
 }
 
@@ -284,26 +259,98 @@ func (tb *table) actionLists() []jsontext.Value {
 	return []jsontext.Value{resource.Table.RecordActions, resource.Table.ToolbarActions, resource.Table.HeaderActions}
 }
 
-// keys returns the route keys of the table's records, in its order.
-func (tb *table) keys() []string {
+// records returns the table's records and its paginator's total.
+func (tb *table) records() listRecords {
 	tb.t.Helper()
-	var records struct {
-		Data []map[string]jsontext.Value `json:"data"`
-	}
+	var records listRecords
 	if err := json.Unmarshal(tb.props["records"], &records, json.RejectUnknownMembers(false)); err != nil {
 		tb.t.Fatalf("%s has no records: %v", tb.name, err)
 	}
+
+	return records
+}
+
+// keys returns the route keys of the table's records, in its order.
+func (tb *table) keys() []string {
+	tb.t.Helper()
+	records := tb.records()
 	name := tb.resource().RecordRouteKeyName
 	keys := make([]string, 0, len(records.Data))
 	for _, record := range records.Data {
-		var key any
-		if err := json.Unmarshal(record[name], &key); err != nil {
+		key, ok := record[name]
+		if !ok {
 			tb.t.Fatalf("a record of %s has no %s, its route key", tb.name, name)
 		}
-		keys = append(keys, fmt.Sprint(key))
+		keys = append(keys, keyText(key))
 	}
 
 	return keys
+}
+
+// componentNames returns the names of the table's columns or filters.
+func (tb *table) componentNames(kind string) []string {
+	tb.t.Helper()
+	listed := tb.resource().Table
+	var names []string
+	switch kind {
+	case "columns":
+		for _, column := range listed.Columns {
+			names = append(names, column.Name)
+		}
+	case "filters":
+		for _, filter := range listed.Filters {
+			names = append(names, filter.Name)
+		}
+	}
+
+	return names
+}
+
+// rowActions returns the states of the actions that the row of the record
+// whose route key is key shows, by their names.
+func (tb *table) rowActions(key any) map[string]schema.RecordActionState {
+	tb.t.Helper()
+	var rows schema.RecordActionStates
+	if raw, ok := tb.props["recordActions"]; ok {
+		if err := json.Unmarshal(raw, &rows); err != nil {
+			tb.t.Fatalf("%s's recordActions don't read: %v", tb.name, err)
+		}
+	}
+
+	return rows[keyText(key)]
+}
+
+// cell returns the state of the cell of the column name on the row of the
+// record whose route key is key, the zero state when the row carries none,
+// failing when the table doesn't show the record.
+func (tb *table) cell(key any, name string) schema.CellState {
+	tb.t.Helper()
+	index := slices.Index(tb.keys(), keyText(key))
+	if index < 0 {
+		tb.t.Fatalf("expected %s to show the record %s, but it doesn't", tb.name, keyText(key))
+	}
+	var cells map[string]schema.CellState
+	if states, ok := tb.records().Data[index][schema.CellStates]; ok {
+		if err := json.Unmarshal(states, &cells); err != nil {
+			tb.t.Fatalf("the cells of the record %s don't read: %v", keyText(key), err)
+		}
+	}
+
+	return cells[name]
+}
+
+// bulkAllowed returns the toolbar actions that may run on the record whose
+// route key is key.
+func (tb *table) bulkAllowed(key any) []string {
+	tb.t.Helper()
+	var allows schema.BulkActionNames
+	if raw, ok := tb.props["bulkActions"]; ok {
+		if err := json.Unmarshal(raw, &allows); err != nil {
+			tb.t.Fatalf("%s's bulkActions don't read: %v", tb.name, err)
+		}
+	}
+
+	return allows[keyText(key)]
 }
 
 // assertAbility asserts whether the table lets the user ability the record
@@ -314,7 +361,7 @@ func (tb *table) assertAbility(ability schema.RecordAbility, key any, allowed bo
 	if err := json.Unmarshal(tb.props["can"], &can); err != nil {
 		tb.t.Fatalf("%s has no can prop: %v", tb.name, err)
 	}
-	text := fmt.Sprint(key)
+	text := keyText(key)
 	abilities, ok := can[text]
 	if !ok {
 		tb.t.Fatalf("expected %s to show the record %s, but it shows %v", tb.name, text, tb.keys())

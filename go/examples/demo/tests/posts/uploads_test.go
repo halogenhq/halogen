@@ -57,7 +57,7 @@ func titled(t *testing.T, ctx context.Context, title string) models.Post {
 func TestACoverWaitsForTheSaveThatStoresItAmongTheCovers(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	author := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 
 	token := uploadCover(t, author, 640, 360)
 	if len(waiting(t, ctx)) != 1 {
@@ -78,13 +78,12 @@ func TestACoverWaitsForTheSaveThatStoresItAmongTheCovers(t *testing.T) {
 func TestACoverSavesOnlyFromTheSessionThatUploadedItWithinItsDay(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	as := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	author := as(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 	token := uploadCover(t, author, 640, 360)
 
 	// Another session of the same writer, or another post's stored cover,
 	// is no cover of this save.
-	as(client.Client.NewBrowser(), "author").PostJSON("/admin/forge/posts", map[string]any{"title": "Elsewhere", "cover": token, "cover_licensed": true}).
+	tests.As(t, client, models.RoleAuthor).PostJSON("/admin/forge/posts", map[string]any{"title": "Elsewhere", "cover": token, "cover_licensed": true}).
 		AssertUnprocessable().
 		AssertInvalidMessage("cover", "The selected cover is invalid.")
 	author.PostJSON("/admin/forge/posts", map[string]any{"title": "Borrowed", "cover": "covers/postgres-tuning.jpg", "cover_licensed": true}).
@@ -102,7 +101,7 @@ func TestACoverSavesOnlyFromTheSessionThatUploadedItWithinItsDay(t *testing.T) {
 
 func TestACoverTooNarrowForTheWebsiteIsRefusedWithTheFieldsLabel(t *testing.T) {
 	client := tests.New(t)
-	author := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 
 	author.WithHeader("Accept", "application/json").
 		Upload("/admin/forge/uploads", url.Values{"resource": {"posts"}, "field": {"cover"}}, webtest.FakeImage("file", "thumbnail.png", 320, 180)).
@@ -116,9 +115,8 @@ func TestACoverTooNarrowForTheWebsiteIsRefusedWithTheFieldsLabel(t *testing.T) {
 func TestTheListShowsALicensedCoverOnlyToWhomMayViewThePost(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	as := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	cover := func(persona string) any {
-		rows := as(client.Client.NewBrowser(), persona).Get("/admin/forge/posts?search=" + url.QueryEscape(postTitle(t, ctx, 22))).
+	cover := func(role models.Role) any {
+		rows := tests.As(t, client, role).Get("/admin/forge/posts?search=" + url.QueryEscape(postTitle(t, ctx, 22))).
 			AssertOK().
 			Prop[[]map[string]any]("records.data")
 		for _, row := range rows {
@@ -126,18 +124,18 @@ func TestTheListShowsALicensedCoverOnlyToWhomMayViewThePost(t *testing.T) {
 				return row["cover"]
 			}
 		}
-		t.Fatalf("the %s's list has no post 22", persona)
+		t.Fatalf("the %s's list has no post 22", role)
 		return nil
 	}
 
-	if url, ok := cover("editor").(string); !ok || !strings.Contains(url, "covers/postgres-tuning.jpg") {
+	if url, ok := cover(models.RoleEditor).(string); !ok || !strings.Contains(url, "covers/postgres-tuning.jpg") {
 		t.Errorf("the editor's list shows the cover at %v, not its signed URL", url)
 	}
-	if url := cover("contributor"); url != nil {
+	if url := cover(models.RoleContributor); url != nil {
 		t.Errorf("the contributor's list shows the licensed cover at %v", url)
 	}
 	// The View page shows the cover by its signed URL too.
-	shown := as(client.Client.NewBrowser(), "editor").Get("/admin/forge/posts/22").AssertOK().Prop[string]("record.cover")
+	shown := tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts/22").AssertOK().Prop[string]("record.cover")
 	if !strings.Contains(shown, "covers/postgres-tuning.jpg") || !strings.Contains(shown, "signature=") {
 		t.Errorf("the View page shows the cover at %q", shown)
 	}
@@ -146,7 +144,7 @@ func TestTheListShowsALicensedCoverOnlyToWhomMayViewThePost(t *testing.T) {
 func TestDeletingAPostTakesItsCoverOffThePrivateDisk(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	author := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 	token := uploadCover(t, author, 640, 360)
 	author.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Withdrawn", "cover": token, "cover_licensed": true}).AssertFound()
 	post := titled(t, ctx, "Withdrawn")
@@ -169,7 +167,7 @@ func attached(html string) []string {
 func TestTheContentHasNoH1AndKeepsItsImagesPrivate(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	author := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 	content := halogentest.ReadFormPage(t, author.Get("/admin/forge/posts/create").AssertOK()).Field("content")
 	tools, _ := json.Marshal(content["toolbarButtons"])
 	if content["component"] != "RichEditor" || strings.Contains(string(tools), `"h1"`) || !strings.Contains(string(tools), `"h2"`) {

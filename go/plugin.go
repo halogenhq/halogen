@@ -15,11 +15,14 @@ import (
 // asset modules and the sources of the Content Security Policy that its
 // content needs to the panels whose users are U, under an ID of its own:
 //
-//	type Redirects struct{ group string }
+//	type Redirects struct{ group i18n.Label }
 //
 //	func New() *Redirects { return &Redirects{} }
 //
-//	func (r *Redirects) NavigationGroup(group string) *Redirects { r.group = group; return r }
+//	func (r *Redirects) NavigationGroup[T i18n.Words](group T) *Redirects {
+//		r.group = i18n.LabelOf(group)
+//		return r
+//	}
 //
 //	func (*Redirects) ID() string { return "redirects" }
 //

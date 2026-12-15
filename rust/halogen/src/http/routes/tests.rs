@@ -9,20 +9,20 @@ use laravel::url::RouteParam;
 use serde::Serialize;
 
 use super::{PANEL_SEGMENTS, RECORD_SEGMENTS, TENANT_ROOT_SEGMENTS};
-use crate::ai::oauth::enterprise::{EnterpriseIdentity, EnterpriseIdentityStore};
+use crate::ai::oauth::enterprise::EnterpriseIdentity;
 use crate::ai::oauth::{
     AuthorizationCode, AuthorizationCodeRow, ConnectedClient, Consent, OauthClient, OauthClientRow, OauthCredential,
-    OauthStore, OauthToken, OauthTokenRow,
+    OauthToken, OauthTokenRow,
 };
-use crate::ai::{AccessTokenRow, AccessTokenStore, Mcp, PersonalAccessToken, TokenCredential};
+use crate::ai::{AccessTokenRow, Mcp, PersonalAccessToken, TokenCredential};
 use crate::api::Api;
 use crate::auth::social::Provider;
 use crate::auth::{HasEmailChangeVerification, HasImpersonation, HasSocialLogin, MultiFactorAuthentication};
-use crate::csp::ContentSecurityPolicy;
-use crate::database_notifications::{DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
+use crate::database_notifications::{DatabaseNotificationPage, NotifiableKey};
 use crate::form::Form;
 use crate::macro_support::HasKey;
 use crate::renderer::fixture::Fixture;
+use crate::store::{AccessTokenStore, DatabaseNotificationStore, EnterpriseIdentityStore, OauthStore};
 use crate::testing::FakeGlobalSearchProvider;
 use crate::{HasTenants, Page, Panel, Tenant, schema};
 
@@ -143,8 +143,12 @@ impl Page for ProfilePage {
     }
 }
 
-/// The stores of every feature whose routes a panel registers, which no request of the test reaches.
-struct Stores;
+/// The stores of every feature whose routes a panel registers, which no request of the test reaches, a
+/// model only to name a table to `halogen:doctor`.
+#[laravel::model::model(table = "stores")]
+struct Stores {
+    id: i64,
+}
 
 impl AccessTokenStore<Staff> for Stores {
     async fn create(_staff: &Staff, _row: AccessTokenRow) -> laravel::Result<PersonalAccessToken> {
@@ -310,7 +314,7 @@ fn application() -> Application {
         .locales(["en", "vi"])
         .translations("vi", "{}")
         .broadcasting()
-        .content_security_policy(ContentSecurityPolicy::report_to_panel)
+        .content_security_policy_report_to_panel()
         .readiness_route();
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
@@ -350,5 +354,26 @@ async fn the_reserved_segments_are_those_of_the_registered_routes(app: Applicati
     assert_eq!(record, RECORD_SEGMENTS.into_iter().collect(), "{uris:#?}");
     for segment in own.iter().filter(|segment| **segment != "profile") {
         assert!(TENANT_ROOT_SEGMENTS.contains(segment), "{segment}");
+    }
+}
+
+#[laravel::test(app = application)]
+async fn a_records_json_reads_answer_under_the_record_where_no_key_is_their_name(app: Application) {
+    let uris: BTreeSet<String> = app.routes().iter().map(|route| route.uri.clone()).collect();
+    for read in ["action-modal", "expansion", "record-view"] {
+        for (path, answers) in [
+            ("/{resource}/{key}", true),
+            ("/{parent}/{parent_key}/{resource}/{key}", true),
+            (
+                "/{resource}/{key}/relations/{relation}/{related}",
+                read == "action-modal",
+            ),
+            ("/{resource}", false),
+            ("/{parent}/{parent_key}/{resource}", false),
+            ("/{resource}/{key}/relations/{relation}", false),
+        ] {
+            let uri = format!("/admin/{{tenant}}{path}/{read}");
+            assert_eq!(uris.contains(&uri), answers, "{uri} in {uris:#?}");
+        }
     }
 }

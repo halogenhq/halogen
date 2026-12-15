@@ -39,14 +39,14 @@ error[E0277]: a key-value field can't edit a column of type `Option<String>`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Key heading](#key_label) | `key_label` | `impl Into<String>` | Name the left column. |
-| [Value heading](#value_label) | `value_label` | `impl Into<String>` | Name the right column. |
+| [Key heading](#key_label) | `key_label` | `impl Into<Label>` | Name the left column. |
+| [Value heading](#value_label) | `value_label` | `impl Into<Label>` | Name the right column. |
 
 Set the table's label, span and empty state through [entry options](entry-basics.md).
 
 ## Headers
 
-Headings describe the map's contents. They leave the keys and values intact. Without a placeholder an empty map displays a dash.
+Headings describe the map's contents, in words or by a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog). They leave the keys and values intact. Without a placeholder an empty map displays a dash.
 
 ### Key heading [#key_label]
 

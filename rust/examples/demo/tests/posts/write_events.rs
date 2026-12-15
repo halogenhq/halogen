@@ -6,13 +6,13 @@ use app::models::{Post, Role, Tag};
 use halogen::action::DeleteAction;
 use halogen::events::{FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
 use halogen::testing::prelude::*;
+use halogen::testing::{ActivityEvent, assert_write_event};
 use laravel::event;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::edit_of;
-use crate::support::ActingAsStaff;
 use crate::support::{draft, forge, new_post, staff};
 
 fn change(field: &str, old: Value, new: Value) -> FieldChange {
@@ -32,7 +32,7 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
     app.halogen()
         .tenant(&forge)
         .store::<PostResource>(new_post(&editor, "Hello"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     let post = Post::query().filter(Post::title.eq("Hello")).first_or_fail().await?;
@@ -52,7 +52,7 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
                 .set(Post::title, "Hello again")
                 .set(Post::reading_time, None),
         )
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     assert_write_event::<RecordUpdated>(&events, |event| {
@@ -62,7 +62,7 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, DeleteAction>(post.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     assert_write_event::<RecordDeleted>(&events, |event| {
@@ -83,7 +83,7 @@ async fn a_save_that_rolls_back_leaves_no_entry(app: Application) -> laravel::Re
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Taken"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Mine");
@@ -103,7 +103,7 @@ async fn the_reindex_that_a_save_starts_knows_who_saved_and_under_which_title(ap
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Edited"))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     // The job writes its own entry, under its own name, as the staff member who saved, under the title that
@@ -140,7 +140,7 @@ async fn the_tags_that_a_save_links_are_in_its_changes(app: Application) -> lara
     app.halogen()
         .tenant(&forge)
         .store::<PostResource>(new_post(&editor, "Tagged").set_relationship(Post::tags, [rust.id]))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     let post = Post::query().filter(Post::title.eq("Tagged")).first_or_fail().await?;
@@ -152,7 +152,7 @@ async fn the_tags_that_a_save_links_are_in_its_changes(app: Application) -> lara
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set_relationship(Post::tags, [react.id]))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     assert_write_event::<RecordUpdated>(&events, |event| {

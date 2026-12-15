@@ -42,7 +42,7 @@ func (pg *resourcePages[U]) relatedPage(r *web.Request, manager relationManaging
 	if err != nil {
 		return web.Fail(err)
 	}
-	tab := manager.tab()
+	tab := manager.tab(r.Context())
 	frame, err := pg.recordFrame(r, mp.owner, key, tab.Name, tab.Label)
 	if err != nil {
 		return web.Fail(err)
@@ -71,7 +71,6 @@ func (pg *resourcePages[U]) relatedPage(r *web.Request, manager relationManaging
 		SubNavigation:       frame.items,
 		SubNavigationBadges: frame.badges,
 		Resource:            resource,
-		ActionModal:         pg.actionModal(r, recordView),
 	}
 	return pages.Render(page, inertia.Props{managerPrefix + tab.Name: inertia.Lazy(func(context.Context) (schema.RelationManagerTable, error) {
 		return mp.table(namespaced(r, tab.Name), recordEdit)

@@ -16,13 +16,11 @@ import (
 
 	"go.laravel.com/broadcasttest"
 	"go.laravel.com/db"
-	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
 	"go.laravel.com/queuetest"
-	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -36,7 +34,7 @@ import (
 // reviews it.
 func inReview(t *testing.T, ctx context.Context) (models.User, models.User, models.Post) {
 	t.Helper()
-	writer, reviewer := userWithEmail(t, ctx, "contributor@example.com"), userWithEmail(t, ctx, "editor@example.com")
+	writer, reviewer := *tests.Staff(t, ctx, models.RoleContributor), *tests.Staff(t, ctx, models.RoleEditor)
 	title := "Components at the edge, in review"
 	post := models.Post{
 		PublicationID: 1,
@@ -52,13 +50,6 @@ func inReview(t *testing.T, ctx context.Context) (models.User, models.User, mode
 	}
 
 	return writer, reviewer, post
-}
-
-// as returns a browser of user, past their challenge.
-func as(client *laraveltest.Client, user *models.User) *webtest.Client {
-	return client.WithContext(func(ctx context.Context) context.Context {
-		return halogentest.WithMultiFactorChallengePassed(ctx, user)
-	}).Client
 }
 
 // pageOf returns the page of post at The Forge.
@@ -94,8 +85,8 @@ func TestAContributorTalksInHisOwnPostsThreadAndNeverSeesAnotherWritersOne(t *te
 	client := tests.New(t)
 	ctx := client.Context()
 	writer, _, post := inReview(t, ctx)
-	other := unpublishedPostOfAnother(t, ctx, "contributor@example.com")
-	bao := as(client, &writer)
+	other := unpublishedPostOfAnother(t, ctx, models.RoleContributor)
+	bao := tests.AsUser(client, &writer)
 
 	posted := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(bao, pageOf(post), halogentest.NewMessageInput("Can I cut the cold-start numbers?")).AssertCreated())
 	if posted.Message.IsOwn == nil || posted.Message.CanEdit == nil {
@@ -115,8 +106,8 @@ func TestTheBoardReadsTheThreadButWritesNothingInIt(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	_, _, post := inReview(t, ctx)
-	viewer := userWithEmail(t, ctx, "viewer@example.com")
-	board := as(client, &viewer)
+	viewer := *tests.Staff(t, ctx, models.RoleViewer)
+	board := tests.AsUser(client, &viewer)
 
 	halogentest.Discussion(board, pageOf(post)).AssertOK()
 	if thread := halogentest.ReadDiscussionThread(t, halogentest.Discussion(board, pageOf(post))); thread.CanPost != nil {
@@ -129,10 +120,10 @@ func TestAMentionNotifiesOnlyThoseWhoMayReadThePostAndNamesTheOthers(t *testing.
 	client := tests.New(t)
 	ctx := client.Context()
 	writer, reviewer, post := inReview(t, ctx)
-	colleague := newStaff(t, client, models.RoleContributor, "colleague@example.com")
+	colleague := tests.Hire(t, client.Context(), models.RoleContributor, "colleague@example.com")
 	notifications := notificationtest.New(client)
 
-	posted := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(as(client, &writer), pageOf(post),
+	posted := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(tests.AsUser(client, &writer), pageOf(post),
 		halogentest.NewMessageInput("@Minh, can I cut the intro? @Lan did it last week.").Mention(reviewer).Mention(*colleague)).AssertCreated())
 
 	if len(posted.Unnotified) != 1 || posted.Unnotified[0] != schema.IntKey(colleague.ID) {
@@ -149,11 +140,11 @@ func TestAReplyNotifiesTheThreadAndWhomItMentions(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	writer, reviewer, post := inReview(t, ctx)
-	chief := userWithEmail(t, ctx, "test@example.com")
-	asked := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(as(client, &writer), pageOf(post), halogentest.NewMessageInput("Can I cut the benchmarks?")).AssertCreated())
+	chief := *tests.Staff(t, ctx, models.RoleAdmin)
+	asked := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(tests.AsUser(client, &writer), pageOf(post), halogentest.NewMessageInput("Can I cut the benchmarks?")).AssertCreated())
 	notifications := notificationtest.New(client)
 
-	halogentest.PostMessage(as(client, &reviewer), pageOf(post),
+	halogentest.PostMessage(tests.AsUser(client, &reviewer), pageOf(post),
 		halogentest.NewMessageInput("Keep them. @Linh, shall we cut the intro instead?").ReplyTo(asked.Message.ID).Mention(chief)).AssertCreated()
 
 	halogentest.AssertDiscussionNotified(t, notifications, writer)
@@ -165,7 +156,7 @@ func TestAReplyToAReplyJoinsItsThreadAndOneToADeletedMessageIsRefused(t *testing
 	client := tests.New(t)
 	ctx := client.Context()
 	writer, reviewer, post := inReview(t, ctx)
-	bao, minh := as(client, &writer), as(client, &reviewer)
+	bao, minh := tests.AsUser(client, &writer), tests.AsUser(client, &reviewer)
 	asked := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(bao, pageOf(post), halogentest.NewMessageInput("Can I cut the benchmarks?")).AssertCreated())
 	answer := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(minh, pageOf(post), halogentest.NewMessageInput("Keep them.").ReplyTo(asked.Message.ID)).AssertCreated())
 
@@ -186,8 +177,8 @@ func TestAMessageIsItsAuthorsToEditAndAnEditNotifiesOnlyTheMentionsItAdds(t *tes
 	client := tests.New(t)
 	ctx := client.Context()
 	writer, reviewer, post := inReview(t, ctx)
-	chief := userWithEmail(t, ctx, "test@example.com")
-	bao := as(client, &writer)
+	chief := *tests.Staff(t, ctx, models.RoleAdmin)
+	bao := tests.AsUser(client, &writer)
 	asked := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(bao, pageOf(post), halogentest.NewMessageInput("@Minh, can I cut it?").Mention(reviewer)).AssertCreated())
 	notifications := notificationtest.New(client)
 
@@ -201,17 +192,17 @@ func TestAMessageIsItsAuthorsToEditAndAnEditNotifiesOnlyTheMentionsItAdds(t *tes
 	}
 	halogentest.AssertDiscussionNotified(t, notifications, chief)
 	halogentest.AssertDiscussionNotNotified(t, notifications, reviewer)
-	as(client, &reviewer).PatchJSON(pageOf(post)+"/discussion/"+asked.Message.ID, map[string]any{"body": "Mine now"}).AssertForbidden()
-	as(client, &reviewer).DeleteJSON(pageOf(post) + "/discussion/" + asked.Message.ID).AssertForbidden()
+	tests.AsUser(client, &reviewer).PatchJSON(pageOf(post)+"/discussion/"+asked.Message.ID, map[string]any{"body": "Mine now"}).AssertForbidden()
+	tests.AsUser(client, &reviewer).DeleteJSON(pageOf(post) + "/discussion/" + asked.Message.ID).AssertForbidden()
 }
 
 func TestEachReaderOpensThePostFromTheNotificationThroughThePageTheyReach(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	writer, reviewer, post := inReview(t, ctx)
-	chief := userWithEmail(t, ctx, "test@example.com")
+	chief := *tests.Staff(t, ctx, models.RoleAdmin)
 	notifications := notificationtest.New(client)
-	halogentest.PostMessage(as(client, &reviewer), pageOf(post),
+	halogentest.PostMessage(tests.AsUser(client, &reviewer), pageOf(post),
 		halogentest.NewMessageInput("@Bao, @Linh: the benchmarks stay.").Mention(writer).Mention(chief)).AssertCreated()
 	for _, reader := range []*models.User{&writer, &chief} {
 		if err := halogentest.DeliverDiscussionNotification(t, ctx, notifications, reader); err != nil {
@@ -226,7 +217,7 @@ func TestEachReaderOpensThePostFromTheNotificationThroughThePageTheyReach(t *tes
 		if len(stored) != 1 || len(stored[0].Actions) == 0 || stored[0].Actions[0].URL == nil || !strings.HasSuffix(*stored[0].Actions[0].URL, page) {
 			t.Errorf("%s's notification is %+v, not a link to %s", reader.Name, stored, page)
 		}
-		as(client, reader).Get(page).AssertOK()
+		tests.AsUser(client, reader).Get(page).AssertOK()
 	}
 }
 
@@ -234,9 +225,9 @@ func TestAQueuedNotificationToSomeoneWhoLostThePostIsDropped(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	writer, reviewer, post := inReview(t, ctx)
-	chief := userWithEmail(t, ctx, "test@example.com")
+	chief := *tests.Staff(t, ctx, models.RoleAdmin)
 	notifications := notificationtest.New(client)
-	halogentest.PostMessage(as(client, &writer), pageOf(post),
+	halogentest.PostMessage(tests.AsUser(client, &writer), pageOf(post),
 		halogentest.NewMessageInput("Can you both check the table?").Mention(reviewer).Mention(chief)).AssertCreated()
 
 	// The reviewer leaves the desk and freelances before the queue delivers:
@@ -260,10 +251,10 @@ func TestTheEditorsWhomAContributorAsksGetAnEmailToo(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	writer, reviewer, post := inReview(t, ctx)
-	chief := userWithEmail(t, ctx, "test@example.com")
+	chief := *tests.Staff(t, ctx, models.RoleAdmin)
 	notifications := notificationtest.New(client)
 	emails := mailtest.New(client)
-	asked := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(as(client, &writer), pageOf(post),
+	asked := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(tests.AsUser(client, &writer), pageOf(post),
 		halogentest.NewMessageInput("Can I cut the benchmarks?").Mention(reviewer).Mention(chief)).AssertCreated())
 
 	// The reviewer leaves the desk before the queue delivers, so only the
@@ -282,7 +273,7 @@ func TestTheEditorsWhomAContributorAsksGetAnEmailToo(t *testing.T) {
 	})
 
 	// A reply rings the writer's bell but mails nobody.
-	halogentest.PostMessage(as(client, &chief), pageOf(post), halogentest.NewMessageInput("Keep them.").ReplyTo(asked.Message.ID)).AssertCreated()
+	halogentest.PostMessage(tests.AsUser(client, &chief), pageOf(post), halogentest.NewMessageInput("Keep them.").ReplyTo(asked.Message.ID)).AssertCreated()
 	if err := halogentest.DeliverDiscussionNotification(t, ctx, notifications, &writer); err != nil {
 		t.Fatal(err)
 	}
@@ -296,11 +287,11 @@ func TestAnEmailWaitingOnTheQueueToSomeoneWhoLostThePostIsDropped(t *testing.T) 
 	client := tests.New(t)
 	ctx := client.Context()
 	writer, reviewer, post := inReview(t, ctx)
-	chief := userWithEmail(t, ctx, "test@example.com")
+	chief := *tests.Staff(t, ctx, models.RoleAdmin)
 	notifications := notificationtest.New(client)
 	emails := mailtest.New(client)
 	queued := queuetest.New(client, queuetest.Only(halogen.SendDiscussionEmail[models.User]{}))
-	halogentest.PostMessage(as(client, &writer), pageOf(post),
+	halogentest.PostMessage(tests.AsUser(client, &writer), pageOf(post),
 		halogentest.NewMessageInput("Can I cut the benchmarks?").Mention(reviewer).Mention(chief)).AssertCreated()
 	for _, reader := range []*models.User{&reviewer, &chief} {
 		if err := halogentest.DeliverDiscussionNotification(t, ctx, notifications, reader); err != nil {
@@ -329,7 +320,7 @@ func TestAMessagesMarkdownRunsNoScriptAndDropsAJavaScriptLink(t *testing.T) {
 	ctx := client.Context()
 	writer, _, post := inReview(t, ctx)
 
-	posted := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(as(client, &writer), pageOf(post),
+	posted := halogentest.ReadDiscussionPosted(t, halogentest.PostMessage(tests.AsUser(client, &writer), pageOf(post),
 		halogentest.NewMessageInput("<script>alert(1)</script>\n\nSee [the draft](javascript:alert(1)) before Friday.")).AssertCreated())
 
 	html := posted.Message.BodyHTML
@@ -347,7 +338,7 @@ func TestAMessageTellsThePostsOtherBrowsersByItsIDAlone(t *testing.T) {
 	writer, _, post := inReview(t, ctx)
 	broadcasts := broadcasttest.New(client)
 
-	halogentest.PostMessage(as(client, &writer), pageOf(post), halogentest.NewMessageInput("Ready for another look.")).AssertCreated()
+	halogentest.PostMessage(tests.AsUser(client, &writer), pageOf(post), halogentest.NewMessageInput("Ready for another look.")).AssertCreated()
 
 	halogentest.AssertDiscussionBroadcast(t, broadcasts, "posts", post.ID)
 }
@@ -357,13 +348,13 @@ func TestThePostsPagesShowItsDiscussionToItsReadersAlone(t *testing.T) {
 	ctx := client.Context()
 	writer, _, post := inReview(t, ctx)
 
-	edit := as(client, &writer).Get(pageOf(post) + "/edit").AssertOK()
+	edit := tests.AsUser(client, &writer).Get(pageOf(post) + "/edit").AssertOK()
 	if url := edit.Prop[string]("discussion.url"); !strings.HasSuffix(url, pageOf(post)+"/discussion") {
 		t.Errorf("the edit page's discussion answers at %s", url)
 	}
 	edit.AssertProp("discussion.canPost", true).AssertProp("discussion.pollingInterval", float64(10))
-	viewer := userWithEmail(t, ctx, "viewer@example.com")
-	as(client, &viewer).Get(pageOf(post)).AssertOK().AssertPropMissing("discussion.canPost")
+	viewer := *tests.Staff(t, ctx, models.RoleViewer)
+	tests.AsUser(client, &viewer).Get(pageOf(post)).AssertOK().AssertPropMissing("discussion.canPost")
 }
 
 func TestTheEditorsPlanAnIssueInItsThread(t *testing.T) {
@@ -373,11 +364,11 @@ func TestTheEditorsPlanAnIssueInItsThread(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	editor := userWithEmail(t, ctx, "editor@example.com")
+	editor := *tests.Staff(t, ctx, models.RoleEditor)
 	page := "/admin/forge/issues/" + strconv.FormatInt(issue.ID, 10)
 
-	halogentest.PostMessage(as(client, &editor), page, halogentest.NewMessageInput("Lead with the WebAssembly piece?")).AssertCreated()
-	thread := halogentest.ReadDiscussionThread(t, halogentest.Discussion(as(client, &editor), page).AssertOK())
+	halogentest.PostMessage(tests.AsUser(client, &editor), page, halogentest.NewMessageInput("Lead with the WebAssembly piece?")).AssertCreated()
+	thread := halogentest.ReadDiscussionThread(t, halogentest.Discussion(tests.AsUser(client, &editor), page).AssertOK())
 	if last := thread.Messages[len(thread.Messages)-1]; last.IsOwn == nil {
 		t.Errorf("the planning thread ends with %+v", last)
 	}

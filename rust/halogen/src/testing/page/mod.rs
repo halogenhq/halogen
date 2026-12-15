@@ -26,7 +26,7 @@ use serde_json::{Map, Value};
 
 use self::actions::{action_names, flatten_actions};
 use self::entries::{entry_names, find_entry};
-use self::form::{FormState, find_field, key_string, shown_components};
+use self::form::{FormState, key_string, shown_components};
 use super::contract::{Wire, assert_contract};
 use crate::action::ActionName;
 use crate::page::parse_record_page_path;
@@ -195,27 +195,6 @@ impl<R> AssertableHalogenPage<R> {
         let access = self.page.prop("aiAccess").cloned().unwrap_or(Value::Null);
         serde_json::from_value(access)
             .unwrap_or_else(|error| self.fail(format!("the prop `aiAccess` doesn't read as one: {error}")))
-    }
-
-    /// The form field `name`, with its props, such as `field["maxLength"]`. Fields inside layout
-    /// components are found too.
-    ///
-    /// # Panics
-    ///
-    /// Panics when the form has no such field.
-    #[track_caller]
-    pub fn form_field(&self, name: &str) -> &Value {
-        let components = self.expect("resource.form.components");
-        match find_field(components, name) {
-            Some(field) => field,
-            None => {
-                let mut names = Vec::new();
-                field_names(components, &mut names);
-                self.fail(format!(
-                    "expected the form to have the field `{name}`, but it has {names:?}"
-                ))
-            }
-        }
     }
 
     /// Reloads the props `props` alone, as a lazy section, a widget or a poll does, and asserts on the
@@ -484,7 +463,7 @@ impl<R> AssertableHalogenPage<R> {
     #[track_caller]
     fn is_entry_hidden(&self, name: &str) -> bool {
         let mut shown = Vec::new();
-        shown_components(self.entry_components(), self.operation(), &mut shown);
+        shown_components(self.entry_components(), Some(self.operation()), &mut shown);
         !shown.iter().any(|component| component["name"] == name)
     }
 
@@ -737,13 +716,6 @@ fn component_names(components: &Value) -> Vec<&str> {
         .flatten()
         .filter_map(|component| component["name"].as_str())
         .collect()
-}
-
-fn field_names<'a>(components: &'a Value, names: &mut Vec<&'a str>) {
-    for component in components.as_array().into_iter().flatten() {
-        names.extend(component["name"].as_str());
-        field_names(&component["children"], names);
-    }
 }
 
 /// Reads a page's `props` as their type `P`, or says why they aren't.

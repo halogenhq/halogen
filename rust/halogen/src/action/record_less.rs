@@ -11,14 +11,13 @@ use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
-use super::definition::{self, Authorization, Denied, RecordFn, UserBadgeFn};
+use super::definition::{self, Authorization, Denied, RecordFn, UserBadgeFn, Words};
 use super::run::{check_modal, input_json_schema, modal_for, modal_upload_rules, throttle, validate_with_files};
 use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit, Relationships};
 use crate::Badge;
 use crate::form::{FileRules, Form};
 use crate::http::PanelUser;
-use crate::i18n::Label;
 use crate::resource::{BoxAbility, BoxFuture, ModelResource};
 use crate::schema::{self, BuiltinActionName};
 use crate::url::is_safe_url;
@@ -85,8 +84,8 @@ pub struct RecordLessAction<U> {
     /// The action's type, a built-in action's name, or the call that built a URL action from its
     /// label, which a duplicate ID's panic names.
     source: Cow<'static, str>,
-    /// The trigger's label, which each request words in its locale.
-    label: Option<Label>,
+    /// The action's words, which each request words in its locale.
+    words: Words,
     visible: Option<Box<RecordFn<()>>>,
     disabled: Option<Box<RecordFn<()>>>,
     authorization: Authorization,
@@ -157,7 +156,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         Self {
             schema: parts.schema,
             source,
-            label: parts.label,
+            words: parts.words,
             visible: None,
             disabled: None,
             authorization: Authorization::default(),
@@ -204,7 +203,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         let action = Self {
             schema: definition.to_schema(name),
             source: Cow::Borrowed(source),
-            label: definition.trigger_label(),
+            words: definition.words(),
             visible: definition.visible.take(),
             disabled: definition.disabled.take(),
             authorization: definition.authorization,
@@ -263,7 +262,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
 
     /// The action's schema with its label in the request's locale.
     pub(crate) fn localized_schema(&self) -> schema::Action {
-        definition::localized(self.schema.clone(), self.label.as_ref())
+        definition::localized(self.schema.clone(), &self.words)
     }
 
     /// The action's schema, with its modal's fields as `user` may see them.

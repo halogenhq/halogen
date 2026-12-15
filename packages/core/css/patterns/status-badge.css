@@ -5,10 +5,7 @@
  */
 
 @utility status-badge {
-    @apply inline-flex h-5 max-w-full flex-none items-center gap-1 overflow-hidden px-1.5 font-medium whitespace-nowrap tabular-nums;
-    border-radius: var(--radius-sm);
-    font-size: var(--text-small);
-    line-height: var(--text-small--line-height);
+    @apply inline-flex h-5 max-w-full flex-none items-center gap-1 overflow-hidden rounded-sm px-1.5 text-small font-medium whitespace-nowrap tabular-nums;
 
     & > svg {
         @apply size-3 flex-none;

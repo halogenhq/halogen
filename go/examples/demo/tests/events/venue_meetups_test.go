@@ -21,14 +21,14 @@ func TestAVenuesPageComesWithItsMeetupsAndBooksAnotherThere(t *testing.T) {
 	if err := model.Create(ctx, &held); err != nil {
 		t.Fatal(err)
 	}
-	moderator := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 	venue := "/admin/forge/venues/" + strconv.FormatInt(loft.ID, 10)
 	meetups := halogentest.NewRelationManager(venue, "meetups")
 
 	// The edit page sends the manager's table with the page, with no tab
 	// to ask for it.
 	edit := moderator.Get(venue + "/edit").AssertOK()
-	halogentest.ReadRelationManager(t, edit, "meetups").AssertCanSeeRecords(held.ID).AssertHeaderActionVisible("create")
+	halogentest.ReadRelationManager(t, edit, "meetups").AssertCanSeeTableRecords(held.ID).AssertHeaderActionVisible("create")
 
 	// A meetup booked from the venue's edit page takes place there.
 	meetups.Store(moderator.WithoutRedirects(), map[string]any{"title": "Postgres night", "kind": "talk", "starts_at": time.Now().Add(14 * 24 * time.Hour).UTC().Format(time.RFC3339)}).AssertFound()
@@ -47,6 +47,6 @@ func TestAVenuesPageCountsItsMeetups(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	moderator := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 	moderator.Get("/admin/forge/venues/"+strconv.FormatInt(loft.ID, 10)).AssertOK().AssertProp("record.meetups_count", float64(2))
 }

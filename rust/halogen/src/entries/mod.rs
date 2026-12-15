@@ -268,9 +268,9 @@ pub(crate) struct EntryBase<M> {
     visible_on: Vec<Operation>,
     visible_for: Option<FieldAbility>,
     visible: Option<Box<VisibleFn<M>>>,
-    placeholder: Option<String>,
-    helper_text: Option<String>,
-    tooltip: Option<String>,
+    placeholder: Option<Label>,
+    helper_text: Option<Label>,
+    tooltip: Option<Label>,
     alignment: Option<Alignment>,
     url: Option<Box<UrlFn<M>>>,
     open_url_in_new_tab: bool,
@@ -361,15 +361,15 @@ impl<M> EntryBase<M> {
         self.visible = Some(visible);
     }
 
-    pub(crate) fn set_placeholder(&mut self, placeholder: String) {
+    pub(crate) fn set_placeholder(&mut self, placeholder: Label) {
         self.placeholder = Some(placeholder);
     }
 
-    pub(crate) fn set_helper_text(&mut self, text: String) {
+    pub(crate) fn set_helper_text(&mut self, text: Label) {
         self.helper_text = Some(text);
     }
 
-    pub(crate) fn set_tooltip(&mut self, tooltip: String) {
+    pub(crate) fn set_tooltip(&mut self, tooltip: Label) {
         self.tooltip = Some(tooltip);
     }
 
@@ -483,9 +483,9 @@ impl<M> EntryBase<M> {
                 .into_iter()
                 .filter(|operation| self.is_hidden_on(*operation))
                 .collect(),
-            placeholder: self.placeholder.clone(),
-            helper_text: self.helper_text.clone(),
-            tooltip: self.tooltip.clone(),
+            placeholder: self.placeholder.as_ref().map(Label::text),
+            helper_text: self.helper_text.as_ref().map(Label::text),
+            tooltip: self.tooltip.as_ref().map(Label::text),
             alignment: self.alignment,
             open_url_in_new_tab: self.open_url_in_new_tab,
             column_span: self.column_span,
@@ -595,19 +595,19 @@ macro_rules! entry {
             }
 
             /// Sets the text shown when the entry has no value, as on the create page.
-            pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
+            pub fn placeholder(mut self, placeholder: impl Into<$crate::i18n::Label>) -> Self {
                 self.entry.set_placeholder(placeholder.into());
                 self
             }
 
             /// Shows a hint below the value.
-            pub fn helper_text(mut self, text: impl Into<String>) -> Self {
+            pub fn helper_text(mut self, text: impl Into<$crate::i18n::Label>) -> Self {
                 self.entry.set_helper_text(text.into());
                 self
             }
 
             /// Shows `tooltip` on hover or focus of the value.
-            pub fn tooltip(mut self, tooltip: impl Into<String>) -> Self {
+            pub fn tooltip(mut self, tooltip: impl Into<$crate::i18n::Label>) -> Self {
                 self.entry.set_tooltip(tooltip.into());
                 self
             }

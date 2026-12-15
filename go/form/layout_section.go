@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/names"
@@ -18,6 +19,7 @@ type Section struct {
 
 	heading          string
 	description      string
+	texts            textKeys
 	icon             schema.Icon
 	columns          *schema.Responsive[int]
 	aside            bool
@@ -51,9 +53,12 @@ func (s *Section) Schema(components ...Component) *Section {
 	return s
 }
 
-// Description sets the text under the heading.
-func (s *Section) Description(description string) *Section {
-	s.description = description
+// Description sets the text under the heading: words, or a catalog's
+// label, which reads in the request's locale.
+func (s *Section) Description[T i18n.Words](description T) *Section {
+	var key *i18n.Label
+	s.description, key = wordsOf(description)
+	s.texts.set("description", key)
 
 	return s
 }
@@ -241,6 +246,7 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 	if len(recordHeader) > 0 && outer.adjusting != nil {
 		outer.adjusting.mark(&component, bind.Adjustment{Header: recordHeader})
 	}
+	markTexts(&component, outer, s.texts)
 
 	return component, inputs, err
 }

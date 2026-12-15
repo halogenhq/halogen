@@ -88,8 +88,9 @@ func (rp *RecordPage[D, M, U]) MaxContentWidth(width schema.Width) *RecordPage[D
 	return rp
 }
 
-// SubmitLabel sets the text of the form's submit button.
-func (rp *RecordPage[D, M, U]) SubmitLabel(label string) *RecordPage[D, M, U] {
+// SubmitLabel sets the text of the form's submit button: words, or a
+// catalog's label.
+func (rp *RecordPage[D, M, U]) SubmitLabel[T i18n.Words](label T) *RecordPage[D, M, U] {
 	rp.page.SubmitLabel(label)
 
 	return rp

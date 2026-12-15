@@ -25,7 +25,7 @@ use yrs::{
     XmlTextPrelim, XmlTextRef,
 };
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 
 /// The application as it runs with Reverb, which relays the draft's updates.
 fn with_reverb() -> Application {
@@ -68,7 +68,7 @@ async fn draft(app: &Application, user: &User, post: &Post) -> laravel::Result<U
         .halogen()
         .tenant(&forge)
         .collaboration_draft::<PostResource>(post.id, Post::content)
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .await;
     response.assert_ok();
     let sync: CollaborationSync = serde_json::from_value(response.json())?;
@@ -172,15 +172,11 @@ async fn draft_paragraphs(app: &Application, user: &User, post: &Post) -> larave
 
 /// Uploads an image for the post's article as `user`, on its edit page, in a session of their own.
 async fn attach(app: &Application, user: &User, post: &Post) -> TestResponse {
-    app.post("/admin/forge/uploads")
-        .acting_as_staff(user)
-        .header("accept", "application/json")
-        .form([
-            ("resource", "posts"),
-            ("field", "content"),
-            ("record", &post.id.to_string()),
-        ])
-        .attach("file", Attachment::fake_image("pipeline.png", 64, 48))
+    let forge = forge().await.expect("The Forge");
+    app.halogen()
+        .tenant(&forge)
+        .edit_upload::<PostResource>(post.id, Post::content, Attachment::fake_image("pipeline.png", 64, 48))
+        .acting_as_past_challenge(user)
         .await
 }
 
@@ -194,14 +190,14 @@ async fn the_writer_and_the_editor_meet_in_a_draft_that_changes_no_post(app: App
     app.halogen()
         .tenant(&forge)
         .start_draft::<PostResource>(post.id, Post::content, &first)
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_json_path("accepted", true);
     // A second browser that opens the form meanwhile finds the draft started, and loads it instead.
     app.halogen()
         .tenant(&forge)
         .start_draft::<PostResource>(post.id, Post::content, &first)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_json_path("accepted", false);
 
@@ -212,7 +208,7 @@ async fn the_writer_and_the_editor_meet_in_a_draft_that_changes_no_post(app: App
     app.halogen()
         .tenant(&forge)
         .sync_draft::<PostResource>(post.id, Post::content, &edit)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_json_path("accepted", true);
 
@@ -241,13 +237,13 @@ async fn only_those_who_may_edit_the_post_join_its_document(app: Application) ->
         app.halogen()
             .tenant(&forge)
             .collaboration_draft::<PostResource>(post.id, Post::content)
-            .acting_as_staff(reader)
+            .acting_as_past_challenge(reader)
             .await
             .assert_status(refused);
         app.halogen()
             .tenant(&forge)
             .start_draft::<PostResource>(post.id, Post::content, &first)
-            .acting_as_staff(reader)
+            .acting_as_past_challenge(reader)
             .await
             .assert_status(refused);
     }
@@ -258,7 +254,7 @@ async fn only_those_who_may_edit_the_post_join_its_document(app: Application) ->
     let subscribe = |user: &User| {
         app.post("/admin/forge/broadcasting/auth")
             .json(json!({ "socket_id": "1234.5678", "channel_name": channel }))
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
     };
     subscribe(&viewer).await.assert_forbidden();
     subscribe(&writer).await.assert_ok();
@@ -289,7 +285,9 @@ async fn a_long_features_draft_keeps_its_whole_history(app: Application) -> lara
             0 => panel.start_draft::<PostResource>(post.id, Post::content, &update),
             _ => panel.sync_draft::<PostResource>(post.id, Post::content, &update),
         };
-        sent.acting_as_staff(&writer).await.assert_json_path("accepted", true);
+        sent.acting_as_past_challenge(&writer)
+            .await
+            .assert_json_path("accepted", true);
     }
 
     // Minh opens the draft and rewrites each paragraph. The draft keeps the text that each rewrite replaced, as the
@@ -317,7 +315,7 @@ async fn a_long_features_draft_keeps_its_whole_history(app: Application) -> lara
         app.halogen()
             .tenant(&forge)
             .sync_draft::<PostResource>(post.id, Post::content, &update)
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .await
             .assert_json_path("accepted", true);
     }
@@ -346,7 +344,7 @@ async fn halogen_prune_deletes_a_draft_left_idle_for_a_month(app: Application) -
     app.halogen()
         .tenant(&forge)
         .start_draft::<PostResource>(post.id, Post::content, &first)
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_json_path("accepted", true);
 
@@ -385,7 +383,7 @@ async fn an_image_that_the_writer_attaches_is_the_editors_to_save_and_settles_in
     app.halogen()
         .tenant(&forge)
         .start_draft::<PostResource>(post.id, Post::content, &illustrated(&token))
-        .acting_as_staff(&writer)
+        .acting_as_past_challenge(&writer)
         .await
         .assert_json_path("accepted", true);
 
@@ -400,7 +398,7 @@ async fn an_image_that_the_writer_attaches_is_the_editors_to_save_and_settles_in
                     "content": format!(r#"<p>Begin small.</p><img alt="The pipeline" data-id="{image}">"#),
                 }),
             )
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
     };
     saved(&editor, &token)
         .await
@@ -446,7 +444,7 @@ async fn a_ready_posts_frozen_article_has_no_draft_to_join(app: Application) -> 
         app.halogen()
             .tenant(&forge)
             .collaboration_draft::<PostResource>(post.id, Post::content)
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
             .await
             .assert_forbidden();
         attach(&app, user, &post).await.assert_forbidden();
@@ -457,7 +455,7 @@ async fn a_ready_posts_frozen_article_has_no_draft_to_join(app: Application) -> 
     app.halogen()
         .tenant(&forge)
         .collaboration_draft::<PostResource>(post.id, Post::content)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_ok();
     Ok(())

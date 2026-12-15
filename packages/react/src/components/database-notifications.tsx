@@ -1,4 +1,4 @@
-import { colorClass, type DatabaseNotification, formatDate, type Notification, proseClass } from '@halogenhq/core';
+import { colorClass, type DatabaseNotification, formatDate, type Notification } from '@halogenhq/core';
 import { InfiniteScroll, usePage } from '@inertiajs/react';
 import { BellOffIcon, CircleCheckIcon, CircleXIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import { useId } from 'react';
@@ -132,7 +132,7 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
                 {notification.bodyHtml ? (
                     // Rendered from Markdown and sanitized on the server.
                     <div
-                        className={cn(proseClass, 'mt-0.5 wrap-anywhere text-muted-foreground')}
+                        className="rich-content mt-0.5 wrap-anywhere text-muted-foreground"
                         dangerouslySetInnerHTML={{ __html: notification.bodyHtml }}
                     />
                 ) : (

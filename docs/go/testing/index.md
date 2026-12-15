@@ -19,13 +19,13 @@ Shop's `tests.New(t)` boots the application with its seed in an isolated databas
 
 ::include[../../../go/examples/shop/docs/testing/index/tests/orders_test.go#testing/index/2]{meta='title="tests/orders_test.go"'}
 
-`ActingAs` supplies the user for the [request](../concepts/request-lifecycle.md). The request reaches the policies before the page reads its props or a write validates its input, and a write's response comes after its transaction commits. `AssertOK` checks that the list opened. `AssertTableColumnExists` looks up the column by its name in the schema. The record assertions use the order's route key, its number.
+`ActingAs` supplies the user for the [request](../concepts/request-lifecycle.md). The request reaches the policies before the page reads its props or a write validates its input, and a write's response comes after its transaction commits. `AssertOK` checks that the list opened. `halogentest.ReadList` reads its table, whose assertions chain: `AssertTableColumnExists` looks up the column by its name in the schema, and the record assertions take the order's route key, its number.
 
 Both numbers contain `8700`. If the tab stops filtering, the search still finds both orders and the count fails. If the list hides both, the assertion for the pending number fails too.
 
 ## Why it works this way
 
-The test reaches the panel through the same routes and policies the browser uses. The assertions read the Inertia response, so you can test a policy or a query without depending on how a renderer lays out a row. `halogentest` checks every page it reads against the [page contract](../../shared/pages.md).
+The test reaches the panel through the same routes and policies the browser uses. The assertions read the Inertia response, so you can test a policy or a query without depending on how a renderer lays out a row. `halogentest` checks every page it reads against the [page contract](../../shared/pages.md). A list and a relation manager's table share one set of assertions, so a check that you write for a list reads the same for an order's items.
 
 Start each resource with a smoke test and a schema snapshot for each role. Add cases for the decisions specific to your application, including refusals. For a side effect, install the framework fake before the request and check it afterward. Use a real listener when its work is what you want to observe.
 

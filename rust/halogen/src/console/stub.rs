@@ -37,8 +37,6 @@ pub(super) struct Resource<'a> {
     pub relations: &'a [Relation],
     /// The column that labels the records, or else the model's [`title_column`](Model::title_column).
     pub record_title_attribute: Option<&'a str>,
-    /// Whether the policy's `view` authorizes the View page, rather than `update`.
-    pub view: bool,
     /// Whether the list creates and edits the records in modals, with no create or edit page.
     pub simple: bool,
     /// The relation managers of the model's relations, such as `PostsRelationManager`.
@@ -59,9 +57,6 @@ impl Resource<'_> {
         let mut args = format!("model = {model}, policy = {policy}");
         if let Some(title) = self.record_title_attribute.or_else(|| self.model.title_column()) {
             args += &format!(", record_title_attribute = {model}::{title}");
-        }
-        if self.view {
-            args += ", view = true";
         }
         if self.simple {
             args += ", simple";
@@ -577,7 +572,8 @@ pub(super) fn policy(stub: &str, model: &str, model_module: &str, user_module: &
     )
 }
 
-/// The policy method that authorizes a resource's View page with `view = true`.
+/// The policy method that authorizes a resource's View page, which the resource asks in place of
+/// `update` once the policy has it.
 pub(super) fn view_method(model: &str) -> String {
     format!("    pub fn view(_user: &User, _record: &{model}) -> bool {{\n        true\n    }}\n")
 }
@@ -659,7 +655,6 @@ mod tests {
             table: None,
             relations: &relations,
             record_title_attribute: None,
-            view: false,
             simple: false,
             managers: &["PostsRelationManager".to_owned()],
         };
@@ -723,7 +718,6 @@ impl halogen::ResourceHooks for TagResource {
             table: None,
             relations: &[],
             record_title_attribute: None,
-            view: false,
             simple: false,
             managers: &[],
         };
@@ -769,7 +763,6 @@ impl halogen::ResourceHooks for TagResource {
             table: None,
             relations: &[],
             record_title_attribute: None,
-            view: false,
             simple: false,
             managers: &[],
         };
@@ -817,7 +810,6 @@ impl halogen::ResourceHooks for TagResource {
             table: None,
             relations: &[],
             record_title_attribute: None,
-            view: false,
             simple: false,
             managers: &[],
         };
@@ -869,7 +861,6 @@ impl halogen::ResourceHooks for TagResource {
             table: Some(&table),
             relations: &[],
             record_title_attribute: None,
-            view: false,
             simple: false,
             managers: &[],
         };
@@ -898,7 +889,6 @@ impl halogen::ResourceHooks for TagResource {
             table: None,
             relations: &[],
             record_title_attribute: None,
-            view: false,
             simple: false,
             managers: &[],
         };
@@ -934,7 +924,6 @@ impl halogen::ResourceHooks for TagResource {
             table: None,
             relations: &[],
             record_title_attribute: None,
-            view: false,
             simple: false,
             managers: &[],
         };
@@ -1032,13 +1021,14 @@ impl halogen::ResourceHooks for TagResource {
             table: None,
             relations: &[],
             record_title_attribute: Some("code"),
-            view: true,
             simple: false,
             managers: &[],
         };
-        assert!(resource.render(builtin("resource.rs.stub")).contains(
-            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::code, view = true)]"
-        ));
+        assert!(
+            resource
+                .render(builtin("resource.rs.stub"))
+                .contains("#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::code)]")
+        );
         assert!(
             policy(builtin("policy.rs.stub"), "Tag", "crate::models", "crate::models", true)
                 .ends_with("    }\n\n    pub fn view(_user: &User, _record: &Tag) -> bool {\n        true\n    }\n}\n")

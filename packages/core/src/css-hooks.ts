@@ -1,10 +1,8 @@
 import type { Density, Status, SubNavigationPosition } from './contract.gen';
 
-/**
- * What a frozen CSS hook's value may be, the empty string of a part that its presence marks unless it says, a fixed set
- * of words, a name from the schema (`name`) or a schema color (`color`), and the states that `HOOK_STATE` may give the
- * part.
- */
+// What a frozen CSS hook's value may be, the empty string of a part that its presence marks unless it says, a fixed set
+// of words, a name from the schema (`name`) or a schema color (`color`), and the states that `HOOK_STATE` may give the
+// part.
 export type CssHook = { values?: readonly string[] | 'name' | 'color'; states?: readonly string[] };
 
 const STATUSES: Record<Status, true> = { success: true, warning: true, danger: true, info: true };
@@ -13,21 +11,17 @@ const SUB_NAVIGATION: Record<SubNavigationPosition, true> = { start: true, end: 
 const DISCLOSURE = ['expanded', 'collapsed'] as const;
 const CURRENT = ['active', 'inactive'] as const;
 
-/**
- * The attribute that marks the labels of a chart's category axis, the dates of a trend or the names of a partition's
- * groups: every renderer puts it on each label that it draws, so that a host's theme, or a screenshot's stylesheet that
- * hides the day's dates, finds them.
- */
+// The attribute that marks the labels of a chart's category axis, the dates of a trend or the names of a partition's
+// groups: every renderer puts it on each label that it draws, so that a host's theme, or a screenshot's stylesheet that
+// hides the day's dates, finds them.
 export const CHART_LABELS_HOOK = 'data-halogen-chart-labels';
 
-/** The attribute that gives a part of `CSS_HOOKS` its state, such as a navigation item's `active`. */
+// The attribute that gives a part of `CSS_HOOKS` its state, such as a navigation item's `active`.
 export const HOOK_STATE = 'data-halogen-state';
 
-/**
- * The frozen CSS hooks (`docs/shared/css-hooks.md`): the `data-halogen-*` attributes that every renderer sets on the
- * parts a theme restyles, the same in each, which are all of a renderer's markup that a theme may select. A hook joins
- * in a minor release; a rename waits for a major, after a minor that sets both names.
- */
+// The frozen CSS hooks (`docs/shared/css-hooks.md`): the `data-halogen-*` attributes that every renderer sets on the
+// parts a theme restyles, the same in each, which are all of a renderer's markup that a theme may select. A hook joins
+// in a minor release; a rename waits for a major, after a minor that sets both names.
 export const CSS_HOOKS = {
     'data-halogen-shell': { values: ['app', 'auth'] },
     'data-halogen-layout': {},
@@ -45,7 +39,7 @@ export const CSS_HOOKS = {
     'data-halogen-card': {},
     'data-halogen-modal': {},
     'data-halogen-sheet': {},
-    'data-halogen-button': { values: ['solid', 'outline', 'ghost', 'link', 'icon', 'badge'] },
+    'data-halogen-button': { values: ['solid', 'outline', 'link', 'icon', 'badge'] },
     'data-halogen-badge': {},
     'data-halogen-color': { values: 'color' },
     'data-halogen-form': {},

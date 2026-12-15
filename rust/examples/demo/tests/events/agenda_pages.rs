@@ -10,14 +10,14 @@ use app::models::{AgendaItem, Meetup, Role};
 use halogen::Status;
 use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::events::{BulkActionRan, RecordDeleted, RecordUpdated};
+use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use laravel::time::civil;
 use serde_json::{Value, json};
 
 use crate::meetup;
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 /// A meetup called `title` with a slot of its agenda for each of `slots`, in order.
 async fn programme(title: &str, slots: &[&str]) -> laravel::Result<(Meetup, Vec<AgendaItem>)> {
@@ -65,7 +65,7 @@ async fn the_agenda_page_lists_the_meetups_own_slots_under_its_breadcrumbs(app: 
         .tenant(&forge)
         .under::<MeetupResource>(hanoi.id)
         .index::<AgendaItemResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     page.component("Halogen/Resources/Index")
@@ -103,7 +103,7 @@ async fn the_agenda_page_lists_the_meetups_own_slots_under_its_breadcrumbs(app: 
         .tenant(&forge)
         .under::<MeetupResource>(saigon.id)
         .index::<AgendaItemResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([others[0].id])
@@ -122,24 +122,24 @@ async fn a_slot_under_another_meetup_is_not_found(app: Application) -> laravel::
     let under_saigon = || app.halogen().tenant(&forge).under::<MeetupResource>(saigon.id);
     under_saigon()
         .show::<AgendaItemResource>(doors)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_not_found();
     under_saigon()
         .edit::<AgendaItemResource>(doors)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_not_found();
     under_saigon()
         .call_action::<AgendaItemResource, DeleteAction>(doors, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_not_found();
     // A save goes back to the page it came from, with the toast of a record that is not there.
     let agenda = format!("/admin/forge/meetups/{}/agenda-items", saigon.id);
     under_saigon()
         .update_raw::<AgendaItemResource>(doors, json!({ "title": "Moved", "starts_at": "19:00" }))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(&agenda)
         .follow_redirects()
         .await
@@ -151,13 +151,13 @@ async fn a_slot_under_another_meetup_is_not_found(app: Application) -> laravel::
     let under_hanoi = || app.halogen().tenant(&forge).under::<MeetupResource>(hanoi.id);
     under_hanoi()
         .show::<AgendaItemResource>(doors)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .component("Halogen/Resources/View");
     under_hanoi()
         .update_raw::<AgendaItemResource>(doors, json!({ "title": "Doors", "starts_at": "18:30" }))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to(format!("/admin/forge/meetups/{}/agenda-items/{doors}/edit", hanoi.id));
     assert_eq!(AgendaItem::find_or_fail(doors).await?.title, "Doors");
@@ -174,7 +174,7 @@ async fn a_slot_created_on_the_agenda_page_belongs_to_its_meetup(app: Applicatio
         .tenant(&forge)
         .under::<MeetupResource>(hanoi.id)
         .store_raw::<AgendaItemResource>(json!({ "title": "Lightning talks", "starts_at": "19:00", "minutes": 30 }))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     let created = hanoi.agenda_items().get().await?;
@@ -189,7 +189,7 @@ async fn a_slot_created_on_the_agenda_page_belongs_to_its_meetup(app: Applicatio
         .tenant(&forge)
         .under::<MeetupResource>(hanoi.id)
         .index::<AgendaItemResource>()
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_halogen()
         .assert_can_see_table_records(created.iter().map(|slot| slot.id));
@@ -197,7 +197,7 @@ async fn a_slot_created_on_the_agenda_page_belongs_to_its_meetup(app: Applicatio
         .tenant(&forge)
         .under::<MeetupResource>(hanoi.id)
         .store_raw::<AgendaItemResource>(json!({ "title": "Social", "starts_at": "21:00" }))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_redirect();
     assert_eq!(hanoi.agenda_items().count().await?, 1);
@@ -230,7 +230,7 @@ async fn a_write_of_the_meetups_slots_reloads_its_agenda_badge(app: Application)
     let subscribe = |name: &str| {
         app.post("/admin/forge/broadcasting/auth")
             .json(json!({ "socket_id": "1234.5678", "channel_name": format!("private-{name}") }))
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
     };
     subscribe(&channel).await.assert_ok();
     subscribe("halogen.admin.forge.agenda-items").await.assert_forbidden();
@@ -242,13 +242,13 @@ async fn a_write_of_the_meetups_slots_reloads_its_agenda_badge(app: Application)
         app.halogen()
             .tenant(&forge)
             .show::<MeetupResource>(hanoi.id)
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .await,
         app.halogen()
             .tenant(&forge)
             .under::<MeetupResource>(hanoi.id)
             .index::<AgendaItemResource>()
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .await,
     ] {
         let page = page.assert_halogen();
@@ -279,7 +279,7 @@ async fn the_meetups_agenda_item_counts_the_slots_no_speaker_has_agreed_to(app: 
     app.halogen()
         .tenant(&forge)
         .show::<MeetupResource>(hanoi.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .missing("subNavigationBadges")
@@ -295,7 +295,7 @@ async fn the_meetups_agenda_item_counts_the_slots_no_speaker_has_agreed_to(app: 
         .tenant(&forge)
         .under::<MeetupResource>(hanoi.id)
         .index::<AgendaItemResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .reload_only(&["subNavigationBadges"])
@@ -312,7 +312,7 @@ async fn the_meetups_agenda_item_counts_the_slots_no_speaker_has_agreed_to(app: 
     app.halogen()
         .tenant(&forge)
         .edit::<MeetupResource>(hanoi.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .reload_only(&["subNavigationBadges"])
@@ -339,7 +339,7 @@ async fn the_agenda_page_sums_up_its_meetups_programme(app: Application) -> lara
         .tenant(&forge)
         .under::<MeetupResource>(hanoi.id)
         .index::<AgendaItemResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     let overview = page.widget_data::<AgendaOverview>().await;
@@ -394,23 +394,23 @@ async fn each_write_under_a_meetup_is_heard_on_its_agenda_list(app: Application)
 
     under_hanoi()
         .update_raw::<AgendaItemResource>(slots[0].id, json!({ "title": "Doors", "starts_at": "18:30" }))
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     under_hanoi()
         .update_column::<AgendaItemResource, _>(slots[1].id, AgendaItem::confirmed, true)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from(&format!("/admin/forge/{agenda}"))
         .await
         .assert_redirect();
     under_hanoi()
         .call_action::<AgendaItemResource, DeleteAction>(slots[0].id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
     under_hanoi()
         .call_bulk_action::<AgendaItemResource, DeleteBulkAction>([slots[2].id], ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect();
 

@@ -15,21 +15,21 @@ enum Desk {
     Settings,
 }
 
-impl HasLabel for Desk {
-    fn label(&self) -> String {
-        match self {
-            Self::Shop => "Shop",
-            Self::Empty => "Empty",
-            Self::Blog => "Blog",
-            Self::Settings => "Settings",
+impl From<Desk> for Label {
+    fn from(desk: Desk) -> Self {
+        match desk {
+            Desk::Shop => "Shop",
+            Desk::Empty => "Empty",
+            Desk::Blog => "Blog",
+            Desk::Settings => "Settings",
         }
-        .to_owned()
+        .into()
     }
 }
 
 fn entry(group: Option<Desk>, label: &str, sort: Option<i32>) -> Entry {
     Entry {
-        group: group.map(|group| group.label()),
+        group: group.map(Label::from),
         target: None,
         parent: None,
         item: schema::NavigationItem {
@@ -200,8 +200,27 @@ fn a_builder_group_added_twice_keeps_its_first_settings_and_both_items() {
         );
     assert_eq!(builder.groups.len(), 1);
     assert_eq!(builder.groups[0].icon, Some(Icon::Newspaper));
-    let groups: Vec<_> = builder.items.iter().map(|(group, _)| group.as_deref()).collect();
-    assert_eq!(groups, [Some("Blog"), None, Some("Blog")]);
+    let groups: Vec<_> = builder
+        .items
+        .iter()
+        .map(|(group, _)| group.as_ref().map(Label::text))
+        .collect();
+    assert_eq!(groups, [Some("Blog".to_owned()), None, Some("Blog".to_owned())]);
+}
+
+#[test]
+fn groups_of_the_same_words_are_one() {
+    let declared = [NavigationGroup::new("Blog").icon(Icon::Newspaper)];
+    let entries = vec![
+        entry(Some(Desk::Blog), "Posts", None),
+        Entry {
+            group: Some(String::from("Blog").into()),
+            ..entry(None, "Tags", None)
+        },
+    ];
+    let groups = group(&declared, entries);
+    assert_eq!(labels(&groups), [(Some("Blog"), vec!["Posts", "Tags"])]);
+    assert_eq!(groups[0].icon, Some(Icon::Newspaper));
 }
 
 fn labels(groups: &[schema::NavigationGroup]) -> Vec<(Option<&str>, Vec<&str>)> {
@@ -319,7 +338,6 @@ macro_rules! page {
             type User = User;
 
             const SLUG: &'static str = $slug;
-            const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Blog);
             $(
                 const NAVIGATION_ACTIVE_ICON: Option<Icon> = Some(Icon::CalendarCheck);
                 const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = Some(NavigationParent::of::<$parent>());
@@ -329,6 +347,10 @@ macro_rules! page {
 
             fn title() -> crate::i18n::Label {
                 stringify!($name).into()
+            }
+
+            fn navigation_group() -> Option<Label> {
+                Some(Desk::Blog.into())
             }
         }
 
@@ -508,5 +530,46 @@ async fn an_items_own_badge_shows_only_with_its_item() {
         labels,
         ["2"],
         "the Archive page that the user may not open keeps its badge: {badges:?}"
+    );
+}
+
+fn application() -> laravel::Application {
+    laravel::Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .create()
+}
+
+/// A resource's item in a catalog's group, beside the group that the panel declares with its icon.
+fn catalog_group(group: Option<Label>) -> Entry {
+    Entry {
+        group,
+        ..entry(None, "Posts", None)
+    }
+}
+
+#[laravel::test(app = application)]
+fn a_catalogs_group_is_one_group_in_every_locale(_app: laravel::Application) {
+    crate::i18n::set_locale("vi");
+    let declared = [NavigationGroup::new(crate::i18n::TestCatalog::Calendar).icon(Icon::Calendar)];
+    let groups = group(
+        &declared,
+        vec![catalog_group(Some(crate::i18n::TestCatalog::Calendar.into()))],
+    );
+    assert_eq!(labels(&groups), [(Some("Lịch"), vec!["Posts"])]);
+    assert_eq!(groups[0].icon, Some(Icon::Calendar));
+    let undeclared = group(
+        &[],
+        vec![catalog_group(Some(crate::i18n::TestCatalog::Calendar.into()))],
+    );
+    assert_eq!(
+        labels(&undeclared),
+        [(Some("Lịch"), vec!["Posts"])],
+        "a group that the panel doesn't declare is headed in the request's locale too"
+    );
+    let words = group(&declared, vec![catalog_group(Some("Calendar".into()))]);
+    assert_eq!(
+        labels(&words),
+        [(Some("Calendar"), vec!["Posts"])],
+        "words that read as a key's message are another group"
     );
 }

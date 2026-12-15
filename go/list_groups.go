@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/pages"
@@ -51,7 +50,7 @@ func (r *Resource[M, U]) recordGroups(ctx context.Context, query schema.TableQue
 // whose route key is key expands to, as the user on ctx may see them, or a
 // 404 for a table whose rows don't expand.
 func (r *Resource[M, U]) expansion(ctx context.Context, key string) (schema.EntryStates, error) {
-	if r.list.Expansion == nil || key == "" {
+	if r.list.Expansion == nil {
 		return schema.EntryStates{}, web.Errorf(http.StatusNotFound, "")
 	}
 	record, err := r.find(ctx, key)
@@ -66,10 +65,30 @@ func (r *Resource[M, U]) expansion(ctx context.Context, key string) (schema.Entr
 	return *states, nil
 }
 
+// expansion answers GET {resource}/{key}/expansion with the states of the
+// entries that the row of the record whose route key is key expands to, as
+// the row reads them while it expands, for a user or a guest whom the
+// list lets in: a 404 for a table whose rows don't expand, or a record
+// outside the list's reach. The answer is never cached.
+func (pg *resourcePages[U]) expansion(r *web.Request) *web.Response {
+	if err := pg.resource.authorizeViewAny(r); err != nil {
+		return web.Fail(err)
+	}
+	reads, ok := pg.resource.(groupedReads)
+	if !ok {
+		return web.Abort(http.StatusNotFound)
+	}
+	states, err := reads.expansion(r, r.PathValue("record"))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(states).WithHeader("Cache-Control", "no-store")
+}
+
 // listProps gives page the list's groups of its page's records, which read
-// reads, and the states of an expanding row's entries, an optional prop of
-// the row that ?expand= names.
-func (pg *resourcePages[U]) listProps(r *web.Request, query schema.TableQuery, read func() (indexRows, error), page *pages.ResourcesIndex, lazyLoaded bool) {
+// reads.
+func (pg *resourcePages[U]) listProps(query schema.TableQuery, read func() (indexRows, error), page *pages.ResourcesIndex, lazyLoaded bool) {
 	reads, ok := pg.resource.(groupedReads)
 	if !ok {
 		return
@@ -80,8 +99,5 @@ func (pg *resourcePages[U]) listProps(r *web.Request, query schema.TableQuery, r
 			return schema.Nullable[[]schema.RecordGroup]{}, err
 		}
 		return reads.recordGroups(ctx, query, rows.listing.Rows)
-	})
-	page.Expansion = inertia.Optional(func(ctx context.Context) (schema.EntryStates, error) {
-		return reads.expansion(ctx, r.URL.Query().Get("expand"))
 	})
 }

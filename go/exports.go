@@ -231,7 +231,7 @@ func (r *Resource[M, U]) userSheet(ctx context.Context) (bind.Sheet, error) {
 		return nil, err
 	}
 
-	return r.sheet(list.Withhold(table, withheld), withheld), nil
+	return r.sheet(ctx, list.Withhold(table, withheld), withheld), nil
 }
 
 // exportKeys returns the keys of the records that body exports, in the

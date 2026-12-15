@@ -1,6 +1,6 @@
 ---
 title: Search a table
-description: Configure global and column searches, folding, indexed search modes and a search closure of your own.
+description: Configure global and column searches, folding, indexed search modes, a model's search engine and a search closure of your own.
 type: how-to
 related:
   - tables/column-basics
@@ -13,139 +13,141 @@ prerequisites:
 filament: searchable
 ---
 
-Let staff find an order by number or customer name. Add other search targets to the [resource table](index.md) without giving each one a visible column.
+Let staff find an order by its number or its customer's name, and search other targets of the [resource's table](index.md) without giving each one a visible column.
 
 ## Make a column searchable
 
-In `OrderResource::table`, `TextColumn::searchable` adds the order number and the related customer's name to the search box. `Table::searchable` also checks the order ID and shipping country. The dollar total stays out of the search.
+In `OrderResource::table`, `TextColumn::searchable` adds the order's number and the related customer's name to the search box, and `Table::searchable` adds the order's ID and shipping country. The dollar total stays out of the search.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders, each #number beside its customer and its total in dollars, under the list’s search box."'}
 
-A searchable text column takes `String` or `Option<String>`. For other value types, the table compares a term for equality when it can parse that term as the target type.
+A searchable text column holds a `String` or an `Option<String>`. Any other type matches a term that parses as that type and equals the value.
 
-The server splits up to 1,000 characters into words and quoted phrases. Every term must match somewhere. One can match the customer and another the order number. Above 50 terms the server treats the input as one piece.
+The server splits up to 1,000 characters into words and quoted phrases, and every term must match somewhere: one may match the customer and another the order's number. Past 50 terms, the server searches for the input as one piece.
 
 ## Search for the whole input
 
-For a phrase that must occur together in the notes, use `Table::without_split_search_terms` in the orders table.
+For a phrase that must occur whole in the notes, `Table::without_split_search_terms` searches for the input as it is.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/2]
 
 ## Word the box and pace the search
 
-The default placeholder names the search targets. `Table::search_placeholder` takes text or a catalog key. This `table` function names the two targets and uses `std::time::Duration` to shorten the pause after typing from 500 ms to 250 ms.
+The default placeholder names the search's targets. `Table::search_placeholder` takes words or a catalog's key, and this `table` names the two targets and shortens the pause after typing from 500 ms to 250 ms with `std::time::Duration`.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/3]{meta='preview="Orders 10263, 10264 and 10265 beside their customer names under a Search by order number or customer box."'}
 
-Use `search_on_blur()` to wait until the user leaves the box or presses `Enter`.
+`search_on_blur()` waits until the user leaves the box or presses `Enter`.
 
 ## Ignore case and accents
 
-PostgreSQL uses `unaccent`. MySQL uses `utf8mb4_0900_ai_ci` and MariaDB uses `utf8mb4_uca1400_ai_ci`. SQLite folds ASCII case for substring matches. Its FTS5 search can fold accents. A [browser table](client-side.md) ignores case and accents, so `ha noi` matches **Hà Nội**.
+PostgreSQL folds through `unaccent`, MySQL through `utf8mb4_0900_ai_ci` and MariaDB through `utf8mb4_uca1400_ai_ci`. SQLite folds the case of ASCII letters in a substring match, and its FTS5 search may fold accents. A [browser table](client-side.md) ignores case and accents, so `ha noi` matches **Hà Nội**.
 
-Install `unaccent` in a migration. The driver check skips the statement on other databases.
+Install `unaccent` in a migration, whose driver check skips the statement on other databases.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/4]{meta='title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"'}
 
-For product codes, put `without_search_folding()` on the searchable SKU column to leave the spelling to the database comparison.
+For product codes, `without_search_folding()` on the searchable SKU column leaves the spelling to the database's comparison.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/5]
 
 ## Give a column its own search box
 
-Add these columns to `Table<Customer>`. Both offer a separate search box. `without_global_search()` keeps email out of the shared box, while phone accepts both searches.
+These columns of `Table<Customer>` each offer a search box of their own. `without_global_search()` keeps the email out of the shared box, while the phone takes both searches.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/6]{meta='preview="Customers’ emails and phones under the list’s search box and two boxes of their own, Search Email and Search Phone."'}
 
-The URL carries individual terms under keys such as `search_columns[email]`. The user must receive the column and it must accept individual searches. For a computed column, use `searchable_by` to identify the stored values to query.
+The URL carries each column's terms under a key such as `search_columns[email]`, for a column that the user receives and that takes its own search. A computed column names the stored values to search with `searchable_by`.
 
 ## Search a related record's column
 
-Pass a relation and a column of its target as a pair in `Table::searchable`. This orders table shows only the order number. It also searches the ID and customer email.
+`Table::searchable` takes a relation and a column of its target as a pair. This orders table shows the order's number alone, and also searches its ID and its customer's email.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/7]
 
-Write `Order::customer` directly in the resource's `table` method. The macro uses the path to name the target **Customer email**. Without that name the builder panics with `a table can't search a related record's column without its relation's name`. Rust rejects a column on the wrong model.
+Write `Order::customer` itself in the resource's `table` method, whose path the macro reads to name the target **Customer email**. Without that name, the builder panics with `a table can't search a related record's column without its relation's name`, and a column of the wrong model doesn't compile.
 
-A foreign-key lookup reads up to 1,000 related keys before switching to a subquery. Other relations use a subquery throughout.
+A foreign key's search reads up to 1,000 related keys before it filters through a subquery instead, and other relations filter through a subquery from the start.
 
 ## Choose a search mode
 
-`Table::search_mode` defaults to `SearchMode::Contains` for substring matching. Other modes change how the model's text columns match. Related and non-text targets keep their own rules. Browser tables and a `search_with` closure require `Contains` at boot.
+`Table::search_mode` matches substrings in `SearchMode::Contains` by default. The other modes change how the model's text columns match, while related and non-text targets keep their own rules. A browser table and a `search_with` closure need `Contains`, which the boot checks.
 
 ### Trigram matching [#trigram]
 
-Select `SearchMode::Trigram` for indexed substring searches on PostgreSQL. This customer table searches email.
+`SearchMode::Trigram` searches substrings through an index on PostgreSQL. This customer table searches the email.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/8]
 
-After installing `unaccent`, enable `pg_trgm` and index the expression the search uses. The migration defines `immutable_unaccent` and builds a GIN index on the folded email with `gin_trgm_ops`.
+After `unaccent`, enable `pg_trgm` and index the expression that the search uses: the migration defines `immutable_unaccent` and builds a GIN index of the folded email with `gin_trgm_ops`.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/9]{meta='title="database/migrations/2026_12_10_000001_index_customers_email_trigram.rs"'}
 
-A column that opts out of folding can't use that folded index. Other databases use ordinary substring matching.
+A column that opts out of folding can't use that folded index, and other databases match substrings as `Contains` does.
 
 ### Full-text matching [#fulltext]
 
-For words and phrases in product names and descriptions, choose `SearchMode::FullText`. Results follow relevance unless the user chooses a sort. Individual column boxes keep substring matching. Boot rejects relevance ordering with cursor or infinite pagination.
+For words and phrases in products' names and descriptions, `SearchMode::FullText` finds the most relevant records first, unless the user chooses a sort. Each column's own box keeps matching substrings, and the boot refuses relevance with cursor or infinite paging.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/10]
 
-Index the same columns in the same order. The migration selects the index by driver.
+Index the same columns in the same order, with the index that the migration chooses for its driver.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/11]{meta='title="database/migrations/2026_12_10_000002_index_products_full_text.rs"'}
 
-PostgreSQL uses `websearch_to_tsquery` with the index language, `english` by default. MySQL and MariaDB use `MATCH ... AGAINST` in boolean mode with the index's stop words and minimum word length. SQLite uses `products_fts`. Its triggers maintain the index and the rebuild includes existing products.
+PostgreSQL searches with `websearch_to_tsquery` in the index's language, `english` by default. MySQL and MariaDB match `MATCH ... AGAINST` in boolean mode, with the index's stop words and shortest word. SQLite searches `products_fts`, whose triggers keep it current and whose rebuild includes the existing products.
 
-If `visible_for` withholds an indexed column, the schema reports `Contains` for that user. Halogen searches only the remaining columns and restores the default order. This prevents a match in a hidden column from revealing its contents.
+When `visible_for` withholds an indexed column, the schema reports `Contains` to that user, whose search looks in the other columns in the default order, so that a match in the hidden column tells nothing of its contents.
 
 ### Search-engine matching [#engine]
 
-Enable search support in both dependencies and implement the framework's `Searchable` contract on the model. `SearchMode::Engine` requires Halogen's `search` feature.
+`Table::search_engine` hands the search to the model's search engine: it takes the query that `#[model(searchable)]` gives the model, as `search_engine(Product::search)`, and sets `SearchMode::Engine`. It comes with Halogen's `search` feature, which enables laravel-rust's own.
 
 ```toml {title="Cargo.toml"}
 [dependencies]
-halogen = { version = "0.2", features = ["search"] }
-laravel-rust = { version = "0.3", features = ["database-postgres", "search"] }
+halogen = { version = "0.4", features = ["search"] }
+laravel-rust = { version = "0.3", features = ["database-postgres"] }
 ```
 
-The engine supplies up to 1,000 keys. The server then applies the resource scope, tab, filters and sort. Above the cap, the list asks the user to narrow the search.
+The engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past that, the list asks the user to narrow the search. The panel's global search asks the engine too, when the user may search each text field of its index.
+
+A table that sets `search_mode(SearchMode::Engine)` without `search_engine` names no engine, which the boot refuses.
 
 ## Search through a closure of yours
 
-`Table::search_with` replaces the searchable columns with a closure that takes the `Builder<Order>`, the panel's user and the whole search as `&str`. In this resource, it keeps the orders whose number equals the input or whose notes match the `LIKE` pattern.
+`Table::search_with` replaces the searchable columns with a closure that takes the `Builder<Order>`, the panel's user and the whole search as `&str`. This one keeps the orders whose number equals the input or whose notes match it as a `LIKE` pattern.
 
 ::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/13]{meta='title="src/admin/resources/orders.rs"'}
 
-The closure supplies the global search conditions, and the table shows its search box without a searchable column. Set `search_placeholder` to tell users what to enter, since the default can't name the closure's targets.
+The closure gives the search's conditions, and the table shows its search box without a searchable column. `search_placeholder` tells users what to enter, since the default can't name the closure's targets.
 
-The panel refuses to boot when the closure's user isn't the panel's user type, and when the table also sets a search mode other than `Contains`. A guest's search runs no closure, so it finds a guest no record.
+The panel refuses to boot when the closure's user isn't the panel's user type, or when the table also sets a search mode other than `Contains`. A guest's search runs no closure, and finds a guest no record.
 
 ## Test a search
 
-Use [the table test helpers](../testing/tables.md) to request the list as staff. The test imports `app::admin::resources::OrderResource` and searches for `40263`. It checks that the matching number appears and `40481` stays out.
+Request the list as staff with [the table test helpers](../testing/tables.md). The test imports `app::admin::resources::OrderResource`, searches for `40263`, and checks that the matching number shows and `40481` doesn't.
 
 ::include[../../../rust/examples/shop/docs/tables/tests/samples/search.rs#tables/search/14]{meta='title="tests/orders.rs"'}
 
-Order numbers are unique, and the seed numbers its orders `10001` through `10320`, so the test's numbers stay clear of them.
+Order numbers are unique, and the seed numbers its orders from `10001` to `10320`, so the test's numbers stay clear of them.
 
 ## Troubleshooting
 
 ### The search box doesn't show
 
-Check what the user can see. The list needs a searchable column, a table search target or a `search_with` closure. A column hidden by policy can't supply a search target for that user.
+Check what the user can see: the list needs a searchable column, a table's search target or a `search_with` closure, and a column that a policy hides gives that user no target.
 
 ### "pho" doesn't find "Phở" on SQLite
 
-SQLite's substring search folds only ASCII case. For accent matching, use the FTS5 tokenizer settings in the [full-text migration](#fulltext).
+SQLite's substring search folds only the case of ASCII letters. For accents, use the FTS5 tokenizer of the [full-text migration](#fulltext).
 
 ### A full-text search on MySQL finds nothing in a test
 
-Check when the test commits. InnoDB full-text indexes read committed rows. A fixture inside the test's open transaction won't appear in the index.
+Check when the test commits: InnoDB's full-text indexes read committed rows, so a fixture inside the test's open transaction stays out of the index.
 
 ### A full-text search lists some users' results in the default sort
 
-Check who can see each indexed column. Withholding one switches those users to substring matching. To keep relevance ordering, limit the index and search to columns all searchers may read.
+Check who sees each indexed column. Withholding one makes those users' search match substrings, so keep the index and the search to the columns that every searcher may read to keep the relevance order.
 
 ## See also
 

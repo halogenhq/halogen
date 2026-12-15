@@ -14,7 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
@@ -23,23 +22,6 @@ import (
 	"demo/models"
 	"demo/tests"
 )
-
-// staff returns the seeded staff member who first took role.
-func staff(t *testing.T, client *laraveltest.Client, role models.Role) *models.User {
-	t.Helper()
-	user, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return &user
-}
-
-// moderator returns a browser of the seeded moderator, who runs the
-// meetups.
-func moderator(t *testing.T, client *laraveltest.Client) *webtest.Client {
-	return halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
-}
 
 // meetup returns the input of a meetup titled Rust Hanoi with speakers.
 func meetup(speakers any) map[string]any {
@@ -85,7 +67,7 @@ func meetups(t *testing.T, ctx context.Context) int {
 
 func TestARepeaterDescribesItsItemFormToThePage(t *testing.T) {
 	client := tests.New(t)
-	page := halogentest.ReadFormPage(t, moderator(t, client).Get("/admin/forge/meetups/create").AssertOK())
+	page := halogentest.ReadFormPage(t, tests.As(t, client, models.RoleModerator).Get("/admin/forge/meetups/create").AssertOK())
 	speakers := page.Field("speakers")
 	if speakers["component"] != "Repeater" || speakers["itemNumbers"] != true || speakers["itemLabel"] != "name" {
 		t.Errorf("the speakers are %v", speakers)
@@ -105,7 +87,7 @@ func TestARepeaterDescribesItsItemFormToThePage(t *testing.T) {
 func TestARepeaterWritesItsItemsInOrderAndTheEditPageShowsThem(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	organiser := moderator(t, client)
+	organiser := tests.As(t, client, models.RoleModerator)
 	keynote := map[string]any{"name": "Linh", "topic": "Async Rust", "minutes": 30, "keynote": true, "email": "linh@example.com", "github": "linh-tran"}
 	organiser.WithoutRedirects().PostJSON("/admin/forge/meetups", meetup([]any{keynote, speaker("Grace")})).AssertFound()
 	saved, err := model.Query[models.Meetup]().WhereEq("title", "Rust Hanoi").First(ctx)
@@ -146,7 +128,7 @@ func TestARepeaterWritesItsItemsInOrderAndTheEditPageShowsThem(t *testing.T) {
 }
 
 func TestTheListOfSpeakersIsValidatedBesideItsItems(t *testing.T) {
-	organiser := moderator(t, tests.New(t))
+	organiser := tests.As(t, tests.New(t), models.RoleModerator)
 	// The list's own rules, and an item that isn't an object.
 	nine := make([]any, 9)
 	for i := range nine {
@@ -163,7 +145,7 @@ func TestTheListOfSpeakersIsValidatedBesideItsItems(t *testing.T) {
 func TestTwoSpeakersCanNotShareAGitHubAccount(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	invalid := moderator(t, client).PostJSON("/admin/forge/meetups", meetup([]any{
+	invalid := tests.As(t, client, models.RoleModerator).PostJSON("/admin/forge/meetups", meetup([]any{
 		map[string]any{"name": "Linh", "topic": "Engines", "minutes": 20, "keynote": false, "github": "linh-tran"},
 		map[string]any{"name": "Grace", "topic": "Compilers", "minutes": 45, "keynote": false, "github": nil},
 		map[string]any{"name": "Minh", "topic": "Kernels", "minutes": 30, "keynote": false, "github": ""},
@@ -206,7 +188,7 @@ func portrait(browser *webtest.Client, resource, path string) string {
 func TestASpeakersHeadshotUploadsInsideItsItem(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	admin := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+	admin := tests.As(t, client, models.RoleAdmin)
 	headshot := portrait(admin, "meetups", "speakers.headshot")
 	linh := map[string]any{"name": "Linh", "topic": "Engines", "minutes": 20, "keynote": false, "headshot": headshot}
 	grace := map[string]any{"name": "Grace", "topic": "Compilers", "minutes": 45, "keynote": false, "headshot": nil}

@@ -22,7 +22,7 @@ filament: TagsInput
 
 **Binds to:** a list of text, such as a `db.JSON[[]string]` or a `[]string`, or a pointer to one for a nullable column; `form.NewSeparatedTagsInput` binds to a `string` or `*string` column.
 
-**Checked at boot:** the field's type, and a separator that holds more than whitespace. Enter commits a tag; Backspace in an empty input removes the last chip. Blur commits pending text and Escape discards it. Additions in the browser trim their text and drop blanks and duplicates.
+**Checked at boot:** the field's type, and a separator that holds more than whitespace.
 
 <details>
 <summary>Boot error</summary>
@@ -39,21 +39,21 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Suggested tags](#suggestions) | `Suggestions` | `...string` | Offer matching tag text without restricting the user to those suggestions. |
-| [Tag commit keys](#split_keys) | `SplitKeys` | `...schema.SplitKey` | Commit pending text with the given keys as well as Enter. |
-| [Text before a tag](#tag_prefix) | `TagPrefix` | `string` | Display text before each chip's value without storing it. |
-| [Text after a tag](#tag_suffix) | `TagSuffix` | `string` | Display text after each chip's value without storing it. |
-| [Chip color](#color) | `Color` | `schema.Color` | Apply a semantic color to the tag chips. |
-| [Minimum count](#min_items) | `MinItems` | `int` | Require at least that many tags when any is given. |
-| [Maximum count](#max_items) | `MaxItems` | `int` | Reject a list above that many tags, and stop the control offering more once it holds them. |
-| [Rules for each tag](#tag_rules) | `TagRules` | `...validation.Rule` | Validate each tag with Laravel for Go's rules. |
-| [Stored order](#reorderable) | `Reorderable` | — | Let the user reorder the chips, and save that order in the list. |
-| [Movement buttons](#reorderable_with_buttons) | `ReorderableWithButtons` | — | Add back and forth buttons beside the drag handles. |
-| [Processing limit](#max_items_for_processing) | `MaxItemsForProcessing` | `int` | Cap the tags a request may send before any other rule reads them. |
-| [Unbounded processing](#without_max_items_for_processing) | `WithoutMaxItemsForProcessing` | — | Remove that cap. |
-| [Whitespace removal](#trim) | `Trim` | — | Remove the whitespace around each tag before validation. |
-| [Preserved whitespace](#without_trim) | `WithoutTrim` | — | Keep the whitespace around each tag, whatever the panel's form defaults say. |
-| [Character removal](#strip_characters) | `StripCharacters` | `...string` | Remove every occurrence of the given characters before trimming and validation. |
+| [Suggested tags](#suggestions) | `Suggestions` | `...string` | Offers matching tag text without restricting the user to those suggestions. |
+| [Tag commit keys](#split_keys) | `SplitKeys` | `...schema.SplitKey` | Commits pending text with the given keys as well as Enter. |
+| [Text before a tag](#tag_prefix) | `TagPrefix` | `string` or an `i18n.Label` | Displays text before each chip's value without storing it. |
+| [Text after a tag](#tag_suffix) | `TagSuffix` | `string` or an `i18n.Label` | Displays text after each chip's value without storing it. |
+| [Chip color](#color) | `Color` | `schema.Color` | Applies a semantic color to the tag chips. |
+| [Minimum count](#min_items) | `MinItems` | `int` | Requires at least that many tags when any is given. |
+| [Maximum count](#max_items) | `MaxItems` | `int` | Rejects a list above that many tags, and stops the control offering more once it holds them. |
+| [Rules for each tag](#tag_rules) | `TagRules` | `...validation.Rule` | Validates each tag with Laravel for Go's rules. |
+| [Stored order](#reorderable) | `Reorderable` | — | Lets the user reorder the chips, and saves that order in the list. |
+| [Movement buttons](#reorderable_with_buttons) | `ReorderableWithButtons` | — | Adds back and forth buttons beside the drag handles. |
+| [Processing limit](#max_items_for_processing) | `MaxItemsForProcessing` | `int` | Caps the tags a request may send before any other rule reads them. |
+| [Unbounded processing](#without_max_items_for_processing) | `WithoutMaxItemsForProcessing` | — | Removes that cap. |
+| [Whitespace removal](#trim) | `Trim` | — | Removes the whitespace around each tag before validation. |
+| [Preserved whitespace](#without_trim) | `WithoutTrim` | — | Keeps the whitespace around each tag, whatever the panel's form defaults say. |
+| [Character removal](#strip_characters) | `StripCharacters` | `...string` | Removes every occurrence of the given characters before trimming and validation. |
 
 The setters that every field shares, such as `Label`, `HelperText`, `Required` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form). `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation) to the list as a whole.
 
@@ -67,11 +67,11 @@ The setters that every field shares, such as `Label`, `HelperText`, `Required` a
 
 ## Adding tags
 
-Suggestions help users reuse a label. They don't restrict the accepted values; the rules for each tag do that.
+Enter commits the pending text, and so does leaving the field; Escape discards it. Backspace in an empty input removes the last chip. The browser trims the tags that the user adds, and drops blanks and duplicates.
 
 ### Suggested tags [#suggestions]
 
-`Suggestions` offers matching tags as the user types, who may still add others. Each call adds to the earlier ones.
+`Suggestions` offers matching tags as the user types, who may still add others: the rules for each tag decide what the field accepts. Each call adds to the earlier ones.
 
 [`TagsInput.Suggestions` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TagsInput.Suggestions)
 
@@ -85,7 +85,7 @@ Suggestions help users reuse a label. They don't restrict the accepted values; t
 
 ## Look
 
-These options change how the control looks. They don't change the value that the column stores.
+These options change how the control looks and leave the stored tags alone. The text around a tag takes words or a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Text before a tag [#tag_prefix]
 

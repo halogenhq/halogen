@@ -4,23 +4,24 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::contract::{Wire, assert_contract};
-use crate::schema::{OptionForm, SelectOption};
+use crate::IntoModelColumns;
+use crate::schema::{ActionModal, OptionForm, SelectOption};
 
 /// Reads the JSON that a panel's endpoints answer outside its pages, each checked against its
 /// definition in Halogen's contract with the `contract-checks` feature, as a page's props are: a
-/// relationship select's options and option form, an upload's token, and the errors of a request
-/// that sends JSON, such as a column's update.
+/// relationship select's options and option form, what an action's modal shows, an upload's token, and
+/// the errors of a request that sends JSON, such as a column's update.
 ///
 /// ```ignore
 /// let form = app.halogen()
-///     .option_form::<PostResource>("tags")
+///     .option_form::<PostResource>(FieldPath::relationship(Post::tags))
 ///     .acting_as(&editor)
 ///     .await
 ///     .assert_option_form();
 /// assert_eq!(form.heading, "Create tag");
 ///
 /// let token = app.halogen()
-///     .upload::<PostResource>("cover", Attachment::fake_image("cover.png", 640, 360))
+///     .upload::<PostResource>(Post::cover, Attachment::fake_image("cover.png", 640, 360))
 ///     .acting_as(&editor)
 ///     .await
 ///     .assert_upload_token();
@@ -51,6 +52,15 @@ pub trait AssertsHalogenJson {
     /// When the request failed, or its answer isn't the contract's `OptionForm`.
     fn assert_option_form(&self) -> OptionForm;
 
+    /// Reads what an action's modal shows of its record, as
+    /// [`TestPanel::action_modal`](super::TestPanel::action_modal) and
+    /// [`footer_action_modal`](super::TestPanel::footer_action_modal) ask for it.
+    ///
+    /// # Panics
+    ///
+    /// When the request failed, or its answer isn't the contract's `ActionModal`.
+    fn assert_action_modal(&self) -> ActionModal;
+
     /// Reads the token of an upload, which a save submits in the file's place, as
     /// [`TestPanel::upload`](super::TestPanel::upload) asks for it.
     ///
@@ -61,13 +71,23 @@ pub trait AssertsHalogenJson {
 
     /// Asserts that a request that sends JSON, such as a column's update with `accept:
     /// application/json`, failed validation with a `422` whose errors, the contract's
-    /// `ValidationErrorResponse`, name each of `fields`.
+    /// `ValidationErrorResponse`, name the fields of each of `columns`, as `[Comment::status]`, or a
+    /// tuple to mix their types.
     ///
     /// # Panics
     ///
     /// When the answer isn't a `422`, isn't the contract's `ValidationErrorResponse`, or has no error
-    /// for one of `fields`.
-    fn assert_halogen_invalid(&self, fields: &[&str]) -> &Self;
+    /// for one of `columns`.
+    fn assert_halogen_invalid<M>(&self, columns: impl IntoModelColumns<M>) -> &Self;
+
+    /// Asserts that an upload failed the rules of its field, as
+    /// [`assert_halogen_invalid`](Self::assert_halogen_invalid) does: a `422` with an error on the
+    /// uploaded `file`.
+    ///
+    /// # Panics
+    ///
+    /// As `assert_halogen_invalid` does.
+    fn assert_upload_invalid(&self) -> &Self;
 }
 
 impl AssertsHalogenJson for TestResponse {
@@ -87,6 +107,11 @@ impl AssertsHalogenJson for TestResponse {
     }
 
     #[track_caller]
+    fn assert_action_modal(&self) -> ActionModal {
+        read(self, Wire::ActionModal, "what the action's modal shows")
+    }
+
+    #[track_caller]
     fn assert_upload_token(&self) -> String {
         #[derive(serde::Deserialize)]
         struct UploadToken {
@@ -96,26 +121,38 @@ impl AssertsHalogenJson for TestResponse {
     }
 
     #[track_caller]
-    fn assert_halogen_invalid(&self, fields: &[&str]) -> &Self {
-        let status = self.status();
-        assert_eq!(
-            status.as_u16(),
-            422,
-            "expected the request to fail validation, but it answered {status}: {}",
-            self.text()
-        );
-        let json = self.json();
-        assert_contract(Wire::ValidationErrorResponse, "the validation errors", &json);
-        let errors = json["errors"].as_object().cloned().unwrap_or_default();
-        for field in fields {
-            assert!(
-                errors.contains_key(*field),
-                "expected an error for `{field}`, but the errors are {}",
-                Value::Object(errors.clone())
-            );
-        }
-        self
+    fn assert_halogen_invalid<M>(&self, columns: impl IntoModelColumns<M>) -> &Self {
+        assert_invalid(self, &columns.into_names())
     }
+
+    #[track_caller]
+    fn assert_upload_invalid(&self) -> &Self {
+        assert_invalid(self, &["file"])
+    }
+}
+
+/// Asserts that `response` is a `422` of the contract's `ValidationErrorResponse`, with an error on
+/// each of `fields`.
+#[track_caller]
+fn assert_invalid<'a>(response: &'a TestResponse, fields: &[&str]) -> &'a TestResponse {
+    let status = response.status();
+    assert_eq!(
+        status.as_u16(),
+        422,
+        "expected the request to fail validation, but it answered {status}: {}",
+        response.text()
+    );
+    let json = response.json();
+    assert_contract(Wire::ValidationErrorResponse, "the validation errors", &json);
+    let errors = json["errors"].as_object().cloned().unwrap_or_default();
+    for field in fields {
+        assert!(
+            errors.contains_key(*field),
+            "expected an error for `{field}`, but the errors are {}",
+            Value::Object(errors.clone())
+        );
+    }
+    response
 }
 
 /// A page of a relationship select's options, as

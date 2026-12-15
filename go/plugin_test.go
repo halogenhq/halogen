@@ -26,9 +26,7 @@ func (r redirects) Register(panel *halogen.Panel[user]) {
 		Form(func(*post) *form.Form { return form.New(form.NewTextInput(&broken)) }).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }))
 	panel.RenderHooks(halogen.NewRenderHook[user](schema.RenderHookBodyEnd, "redirects-banner"))
-	panel.ContentSecurityPolicy(func(*halogen.ContentSecurityPolicy) *halogen.ContentSecurityPolicy {
-		return &halogen.ContentSecurityPolicy{}
-	})
+	panel.ContentSecurityPolicyReportTo("https://reports.example.com/csp")
 }
 
 type otherRedirects struct{}
@@ -45,16 +43,15 @@ func (snakePlugin) Register(*halogen.Panel[user]) {}
 
 func TestAPluginsProblemsNameThePlugin(t *testing.T) {
 	panel := halogen.NewPanel("admin", everyone).
-		ContentSecurityPolicy(func(csp *halogen.ContentSecurityPolicy) *halogen.ContentSecurityPolicy {
-			return csp.Add(halogen.DirectiveImgSrc, "https://cdn.example.com")
-		}).
+		ContentSecurityPolicy(halogen.DirectiveImgSrc, "https://cdn.example.com").
+		ContentSecurityPolicyReportToPanel().
 		Plugins(redirects{})
 
 	message := boot(t, panel)
 	for _, want := range []string{
 		"halogen: the admin panel's redirects plugin's posts resource: its form: the form's component 1: a field of type string isn't a column of post",
 		"halogen: the admin panel's redirects plugin's render hook bodyEnd's redirects-banner has no props",
-		"halogen: the admin panel: the redirects plugin: its ContentSecurityPolicy drops a source that an earlier call allowed",
+		"halogen: the admin panel: the redirects plugin: it sets ContentSecurityPolicyReportTo, which the panel sets as well",
 	} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)

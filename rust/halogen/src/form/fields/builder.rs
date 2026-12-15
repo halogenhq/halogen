@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::repeater::{AnyForm, ItemForm, ItemKind, Items, MAX_ITEMS_FOR_PROCESSING, check_item_form};
 use crate::action::Input;
 use crate::form::{Field, FieldAccess, Form, FormValue, Operation, Responsive, RuleKind, Width, field};
+use crate::i18n::Label;
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
 use crate::schema::Alignment;
@@ -58,11 +59,10 @@ use crate::{Icon, schema};
 pub struct Builder<M, E> {
     field: Field,
     blocks: Vec<BlockForm>,
-    schemas: Vec<schema::BuilderBlock>,
     max_items_for_processing: Option<usize>,
     min_items: Option<u32>,
     max_items: Option<u32>,
-    add_action_label: Option<String>,
+    add_action_label: Option<Label>,
     add_action_alignment: Option<Alignment>,
     add_between: bool,
     without_adding: bool,
@@ -123,7 +123,6 @@ impl<M, E: Blocks> Builder<M, E> {
         Self {
             field,
             blocks: Vec::new(),
-            schemas: Vec::new(),
             max_items_for_processing: Some(MAX_ITEMS_FOR_PROCESSING),
             min_items: None,
             max_items: None,
@@ -172,19 +171,11 @@ impl<M, E: Blocks> Builder<M, E> {
         );
         let form = build(Form::new().columns(1));
         check_item_form(&form, &format!("`{name}` builder's `{}` blocks", block.name), false);
-        let schema = form.to_schema();
-        self.schemas.push(schema::BuilderBlock {
-            name: block.name.into(),
-            label: block.label.into(),
-            icon: block.icon,
-            group: block.group.map(Into::into),
-            max_items: block.max_items,
-            columns: schema.columns,
-            children: schema.components,
-        });
         self.blocks.push(BlockForm {
             name: block.name,
-            label: block.label,
+            label: block.custom_label.unwrap_or_else(|| block.label.into()),
+            icon: block.icon,
+            group: block.group,
             max_items: block.max_items,
             form: Arc::new(form),
         });
@@ -231,7 +222,7 @@ impl<M, E> Builder<M, E> {
     }
 
     /// Labels the button that adds a block with `label`, rather than "Add to" and the field's label.
-    pub fn add_action_label(mut self, label: impl Into<String>) -> Self {
+    pub fn add_action_label(mut self, label: impl Into<Label>) -> Self {
         self.add_action_label = Some(label.into());
         self
     }
@@ -358,10 +349,10 @@ impl<M, E> Builder<M, E> {
     fn to_builtin(&self) -> schema::Builder {
         schema::Builder {
             field: self.field.base(),
-            blocks: self.schemas.clone(),
+            blocks: self.blocks.iter().map(BlockForm::to_schema).collect(),
             min_items: self.min_items,
             max_items: self.max_items,
-            add_action_label: self.add_action_label.clone(),
+            add_action_label: self.add_action_label.as_ref().map(Label::text),
             add_action_alignment: self.add_action_alignment,
             add_between: self.add_between,
             without_adding: self.without_adding,
@@ -392,8 +383,9 @@ field!(Builder<E>);
 pub struct Block<E, B> {
     name: &'static str,
     label: &'static str,
+    custom_label: Option<Label>,
     icon: Option<Icon>,
-    group: Option<&'static str>,
+    group: Option<Label>,
     max_items: Option<u32>,
     types: PhantomData<fn() -> (E, B)>,
 }
@@ -404,6 +396,7 @@ impl<E, B> std::fmt::Debug for Block<E, B> {
             .debug_struct("Block")
             .field("name", &self.name)
             .field("label", &self.label)
+            .field("custom_label", &self.custom_label)
             .field("group", &self.group)
             .field("max_items", &self.max_items)
             .finish_non_exhaustive()
@@ -417,6 +410,7 @@ impl<E, B> Block<E, B> {
         Self {
             name,
             label,
+            custom_label: None,
             icon: None,
             group: None,
             max_items: None,
@@ -424,9 +418,14 @@ impl<E, B> Block<E, B> {
         }
     }
 
-    /// Names the block `label` in the picker and on its items, rather than the variant's label.
-    pub fn label(mut self, label: &'static str) -> Self {
-        self.label = label;
+    pub(crate) const fn name(&self) -> &'static str {
+        self.name
+    }
+
+    /// Names the block `label`, words or a catalog's key, in the picker, on its items and in its
+    /// errors, rather than the variant's label.
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
+        self.custom_label = Some(label.into());
         self
     }
 
@@ -437,10 +436,11 @@ impl<E, B> Block<E, B> {
         self
     }
 
-    /// Offers the block under the heading `group` in the picker, after the blocks of no group,
-    /// with the other blocks of that group, in the order the groups are first named.
-    pub fn group(mut self, group: &'static str) -> Self {
-        self.group = Some(group);
+    /// Offers the block under the heading `group`, words or a catalog's key, in the picker, after
+    /// the blocks of no group, with the other blocks of that group, in the order the groups are
+    /// first named.
+    pub fn group(mut self, group: impl Into<Label>) -> Self {
+        self.group = Some(group.into());
         self
     }
 
@@ -489,14 +489,32 @@ impl<E: Blocks> BlockList for Option<Json<Vec<E>>> {
     const NULLABLE: bool = true;
 }
 
-/// A builder's type of block: its type, its label, how many blocks of it the list takes at most,
-/// and the form that its blocks' `data` fills.
+/// A builder's type of block: its type, what the picker shows of it, how many blocks of it the list
+/// takes at most, and the form that its blocks' `data` fills.
 #[derive(Clone)]
 struct BlockForm {
     name: &'static str,
-    label: &'static str,
+    label: Label,
+    icon: Option<Icon>,
+    group: Option<Label>,
     max_items: Option<u32>,
     form: Arc<dyn AnyForm>,
+}
+
+impl BlockForm {
+    /// The block as the picker offers it and its items show it, in the request's locale.
+    fn to_schema(&self) -> schema::BuilderBlock {
+        let form = self.form.schema_for(&FieldAccess::default());
+        schema::BuilderBlock {
+            name: self.name.into(),
+            label: self.label.text(),
+            icon: self.icon,
+            group: self.group.as_ref().map(Label::text),
+            max_items: self.max_items,
+            columns: form.columns,
+            children: form.components,
+        }
+    }
 }
 
 /// The forms of a builder's types of block, by the type each block names.
@@ -575,7 +593,11 @@ impl ItemForm for BlockForms {
             };
             let of_type = |item: &&Value| item.get("type").and_then(Value::as_str) == Some(block.name);
             if items.iter().filter(of_type).count() > max as usize {
-                let most = format!("{max} {} {}", block.label, if max == 1 { "block" } else { "blocks" });
+                let most = format!(
+                    "{max} {} {}",
+                    block.label.text(),
+                    if max == 1 { "block" } else { "blocks" }
+                );
                 errors.add(field.name(), format!("The {attribute} field holds at most {most}."));
             }
         }
@@ -592,7 +614,6 @@ mod tests {
 
     use super::*;
     use crate::action::InputField;
-    use crate::action::input::decode_input;
     use crate::form::{FileUpload, FormComponent, Select, TextInput, field};
     use crate::model_column::fixtures::Post;
 
@@ -660,11 +681,7 @@ mod tests {
 
     macro_rules! input {
         ($($ty:ident),*) => {$(
-            impl Input for $ty {
-                fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
-                    decode_input(values, &[])
-                }
-            }
+            impl Input for $ty {}
 
             impl FormValue for $ty {
                 type Input = Self;
@@ -842,6 +859,48 @@ mod tests {
                 &json!(true)
             )
         );
+    }
+
+    #[test]
+    fn a_blocks_label_and_group_may_be_a_catalogs_keys() {
+        let builder = Builder::<Post, ContentBlock>::new(Content).block(
+            ContentBlock::HEADING
+                .label(crate::i18n::TestCatalog::Calendar)
+                .group(crate::i18n::TestCatalog::Calendar),
+            |block| block,
+        );
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&builder)).unwrap();
+        assert_eq!(schema["blocks"][0]["label"], json!("Calendar"));
+        assert_eq!(schema["blocks"][0]["group"], json!("Calendar"));
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    fn a_blocks_fields_resolve_in_the_requests_locale(_app: laravel::Application) {
+        use crate::i18n::TestCatalog;
+
+        let builder = Builder::<Post, ContentBlock>::new(Content).block(
+            ContentBlock::HEADING.label(TestCatalog::Calendar).icon(Icon::Calendar),
+            |block| {
+                block.components((TextInput::new(Heading::CONTENT)
+                    .label(TestCatalog::Calendar)
+                    .placeholder(TestCatalog::Calendar),))
+            },
+        );
+        let shown = || {
+            let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&builder)).unwrap();
+            let block = &schema["blocks"][0];
+            let field = &block["children"][0];
+            [&block["label"], &field["label"], &field["placeholder"]].map(|text| text.as_str().unwrap().to_owned())
+        };
+        assert_eq!(shown(), ["Calendar"; 3]);
+        crate::i18n::set_locale("vi");
+        assert_eq!(shown(), ["Lịch"; 3]);
     }
 
     #[test]

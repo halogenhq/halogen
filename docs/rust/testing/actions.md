@@ -4,6 +4,7 @@ description: Run typed actions and inspect their records, outcomes, modals, noti
 type: how-to
 related:
   - testing/index
+  - testing/forms
   - concepts/type-safety
   - concepts/writes
 prerequisites:
@@ -20,7 +21,7 @@ Import `MarkAsShipped` from `app::admin::actions`. Pass the order number and the
 
 Follow the redirect to check the toast. Fetch the order by ID to check its status and shipment time. Try shipping it again as the same staff member and expect `403`.
 
-Rust checks the action kind and resource. An unregistered action at that location or a record outside the scope returns `404`.
+Rust checks the action kind, the resource and the input's type. An unregistered action at that location or a record outside the scope returns `404`.
 
 ## Check what the page offers
 
@@ -34,7 +35,7 @@ Use `assert_record_action_disabled::<A>(key, tooltip)` or `assert_page_action_di
 
 ## Run a bulk action
 
-Give `MarkSelectedAsShipped` both order numbers. The handler decides which orders qualify. Check the warning and the outcome for each key. Read the pending order again to check its status.
+Give `MarkSelectedAsShipped` both order numbers. The handler decides which orders qualify. Check the warning and the outcome for each key, as an `Outcome` of `halogen::action`. Read the pending order again to check its status.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/actions.rs#testing/actions/3]{meta='title="tests/mark_as_shipped.rs"'}
 
@@ -49,15 +50,15 @@ Use `bulk_outcome()` to read results and reasons in order. Use `assert_partial()
 | Resource form | `call_form_action` |
 | Page form | `call_page_form_action` |
 
-Pass `FormData` to a form action. For Edit use `record(key)`. Inspect the patch with `assert_set` and `assert_not_set`. Check any toast or redirect. The user still needs to save the form.
+Pass `FormData` to a form action. For Edit use `record(key)`. Send it as the user with `acting_as`, or with `acting_as_past_challenge` on a panel that asks for a second factor. Inspect the patch with `assert_set` and `assert_not_set`. Check any toast or redirect. The user still needs to save the form.
 
 Expect `403` for a disabled or denied action, `404` for a missing action and `429` for a rate limit.
 
 ## Open an action's modal
 
-Take the asset version from a full visit. Call `action_modal::<R, A>(key, version)` and inspect `actionModal` through `assert_halogen_partial_reload()`. Check the content, initial values and `footerActions`. Try the same request as a denied user and expect `403`.
+A modal reads what it shows of its record as JSON while it opens. Call `action_modal::<R, A>(key)` and read the answer with `assert_action_modal()`, which returns the heading, the description, the content, the `fill` of the fields and the `footer_actions`. Try the same request as a denied user and expect `403`.
 
-To open a footer action, pass the parent's input to `footer_action_modal::<R, A, F>(key, parent, version)`, even if incomplete. Execute it with `call_footer_action::<R, A, F>(key, input)`. The footer action has its own authorization at the parent's endpoint.
+To open a footer action, pass the parent's input to `footer_action_modal::<R, A, F>(key, parent)`, even if incomplete: invalid input answers `422` with its fields' errors. Execute it with `call_footer_action::<R, A, F>(key, input)`. The footer action has its own authorization at the parent's endpoint. For a file field in the modal, [upload with `action_upload`](forms.md#upload-a-file) and put the token in the input.
 
 ## Test a halted run
 
@@ -85,11 +86,11 @@ Retrieve the jobs and callback with `queued_run`. Change access before `app.job`
 
 ## Validate an action's input without running it
 
-Send `Precognition: true` and list fields in `Precognition-Validate-Only`. Check for `204` on success and `422` on validation errors. Neither request should change the record.
+Turn the run into a Precognition request with `precognitive()`, or with `precognitive_only([ChangeCustomerInput::customer_id])` for the fields of one step. Check it with `assert_precognition_valid()` or `assert_precognition_invalid([ChangeCustomerInput::customer_id])`, which name the same keys of the action's input. Neither request changes the record or dispatches an event.
 
 ## Open an action from a link
 
-Build `action_url::<A>(&key)` inside the panel's scope. Follow it and reload `actionModal`. A denied action or one without a modal should open nothing.
+Build `action_url::<A>(&key)` inside the panel's scope. Follow it, and read the modal that it opens with `action_modal`. A denied action answers `403` and opens nothing.
 
 ## Run one action in several panels
 
@@ -97,6 +98,7 @@ Select the panel before building each request. Test the policy, locale and regis
 
 ## See also
 
+- **How-to** [Write an action](../actions/write-an-action.md)
 - **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
-- **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
-- **Reference** [Testing helpers and assertions](../testing/reference.md)
+- **Testing** [Test forms](forms.md)
+- **Reference** [Testing helpers and assertions](reference.md)

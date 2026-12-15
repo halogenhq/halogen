@@ -1,48 +1,25 @@
 // `@halogenhq/core/rich-content`: what a rich editor asks the server for, its mentions and its custom blocks, and how
 // a Markdown editor holds its attached images. Only the editors import it, so it is an entry of its own, which the
 // panel's shell leaves out.
-import { http, HttpResponseError } from '@inertiajs/core';
 import type { RichEditorBlockForm, RichEditorBlockPreview, SelectOption } from './contract.gen';
-import { afterWrites } from './writes';
+import { fieldErrors, requestJson } from './writes';
 
 /** The URL of an editor's own routes: `{resource}/fields/{name}`, under the URL of the resource whose form holds it. */
 export function editorUrl(resourceUrl: string, name: string): string {
     return `${resourceUrl}/fields/${encodeURIComponent(name)}`;
 }
 
-async function request<T>(config: {
-    method: 'get' | 'post';
-    url: string;
-    params?: Record<string, string>;
-    data?: unknown;
-    signal?: AbortSignal;
-}): Promise<T> {
-    // A background request, which waits for a save in flight rather than race it for the session.
-    await afterWrites();
-    config.signal?.throwIfAborted();
-    // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-    const response = await http.getClient().request({
-        method: config.method,
-        url: config.url,
-        params: config.params,
-        data: config.data === undefined ? undefined : JSON.stringify(config.data),
-        headers: {
-            Accept: 'application/json',
-            ...(config.data === undefined ? {} : { 'content-type': 'application/json' }),
-        },
-        signal: config.signal,
-    });
-    return JSON.parse(response.data) as T;
-}
+// An editor's reads and previews wait for a save in flight rather than race it for the session.
+const BACKGROUND = { background: true };
 
 /** The records that the editor at `url` offers to mention for what the user typed after `@`. */
 export function searchMentions(url: string, search: string, signal?: AbortSignal): Promise<SelectOption[]> {
-    return request({ method: 'get', url: `${url}/mentions`, params: search ? { search } : {}, signal });
+    return requestJson({ method: 'get', url: `${url}/mentions`, params: search ? { search } : {}, signal }, BACKGROUND);
 }
 
 /** The modal of the custom block `block` of the editor at `url`: its heading and its form. */
 export function blockForm(url: string, block: string, signal?: AbortSignal): Promise<RichEditorBlockForm> {
-    return request({ method: 'get', url: `${url}/blocks/${encodeURIComponent(block)}`, signal });
+    return requestJson({ method: 'get', url: `${url}/blocks/${encodeURIComponent(block)}`, signal }, BACKGROUND);
 }
 
 /** A custom block that the server refused: the errors of its form's fields, by field. */
@@ -62,19 +39,13 @@ export async function previewBlock(
     values: Record<string, unknown>,
 ): Promise<RichEditorBlockPreview> {
     try {
-        return await request({ method: 'post', url: `${url}/blocks/${encodeURIComponent(block)}`, data: values });
+        return await requestJson(
+            { method: 'post', url: `${url}/blocks/${encodeURIComponent(block)}`, data: values },
+            BACKGROUND,
+        );
     } catch (failure) {
-        if (failure instanceof HttpResponseError && failure.response.status === 422) {
-            const body = JSON.parse(failure.response.data) as { errors?: Record<string, string[] | string> };
-            const errors = Object.fromEntries(
-                Object.entries(body.errors ?? {}).map(([field, messages]) => [
-                    field,
-                    Array.isArray(messages) ? (messages[0] ?? '') : messages,
-                ]),
-            );
-            throw new BlockInvalid(errors);
-        }
-        throw failure;
+        const errors = fieldErrors(failure);
+        throw errors ? new BlockInvalid(errors) : failure;
     }
 }
 
@@ -90,11 +61,10 @@ export function storedBlockPreview(url: string, block: string, config: Record<st
     const key = JSON.stringify([url, block, config]);
     let preview = previews.get(key);
     if (!preview) {
-        preview = request<RichEditorBlockPreview>({
-            method: 'post',
-            url: `${url}/blocks/${encodeURIComponent(block)}/preview`,
-            data: config,
-        }).then((answer) => answer.preview);
+        preview = requestJson<RichEditorBlockPreview>(
+            { method: 'post', url: `${url}/blocks/${encodeURIComponent(block)}/preview`, data: config },
+            BACKGROUND,
+        ).then((answer) => answer.preview);
         // A failed preview is asked for again the next time, rather than kept.
         preview.catch(() => previews.delete(key));
         previews.set(key, preview);

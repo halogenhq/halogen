@@ -21,11 +21,22 @@ Define `Department` with `halogen::HasLabel`, so resources and pages share one s
 
 ::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/1]{meta='title="src/admin/mod.rs"'}
 
+A group's name is a label: a variant of an enum that derives `HasLabel`, words such as `"Catalog"`, or a [catalog key](languages.md#label-your-own-fields-from-a-catalog). An item joins the group whose label has the same key, a catalog's key or the words themselves, so it finds its group in every language.
+
 Ungrouped items, the home dashboard among them, come first. The declared groups follow in order, then the groups that only their items name. Inside a group, items sort by `navigation_sort`, and registration order breaks ties.
 
 A resource's `view_any` or a page's policy decides whether its link shows, and an empty group disappears. A resource or a schema page leaves out its link with `navigation = false`, and its routes stay open. Account and tenant pages have menus of their own.
 
-A resource and a schema page set their item with the arguments of their attribute. A custom page and a dashboard set the same item on their `PanelPage`, where every page of the panel declares it: `fn title` and `fn navigation_label`, which return a `Label`, and `NAVIGATION_ICON`, `NAVIGATION_GROUP`, `NAVIGATION_SORT`, `NAVIGATION_PARENT_ITEM`, `NAVIGATION_ACTIVE_ICON` and `SHOULD_REGISTER_NAVIGATION`.
+A resource and a schema page set their item with the arguments of their attribute. A custom page and a dashboard set the same item on their `PanelPage`, where every page of the panel declares it:
+
+| On `PanelPage` | Holds |
+|---|---|
+| `fn title`, `fn navigation_label` | A `Label`, the page's title unless the item names another |
+| `fn navigation_group` | `Option<Label>`, `None` unless set, as `Some(Department::Catalog.into())` |
+| `NAVIGATION_ICON`, `NAVIGATION_ACTIVE_ICON` | The item's icons |
+| `NAVIGATION_SORT` | Its position within the group |
+| `NAVIGATION_PARENT_ITEM` | The item it nests under |
+| `SHOULD_REGISTER_NAVIGATION` | Whether the page has an item |
 
 The expanded sidebar shows each group's label, and each top-level item shows its own icon or a document icon. On the collapsed rail, a group's icon opens a menu of its items. `collapsible()` lets users fold a group and `collapsed()` starts it folded, and the browser remembers the choice until logout.
 
@@ -43,13 +54,13 @@ Add two `NavigationItem` values. The order shortcut opens `OrderResource::url(Re
 | `url_with` | `Fn(&User) -> laravel::Result<String>` | Resolve a destination for the user |
 | `open_url_in_new_tab` | None | Open another tab |
 | `icon`, `active_icon` | `Icon` | Choose the usual and active shapes |
-| `group` | Typed group | Place the item |
+| `group` | `impl Into<Label>` | Place the item |
 | `sort` | `i32` | Order it within the group |
 | `visible_for` | User ability | Check visibility |
 | `badge_with` | Async callback taking `User` | Return `laravel::Result<Option<Badge>>` |
 | `parent_item::<T>()` | Resource or page type | Nest the link |
 
-A label takes words or a [catalog key](languages.md#label-your-own-fields-from-a-catalog). A typed URL follows its panel, cluster and tenant. Guests don't see a link that needs a user's callback, and the destination checks access on its own.
+A typed URL follows its panel, cluster and tenant. Guests don't see a link that needs a user's callback, and the destination checks access on its own.
 
 To replace an automatic item, add `NavigationItem::resource::<R>()`, `page::<P>()` or `cluster::<C>()`. The item takes the destination's settings until you override them. A static item for an unregistered destination fails the boot.
 
@@ -97,7 +108,7 @@ Choose one of these calls: each pair fails the boot. [Layout](layout.md) covers 
 
 ::include[../../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/6]{meta='title="src/admin/mod.rs"'}
 
-`items` adds ungrouped links, and `group` pairs a group with its items. `NavigationItem::cluster::<CatalogCluster>()` places a cluster. Each typed item keeps its policy. An unregistered destination fails the request that builds the menu, and guests get the automatic navigation.
+`items` adds ungrouped links, and `group` pairs a `NavigationGroup` with its items. `NavigationItem::cluster::<CatalogCluster>()` places a cluster. Each typed item keeps its policy. An unregistered destination fails the request that builds the menu, and guests get the automatic navigation.
 
 Staff can still open Categories by its URL. To keep them out of the list, change `CategoryPolicy::view_any`.
 

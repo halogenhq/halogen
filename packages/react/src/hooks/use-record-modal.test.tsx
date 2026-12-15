@@ -17,13 +17,17 @@ vi.mock('@/lib/toast', async (original) => ({
     toast: vi.fn(),
 }));
 
-const url = '/admin/posts/12/actions/publish.schedule-post';
+const resourceUrl = '/admin/posts';
+
+function client(request: (config: { url: string; params?: Record<string, unknown> }) => Promise<unknown>) {
+    const mocked = vi.fn(request);
+    vi.spyOn(http, 'getClient').mockReturnValue({ request: mocked } as unknown as ReturnType<typeof http.getClient>);
+    return mocked;
+}
 
 function answer(status: number, body: unknown) {
-    const failure = new HttpResponseError('failed', { status, data: JSON.stringify(body), headers: {} }, url);
-    const request = vi.fn().mockRejectedValue(failure);
-    vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-    return request;
+    const failure = new HttpResponseError('failed', { status, data: JSON.stringify(body), headers: {} }, resourceUrl);
+    return client(() => Promise.reject(failure));
 }
 
 beforeEach(() => {
@@ -41,34 +45,70 @@ afterEach(() => {
     vi.mocked(toast).mockClear();
 });
 
+const options = { loads: true, resourceUrl, key: '12', open: true, onFailed: () => {} };
+
+describe("a record's modal", () => {
+    it("reads the record's action modal for the action, each time the modal opens", async () => {
+        const request = client(async () => ({ status: 200, data: '{"heading":"Publish “Hello”?"}', headers: {} }));
+        const { result, rerender } = renderHook(
+            (open: boolean) => useRecordModal({ ...options, action: 'publish', open }),
+            {
+                initialProps: true,
+            },
+        );
+
+        await waitFor(() => expect(result.current).toEqual({ loading: false, modal: { heading: 'Publish “Hello”?' } }));
+        expect(request).toHaveBeenCalledWith(
+            expect.objectContaining({
+                method: 'get',
+                url: '/admin/posts/12/action-modal',
+                params: { action: 'publish' },
+                headers: expect.objectContaining({ Accept: 'application/json' }),
+            }),
+        );
+        rerender(false);
+        rerender(true);
+        await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    });
+
+    it('reads nothing for a modal that shows nothing of its record', async () => {
+        const request = client(async () => ({ status: 200, data: '{}', headers: {} }));
+        const { result } = renderHook(() => useRecordModal({ ...options, loads: false, action: 'archive' }));
+        await Promise.resolve();
+        expect(result.current).toEqual({ loading: false });
+        expect(request).not.toHaveBeenCalled();
+    });
+});
+
 describe("a footer action's modal", () => {
-    it("asks for JSON, and hands the parent's invalid input to the parent's modal as it closes", async () => {
+    it("sends the parent's input, and hands its invalid input to the parent's modal as it closes", async () => {
         const request = answer(422, { message: 'Invalid.', errors: { published_at: ['Pick a date.', 'Soon.'] } });
         const onFailed = vi.fn();
         const onInvalid = vi.fn();
-        renderHook(() => useRecordModal(true, url, undefined, true, { published_at: 'someday' }, onFailed, onInvalid));
+        renderHook(() =>
+            useRecordModal({
+                ...options,
+                action: 'publish.schedule-post',
+                parentInput: { published_at: 'someday' },
+                onFailed,
+                onInvalid,
+            }),
+        );
 
         await waitFor(() => expect(onFailed).toHaveBeenCalled());
         expect(onInvalid).toHaveBeenCalledWith({ published_at: 'Pick a date.' });
         expect(toast).not.toHaveBeenCalled();
-        expect(request).toHaveBeenCalledWith(
-            expect.objectContaining({
-                headers: expect.objectContaining({
-                    Accept: 'application/json',
-                    'X-Inertia-Partial-Data': 'actionModal',
-                }),
-            }),
-        );
-        expect(new URL(request.mock.calls[0][0].url, 'http://localhost').searchParams.get('input')).toBe(
-            JSON.stringify({ published_at: 'someday' }),
-        );
+        expect(request.mock.calls[0][0].params).toEqual({
+            action: 'publish.schedule-post',
+            input: JSON.stringify({ published_at: 'someday' }),
+        });
     });
 
     it("shows the policy's message of a refusal as a toast", async () => {
         answer(403, { message: 'Only editors schedule posts.' });
         const onFailed = vi.fn();
         const onInvalid = vi.fn();
-        renderHook(() => useRecordModal(true, url, undefined, true, undefined, onFailed, onInvalid));
+        renderHook(() => useRecordModal({ ...options, action: 'publish.schedule-post', onFailed, onInvalid }));
 
         await waitFor(() => expect(onFailed).toHaveBeenCalled());
         expect(onInvalid).not.toHaveBeenCalled();

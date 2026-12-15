@@ -159,7 +159,7 @@ func TestTheWriterAndTheEditorMeetInADraftThatChangesNoPost(t *testing.T) {
 	client := tests.New(t, reverb)
 	ctx := client.Context()
 	writer, editor, post := inReview(t, ctx)
-	bao, minh := as(client, &writer), as(client, &editor)
+	bao, minh := tests.AsUser(client, &writer), tests.AsUser(client, &editor)
 	broadcasts := broadcasttest.New(client)
 
 	doc, first := started("Begin small.")
@@ -186,16 +186,16 @@ func TestOnlyThoseWhoMayEditThePostJoinItsDocument(t *testing.T) {
 	client := tests.New(t, reverb)
 	ctx := client.Context()
 	writer, _, post := inReview(t, ctx)
-	viewer := userWithEmail(t, ctx, "viewer@example.com")
-	colleague := newStaff(t, client, models.RoleContributor, "colleague@example.com")
+	viewer := *tests.Staff(t, ctx, models.RoleViewer)
+	colleague := tests.Hire(t, client.Context(), models.RoleContributor, "colleague@example.com")
 	broadcasts := broadcasttest.New(client)
 	_, first := started("Begin small.")
 
 	// The board reads the post but edits none, and another writer doesn't
 	// reach it at all.
 	for reader, refused := range map[*models.User]int{&viewer: 403, colleague: 404} {
-		halogentest.CollaborationDraft(as(client, reader), pageOf(post), "content").AssertStatus(refused)
-		halogentest.StartDraft(as(client, reader), pageOf(post), "content", first).AssertStatus(refused)
+		halogentest.CollaborationDraft(tests.AsUser(client, reader), pageOf(post), "content").AssertStatus(refused)
+		halogentest.StartDraft(tests.AsUser(client, reader), pageOf(post), "content", first).AssertStatus(refused)
 	}
 	halogentest.AssertDraftNotSynced(t, broadcasts, "posts", post.ID, "content")
 	if count := draftCount(t, ctx); count != 0 {
@@ -203,15 +203,15 @@ func TestOnlyThoseWhoMayEditThePostJoinItsDocument(t *testing.T) {
 	}
 
 	channel := "private-halogen-collaboration.admin.forge.posts." + strconv.FormatInt(post.ID, 10) + ".content"
-	subscribe(as(client, &viewer), "/admin/forge/broadcasting/auth", channel).AssertForbidden()
-	subscribe(as(client, &writer), "/admin/forge/broadcasting/auth", channel).AssertOK()
+	subscribe(tests.AsUser(client, &viewer), "/admin/forge/broadcasting/auth", channel).AssertForbidden()
+	subscribe(tests.AsUser(client, &writer), "/admin/forge/broadcasting/auth", channel).AssertOK()
 }
 
 func TestALongFeaturesDraftKeepsItsWholeHistory(t *testing.T) {
 	client := tests.New(t, reverb)
 	ctx := client.Context()
 	writer, editor, post := inReview(t, ctx)
-	bao, minh := as(client, &writer), as(client, &editor)
+	bao, minh := tests.AsUser(client, &writer), tests.AsUser(client, &editor)
 	broadcasttest.New(client)
 
 	// Bao drafts the feature a paragraph at a time, and his browser sends
@@ -274,7 +274,7 @@ func TestHalogenPruneDeletesADraftLeftIdleForAMonth(t *testing.T) {
 	ctx := client.Context()
 	writer, _, post := inReview(t, ctx)
 	_, first := started("Begin small.")
-	halogentest.StartDraft(as(client, &writer), pageOf(post), "content", first).AssertOK().AssertJSONPath("accepted", true)
+	halogentest.StartDraft(tests.AsUser(client, &writer), pageOf(post), "content", first).AssertOK().AssertJSONPath("accepted", true)
 
 	client.Travel(29 * 24 * time.Hour)
 	client.Command("halogen:prune").AssertSuccessful()
@@ -320,7 +320,7 @@ func TestAnImageThatTheWriterAttachesIsTheEditorsToSaveAndSettlesInTheDraft(t *t
 	client := tests.New(t, reverb)
 	ctx := client.Context()
 	writer, editor, post := inReview(t, ctx)
-	bao, minh := as(client, &writer), as(client, &editor)
+	bao, minh := tests.AsUser(client, &writer), tests.AsUser(client, &editor)
 	broadcasts := broadcasttest.New(client)
 
 	// Bao attaches a diagram to the article they write together, which
@@ -373,20 +373,20 @@ func TestAReadyPostsFrozenArticleHasNoDraftToJoin(t *testing.T) {
 	// disabled, so neither he nor Bao joins its draft or attaches an image to
 	// it.
 	for _, user := range []*models.User{&editor, &writer} {
-		halogentest.CollaborationDraft(as(client, user), pageOf(post), "content").AssertForbidden()
-		attach(as(client, user), post).AssertForbidden()
+		halogentest.CollaborationDraft(tests.AsUser(client, user), pageOf(post), "content").AssertForbidden()
+		attach(tests.AsUser(client, user), post).AssertForbidden()
 	}
 
 	// Taken back to review, the article opens again.
 	setStage(models.StageInReview)
-	halogentest.CollaborationDraft(as(client, &editor), pageOf(post), "content").AssertOK()
+	halogentest.CollaborationDraft(tests.AsUser(client, &editor), pageOf(post), "content").AssertOK()
 }
 
 func TestASyncAnswersNothingBeyondTheBrowsersStateAndRefusesGarbage(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	writer, _, post := inReview(t, ctx)
-	bao := as(client, &writer)
+	bao := tests.AsUser(client, &writer)
 	if state := halogentest.ReadDraft(t, halogentest.CollaborationDraft(bao, pageOf(post), "content")); state != nil {
 		t.Fatalf("a document without a draft answers %v", state)
 	}

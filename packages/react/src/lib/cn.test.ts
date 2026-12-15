@@ -1,11 +1,15 @@
-import { readFileSync } from 'node:fs';
+import { colorClass } from '@halogenhq/core';
 import { describe, expect, it } from 'vitest';
 import { cn } from '@/lib/cn';
+import { declarations, stylesheet } from '../../../core/test/stylesheet';
 
-const preset = readFileSync(new URL('../../../core/css/preset.css', import.meta.url), 'utf8');
-const roles = [...preset.matchAll(/^\s*--text-([a-z]+(?:-[a-z]+)*):/gm)].map(([, role]) => role);
-const spacing = [...preset.matchAll(/^\s*--spacing-([a-z]+(?:-[a-z]+)*):/gm)].map(([, name]) => name);
-const containers = [...preset.matchAll(/^\s*--container-([a-z]+(?:-[a-z]+)*):/gm)].map(([, name]) => name);
+// The preset's theme variables, which the stylesheet declares whole when it is static.
+const theme = [...declarations(await stylesheet([], 'static'), ':root, :host').keys()];
+const names = (namespace: string) =>
+    theme.flatMap((name) => new RegExp(`^--${namespace}-([a-z]+(?:-[a-z]+)*)$`).exec(name)?.[1] ?? []);
+const roles = names('text');
+const spacing = names('spacing');
+const containers = names('container');
 
 describe('cn', () => {
     it("reads the type roles from the preset's theme", () => {
@@ -44,6 +48,14 @@ describe('cn', () => {
     it.each(containers)('merges the container %s with the widths it replaces or that replace it', (name) => {
         expect(cn('max-w-md', `max-w-${name}`)).toBe(`max-w-${name}`);
         expect(cn(`max-w-${name}`, 'max-w-none')).toBe('max-w-none');
+    });
+
+    it("keeps the last colour's tone alone, whatever its role", () => {
+        expect(cn(colorClass('primary', 'solid'), colorClass('danger', 'solid'))).toBe(colorClass('danger', 'solid'));
+        const custom = cn('h-control', colorClass('danger', 'text'), colorClass('custom:brand-2', 'solid')).split(' ');
+        expect(custom).toContain('custom-color-brand-2');
+        expect(custom).not.toContain('color-danger');
+        expect(custom).not.toContain('text-(--tone-text)');
     });
 
     it("lets a grid's own gap replace GridLayout's field gaps", () => {

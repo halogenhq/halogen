@@ -21,8 +21,7 @@ import (
 func TestTheTimelineLoadsOnDemandAndWithholdsTheFee(t *testing.T) {
 	c := tests.New(t)
 	ctx := c.Context()
-	as := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	chief := as(c.Client.NewBrowser(), "admin")
+	chief := tests.As(t, c, models.RoleAdmin)
 	queue := queuetest.New(c)
 	const path = "/admin/forge/posts/2"
 	chief.WithoutRedirects().PatchJSON(path, map[string]any{"title": "The compiler handbook", "fee": 1500000}).AssertFound()
@@ -41,21 +40,20 @@ func TestTheTimelineLoadsOnDemandAndWithholdsTheFee(t *testing.T) {
 	}) {
 		t.Fatalf("fee missing from %+v", changes)
 	}
-	viewer := as(c.Client.NewBrowser(), "viewer")
+	viewer := tests.As(t, c, models.RoleViewer)
 	hidden := viewer.Get(path).AssertOK().ReloadOnly("activity").AssertOK()
 	if strings.Contains(hidden.Body, "1500000") || strings.Contains(hidden.Body, `"fee"`) {
 		t.Fatal("the board saw the fee")
 	}
 	hidden.AssertProp("activity.data.0.changes.0.label", "Title").AssertProp("activity.data.0.changes.0.new", "The compiler handbook")
 	halogentest.AssertActivityQueued(t, queue, func(j admin.ReindexPost) bool { return j.PostID == 2 && j.Actor == "1" })
-	as(c.Client.NewBrowser(), "editor").Get("/admin/forge/activity").AssertForbidden()
+	tests.As(t, c, models.RoleEditor).Get("/admin/forge/activity").AssertForbidden()
 }
 
 func TestAnActivityFilterAndPruneKeepOnlyTheMatchingEntries(t *testing.T) {
 	c := tests.New(t)
 	ctx := c.Context()
-	as := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	chief := as(c.Client.NewBrowser(), "admin")
+	chief := tests.As(t, c, models.RoleAdmin)
 	chief.WithoutRedirects().PatchJSON("/admin/forge/tags/1", map[string]any{"name": "Rust language", "handle": "rust"}).AssertFound()
 	c.Travel(366 * 24 * time.Hour)
 	chief.WithoutRedirects().PatchJSON("/admin/forge/tags/2", map[string]any{"name": "Laravel framework", "handle": "laravel"}).AssertFound()
@@ -74,8 +72,8 @@ func TestAnActivityFilterAndPruneKeepOnlyTheMatchingEntries(t *testing.T) {
 func TestPublishingRecordsOnlyTheSuccessfulMembersOfTheBatch(t *testing.T) {
 	c := tests.New(t)
 	ctx := c.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(c.Client.NewBrowser(), "editor")
-	halogentest.CallBulkAction(editor.WithoutRedirects(), "/admin/forge/posts", "publish-selected", []string{"1", "2", "4", "12"}, nil).AssertFound()
+	editor := tests.As(t, c, models.RoleEditor)
+	halogentest.CallBulkAction(editor.WithoutRedirects(), "/admin/forge/posts", "publish-selected", []any{"1", "2", "4", "12"}, nil).AssertFound()
 	halogentest.AssertActivityNotLogged(t, ctx, admin.Activity, "/admin", "posts", 2)
 	entry := halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 4, func(e activitylog.Entry) bool {
 		return e.Event == "publish-selected" && e.Batch != nil && *e.Batch != ""
@@ -87,7 +85,7 @@ func TestPublishingRecordsOnlyTheSuccessfulMembersOfTheBatch(t *testing.T) {
 
 func TestActivityFollowsLiveSharedRecordsAcrossTitles(t *testing.T) {
 	c := tests.New(t)
-	chief := halogentest.ActAsFirst[models.User](t, c.Context(), "role")(c.Client.NewBrowser(), "admin")
+	chief := tests.As(t, c, models.RoleAdmin)
 	chief.Get("/admin/forge/activity").AssertOK().AssertProp("records.data", []any{})
 	chief.WithoutRedirects().PatchJSON("/admin/forge/meetups/1/agenda-items/3", map[string]any{
 		"title": "Production observability", "starts_at": "20:30:00", "minutes": 20,
@@ -99,18 +97,17 @@ func TestActivityFollowsLiveSharedRecordsAcrossTitles(t *testing.T) {
 
 func TestTheStaffHeaderOpensTheActorsHistory(t *testing.T) {
 	c := tests.New(t)
-	as := halogentest.ActAsFirst[models.User](t, c.Context(), "role")
-	for _, role := range []string{"admin", "viewer"} {
-		page := as(c.Client.NewBrowser(), role).Get("/admin/forge/staff/2").AssertOK()
-		halogentest.AssertRecordActionHasURL(t, page, "", "activity", "http://example.com/admin/forge/activity?filter[user_id][]=2")
+	for _, role := range []models.Role{models.RoleAdmin, models.RoleViewer} {
+		page := tests.As(t, c, role).Get("/admin/forge/staff/2").AssertOK()
+		halogentest.AssertRecordActionHasURL(t, page, "activity", "http://example.com/admin/forge/activity?filter[user_id][]=2")
 	}
-	halogentest.AssertHeaderActionHidden(t, as(c.Client.NewBrowser(), "editor").Get("/admin/forge/staff/2").AssertOK(), "activity")
+	halogentest.AssertHeaderActionHidden(t, tests.As(t, c, models.RoleEditor).Get("/admin/forge/staff/2").AssertOK(), "activity")
 }
 
 func TestARefusedSaveLeavesNoHistoryOrIndexingJob(t *testing.T) {
 	c := tests.New(t)
 	ctx := c.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(c.Client.NewBrowser(), "editor")
+	editor := tests.As(t, c, models.RoleEditor)
 	queue := queuetest.New(c)
 	editor.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Taken"}).AssertFound()
 	editor.From("/admin/forge/posts/2/edit").PatchJSON("/admin/forge/posts/2", map[string]any{"title": "Taken"}).
@@ -122,7 +119,7 @@ func TestARefusedSaveLeavesNoHistoryOrIndexingJob(t *testing.T) {
 func TestADeletedPostLeavesItsHistoryOnlyWithItsOwnTitle(t *testing.T) {
 	c := tests.New(t)
 	ctx := c.Context()
-	chief := halogentest.ActAsFirst[models.User](t, ctx, "role")(c.Client.NewBrowser(), "admin")
+	chief := tests.As(t, c, models.RoleAdmin)
 	chief.WithoutRedirects().PostJSON("/admin/forge/posts/5/actions/delete", map[string]any{}).AssertFound()
 	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 5, func(e activitylog.Entry) bool {
 		return e.Event == "deleted" && slices.ContainsFunc(e.Changes.V, func(change halogen.FieldChange) bool {

@@ -54,13 +54,13 @@ ProductResource can't search `sku`: write its column as `Product::sku` in `table
 
 Name the searchable model column directly in `table()`.
 
-### An engine mode hidden from the macro
+### An engine search without its engine
 
 ```text
-ProductResource searches its search engine only when `table()` names `SearchMode::Engine` itself
+ProductResource searches a search engine that it doesn't name: replace `search_mode(SearchMode::Engine)` with `search_engine(Post::search)`, the query of the model's `#[model(searchable)]`
 ```
 
-Write `.search_mode(SearchMode::Engine)` directly in `table()` so the macro emits engine-search code.
+Pass the searchable model's query to [`search_engine`](../tables/search.md), here `Product::search`. It sets the mode too.
 
 ### A column action absent from the row actions
 

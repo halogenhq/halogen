@@ -5,6 +5,7 @@
 use halogen::action::{PageAction, PageActions};
 use halogen::form::{Form, FormState, TextInput};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
+use halogen::testing::AssertableHalogenPage;
 use halogen::testing::prelude::*;
 use halogen::widgets::{Context, StatsOverviewWidget, Widget, Widgets};
 use halogen::{

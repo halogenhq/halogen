@@ -1,6 +1,6 @@
 ---
 title: "@halogenhq/core"
-description: Find the shared JavaScript types and functions for custom components, asset modules, browser storage and renderer startup.
+description: Find the shared JavaScript types and functions for custom components, asset modules, server requests, browser storage and renderer startup.
 type: reference
 related:
   - shared/javascript-react
@@ -13,14 +13,14 @@ Use `@halogenhq/core` for the [contract](schema.md) types and the browser rules 
 
 | Import from | When you need |
 |---|---|
-| `@halogenhq/core` | Wire types, component props, formatting, storage and the renderer's shared functions |
+| `@halogenhq/core` | Wire types, component props, requests, formatting, storage and the renderer's shared functions |
 | [`@halogenhq/core/registry`](#registry-entry) | To register or look up components in an [asset module](asset-module-contract.md) |
 | [Feature entries](#feature-entries) | The logic a particular page or control uses |
 | [CSS and catalog entries](#css-and-catalog-entries) | Styles, fonts and English messages |
 
 ## Contract and component types
 
-The package root exports the types generated from `contract/v1/*.schema.json`. These include `Resource`, `Form`, `Table`, `Expr`, `ResourceRecord`, `SharedProps`, `Flash` and the props of each [page](pages.md). `VERSION` identifies the schema version and `LUCIDE_VERSION` identifies the icon release.
+The package root exports the types generated from `contract/v1/*.schema.json`. These include `Resource`, `Form`, `Table`, `Expr`, `ResourceRecord`, `SharedProps`, `Flash`, the props of each [page](pages.md) and the bodies of each [JSON endpoint](routes.md). `VERSION` identifies the schema version and `LUCIDE_VERSION` identifies the icon release.
 
 A form's `Component` can come from an application or plugin. Call `isBuiltin(component)` before switching on `component.component` to narrow the type to the built-ins. Use `isBuiltinColumn(column)` for the same check on a table column.
 
@@ -43,6 +43,8 @@ For a [custom component](custom-components.md), supply the props type generated 
 
 A field, column or entry receives `V | null` as its value. A field's `onChange` accepts the same type. If you omit `V`, a field accepts any form value and a column or entry receives `unknown`.
 
+A `ResourceRecord` holds the record's columns as `unknown`. Beside them the server can add `$title`, the title that the resource words for the record, and `$cells`, what the columns' callbacks give each cell. Read them with `recordTitle(resource, record)` and `cellState(record, name)`.
+
 ## Inertia's page types
 
 If your application reads the page through an adapter's `usePage`, declare Inertia's configuration once in your application. The renderer's own declaration applies only to its sources.
@@ -62,7 +64,7 @@ declare module '@inertiajs/core' {
 
 The intersection with `PageProps` supplies the index signature that the generated `SharedProps` interface lacks.
 
-## Requests and the page shown
+## Follow requests and the page
 
 Importing core registers no listeners. In a renderer, call both functions before `createInertiaApp` so the first `navigate` event reaches core. Call them in your test setup too.
 
@@ -79,6 +81,27 @@ followPage();
 | `followPage()` | Reads the shared props on `navigate` for `toastTranslator`, `toastPanelPath` and `toastPlacement`. |
 
 Each function returns a callback that stops its listeners. Calling it again while the listeners are active returns the same callback. Without tracking, writes have no pending requests to wait for. Without page props, the toaster lacks the panel path and displays catalog keys.
+
+## Request JSON
+
+`requestJson<T>(config, { background })` sends a request through Inertia's client, with its XSRF token and the application's request handlers, and returns the parsed answer. `config` takes the client's `method`, `url`, `params`, `data`, `headers`, `signal` and `onUploadProgress`. An object in `data` goes as JSON and a `FormData` as multipart. An empty answer returns `undefined`.
+
+```ts {title="resources/js/halogen/low-stock.ts"}
+import { requestJson } from '@halogenhq/core';
+
+export function lowStock(url: string, signal: AbortSignal): Promise<{ count: number }> {
+    return requestJson<{ count: number }>({ method: 'get', url, signal }, { background: true });
+}
+```
+
+Set `background` for a request that the user doesn't wait on, such as a lazy read or an upload. It starts once no write is in flight, since both would change the same session. Leave it unset for a write that the user started.
+
+A refusal rejects with Inertia's `HttpResponseError`. Pass it to these readers, which return `undefined` when the answer holds neither.
+
+| Function | Returns |
+|---|---|
+| `errorMessage(failure)` | The `message` of the answer, such as a policy's refusal |
+| `fieldErrors(failure)` | The first message of each field of a `422`, by the field's path |
 
 ## Registry entry
 
@@ -104,7 +127,7 @@ Components, pages and elements share one namespace. Registration throws an error
 | `formatNumber` | Format a number or amount in the panel's formatting locale, returning `null` for invalid input |
 | `formatDate` | Format a timestamp, calendar date or wall time as text, machine value and full text, or return `null` for invalid input |
 | `limitWords`, `splitList` | Limit text at a word boundary or split it into trimmed items |
-| `colorClass`, `isColor`, `chartColor` | Select classes by colour role, check a schema colour or colour a chart mark |
+| [`colorClass`](#color-classes), `isColor`, `chartColor` | Select classes by color role, check a schema color or color a chart mark |
 | `cspNonce` | Read the request nonce for scripts and styles created in the browser |
 | `isSafeUrl` | Check that a URL resolves to `http:`, `https:`, `mailto:` or `tel:` |
 | `openDatabaseNotifications` | Open the notification drawer on panels that provide it |
@@ -113,11 +136,26 @@ Components, pages and elements share one namespace. Registration throws an error
 
 Pass `panel.formattingLocale` and `panel.timezone` to the date formatter to match the panel's columns.
 
+### Color classes
+
+`colorClass(color, role)` returns the classes that draw a schema color in one role. It takes a built-in color or a `custom:<name>` that the panel registers.
+
+| Role | Draws |
+|---|---|
+| `text`, `solidText` | Text in the readable tone, or an icon in the solid |
+| `subtle`, `tint` | The subtle fill with its text, or the fill alone |
+| `surface` | A tinted surface with its boundary and text, such as a banner's |
+| `solid`, `outline` | A filled or an outlined control with its hover |
+| `pressed`, `checked`, `unchecked` | A toggle or a switch in that state |
+| `chart` | The CSS color of a chart mark rather than a class |
+
+The classes read the [`--tone` variables](design-tokens.md#color-tones) of the element, so give an element one color. `tokens.css` sets them for the built-in colors and the panel's stylesheet for the registered ones.
+
 ## Browser storage and drafts
 
 Use `userStorageKey(name, owner, path)` to scope a preference to a user, tenant and path. Pass the page's shared props as `owner`. Use `storageOwnerKey(owner)` when the stored object carries its own owner.
 
-| Root export | Behaviour |
+| Root export | Behavior |
 |---|---|
 | `writeJson(key, value)` | Stores the JSON representation of the value, including quotes around a string |
 | `readJson<T>(key)` | Parses the stored JSON. Missing, inaccessible or malformed data returns `null`. The type argument doesn't validate the shape. |
@@ -145,6 +183,7 @@ Import these subpaths from `@halogenhq/core` with the feature that needs them.
 
 | Entry | Purpose |
 |---|---|
+| `./form-session` | Run a form's values, validation, live updates, conflicts and save with `createFormSession` |
 | `./upload`, `./image` | Queue [uploads](uploads.md) and prepare images |
 | `./rich-content`, `./collaboration` | Handle mentions, custom blocks, Markdown images and shared documents |
 | `./discussions` | Read threads, mentions, unread state and draft keys |
@@ -157,17 +196,19 @@ Import these subpaths from `@halogenhq/core` with the feature that needs them.
 | `./tenant-menu` | Search tenants |
 | `./number-input` | Read plain digits with `readNumber(text)` or localized input with `readNumber(text, locale, currency?)`. Display values with `numberInputText` and `currencyAffix`. |
 
-For example, `uploadFile` takes an object with `panelPath`, `target`, `field`, `file` and optional `signal` and `onProgress`. It waits for writes to finish and returns the token to submit with the form.
+For example, `uploadFile` takes an object with `panelPath`, the contract's [`UploadTarget`](uploads.md#what-an-upload-is-for) as `target`, `field`, `file` and optional `signal` and `onProgress`. It waits for writes to finish and returns the token to submit with the form.
 
 ## CSS and catalog entries
 
 | Entry | Contents |
 |---|---|
-| `@halogenhq/core/tokens.css` | Light, dark, density and motion variables |
+| `@halogenhq/core/tokens.css` | Light, dark, density and motion variables, and each built-in color's tone |
 | `@halogenhq/core/preset.css` | Tailwind mappings, variants and pattern CSS |
 | `@halogenhq/core/fonts.css` | Font stylesheets |
 | `@halogenhq/core/plugin.css` | Plugin utilities and patterns without preflight or token values |
 | `@halogenhq/core/lang/en.json` | English messages |
+
+The preset's `rich-content` utility styles the HTML of a rich editor or of rendered Markdown: its headings, lists, quotes, code, links, images, tables and columns. Sanitize the HTML before you show it.
 
 The package marks only CSS files as side effects. Bundlers can drop unused script exports. The panel's import map covers selected runtime entries. Follow the generated build configuration to externalize those entries in an asset module.
 

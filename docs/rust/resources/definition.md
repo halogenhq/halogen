@@ -40,7 +40,7 @@ error[E0407]: method `rule` is not a member of trait `halogen::ResourceHooks`
 | [Access](#policy-and-user) | `policy`, `user` | Policy required, user `crate::models::User` |
 | [Names](#names) | `slug`, `model_label`, `plural_model_label`, `navigation_label` | Derived from model or row |
 | [Navigation](#navigation) | `navigation`, `navigation_icon`, `navigation_active_icon`, `navigation_group`, `navigation_parent_item`, `navigation_sort` | Visible with no explicit placement |
-| [Pages](#page-shape) | `simple`, `view`, `max_content_width`, `without_sticky_form_actions` | Full pages, shared Update check, panel width, sticky actions |
+| [Pages](#page-shape) | `simple`, `max_content_width`, `without_sticky_form_actions` | Full pages, panel width, sticky actions |
 | [Identity](#record-identity) | `record_title_attribute`, `version`, `without_version_check` | Route key and timestamp or hash |
 | [Registrations](#registrations) | `configuration` | One registration |
 | [Writes](#write-behaviour) | `database_transactions`, `autosave`, `input`, `soft_deletes` | Panel transaction setting, no autosave, no extra input, no trash |
@@ -48,7 +48,7 @@ error[E0407]: method `rule` is not a member of trait `halogen::ResourceHooks`
 | [Search](#search) | `globally_searchable_attributes`, `global_search_results_limit`, `global_search_sort`, `split_global_search_terms` | Off until configured, ten results, position zero, table term splitting |
 | [Hierarchy](#hierarchy-and-tenancy) | `cluster`, `parent`, `parent_relationship`, `tenant`, `tenant_ownership_relationship`, `without_tenant_scope`, `requires_tenant_subscription` | No parent or cluster, subscription follows panel |
 
-A flag such as `simple` stands alone, and a boolean argument such as `view = true` takes its value. The macro refuses an argument given twice, and for an unknown one it lists the names it accepts.
+A flag such as `simple` stands alone, and a boolean argument such as `navigation = false` takes its value. The macro refuses an argument given twice, and for an unknown one it suggests the closest name it accepts.
 
 ### Record source
 
@@ -60,17 +60,17 @@ The operations the resource offers decide which methods its [policy](authorizati
 
 ### Names
 
-The [naming rule](../reference/routes.md) splits the declared name into words: `OrderItem` gives **order item**, **Order Items** and `order-items`, and `OauthClient` gives `oauth-clients`. The label arguments override the singular, the plural and the navigation label.
+The [naming rule](../reference/routes.md) splits the declared name into words: `OrderItem` gives **order item**, **Order Items** and `order-items`, and `OauthClient` gives `oauth-clients`. The label arguments override the singular, the plural and the navigation label with words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 The macro checks declared slugs and those derived from the model, so a name in another script needs a slug of its own. The boot check covers kebab case and collisions, values that only exist at run time included.
 
 ### Navigation
 
-Icons and groups are typed. A parent item names another resource. The active icon is the resting one unless set. Lower sort positions come first, and unsorted items follow in registration order. `navigation = false` hides the item and keeps its routes. [Navigation and badges](labels-and-urls.md) has the details.
+An icon is a variant of `Icon`. `navigation_group` takes the group's label, usually a variant of an enum that derives `HasLabel`, as `Department::Sales`. A parent item names another resource. The active icon is the resting one unless set. Lower sort positions come first, and unsorted items follow in registration order. `navigation = false` hides the item and keeps its routes. [Navigation and badges](labels-and-urls.md) has the details.
 
 ### Page shape
 
-[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `view = true` gives the [View](view-page.md) page an ability of its own. `max_content_width` sets the pages' width, and `without_sticky_form_actions` puts the form's actions below it.
+[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. The [View](view-page.md) page takes no argument: the policy's `view` authorizes it, or `update` when the policy has none. `max_content_width` sets the pages' width, and `without_sticky_form_actions` puts the form's actions below it.
 
 ### Record identity
 
@@ -82,7 +82,7 @@ A configuration type implements `ResourceConfiguration` and `Default`, and each 
 
 ### Write behaviour
 
-`database_transactions` overrides the panel's choice of whether writes run in a transaction. A check that has to be atomic runs in one either way. `autosave` takes the idle `Duration` after which a form saves itself. `input` names a typed value that the create and save hooks take beside the form's data. [Soft deletes](soft-deletes.md) need a nullable timestamp column and the abilities to restore and to delete for good.
+`database_transactions` overrides the panel's choice of whether writes run in a transaction. A check that has to be atomic runs in one either way. `autosave` takes the length of the pause after which a form saves itself, such as `Duration::from_secs(5)`. `input` names a typed value that the create and save hooks take beside the form's data. [Soft deletes](soft-deletes.md) need a nullable timestamp column and the abilities to restore and to delete for good.
 
 ### Data exposure
 

@@ -8,11 +8,9 @@ import {
 } from '@ui-sdk/react/trigger-menu';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * The suggestions of a Trigger Menu, such as the users an `@` mentions: a polite status that says how many match or
- * that they load, in the panel's language, and the list at the caret, in the top layer, drawn as the registry draws a
- * menu. The menu above it holds the triggers and the editor.
- */
+// The suggestions of a Trigger Menu, such as the users an `@` mentions: a polite status that says how many match or
+// that they load, in the panel's language, and the list at the caret, in the top layer, drawn as the registry draws a
+// menu. The menu above it holds the triggers and the editor.
 export function MentionList({ label, empty }: { label: string; empty: string }) {
     const t = useTranslator();
     const loading = t('controls.pending');

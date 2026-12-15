@@ -69,8 +69,11 @@ pub(crate) const PANEL_SEGMENTS: [&str; 23] = [
 ];
 
 /// The path segments under a record that its own routes take, which no page of the record may.
-pub(crate) const RECORD_SEGMENTS: [&str; 8] = [
+pub(crate) const RECORD_SEGMENTS: [&str; 11] = [
     "edit",
+    "action-modal",
+    "expansion",
+    "record-view",
     "columns",
     "fields",
     "actions",
@@ -771,10 +774,15 @@ fn signed_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
 }
 
 /// The routes of the resources' lists and View pages, at `/{resource}` under the panel's path or a
-/// cluster's prefix, which a panel with guest access opens to guests.
+/// cluster's prefix, with the reads that they make apart from the page, a row's expansion and a
+/// record's View in a modal, which a panel with guest access opens to guests. Both reads are under
+/// their record, since a fixed segment beside `/{key}` would take the place of the record whose key
+/// it is.
 fn readable_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route.get("/{resource}", resources::index::<U, I>);
     route.get("/{resource}/{key}", resources::show::<U, I>);
+    route.get("/{resource}/{key}/expansion", resources::expansion::<U, I>);
+    route.get("/{resource}/{key}/record-view", resources::record_view::<U, I>);
 }
 
 /// The routes of the resources' other pages and writes, at `/{resource}` under the panel's path or a
@@ -799,6 +807,8 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
     route.prefix(&format!("/{{{PARENT}}}/{{{PARENT_KEY}}}")).group(|route| {
         collection_routes::<U, I>(route, has_saved_views, import_uploads);
         route.get("/{resource}/{key}", resources::show::<U, I>);
+        route.get("/{resource}/{key}/expansion", resources::expansion::<U, I>);
+        route.get("/{resource}/{key}/record-view", resources::record_view::<U, I>);
         record_routes::<U, I>(route, import_uploads);
         record_page_routes::<U, I>(route);
     });
@@ -863,9 +873,10 @@ fn collection_routes<U: PanelUser, I: PanelId>(
     route.get("/{resource}/columns/{column}/options", column_updates::options::<U, I>);
 }
 
-/// The routes of a record's edit page and its writes, at `/{resource}/{key}`.
+/// The routes of a record's edit page, its actions' modals and its writes, at `/{resource}/{key}`.
 fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: LimitUploads) {
     route.get("/{resource}/{key}/edit", resources::edit::<U, I>);
+    route.get("/{resource}/{key}/action-modal", action_runs::modal::<U, I>);
     route
         .patch("/{resource}/{key}", resources::update::<U, I>)
         .middleware(HandlePrecognitiveRequests);
@@ -890,6 +901,10 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
     route.get(
         "/{resource}/{key}/relations/{relation}/{related}",
         relation_managers::edit::<U, I>,
+    );
+    route.get(
+        "/{resource}/{key}/relations/{relation}/{related}/action-modal",
+        relation_managers::modal::<U, I>,
     );
     route
         .patch(

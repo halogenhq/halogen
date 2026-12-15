@@ -225,7 +225,12 @@ export function HeaderActions({ resource, record, actions, states: given, choice
     const { panel } = usePage().props;
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
-    const runner = useActionRunner(resource.slug, base, actions, 'resource');
+    const runner = useActionRunner({
+        slug: resource.slug,
+        resourceUrl: base,
+        deepLinks: actions,
+        uploads: { resource: resource.slug },
+    });
     const { states, url, run } = recordActionRun(
         {
             items: actions,
@@ -283,7 +288,11 @@ export function ResourceHeaderActions({
     className,
 }: ResourceHeaderProps) {
     const { panel } = usePage().props;
-    const runner = useActionRunner(resource.slug, `${panel.path}/${resource.slug}`, undefined, 'resource');
+    const runner = useActionRunner({
+        slug: resource.slug,
+        resourceUrl: `${panel.path}/${resource.slug}`,
+        uploads: { resource: resource.slug },
+    });
     const resourceActions = useResourceActions(resource, runner);
     const flat = actionsOf(actions);
     const running = flat.find(resourceActions.isRunning)?.name;

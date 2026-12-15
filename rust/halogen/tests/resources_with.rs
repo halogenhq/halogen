@@ -6,10 +6,11 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use halogen::action::{Fail, PanelBulkAction, PanelRecordAction, PanelResourceAction};
+use halogen::action::{Fail, Outcome, PanelBulkAction, PanelRecordAction, PanelResourceAction};
 use halogen::form::{Form, FormData, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
+use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
 use halogen::{
     Action, ActionDefinition, ActionResult, Admin, Panel, PanelColumn, Plugin, RecordAbility, ResourceAbility,
@@ -162,7 +163,7 @@ impl ShredderPolicy {
     }
 }
 
-#[halogen::resource(store = Notes, policy = DraftPolicy, user = User, slug = "drafts", view = true)]
+#[halogen::resource(store = Notes, policy = DraftPolicy, user = User, slug = "drafts")]
 impl halogen::StoreHooks for DraftResource {
     fn form(form: Form<Note>) -> Form<Note> {
         form.components((TextInput::new(Note::text),))
@@ -173,7 +174,7 @@ impl halogen::StoreHooks for DraftResource {
     }
 }
 
-#[halogen::resource(store = Notes, policy = ArchivePolicy, user = User, slug = "archive", view = true, without_create_page)]
+#[halogen::resource(store = Notes, policy = ArchivePolicy, user = User, slug = "archive", without_create_page)]
 impl halogen::StoreHooks for ArchiveResource {
     fn form(form: Form<Note>) -> Form<Note> {
         form.components((TextInput::new(Note::text),))
@@ -184,7 +185,7 @@ impl halogen::StoreHooks for ArchiveResource {
     }
 }
 
-#[halogen::resource(store = Notes, policy = ShredderPolicy, user = User, slug = "shredder", view = true, without_create_page, without_edit_page)]
+#[halogen::resource(store = Notes, policy = ShredderPolicy, user = User, slug = "shredder", without_create_page, without_edit_page)]
 impl halogen::StoreHooks for ShredderResource {
     fn form(form: Form<Note>) -> Form<Note> {
         form.components((TextInput::new(Note::text),))

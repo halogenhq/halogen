@@ -13,8 +13,6 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
-	"halogenhq.dev/halogen/halogentest"
-
 	"demo/models"
 	"demo/tests"
 )
@@ -84,7 +82,7 @@ func reads(sql, table string) bool {
 func postsList(t *testing.T) (*queryLog, *webtest.Response) {
 	log, listen := listening()
 	client := tests.New(t, listen)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	list := editor.Get("/admin/forge/posts").AssertOK()
 	log.take()
 

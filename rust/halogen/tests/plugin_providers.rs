@@ -215,8 +215,7 @@ async fn a_hosts_second_factor_is_set_up_and_turned_off_from_the_profile(app: Ap
     let profile = app
         .halogen()
         .page::<Profile>()
-        .acting_as(&user)
-        .with_multi_factor_challenge_passed(&user)
+        .acting_as_past_challenge(&user)
         .await
         .assert_ok()
         .assert_halogen();
@@ -226,14 +225,12 @@ async fn a_hosts_second_factor_is_set_up_and_turned_off_from_the_profile(app: Ap
 
     app.post(set_up)
         .json(json!({ "code": CODE }))
-        .acting_as(&user)
-        .with_multi_factor_challenge_passed(&user)
+        .acting_as_past_challenge(&user)
         .await
         .assert_forbidden();
     app.post("/admin/multi-factor-authentication/sms/actions/disable-sms")
         .json(json!({}))
-        .acting_as(&user)
-        .with_multi_factor_challenge_passed(&user)
+        .acting_as_past_challenge(&user)
         .await
         .assert_redirect();
     assert!(!is_enrolled(&user));

@@ -5,17 +5,19 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+
+	"halogenhq.dev/halogen/i18n"
 )
 
 func TestAnImportMapsTheFilesHeadersToItsColumns(t *testing.T) {
 	importer := &Importer{Columns: []ImportColumn{
-		{Name: "email", Label: "Email", Required: true, Guesses: []string{"E-mail"}},
-		{Name: "first_name", Label: "First name", Required: true},
-		{Name: "locale", Label: "Locale"},
+		{Name: "email", Label: i18n.LabelOf("Email"), Required: true, Guesses: []string{"E-mail"}},
+		{Name: "first_name", Label: i18n.LabelOf("First name"), Required: true},
+		{Name: "locale", Label: i18n.LabelOf("Locale")},
 	}}
 	header := []string{" e-mail ", "Locale", "Name"}
 
-	positions, missing := importer.Map(header, nil)
+	positions, missing := importer.Map(t.Context(), header, nil)
 	if want := map[string]int{"email": 0, "locale": 1}; !reflect.DeepEqual(positions, want) {
 		t.Errorf("guessed %v, want %v", positions, want)
 	}
@@ -24,7 +26,7 @@ func TestAnImportMapsTheFilesHeadersToItsColumns(t *testing.T) {
 	}
 
 	name := "Name"
-	positions, missing = importer.Map(header, map[string]*string{"first_name": &name, "locale": nil})
+	positions, missing = importer.Map(t.Context(), header, map[string]*string{"first_name": &name, "locale": nil})
 	if want := map[string]int{"email": 0, "first_name": 2}; !reflect.DeepEqual(positions, want) || len(missing) != 0 {
 		t.Errorf("mapped %v and missed %v, want %v", positions, missing, want)
 	}

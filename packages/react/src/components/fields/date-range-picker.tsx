@@ -1,4 +1,5 @@
 import { errorId, type DateRangePicker, type DateTimePicker, type FieldProps } from '@halogenhq/core';
+import { zoneNote, type Parts } from '@halogenhq/core/date-time';
 import {
     createDatePickerController,
     DatePicker,
@@ -10,27 +11,22 @@ import { CalendarIcon } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import {
     calendarProps,
-    DATE_BOX,
-    INPUT,
     inputWidth,
     POPUP,
     TimeControl,
     usePickerParts,
     usePickerZone,
     ZoneNote,
-    zoneNote,
-    type Parts,
 } from '@/components/fields/date-time-picker';
-import { controlState } from '@/components/fields/control-state';
+import { controlState, groupControlState } from '@/components/fields/control-state';
 import { FieldHeading } from '@/components/fields/field-label';
-import { Button } from '@/components/ui/button';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
-/** One end of a range: the picker of its column, with the props that write the column. */
 export type RangeEnd = FieldProps<DateTimePicker>;
 
 // One calendar picks both ends, so a range is whole or empty: a date typed at one end alone writes nothing, and once its
@@ -120,7 +116,13 @@ export function DateRangePickerField({
                             >
                                 <FieldHeading component={field.component} id={field.id} />
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <div className={DATE_BOX} style={inputWidth(field.component)}>
+                                    <InputGroup
+                                        className={cn(
+                                            'h-control max-w-(--input-width)',
+                                            controlState({ readOnly, disabled }),
+                                        )}
+                                        style={inputWidth(field.component)}
+                                    >
                                         <DatePickerInput
                                             end={isEnd}
                                             ref={(input) => {
@@ -135,31 +137,30 @@ export function DateRangePickerField({
                                             onKeyDown={(event) => event.key === 'Enter' && note()}
                                             aria-invalid={!!error}
                                             aria-describedby={describedBy}
-                                            className={cn(INPUT, 'pe-9', controlState({ readOnly, disabled }))}
+                                            render={<InputGroupInput className={groupControlState({ disabled })} />}
                                         />
-                                        {isEnd ? (
-                                            // The picker's trigger is one part, the start's; the end's opens it too.
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon-xs"
-                                                aria-haspopup="dialog"
-                                                aria-label={chooseLabel}
-                                                disabled={field.disabled}
-                                                onClick={() => controller.toggle()}
-                                                className={TRIGGER}
-                                            >
-                                                <CalendarIcon aria-hidden="true" />
-                                            </Button>
-                                        ) : (
-                                            <DatePickerTrigger
-                                                aria-label={chooseLabel}
-                                                render={<Button variant="ghost" size="icon-xs" className={TRIGGER} />}
-                                            >
-                                                <CalendarIcon aria-hidden="true" />
-                                            </DatePickerTrigger>
-                                        )}
-                                    </div>
+                                        <InputGroupAddon align="inline-end">
+                                            {isEnd ? (
+                                                // The picker's trigger is one part, the start's; the end's opens it too.
+                                                <InputGroupButton
+                                                    size="icon-xs"
+                                                    aria-haspopup="dialog"
+                                                    aria-label={chooseLabel}
+                                                    disabled={field.disabled}
+                                                    onClick={() => controller.toggle()}
+                                                >
+                                                    <CalendarIcon aria-hidden="true" />
+                                                </InputGroupButton>
+                                            ) : (
+                                                <DatePickerTrigger
+                                                    aria-label={chooseLabel}
+                                                    render={<InputGroupButton size="icon-xs" variant="ghost" />}
+                                                >
+                                                    <CalendarIcon aria-hidden="true" />
+                                                </DatePickerTrigger>
+                                            )}
+                                        </InputGroupAddon>
+                                    </InputGroup>
                                     {!field.component.withoutTime && (
                                         <TimeControl
                                             component={field.component}
@@ -187,6 +188,3 @@ export function DateRangePickerField({
         </FieldSet>
     );
 }
-
-/** A date's calendar button, inside the end of its input. */
-const TRIGGER = 'absolute end-1.5 top-1/2 -translate-y-1/2 text-muted-foreground';

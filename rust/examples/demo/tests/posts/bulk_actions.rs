@@ -1,12 +1,13 @@
 //! The posts' bulk actions and built-in actions: "Publish selected" on the selected posts, Delete on
 //! the selection and in the rows, and Edit, with their write events.
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 use app::admin::actions::PublishSelected;
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, Stage};
-use halogen::action::{DeleteAction, DeleteBulkAction, EditAction};
+use halogen::action::{DeleteAction, DeleteBulkAction, EditAction, Outcome};
 use halogen::events::{ActionRan, BulkActionRan, FieldChange, RecordDeleted};
+use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
 use halogen::{Color, Notification, Status};
 use laravel::event;
@@ -27,7 +28,7 @@ async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Ap
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_bulk_action_visible::<PublishSelected>()
@@ -47,7 +48,7 @@ async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Ap
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_halogen()
         .assert_bulk_action_hidden::<PublishSelected>()
@@ -82,7 +83,7 @@ async fn publish_selected_reports_each_selected_post(app: Application) -> larave
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<PostResource, PublishSelected>([ready.id, draft.id, published.id, theirs.id], ())
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -129,7 +130,7 @@ async fn publish_selected_reports_each_selected_post(app: Application) -> larave
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<PostResource, PublishSelected>([pitched.id], ())
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -157,7 +158,7 @@ async fn publish_selected_rejects_a_post_changed_since_the_editor_selected_it(ap
         .tenant(&forge)
         .versions(selected)
         .call_bulk_action::<PostResource, PublishSelected>([kept.id, rewritten.id], ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -189,7 +190,7 @@ async fn a_bulk_action_on_every_matching_record_follows_the_search(app: Applicat
         .tenant(&forge)
         .search(&rust.id.to_string())
         .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -203,7 +204,7 @@ async fn a_bulk_action_on_every_matching_record_follows_the_search(app: Applicat
         .tenant(&forge)
         .search("laravel")
         .call_bulk_action_on_matching::<PostResource, PublishSelected>(())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -231,7 +232,7 @@ async fn the_bulk_delete_deletes_each_record_and_dispatches_its_events(app: Appl
     app.halogen()
         .tenant(&forge)
         .call_bulk_action::<PostResource, DeleteBulkAction>(drafts.iter().map(|post| post.id), ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
@@ -260,7 +261,7 @@ async fn the_rows_offer_edit_and_delete_where_the_policy_allows(app: Application
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("resource.table.recordActions.2.group.2.name", "edit")
@@ -290,14 +291,14 @@ async fn edit_leads_to_the_edit_page_of_the_records_the_policy_lets_the_user_upd
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, EditAction>(post.id, ())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_redirect_to(app.halogen().tenant(&forge).edit_url::<PostResource>(post.id));
     // A moderator reads the posts and edits none.
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, EditAction>(post.id, ())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .await
         .assert_forbidden();
     Ok(())

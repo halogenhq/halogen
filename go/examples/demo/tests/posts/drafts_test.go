@@ -43,9 +43,8 @@ func fillDrafts(t *testing.T, client *laraveltest.Client, role models.Role) {
 
 func TestAWriterStartsNoPostPastTheirDraftsWhereAnEditorDoes(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 	fillDrafts(t, client, models.RoleAuthor)
-	refused := actAs(client.Client.NewBrowser(), "author").From("/admin/forge/posts/create").
+	refused := tests.As(t, client, models.RoleAuthor).From("/admin/forge/posts/create").
 		PostJSON("/admin/forge/posts", map[string]any{"title": "One too many"})
 	halogentest.AssertNotified(t, refused, schema.StatusDanger,
 		fmt.Sprintf("You have %d drafts. Publish or delete one before starting another.", admin.MaxDrafts))
@@ -53,7 +52,7 @@ func TestAWriterStartsNoPostPastTheirDraftsWhereAnEditorDoes(t *testing.T) {
 
 	// The cap holds writers alone: an editor's drafts are the magazine's own.
 	fillDrafts(t, client, models.RoleEditor)
-	actAs(client.Client.NewBrowser(), "editor").WithoutRedirects().
+	tests.As(t, client, models.RoleEditor).WithoutRedirects().
 		PostJSON("/admin/forge/posts", map[string]any{"title": "One more"}).AssertFound()
 	client.AssertDatabaseHas("posts", db.Values{"title": "One more"})
 }

@@ -314,6 +314,8 @@ pub struct Table<M> {
     pub(crate) split_search_terms: bool,
     search_callback: Option<callback::QueryClosure>,
     pub(crate) search_mode: SearchMode,
+    /// The model's search engine, which `search_engine` sets: a `search::EngineKeys<M>`.
+    search_engine: Option<Arc<dyn Any + Send + Sync>>,
     search_language: Option<&'static str>,
     search_placeholder: Option<Label>,
     search_debounce: Option<Duration>,
@@ -352,8 +354,8 @@ pub struct Table<M> {
     layout: Vec<ColumnLayout>,
     content_grid: Option<Responsive<u8>>,
     column_groups: Vec<schema::ColumnGroup>,
-    heading: Option<String>,
-    description: Option<String>,
+    heading: Option<Label>,
+    description: Option<Label>,
     striped: bool,
     column_borders: bool,
     without_stacked_on_mobile: bool,
@@ -399,8 +401,8 @@ impl<M> std::fmt::Debug for Table<M> {
 /// What a list says when it has no records at all.
 #[derive(Debug, Clone, Default)]
 struct EmptyState {
-    heading: Option<String>,
-    description: Option<String>,
+    heading: Option<Label>,
+    description: Option<Label>,
     icon: Option<Icon>,
     /// The names of the list page's header actions that it offers.
     actions: Vec<&'static str>,
@@ -492,6 +494,7 @@ impl<M: 'static> Table<M> {
             split_search_terms: true,
             search_callback: None,
             search_mode: SearchMode::Contains,
+            search_engine: None,
             search_language: None,
             search_placeholder: None,
             search_debounce: None,
@@ -556,6 +559,7 @@ impl<M> Clone for Table<M> {
             split_search_terms: self.split_search_terms,
             search_callback: self.search_callback.clone(),
             search_mode: self.search_mode,
+            search_engine: self.search_engine.clone(),
             search_language: self.search_language,
             search_placeholder: self.search_placeholder.clone(),
             search_debounce: self.search_debounce,

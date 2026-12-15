@@ -12,6 +12,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen::schema::BuiltinFilter` types the built-in filters, and the contract's `Filter` is `BuiltinFilter | CustomFilter | OpenFilter`.
 - `TableWidget::tab` and `ListUrl::tab` open a tab with `?tab=`; Go has `TableWidget.Tab`, and `ListURL.Tab` writes `tab=`.
 - `@halogenhq/core/filters` has `FilterOf<C>` and `isBuiltinFilterName`, which takes a filter's component name.
+- `Table::search_engine(Post::search)` searches a `#[model(searchable)]` model's search engine, behind the `search` feature.
+- `halogen::store` exports every store trait: `DatabaseNotificationStore`, `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `SavedViewStore`, `AccessTokenStore`, `OauthStore` and `EnterpriseIdentityStore`, beside `RecordStore`.
+- The contract's request bodies `BulkActionRun`, `BulkSelection`, `SavedViewWrite` and `DiscussionMessageWrite`, `UploadTarget` and `RecordView`, with their Rust and Go types.
+- `@halogenhq/core` exports `requestJson`, `errorMessage` and `fieldErrors`.
+- `@halogenhq/react` exports `FilterButton`, `FilterChips`, `ActionButtonProps` and `SectionProps`.
+- `@halogenhq/core`'s `rich-content` utility styles a rich editor's HTML and rendered Markdown, and `.color-{name}` binds a built-in color's `--tone` variables.
+- `halogen::testing::FieldPath` names a field in a repeater's items (`FieldPath::item`), a builder's blocks (`FieldPath::block`) or a relationship select (`FieldPath::relationship`), and `EntryName` a relationship's or a computed entry (`EntryName::relationship`, `EntryName::computed`).
+- `AssertableHalogenPage::submitted` reads what a resource page's form submits as it opens, with the record's version.
+- `TestPanel::asset_version` reads the panel's Inertia asset version.
+- `TestPanel::action_upload` uploads a file for a field of an action's modal, and `AssertsHalogenJson::assert_upload_invalid` asserts an upload's refusal.
+- `TestPanel::dashboard_options` fetches a dashboard filter's options, and `AssertsPrecognition::assert_precognition_link_invalid` asserts a refused link of a relation manager.
+- `halogen`'s `testing` feature: `halogen::testing::FakeIdentityProvider` signs ID-JAGs and serves its JWK set, and with `passkeys`, `FakeAuthenticator` answers the panel's passkey ceremonies at `APP_URL`'s relying party.
+- `@halogenhq/core/date-time` and `@halogenhq/core/grid` hold the date, time and grid logic of the field controls, and core's `fields.css` has the `inline-label`, `editor-content` and `time-segments` utilities.
 
 ### Changed
 
@@ -48,9 +61,46 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `Panel.SocialLogin` takes only providers, and the user type finds its account through `accounts.HasSocialLogin`'s `FindForSocialLogin`.
 - Go: `TextColumn.Description`, `FileUpload.StoreFileNamesIn`, the fields' `DeriveFrom`, the form `Tab.BadgeCount`, `Table.DefaultSort`, the table `Tab.Filter` and `Tab.Constraint`, `Indicator.Removing`, `action.NewCopyClientAction` and `action.NewSetClientAction` take typed field pointers.
 - Go: `TextColumn` and `TextEntry` share one formatter, so a text entry gets the column's boot checks, and `schema.TextColumn` and `schema.TextEntry` embed `schema.TextFormat` with the wire unchanged.
+- Every setter of shown words takes a label: `impl Into<Label>` in Rust, `i18n.Words` in Go, whose catalog key is read in the request's locale. An empty state's heading and, in Go, a repeater's table column are labels too.
+- A field's helper text, hint and text slot take a catalog's key beside words and Markdown: Rust's `form::Text` converts from any `Catalog` key, and Go's `form.NewTextSlot` takes an `i18n.Label`.
+- Navigation groups match by their label: the catalog and its key for a catalog label, the words otherwise.
+- `PanelPage`'s and `Cluster`'s navigation group is `fn navigation_group() -> Option<Label>`, and `NavigationGroup::new`, `NavigationItem::group`, `PageOptions::navigation_group` and `ResourceNavigation::navigation_group` use a `Label`.
+- `#[derive(HasLabel)]` converts the enum into a `Label`, so it names a group or any other label.
+- Every Rust setter of a length of time takes `impl Into<laravel::time::ZonedDateTimeArithmetic>`, a `Span` or a `std::time::Duration`; a month counts from now.
+- `EmailAuthentication::code_expiry(10.minutes())` sets how long a mailed code lasts, and Go's `CodeExpiry` takes a `time.Duration`.
+- `Panel::content_security_policy(directive, sources)` and Go's `ContentSecurityPolicy(directive, sources...)` add sources with no closure, beside `content_security_policy_report_to`, `_report_to_panel` and `_report_only` (Go's `ContentSecurityPolicyReportTo`, `ReportToPanel` and `ReportOnly`).
+- Go: `halogentest.ReadList` returns a `ListPage` with the chained assertions of a relation manager's table, and a record's key is any value that names it.
+- Go: `halogentest`'s `AssertRecordActionVisible`, `AssertRecordActionHidden`, `AssertRecordActionEnabled`, `AssertRecordActionDisabled` and `AssertRecordActionHasURL` read a record page's header and take no key.
+- The feature stores are derives written after `#[model(..)]`: `#[derive(halogen::DatabaseNotificationStore)]` with `#[database_notification(user = User)]`, and `ActivityLogStore` with `#[activity_log(..)]`, `DiscussionStore` with `#[discussion(..)]`, `CollaborationDraftStore`, `SavedViewStore` with `#[saved_view(..)]`, `AccessTokenStore` with `#[access_token(..)]` and `OauthStore` with `#[oauth(..)]`.
+- Each store trait's `has_table` defaults to the model's table on the model's connection, and the panel's store setters take a `#[model]`.
+- The macros read their arguments with darling: a misspelt argument is "Unknown field" with the closest name, a repeated one "Duplicate field", and a flag given a value "Unexpected type".
+- An `Input`'s keys and a `Blocks` variant's tag follow serde's `rename`, `rename_all`, `flatten` and `skip`, and a flattened input's keys are the outer input's.
+- The View page asks the policy's `view` when it has one, and its `update` when it doesn't.
+- Halogen's `search` feature enables laravel-rust's `search`, and `search_mode(SearchMode::Engine)` without `search_engine` is a boot problem.
+- `halogen-macros` builds on syn 3.
+- An action's modal, a row's expansion and a record's View in a modal are JSON endpoints under the record: `GET {resource}/{key}/action-modal`, `/{key}/expansion` and `/{key}/record-view`, and a relation manager's `/{related}/action-modal`. A record page or a nested resource can't take one of their names as its slug.
+- `ResourceRecord` declares `$title` and `$cells`.
+- `ActionButton` takes `view`, `size` and `outlined` in place of `appearance`, and a button without a color is neutral.
+- `Section` is the panel's own: a named `group` whose toggle is a button at the header's end, named by the `title` that a `collapsible` section needs, with `icon`, `headingLevel`, `secondary`, `footer`, `open` and `onOpenChange`.
+- `@halogenhq/react`'s `DialogContent` and `SheetContent` name their close button in the panel's language.
+- Every schema color draws through the `--tone` variables, and `colorClass` returns the class that binds them.
+- The test kit's field helpers take a column, an input's key or a `FieldPath`: `form_field`, `assert_form_field_*`, `options`, `option_form`, `create_option`, `edit_option_form`, `update_option`, `upload`, `edit_upload`, `page_options`, `page_upload`, `record_page_options`, `record_page_upload` and `TestRelationManager::options`. `form_field` and `assert_form_field_*` need a page typed by `resource::<R>()`, and `page_options` serves a schema page's fields, where a dashboard's filters take `dashboard_options`.
+- `assert_infolist_entry_exists`, `assert_infolist_entry_hidden` and `assert_infolist_entry_state` take a column, an input's key or an `EntryName`; `column_options` takes a column, and `LoggedActivity::change` and `changed` a column or a `FieldPath`; `assert_halogen_invalid` and `assert_precognition_invalid` take columns, as `[Comment::status]`.
+- `TestPanel::action_modal::<R, A>(key)` and `footer_action_modal::<R, A, F>(key, parent)` read the modal's endpoint without an asset version, and `AssertsHalogenJson::assert_action_modal` returns its `ActionModal`.
+- Go: `halogentest.ActionModal` and `FooterActionModal` take the resource's list path and read the modal's endpoint, whose JSON holds `fill` at its root.
+- The kits find a field of a repeater's or a builder's items by its path, Rust's `FieldPath::item` and `FieldPath::block` and Go's `"speakers.name"`, and `submitted()` and `Submitted` send the items that the form starts with.
+- `acting_as_past_challenge(&user)` on `TestRequest`, `TestFormState` and `TestFormAction` acts as the user past the multi-factor challenge.
+- The test kit's traits on the framework's fakes and requests are named as verb phrases: `AssertsHalogenBroadcasts`, `AssertsCollaboration`, `AssertsQueuedExports`, `AssertsQueuedActions`, `AssertsDatabaseNotifications`, `AssertsDiscussionNotifications`, `AssertsDiscussionBroadcasts`, `AssertsDiscussionMail`, `ReadsEmailChangeLinks`, `ReadsEmailAuthenticationCodes` and `MakesPrecognitiveRequests`.
+- `assert_activity_logged` and `assert_activity_not_logged` are `TestPanel`'s own methods.
+- `halogen::testing::prelude` holds the kit's traits and `FormData`; `TestPanel`, the other types and the `assert_*` functions are imported from `halogen::testing`, `Outcome` from `halogen::action` and `SortDirection` from `halogen::table`.
+- The date and time fields and the date filter compose the registry's `InputGroup`, with the date picker's input as an `InputGroupInput`.
 
 ### Removed
 
+- `#[halogen::database_notification]`, `#[halogen::activity_log]`, `#[halogen::discussion]`, `#[halogen::collaboration_draft]`, `#[halogen::saved_view]`, `#[halogen::access_token]` and `#[halogen::oauth_store]`.
+- The `view = true` argument of `#[halogen::resource]`.
+- `halogen-macros`' `search` feature.
+- The store traits' other paths: `halogen::DatabaseNotificationStore`, `halogen::DiscussionStore` and `halogen::SavedViewStore` as traits, `activity_log::ActivityLogStore`, `ai::AccessTokenStore`, `ai::oauth::OauthStore` and `collaboration::CollaborationDraftStore`.
 - The pages' `transaction` methods, and the `record` argument of `#[halogen::page]`.
 - `mergeConflict`, `mergeSaved`, `keepEdits`, `keepLater`, `withStateValue`, `movedPaths`, `stepPatch` and `mergePatches` leave `@halogenhq/core`'s entry; the form session runs them.
 - Go's `AnyResource`, `Listing`, `OptionsQuery`, `NavigationPlace`, the `SoftDeletes` interface and the `Resource*` capability interfaces, and `Resource`'s runtime methods, such as `Boot`, `Find` and `Authorize`.
@@ -58,13 +108,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Dashboard::TITLE`, `Dashboard::NAVIGATION_LABEL` and the dashboard's navigation constants.
 - `CustomPage`'s `User`, `SLUG`, `CLUSTER`, `title`, `navigation_label` and navigation constants, and `Page`'s `title`, `navigation_label` and navigation constants.
 - The `#[filter]`, `#[tab]`, `#[ternary]`, `#[search]` and `#[sort]` marks, `Table::search_by` and `table::TAB`.
+- `EmailAuthentication::code_expiry_minutes`, Go's `CodeExpiryMinutes`, `PanelPage::NAVIGATION_GROUP`, `Cluster::NAVIGATION_GROUP` and the public `csp::ContentSecurityPolicy` (Go's `halogen.ContentSecurityPolicy`).
+- Go: `halogentest`'s package-level list assertions, such as `AssertCanSeeTableRecords` and `AssertBulkActionVisible`, and `RelationManagerTable`'s `AssertCanSeeRecords` and `AssertCanNotSeeRecords`; `ReadList` and `ReadRelationManager` share the assertions.
 - `@halogenhq/core`'s `TAB` and `stringProp`, and `filter[tab]` as the open tab.
 - Go's `QueryWithFunc`, `QueryFilter.Schema` and `table.TabKey`.
 - Go's MFA engine methods, session helpers, `Request` and `IsPasswordConfirmed` leave the public API; `accounts.MultiFactorAuthentication` keeps `App`, `Email`, `Required`, `RequiredFor` and `Provider`, and `RequirePasswordConfirmation` stays.
 - Go's `Panel` account machinery, such as `MountAccounts`, `AccountProblems`, `IsGuestRead`, `SocialProviders` and `RegistrationURL`.
+- The `actionModal` page prop and the list's `expansion` prop.
+- `@halogenhq/core`'s `CELL_STATES` and `proseClass`, and `actionUploadTarget` from `@halogenhq/core/upload`.
+- `SavedViewBody` and `MessageInput`, for the contract's `SavedViewWrite` and `DiscussionMessageWrite`.
+- `@halogenhq/react`'s `FilterTrigger`, `ActionAppearance`, `DataTable`, `EmbeddedTable`, `useAppearance`, `useBulkSelection`, `useFilterLabels`, `useFocusFirstError`, `useInitials`, `useQueryKey` and `useRouteFocus`.
+- The `ghost` value of `data-halogen-button`.
+- The preset's single-element pattern classes, such as `section-title`, `page-description` and `filter-count`.
+- `PassesMultiFactorChallenges::with_multi_factor_challenge_passed`, and `TestFormState`'s and `TestFormAction`'s.
+- `halogen::testing::ActivityLogAssertions`.
 
 ### Fixed
 
+- A bulk run that sends `keys` beside `all`, or `except` without it, is refused: a `400` in the panel and a `422` on `selection` in the HTTP API.
+- A repeater's and a builder's fields read their labels in the request's locale, as does the error over a type of block's `max_items`.
+- A relation manager that takes `AttachAction`, `DetachAction` or their kin from another function is a boot problem rather than an action that writes nothing.
 - Go: a simple page of a table source or of the Activity page links its next and previous pages with the list's search, sort and filters.
 
 ## [0.3.0] - 2026-12-15

@@ -9,14 +9,14 @@ use crate::broadcast::{NOTIFICATION_EVENT, RecordsChanged, key_text, record_chan
 /// broadcast fake recorded it:
 ///
 /// ```ignore
-/// use halogen::testing::BroadcastAssertions;
+/// use halogen::testing::AssertsHalogenBroadcasts;
 /// use laravel::broadcast;
 ///
 /// let broadcasts = broadcast::fake();
 /// app.halogen().update::<PostResource>(post.id, json!({ "title": "New" })).acting_as(&ann).await;
 /// broadcasts.assert_record_broadcast::<PostResource, User>(post.id);
 /// ```
-pub trait BroadcastAssertions {
+pub trait AssertsHalogenBroadcasts {
     /// Assert that the panel broadcast a [`RecordsChanged`] for the record of `R` whose key is `key`
     /// on the record's channel, `private-halogen.{panel}.{resource}.{key}`, under the write's tenant in a
     /// panel with tenants, which its open edit forms follow, as well as on `R`'s.
@@ -35,7 +35,7 @@ pub trait BroadcastAssertions {
     fn assert_notification_broadcast<N: Authenticatable>(&self, user: &N, title: &str) -> &Self;
 }
 
-impl BroadcastAssertions for BroadcastFake {
+impl AssertsHalogenBroadcasts for BroadcastFake {
     #[track_caller]
     fn assert_record_broadcast<R: Resource<U> + Default, U>(&self, key: impl Serialize) -> &Self {
         let (resource, key) = (

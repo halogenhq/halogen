@@ -20,7 +20,7 @@ func TestADeniedRequestIsASecurityEvent(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	events := eventtest.New(client)
-	viewer := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "viewer")
+	viewer := tests.As(t, client, models.RoleViewer)
 	id, err := model.Query[models.User]().WhereEq("role", models.RoleViewer).OrderBy("id").Pluck[int64](ctx, "id")
 	if err != nil || len(id) == 0 {
 		t.Fatal(id, err)
@@ -65,7 +65,7 @@ func TestAnExportsDownloadAndAnImportsStartAreOnTheTrail(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	events := eventtest.New(client)
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	id, err := model.Query[models.User]().WhereEq("role", models.RoleEditor).OrderBy("id").Pluck[int64](ctx, "id")
 	if err != nil || len(id) == 0 {
 		t.Fatal(id, err)

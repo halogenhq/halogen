@@ -141,7 +141,7 @@ func (s *panelShell[U]) problems(targets []navigationTarget) []error {
 // its parent: target is the resource or the page whose item it is, which a
 // child names as its parent, and badge, when set, returns its badge.
 type navigationEntry struct {
-	group  string
+	group  i18n.Label
 	target any
 	parent any
 	item   schema.NavigationItem
@@ -244,15 +244,15 @@ func group(ctx context.Context, declared []*navigation.Group, entries []navigati
 		return cmp.Compare(*a.item.Sort, *b.item.Sort)
 	})
 	groups := []schema.NavigationGroup{{Items: []schema.NavigationItem{}}}
-	labels := []string{""}
+	labels := []i18n.Label{{}}
 	for _, group := range declared {
 		groups = append(groups, group.Schema(ctx))
 		labels = append(labels, group.Label())
 	}
 	for _, entry := range nest(entries) {
-		index := slices.Index(labels, entry.group)
+		index := slices.IndexFunc(labels, entry.group.Equal)
 		if index < 0 {
-			groups = append(groups, schema.NavigationGroup{Label: new(entry.group), Items: []schema.NavigationItem{}})
+			groups = append(groups, schema.NavigationGroup{Label: new(entry.group.Message(ctx)), Items: []schema.NavigationItem{}})
 			labels = append(labels, entry.group)
 			index = len(groups) - 1
 		}
@@ -272,7 +272,7 @@ func nest(entries []navigationEntry) []navigationEntry {
 		parents[index] = -1
 		if entry.parent != nil {
 			parents[index] = slices.IndexFunc(entries, func(other navigationEntry) bool {
-				return other.parent == nil && other.group == entry.group && sameTarget(other.target, entry.parent)
+				return other.parent == nil && other.group.Equal(entry.group) && sameTarget(other.target, entry.parent)
 			})
 		}
 	}
@@ -362,7 +362,7 @@ func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, st
 	panel.LoginField = p.loginField
 	panel.Path = p.path
 	panel.Timezone = i18n.Timezone(r).String()
-	p.shareErrorNotifications(&panel)
+	p.shareErrorNotifications(r, &panel)
 	p.shareLook(r, &panel)
 	if p.account.withoutRevealablePasswords {
 		panel.WithoutRevealablePasswords = new(true)

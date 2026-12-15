@@ -14,7 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/lang"
 
 	"demo/models"
@@ -30,17 +29,16 @@ const (
 
 func TestAStaffMembersLanguageWordsTheToasts(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 	section := func(name, slug string) map[string]any { return map[string]any{"name": name, "slug": slug} }
 
 	// Minh Nguyen, the editor, reads Vietnamese.
-	actAs(client.Client.NewBrowser(), "editor").
+	tests.As(t, client, models.RoleEditor).
 		WithHeader("Referer", list).
 		PostJSON("/admin/forge/categories", section("Tin tức", "tin-tuc")).
 		AssertFlash("toasts.0.title", "Đã tạo category")
 
 	// Linh Tran, the admin, reads English, whatever the browser's language.
-	actAs(client.Client.NewBrowser(), "admin").
+	tests.As(t, client, models.RoleAdmin).
 		WithHeader("Accept-Language", vietnamese).
 		WithHeader("Referer", list).
 		PostJSON("/admin/forge/categories", section("Reviews", "reviews")).
@@ -49,9 +47,8 @@ func TestAStaffMembersLanguageWordsTheToasts(t *testing.T) {
 
 func TestAPageSharesItsLocaleAndCatalog(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
-	page := actAs(client.Client.NewBrowser(), "editor").Get("/admin/forge/categories").AssertOK().
+	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge/categories").AssertOK().
 		AssertProp("panel.locale", "vi").
 		AssertProp("panel.formattingLocale", "vi")
 	translations := page.Prop[map[string]string]("translations")
@@ -59,7 +56,7 @@ func TestAPageSharesItsLocaleAndCatalog(t *testing.T) {
 		t.Errorf("the editor's catalog words resources.created %q", translations["resources.created"])
 	}
 
-	actAs(client.Client.NewBrowser(), "admin").
+	tests.As(t, client, models.RoleAdmin).
 		WithHeader("Accept-Language", vietnamese).
 		Get("/admin/forge/categories").
 		AssertProp("panel.locale", "en")

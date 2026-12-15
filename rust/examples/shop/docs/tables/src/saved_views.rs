@@ -13,7 +13,8 @@ pub mod store_views {
     /// A list's state that a user keeps under a name, which the list's Views menu
     /// applies.
     #[model(table = "saved_views")]
-    #[halogen::saved_view(user = User)]
+    #[derive(halogen::SavedViewStore)]
+    #[saved_view(user = User)]
     pub struct SavedView {
         pub id: Ulid,
         pub user_id: i64,
@@ -32,7 +33,8 @@ pub mod store_views {
 pub mod store_views_2 {
     use laravel::model::model;
     #[model(table = "saved_views")]
-    #[halogen::saved_view(user = User)]
+    #[derive(halogen::SavedViewStore)]
+    #[saved_view(user = User)]
     pub struct SavedView {
         pub id: laravel::str::Ulid,
         pub user_id: i64,

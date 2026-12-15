@@ -55,9 +55,9 @@ ProductResource's TextInputColumn `stock` writes through the form's field of its
 | [Email input](#email) | `email` | None | Requests an email control. |
 | [Keyboard mode](#input_mode) | `input_mode` | `InputMode` | Hints which keyboard to show. |
 | [Number step](#step) | `step` | the column's number | Sets the increment for a number. |
-| [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | Shows a hint in an empty control. |
-| [Prefix](#prefix) | `prefix` | `impl Into<String>` | Places text before the value. |
-| [Suffix](#suffix) | `suffix` | `impl Into<String>` | Places text after the value. |
+| [Empty value text](#placeholder) | `placeholder` | `impl Into<Label>` | Shows a hint in an empty control. |
+| [Prefix](#prefix) | `prefix` | `impl Into<Label>` | Places text before the value. |
+| [Suffix](#suffix) | `suffix` | `impl Into<Label>` | Places text after the value. |
 | [Prefix icon](#prefix_icon) | `prefix_icon` | `Icon` | Adds a leading icon. |
 | [Suffix icon](#suffix_icon) | `suffix_icon` | `Icon` | Adds a trailing icon. |
 | [Prefix icon color](#prefix_icon_color) | `prefix_icon_color` | `Color` | Colors the leading icon. |
@@ -96,6 +96,8 @@ Use `step` on the product stock column to increment or decrement by ten. Supply 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.step)
 
 ## Look
+
+The texts around a value take words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Empty value text [#placeholder]
 

@@ -70,8 +70,8 @@ Review each requirement before a release takes traffic and after a change to the
 
 | Check | Requirement | Verification |
 |---|---|---|
-| Content sources | Allow the origins your content needs through typed CSP directives. | The sources are validated as the panel boots; the browser reports at run time. |
-| CSP reports | Configure `ReportToPanel` or `ReportTo`, and try a change of the policy in report-only mode. | Follow [Configure Content Security Policy](csp.md). |
+| Content sources | Allow the origins your content needs with `ContentSecurityPolicy` and a `halogen.Directive` constant. | The sources are validated as the panel boots; the browser reports at run time. |
+| CSP reports | Send the violations somewhere with `ContentSecurityPolicyReportToPanel` or `ContentSecurityPolicyReportTo`, and try a change of the policy under `ContentSecurityPolicyReportOnly`. | Follow [Configure Content Security Policy](csp.md). |
 | Realtime | Configure reachable Reverb credentials and run its broadcast worker. | Follow [Run realtime in production](realtime.md). Without a configuration the panel polls; a configured server that can't be reached needs repair. |
 
 ## The release

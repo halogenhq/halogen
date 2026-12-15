@@ -1,5 +1,4 @@
 import { linkCacheTags, recordCacheTag, resourceCacheTag } from './cache-tags';
-import { isObject } from './json';
 import { isSafeUrl } from './url';
 import type {
     Breadcrumb,
@@ -27,24 +26,14 @@ export function breadcrumbItems(breadcrumbs: readonly Breadcrumb[] | null | unde
     return (breadcrumbs ?? []).map(({ title, url }) => ({ title, href: url ?? undefined }));
 }
 
-// The server's `RECORD_TITLE`: what the resource's `record_title` gives the record, beside its attributes.
-export const RECORD_TITLE = '$title';
-
 // The resource's `record_title`, or else its `recordTitleAttribute`, or the route key when the resource names none.
 export function recordTitle(resource: Resource, record: ResourceRecord) {
-    const title = record[RECORD_TITLE];
-    if (typeof title === 'string') return title;
-    return String(record[resource.recordTitleAttribute ?? resource.recordRouteKeyName] ?? '');
+    return record.$title ?? String(record[resource.recordTitleAttribute ?? resource.recordRouteKeyName] ?? '');
 }
 
-// The server's `CELL_STATES`: what the columns' closures, such as `TextColumn::tooltip_with`, give a row's cells, by
-// column name.
-export const CELL_STATES = '$cells';
-
+// What the columns' closures, such as `TextColumn::tooltip_with`, give the row's cell of the column `name`.
 export function cellState(record: ResourceRecord, name: string): CellState | undefined {
-    const cells = record[CELL_STATES];
-    if (!isObject(cells)) return undefined;
-    return (cells as Record<string, CellState | undefined>)[name] ?? undefined;
+    return record.$cells?.[name];
 }
 
 // `only` reloads the page's props alone, as a simple resource's row does to open its modal, with no prefetch.

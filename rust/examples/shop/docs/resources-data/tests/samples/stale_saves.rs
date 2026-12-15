@@ -3,21 +3,9 @@
 mod test_conflicting_requests {
     //#region resources/stale-saves/4
     use app::admin::resources::OrderResource;
-    use app::models::{Order, OrderStatus, User};
+    use app::models::{Order, User};
     use halogen::testing::prelude::*;
     use laravel::testing::prelude::*;
-
-    /// The edit form's values for `order`, with `notes`.
-    fn edit_of(order: &Order, notes: &str) -> FormData<Order> {
-        FormData::new()
-            .set(Order::number, order.number.clone())
-            .set(Order::customer_id, order.customer_id)
-            .set(Order::total, order.total.clone())
-            .set(Order::shipping_country, order.shipping_country.clone())
-            .set(Order::placed_at, order.placed_at)
-            .set(Order::status, OrderStatus::Pending)
-            .set(Order::notes, Some(notes.to_owned()))
-    }
 
     #[laravel::test]
     async fn a_save_another_save_overtook_writes_nothing(
@@ -35,14 +23,14 @@ mod test_conflicting_requests {
             .acting_as(&sam)
             .await
             .assert_halogen()
-            .prop("record.version")
-            .cloned()
-            .expect("the edit page's record has a version");
+            .resource::<OrderResource>();
 
         app.halogen()
             .update::<OrderResource>(
                 &order.number,
-                edit_of(&order, "Gift wrap").version(opened.clone()),
+                opened
+                    .submitted()
+                    .set(Order::notes, Some("Gift wrap".to_owned())),
             )
             .acting_as(&olivia)
             .from(&edit)
@@ -52,7 +40,9 @@ mod test_conflicting_requests {
         app.halogen()
             .update::<OrderResource>(
                 &order.number,
-                edit_of(&order, "Leave at the door").version(opened),
+                opened
+                    .submitted()
+                    .set(Order::notes, Some("Leave at the door".to_owned())),
             )
             .acting_as(&sam)
             .from(&edit)

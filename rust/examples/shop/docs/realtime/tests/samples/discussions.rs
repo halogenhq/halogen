@@ -3,6 +3,7 @@
 mod test_sample {
     //#region realtime/discussions/7
     use app::models::{Order, User};
+    use halogen::testing::MessageInput;
     use halogen::testing::prelude::*;
     use laravel::notification;
     use laravel::testing::prelude::*;

@@ -42,6 +42,38 @@ func TestAnApplicationsKeyReadsInTheRequestsLocale(t *testing.T) {
 	}
 }
 
+func TestALabelIsNamedByItsKeyInEveryLocale(t *testing.T) {
+	label := forgeCatalog().Label(forgeCalendar)
+	if got := label.Key(); got != "calendar" {
+		t.Errorf("a catalog's label is named %q", got)
+	}
+	if got := i18n.LabelOf(label).Message(i18n.WithLocale(context.Background(), "vi")); got != "Lịch" {
+		t.Errorf("LabelOf keeps a catalog's label, which reads %q", got)
+	}
+	words := i18n.LabelOf("Newsroom")
+	if words.Key() != "Newsroom" || words.Message(i18n.WithLocale(context.Background(), "vi")) != "Newsroom" {
+		t.Errorf("words are their own key and message: %q, %q", words.Key(), words.Message(context.Background()))
+	}
+}
+
+func TestLabelsAreEqualByTheirWordsOrTheirCatalogsKey(t *testing.T) {
+	catalog := forgeCatalog()
+	calendar := catalog.Label(forgeCalendar)
+	if !calendar.Equal(catalog.Label(forgeCalendar)) || !i18n.LabelOf("Newsroom").Equal(i18n.LabelOf("Newsroom")) {
+		t.Error("a label isn't equal to itself")
+	}
+	for name, other := range map[string]i18n.Label{
+		"another key":                      catalog.Label(forgeStartsAt),
+		"the same key of another catalog":  forgeCatalog().Label(forgeCalendar),
+		"words that spell the key":         i18n.LabelOf("calendar"),
+		"words that spell the key's label": i18n.LabelOf("Calendar"),
+	} {
+		if calendar.Equal(other) || other.Equal(calendar) {
+			t.Errorf("a catalog's label is equal to %s", name)
+		}
+	}
+}
+
 func TestACatalogHasEveryKeyInEveryLocaleOfThePanel(t *testing.T) {
 	if problems := forgeCatalog().Problems([]string{"en", "vi"}); len(problems) > 0 {
 		t.Errorf("the catalog has problems: %v", problems)

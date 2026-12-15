@@ -1,0 +1,65 @@
+import { FilterIcon, XIcon } from 'lucide-react';
+import type { ComponentProps, ReactNode } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
+import { AliasedIcon } from '@/components/icon';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
+import { useTranslator } from '@/lib/i18n';
+
+// The button that opens a list's or a dashboard's filters, with the count of the active ones.
+export function FilterButton({ count, className, ...props }: ComponentProps<typeof Button> & { count: number }) {
+    const t = useTranslator();
+    return (
+        <Button variant="outline" className={cn('h-control', controlSurface, className)} {...props}>
+            <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} aria-hidden="true" />
+            {t('table.filters.label')}
+            {/* Named "Filters 2", its label and its count as they show (WCAG 2.5.3); the flex layout drops the space. */}
+            {count > 0 && (
+                <>
+                    {' '}
+                    <span className="font-medium text-muted-foreground tabular-nums">{count}</span>
+                </>
+            )}
+        </Button>
+    );
+}
+
+export interface FilterChip {
+    key: string;
+    label: string;
+    // Removes what the chip says, or `null` for a chip that stays, as a fixed filter's.
+    onRemove?: (() => void) | null;
+}
+
+// The indicators of the active filters, a chip each, whose button removes it, with `children` after them, such as a
+// Reset that removes them all.
+export function FilterChips({ chips, children }: { chips: FilterChip[]; children?: ReactNode }) {
+    const t = useTranslator();
+    const list = (
+        <ul className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label={t('table.filters.label')}>
+            {chips.map((chip) => (
+                <li key={chip.key} className="filter-chip">
+                    <span data-filter-chip-label="">{chip.label}</span>
+                    {chip.onRemove && (
+                        <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            className="relative hit-area"
+                            aria-label={t('table.filters.remove', { indicator: chip.label })}
+                            onClick={chip.onRemove}
+                        >
+                            <XIcon aria-hidden="true" />
+                        </Button>
+                    )}
+                </li>
+            ))}
+        </ul>
+    );
+    if (!children) return list;
+    return (
+        <div className="flex flex-wrap items-center gap-2">
+            {list}
+            {children}
+        </div>
+    );
+}

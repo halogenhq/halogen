@@ -273,7 +273,6 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         table: tables.and_then(|tables| tables.get(&parsed.name)),
         relations: &relations,
         record_title_attribute,
-        view,
         simple,
         managers: &manager_names,
     }
@@ -389,6 +388,9 @@ impl Project<'_> {
         uses.entry("app::admin::resources".to_owned())
             .or_default()
             .insert(&resource);
+        uses.entry("halogen::testing".to_owned())
+            .or_default()
+            .extend(["assert_resource_smoke", "assert_schema_snapshot"]);
         let mut lines: Vec<String> = uses
             .iter()
             .map(|(module, items)| {
@@ -399,10 +401,7 @@ impl Project<'_> {
                 }
             })
             .collect();
-        lines.extend([
-            "use halogen::testing::prelude::*;".to_owned(),
-            "use laravel::testing::prelude::*;".to_owned(),
-        ]);
+        lines.push("use laravel::testing::prelude::*;".to_owned());
         let records = model.plural().snake();
         let code = render(
             &self.stub("resource.test.rs.stub"),
@@ -741,9 +740,11 @@ mod tests {
         };
 
         make(&project.0, "Tag", &options).unwrap();
-        assert!(project.read("src/admin/resources/tags.rs").contains(
-            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::user_id, view = true)]"
-        ));
+        assert!(
+            project.read("src/admin/resources/tags.rs").contains(
+                "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::user_id)]"
+            )
+        );
         assert!(
             project
                 .read("src/policies/tag.rs")

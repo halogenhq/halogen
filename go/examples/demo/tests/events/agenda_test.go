@@ -16,8 +16,7 @@ import (
 
 func TestAnEditorPlansAMeetupsProgrammeUnderTheMeetup(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
-	editor := actAs(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	meetup, err := model.Query[models.Meetup]().WhereEq("title", "WebAssembly beyond the browser").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +79,7 @@ func TestAnEditorPlansAMeetupsProgrammeUnderTheMeetup(t *testing.T) {
 
 func TestAModeratorReadsTheProgrammeButTheEditorsSetIt(t *testing.T) {
 	client := tests.New(t)
-	organiser := moderator(t, client)
+	organiser := tests.As(t, client, models.RoleModerator)
 	meetup, err := model.Query[models.Meetup]().WhereEq("title", "WebAssembly beyond the browser").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +108,7 @@ func subURLs(items []schema.SubNavigationItem) []string {
 
 func TestAgendaViewsFollowTheResourceAcrossMeetups(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	const agenda = "/admin/forge/meetups/6/agenda-items"
 	halogentest.ResourceAt(agenda).SaveView(t, editor.From(agenda), halogentest.View{Name: "Talks", Query: "search=web", IsDefault: true}).AssertFound()
 	editor.Get(agenda).AssertRedirect(agenda + "?search=web")

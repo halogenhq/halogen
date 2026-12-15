@@ -2,35 +2,18 @@
 // reply deep, the mentions that its composer holds, and the message that each user saw last, which the unread count
 // starts after. Only the discussion's button and sheet import it, so it is an entry of its own, which the panel's
 // shell leaves out.
-import { http } from '@inertiajs/core';
-import type { DiscussionMessage, DiscussionPosted, DiscussionThread, DiscussionUser } from './contract.gen';
+import type {
+    DiscussionMessage,
+    DiscussionMessageWrite,
+    DiscussionPosted,
+    DiscussionThread,
+    DiscussionUser,
+} from './contract.gen';
 import { readJson, type StorageOwner, userStorageKey, writeJson } from './user-storage';
-import { afterWrites } from './writes';
+import { requestJson } from './writes';
 
-async function request<T>(config: {
-    method: 'get' | 'post' | 'patch' | 'delete';
-    url: string;
-    params?: Record<string, string>;
-    data?: unknown;
-    signal?: AbortSignal;
-}): Promise<T | undefined> {
-    // A background request, which waits for a save in flight rather than race it for the session.
-    await afterWrites();
-    config.signal?.throwIfAborted();
-    // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-    const response = await http.getClient().request({
-        method: config.method,
-        url: config.url,
-        params: config.params,
-        data: config.data === undefined ? undefined : JSON.stringify(config.data),
-        headers: {
-            Accept: 'application/json',
-            ...(config.data === undefined ? {} : { 'content-type': 'application/json' }),
-        },
-        signal: config.signal,
-    });
-    return response.data ? (JSON.parse(response.data) as T) : undefined;
-}
+// The sheet's reads and writes wait for a save in flight rather than race it for the session.
+const BACKGROUND = { background: true };
 
 /**
  * The page of the discussion at `url` that ends with its newest message, or with the message before `before`, and how
@@ -44,7 +27,7 @@ export async function fetchThread(
     const params: Record<string, string> = {};
     if (options.before) params.before = options.before;
     if (options.seen) params.seen = options.seen;
-    return (await request<DiscussionThread>({ method: 'get', url, params, signal }))!;
+    return requestJson<DiscussionThread>({ method: 'get', url, params, signal }, BACKGROUND);
 }
 
 /**
@@ -63,36 +46,34 @@ export async function fetchLoaded(url: string, oldest: string | null, signal?: A
     return { ...newest, messages, before: page.before };
 }
 
-/** What a message or a reply sends: its Markdown, the message it replies to, and the keys of the users it mentions. */
-export interface MessageInput {
-    body: string;
-    parentId?: string | null;
-    mentions: Array<number | string>;
-}
-
 /** Posts a message in the discussion at `url`. */
-export async function postMessage(url: string, input: MessageInput): Promise<DiscussionPosted> {
-    return (await request<DiscussionPosted>({ method: 'post', url, data: input }))!;
+export function postMessage(url: string, input: DiscussionMessageWrite): Promise<DiscussionPosted> {
+    return requestJson<DiscussionPosted>({ method: 'post', url, data: input }, BACKGROUND);
 }
 
 /** Edits the message `id` of the discussion at `url`. */
-export async function editMessage(
+export function editMessage(
     url: string,
     id: string,
-    input: Omit<MessageInput, 'parentId'>,
+    input: Omit<DiscussionMessageWrite, 'parentId'>,
 ): Promise<DiscussionPosted> {
-    return (await request<DiscussionPosted>({ method: 'patch', url: messageUrl(url, id), data: input }))!;
+    return requestJson<DiscussionPosted>({ method: 'patch', url: messageUrl(url, id), data: input }, BACKGROUND);
 }
 
 /** Deletes the message `id` of the discussion at `url`, which keeps its place among its replies. */
 export async function deleteMessage(url: string, id: string): Promise<void> {
-    await request({ method: 'delete', url: messageUrl(url, id) });
+    await requestJson<undefined>({ method: 'delete', url: messageUrl(url, id) }, BACKGROUND);
 }
 
 /** The users who may read the discussion at `url` and whose name matches what the user typed after `@`. */
 export async function searchMentionUsers(url: string, search: string, signal?: AbortSignal): Promise<DiscussionUser[]> {
     const params: Record<string, string> = search ? { search } : {};
-    return (await request<DiscussionUser[]>({ method: 'get', url: `${url}/mentions`, params, signal })) ?? [];
+    return (
+        (await requestJson<DiscussionUser[] | undefined>(
+            { method: 'get', url: `${url}/mentions`, params, signal },
+            BACKGROUND,
+        )) ?? []
+    );
 }
 
 function messageUrl(url: string, id: string): string {

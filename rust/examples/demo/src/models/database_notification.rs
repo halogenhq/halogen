@@ -8,7 +8,8 @@ use crate::models::User;
 
 /// A notification that a user keeps in the panel's notifications, which `halogen::Database` stores.
 #[model(table = "notifications")]
-#[halogen::database_notification(user = User)]
+#[derive(halogen::DatabaseNotificationStore)]
+#[database_notification(user = User)]
 pub struct DatabaseNotification {
     pub id: Ulid,
     pub user_id: i64,

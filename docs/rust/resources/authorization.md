@@ -28,8 +28,8 @@ An ability can return `bool`, `Access` or a `laravel::Result` wrapping either. I
 |---|---|
 | `view_any(user)` | Navigation, List and its requests |
 | `create(user)` | Opening and submitting Create, including modals |
-| `update(user, record)` | Opening and submitting Edit, plus View by default |
-| `view(user, record)` | View with `view = true` |
+| `update(user, record)` | Opening and submitting Edit, plus View for a policy without `view` |
+| `view(user, record)` | View, when the policy has it |
 | `delete(user, record)` | Single deletion and each bulk deletion |
 | `restore`, `force_delete` | Recovery and permanent deletion |
 | `export(user)` | Optional export check after `view_any` |
@@ -53,7 +53,7 @@ Custom actions check their own authorization. A relationship select that creates
 
 ## List the abilities that the panel checks
 
-Build a role report with `Panel::abilities`. The list includes plugin contributions and reflects each resource's configuration, including separate View, trash, import and export abilities. A [schema page](../pages/schema-pages.md) contributes its declared policy method. A [custom page](../pages/custom-pages.md) contributes its type's `authorize`.
+Build a role report with `Panel::abilities`. The list includes plugin contributions and reflects each resource's configuration, including the policy's own `view`, trash, import and export abilities. A [schema page](../pages/schema-pages.md) contributes its declared policy method. A [custom page](../pages/custom-pages.md) contributes its type's `authorize`.
 
 ::include[../../../rust/examples/shop/docs/resources/src/authorization.rs#resources/authorization/3]{meta='title="src/admin/access.rs"'}
 

@@ -4,10 +4,11 @@ use std::sync::Mutex;
 
 use halogen::discussions::{ContextRef, NewMessage, StoredMessage};
 use halogen::form::Form;
+use halogen::store::{DatabaseNotificationStore, DiscussionStore};
+use halogen::testing::MessageInput;
 use halogen::testing::prelude::*;
 use halogen::{
-    Database, DatabaseNotificationPage, DatabaseNotificationStore, DiscussionChannel, DiscussionStore, NotifiableKey,
-    Page, Panel, PanelPage, any_user, schema,
+    Database, DatabaseNotificationPage, DiscussionChannel, NotifiableKey, Page, Panel, PanelPage, any_user, schema,
 };
 use laravel::auth::Access;
 use laravel::inertia::ScrollMetadata;
@@ -70,8 +71,11 @@ impl Page for Board {
 /// of the file.
 static MESSAGES: Mutex<Vec<(NewMessage, String)>> = Mutex::new(Vec::new());
 
-/// The discussions' table, in memory.
-struct Messages;
+/// The discussions' table, in memory, a model only to name its table to `halogen:doctor`.
+#[laravel::model::model(table = "halogen_discussion_messages")]
+struct Messages {
+    id: i64,
+}
 
 impl Messages {
     fn of(context: ContextRef<'_>) -> Vec<(NewMessage, String)> {
@@ -178,8 +182,11 @@ impl DiscussionStore<User> for Messages {
 /// file.
 static INBOX: Mutex<Vec<(i64, schema::Notification)>> = Mutex::new(Vec::new());
 
-/// The users' notifications' table, in memory.
-struct Inbox;
+/// The users' notifications' table, in memory, a model only to name its table to `halogen:doctor`.
+#[laravel::model::model(table = "notifications")]
+struct Inbox {
+    id: i64,
+}
 
 impl DatabaseNotificationStore<User> for Inbox {
     async fn store(user: NotifiableKey, notification: schema::Notification) -> laravel::Result<()> {

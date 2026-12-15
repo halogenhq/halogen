@@ -1,16 +1,16 @@
 mod action;
 
-use std::time::Duration;
-
 use laravel::auth::Authenticatable;
 use laravel::broadcast;
 use laravel::notification::{self, Receives};
+use laravel::time::ZonedDateTimeArithmetic;
 use laravel::{context, inertia};
 use pulldown_cmark::{Options, Parser};
 
 pub use self::action::NotificationAction;
 use crate::database_notifications::Database;
 use crate::form::sanitize_html;
+use crate::i18n::Label;
 use crate::schema::{self, NotificationDuration, Status};
 use crate::url::is_safe_url;
 use crate::{Color, Icon};
@@ -53,9 +53,10 @@ impl Notification {
         })
     }
 
-    /// Text shown below the title, as it is written.
-    pub fn body(mut self, body: impl Into<String>) -> Self {
-        self.0.body = Some(body.into());
+    /// Text shown below the title, as it is written: words, or a catalog's key in the locale of the
+    /// request that builds the notification.
+    pub fn body(mut self, body: impl Into<Label>) -> Self {
+        self.0.body = Some(body.into().text());
         self.0.body_html = None;
         self
     }
@@ -98,7 +99,8 @@ impl Notification {
     }
 
     /// How long the toast shows before it closes on its own.
-    pub fn duration(mut self, duration: Duration) -> Self {
+    pub fn duration(mut self, duration: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let duration = crate::time::exact(duration);
         let milliseconds = u64::try_from(duration.as_millis()).unwrap_or(u64::MAX);
         self.0.duration = Some(NotificationDuration::Milliseconds(milliseconds));
         self
@@ -224,6 +226,8 @@ pub(crate) fn check(notification: &schema::Notification) -> laravel::Result<()> 
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use serde_json::json;
 
     use super::*;

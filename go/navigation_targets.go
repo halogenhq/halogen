@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/auth"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
@@ -39,7 +40,7 @@ func (p *Panel[U]) NavigationFunc(build func(user *U) *navigation.Builder[U]) *P
 type navigationTarget struct {
 	value  any
 	name   string
-	group  string
+	group  i18n.Label
 	parent any
 	// own is whether the panel adds the target's item itself, which a
 	// resource's WithoutNavigation turns off.
@@ -250,7 +251,7 @@ func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 	type child struct {
 		what   string
 		value  any
-		group  string
+		group  i18n.Label
 		parent any
 	}
 	var children []child
@@ -270,7 +271,7 @@ func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 				problems = append(problems, fmt.Errorf("halogen: two navigation items name %s: keep one", targets[found].name))
 			}
 			what = targets[found].name + "'s item"
-			if group == "" {
+			if group.Key() == "" {
 				group = targets[found].group
 			}
 		}
@@ -284,7 +285,7 @@ func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 			continue
 		}
 		group := target.group
-		if own != nil && own.GroupLabel() != "" {
+		if own != nil && own.GroupLabel().Key() != "" {
 			group = own.GroupLabel()
 		}
 		children = append(children, child{target.name + "'s item", target.value, group, target.parent})
@@ -302,7 +303,7 @@ func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 		parent := targets[index]
 		group, grandparent := parent.group, parent.parent
 		if own := s.ownItem(parent.value); own != nil {
-			if own.GroupLabel() != "" {
+			if own.GroupLabel().Key() != "" {
 				group = own.GroupLabel()
 			}
 			if parent := targetOf[U](own.Parent()); parent != nil {
@@ -310,7 +311,7 @@ func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 			}
 		}
 		switch {
-		case group != child.group:
+		case !group.Equal(child.group):
 			problems = append(problems, fmt.Errorf("halogen: %s is under %s's, which is in another group: give both one NavigationGroup", child.what, parent.name))
 		case grandparent != nil:
 			problems = append(problems, fmt.Errorf("halogen: %s is under %s's, which is itself under another: nest one level deep", child.what, parent.name))

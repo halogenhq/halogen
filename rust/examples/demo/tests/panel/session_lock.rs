@@ -3,7 +3,7 @@
 //! meanwhile.
 
 use app::admin::resources::PostResource;
-use app::models::{Post, Role};
+use app::models::{Post, Role, User};
 use halogen::testing::FormData;
 use halogen::testing::prelude::*;
 use laravel::task;
@@ -11,7 +11,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::{draft, forge, log_in, staff};
+use crate::support::{draft, forge, staff};
 
 /// The times that the page of `response` shows the toast `title`.
 fn toasts(response: &TestResponse, title: &str) -> usize {
@@ -27,8 +27,9 @@ async fn a_post_saved_while_its_list_polls_shows_its_toast_once(app: Application
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let post = draft(&editor, "Borrowing in async Rust").await?;
-    let session = log_in(&app, &editor).await;
-    let version = app.get("/admin/login").await.assert_inertia().page().version.clone();
+    let session = app.get("/admin/forge").acting_as_past_challenge(&editor).await;
+    session.assert_ok();
+    let version = app.halogen::<User>().asset_version().await;
     let posts = app.halogen().tenant(&forge);
     let edit = posts.edit_url::<PostResource>(post.id);
 
@@ -40,11 +41,13 @@ async fn a_post_saved_while_its_list_polls_shows_its_toast_once(app: Application
                 .set(Post::excerpt, post.excerpt.clone())
                 .set(Post::cover_licensed, post.cover_licensed),
         )
+        .acting_as_past_challenge(&editor)
         .with_cookies_from(&session)
         .from(&edit)
         .into_future();
     let poll = posts
         .index::<PostResource>()
+        .acting_as_past_challenge(&editor)
         .with_cookies_from(&session)
         .header("x-inertia", "true")
         .header("x-inertia-version", &version)
@@ -57,7 +60,11 @@ async fn a_post_saved_while_its_list_polls_shows_its_toast_once(app: Application
 
     // Whichever ran first, the save's toast reaches the page once: on the poll that came after it, or
     // on the edit page that the save leads to.
-    let landed = app.get(&edit).with_cookies_from(&session).await;
+    let landed = app
+        .get(&edit)
+        .acting_as_past_challenge(&editor)
+        .with_cookies_from(&session)
+        .await;
     landed.assert_ok();
     assert_eq!(toasts(&polled, "Post saved") + toasts(&landed, "Post saved"), 1);
     assert_eq!(

@@ -5,6 +5,7 @@
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, User};
 use halogen::action::DeleteAction;
+use halogen::testing::IntoFieldPath;
 use halogen::testing::prelude::*;
 use laravel::http::client::Attachment;
 use laravel::model::create;
@@ -15,16 +16,15 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 
 use crate::edit_of;
-use crate::support::ActingAsStaff;
 use crate::support::{Masthead, forge, new_post, staff};
 
 /// Uploads `file` for the post form's `field` as `user`, in a session of its own.
-async fn upload(app: &Application, user: &User, field: &str, file: Attachment) -> TestResponse {
+async fn upload(app: &Application, user: &User, field: impl IntoFieldPath<Post>, file: Attachment) -> TestResponse {
     let forge = forge().await.expect("The Forge");
     app.halogen()
         .tenant(&forge)
         .upload::<PostResource>(field, file)
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .await
 }
 
@@ -55,10 +55,10 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
         .halogen()
         .tenant(&forge)
         .create::<PostResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen();
-    let field = page.form_field("cover");
+    let field = page.form_field(Post::cover);
     assert_eq!(field["component"], "FileUpload");
     assert_eq!(field["image"], true);
     assert_eq!(
@@ -71,7 +71,7 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
         (&json!({ "width": 16, "height": 9 }), &json!({ "minWidth": 640 }))
     );
 
-    let uploaded = upload(&app, &author, "cover", cover_image("cover.png")).await;
+    let uploaded = upload(&app, &author, Post::cover, cover_image("cover.png")).await;
     let cover = uploaded.assert_upload_token();
     assert_eq!(waiting_uploads(&local).await?.len(), 1, "the upload waits for a save");
 
@@ -82,7 +82,7 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
                 .set(Post::cover, &cover)
                 .set(Post::cover_licensed, true),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_contains("/edit");
@@ -108,7 +108,7 @@ async fn deleting_a_post_deletes_its_cover(app: Application) -> laravel::Result<
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, DeleteAction>(post.id, ())
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_redirect_to("/admin/forge/posts");
     local.assert_missing("covers/gone.png").await;
@@ -134,17 +134,17 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
                 .set(Post::title, "Still covered")
                 .set(Post::cover, "covers/old.png"),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     local.assert_exists("covers/old.png").await;
 
-    let uploaded = upload(&app, &author, "cover", cover_image("new.png")).await;
+    let uploaded = upload(&app, &author, Post::cover, cover_image("new.png")).await;
     let cover = uploaded.assert_upload_token();
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::cover, &cover))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
@@ -156,7 +156,7 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::cover, None))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.cover, None);
@@ -187,7 +187,7 @@ async fn a_save_takes_no_other_posts_path_and_no_forged_token(app: Application) 
                 post.id,
                 json!({ "title": post.title, "cover": cover, "cover_licensed": true }),
             )
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
@@ -197,7 +197,7 @@ async fn a_save_takes_no_other_posts_path_and_no_forged_token(app: Application) 
             .store_raw::<PostResource>(
                 json!({ "user_id": editor.id, "title": "New", "cover": cover, "cover_licensed": true }),
             )
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .header("accept", "application/json")
             .await
             .assert_unprocessable();
@@ -218,13 +218,13 @@ async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> lara
         .await?;
     let with_cover = |cover: &str| FormData::new().set(Post::cover, cover).set(Post::cover_licensed, true);
 
-    let uploaded = upload(&app, &author, "cover", cover_image("cover.png")).await;
+    let uploaded = upload(&app, &author, Post::cover, cover_image("cover.png")).await;
     let cover = uploaded.assert_upload_token();
     // Another session, such as another user's, can't submit it.
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, with_cover(&cover))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .header("accept", "application/json")
         .await
         .assert_unprocessable();
@@ -233,7 +233,7 @@ async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> lara
     app.halogen()
         .tenant(&forge)
         .update::<PostResource>(post.id, with_cover(&cover))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .with_cookies_from(&uploaded)
         .header("accept", "application/json")
         .await
@@ -257,7 +257,7 @@ async fn saves_that_take_one_upload_side_by_side_store_a_copy_each(app: Applicat
     create!(Post::factory() { user: &editor, title: "Taken" })
         .recycle(&forge)
         .await?;
-    let uploaded = upload(&app, &editor, "cover", cover_image("cover.png")).await;
+    let uploaded = upload(&app, &editor, Post::cover, cover_image("cover.png")).await;
     let cover = uploaded.assert_upload_token();
     let save = |title: &str| {
         app.halogen()
@@ -267,7 +267,7 @@ async fn saves_that_take_one_upload_side_by_side_store_a_copy_each(app: Applicat
                     .set(Post::cover, &cover)
                     .set(Post::cover_licensed, true),
             )
-            .acting_as_staff(&editor)
+            .acting_as_past_challenge(&editor)
             .with_cookies_from(&uploaded)
             .into_future()
     };
@@ -310,15 +310,15 @@ async fn an_upload_passes_the_fields_rules(app: Application) -> laravel::Result<
     storage::fake("local")?;
     let author = staff(Role::Author).await?;
 
-    upload(&app, &author, "cover", Attachment::fake("cover.png", 4))
+    upload(&app, &author, Post::cover, Attachment::fake("cover.png", 4))
         .await
-        .assert_halogen_invalid(&["file"]);
-    upload(&app, &author, "title", cover_image("cover.png"))
+        .assert_upload_invalid();
+    upload(&app, &author, Post::title, cover_image("cover.png"))
         .await
         .assert_not_found();
     app.halogen()
         .tenant(&forge)
-        .upload::<PostResource>("cover", cover_image("cover.png"))
+        .upload::<PostResource>(Post::cover, cover_image("cover.png"))
         .await
         .assert_unauthorized();
     Ok(())
@@ -340,7 +340,7 @@ async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(ap
             "The cover field must have an aspect ratio of 16:9.",
         ),
     ] {
-        upload(&app, &author, "cover", file)
+        upload(&app, &author, Post::cover, file)
             .await
             .assert_unprocessable()
             .assert_invalid_messages(&[("file", message)]);
@@ -349,7 +349,7 @@ async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(ap
 
     // A save checks the upload again, as when the rules tightened after it: here a portrait has
     // taken the cover's place on the disk.
-    let uploaded = upload(&app, &author, "cover", cover_image("cover.png")).await;
+    let uploaded = upload(&app, &author, Post::cover, cover_image("cover.png")).await;
     let cover = uploaded.assert_upload_token();
     let waiting = waiting_uploads(&local).await?.remove(0);
     local
@@ -365,7 +365,7 @@ async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(ap
                 .set(Post::cover, &cover)
                 .set(Post::cover_licensed, true),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .with_cookies_from(&uploaded)
         .header("accept", "application/json")
         .await
@@ -388,7 +388,7 @@ async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Resu
         .halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     // The path holds a dot, so it is read by key rather than through a dotted path.
@@ -404,7 +404,7 @@ async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Resu
         .halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen();
     let listed = index
@@ -437,15 +437,21 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
         .halogen()
         .tenant(&forge)
         .create::<PostResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen();
-    let content = page.form_field("content");
+    let content = page.form_field(Post::content);
     assert_eq!(content["component"], "RichEditor");
     let tools = content["toolbarButtons"].to_string();
     assert!(!tools.contains("\"h1\"") && tools.contains("\"h2\""), "{tools}");
 
-    let uploaded = upload(&app, &author, "content", Attachment::fake_image("diagram.png", 64, 48)).await;
+    let uploaded = upload(
+        &app,
+        &author,
+        Post::content,
+        Attachment::fake_image("diagram.png", 64, 48),
+    )
+    .await;
     let image = uploaded.assert_upload_token();
     app.halogen().tenant(&forge)
         .store_raw::<PostResource>(json!({
@@ -453,7 +459,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
             "title": "Illustrated",
             "content": format!(r#"<p onclick="steal()">See:<script>alert(1)</script></p><img src="blob:preview" alt="Diagram" data-id="{image}">"#),
         }))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_contains("/edit");
@@ -476,7 +482,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
         .halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen();
     let url = edit
@@ -497,7 +503,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
                 other.id,
                 json!({ "title": other.title, "content": format!(r#"<img data-id="{id}">"#) }),
             )
-            .acting_as_staff(&author)
+            .acting_as_past_challenge(&author)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
@@ -506,7 +512,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
     app.halogen()
         .tenant(&forge)
         .update_raw::<PostResource>(post.id, json!({ "title": post.title, "content": "<p>Gone</p>" }))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     local.assert_missing(path).await;
@@ -514,12 +520,18 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
 }
 
 /// Uploads `file` for the post form's `field` as `user` on the edit page of the post `record`.
-async fn upload_for(app: &Application, user: &User, field: &str, record: i64, file: Attachment) -> TestResponse {
+async fn upload_for(
+    app: &Application,
+    user: &User,
+    field: impl IntoFieldPath<Post>,
+    record: i64,
+    file: Attachment,
+) -> TestResponse {
     let forge = forge().await.expect("The Forge");
     app.halogen()
         .tenant(&forge)
         .edit_upload::<PostResource>(record, field, file)
-        .acting_as_staff(user)
+        .acting_as_past_challenge(user)
         .await
 }
 
@@ -537,7 +549,7 @@ async fn an_upload_needs_a_create_or_an_update_of_the_record_it_names(app: Appli
         .await?;
 
     // A viewer reads every post, and uploads neither a cover nor an image of its content.
-    for field in ["cover", "content"] {
+    for field in [Post::cover, Post::content] {
         upload(&app, &viewer, field, cover_image("cover.png"))
             .await
             .assert_forbidden();
@@ -546,10 +558,10 @@ async fn an_upload_needs_a_create_or_an_update_of_the_record_it_names(app: Appli
             .assert_forbidden();
     }
     // An author uploads for their own post, and another author's is outside their scope.
-    upload_for(&app, &author, "cover", mine.id, cover_image("cover.png"))
+    upload_for(&app, &author, Post::cover, mine.id, cover_image("cover.png"))
         .await
         .assert_ok();
-    upload_for(&app, &author, "cover", theirs.id, cover_image("cover.png"))
+    upload_for(&app, &author, Post::cover, theirs.id, cover_image("cover.png"))
         .await
         .assert_not_found();
     assert_eq!(waiting_uploads(&local).await?.len(), 1);
@@ -563,11 +575,11 @@ async fn a_writer_uploads_at_most_sixty_files_a_minute(app: Application) -> lara
     app.freeze_time();
     let author = staff(Role::Author).await?;
     for _ in 0..60 {
-        upload(&app, &author, "cover", cover_image("cover.png"))
+        upload(&app, &author, Post::cover, cover_image("cover.png"))
             .await
             .assert_ok();
     }
-    upload(&app, &author, "cover", cover_image("cover.png"))
+    upload(&app, &author, Post::cover, cover_image("cover.png"))
         .await
         .assert_status(429)
         .assert_header_present("retry-after");
@@ -579,15 +591,15 @@ async fn uploads_that_no_save_took_count_against_the_quota(app: Application) -> 
     let forge = forge().await?;
     let local = storage::fake("local")?;
     let author = staff(Role::Author).await?;
-    let first = upload(&app, &author, "cover", cover_image("cover.png")).await;
+    let first = upload(&app, &author, Post::cover, cover_image("cover.png")).await;
     let cover = first.assert_upload_token();
     let bytes = local.size(&waiting_uploads(&local).await?[0]).await?;
     app.swap(app::admin::panel().max_pending_upload_bytes(bytes * 2));
 
-    upload(&app, &author, "cover", cover_image("cover.png"))
+    upload(&app, &author, Post::cover, cover_image("cover.png"))
         .await
         .assert_ok();
-    upload(&app, &author, "cover", cover_image("cover.png"))
+    upload(&app, &author, Post::cover, cover_image("cover.png"))
         .await
         .assert_unprocessable()
         .assert_invalid_messages(&[(
@@ -603,15 +615,15 @@ async fn uploads_that_no_save_took_count_against_the_quota(app: Application) -> 
                 .set(Post::cover, &cover)
                 .set(Post::cover_licensed, true),
         )
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .with_cookies_from(&first)
         .await
         .assert_redirect_contains("/edit");
-    upload(&app, &author, "cover", cover_image("cover.png"))
+    upload(&app, &author, Post::cover, cover_image("cover.png"))
         .await
         .assert_ok();
     let colleague = staff(Role::Author).await?;
-    upload(&app, &colleague, "cover", cover_image("cover.png"))
+    upload(&app, &colleague, Post::cover, cover_image("cover.png"))
         .await
         .assert_ok();
     assert_eq!(waiting_uploads(&local).await?.len(), 3);
@@ -622,14 +634,14 @@ async fn uploads_that_no_save_took_count_against_the_quota(app: Application) -> 
 async fn uploads_sent_at_once_share_one_quota(app: Application) -> laravel::Result<()> {
     let local = storage::fake("local")?;
     let author = staff(Role::Author).await?;
-    upload(&app, &author, "cover", cover_image("cover.png"))
+    upload(&app, &author, Post::cover, cover_image("cover.png"))
         .await
         .assert_ok();
     let bytes = local.size(&waiting_uploads(&local).await?[0]).await?;
     app.swap(app::admin::panel().max_pending_upload_bytes(bytes * 2));
 
     // Three covers dropped at once, with room left for one: each counts the uploads before it.
-    let cover = || upload(&app, &author, "cover", cover_image("cover.png"));
+    let cover = || upload(&app, &author, Post::cover, cover_image("cover.png"));
     let (first, second, third) = task::join!(cover(), cover(), cover());
     let stored = [&first, &second, &third]
         .into_iter()
@@ -644,7 +656,7 @@ async fn uploads_sent_at_once_share_one_quota(app: Application) -> laravel::Resu
 async fn a_cover_that_no_save_took_leaves_the_disk_after_a_day(app: Application) -> laravel::Result<()> {
     let local = storage::fake("local")?;
     let author = staff(Role::Author).await?;
-    upload(&app, &author, "cover", cover_image("cover.png"))
+    upload(&app, &author, Post::cover, cover_image("cover.png"))
         .await
         .assert_ok();
 

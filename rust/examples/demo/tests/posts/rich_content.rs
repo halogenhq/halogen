@@ -8,8 +8,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 
 const BLOCK: &str = "/admin/forge/posts/fields/content/blocks/meetup-card";
 
@@ -36,10 +35,11 @@ async fn the_content_keeps_only_the_cards_it_declares_with_their_own_config(app:
         .halogen()
         .tenant(&forge)
         .create::<PostResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
-        .form_field("content")
+        .resource::<PostResource>()
+        .form_field(Post::content)
         .clone();
     assert_eq!(
         content["customBlocks"],
@@ -62,7 +62,7 @@ async fn the_content_keeps_only_the_cards_it_declares_with_their_own_config(app:
                 mention(&author),
             ),
         }))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_redirect_contains("/edit");
 
@@ -90,7 +90,12 @@ async fn a_card_is_inserted_through_its_form_which_the_server_validates(app: App
     })
     .await?;
 
-    let form = app.get(BLOCK).acting_as_staff(&author).await.assert_ok().json();
+    let form = app
+        .get(BLOCK)
+        .acting_as_past_challenge(&author)
+        .await
+        .assert_ok()
+        .json();
     assert_eq!(form["heading"], json!("Meetup card"));
     let select = &form["form"]["components"][0];
     assert_eq!(
@@ -103,7 +108,7 @@ async fn a_card_is_inserted_through_its_form_which_the_server_validates(app: App
         "a card invites to a meetup to come"
     );
 
-    let preview = |values: Value| app.post(BLOCK).json(values).acting_as_staff(&author);
+    let preview = |values: Value| app.post(BLOCK).json(values).acting_as_past_challenge(&author);
     preview(json!({ "meetup_id": past.id }))
         .header("accept", "application/json")
         .await
@@ -119,7 +124,7 @@ async fn a_card_is_inserted_through_its_form_which_the_server_validates(app: App
 
     // A block that the editor doesn't declare has no form.
     app.get("/admin/forge/posts/fields/content/blocks/poll")
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_not_found();
     Ok(())
@@ -134,7 +139,7 @@ async fn a_saved_card_keeps_its_preview_once_its_meetup_starts_is_called_off_or_
     let stored = |config: Value| {
         app.post(format!("{BLOCK}/preview"))
             .json(config)
-            .acting_as_staff(&author)
+            .acting_as_past_challenge(&author)
             .header("accept", "application/json")
     };
     let preview = |answer: Value| answer["preview"].as_str().expect("the preview's HTML").to_owned();
@@ -146,7 +151,7 @@ async fn a_saved_card_keeps_its_preview_once_its_meetup_starts_is_called_off_or_
         .await?;
     app.post(BLOCK)
         .json(json!({ "meetup_id": meetup.id }))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .header("accept", "application/json")
         .await
         .assert_unprocessable();
@@ -172,7 +177,7 @@ async fn a_saved_card_keeps_its_preview_once_its_meetup_starts_is_called_off_or_
     stored(json!({ "meetup_id": "soon" })).await.assert_unprocessable();
     app.post("/admin/forge/posts/fields/content/blocks/poll/preview")
         .json(json!({}))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_not_found();
     Ok(())
@@ -193,7 +198,7 @@ async fn the_website_preview_shows_the_post_as_its_editor_does(app: Application)
     app.halogen()
         .tenant(&forge)
         .store_raw::<PostResource>(json!({ "title": "Rust Hanoi returns", "content": content }))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_redirect_contains("/edit");
     let post = Post::first_where(Post::title.eq("Rust Hanoi returns"))
@@ -204,7 +209,7 @@ async fn the_website_preview_shows_the_post_as_its_editor_does(app: Application)
     let preview = app
         .post(BLOCK)
         .json(json!({ "meetup_id": meetup.id }))
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_ok()
         .json();
@@ -216,7 +221,7 @@ async fn the_website_preview_shows_the_post_as_its_editor_does(app: Application)
         .halogen()
         .tenant(&forge)
         .edit::<PostResource>(post.id)
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen();
     let link = edit
@@ -244,7 +249,7 @@ async fn a_mention_finds_the_staff_that_the_writer_may_see(app: Application) -> 
     create!(User::factory().has(User::publications, &forge) { name: "Binh Le", email: "binh@theforge.example", role: Role::Author }).await?;
     let mentions = |user: &User, search: &str| {
         app.get(format!("/admin/forge/posts/fields/content/mentions?search={search}"))
-            .acting_as_staff(user)
+            .acting_as_past_challenge(user)
     };
 
     // An editor finds colleagues by name or email, labelled by name.

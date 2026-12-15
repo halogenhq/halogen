@@ -6,7 +6,7 @@
 //! - [`can`] is the one access check of every AI call: the resource's AI access, the credential's
 //!   grant and the policy method that the panel calls for the same operation.
 //! - [`AccessTokens`] are the users' personal access tokens, which a host model keeps with
-//!   `#[halogen::access_token(user = User)]` and `halogen:install --ai` writes.
+//!   `#[derive(halogen::AccessTokenStore)]` and `halogen:install --ai` writes.
 //! - [`Mcp`] holds the panel's settings of its AI access: the tokens' prefix and longest lifetime,
 //!   the origins its MCP server accepts besides its own, its tools' rate limits, and its OAuth 2.1
 //!   server.
@@ -20,10 +20,10 @@ pub(crate) mod admission;
 pub mod oauth;
 pub mod resource_server;
 mod scope;
-mod tokens;
+pub(crate) mod tokens;
 
 use laravel::rate_limit::Limit;
-use laravel::time::{Span, ToSpan};
+use laravel::time::{ToSpan, ZonedDateTimeArithmetic};
 
 use crate::action::ActionName;
 pub use access::{AiAccess, Decision, Operation, can};
@@ -31,8 +31,7 @@ pub use oauth::Oauth;
 pub use resource_server::{AiCaller, Credential};
 pub use scope::{Grant, ParseScopeError, ResourceScope, Scope};
 pub use tokens::{
-    AccessTokenRow, AccessTokenStore, AccessTokens, NewAccessToken, PendingAccessToken, PersonalAccessToken,
-    TokenCredential,
+    AccessTokenRow, AccessTokens, NewAccessToken, PendingAccessToken, PersonalAccessToken, TokenCredential,
 };
 
 /// The prefix of a panel's personal access tokens unless [`Mcp::token_prefix`] sets another.
@@ -61,7 +60,7 @@ pub const DEFAULT_WRITE_RATE_LIMIT: Limit = Limit::per_minute(30);
 #[derive(Debug, Clone)]
 pub struct Mcp {
     pub(crate) token_prefix: String,
-    pub(crate) max_token_lifetime: Span,
+    pub(crate) max_token_lifetime: ZonedDateTimeArithmetic,
     allowed_origins: Vec<String>,
     pub(crate) has_oauth: bool,
     pub(crate) has_dynamic_client_registration: bool,
@@ -74,7 +73,7 @@ impl Default for Mcp {
     fn default() -> Self {
         Self {
             token_prefix: DEFAULT_TOKEN_PREFIX.to_owned(),
-            max_token_lifetime: 90.days(),
+            max_token_lifetime: 90.days().into(),
             allowed_origins: Vec::new(),
             has_oauth: false,
             has_dynamic_client_registration: false,
@@ -102,8 +101,8 @@ impl Mcp {
 
     /// The longest lifetime of a personal access token, such as `30.days()`: 90 days unless set.
     /// Every token expires, after this lifetime unless its user picks a shorter one.
-    pub fn max_token_lifetime(mut self, lifetime: Span) -> Self {
-        self.max_token_lifetime = lifetime;
+    pub fn max_token_lifetime(mut self, lifetime: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        self.max_token_lifetime = lifetime.into();
         self
     }
 
@@ -121,7 +120,7 @@ impl Mcp {
 
     /// Turns on the panel's OAuth 2.1 authorization server, with which MCP hosts such as Claude and
     /// ChatGPT connect as a user after the user allows them on the panel's consent page. Its tables
-    /// are the host's, which `#[halogen::oauth_store]` declares and
+    /// are the host's, which `#[derive(halogen::OauthStore)]` declares and
     /// [`Panel::oauth`](crate::Panel::oauth) names. Without it, a client connects with a
     /// personal access token alone.
     pub fn oauth(mut self) -> Self {
@@ -186,7 +185,10 @@ mod tests {
     fn the_defaults_prefix_tokens_with_halogen_and_keep_them_90_days_at_most() {
         let mcp = Mcp::new();
         assert_eq!(mcp.token_prefix, "halogen_");
-        assert_eq!(mcp.max_token_lifetime.get_days(), 90);
+        assert_eq!(
+            crate::time::exact(mcp.max_token_lifetime),
+            std::time::Duration::from_secs(90 * 24 * 60 * 60)
+        );
     }
 
     #[test]

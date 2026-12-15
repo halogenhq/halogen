@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { colorClass } from '@halogenhq/core';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SubmitButton } from '@/components/submit-button';
@@ -30,14 +31,14 @@ describe('SubmitButton', () => {
             <>
                 <SubmitButton>Save</SubmitButton>
                 <SubmitButton variant="outline">Save draft</SubmitButton>
-                <SubmitButton className="bg-danger border-danger">Delete</SubmitButton>
+                <SubmitButton className={colorClass('danger', 'solid')}>Delete</SubmitButton>
             </>,
         );
         const classes = (name: string) => screen.getByRole('button', { name }).className.split(' ');
-        expect(classes('Save')).toEqual(expect.arrayContaining(['border-primary', 'bg-primary']));
-        expect(classes('Save draft')).not.toContain('border-primary');
-        expect(classes('Delete')).toEqual(expect.arrayContaining(['border-danger', 'bg-danger']));
-        expect(classes('Delete')).not.toContain('bg-primary');
+        expect(classes('Save')).toEqual(expect.arrayContaining(['border-(--tone)', 'bg-(--tone)', 'color-primary']));
+        expect(classes('Save draft')).not.toContain('color-primary');
+        expect(classes('Delete')).toEqual(expect.arrayContaining(['border-(--tone)', 'bg-(--tone)', 'color-danger']));
+        expect(classes('Delete')).not.toContain('color-primary');
     });
 
     it("takes the fields' height in every density, which wins over the registry's beside it", () => {

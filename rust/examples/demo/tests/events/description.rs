@@ -2,32 +2,15 @@
 //! stored on the `public` disk and keep their public URLs, since the website shows the blurb.
 
 use app::admin::resources::MeetupResource;
-use app::models::{Role, User};
+use app::models::{Meetup, Role};
 use halogen::testing::prelude::*;
 use laravel::http::client::Attachment;
 use laravel::storage;
-use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::staff;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{forge, staff};
 use crate::{input, saved};
-
-/// Uploads `file` as an image of the meetup form's description, as `user`, in a session of its own.
-async fn upload(app: &Application, user: &User, file: Attachment) -> TestResponse {
-    app.post("/admin/forge/uploads")
-        .acting_as_staff(user)
-        .header("accept", "application/json")
-        .form([("resource", "meetups"), ("field", "description")])
-        .attach("file", file)
-        .await
-}
-
-fn token(upload: &TestResponse) -> String {
-    upload.assert_ok();
-    upload.json()["token"].as_str().expect("the upload's token").to_owned()
-}
 
 /// A document of one paragraph with `content`.
 fn paragraph(content: Value) -> Value {
@@ -48,8 +31,13 @@ async fn an_attached_image_uploads_then_saves_with_its_public_url(app: Applicati
     let public = storage::fake("public")?;
     let moderator = staff(Role::Moderator).await?;
 
-    let uploaded = upload(&app, &moderator, Attachment::fake_image("stage.png", 64, 48)).await;
-    let token = token(&uploaded);
+    let uploaded = app
+        .halogen()
+        .tenant(&forge)
+        .upload::<MeetupResource>(Meetup::description, Attachment::fake_image("stage.png", 64, 48))
+        .acting_as_past_challenge(&moderator)
+        .await;
+    let token = uploaded.assert_upload_token();
     let content = paragraph(json!([
         text("The stage:"),
         image(json!({ "src": "blob:preview", "alt": "Stage", "id": token })),
@@ -57,7 +45,7 @@ async fn an_attached_image_uploads_then_saves_with_its_public_url(app: Applicati
     app.halogen()
         .tenant(&forge)
         .store_raw::<MeetupResource>(input("Rust night", json!({ "description": content })))
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_contains("/edit");

@@ -9,6 +9,7 @@ use std::future::Future;
 use halogen::action::{PageAction, PageActions};
 use halogen::cluster::ClusterInfo;
 use halogen::custom::CustomPage;
+use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
 use halogen::widgets::Widgets;
 use halogen::{
@@ -226,7 +227,7 @@ fn the_boot_keeps_a_page_that_its_registration_files_in_a_cluster_out_of_a_navig
     assert_panel_boots(&panel().custom_page_with::<ArchivePage>(|page| page.cluster(ClusterInfo::of::<Insights>())));
     let report = boot_report(&panel().custom_page_with::<ArchivePage>(|page| {
         page.cluster(ClusterInfo::of::<Insights>())
-            .navigation_group(&Desk::Reading)
+            .navigation_group(Desk::Reading)
     }));
     assert!(
         report.contains("the page `ArchivePage` joins the cluster `Insights` and the navigation group `Reading`"),

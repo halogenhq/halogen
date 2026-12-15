@@ -177,7 +177,7 @@ func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page record
 		if !allowed || !manager.isVisibleFor(record) {
 			continue
 		}
-		tabs = addTab(tabs, entry)
+		tabs = addTab(r.Context(), tabs, entry)
 		if manager.hasBadge() {
 			badged = append(badged, manager)
 		}
@@ -235,8 +235,8 @@ func (pg *resourcePages[U]) isCombined() *bool {
 
 // addTab adds entry's tab to tabs: a manager's own, or its group's, which
 // the group's next manager joins.
-func addTab(tabs []schema.RelationManagerTab, entry registeredManager) []schema.RelationManagerTab {
-	tab := entry.manager.tab()
+func addTab(ctx context.Context, tabs []schema.RelationManagerTab, entry registeredManager) []schema.RelationManagerTab {
+	tab := entry.manager.tab(ctx)
 	group := entry.group
 	switch {
 	case group == nil:

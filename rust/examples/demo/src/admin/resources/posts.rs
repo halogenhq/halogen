@@ -104,7 +104,6 @@ impl ResourceConfiguration for Shelf {
     policy = PostPolicy,
     tenant = Publication,
     tenant_ownership_relationship = Post::publication_id,
-    view = true,
     discussions,
     version = Post::lock_version,
     navigation_icon = Icon::Newspaper,

@@ -1,0 +1,33 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A row of the comments queue expands to the whole comment, which it reads as JSON as it expands: a moderator expands the first comment and reads its body, and a comment that doesn't exist has no expansion. No cache keeps the answer.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/1/expansion",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "headers": { "Cache-Control": "no-store" },
+                "json": {
+                    "values": {
+                        "body": "Great write-up. We hit the same issue last month and ended up with almost the same fix.",
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments/0/expansion",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        }
+    ]
+}

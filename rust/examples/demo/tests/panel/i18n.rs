@@ -5,14 +5,14 @@
 
 use app::admin::resources::{CategoryResource, StaffResource, SubscriberResource};
 use app::models::{Category, Role, User};
+use halogen::testing::ImportMapping;
 use halogen::testing::prelude::*;
 use halogen::{Notification, Status};
 use laravel::model::create;
 use laravel::notification;
 use laravel::testing::prelude::*;
 
-use crate::support::forge;
-use crate::support::{ActingAsStaff, staff};
+use crate::support::{forge, staff};
 
 const VIETNAMESE: &str = "vi-VN,vi;q=0.9,en;q=0.8";
 
@@ -26,7 +26,7 @@ async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()
     app.halogen()
         .tenant(&forge)
         .store::<CategoryResource>(section("Tin tức", "tin-tuc"))
-        .acting_as_staff(&minh)
+        .acting_as_past_challenge(&minh)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -34,7 +34,7 @@ async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()
     app.halogen()
         .tenant(&forge)
         .update::<CategoryResource>("tin-tuc", section("Tin mới", "tin-tuc"))
-        .acting_as_staff(&minh)
+        .acting_as_past_challenge(&minh)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -44,7 +44,7 @@ async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()
     app.halogen()
         .tenant(&forge)
         .store::<CategoryResource>(section("News", "news"))
-        .acting_as_staff(&linh)
+        .acting_as_past_challenge(&linh)
         .header("accept-language", VIETNAMESE)
         .follow_redirects()
         .await
@@ -61,7 +61,7 @@ async fn a_page_shares_its_locale_and_catalog(app: Application) -> laravel::Resu
         .halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(&minh)
+        .acting_as_past_challenge(&minh)
         .await
         .assert_halogen();
     page.equals("panel.locale", "vi");
@@ -79,7 +79,7 @@ async fn a_page_shares_its_locale_and_catalog(app: Application) -> laravel::Resu
     app.halogen()
         .tenant(&forge)
         .index::<StaffResource>()
-        .acting_as_staff(&linh)
+        .acting_as_past_challenge(&linh)
         .header("accept-language", VIETNAMESE)
         .await
         .assert_halogen()
@@ -123,7 +123,7 @@ async fn a_sign_up_sheet_imported_in_vietnamese_reports_in_it(app: Application) 
     app.halogen()
         .tenant(&forge)
         .import::<SubscriberResource>("Email,First name\r\nlan@example.com,Lan\r\n", ImportMapping::new())
-        .acting_as_staff(&moderator)
+        .acting_as_past_challenge(&moderator)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -175,7 +175,7 @@ async fn a_page_shares_the_newsrooms_zone_or_the_staff_members_own(app: Applicat
         app.halogen()
             .tenant(&forge)
             .index::<StaffResource>()
-            .acting_as_staff(&user)
+            .acting_as_past_challenge(&user)
             .await
             .assert_halogen()
             .equals("panel.timezone", shared);

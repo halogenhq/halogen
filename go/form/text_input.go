@@ -46,6 +46,7 @@ type TextInput struct {
 	field[*TextInput]
 	textCleaning[*TextInput]
 	textRules[*TextInput]
+	textKeys
 
 	inputType       schema.TextInputType
 	inputMode       schema.InputMode
@@ -275,16 +276,20 @@ func (t *TextInput) SuffixAction(action Action) *TextInput {
 
 // Prefix shows text before the input, such as https:// or a currency sign.
 // It isn't part of the value.
-func (t *TextInput) Prefix(prefix string) *TextInput {
-	t.prefix = prefix
+func (t *TextInput) Prefix[T i18n.Words](prefix T) *TextInput {
+	var key *i18n.Label
+	t.prefix, key = wordsOf(prefix)
+	t.textKeys.set("prefix", key)
 
 	return t
 }
 
 // Suffix shows text after the input, such as a unit. It isn't part of the
 // value.
-func (t *TextInput) Suffix(suffix string) *TextInput {
-	t.suffix = suffix
+func (t *TextInput) Suffix[T i18n.Words](suffix T) *TextInput {
+	var key *i18n.Label
+	t.suffix, key = wordsOf(suffix)
+	t.textKeys.set("suffix", key)
 
 	return t
 }

@@ -2,12 +2,11 @@
 //! on the edit and View pages, Add comment on the View page, and on the list "Sync partner feed" and
 //! the import in the header, with the export beside the bulk actions.
 
-use crate::support::{ActingAsStaff, forge, staff};
+use crate::support::{forge, staff};
 use app::admin::actions::{ChangeAuthor, Publish, PublishInput, PublishSelected, SyncPartnerFeed};
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, Stage};
-use halogen::action::ActionName;
-use halogen::action::{DeleteAction, EditAction};
+use halogen::action::{ActionName, DeleteAction, EditAction};
 use halogen::testing::prelude::*;
 use laravel::http::client;
 use laravel::model::create;
@@ -26,7 +25,7 @@ async fn the_edit_header_offers_publish_to_an_editor_and_not_to_a_contributor(ap
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(draft.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_header_action_visible::<Publish>()
@@ -40,7 +39,7 @@ async fn the_edit_header_offers_publish_to_an_editor_and_not_to_a_contributor(ap
     app.halogen()
         .tenant(&forge)
         .edit::<PostResource>(draft.id)
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_halogen()
         .assert_header_action_hidden::<Publish>()
@@ -49,7 +48,7 @@ async fn the_edit_header_offers_publish_to_an_editor_and_not_to_a_contributor(ap
     app.halogen()
         .tenant(&forge)
         .call_action::<PostResource, Publish>(draft.id, PublishInput { published_at: None })
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_forbidden();
     assert!(!Post::find_or_fail(draft.id).await?.published);
@@ -74,7 +73,7 @@ async fn the_view_header_offers_the_post_actions_and_add_comment(app: Applicatio
     app.halogen()
         .tenant(&forge)
         .show::<PostResource>(syndicated.id)
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .assert_header_action_visible::<Publish>()
@@ -96,7 +95,7 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("headerActions.0.name", "sync-partner-feed")
@@ -112,7 +111,7 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&contributor)
+        .acting_as_past_challenge(&contributor)
         .await
         .assert_halogen()
         .assert_header_action_hidden::<SyncPartnerFeed>()
@@ -124,7 +123,7 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
-        .acting_as_staff(&viewer)
+        .acting_as_past_challenge(&viewer)
         .await
         .assert_halogen()
         .missing("actionStates.import")
@@ -134,7 +133,7 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
     app.halogen()
         .tenant(&forge)
         .create::<PostResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("headerActions", json!([]));
@@ -167,7 +166,7 @@ async fn syncing_the_partner_feed_files_new_articles_and_updates_the_filed_ones(
     app.halogen()
         .tenant(&forge)
         .call_resource_action::<PostResource, SyncPartnerFeed>(())
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .from("/admin/forge/posts")
         .follow_redirects()
         .await
