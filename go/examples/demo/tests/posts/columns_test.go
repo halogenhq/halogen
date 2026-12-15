@@ -14,10 +14,9 @@ import (
 
 func TestOnlyAdminsSeeWhatTheMagazinePaysForAPost(t *testing.T) {
 	client := tests.New(t)
-	as := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
-	admin := as(client.Client.NewBrowser(), "admin").Get("/admin/forge/posts?per_page=100").AssertOK()
-	halogentest.AssertTableColumnExists(t, admin, "fee")
+	admin := tests.As(t, client, models.RoleAdmin).Get("/admin/forge/posts?per_page=100").AssertOK()
+	halogentest.ReadList(t, admin).AssertTableColumnExists("fee")
 	paid := slices.ContainsFunc(admin.Prop[[]map[string]any]("records.data"), func(row map[string]any) bool {
 		fee, ok := row["fee"].(float64)
 		return ok && fee > 0
@@ -27,7 +26,7 @@ func TestOnlyAdminsSeeWhatTheMagazinePaysForAPost(t *testing.T) {
 	}
 
 	// A sort by the fee from an editor's address bar sorts nothing.
-	editor := as(client.Client.NewBrowser(), "editor").Get("/admin/forge/posts?per_page=100&sort=-fee").AssertOK()
+	editor := tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts?per_page=100&sort=-fee").AssertOK()
 	for _, column := range editor.Prop[[]map[string]any]("resource.table.columns") {
 		if column["name"] == "fee" {
 			t.Error("an editor's list has the fee column")
@@ -52,7 +51,7 @@ func TestAPostPinnedToTheHomePageShowsAPinBeforeItsTitle(t *testing.T) {
 		pinned = append(pinned, float64(post.ID))
 	}
 
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	shown := 0
 	for _, row := range editor.Get("/admin/forge/posts?per_page=100").AssertOK().Prop[[]map[string]any]("records.data") {
 		cells, _ := row["$cells"].(map[string]any)

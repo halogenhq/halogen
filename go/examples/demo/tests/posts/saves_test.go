@@ -31,7 +31,7 @@ import (
 func TestASaveThatAHookRefusesRollsTheTagSyncBack(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	events := eventtest.New(client)
 	key := tagKeys(t, ctx)
 	refused := `Another post already has the address "taken". Choose another title.`
@@ -69,7 +69,7 @@ func TestASaveThatAHookRefusesRollsTheTagSyncBack(t *testing.T) {
 func TestWithoutThePanelsTransactionsASaveThatAHookRefusesLinksNothing(t *testing.T) {
 	client := onDesk(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	key := tagKeys(t, ctx)
 	editor.WithoutRedirects().PostJSON("/desk/forge/posts", map[string]any{"title": "Kept", "tags": []string{key["Rust"]}}).AssertFound()
 	kept := stored(t, ctx, "Kept")
@@ -98,7 +98,7 @@ func TestWithoutThePanelsTransactionsASaveThatAHookRefusesLinksNothing(t *testin
 func TestTheWriteEventsCarryTheTagsThatASaveLinks(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	events := eventtest.New(client)
 	key := tagKeys(t, ctx)
 
@@ -129,8 +129,7 @@ func TestTheWriteEventsCarryTheTagsThatASaveLinks(t *testing.T) {
 func TestASaveOfTheTagsAloneMovesTheVersionThatUpdatedAtGives(t *testing.T) {
 	client := onDesk(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	editor, admin := actAs(client.Client.NewBrowser(), "editor"), actAs(client.Client.NewBrowser(), "admin")
+	editor, admin := tests.As(t, client, models.RoleEditor), tests.As(t, client, models.RoleAdmin)
 	key := tagKeys(t, ctx)
 	editor.WithoutRedirects().PostJSON("/desk/forge/posts", map[string]any{"title": "Raced"}).AssertFound()
 	post := stored(t, ctx, "Raced")
@@ -158,7 +157,7 @@ func TestASaveOfALivePostSaysThatReadersSeeItAndStaysOnTheEditPage(t *testing.T)
 	client := tests.New(t)
 	ctx := client.Context()
 	// The admin reads the panel in English.
-	admin := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+	admin := tests.As(t, client, models.RoleAdmin)
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -266,12 +265,8 @@ func sameKeys(t *testing.T, value []byte, keys ...string) bool {
 func TestAWritersEditSavesItselfQuietlyAndConflictsAsASaveWould(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	author, editor := actAs(client.Client.NewBrowser(), "author"), actAs(client.Client.NewBrowser(), "editor")
-	writer, err := model.Query[models.User]().WhereEq("email", "author@example.com").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	author, editor := tests.As(t, client, models.RoleAuthor), tests.As(t, client, models.RoleEditor)
+	writer := tests.Staff(t, ctx, models.RoleAuthor)
 	// Without a cover, whose license the partial save would have to send.
 	post, err := model.Query[models.Post]().WhereEq("user_id", writer.ID).WhereEq("published", false).WhereNull("cover").OrderBy("id").First(ctx)
 	if err != nil {

@@ -21,11 +21,11 @@ func TestThePendingTabHoldsPendingOrders(t *testing.T) {
 
 	response := client.ActingAs(&staff).Get("/admin/orders?tab=pending&search=" + pending.Number)
 
-	halogentest.AssertCanSeeTableRecords(t, response, pending.Number)
+	halogentest.ReadList(t, response).AssertCanSeeTableRecords(pending.Number)
 
 	response = client.ActingAs(&staff).Get("/admin/orders?tab=pending&search=" + shipped.Number)
 
-	halogentest.AssertCanNotSeeTableRecords(t, response, shipped.Number)
+	halogentest.ReadList(t, response).AssertCanNotSeeTableRecords(shipped.Number)
 }
 
 //#endregion tables/tabs/5

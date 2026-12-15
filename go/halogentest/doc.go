@@ -51,44 +51,51 @@
 //
 // # Lists
 //
-// [AssertCanSeeTableRecords], [AssertCanNotSeeTableRecords], [AssertCountTableRecords],
-// [AssertTableColumnExists] and [AssertTableFilterExists] read a resource's list page, a full
-// visit or an Inertia one, check its props against the contract, and assert the records that its
-// table shows by route key, how many it matches, and its columns and filters by name:
+// [ReadList] reads a resource's list page, a full visit or a partial reload of its table, checks
+// its props against the contract and returns a [ListPage]. [ReadRelationManager] reads a relation
+// manager's table from its record's page and returns a [RelationManagerTable]. Both carry the same
+// chained assertions, with Filament's names: the records that the table shows by route key
+// (AssertCanSeeTableRecords, AssertCanNotSeeTableRecords), how many it matches
+// (AssertCountTableRecords), its columns and filters by name (AssertTableColumnExists,
+// AssertTableFilterExists), the abilities that it grants each record (AssertRecordAllowed,
+// AssertRecordForbidden), each row's actions (AssertRecordActionVisible and its Hidden, Enabled,
+// Disabled and HasURL forms), the toolbar's (AssertBulkActionVisible, AssertBulkActionHidden,
+// AssertBulkActionAllowed, AssertBulkActionNotAllowed) and the header's
+// (AssertHeaderActionVisible, AssertHeaderActionHidden), and an action's label
+// (AssertActionHasLabel). A record's key is any value that names it, an id or a slug, which the
+// assertions compare as the page writes route keys:
 //
-//	list := editor.Get("/admin/forge/posts?filter[stage]=draft").AssertOK()
-//	halogentest.AssertCanSeeTableRecords(t, list, 58, 2)
-//	halogentest.AssertTableFilterExists(t, list, "stage")
+//	halogentest.ReadList(t, editor.Get("/admin/forge/posts?filter[stage]=draft").AssertOK()).
+//		AssertCanSeeTableRecords(58, 2).
+//		AssertTableFilterExists("stage").
+//		AssertRecordActionVisible(58, "publish")
 //
-// # Pages
-//
-// [AssertRecordAllowed] and [AssertRecordForbidden] read the abilities that a list grants each
-// record, [AssertBulkActionVisible] and [AssertBulkActionHidden] its toolbar's actions, and
-// [AssertHeaderActionVisible], [AssertHeaderActionHidden] and [AssertActionHasLabel] the header's
-// actions of a list, an edit page or a View page. [AssertPageActionVisible],
-// [AssertPageActionHidden], [AssertPageActionEnabled] and [AssertPageActionDisabled] read the
-// header's actions of a schema page, a custom page or a dashboard. [AssertNotified],
-// [AssertNotNotified] and [AssertActionHalted] read the toasts that the page that followed a write
-// or an action's run shows:
-//
-//	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
-//	halogentest.AssertHeaderActionVisible(t, page, "publish")
-//	halogentest.AssertNotified(t, editor.Get("/admin/forge/posts"), schema.StatusSuccess, "Saved.")
-//
-// # Relation managers
+//	posts := halogentest.NewRelationManager("/admin/forge/staff/3", "posts")
+//	posts.Store(author, map[string]any{"title": "Rust in 2027"}).AssertFound()
+//	halogentest.ReadRelationManager(t, posts.Page(author), "posts").
+//		AssertCanSeeTableRecords(61).
+//		AssertRecordActionVisible(61, "publish")
 //
 // [NewRelationManager] names a relation manager by its record's page and its relation, and sends
 // the requests that its tab, its modals and its actions send: [RelationManager.Page] and
 // [RelationManager.Reload] read its table, [RelationManager.Store], [RelationManager.Update] and
 // [RelationManager.Link] write, and [RelationManager.Linkable] lists what a link action offers.
-// [ReadRelationManager] reads its table from the page and asserts its records, their abilities
-// and its actions:
 //
-//	posts := halogentest.NewRelationManager("/admin/forge/staff/3", "posts")
-//	posts.Store(author, map[string]any{"title": "Rust in 2027"}).AssertFound()
-//	halogentest.ReadRelationManager(t, posts.Page(author), "posts").
-//		AssertCanSeeRecords(61).
-//		AssertRecordActionVisible(61, "publish")
+// # Pages
+//
+// [AssertRecordActionVisible], [AssertRecordActionHidden], [AssertRecordActionEnabled],
+// [AssertRecordActionDisabled] and [AssertRecordActionHasURL] read the actions that an edit or
+// View page's header shows on its record. [AssertHeaderActionVisible], [AssertHeaderActionHidden]
+// and [AssertActionHasLabel] read the header's actions of a list, an edit page or a View page.
+// [AssertPageActionVisible], [AssertPageActionHidden], [AssertPageActionEnabled] and
+// [AssertPageActionDisabled] read the header's actions of a schema page, a custom page or a
+// dashboard. [AssertNotified], [AssertNotNotified] and [AssertActionHalted] read the toasts that
+// the page that followed a write or an action's run shows:
+//
+//	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
+//	halogentest.AssertHeaderActionVisible(t, page, "publish")
+//	halogentest.AssertRecordActionEnabled(t, page, "delete")
+//	halogentest.AssertNotified(t, editor.Get("/admin/forge/posts"), schema.StatusSuccess, "Saved.")
 //
 // # Events
 //

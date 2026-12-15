@@ -21,11 +21,12 @@ func TestStaffKeepTheCustomersThatAdminsDelete(t *testing.T) {
 	found := "/admin/customers?search=" + url.QueryEscape(customer.Name)
 
 	list := client.ActingAs(&staff).Get(found).AssertOK()
-	halogentest.AssertCanSeeTableRecords(t, list, customer.ID)
-	halogentest.AssertRecordForbidden(t, list, schema.RecordAbilityDelete, customer.ID)
+	halogentest.ReadList(t, list).
+		AssertCanSeeTableRecords(customer.ID).
+		AssertRecordForbidden(schema.RecordAbilityDelete, customer.ID)
 
 	list = client.ActingAs(&admin).Get(found).AssertOK()
-	halogentest.AssertRecordAllowed(t, list, schema.RecordAbilityDelete, customer.ID)
+	halogentest.ReadList(t, list).AssertRecordAllowed(schema.RecordAbilityDelete, customer.ID)
 }
 
 //#endregion testing/set-up/5

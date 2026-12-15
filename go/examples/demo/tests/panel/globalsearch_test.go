@@ -13,18 +13,17 @@ import (
 
 func TestThePaletteScopesPostsAndOpensThePageTheReaderMayUse(t *testing.T) {
 	c := tests.New(t)
-	as := halogentest.ActAsFirst[models.User](t, c.Context(), "role")
-	search := func(role, text string) {
-		browser := as(c.Client.NewBrowser(), role)
+	search := func(role models.Role, text string) {
+		browser := tests.As(t, c, role)
 		groups := halogentest.AssertGlobalSearch(t, halogentest.GlobalSearch(browser, "/admin/forge", text))
 		const post = "http://example.com/admin/forge/posts/2"
 		switch role {
-		case "author":
+		case models.RoleAuthor:
 			halogentest.AssertGlobalSearchResultMissing(t, groups, post)
 			halogentest.AssertGlobalSearchResultMissing(t, groups, post+"/edit")
-		case "editor", "contributor":
+		case models.RoleEditor, models.RoleContributor:
 			location := post
-			if role == "contributor" {
+			if role == models.RoleContributor {
 				location += "/edit"
 			}
 			result := halogentest.AssertGlobalSearchResultURL(t, groups, "posts", location)
@@ -33,10 +32,10 @@ func TestThePaletteScopesPostsAndOpensThePageTheReaderMayUse(t *testing.T) {
 			}
 		}
 	}
-	for _, role := range []string{"editor", "contributor", "author"} {
+	for _, role := range []models.Role{models.RoleEditor, models.RoleContributor, models.RoleAuthor} {
 		search(role, "Laravel practice")
 	}
-	admin := as(c.Client.NewBrowser(), "admin")
+	admin := tests.As(t, c, models.RoleAdmin)
 	admin.Get("/admin/forge").AssertOK().AssertProp("panel.globalSearch.debounce", 500).AssertProp("panel.globalSearch.keyBindings", "mod+k")
 	groups := halogentest.AssertGlobalSearch(t, halogentest.GlobalSearch(admin, "/admin/forge", "real codebase"))
 	if got := len(halogentest.AssertGlobalSearchGroup(t, groups, "posts")); got != 10 {
@@ -49,19 +48,17 @@ func TestThePaletteScopesPostsAndOpensThePageTheReaderMayUse(t *testing.T) {
 
 func TestThePaletteOpensAnAgendaItemUnderItsMeetup(t *testing.T) {
 	c := tests.New(t)
-	as := halogentest.ActAsFirst[models.User](t, c.Context(), "role")
-	groups := halogentest.AssertGlobalSearch(t, halogentest.GlobalSearch(as(c.Client.NewBrowser(), "admin"), "/admin/forge", "Observability without a GC"))
+	groups := halogentest.AssertGlobalSearch(t, halogentest.GlobalSearch(tests.As(t, c, models.RoleAdmin), "/admin/forge", "Observability without a GC"))
 	result := halogentest.AssertGlobalSearchResultURL(t, groups, "agenda-items", "http://example.com/admin/forge/meetups/1/agenda-items/3/edit")
 	if len(result.Details) != 1 || result.Details[0].Value != "Rust in production: the first year" {
 		t.Errorf("the slot's details are %+v", result.Details)
 	}
-	halogentest.AssertGlobalSearchGroupMissing(t, halogentest.AssertGlobalSearch(t, halogentest.GlobalSearch(as(c.Client.NewBrowser(), "moderator"), "/admin/forge", "Observability")), "agenda-items")
+	halogentest.AssertGlobalSearchGroupMissing(t, halogentest.AssertGlobalSearch(t, halogentest.GlobalSearch(tests.As(t, c, models.RoleModerator), "/admin/forge", "Observability")), "agenda-items")
 }
 
 func TestThePaletteShowsEventDetailsAndKeepsReadersWithTheCommunityTeam(t *testing.T) {
 	c := tests.New(t)
-	as := halogentest.ActAsFirst[models.User](t, c.Context(), "role")
-	chief := as(c.Client.NewBrowser(), "admin")
+	chief := tests.As(t, c, models.RoleAdmin)
 	search := func(text string) []halogen.GlobalSearchGroup {
 		return halogentest.AssertGlobalSearch(t, halogentest.GlobalSearch(chief, "/admin/forge", text))
 	}
@@ -74,10 +71,10 @@ func TestThePaletteShowsEventDetailsAndKeepsReadersWithTheCommunityTeam(t *testi
 		t.Errorf("the meetup details are %+v", meetup.Details)
 	}
 	halogentest.AssertGlobalSearchResultURL(t, search("Hanoi"), "venues", base+"venues/1")
-	for _, role := range []string{"moderator", "viewer"} {
-		browser := as(c.Client.NewBrowser(), role)
+	for _, role := range []models.Role{models.RoleModerator, models.RoleViewer} {
+		browser := tests.As(t, c, role)
 		groups := halogentest.AssertGlobalSearch(t, halogentest.GlobalSearch(browser, "/admin/forge", "anh.nguyen@example.net"))
-		if role == "moderator" {
+		if role == models.RoleModerator {
 			halogentest.AssertGlobalSearchResultURL(t, groups, "subscribers", base+"subscribers/1")
 		} else {
 			halogentest.AssertGlobalSearchGroupMissing(t, groups, "subscribers")
@@ -87,11 +84,10 @@ func TestThePaletteShowsEventDetailsAndKeepsReadersWithTheCommunityTeam(t *testi
 
 func TestThePaletteThrottlesEachMemberSeparately(t *testing.T) {
 	c := tests.New(t)
-	as := halogentest.ActAsFirst[models.User](t, c.Context(), "role")
-	editor := as(c.Client.NewBrowser(), "editor")
+	editor := tests.As(t, c, models.RoleEditor)
 	for range 60 {
 		halogentest.GlobalSearch(editor, "/admin/forge", " ").AssertOK()
 	}
 	halogentest.GlobalSearch(editor, "/admin/forge", " ").AssertStatus(http.StatusTooManyRequests)
-	halogentest.GlobalSearch(as(c.Client.NewBrowser(), "admin"), "/admin/forge", " ").AssertOK()
+	halogentest.GlobalSearch(tests.As(t, c, models.RoleAdmin), "/admin/forge", " ").AssertOK()
 }

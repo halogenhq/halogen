@@ -5,8 +5,6 @@ import (
 
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen/halogentest"
-
 	"demo/models"
 	"demo/tests"
 )
@@ -14,7 +12,7 @@ import (
 func TestASaveKeepsTheContentsBlocksMentionsAndTablesAndDropsScript(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	card := `<div data-type="customBlock" data-id="meetup-card" data-config="{&quot;meetup_id&quot;:1}"></div>`
 	mention := `<p><span data-type="mention" data-id="1" data-label="Ann" data-mention-suggestion-char="@">@Ann</span>, check this.</p>`
 	table := `<table><tbody><tr><th colspan="2"><p>Crate</p></th></tr></tbody></table>`
@@ -44,7 +42,7 @@ func TestASaveKeepsTheContentsBlocksMentionsAndTablesAndDropsScript(t *testing.T
 func TestAPostWithoutAReadingTimeOpensWithOneFromItsWords(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	words := ""
 	for range 401 {
 		words += "word "

@@ -39,15 +39,15 @@ func TestTheLinksOpenWhatEachUserMayReach(t *testing.T) {
 	}
 	key := strconv.FormatInt(customer.ID, 10)
 	list := client.ActingAs(&staff).Get("/admin/customers").AssertOK()
-	halogentest.AssertRecordActionHasURL(t, list, key, "email", "mailto:"+customer.Email)
-	order := halogentest.AssertRecordActionVisible(t, list, key, "new-order")
+	halogentest.ReadList(t, list).AssertRecordActionHasURL(key, "email", "mailto:"+customer.Email)
+	order := halogentest.ReadList(t, list).RecordActionState(key, "new-order")
 	if order.URL == nil || !strings.Contains(*order.URL, "/admin/orders/create?fill%5Bcustomer_id%5D="+key+"&fill%5Bshipping_country%5D=") {
 		t.Fatalf("the new order opens %v", order.URL)
 	}
 
 	categories := client.ActingAs(&admin).Get("/admin/categories").AssertOK()
-	halogentest.AssertRecordActionVisible(t, categories, "1", "add-product")
-	halogentest.AssertRecordActionHidden(t, client.ActingAs(&staff).Get("/admin/categories").AssertOK(), "1", "add-product")
+	halogentest.ReadList(t, categories).AssertRecordActionVisible("1", "add-product")
+	halogentest.ReadList(t, client.ActingAs(&staff).Get("/admin/categories").AssertOK()).AssertRecordActionHidden("1", "add-product")
 
 	catalog := client.ActingAs(&admin).Get("/admin/products").AssertOK()
 	halogentest.AssertHeaderActionVisible(t, catalog, "drafts")

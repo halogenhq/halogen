@@ -16,8 +16,7 @@ import (
 func TestAPartnerPicksTheColumnsOfTheirFileWithTheOriginalURLAndTags(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	editor := actAs(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -49,8 +48,7 @@ func TestAPartnerPicksTheColumnsOfTheirFileWithTheOriginalURLAndTags(t *testing.
 func TestAPartnersFeedImportedTwiceUpdatesItsArticlesRatherThanFilingThemAgain(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	editor := actAs(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	// The partner's sheet is separated by semicolons, dates its licences
 	// day first, and names a section that the magazine lacks.
@@ -77,5 +75,5 @@ func TestAPartnersFeedImportedTwiceUpdatesItsArticlesRatherThanFilingThemAgain(t
 	}
 
 	// A viewer, who writes no post, files none from a feed.
-	actAs(client.Client.NewBrowser(), "viewer").Get("/admin/forge/posts/imports/example").AssertForbidden()
+	tests.As(t, client, models.RoleViewer).Get("/admin/forge/posts/imports/example").AssertForbidden()
 }

@@ -27,7 +27,7 @@ func TestAReaderSubscribesToEachTitleOnce(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	forge, anvil := title(t, ctx, "forge"), title(t, ctx, "anvil")
-	moderator := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 	create(t, ctx, &models.Subscriber{PublicationID: anvil.ID, Email: "a@example.com", FirstName: "An"})
 	// A request that names The Anvil still adds the reader to The Forge.
 	store := func() map[string]any {
@@ -58,7 +58,7 @@ func TestAPostFilesUnderItsOwnTitlesSectionsAlone(t *testing.T) {
 	forge, anvil := title(t, ctx, "forge"), title(t, ctx, "anvil")
 	ours := create(t, ctx, &models.Category{PublicationID: forge.ID, Name: "Compilers", Slug: "compilers"})
 	theirs := create(t, ctx, &models.Category{PublicationID: anvil.ID, Name: "Microcontrollers", Slug: "microcontrollers"})
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	options := editor.GetJSON("/admin/forge/posts/fields/category_id/options?search=o").AssertOK().JSON[[]schema.SelectOption]()
 	for _, option := range options {
@@ -96,8 +96,8 @@ func reindexed(t *testing.T, client *laraveltest.Client) (*models.Publication, *
 	t.Helper()
 	ctx := client.Context()
 	forge := title(t, ctx, "forge")
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
-	post := create(t, ctx, &models.Post{PublicationID: forge.ID, UserID: staff(t, client, models.RoleEditor).ID, Title: "Async closures in practice", Slug: "async-closures-in-practice"})
+	editor := tests.As(t, client, models.RoleEditor)
+	post := create(t, ctx, &models.Post{PublicationID: forge.ID, UserID: tests.Staff(t, ctx, models.RoleEditor).ID, Title: "Async closures in practice", Slug: "async-closures-in-practice"})
 	path := fmt.Sprintf("/admin/forge/posts/%d", post.ID)
 
 	return forge, post, func(title string) {

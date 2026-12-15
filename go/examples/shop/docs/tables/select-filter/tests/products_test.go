@@ -28,9 +28,10 @@ func TestTheCatalogListsOneShelfsDrafts(t *testing.T) {
 	list := client.ActingAs(&staff).
 		Get("/admin/products?filter[status]=draft&filter[category]=" + strconv.FormatInt(audio.ID, 10)).
 		AssertOK()
-	halogentest.AssertCountTableRecords(t, list, 1)
-	halogentest.AssertCanSeeTableRecords(t, list, draft.Slug)
-	halogentest.AssertCanNotSeeTableRecords(t, list, active.Slug)
+	halogentest.ReadList(t, list).
+		AssertCountTableRecords(1).
+		AssertCanSeeTableRecords(draft.Slug).
+		AssertCanNotSeeTableRecords(active.Slug)
 }
 
 //#endregion tables/select-filter/10

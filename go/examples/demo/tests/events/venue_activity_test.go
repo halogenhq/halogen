@@ -46,7 +46,7 @@ func hosts(t *testing.T, client *laraveltest.Client, venue models.Venue, startsA
 func TestTheFooterWidgetCountsTheMeetupsHeldAndTheSeatsReserved(t *testing.T) {
 	client := tests.New(t)
 	now := date.Now(client.Context()).UTC()
-	viewer := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "viewer")
+	viewer := tests.As(t, client, models.RoleViewer)
 	loft, elsewhere := hall(t, client, "Han River Loft"), hall(t, client, "Han River Studio")
 	hosts(t, client, loft, now.AddDate(0, 0, -7), 10)
 	hosts(t, client, loft, now.AddDate(0, 0, -7), 5)
@@ -58,7 +58,7 @@ func TestTheFooterWidgetCountsTheMeetupsHeldAndTheSeatsReserved(t *testing.T) {
 		AssertPropMissing("widget:venue-activity")
 	// The venue's activity is about the venue, under its View page alone.
 	viewer.Get("/admin/forge/venues").AssertOK().AssertProp("footerWidgets", []any{})
-	moderator(t, client).Get("/admin/forge/venues/"+itoa(loft.ID)+"/edit").AssertOK().AssertProp("footerWidgets", []any{})
+	tests.As(t, client, models.RoleModerator).Get("/admin/forge/venues/"+itoa(loft.ID)+"/edit").AssertOK().AssertProp("footerWidgets", []any{})
 	stats := halogentest.StatsOverviewData[widgets.VenueActivity](t, show).Stats
 	if len(stats) != 2 || stats[0].Label != "Meetups held" || string(stats[0].Value) != "2" || stats[1].Label != "Seats reserved" || string(stats[1].Value) != "15" {
 		t.Errorf("the venue's activity is %+v", stats)
@@ -71,7 +71,7 @@ func TestAVenueThatHasHeldNoMeetupOffersToPlanOne(t *testing.T) {
 	hosts(t, client, studio, date.Now(client.Context()).UTC().AddDate(0, 0, 7), 8)
 	show := "/admin/forge/venues/" + itoa(studio.ID)
 
-	empty := halogentest.StatsOverviewData[widgets.VenueActivity](t, moderator(t, client).Get(show).AssertOK())
+	empty := halogentest.StatsOverviewData[widgets.VenueActivity](t, tests.As(t, client, models.RoleModerator).Get(show).AssertOK())
 	if len(empty.Stats) != 0 || empty.EmptyState == nil {
 		t.Fatalf("the venue's activity is %+v", empty)
 	}
@@ -83,7 +83,7 @@ func TestAVenueThatHasHeldNoMeetupOffersToPlanOne(t *testing.T) {
 		t.Errorf("the empty state plans a meetup at %s", state.Action.URL)
 	}
 	// Only the community team plans meetups.
-	viewer := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "viewer")
+	viewer := tests.As(t, client, models.RoleViewer)
 	if state := halogentest.StatsOverviewData[widgets.VenueActivity](t, viewer.Get(show).AssertOK()).EmptyState; state == nil || state.Action != nil {
 		t.Errorf("the viewer's empty state is %+v", state)
 	}

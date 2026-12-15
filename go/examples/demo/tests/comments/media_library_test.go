@@ -19,7 +19,7 @@ import (
 func TestThePhotoDeskUsesTheFileNameToBreakTiesAcrossPages(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	for i := range 27 {
 		if err := storage.Use("local").Put(ctx, fmt.Sprintf("posts/slide-%02d.PNG", i), []byte("slide")); err != nil {
 			t.Fatal(err)
@@ -46,8 +46,7 @@ func TestThePhotoDeskUsesTheFileNameToBreakTiesAcrossPages(t *testing.T) {
 
 func TestAnEditorRenamesAnImageFromItsEditPage(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	const edit = "/admin/forge/media/hanoi-meetup-room.jpg/edit"
 
 	page := editor.Get(edit).AssertOK().AssertInertia("Halogen/Resources/Edit").AssertProp("record.name", "hanoi-meetup-room.jpg")
@@ -65,7 +64,7 @@ func TestAnEditorRenamesAnImageFromItsEditPage(t *testing.T) {
 func TestARenameFromAPageThatAReplacedImageOvertookIsStale(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	const edit = "/admin/forge/media/hanoi-meetup-room.jpg/edit"
 	version := editor.Get(edit).AssertOK().Prop[string]("record.version")
 
@@ -83,7 +82,7 @@ func TestAnEditorDeletesOnlyAnImageThatNoArticleShows(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	events := eventtest.New(client)
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -106,16 +105,14 @@ func TestAnEditorDeletesOnlyAnImageThatNoArticleShows(t *testing.T) {
 
 func TestTheBoardBrowsesTheLibraryAndWritersDont(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
-	as := halogentest.ActAsFirst[models.User](t, ctx, "role")
 
-	board := as(client.Client.NewBrowser(), "viewer")
+	board := tests.As(t, client, models.RoleViewer)
 	board.Get("/admin/forge/media").AssertOK().AssertProp("records.total", 2)
 	board.Get("/admin/forge/media/hanoi-meetup-room.jpg/edit").AssertForbidden()
 	// A refused save goes back with its denial as a toast.
 	board.From("/admin/forge/media").WithoutRedirects().PatchJSON("/admin/forge/media/hanoi-meetup-room.jpg", map[string]any{"name": "hanoi-meetup-hall.jpg"}).AssertFound()
 	client.Disk("local").AssertExists("posts/hanoi-meetup-room.jpg")
-	for _, writer := range []string{"author", "contributor", "moderator"} {
-		as(client.Client.NewBrowser(), writer).Get("/admin/forge/media").AssertForbidden()
+	for _, writer := range []models.Role{models.RoleAuthor, models.RoleContributor, models.RoleModerator} {
+		tests.As(t, client, writer).Get("/admin/forge/media").AssertForbidden()
 	}
 }

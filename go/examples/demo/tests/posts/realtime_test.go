@@ -42,9 +42,9 @@ func TestASaveTellsTheOtherBrowsersByTheIDsOfThePostAndItsEditor(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	broadcasts := broadcasttest.New(client)
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
-	me := userWithEmail(t, ctx, "editor@example.com")
-	post := unpublishedPostOfAnother(t, ctx, "editor@example.com")
+	editor := tests.As(t, client, models.RoleEditor)
+	me := *tests.Staff(t, ctx, models.RoleEditor)
+	post := unpublishedPostOfAnother(t, ctx, models.RoleEditor)
 	edit := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
 	version := editor.Get(edit + "/edit").AssertOK().Prop[any]("record.version")
 
@@ -72,8 +72,8 @@ func TestADeleteTellsTheOpenFormsThatThePostIsGone(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	broadcasts := broadcasttest.New(client)
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
-	post := models.Post{PublicationID: 1, UserID: userWithEmail(t, ctx, "editor@example.com").ID, Title: "Hello", Slug: models.Slug("Hello"), Stage: models.StageDraft}
+	editor := tests.As(t, client, models.RoleEditor)
+	post := models.Post{PublicationID: 1, UserID: tests.Staff(t, ctx, models.RoleEditor).ID, Title: "Hello", Slug: models.Slug("Hello"), Stage: models.StageDraft}
 	if err := model.Create(ctx, &post); err != nil {
 		t.Fatal(err)
 	}
@@ -95,8 +95,8 @@ func TestADeleteTellsTheOpenFormsThatThePostIsGone(t *testing.T) {
 func TestThePostFormReloadsThePostOnItsChannelAndNamesItsPresence(t *testing.T) {
 	client := tests.New(t, reverb)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
-	post := unpublishedPostOfAnother(t, ctx, "editor@example.com")
+	editor := tests.As(t, client, models.RoleEditor)
+	post := unpublishedPostOfAnother(t, ctx, models.RoleEditor)
 
 	page := editor.Get("/admin/forge/posts/" + strconv.FormatInt(post.ID, 10) + "/edit").AssertOK()
 	channel := "halogen.admin.forge.posts." + strconv.FormatInt(post.ID, 10)
@@ -113,8 +113,8 @@ func TestThePostFormReloadsThePostOnItsChannelAndNamesItsPresence(t *testing.T) 
 func TestWithoutReverbThePostFormIsNeitherLiveNorPresent(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
-	post := unpublishedPostOfAnother(t, ctx, "editor@example.com")
+	editor := tests.As(t, client, models.RoleEditor)
+	post := unpublishedPostOfAnother(t, ctx, models.RoleEditor)
 
 	page := editor.Get("/admin/forge/posts/" + strconv.FormatInt(post.ID, 10) + "/edit").AssertOK().AssertPropMissing("presence")
 	if _, ok := halogentest.LiveProps(t, page)["record"]; ok {
@@ -125,9 +125,8 @@ func TestWithoutReverbThePostFormIsNeitherLiveNorPresent(t *testing.T) {
 func TestThePostsPresenceShowsItsEditorsByNameAndFollowsItsPolicy(t *testing.T) {
 	client := tests.New(t, reverb)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	editor := actAs(client.Client.NewBrowser(), "editor")
-	post := unpublishedPostOfAnother(t, ctx, "contributor@example.com")
+	editor := tests.As(t, client, models.RoleEditor)
+	post := unpublishedPostOfAnother(t, ctx, models.RoleContributor)
 	presence := "presence-halogen.admin.forge.posts."
 
 	grant := subscribe(editor, "/admin/forge/broadcasting/auth", presence+strconv.FormatInt(post.ID, 10)).AssertOK().JSON[map[string]string]()
@@ -141,7 +140,7 @@ func TestThePostsPresenceShowsItsEditorsByNameAndFollowsItsPolicy(t *testing.T) 
 	// The others see the editor as the panel names them, with their role,
 	// never their email address.
 	shown := editor.Get("/admin/forge").AssertOK().Prop[schema.PanelUser]("auth.user")
-	me := userWithEmail(t, ctx, "editor@example.com")
+	me := *tests.Staff(t, ctx, models.RoleEditor)
 	if member.UserID != strconv.FormatInt(me.ID, 10) || member.UserInfo.ID != shown.ID || member.UserInfo.Name != shown.Name || member.UserInfo.Name != me.Name+" (Editor)" || !reflect.DeepEqual(member.UserInfo.AvatarURL, shown.AvatarURL) {
 		t.Errorf("the others see %+v, not %+v", member, shown)
 	}
@@ -150,18 +149,17 @@ func TestThePostsPresenceShowsItsEditorsByNameAndFollowsItsPolicy(t *testing.T) 
 	}
 
 	// A contributor reaches only their own posts, and so only their presence.
-	contributor := actAs(client.Client.NewBrowser(), "contributor")
+	contributor := tests.As(t, client, models.RoleContributor)
 	subscribe(contributor, "/admin/forge/broadcasting/auth", presence+strconv.FormatInt(post.ID, 10)).AssertForbidden()
-	own := postOf(t, ctx, "contributor@example.com", "forge")
+	own := postOf(t, ctx, models.RoleContributor, "forge")
 	subscribe(contributor, "/admin/forge/broadcasting/auth", presence+strconv.FormatInt(own.ID, 10)).AssertOK()
 }
 
 func TestATitlesChannelsAnswerItsOwnStaffAlone(t *testing.T) {
 	client := tests.New(t, reverb)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	editor, author := actAs(client.Client.NewBrowser(), "editor"), actAs(client.Client.NewBrowser(), "author")
-	theirs := postOf(t, ctx, "editor@example.com", "anvil")
+	editor, author := tests.As(t, client, models.RoleEditor), tests.As(t, client, models.RoleAuthor)
+	theirs := postOf(t, ctx, models.RoleEditor, "anvil")
 	anvilPost := strconv.FormatInt(theirs.ID, 10)
 
 	// The Forge's editor hears The Forge's posts, at The Forge's endpoint
@@ -181,8 +179,8 @@ func TestATitlesChannelsAnswerItsOwnStaffAlone(t *testing.T) {
 func TestThePageReachesReverbAndItsPolicyLetsItConnect(t *testing.T) {
 	client := tests.New(t, reverb)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
-	me := userWithEmail(t, ctx, "editor@example.com")
+	editor := tests.As(t, client, models.RoleEditor)
+	me := *tests.Staff(t, ctx, models.RoleEditor)
 
 	posts := editor.Get("/admin/forge/posts").AssertOK()
 	if policy := posts.Header.Get("Content-Security-Policy"); !strings.Contains(policy, "wss://ws.theforge.test:443") {
@@ -217,8 +215,7 @@ func TestThePageReachesReverbAndItsPolicyLetsItConnect(t *testing.T) {
 
 func TestWithoutReverbThePageConnectsToNothingAndListsPoll(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	posts := editor.Get("/admin/forge/posts").AssertOK().
 		AssertPropMissing("panel.broadcasting").
@@ -230,9 +227,7 @@ func TestWithoutReverbThePageConnectsToNothingAndListsPoll(t *testing.T) {
 
 func TestAResourcesChannelFollowsItsPolicy(t *testing.T) {
 	client := tests.New(t, reverb)
-	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	editor, contributor := actAs(client.Client.NewBrowser(), "editor"), actAs(client.Client.NewBrowser(), "contributor")
+	editor, contributor := tests.As(t, client, models.RoleEditor), tests.As(t, client, models.RoleContributor)
 	endpoint := "/admin/forge/broadcasting/auth"
 
 	grant := subscribe(editor, endpoint, "private-halogen.admin.forge.posts").AssertOK().JSON[map[string]string]()
@@ -248,8 +243,8 @@ func TestAResourcesChannelFollowsItsPolicy(t *testing.T) {
 func TestAUsersChannelIsTheirOwn(t *testing.T) {
 	client := tests.New(t, reverb)
 	ctx := client.Context()
-	author := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author")
-	mine, theirs := userWithEmail(t, ctx, "author@example.com"), userWithEmail(t, ctx, "editor@example.com")
+	author := tests.As(t, client, models.RoleAuthor)
+	mine, theirs := *tests.Staff(t, ctx, models.RoleAuthor), *tests.Staff(t, ctx, models.RoleEditor)
 
 	subscribe(author, "/admin/forge/broadcasting/auth", "private-halogen-user."+strconv.FormatInt(mine.ID, 10)).AssertOK()
 	subscribe(author, "/admin/forge/broadcasting/auth", "private-halogen-user."+strconv.FormatInt(theirs.ID, 10)).AssertForbidden()
@@ -263,16 +258,16 @@ func TestAGuestSubscribesToNothing(t *testing.T) {
 	}
 }
 
-// postOf returns the first post of the staff member whose email is email
+// postOf returns the first post of the staff member who first took role,
 // under the title whose slug is title.
-func postOf(t *testing.T, ctx context.Context, email, title string) models.Post {
+func postOf(t *testing.T, ctx context.Context, role models.Role, title string) models.Post {
 	t.Helper()
 	publication, err := model.Query[models.Publication]().WhereEq("slug", title).First(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	post, err := model.Query[models.Post]().
-		WhereEq("user_id", userWithEmail(t, ctx, email).ID).
+		WhereEq("user_id", tests.Staff(t, ctx, role).ID).
 		WhereEq("publication_id", publication.ID).
 		OrderBy("id").
 		First(ctx)

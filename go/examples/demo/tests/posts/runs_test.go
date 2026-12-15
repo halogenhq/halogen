@@ -24,7 +24,7 @@ import (
 func TestAPrecognitiveRunValidatesTheModalAndRunsNothing(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor").
+	editor := tests.As(t, client, models.RoleEditor).
 		WithHeader("Precognition", "true")
 
 	editor.PostJSON("/admin/forge/posts/5/actions/delete", map[string]any{}).
@@ -48,10 +48,10 @@ func TestAPrecognitiveRunValidatesTheModalAndRunsNothing(t *testing.T) {
 func TestPublishingMovesThePostsVersion(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	before := postWithID(t, ctx, 5).LockVersion
 
-	state := halogentest.AssertRecordActionVisible(t, editor.Get("/admin/forge/posts/5/edit").AssertOK(), "", "publish")
+	state := halogentest.AssertRecordActionVisible(t, editor.Get("/admin/forge/posts/5/edit").AssertOK(), "publish")
 	halogentest.CallActionAsShown(editor.WithoutRedirects(), "/admin/forge/posts/5", "publish", *state.Version, nil).AssertFound()
 	if after := postWithID(t, ctx, 5).LockVersion; after != before+1 {
 		t.Fatalf("the publish left the version at %d, from %d", after, before)
@@ -68,7 +68,7 @@ func TestPublishingMovesThePostsVersion(t *testing.T) {
 
 func TestTheFormStateOfAFormActionIsTheBrowsersJSON(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	halogentest.ResourceAt("/admin/forge/posts").
 		FormAction("publish-now", map[string]any{"title": "TypeScript 6", "published": false, "reading_time": 7}).
@@ -80,13 +80,12 @@ func TestTheFormStateOfAFormActionIsTheBrowsersJSON(t *testing.T) {
 
 func TestAFieldsActionRunsForThoseWhoSeeTheField(t *testing.T) {
 	client := onWire(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 	run := halogentest.ResourceAt("/wire/forge/posts").
 		FormAction("waive-fee", map[string]any{"title": "TypeScript 6", "fee": 500}).
 		Record(5)
 
-	run.Send(t, actAs(client.Client.NewBrowser(), "editor")).Response.AssertNotFound()
-	run.Send(t, actAs(client.Client.NewBrowser(), "admin")).AssertSet("fee", 0)
+	run.Send(t, tests.As(t, client, models.RoleEditor)).Response.AssertNotFound()
+	run.Send(t, tests.As(t, client, models.RoleAdmin)).AssertSet("fee", 0)
 }
 
 func TestARunThatComparesVersionsHoldsEachRecordInATransactionOfItsOwn(t *testing.T) {
@@ -95,7 +94,7 @@ func TestARunThatComparesVersionsHoldsEachRecordInATransactionOfItsOwn(t *testin
 		options.Packages = append(options.Packages, wire(&runs))
 	}))
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	versions := map[string]string{}
 	for _, key := range []int64{4, 5} {
 		versions[strconv.FormatInt(key, 10)] = strconv.FormatInt(postWithID(t, ctx, key).LockVersion, 10)
@@ -194,7 +193,7 @@ func wire(runs *[]run) *halogen.Panel[models.User] {
 func TestAPostPublishedWithoutADateGoesOutAtOnce(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	editor.WithoutRedirects().
 		PatchJSON("/admin/forge/posts/5", map[string]any{"title": "TypeScript 6", "published": true, "published_at": nil}).

@@ -23,8 +23,9 @@ func TestStaffReadTheCatalogWithoutChangingIt(t *testing.T) {
 	const list = "/admin/products"
 	record := list + "/" + product.Slug
 	page := browser.Get(list+"?search=Cedar").AssertOK().AssertProp("canCreate", false)
-	halogentest.AssertCanSeeTableRecords(t, page, product.Slug)
-	halogentest.AssertRecordForbidden(t, page, schema.RecordAbilityUpdate, product.Slug)
+	halogentest.ReadList(t, page).
+		AssertCanSeeTableRecords(product.Slug).
+		AssertRecordForbidden(schema.RecordAbilityUpdate, product.Slug)
 	browser.Get(record + "/edit").AssertForbidden()
 	response := browser.From(list).PatchJSON(record, map[string]any{"name": "Renamed"})
 	halogentest.AssertNotified(t, response, schema.StatusDanger, "Only an admin changes the catalog.")

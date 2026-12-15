@@ -7,11 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
-
-	"halogenhq.dev/halogen/halogentest"
 
 	"demo/models"
 	"demo/tests"
@@ -42,14 +39,10 @@ func errorNames(t *testing.T, response *webtest.Response) ([]string, map[string]
 	return slices.Sorted(maps.Keys(errors)), errors
 }
 
-func editor(t *testing.T, client *laraveltest.Client) *webtest.Client {
-	return halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
-}
-
 func TestAnIssuesSectionsAreWrittenInOrderEachBlockWithItsOwnData(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor(t, client).WithoutRedirects().PostJSON("/admin/forge/issues", issue(
+	tests.As(t, client, models.RoleEditor).WithoutRedirects().PostJSON("/admin/forge/issues", issue(
 		map[string]any{"type": "heading", "data": map[string]any{"content": "This week"}},
 		story("Rust in practice"),
 		sponsor("Forge Cloud"),
@@ -73,7 +66,7 @@ func TestAnIssuesSectionsAreWrittenInOrderEachBlockWithItsOwnData(t *testing.T) 
 func TestEachBlockIsValidatedByItsOwnFormUnderItsData(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	invalid := editor(t, client).PostJSON("/admin/forge/issues", issue(
+	invalid := tests.As(t, client, models.RoleEditor).PostJSON("/admin/forge/issues", issue(
 		story("Rust in practice"),
 		map[string]any{"type": "story", "data": map[string]any{"title": "", "summary": "Why.", "url": "not a link"}},
 		map[string]any{"type": "poll", "data": map[string]any{}},
@@ -87,7 +80,7 @@ func TestEachBlockIsValidatedByItsOwnFormUnderItsData(t *testing.T) {
 	}
 
 	// An issue pays for itself with one sponsor at most.
-	names, errors = errorNames(t, editor(t, client).PostJSON("/admin/forge/issues", issue(sponsor("Forge Cloud"), story("Rust"), sponsor("Anvil Hosting"))))
+	names, errors = errorNames(t, tests.As(t, client, models.RoleEditor).PostJSON("/admin/forge/issues", issue(sponsor("Forge Cloud"), story("Rust"), sponsor("Anvil Hosting"))))
 	if !slices.Equal(names, []string{"sections"}) {
 		t.Errorf("a second sponsor fails %v: %v", names, errors)
 	}
@@ -99,7 +92,7 @@ func TestEachBlockIsValidatedByItsOwnFormUnderItsData(t *testing.T) {
 func TestAnIssueCarriesOneSponsorAtMostWithItsLogo(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	writer := editor(t, client)
+	writer := tests.As(t, client, models.RoleEditor)
 	sponsored := func(logo any) map[string]any {
 		block := sponsor("Ferris Hosting")
 		block["data"].(map[string]any)["logo"] = logo

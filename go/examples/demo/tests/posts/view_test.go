@@ -87,7 +87,7 @@ func forgePost(t *testing.T, ctx context.Context, narrow func(*model.Builder[mod
 
 func TestTheViewPageShowsTheInfolistRatherThanTheForm(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	view := editor.Get("/admin/forge/posts/5").
 		AssertInertia("Halogen/Resources/View").
@@ -144,22 +144,21 @@ func TestTheViewPageShowsTheInfolistRatherThanTheForm(t *testing.T) {
 
 func TestOnlyAnAdminReceivesAPostsFee(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
-	admin := halogentest.ReadInfolist(t, actAs(client.Client.NewBrowser(), "admin").Get("/admin/forge/posts/2").AssertOK()).
+	admin := halogentest.ReadInfolist(t, tests.As(t, client, models.RoleAdmin).Get("/admin/forge/posts/2").AssertOK()).
 		AssertInfolistEntryState("fee", 2000000)
 	if fee := admin.Entry("fee"); !is(t, fee["numeric"], `{"currency": "VND", "locale": "vi-VN"}`) {
 		t.Errorf("the admin's fee is %v", fee)
 	}
 
-	halogentest.ReadInfolist(t, actAs(client.Client.NewBrowser(), "editor").Get("/admin/forge/posts/2").AssertOK()).
+	halogentest.ReadInfolist(t, tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts/2").AssertOK()).
 		AssertInfolistEntryHidden("fee")
 }
 
 func TestPublishAndTheOriginalFollowTheirEntriesAsThePostOffersThem(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	// The editor publishes a draft from the heading of when it runs, and
 	// its date offers nothing of its own.
@@ -210,7 +209,7 @@ func TestAModeratorSeesAPostsTagsAndCommentsButNotItsAuthor(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	_, post := writtenBy(t, ctx, models.RoleAuthor)
-	moderator := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 
 	view := moderator.Get("/admin/forge/posts/"+strconv.FormatInt(post.ID, 10)).
 		AssertOK().
@@ -243,7 +242,7 @@ func TestAPostShowsTheTagsOfItsOwnTitleAlone(t *testing.T) {
 	if err := model.Attach(ctx, &post, "tags", embedded.ID); err != nil {
 		t.Fatal(err)
 	}
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	tags := editor.Get("/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)).AssertOK().Prop[[]string]("record.tags__handle")
 	if len(tags) == 0 || slices.Contains(tags, "embedded") {
@@ -255,7 +254,7 @@ func TestAnAuthorSeesTheirOwnNameOnTheirPost(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	writer, post := writtenBy(t, ctx, models.RoleAuthor)
-	author := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 
 	author.Get("/admin/forge/posts/"+strconv.FormatInt(post.ID, 10)).
 		AssertOK().
@@ -304,10 +303,9 @@ func TestAnAuthorThatTheQueryLoadsStaysHiddenFromAModerator(t *testing.T) {
 	}))
 	ctx := client.Context()
 	writer, post := writtenBy(t, ctx, models.RoleAuthor)
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
 
-	for role, want := range map[string][]any{"moderator": {nil, nil}, "editor": {writer.Name, writer.Email}} {
-		view := actAs(client.Client.NewBrowser(), role).Get("/eager/forge/eager-posts/"+strconv.FormatInt(post.ID, 10)).
+	for role, want := range map[models.Role][]any{models.RoleModerator: {nil, nil}, models.RoleEditor: {writer.Name, writer.Email}} {
+		view := tests.As(t, client, role).Get("/eager/forge/eager-posts/"+strconv.FormatInt(post.ID, 10)).
 			AssertOK().
 			AssertProp("record.user__name", want[0])
 		view.ReloadOnly("lazyEntries.contact").AssertProp("lazyEntries.contact.values.user__email", want[1])
@@ -316,7 +314,7 @@ func TestAnAuthorThatTheQueryLoadsStaysHiddenFromAModerator(t *testing.T) {
 
 func TestARecordPageReadsWhatItsReloadsDontAskFor(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	// The edit page's record reloads without its selects' labels, its
 	// files' URLs or what its actions are, which it reads only when asked.

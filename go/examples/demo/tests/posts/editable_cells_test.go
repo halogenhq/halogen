@@ -40,14 +40,13 @@ func recordOf(post models.Post) string {
 func TestAnAdminPinsAPostToTheHomePageFromItsRow(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	as := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	admin := as(client.Client.NewBrowser(), "admin")
-	writer := as(client.Client.NewBrowser(), "author")
+	admin := tests.As(t, client, models.RoleAdmin)
+	writer := tests.As(t, client, models.RoleAuthor)
 	post := draftBy(t, ctx, writer, "Rust 2027")
 
 	list := admin.Get("/admin/forge/posts")
 	for _, column := range []string{"featured", "comments_enabled", "reading_time"} {
-		halogentest.AssertTableColumnExists(t, list, column)
+		halogentest.ReadList(t, list).AssertTableColumnExists(column)
 	}
 	page := halogentest.UpdateColumn(admin.From("/admin/forge/posts"), recordOf(post), "featured", true, rowVersion(t, admin, post))
 	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Post saved")
@@ -66,7 +65,7 @@ func TestAnAdminPinsAPostToTheHomePageFromItsRow(t *testing.T) {
 func TestAWriterCorrectsTheirPostsReadingTimeInItsRow(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	writer := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author")
+	writer := tests.As(t, client, models.RoleAuthor)
 	post := draftBy(t, ctx, writer, "Rust 2027")
 	colleagues, err := model.Query[models.Post]().WhereEq("publication_id", 1).Where("user_id", "<>", post.UserID).OrderBy("id").First(ctx)
 	if err != nil {
@@ -103,10 +102,9 @@ func TestAWriterCorrectsTheirPostsReadingTimeInItsRow(t *testing.T) {
 func TestClosingCommentsOverANewerSaveWritesNothing(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	as := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	editor := as(client.Client.NewBrowser(), "editor")
-	admin := as(client.Client.NewBrowser(), "admin")
-	post := draftBy(t, ctx, as(client.Client.NewBrowser(), "author"), "Rust 2027")
+	editor := tests.As(t, client, models.RoleEditor)
+	admin := tests.As(t, client, models.RoleAdmin)
+	post := draftBy(t, ctx, tests.As(t, client, models.RoleAuthor), "Rust 2027")
 	version := rowVersion(t, admin, post)
 
 	halogentest.UpdateColumn(editor.From("/admin/forge/posts").WithoutRedirects(), recordOf(post), "comments_enabled", false, version).AssertFound()
@@ -126,7 +124,7 @@ func TestAnEditorChoosesOnlySectionsOfTheTitle(t *testing.T) {
 	log, listen := listening()
 	client := tests.New(t, listen)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	list := editor.Get("/admin/forge/posts?sort=id").AssertOK()
 	halogentest.AssertCellLabel(t, list, 1, "category_id", "News")
 	log.take()
@@ -156,9 +154,9 @@ func TestAnEditorChoosesOnlySectionsOfTheTitle(t *testing.T) {
 func TestACategoryCopyKeepsTheWritersScopeAndRejectsAnOversizedSelection(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	writer := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author")
+	writer := tests.As(t, client, models.RoleAuthor)
 	target := draftBy(t, ctx, writer, "Part two")
-	other := draftBy(t, ctx, halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "contributor"), "Part three")
+	other := draftBy(t, ctx, tests.As(t, client, models.RoleContributor), "Part three")
 	run := func(posts []int64) *webtest.Response {
 		return halogentest.CallAction(writer.WithoutRedirects(), "/admin/forge/posts/1", "copy-category-to-selected", map[string]any{"posts": posts})
 	}

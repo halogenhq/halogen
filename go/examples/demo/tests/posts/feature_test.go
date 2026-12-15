@@ -36,7 +36,7 @@ func TestOneActionFeaturesAPostOrUnfeaturesIt(t *testing.T) {
 	}
 	post, pinned, draft := posts[0], posts[1], posts[2]
 	key := func(p models.Post) string { return strconv.FormatInt(p.ID, 10) }
-	browser := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	browser := tests.As(t, client, models.RoleEditor)
 
 	// The trigger reads, draws and colors itself by the post, and a draft
 	// has nothing to feature.
@@ -44,7 +44,7 @@ func TestOneActionFeaturesAPostOrUnfeaturesIt(t *testing.T) {
 	halogentest.AssertActionHasLabel(t, list, "feature", "Feature")
 	list.AssertProp("recordActions."+key(post)+".feature", map[string]any{"label": "Feature", "icon": "pin", "color": "primary"}).
 		AssertProp("recordActions."+key(pinned)+".feature", map[string]any{"label": "Unfeature", "icon": "pin-off", "color": "gray"})
-	halogentest.AssertRecordActionHidden(t, list, key(draft), "feature")
+	halogentest.ReadList(t, list).AssertRecordActionHidden(key(draft), "feature")
 
 	for _, run := range []struct {
 		post     models.Post
@@ -75,7 +75,7 @@ func TestAWriterLearnsWhoFeaturesPosts(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := strconv.FormatInt(post.ID, 10)
-	browser := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author")
+	browser := tests.As(t, client, models.RoleAuthor)
 
 	// The policy's refusal has no words of its own, so the action's
 	// fallback tells the writer.

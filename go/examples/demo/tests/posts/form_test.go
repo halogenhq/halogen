@@ -14,8 +14,6 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
-	"halogenhq.dev/halogen/halogentest"
-
 	"demo/models"
 	"demo/tests"
 )
@@ -101,9 +99,8 @@ func stored(t *testing.T, ctx context.Context, title string) models.Post {
 
 func TestAContributorsFormLeavesOutWhatTheirAbilitiesHideAndLocksWhatTheyMayNotChange(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
-	fields := func(role string) (map[string]bool, map[string]any) {
-		page := actAs(client.Client.NewBrowser(), role).Get("/admin/forge/posts/2/edit").AssertInertia("Halogen/Resources/Edit")
+	fields := func(role models.Role) (map[string]bool, map[string]any) {
+		page := tests.As(t, client, role).Get("/admin/forge/posts/2/edit").AssertInertia("Halogen/Resources/Edit")
 		readOnly := map[string]bool{}
 		for _, component := range components(t, page) {
 			if name, ok := component["name"].(string); ok {
@@ -114,7 +111,7 @@ func TestAContributorsFormLeavesOutWhatTheirAbilitiesHideAndLocksWhatTheyMayNotC
 		return readOnly, page.Prop[map[string]any]("record")
 	}
 
-	contributor, record := fields("contributor")
+	contributor, record := fields(models.RoleContributor)
 	for _, hidden := range []string{"fee", "featured"} {
 		if _, shown := contributor[hidden]; shown {
 			t.Errorf("the contributor's form shows %s", hidden)
@@ -129,7 +126,7 @@ func TestAContributorsFormLeavesOutWhatTheirAbilitiesHideAndLocksWhatTheyMayNotC
 		}
 	}
 
-	admin, record := fields("admin")
+	admin, record := fields(models.RoleAdmin)
 	for _, name := range []string{"fee", "featured", "published", "category_id"} {
 		if locked, shown := admin[name]; !shown || locked {
 			t.Errorf("the admin's form shows %s %v, read-only %v", name, shown, locked)
@@ -142,7 +139,7 @@ func TestAContributorsFormLeavesOutWhatTheirAbilitiesHideAndLocksWhatTheyMayNotC
 
 func TestTheContentSitsBesideThePublishingAside(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	page := editor.Get("/admin/forge/posts/create").AssertOK().AssertProp("resource.form.tableOfContents", true)
 
 	row := layout(t, page, "Flex", "")
@@ -183,7 +180,7 @@ func TestTheContentSitsBesideThePublishingAside(t *testing.T) {
 func TestTheCreatePageStartsWithTheValuesThatItsURLFills(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	key := tagKeys(t, ctx)
 
 	query := url.Values{
@@ -217,7 +214,7 @@ func TestTheCreatePageStartsWithTheValuesThatItsURLFills(t *testing.T) {
 
 func TestANewPostIsAPublicDraftOpenToComments(t *testing.T) {
 	client := tests.New(t)
-	author := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 	page := author.Get("/admin/forge/posts/create").AssertOK()
 
 	stage := formField(t, page, "stage")
@@ -252,7 +249,7 @@ func TestANewPostIsAPublicDraftOpenToComments(t *testing.T) {
 
 func TestAReadyPostNeedsItsTeaser(t *testing.T) {
 	client := tests.New(t)
-	author := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 	page := author.Get("/admin/forge/posts/create").AssertOK()
 
 	excerpt := formField(t, page, "excerpt")
@@ -281,8 +278,7 @@ func TestAReadyPostNeedsItsTeaser(t *testing.T) {
 func TestTheTagsSelectSyncsTheChosenTagsThroughTheJoinTable(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	editor := actAs(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	key := tagKeys(t, ctx)
 
 	field := formField(t, editor.Get("/admin/forge/posts/create").AssertOK(), "tags")
@@ -325,7 +321,7 @@ func TestTheTagsSelectSyncsTheChosenTagsThroughTheJoinTable(t *testing.T) {
 func TestAContributorWhoListsNoTagsKeepsTheOnesAnEditorChose(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	contributor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "contributor")
+	contributor := tests.As(t, client, models.RoleContributor)
 	key := tagKeys(t, ctx)
 	contributor.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Mine"}).AssertFound()
 	post := stored(t, ctx, "Mine")

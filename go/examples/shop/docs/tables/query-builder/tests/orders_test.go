@@ -24,9 +24,9 @@ func TestOrdersWaitingForShipment(t *testing.T) {
 	const list = "/admin/orders?filter[builder][0][constraint]=shipped_at&filter[builder][0][operator]=is_filled.inverse"
 	browser := client.ActingAs(&admin)
 	open := browser.Get(list + "&search=" + waiting.Number).AssertOK()
-	halogentest.AssertCanSeeTableRecords(t, open, waiting.Number)
+	halogentest.ReadList(t, open).AssertCanSeeTableRecords(waiting.Number)
 	sent := browser.Get(list + "&search=" + shipped.Number).AssertOK()
-	halogentest.AssertCountTableRecords(t, sent, 0)
+	halogentest.ReadList(t, sent).AssertCountTableRecords(0)
 }
 
 //#endregion tables/query-builder/7

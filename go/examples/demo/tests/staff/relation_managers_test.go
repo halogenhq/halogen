@@ -10,12 +10,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"go.laravel.com/eventtest"
-	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
-	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -25,52 +22,11 @@ import (
 	"demo/tests"
 )
 
-// member returns the seeded staff member who first took role.
-func member(t *testing.T, client *laraveltest.Client, role models.Role) *models.User {
-	t.Helper()
-	user, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return &user
-}
-
-// newcomer returns a new staff member of role at The Forge, with no posts.
-func newcomer(t *testing.T, client *laraveltest.Client, role models.Role, email string) *models.User {
-	t.Helper()
-	ctx := client.Context()
-	user := models.User{Name: "Minh Le", Email: email, Password: "unused", Role: role, Locale: "en", EmailVerifiedAt: new(time.Now())}
-	if err := model.Create(ctx, &user); err != nil {
-		t.Fatal(err)
-	}
-	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Attach(ctx, &forge, "users", user.ID); err != nil {
-		t.Fatal(err)
-	}
-
-	return &user
-}
-
-// as returns a browser of its own that sends its requests as user.
-func as(client *laraveltest.Client, user *models.User) *webtest.Client {
-	return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
-		return halogentest.WithMultiFactorChallengePassed(ctx, user)
-	})
-}
-
 // draft creates a draft of writer's at The Forge, which reviewer reviews
 // unless it's nil.
 func draft(t *testing.T, ctx context.Context, writer *models.User, reviewer *models.User, title string) models.Post {
 	t.Helper()
-	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	post := models.Post{PublicationID: forge.ID, UserID: writer.ID, Title: title, Stage: models.StageDraft}
+	post := models.Post{PublicationID: tests.Forge(t, ctx).ID, UserID: writer.ID, Title: title, Stage: models.StageDraft}
 	if reviewer != nil {
 		post.ReviewerID = &reviewer.ID
 	}
@@ -99,8 +55,8 @@ func staffURL(user *models.User) string {
 
 func TestAManagersTableLoadsWhenItsTabAsksForIt(t *testing.T) {
 	client := tests.New(t)
-	author := member(t, client, models.RoleAuthor)
-	browser := as(client, author)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
+	browser := tests.AsUser(client.NewBrowser(), author)
 	posts := halogentest.NewRelationManager(staffURL(author), "posts")
 
 	// The first response lists the tabs, without their tables.
@@ -113,8 +69,8 @@ func TestAManagersTableLoadsWhenItsTabAsksForIt(t *testing.T) {
 
 	// The tab asks for its table alone, which pages without counting.
 	table := halogentest.ReadRelationManager(t, posts.Reload(browser), "posts").
-		AssertCanSeeRecords(1, 5, 9).
-		AssertCanNotSeeRecords(2, 3).
+		AssertCanSeeTableRecords(1, 5, 9).
+		AssertCanNotSeeTableRecords(2, 3).
 		AssertHeaderActionVisible("create").
 		AssertHeaderActionHidden("associate")
 	if table.Table.Resource.Slug != "posts" || table.Table.Records.Simple == nil {
@@ -124,7 +80,7 @@ func TestAManagersTableLoadsWhenItsTabAsksForIt(t *testing.T) {
 	// A link to the open tab sends its table with the page, with its own
 	// query string.
 	searched := halogentest.ReadRelationManager(t, posts.Search("TypeScript").Page(browser).AssertOK(), "posts").
-		AssertCanSeeRecords(5, 17, 29, 41, 53)
+		AssertCanSeeTableRecords(5, 17, 29, 41, 53)
 	if keys := searched.Keys(); len(keys) != 5 || searched.Table.Query.Search == nil || *searched.Table.Query.Search != "TypeScript" {
 		t.Fatalf("the search found %v under %v", keys, searched.Table.Query.Search)
 	}
@@ -133,8 +89,8 @@ func TestAManagersTableLoadsWhenItsTabAsksForIt(t *testing.T) {
 func TestAWriterCreatesEditsAndDeletesTheirPosts(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	author := member(t, client, models.RoleAuthor)
-	browser := as(client, author)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
+	browser := tests.AsUser(client.NewBrowser(), author)
 	posts := halogentest.NewRelationManager(staffURL(author), "posts")
 	events := eventtest.New(client)
 
@@ -171,8 +127,8 @@ func TestAWriterCreatesEditsAndDeletesTheirPosts(t *testing.T) {
 func TestAPostWrittenUnderAStaffRecordNeverTakesAnotherPostsAddress(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	author := member(t, client, models.RoleAuthor)
-	browser := as(client, author)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
+	browser := tests.AsUser(client.NewBrowser(), author)
 	posts := halogentest.NewRelationManager(staffURL(author), "posts")
 	draft(t, ctx, author, nil, "Taken")
 	refused := `Another post already has the address "taken". Choose another title.`
@@ -199,8 +155,8 @@ func TestAPostWrittenUnderAStaffRecordNeverTakesAnotherPostsAddress(t *testing.T
 func TestAStaffRecordTheUserCantUpdateIsForbidden(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := as(client, member(t, client, models.RoleEditor))
-	admin := member(t, client, models.RoleAdmin)
+	editor := tests.As(t, client, models.RoleEditor)
+	admin := tests.Staff(t, client.Context(), models.RoleAdmin)
 	theirs := draft(t, ctx, admin, nil, "The admin's")
 	posts := halogentest.NewRelationManager(staffURL(admin), "posts")
 
@@ -218,12 +174,12 @@ func TestAPostOutsideThePostResourcesScopeIsInvisible(t *testing.T) {
 	ctx := client.Context()
 	// Authors reach only their own posts through the posts resource, and
 	// only their own staff record.
-	author := member(t, client, models.RoleAuthor)
-	contributor := member(t, client, models.RoleContributor)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
+	contributor := tests.Staff(t, client.Context(), models.RoleContributor)
 	own := draft(t, ctx, author, author, "Own draft")
 	foreign := draft(t, ctx, contributor, author, "Bao's draft")
 	draft(t, ctx, author, nil, "Unreviewed")
-	browser := as(client, author)
+	browser := tests.AsUser(client.NewBrowser(), author)
 	reviews := halogentest.NewRelationManager(staffURL(author), "reviewed_posts")
 
 	read := halogentest.ReadRelationManager(t, reviews.Page(browser).AssertOK(), "reviewed_posts")
@@ -262,10 +218,10 @@ func TestOnlyAnEditorAssignsAndReleasesReviews(t *testing.T) {
 	ctx := client.Context()
 	// An author edits their own staff record and their own posts, but an
 	// editor chooses reviewers.
-	author := member(t, client, models.RoleAuthor)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
 	own := draft(t, ctx, author, author, "Own draft")
 	unreviewed := draft(t, ctx, author, nil, "Unreviewed")
-	writer, editor := as(client, author), as(client, member(t, client, models.RoleEditor))
+	writer, editor := tests.AsUser(client.NewBrowser(), author), tests.As(t, client, models.RoleEditor)
 	reviews := halogentest.NewRelationManager(staffURL(author), "reviewed_posts")
 	events := eventtest.New(client)
 
@@ -294,14 +250,14 @@ func TestOnlyAnEditorAssignsAndReleasesReviews(t *testing.T) {
 func TestTheViewPagesManagersAreReadOnly(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	viewer := as(client, member(t, client, models.RoleViewer))
-	writer := member(t, client, models.RoleAuthor)
+	viewer := tests.As(t, client, models.RoleViewer)
+	writer := tests.Staff(t, client.Context(), models.RoleAuthor)
 	post := draft(t, ctx, writer, nil, "Read only")
 	posts := halogentest.NewRelationManager(staffURL(writer), "posts")
 
 	view := viewer.Get(posts.Search("Read only").ViewPageURL()).AssertOK().AssertInertia("Halogen/Resources/View")
 	halogentest.ReadRelationManager(t, view, "posts").
-		AssertCanSeeRecords(post.ID).
+		AssertCanSeeTableRecords(post.ID).
 		AssertHeaderActionHidden("create").
 		AssertRecordActionHidden(post.ID, "delete")
 
@@ -313,9 +269,9 @@ func TestTheViewPagesManagersAreReadOnly(t *testing.T) {
 func TestTheTabsCountWhatAwaitsAfterThePageShows(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	author := member(t, client, models.RoleAuthor)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
 	draft(t, ctx, author, author, "Awaiting")
-	page := as(client, author).Get(staffURL(author) + "/edit").AssertOK().AssertDeferred("relationManagerBadges")
+	page := tests.AsUser(client.NewBrowser(), author).Get(staffURL(author) + "/edit").AssertOK().AssertDeferred("relationManagerBadges")
 	badges := page.LoadDeferredProps().Prop[map[string]schema.NavigationBadge]("relationManagerBadges")
 	if badge := badges["reviewed_posts"]; badge.Label != "1" || badge.Color != schema.ColorWarning || badge.Tooltip == nil || *badge.Tooltip != "Awaiting review" {
 		t.Fatalf("the Reviews tab's badge is %+v", badge)
@@ -328,9 +284,9 @@ func TestTheTabsCountWhatAwaitsAfterThePageShows(t *testing.T) {
 func TestAnAdminExportsOneWritersPostsWithTheirFees(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	admin, editor := member(t, client, models.RoleAdmin), member(t, client, models.RoleEditor)
-	writer := newcomer(t, client, models.RoleAuthor, "writer@forge.test")
-	other := newcomer(t, client, models.RoleAuthor, "other@forge.test")
+	admin, editor := tests.Staff(t, client.Context(), models.RoleAdmin), tests.Staff(t, client.Context(), models.RoleEditor)
+	writer := tests.Hire(t, client.Context(), models.RoleAuthor, "writer@forge.test")
+	other := tests.Hire(t, client.Context(), models.RoleAuthor, "other@forge.test")
 	paid := draft(t, ctx, writer, nil, "Paid feature")
 	paid.Fee = new(int64(1_500_000))
 	if err := model.Save(ctx, &paid); err != nil {
@@ -342,7 +298,7 @@ func TestAnAdminExportsOneWritersPostsWithTheirFees(t *testing.T) {
 
 	// The header offers the export beside Create.
 	tab := halogentest.NewRelationManager(staffURL(writer), "posts")
-	halogentest.ReadRelationManager(t, tab.Page(as(client, admin)).AssertOK(), "posts").
+	halogentest.ReadRelationManager(t, tab.Page(tests.AsUser(client.NewBrowser(), admin)).AssertOK(), "posts").
 		AssertHeaderActionVisible("create").
 		AssertHeaderActionVisible("export")
 
@@ -362,30 +318,30 @@ func TestAnAdminExportsOneWritersPostsWithTheirFees(t *testing.T) {
 
 	// The file holds the writer's posts alone, searched as the table is,
 	// with the fee of each.
-	rows := halogentest.ExportRows(t, as(client, admin), posts, halogentest.ExportChoice{})
+	rows := halogentest.ExportRows(t, tests.AsUser(client.NewBrowser(), admin), posts, halogentest.ExportChoice{})
 	if fees := cells(rows, "Fee"); len(fees) != 2 || fees["Paid feature"] != "1500000" || fees["Short note"] != "0" {
 		t.Errorf("the admin's file holds %q", rows)
 	}
-	rows = halogentest.ExportRows(t, as(client, admin), posts, halogentest.ExportChoice{Query: "posts[search]=Paid"})
+	rows = halogentest.ExportRows(t, tests.AsUser(client.NewBrowser(), admin), posts, halogentest.ExportChoice{Query: "posts[search]=Paid"})
 	if titles := cells(rows, "Title"); len(titles) != 1 || titles["Paid feature"] == "" {
 		t.Errorf("the search's file holds %q", rows)
 	}
 
 	// An editor's file leaves the fees out, which the table doesn't show
 	// them.
-	rows = halogentest.ExportRows(t, as(client, editor), posts, halogentest.ExportChoice{})
+	rows = halogentest.ExportRows(t, tests.AsUser(client.NewBrowser(), editor), posts, halogentest.ExportChoice{})
 	if slices.ContainsFunc(rows[0], func(cell string) bool { return strings.HasPrefix(cell, "Fee") }) || len(rows) != 3 {
 		t.Errorf("the editor's file holds %q", rows)
 	}
 
 	// Another writer's record exports their posts, never this one's.
-	rows = halogentest.ExportRows(t, as(client, admin), staffURL(other)+"/relations/posts", halogentest.ExportChoice{})
+	rows = halogentest.ExportRows(t, tests.AsUser(client.NewBrowser(), admin), staffURL(other)+"/relations/posts", halogentest.ExportChoice{})
 	if titles := cells(rows, "Title"); len(titles) != 1 || titles["Someone else's"] == "" {
 		t.Errorf("the other writer's file holds %q", rows)
 	}
 
 	// A writer exports nothing from a colleague's record, which is outside
 	// the writer's scope.
-	colleague := newcomer(t, client, models.RoleAuthor, "colleague@forge.test")
-	halogentest.Export(as(client, colleague), posts, halogentest.ExportChoice{}).AssertNotFound()
+	colleague := tests.Hire(t, client.Context(), models.RoleAuthor, "colleague@forge.test")
+	halogentest.Export(tests.AsUser(client.NewBrowser(), colleague), posts, halogentest.ExportChoice{}).AssertNotFound()
 }

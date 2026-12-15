@@ -25,7 +25,6 @@ import (
 func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +41,7 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 	sheet := "E-mail,First name,Last name,Interests,Locale\r\n" +
 		strings.ToUpper(known.Email) + ",Renamed,,\"weekly, events\",en\r\n" +
 		"mai.tran@example.com,Mai,Tran,releases,vi\r\n"
-	admin := actAs(client.Client.NewBrowser(), "admin")
+	admin := tests.As(t, client, models.RoleAdmin)
 	halogentest.Import(admin.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet), nil).
 		AssertRedirect("/admin/forge/subscribers").
 		AssertFlash("toasts.0.title", "Import started").
@@ -80,10 +79,8 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 
 func TestAnImportRefusesAFileItCantTakeAndAMappingWithoutItsRequiredColumns(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
 	// The dialog reads the refusals as JSON.
-	admin := actAs(client.Client.NewBrowser(), "admin").WithHeader("Accept", "application/json")
+	admin := tests.As(t, client, models.RoleAdmin).WithHeader("Accept", "application/json")
 	fake := queuetest.New(client)
 	list := "/admin/forge/subscribers"
 
@@ -106,7 +103,7 @@ func TestAnImportRefusesAFileItCantTakeAndAMappingWithoutItsRequiredColumns(t *t
 	}
 
 	// A writer neither imports nor reads the example.
-	author := actAs(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 	halogentest.Import(author, list, "names.csv", []byte("Email,First name\r\nann@example.com,Ann\r\n"), nil).AssertForbidden()
 	author.Get(list + "/imports/example").AssertForbidden()
 }
@@ -114,7 +111,6 @@ func TestAnImportRefusesAFileItCantTakeAndAMappingWithoutItsRequiredColumns(t *t
 func TestAMeetupsWorkbookAddsTheReadersOfItsFirstSheet(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
 	before, err := model.Query[models.Subscriber]().Count(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +146,7 @@ func TestAMeetupsWorkbookAddsTheReadersOfItsFirstSheet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	moderator := actAs(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 	halogentest.Import(moderator.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.xlsx", file.Bytes(), nil).
 		AssertRedirect("/admin/forge/subscribers")
 	run := halogentest.RunImportWorkflow(t, client, workflows, "subscribers")
@@ -219,7 +215,7 @@ func TestAnImportWritesTheChunkThatItsWorkerLeft(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	queue, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
-	linh := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+	linh := tests.As(t, client, models.RoleAdmin)
 
 	sheet := "Email,First name\r\nmai.tran@example.com,Mai\r\nbao.ngo@example.com,Bao\r\n"
 	halogentest.Import(linh.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet), nil).
@@ -251,7 +247,7 @@ func TestAnImportGoesOnOnceItsBatchFinishedWithoutAWord(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	queue, workflows, notifications := queuetest.New(client), workflowtest.New(client), notificationtest.New(client)
-	linh := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+	linh := tests.As(t, client, models.RoleAdmin)
 
 	sheet := "Email,First name\r\nmai.tran@example.com,Mai\r\n"
 	halogentest.Import(linh.From("/admin/forge/subscribers"), "/admin/forge/subscribers", "meetup.csv", []byte(sheet), nil).
@@ -283,10 +279,8 @@ func TestAnImportGoesOnOnceItsBatchFinishedWithoutAWord(t *testing.T) {
 // theirs, the sheet imports.
 func TestASecondImportWaitsForTheFirst(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
 	queuetest.New(client)
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	linh := actAs(client.Client.NewBrowser(), "admin")
+	linh := tests.As(t, client, models.RoleAdmin)
 	list := "/admin/forge/subscribers"
 	sheet := []byte("Email,First name\r\nmai.tran@example.com,Mai\r\n")
 
@@ -299,7 +293,7 @@ func TestASecondImportWaitsForTheFirst(t *testing.T) {
 	halogentest.Import(linh.WithHeader("Accept", "application/json"), list, "meetup.csv", sheet, nil).
 		AssertUnprocessable().
 		AssertJSONPath("errors.file.0", "Your last import here is still running. Import this file once it has finished.")
-	halogentest.Import(actAs(client.Client.NewBrowser(), "moderator").From(list), list, "meetup.csv", sheet, nil).
+	halogentest.Import(tests.As(t, client, models.RoleModerator).From(list), list, "meetup.csv", sheet, nil).
 		AssertRedirect(list)
 
 	linh.WithoutRedirects().From(list).Delete("/admin/forge/queued-runs/" + page.Prop[string]("queuedRuns.0.id")).AssertRedirect(list)

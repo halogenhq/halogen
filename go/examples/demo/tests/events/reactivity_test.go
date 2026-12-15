@@ -26,7 +26,7 @@ func room(t *testing.T, client *laraveltest.Client, name string, capacity int32)
 
 func TestChoosingAVenueFillsTheCapacityWithoutWriting(t *testing.T) {
 	client := tests.New(t)
-	organiser := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
+	organiser := tests.As(t, client, models.RoleModerator)
 	hall := room(t, client, "The hall", 120)
 	before, err := model.Query[models.Meetup]().Count(client.Context())
 	if err != nil {
@@ -50,7 +50,6 @@ func TestChoosingAVenueFillsTheCapacityWithoutWriting(t *testing.T) {
 func TestTheEditPageFillsTheCapacityOfItsRecordAndAWriterGetsNoUpdate(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
 	talk, err := model.Query[models.Meetup]().OrderBy("id").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -59,12 +58,12 @@ func TestTheEditPageFillsTheCapacityOfItsRecordAndAWriterGetsNoUpdate(t *testing
 	key := strconv.FormatInt(talk.ID, 10)
 
 	halogentest.ResourceAt("/admin/forge/meetups").FormState(map[string]any{}).Record(key).
-		Set("venue_id", hall.ID).Send(t, actAs(client.Client.NewBrowser(), "moderator")).
+		Set("venue_id", hall.ID).Send(t, tests.As(t, client, models.RoleModerator)).
 		AssertSet("capacity", 80)
 	stored, err := model.Find[models.Meetup](ctx, talk.ID)
 	if err != nil || (stored.VenueID != nil) != (talk.VenueID != nil) || (stored.Capacity == nil) != (talk.Capacity == nil) {
 		t.Errorf("the meetup changed: %+v, %v", stored, err)
 	}
-	author := actAs(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 	halogentest.ResourceAt("/admin/forge/meetups").FormState(map[string]any{}).Set("venue_id", hall.ID).Send(t, author).Response.AssertForbidden()
 }

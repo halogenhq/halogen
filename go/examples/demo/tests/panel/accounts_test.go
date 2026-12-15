@@ -73,7 +73,7 @@ func TestAccountsEmailChangeWaitsForVerificationAndCanBeReverted(t *testing.T) {
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.EmailChangeRequested) bool { return e.Actor == "3" })
 	author.Get(page).AssertOK().AssertProp("record.email", "author@example.com")
 	author.Get(verify + "&extra=1").AssertForbidden()
-	halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "viewer").Get(verify).AssertForbidden()
+	tests.As(t, client, models.RoleViewer).Get(verify).AssertForbidden()
 	author.Get(verify).AssertRedirect("/admin")
 	author.Get(page).AssertOK().AssertProp("record.email", "other@example.test")
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.EmailChanged) bool { return e.Actor == "3" })
@@ -104,7 +104,7 @@ func TestAccountsConfirmationUsesThePasswordUnlessASecondFactorIsEnabled(t *test
 	client := tests.New(t)
 	events := eventtest.New(client)
 	emails := mailtest.New(client)
-	author := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "author").WithoutRedirects()
+	author := tests.As(t, client, models.RoleAuthor).WithoutRedirects()
 	const confirm = "/admin/confirm-password"
 	author.Get(confirm).AssertOK().AssertProp("provider", nil).AssertProp("providers", []any{})
 	halogentest.ConfirmPassword(author, "/admin", "wrong").AssertUnprocessable().AssertInvalid("password")
@@ -117,7 +117,7 @@ func TestAccountsConfirmationUsesThePasswordUnlessASecondFactorIsEnabled(t *test
 	if err := model.Update(client.Context(), &user, db.Values{"has_email_authentication": true}); err != nil {
 		t.Fatal(err)
 	}
-	byEmail := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "author").WithoutRedirects()
+	byEmail := tests.As(t, client, models.RoleAuthor).WithoutRedirects()
 	byEmail.Get(confirm).AssertOK().AssertProp("provider", "email")
 	byEmail.WithHeader("Referer", confirm).PostJSON(confirm+"/codes", map[string]string{"provider": "email"}).AssertRedirect(confirm)
 	emails.AssertQueuedTimes[accounts.EmailAuthenticationCode](2)
@@ -134,7 +134,7 @@ func TestAccountsConfirmationProtectsRolesAndInvitations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	browser := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "admin").WithoutRedirects()
+	browser := tests.As(t, client, models.RoleAdmin).WithoutRedirects()
 	const invite = "/admin/forge/website/settings/actions/invite-staff"
 	const change = "/admin/forge/staff/3/actions/change-role"
 	const confirm = "/admin/confirm-password"
@@ -162,12 +162,11 @@ func TestAccountsConfirmationProtectsRolesAndInvitations(t *testing.T) {
 func TestAccountsImpersonationChecksBothPoliciesAndRestoresTheAdmin(t *testing.T) {
 	client := tests.New(t)
 	events := eventtest.New(client)
-	actor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 	browser := client.Client.NewBrowser().WithoutRedirects()
-	asAdmin := actor(browser, "admin")
+	asAdmin := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(browser, "admin")
 	const staff = "/admin/forge/staff"
 	asAdmin.PostJSON(staff+"/1/actions/impersonate", map[string]any{}).AssertForbidden()
-	actor(client.Client.NewBrowser(), "editor").PostJSON(staff+"/3/actions/impersonate", map[string]any{}).AssertForbidden()
+	tests.As(t, client, models.RoleEditor).PostJSON(staff+"/3/actions/impersonate", map[string]any{}).AssertForbidden()
 	run := asAdmin.WithHeader("X-Inertia", "true").PostJSON(staff+"/3/actions/impersonate", map[string]any{})
 	link := halogentest.ImpersonationURL(t, run)
 	asAdmin.Get(link).AssertRedirect("/admin")

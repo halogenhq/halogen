@@ -9,7 +9,6 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
@@ -20,25 +19,6 @@ import (
 	"demo/models"
 	"demo/tests"
 )
-
-// dashboardAs returns a browser of the seeded staff member who first took
-// role.
-func dashboardAs(t *testing.T, client *laraveltest.Client, role models.Role) *webtest.Client {
-	t.Helper()
-
-	return halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), string(role))
-}
-
-// forge returns The Forge's publication.
-func forge(t *testing.T, client *laraveltest.Client) models.Publication {
-	t.Helper()
-	publication, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return publication
-}
 
 // widgetsOf returns the names of the widgets that a dashboard lists.
 func widgetsOf(page *webtest.Response) []string {
@@ -76,7 +56,7 @@ func total(chart schema.Chart) float64 {
 
 func TestTheDashboardListsItsWidgetsAndSendsTheOverviewWithThePage(t *testing.T) {
 	client := tests.New(t)
-	page := dashboardAs(t, client, models.RoleAdmin).Get("/admin/forge").AssertOK().
+	page := tests.As(t, client, models.RoleAdmin).Get("/admin/forge").AssertOK().
 		AssertInertia("Halogen/Dashboard").
 		AssertProp("dashboard.title", "Dashboard").
 		AssertProp("dashboard.url", "/admin/forge").
@@ -119,9 +99,9 @@ func TestTheDashboardListsItsWidgetsAndSendsTheOverviewWithThePage(t *testing.T)
 func TestAWidgetTheUserMayNotSeeIsNeverComputed(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	publication := forge(t, client)
-	admin := dashboardAs(t, client, models.RoleAdmin)
-	author := dashboardAs(t, client, models.RoleAuthor)
+	publication := tests.Forge(t, client.Context())
+	admin := tests.As(t, client, models.RoleAdmin)
+	author := tests.As(t, client, models.RoleAuthor)
 
 	// Writers see no pay and no readers.
 	page := author.Get("/admin/forge").AssertOK()
@@ -166,9 +146,9 @@ func TestAWidgetTheUserMayNotSeeIsNeverComputed(t *testing.T) {
 func TestTheNewSubscribersChartIsCachedForEachUser(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	publication := forge(t, client)
-	admin := dashboardAs(t, client, models.RoleAdmin)
-	moderator := dashboardAs(t, client, models.RoleModerator)
+	publication := tests.Forge(t, client.Context())
+	admin := tests.As(t, client, models.RoleAdmin)
+	moderator := tests.As(t, client, models.RoleModerator)
 	chart := func(browser *webtest.Client) schema.Chart {
 		return halogentest.ChartData[widgets.NewSubscribers](t, browser.Get("/admin/forge").AssertOK())
 	}
@@ -195,7 +175,7 @@ func TestTheNewSubscribersChartIsCachedForEachUser(t *testing.T) {
 
 func TestTheFiltersAreValidatedBeforeAnyWidgetReadsThem(t *testing.T) {
 	client := tests.New(t)
-	admin := dashboardAs(t, client, models.RoleAdmin)
+	admin := tests.As(t, client, models.RoleAdmin)
 
 	page := admin.Get("/admin/forge?filters[from]=2026-10-01&filters[to]=2026-10-07").AssertOK().
 		AssertProp("filters", map[string]any{"from": "2026-10-01", "to": "2026-10-07"}).
@@ -222,8 +202,8 @@ func TestTheFiltersAreValidatedBeforeAnyWidgetReadsThem(t *testing.T) {
 func TestTheSectionFilterCountsItsSubsectionsAmongTheSectionsTheUserMayList(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	publication := forge(t, client)
-	admin := dashboardAs(t, client, models.RoleAdmin)
+	publication := tests.Forge(t, client.Context())
+	admin := tests.As(t, client, models.RoleAdmin)
 	writer, err := model.Query[models.User]().WhereEq("role", models.RoleAuthor).OrderBy("id").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -275,7 +255,7 @@ func TestTheSectionFilterCountsItsSubsectionsAmongTheSectionsTheUserMayList(t *t
 	// resource's policy.
 	admin.GetJSON("/admin/forge/fields/category_id/options?search=Dashboards").AssertOK().
 		AssertExactJSON([]any{map[string]any{"value": key, "label": "Dashboards desk"}})
-	contributor := dashboardAs(t, client, models.RoleContributor)
+	contributor := tests.As(t, client, models.RoleContributor)
 	contributor.GetJSON("/admin/forge/fields/category_id/options").AssertForbidden()
 	// An editor files a contributor's posts, so the filter isn't theirs, and
 	// its value is ignored.
@@ -288,12 +268,12 @@ func TestTheSectionFilterCountsItsSubsectionsAmongTheSectionsTheUserMayList(t *t
 func TestTheAudienceDashboardIsTheCommunityTeams(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	publication := forge(t, client)
+	publication := tests.Forge(t, client.Context())
 	bouncedReaders := func() *model.Builder[models.Subscriber] {
 		return model.Query[models.Subscriber]().WhereEq("publication_id", publication.ID).WhereEq("status", models.SubscriberStatusBounced)
 	}
-	moderator := dashboardAs(t, client, models.RoleModerator)
-	author := dashboardAs(t, client, models.RoleAuthor)
+	moderator := tests.As(t, client, models.RoleModerator)
+	author := tests.As(t, client, models.RoleAuthor)
 
 	page := moderator.Get("/admin/forge/audience").AssertOK().
 		AssertInertia("Halogen/Dashboard").

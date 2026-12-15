@@ -60,9 +60,9 @@ func TestAShelfOutsideTheChoicesKeepsNothing(t *testing.T) {
 	staff := client.Create(factories.User.State(factories.Staff))
 	// Audio, the first category, is at the catalog's top: the shelves under
 	// it are the filter's choices, and it isn't one of them.
-	halogentest.AssertCountTableRecords(t, client.ActingAs(&staff).Get("/admin/products?filter[category]=1").AssertOK(), 0)
-	halogentest.AssertCountTableRecords(t, client.ActingAs(&staff).Get("/admin/products?filter[category]=5").AssertOK(), 3)
-	halogentest.AssertCountTableRecords(t, client.ActingAs(&staff).Get("/admin/categories?filter[parent]=__empty").AssertOK(), 4)
+	halogentest.ReadList(t, client.ActingAs(&staff).Get("/admin/products?filter[category]=1").AssertOK()).AssertCountTableRecords(0)
+	halogentest.ReadList(t, client.ActingAs(&staff).Get("/admin/products?filter[category]=5").AssertOK()).AssertCountTableRecords(3)
+	halogentest.ReadList(t, client.ActingAs(&staff).Get("/admin/categories?filter[parent]=__empty").AssertOK()).AssertCountTableRecords(4)
 }
 
 func TestATitleIsAColumnOfTheRelatedModel(t *testing.T) {

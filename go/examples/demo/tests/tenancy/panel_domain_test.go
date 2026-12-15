@@ -5,7 +5,6 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 
 	"demo/models"
@@ -39,7 +38,7 @@ func TestAPanelOnAHostOfItsOwnAnswersThereAndItsTitlesOnTheirs(t *testing.T) {
 	guest.Get("/desk/login").AssertNotFound()
 	guest.Get("http://forge.example.test/desk/masthead").AssertRedirect("http://press.example.test/desk/login")
 
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	editor.Get("http://press.example.test/desk").AssertRedirect("http://forge.example.test/desk")
 	editor.Get("http://forge.example.test/desk/masthead").AssertOK().AssertProp("panel.tenant.url", "http://forge.example.test/desk")
 	if got := client.Route("halogen.press.login"); got != "http://press.example.test/desk/login" {

@@ -20,7 +20,7 @@ import (
 func TestApproveShowsTheWholeCommentAndWhenItWasPosted(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	moderator := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 	comment, err := model.Find[models.Comment](ctx, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +44,7 @@ func TestApproveShowsTheWholeCommentAndWhenItWasPosted(t *testing.T) {
 
 func TestTheDashboardsPendingCommentsOfferTheQueuesActions(t *testing.T) {
 	client := tests.New(t)
-	moderator := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 
 	pending := halogentest.TableWidgetData[widgets.PendingComments](t, moderator.Get("/admin/forge/audience").AssertOK())
 	if tab := pending.Query.Tab; pending.Resource.Slug != "comments" || tab == nil || *tab != "pending" {

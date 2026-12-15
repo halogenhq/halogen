@@ -42,7 +42,7 @@ func postOf(t *testing.T, ctx context.Context, user models.User) models.Post {
 func TestChangingTheAuthorWritesItAndDispatchesActionRan(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	events := eventtest.New(client)
 	author := staffNamed(t, ctx, "An Pham")
 	post := postOf(t, ctx, staffNamed(t, ctx, "Bao Le"))
@@ -61,7 +61,7 @@ func TestChangingTheAuthorWritesItAndDispatchesActionRan(t *testing.T) {
 func TestHandingAPostToTheWriterWhoHasItHalts(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	events := eventtest.New(client)
 	author := staffNamed(t, ctx, "An Pham")
 	post := postOf(t, ctx, author)
@@ -75,7 +75,7 @@ func TestHandingAPostToTheWriterWhoHasItHalts(t *testing.T) {
 func TestTheSelectSendsTheUsersKeyAsText(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	author := staffNamed(t, ctx, "An Pham")
 	post := postOf(t, ctx, staffNamed(t, ctx, "Bao Le"))
 
@@ -89,7 +89,7 @@ func TestTheSelectSendsTheUsersKeyAsText(t *testing.T) {
 func TestTheNewAuthorIsOneThePostFormsAuthorSelectOffers(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	events := eventtest.New(client)
 	writer := staffNamed(t, ctx, "Bao Le")
 	post := postOf(t, ctx, writer)
@@ -112,7 +112,7 @@ func TestOnlyAnEditorHandsAPostOver(t *testing.T) {
 	ctx := client.Context()
 	author := staffNamed(t, ctx, "An Pham")
 	mine := postOf(t, ctx, author)
-	browser := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author")
+	browser := tests.As(t, client, models.RoleAuthor)
 
 	halogentest.CallAction(browser.WithoutRedirects(), "/admin/forge/posts/"+strconv.FormatInt(mine.ID, 10), "change-author", map[string]any{"user_id": staffNamed(t, ctx, "Bao Le").ID}).
 		AssertForbidden()
@@ -124,7 +124,7 @@ func TestOnlyAnEditorHandsAPostOver(t *testing.T) {
 func TestChangeAuthorOpensOnThePostsCurrentAuthor(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	author := staffNamed(t, ctx, "An Pham")
 	post := postOf(t, ctx, author)
 

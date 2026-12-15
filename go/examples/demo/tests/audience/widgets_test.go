@@ -4,9 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
-	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -16,18 +14,10 @@ import (
 	"demo/tests"
 )
 
-// community returns a browser of the seeded moderator, who runs the
-// mailing list.
-func community(t *testing.T, client *laraveltest.Client) *webtest.Client {
-	t.Helper()
-
-	return halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
-}
-
 func TestTheSubscribersListShowsTheAudiencesGrowthAndItsStatuses(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	moderator := community(t, client)
+	moderator := tests.As(t, client, models.RoleModerator)
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -59,7 +49,7 @@ func TestTheSubscribersListShowsTheAudiencesGrowthAndItsStatuses(t *testing.T) {
 
 func TestTheAudienceGrowthGoesBackAsFarAsItsFilterPicks(t *testing.T) {
 	client := tests.New(t)
-	moderator := community(t, client)
+	moderator := tests.As(t, client, models.RoleModerator)
 	growth := func(query string) schema.Chart {
 		return halogentest.ChartData[widgets.AudienceGrowth](t, moderator.Get("/admin/forge/subscribers"+query).AssertOK())
 	}

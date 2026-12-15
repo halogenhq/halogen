@@ -19,7 +19,7 @@ import (
 func TestATagTypedOnAPostThatTheTitleHasIsTheOneItTakes(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+	editor := tests.As(t, client, models.RoleAdmin)
 	editor.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Retagged", "stage": "draft"}).AssertFound()
 	post := stored(t, ctx, "Retagged")
 	key := tagKeys(t, ctx)

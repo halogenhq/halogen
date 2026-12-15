@@ -43,9 +43,10 @@ func TestTheCatalogFiltersByStatusAndCategory(t *testing.T) {
 	response := client.ActingAs(&staff).
 		Get("/admin/products?filter[status]=active&filter[category]=" + strconv.FormatInt(audio.ID, 10))
 
-	halogentest.AssertTableFilterExists(t, response, "status")
-	halogentest.AssertCanSeeTableRecords(t, response, aria.Slug)
-	halogentest.AssertCanNotSeeTableRecords(t, response, draft.Slug, elsewhere.Slug)
+	halogentest.ReadList(t, response).
+		AssertTableFilterExists("status").
+		AssertCanSeeTableRecords(aria.Slug).
+		AssertCanNotSeeTableRecords(draft.Slug, elsewhere.Slug)
 }
 
 //#endregion tables/filter-basics/3

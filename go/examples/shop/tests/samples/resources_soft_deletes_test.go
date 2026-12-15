@@ -35,10 +35,11 @@ func TestOnlyAnAdminRecoversOrErasesACustomer(t *testing.T) {
 	deleted := halogentest.CallAction(writer, record, "delete", nil).AssertRedirect(list)
 	client.AssertDatabaseHas("customers", db.Values{"id": customer.ID})
 	restore := halogentest.ToastActionURL(t, deleted, "restore")
-	halogentest.AssertCanNotSeeTableRecords(t, writer.Get(list+"?filter[trashed]=").AssertOK(), key)
+	halogentest.ReadList(t, writer.Get(list+"?filter[trashed]=").AssertOK()).AssertCanNotSeeTableRecords(key)
 	trash := writer.Get(list + "?filter[trashed]=0").AssertOK()
-	halogentest.AssertCanSeeTableRecords(t, trash, key)
-	halogentest.AssertRecordActionVisible(t, trash, key, "restore")
+	halogentest.ReadList(t, trash).
+		AssertCanSeeTableRecords(key).
+		AssertRecordActionVisible(key, "restore")
 
 	halogentest.CallAction(reader, record, "restore", nil).AssertForbidden()
 	halogentest.CallAction(reader, record, "force-delete", nil).AssertForbidden()

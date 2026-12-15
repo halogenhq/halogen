@@ -8,8 +8,6 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
-	"halogenhq.dev/halogen/halogentest"
-
 	"demo/models"
 	"demo/tests"
 )
@@ -22,7 +20,7 @@ func TestAnAdminGivesTheTitleItsLogo(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	forge := title(t, ctx, "forge")
-	admin := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+	admin := tests.As(t, client, models.RoleAdmin)
 
 	uploaded := admin.WithHeader("Accept", "application/json").
 		Upload("/admin/forge/uploads", url.Values{"page": {"publication"}, "field": {"logo"}}, webtest.FakeImage("file", "forge.png", 256, 256)).
@@ -48,7 +46,7 @@ func TestAnAdminGivesTheTitleItsLogo(t *testing.T) {
 
 func TestAnEditorUploadsNoLogo(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	editor.WithHeader("Accept", "application/json").
 		Upload("/admin/forge/uploads", url.Values{"page": {"publication"}, "field": {"logo"}}, webtest.FakeImage("file", "forge.png", 256, 256)).

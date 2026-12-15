@@ -38,7 +38,7 @@ func passwordStep(client *laraveltest.Client, user *models.User) *webtest.Client
 
 func TestAuthenticatorStepsPassOnceAndOnlyInsideTheWindow(t *testing.T) {
 	client := tests.New(t).TravelTo(time.Unix(1800000000, 0))
-	admin := member(t, client, models.RoleAdmin)
+	admin := tests.Staff(t, client.Context(), models.RoleAdmin)
 	at := client.Now()
 	answer := func(offset int) *webtest.Response {
 		browser := passwordStep(client, admin)
@@ -57,7 +57,7 @@ func TestAuthenticatorStepsPassOnceAndOnlyInsideTheWindow(t *testing.T) {
 
 func TestConcurrentChallengesSpendEachCodeOnce(t *testing.T) {
 	client := tests.New(t).Freeze()
-	admin := member(t, client, models.RoleAdmin)
+	admin := tests.Staff(t, client.Context(), models.RoleAdmin)
 	ctx := client.Context()
 	// The single recovery code that the seed gives the admin.
 	const recovery = "forgeadmin-singlecode"
@@ -83,7 +83,7 @@ func TestConcurrentChallengesSpendEachCodeOnce(t *testing.T) {
 
 func TestAPendingChallengeExpiresAndNeedsTheSamePassword(t *testing.T) {
 	client := tests.New(t).Freeze()
-	admin := member(t, client, models.RoleAdmin)
+	admin := tests.Staff(t, client.Context(), models.RoleAdmin)
 	browser := passwordStep(client, admin)
 	client.Travel(11 * time.Minute)
 	browser.Get(challenge).AssertRedirect("/admin/login")
@@ -96,7 +96,7 @@ func TestAPendingChallengeExpiresAndNeedsTheSamePassword(t *testing.T) {
 
 func TestAHostSessionMustPassTheChallengeBeforeSeeingTheRequestedPage(t *testing.T) {
 	client := tests.New(t).Freeze()
-	admin := member(t, client, models.RoleAdmin)
+	admin := tests.Staff(t, client.Context(), models.RoleAdmin)
 	browser := client.ActingAs(admin).Client.WithoutRedirects()
 	browser.GetJSON("/admin/forge/posts").AssertForbidden()
 	browser.Get("/admin/forge/posts").AssertRedirect(challenge)
@@ -109,15 +109,15 @@ func TestAHostSessionMustPassTheChallengeBeforeSeeingTheRequestedPage(t *testing
 
 func TestAnAdminResetsAColleagueWhoThenMustSetUpAFactor(t *testing.T) {
 	client := tests.New(t).Freeze()
-	editor := member(t, client, models.RoleEditor)
-	admin := member(t, client, models.RoleAdmin)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	admin := tests.Staff(t, client.Context(), models.RoleAdmin)
 	const reset = "reset-multi-factor-authentication"
-	browser := as(client, admin).From("/admin/forge/staff").WithoutRedirects()
+	browser := tests.AsUser(client.NewBrowser(), admin).From("/admin/forge/staff").WithoutRedirects()
 	browser.Get(staffURL(editor)+"/edit").AssertOK().AssertProp("record.multi_factor_authentication", true)
-	halogentest.CallAction(as(client, editor), staffURL(admin), reset, nil).AssertForbidden()
+	halogentest.CallAction(tests.AsUser(client.NewBrowser(), editor), staffURL(admin), reset, nil).AssertForbidden()
 	halogentest.CallAction(browser, staffURL(admin), reset, nil).AssertForbidden()
 	halogentest.CallAction(browser, staffURL(editor), reset, nil).AssertRedirect("/admin/forge/staff")
-	editor = member(t, client, models.RoleEditor)
+	editor = tests.Staff(t, client.Context(), models.RoleEditor)
 	if editor.AppAuthenticationSecret != nil || editor.HasEmailAuthentication {
 		t.Fatal("editor still has a second factor")
 	}
@@ -139,7 +139,7 @@ func TestAnAdminResetsAColleagueWhoThenMustSetUpAFactor(t *testing.T) {
 func TestTheProfileShowsRecoveryCodesOnlyOnce(t *testing.T) {
 	client := tests.New(t).Freeze()
 	browser := client.Client.NewBrowser().WithoutRedirects()
-	author := member(t, client, models.RoleAuthor)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
 	browser.PostJSON("/admin/login", map[string]string{"email": author.Email, "password": "password"}).AssertRedirect("/admin")
 	browser.Get(profile).AssertOK().AssertProp("multiFactorAuthentication.isRequired", false)
 	const app = "/admin/forge/multi-factor-authentication/app"
@@ -155,7 +155,7 @@ func TestTheProfileShowsRecoveryCodesOnlyOnce(t *testing.T) {
 	page := browser.Get(profile).AssertOK().AssertProp("multiFactorAuthentication.app.isEnabled", true).
 		AssertProp("multiFactorAuthentication.app.recoveryCodesRemaining", 8)
 	codes := page.Flash[[]string]("recoveryCodes")
-	author = member(t, client, models.RoleAuthor)
+	author = tests.Staff(t, client.Context(), models.RoleAuthor)
 	if len(codes) != 8 || author.AppAuthenticationSecret.Value != key["secret"] || !hash.Check(codes[0], author.AppAuthenticationRecoveryCodes.Value[0]) {
 		t.Fatal("setup did not store the secret and recovery hashes")
 	}
@@ -170,7 +170,7 @@ func TestTheProfileShowsRecoveryCodesOnlyOnce(t *testing.T) {
 func TestEmailCodesAreBoundToTheBrowserExpireAndAreReplaced(t *testing.T) {
 	client := tests.New(t).Freeze()
 	emails := mailtest.New(client)
-	author := member(t, client, models.RoleAuthor)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
 	if _, err := model.Query[models.User]().WhereEq("id", author.ID).Update(client.Context(), db.Values{"has_email_authentication": true}); err != nil {
 		t.Fatal(err)
 	}

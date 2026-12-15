@@ -576,7 +576,7 @@ func TestAViewOnlyStoreResourceOffersNothingThatItsPolicyLeavesOut(t *testing.T)
 		t.Errorf("hanoi.png's bulk actions are %v", bulk["hanoi.png"])
 	}
 	halogentest.CallAction(editor.Client, "/admin/clippings/hanoi.png", "pin", nil).AssertNotFound()
-	halogentest.CallBulkAction(editor.Client, "/admin/clippings", "archive", []string{"hanoi.png"}, nil).AssertOK()
+	halogentest.CallBulkAction(editor.Client, "/admin/clippings", "archive", []any{"hanoi.png"}, nil).AssertOK()
 	if len(ran) != 0 {
 		t.Errorf("the panel's actions ran %v", ran)
 	}

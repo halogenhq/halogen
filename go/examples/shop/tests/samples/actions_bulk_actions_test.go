@@ -39,7 +39,7 @@ func TestShippingSkipsClosedOrders(t *testing.T) {
 	open := client.Create(factories.Order)
 	closed := client.Create(factories.Order, func(o *models.Order) { o.Status = models.OrderStatusCancelled })
 	const list = "/admin/orders"
-	page := halogentest.CallBulkAction(client.ActingAs(&staff).Client.From(list), list, "mark-selected-as-shipped", []string{closed.Number, open.Number}, nil)
+	page := halogentest.CallBulkAction(client.ActingAs(&staff).Client.From(list), list, "mark-selected-as-shipped", []any{closed.Number, open.Number}, nil)
 	halogentest.AssertOutcome(t, page, closed.Number, schema.OutcomeRejected)
 	halogentest.AssertOutcome(t, page, open.Number, schema.OutcomeSucceeded)
 }

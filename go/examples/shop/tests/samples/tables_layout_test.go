@@ -26,7 +26,7 @@ func TestTheStaffReadTheCatalogOnly(t *testing.T) {
 	admin := client.Create(factories.User)
 	staff := client.Create(factories.User.State(factories.Staff))
 	full := client.ActingAs(&admin).Get("/admin/products").AssertOK().AssertPropMissing("resource.table.readOnly")
-	halogentest.AssertBulkActionVisible(t, full, "delete")
+	halogentest.ReadList(t, full).AssertBulkActionVisible("delete")
 	read := client.ActingAs(&staff).Get("/admin/products").AssertOK().AssertProp("resource.table.readOnly", true)
 	read.AssertProp("resource.table.recordActions", []any{}).AssertProp("resource.table.toolbarActions", []any{})
 }

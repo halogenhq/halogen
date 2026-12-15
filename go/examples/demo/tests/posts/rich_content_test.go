@@ -9,7 +9,6 @@ import (
 
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
@@ -21,7 +20,7 @@ const block = "/admin/forge/posts/fields/content/blocks/meetup-card"
 func TestACardIsInsertedThroughItsFormWhichTheServerValidates(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	author := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author").WithHeader("Accept", "application/json")
+	author := tests.As(t, client, models.RoleAuthor).WithHeader("Accept", "application/json")
 	next := models.Meetup{Title: "Rust Hanoi", StartsAt: time.Now().Add(7 * 24 * time.Hour)}
 	past := models.Meetup{Title: "Rust Da Nang", StartsAt: time.Now().Add(-7 * 24 * time.Hour)}
 	for _, meetup := range []*models.Meetup{&next, &past} {
@@ -71,7 +70,7 @@ func TestACardIsInsertedThroughItsFormWhichTheServerValidates(t *testing.T) {
 func TestASavedCardKeepsItsPreviewOnceItsMeetupStartsIsCalledOffOrIsDeleted(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	author := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author").WithHeader("Accept", "application/json")
+	author := tests.As(t, client, models.RoleAuthor).WithHeader("Accept", "application/json")
 	meetup := models.Meetup{Title: "Rust Hanoi", StartsAt: time.Now().Add(-24 * time.Hour)}
 	if err := model.Create(ctx, &meetup); err != nil {
 		t.Fatal(err)
@@ -108,30 +107,26 @@ func TestASavedCardKeepsItsPreviewOnceItsMeetupStartsIsCalledOffOrIsDeleted(t *t
 func TestAMentionFindsTheStaffThatTheWriterMaySee(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	as := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	mentions := func(role, search string) []schema.SelectOption {
-		return as(client.Client.NewBrowser(), role).GetJSON("/admin/forge/posts/fields/content/mentions?search=" + search).AssertOK().JSON[[]schema.SelectOption]()
+	mentions := func(role models.Role, search string) []schema.SelectOption {
+		return tests.As(t, client, role).GetJSON("/admin/forge/posts/fields/content/mentions?search=" + search).AssertOK().JSON[[]schema.SelectOption]()
 	}
-	writer, err := model.Query[models.User]().WhereEq("email", "author@example.com").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	writer := tests.Staff(t, ctx, models.RoleAuthor)
 	own := []schema.SelectOption{{Value: strconv.FormatInt(writer.ID, 10), Label: writer.Name}}
 
 	// An editor finds colleagues by name or email, labelled by name.
-	if found := mentions("editor", "pham"); !slices.Equal(found, own) {
+	if found := mentions(models.RoleEditor, "pham"); !slices.Equal(found, own) {
 		t.Errorf("an editor finds %v", found)
 	}
-	if found := mentions("editor", "author@"); !slices.Equal(found, own) {
+	if found := mentions(models.RoleEditor, "author@"); !slices.Equal(found, own) {
 		t.Errorf("an editor finds %v by email", found)
 	}
 
 	// A writer reaches only their own staff record, and a moderator has no staff list.
-	if found := mentions("author", "linh"); len(found) != 0 {
+	if found := mentions(models.RoleAuthor, "linh"); len(found) != 0 {
 		t.Errorf("a writer finds %v", found)
 	}
-	if found := mentions("author", "pham"); !slices.Equal(found, own) {
+	if found := mentions(models.RoleAuthor, "pham"); !slices.Equal(found, own) {
 		t.Errorf("a writer finds %v of themselves", found)
 	}
-	as(client.Client.NewBrowser(), "moderator").GetJSON("/admin/forge/posts/fields/content/mentions?search=an").AssertForbidden()
+	tests.As(t, client, models.RoleModerator).GetJSON("/admin/forge/posts/fields/content/mentions?search=an").AssertForbidden()
 }

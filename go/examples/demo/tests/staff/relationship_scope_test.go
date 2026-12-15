@@ -93,7 +93,7 @@ func TestAModalsRelationshipSelectChoosesWithinTheRelatedResourcesScope(t *testi
 		options.Packages = append(options.Packages, filing(action.NewRecordAction(fileUnder{}), true))
 	}))
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	// Category 8 is The Anvil's News, another title's section of the name of
 	// The Forge's.
@@ -115,7 +115,7 @@ func TestAPrecognitiveRunChecksTheModalsRelationshipSelect(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, filing(action.NewRecordAction(fileUnder{}), true))
 	}))
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").
+	editor := tests.As(t, client, models.RoleEditor).
 		WithHeader("Precognition", "true")
 
 	editor.PostJSON("/filing/forge/posts/5/actions/file-under", map[string]any{"category_id": 8}).
