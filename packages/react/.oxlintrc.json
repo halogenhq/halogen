@@ -18,6 +18,25 @@
                 "patterns": [{ "regex": "^cn$", "message": "Import `cn` from `@/lib/cn`, which knows the type roles." }]
             }
         ],
+        // The text between tags and in these attributes, whatever its case: `i18next/no-literal-string` knows a sentence by
+        // its capital.
+        "react/jsx-no-literals": [
+            "error",
+            {
+                "noStrings": true,
+                "ignoreProps": true,
+                "allowedStrings": ["", "·", "—", "…", ":", "+", "*", "(", ")"],
+                "restrictedAttributes": [
+                    "aria-label",
+                    "aria-description",
+                    "aria-valuetext",
+                    "alt",
+                    "label",
+                    "placeholder",
+                    "title"
+                ]
+            }
+        ],
         // UI SDK's parts take their roles from its behaviors, and a `render` prop's anchor or button takes its content
         // from the part that draws it, which these rules can't see. axe checks both in the conformance and browser suites.
         "jsx-a11y/prefer-tag-over-role": "off",
@@ -62,11 +81,11 @@
     "overrides": [
         {
             "files": ["src/test/**", "preview/**"],
-            "rules": { "i18next/no-literal-string": "off" }
+            "rules": { "i18next/no-literal-string": "off", "react/jsx-no-literals": "off" }
         },
         {
             "files": ["**/*.test.{ts,tsx}"],
-            "rules": { "better-tailwindcss/no-restricted-classes": "off" }
+            "rules": { "better-tailwindcss/no-restricted-classes": "off", "react/jsx-no-literals": "off" }
         }
     ]
 }
