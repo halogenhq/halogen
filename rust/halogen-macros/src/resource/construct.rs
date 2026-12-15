@@ -1,6 +1,3 @@
-//! The resource's constructor, which builds its form, table and actions and checks its
-//! configuration at boot.
-
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::Ident;
@@ -17,8 +14,6 @@ use super::saving::Saving;
 use super::tenancy::TenancyCode;
 use super::version::Version;
 
-/// What the constructor of a resource reads: its parts, its checks and the names that its table
-/// and form declare.
 pub(super) struct Constructor<'a> {
     pub(super) declaration: &'a Declaration<'a>,
     pub(super) mode: &'a Mode,
@@ -31,20 +26,14 @@ pub(super) struct Constructor<'a> {
     pub(super) exchange: &'a Exchange,
     pub(super) infolist: &'a Infolist,
     pub(super) saving: &'a Saving,
-    /// The form's columns.
     pub(super) columns: &'a [Ident],
-    /// The columns of the form's relationship selects.
     pub(super) relationship_keys: &'a [&'a Ident],
-    /// The columns that the resource's `rules` check.
     pub(super) rule_columns: &'a [Ident],
     pub(super) labels: &'a TokenStream,
-    /// Builds the action lists (see `action_lists`).
     pub(super) action_lists: &'a TokenStream,
-    /// The struct's construction from the parts that `new` built.
     pub(super) construct: &'a TokenStream,
 }
 
-/// The resource's constructor, with the checks of its configuration at boot.
 pub(super) fn constructor(parts: Constructor) -> TokenStream {
     let Constructor {
         declaration,

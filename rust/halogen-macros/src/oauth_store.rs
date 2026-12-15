@@ -3,7 +3,6 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, Fields, ItemStruct, Path};
 
-/// The columns of the OAuth clients' table, as `halogen:install --ai` writes its model.
 const COLUMNS: [&str; 8] = [
     "id",
     "client_id",
@@ -15,8 +14,6 @@ const COLUMNS: [&str; 8] = [
     "created_at",
 ];
 
-/// The arguments of `#[oauth(..)]`: the panel's user and the models of the other four tables, each
-/// with the name that `halogen:install --ai` gives it in `crate::models` unless named.
 #[derive(FromDeriveInput)]
 #[darling(attributes(oauth), supports(struct_named))]
 struct Args {
@@ -28,8 +25,6 @@ struct Args {
     user: crate::args::UserArg,
 }
 
-/// `#[derive(halogen::OauthStore)]` with its `#[oauth(user = User)]`, on the model of the OAuth
-/// clients' table.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item.clone())?;
     let args = Args::from_derive_input(&input)?;
@@ -381,7 +376,6 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-/// Checks that the clients' model has every column of its table.
 fn check_columns(model: &ItemStruct) -> syn::Result<()> {
     let Fields::Named(fields) = &model.fields else {
         return Err(syn::Error::new_spanned(

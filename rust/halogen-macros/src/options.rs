@@ -2,8 +2,6 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Expr, ExprLit, Fields, Ident, Lit, LitStr, Variant};
 
-/// `#[derive(HasLabel)]`: each variant's label is its `#[label("..")]`, or its name in sentence case,
-/// and each value turns into that `halogen::i18n::Label`, which a setter of shown words takes.
 pub(crate) fn expand_label(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let variants = unit_variants(&input, "HasLabel")?;
@@ -36,9 +34,6 @@ pub(crate) fn expand_label(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-/// The variant's label as words in the request's locale, and as a `halogen::i18n::Label`: its
-/// `#[label("..")]` or its name in sentence case, or its `#[label(Portal::Draft)]`, a catalog's key,
-/// whose message the words are.
 fn label_of(variant: &Variant) -> syn::Result<(TokenStream, TokenStream)> {
     let label = variant
         .attrs
@@ -62,7 +57,6 @@ fn label_of(variant: &Variant) -> syn::Result<(TokenStream, TokenStream)> {
     ))
 }
 
-/// `#[derive(HasOptions)]`: every variant, in their order.
 pub(crate) fn expand_options(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let variants = unit_variants(&input, "HasOptions")?;
@@ -76,25 +70,18 @@ pub(crate) fn expand_options(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-/// `#[derive(HasColor)]`: each variant's `#[color(..)]`, a `halogen::Color` variant.
 pub(crate) fn expand_color(item: TokenStream) -> syn::Result<TokenStream> {
     expand_each(item, &COLOR)
 }
 
-/// `#[derive(HasIcon)]`: each variant's `#[icon(..)]`, a `halogen::Icon` variant.
 pub(crate) fn expand_icon(item: TokenStream) -> syn::Result<TokenStream> {
     expand_each(item, &ICON)
 }
 
-/// A derive that gives each variant of a unit-only enum a variant of one of Halogen's enums.
 struct Each {
-    /// The derive, and the trait it implements: `HasColor`.
     derive: &'static str,
-    /// The trait's method, and the attribute that names each variant's value: `color`.
     method: &'static str,
-    /// Halogen's enum of the values: `Color`.
     value: &'static str,
-    /// A value, for the error of a variant without one.
     example: &'static str,
 }
 
@@ -112,8 +99,6 @@ const ICON: Each = Each {
     example: "CircleCheck",
 };
 
-/// Implements `each.derive`, whose method gives each variant the value that its attribute names, such
-/// as `#[color(Success)]` for `::halogen::Color::Success`. Every variant has one.
 fn expand_each(item: TokenStream, each: &Each) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let variants = unit_variants(&input, each.derive)?;
@@ -154,7 +139,6 @@ fn expand_each(item: TokenStream, each: &Each) -> syn::Result<TokenStream> {
     })
 }
 
-/// `#[derive(HasDescription)]`: each variant's `#[description("..")]`, or none.
 pub(crate) fn expand_description(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let variants = unit_variants(&input, "HasDescription")?;
@@ -187,7 +171,6 @@ pub(crate) fn expand_description(item: TokenStream) -> syn::Result<TokenStream> 
     })
 }
 
-/// The variants of a unit-only enum, which the derive named `derive` takes.
 pub(crate) fn unit_variants<'a>(input: &'a DeriveInput, derive: &str) -> syn::Result<Vec<&'a Variant>> {
     let Data::Enum(data) = &input.data else {
         return Err(syn::Error::new_spanned(
@@ -209,7 +192,6 @@ pub(crate) fn unit_variants<'a>(input: &'a DeriveInput, derive: &str) -> syn::Re
         .collect()
 }
 
-/// The variant's `#[label("..")]`, or its name in sentence case, as `In review` for `InReview`.
 pub(crate) fn label(variant: &Variant) -> syn::Result<LitStr> {
     for attribute in &variant.attrs {
         if attribute.path().is_ident("label") {

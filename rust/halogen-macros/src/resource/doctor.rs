@@ -1,12 +1,8 @@
-//! The body of a resource's `doctor`, which inspects its model's table for `halogen:doctor`.
-
 use proc_macro2::TokenStream;
 use quote::quote;
 
 use crate::args::Args;
 
-/// The body of a resource's `doctor`: its model's table, read through the model's connection with
-/// laravel-rust's schema inspection, the rows it holds, and how the resource reads it.
 pub(super) fn doctor(args: &Args, user: &syn::Path) -> TokenStream {
     let policy = args
         .policy

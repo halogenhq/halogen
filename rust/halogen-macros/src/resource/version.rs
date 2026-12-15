@@ -1,35 +1,21 @@
-//! The record's version token (D24): its column, its value in the edit record, and the check of
-//! the version that a save sends back, which answers a save from a stale version with a conflict.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
 
 use super::Declaration;
 
-/// The version's code, each part `None` or empty with `without_version_check`.
 pub(super) struct Version {
-    /// Whether the resource checks the version a save sends back.
     pub(super) is_checked: bool,
-    /// Increments the version column in an update's builder, since the column counts the saves.
     pub(super) increment: TokenStream,
-    /// Increments the version column of a record that a replaced save wrote.
     pub(super) increment_saved: Option<TokenStream>,
-    /// Adds the version to the edit record.
     pub(super) add: Option<TokenStream>,
-    /// Takes the version from a save's input.
     pub(super) take: Option<TokenStream>,
-    /// `version_of` and `token`, which read a record's token.
     pub(super) fns: Option<TokenStream>,
-    /// `current_version`, the token that an action which requires one compares.
     pub(super) current: TokenStream,
-    /// The constructor's check that no field takes the edit record's `version`.
     pub(super) check_field: Option<TokenStream>,
 }
 
 impl Version {
-    /// The version of `declaration`'s records, which hold the items of their has-many repeaters when
-    /// `has_children`.
     pub(super) fn of(declaration: &Declaration, has_children: bool) -> Self {
         let Declaration {
             args,
@@ -155,9 +141,6 @@ impl Version {
         }
     }
 
-    /// The check of the version that an update sends back, inside its transaction: on the record
-    /// that `lock` locks, the token of `theirs`, the record as it is now with its related records,
-    /// which `child_theirs` and `link_theirs` add, against the save's.
     pub(super) fn check(
         &self,
         lock: &Option<TokenStream>,

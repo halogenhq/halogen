@@ -1,6 +1,3 @@
-//! The validation of a form's input: the resource's `rules`, the unique rule of each column, and
-//! the checks that the records which its relationships choose exist.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::Ident;
@@ -11,8 +8,6 @@ use super::columns::ruled_columns;
 use super::links::Links;
 use crate::columns::Relationship;
 
-/// The resource's `rules`, which return `halogen::form::Rules`, typed by its model's columns, and
-/// the columns that they check, which the panel checks at boot against the form's fields.
 pub(super) fn rules(declaration: &Declaration) -> (TokenStream, Vec<Ident>) {
     match declaration.function("rules") {
         Some(rules) => {
@@ -32,20 +27,15 @@ pub(super) fn rules(declaration: &Declaration) -> (TokenStream, Vec<Ident>) {
     }
 }
 
-/// What a form's validation reads: its rules, its columns, and the relationships and links that it
-/// checks and decodes.
 pub(super) struct Validation<'a> {
     pub(super) user: &'a syn::Path,
     pub(super) columns: &'a [Ident],
-    /// The relationship selects, whose chosen records must exist.
     pub(super) relationships: &'a [Relationship],
     pub(super) links: &'a Links,
-    /// Whether the form links records through a `#[belongs_to_many]` field.
     pub(super) has_links: bool,
     pub(super) rules: &'a TokenStream,
 }
 
-/// The validation of a form's input against its rules, with the unique rule of each column.
 pub(super) fn validation(parts: Validation) -> TokenStream {
     let Validation {
         user,

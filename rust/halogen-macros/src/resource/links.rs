@@ -1,5 +1,3 @@
-//! The `#[belongs_to_many]` fields of a form, which link records through the join table.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::ext::IdentExt;
@@ -8,28 +6,16 @@ use syn::{Ident, LitStr};
 
 use crate::columns::ManyRelationship;
 
-/// The code of the form's `#[belongs_to_many]` fields, which link records through their relation's
-/// join table after the write, rather than writing a column.
 pub(super) struct Links {
-    /// The fields' names, which are the relations'.
     pub(super) names: Vec<LitStr>,
-    /// `linked`, `take_links` and `sync_links`.
     pub(super) fns: TokenStream,
-    /// The statement of `validate` that adds the keys that an edited record links to its JSON.
     pub(super) link_stored: TokenStream,
-    /// The statements of `validate` that check that each key a field adds exists, when the panel has
-    /// no resource of its related model, whose scope `check_relationships` checks.
     pub(super) check_exists: TokenStream,
-    /// `relationships`' `(field, TypeId)` pairs.
     pub(super) types: Vec<TokenStream>,
-    /// The statements of a save that take the fields' keys from the input, then sync them on a create
-    /// or an update, and add what the sync changed to the event's `changes`.
     pub(super) take: TokenStream,
     pub(super) sync_create: TokenStream,
     pub(super) sync_update: TokenStream,
     pub(super) add_changes: TokenStream,
-    /// The statements of `form_record` and of a conflict that add the keys that the record links to
-    /// its JSON.
     pub(super) link_record: TokenStream,
     pub(super) link_theirs: TokenStream,
 }

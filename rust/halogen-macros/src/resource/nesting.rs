@@ -1,5 +1,3 @@
-//! A nested resource, whose pages live under a record of its parent resource.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
@@ -7,31 +5,20 @@ use syn::spanned::Spanned;
 use super::Context;
 use crate::args::Args;
 
-/// What differs between a resource and a nested resource (`parent = ..`): how it reaches its records
-/// (`Scope`, `scoped`), its URLs, and for a nested resource, the resource bound to a parent record,
-/// `Nested`, which implements `Resource` beside the resource itself.
 pub(super) struct Nesting {
-    /// `Scope`, the `current_scope` of the resource, `scoped`, and a nested resource's `Nested`.
     pub(super) scope_items: TokenStream,
-    /// The resource's typed URL helpers.
     pub(super) urls: TokenStream,
-    /// `ModelResource`'s `page_url`.
     pub(super) page_url: TokenStream,
-    /// The methods of the resource's own `impl Resource` that only a nested resource has.
     pub(super) resource_methods: TokenStream,
-    /// The checks that `new` runs on a nested resource.
     pub(super) boot_checks: TokenStream,
-    /// The `impl Resource` of the resource bound to a parent record.
     pub(super) bound: Option<NestedImpl>,
 }
 
-/// The `impl Resource` of a nested resource bound to its parent record, `Nested`.
 pub(crate) struct NestedImpl {
     pub target: TokenStream,
     pub slug: TokenStream,
     pub schema: TokenStream,
     pub write_target: TokenStream,
-    /// The methods of its `impl Resource` that the resource's own has too, as `parent_model`.
     pub methods: TokenStream,
 }
 

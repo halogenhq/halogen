@@ -1,7 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 
-/// The finders of the resource's records: by key, by route key and in the user's scope.
 pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> TokenStream {
     quote! {
         fn to_json(record: &ResourceModel) -> ::laravel::Result<Value> {

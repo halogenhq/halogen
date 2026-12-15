@@ -1,10 +1,3 @@
-//! `#[halogen::page]` on an `impl halogen::Page` or an `impl halogen::RecordPage`: the attribute
-//! declares the page's struct, implements a schema page's `halogen::PanelPage` from its arguments,
-//! its user, slug, cluster, title and sidebar item, and adds to the `impl` what it derives from its
-//! arguments and the `impl`'s names, its data, ability and settings, which the compiler checks with
-//! the rest of the `impl` against the trait. A record page takes its slug, title and item of the
-//! record's sub-navigation in its `impl`.
-
 use darling::FromMeta;
 use darling::util::{Flag, PreservedStrExpr};
 use halogen_schema::names;
@@ -22,41 +15,25 @@ use crate::resource::generics::unit_struct;
 
 const USAGE: &str = "expected `#[halogen::page(policy = SettingsPolicy::view)]`";
 
-/// The arguments of `#[halogen::page(..)]`.
 struct Args {
-    /// The policy method that authorizes the page: a schema page's is required, and a record page's
-    /// takes the record.
     policy: Option<Path>,
-    /// The `user` argument, which a page generic over the user takes from its parameter.
     user: Option<Path>,
-    /// The resource whose records a record page shows.
     resource: Option<Type>,
     slug: Option<LitStr>,
-    /// Words or a catalog's key, as `navigation_label`.
     title: Option<Expr>,
     navigation_label: Option<Expr>,
-    /// An `Icon`, such as `Icon::Settings`.
     navigation_icon: Option<Expr>,
-    /// A value of the host's type of groups, such as `Desk::Newsroom`.
     navigation_group: Option<Expr>,
     navigation_sort: Option<LitInt>,
-    /// The resource or the page whose item the page's item nests under, such as `PostResource`.
     navigation_parent_item: Option<Type>,
-    /// An `Icon` in place of the item's icon while the page is open.
     navigation_active_icon: Option<Expr>,
-    /// Whether the sidebar has an item for the page.
     navigation: bool,
-    /// A `Width`, such as `Width::Full`, that bounds the page's content.
     max_content_width: Option<Expr>,
-    /// The `halogen::Cluster` that the page joins, such as `WebsiteCluster`.
     cluster: Option<Path>,
-    /// Whether the page has a discussion.
     discussions: bool,
-    /// Whether the page needs the tenant's subscription, or stays open under the panel's requirement.
     requires_tenant_subscription: Option<LitBool>,
 }
 
-/// `#[halogen::page(..)]`, as darling reads it.
 #[derive(FromMeta)]
 struct PageArgs {
     policy: Option<Path>,
@@ -75,7 +52,6 @@ struct PageArgs {
 }
 
 impl Args {
-    /// Parses the arguments of a schema page, or with `record`, of a record page.
     fn parse(tokens: TokenStream, record: bool) -> syn::Result<Self> {
         let PageArgs {
             policy,
@@ -177,11 +153,6 @@ impl Args {
     }
 }
 
-/// Expands `#[halogen::page]` on `block`, an `impl halogen::Page` or `impl halogen::RecordPage`:
-/// declares the page's unit struct, adds to the `impl` what the arguments and its names give, and
-/// for a schema page implements `halogen::PanelPage`, which holds its title and sidebar item. A page
-/// generic over the host's user, as `impl<U: BoardUser> halogen::Page for BoardPage<U>` is, declares
-/// its struct with the block's generics, and its `PanelPage` takes them too.
 pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let mut block: ItemImpl = syn::parse2(item)?;
     let record = matches!(
@@ -233,8 +204,6 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     })
 }
 
-/// Refuses a schema page's `fn title` or `fn navigation_label` in its `impl Page`: each is an item
-/// of the page's `PanelPage`, which its argument sets.
 fn panel_page_items_stay_out(block: &ItemImpl) -> syn::Result<()> {
     for item in &block.items {
         let ImplItem::Fn(function) = item else {
@@ -251,8 +220,6 @@ fn panel_page_items_stay_out(block: &ItemImpl) -> syn::Result<()> {
     Ok(())
 }
 
-/// The items of a schema page's `PanelPage` besides its user and slug: its cluster, its title, the
-/// argument or else the type's name in words, and its sidebar item's settings.
 fn panel_items(args: &Args, page: &syn::Ident) -> TokenStream {
     let cluster = args.cluster.as_ref().map(|cluster| {
         quote_spanned!(cluster.span()=>
@@ -303,8 +270,6 @@ fn panel_items(args: &Args, page: &syn::Ident) -> TokenStream {
     }
 }
 
-/// `fn title()`: the `title` argument, words or a catalog's key, or else the type's name without
-/// `Page` in words.
 fn title(args: &Args, page: &syn::Ident) -> TokenStream {
     let title = match &args.title {
         Some(title) => title.to_token_stream(),
@@ -317,7 +282,6 @@ fn title(args: &Args, page: &syn::Ident) -> TokenStream {
     }
 }
 
-/// `fn navigation_label()` from the `navigation_label` argument, if it has one.
 fn navigation_label(args: &Args) -> Option<TokenStream> {
     args.navigation_label.as_ref().map(|label| {
         quote! {
@@ -328,7 +292,6 @@ fn navigation_label(args: &Args) -> Option<TokenStream> {
     })
 }
 
-/// `NAVIGATION_ICON` from the `navigation_icon` argument, if it has one.
 fn navigation_icon(args: &Args) -> Option<TokenStream> {
     args.navigation_icon.as_ref().map(|icon| {
         quote_spanned!(icon.span()=>
@@ -337,7 +300,6 @@ fn navigation_icon(args: &Args) -> Option<TokenStream> {
     })
 }
 
-/// The page's slug: the argument, or else the type's name without `Page` in kebab case.
 fn slug(args: &Args, page: &syn::Ident) -> syn::Result<LitStr> {
     match &args.slug {
         Some(slug) => Ok(slug.clone()),
@@ -345,7 +307,6 @@ fn slug(args: &Args, page: &syn::Ident) -> syn::Result<LitStr> {
     }
 }
 
-/// The type's name without `Page`, which the slug and the title derive from.
 fn base_name(page: &syn::Ident) -> String {
     let name = page.to_string();
     match name.strip_suffix("Page").filter(|base| !base.is_empty()) {
@@ -354,11 +315,6 @@ fn base_name(page: &syn::Ident) -> String {
     }
 }
 
-/// What the attribute adds to the `impl` of `page`: its data unless the `impl` writes it, the
-/// settings that its arguments give, the ability and `authorize` that `policy` names, and
-/// `HAS_SUBMIT` with `submit`. A record page also takes its resource, its slug, its title unless the
-/// `impl` writes it and its item of the record's sub-navigation, and a schema page its subscription
-/// and its discussion.
 fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -> syn::Result<Vec<ImplItem>> {
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
@@ -427,8 +383,6 @@ fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -
     Ok(syn::parse2::<ItemImpl>(quote!(impl Page { #items }))?.items)
 }
 
-/// What a schema page adds to `common`: its subscription, its discussion and the ability that its
-/// policy names.
 fn schema_items(args: &Args, common: TokenStream) -> TokenStream {
     let requires_tenant_subscription = args.requires_tenant_subscription.as_ref().map(|required| {
         quote_spanned!(required.span()=>
@@ -477,7 +431,6 @@ fn schema_items(args: &Args, common: TokenStream) -> TokenStream {
     }
 }
 
-/// The `Data` of `components(form: Form<Data>)`.
 fn form_data(components: &ImplItemFn) -> syn::Result<&Type> {
     let error = |span: &dyn quote::ToTokens| {
         syn::Error::new_spanned(span, "expected `fn components(form: Form<Data>) -> Form<Data>`")
@@ -498,8 +451,6 @@ fn form_data(components: &ImplItemFn) -> syn::Result<&Type> {
     }
 }
 
-/// The policy's name and the method's of a policy method's path, `("SettingsPolicy", "view")` for
-/// `SettingsPolicy::view`: none for a path of one segment, a function that names no policy.
 fn ability_names(policy: &Path) -> Option<(String, String)> {
     let mut segments = policy.segments.iter().rev();
     let method = segments.next()?.ident.to_string();

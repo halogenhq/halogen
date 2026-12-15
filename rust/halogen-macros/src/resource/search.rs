@@ -1,15 +1,8 @@
-//! The table's search: the columns and relations that it looks in.
-
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Ident, LitStr};
 
-/// `search_condition`, which matches a term of the search in a searchable column, `is_text_column`,
-/// which tells the text columns that a full-text search looks in, and `can_search`, which tells the
-/// columns it knows. A relationship's column matches through its relation, a text column with
-/// `text_matches`, and any other column when the term decodes as its type and equals its value, an
-/// exact match that an index finds. Each of the model's `columns` is told apart by its type, as
-/// `Lookup` does, so the macro never writes a type.
+// `Lookup` tells the columns apart by type, so the macro writes none.
 pub(super) fn search(relation_searches: &[TokenStream], relation_keys: &[LitStr], columns: &[Ident]) -> TokenStream {
     let helpers = (!columns.is_empty()).then(|| {
         quote! {

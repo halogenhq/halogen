@@ -1,7 +1,3 @@
-//! The labels of a resource, a relation manager and a store-backed resource: the `Labels` of their
-//! records' type, with the names that their arguments set, under their cluster's slug when they join
-//! one.
-
 use halogen_schema::names;
 use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote, quote_spanned};
@@ -10,20 +6,13 @@ use syn::{Expr, Ident, LitStr, Path};
 
 use super::Declaration;
 
-/// The names that a macro's arguments may set on its `Labels`, each by the method that sets it: a label is a
-/// string or a catalog's key.
 pub(crate) struct Names<'a> {
     pub(crate) model_label: &'a Option<Expr>,
     pub(crate) plural_model_label: &'a Option<Expr>,
     pub(crate) navigation_label: &'a Option<Expr>,
-    /// `None` for a relation manager, whose tab has no slug of its own.
     pub(crate) slug: Option<&'a Option<LitStr>>,
 }
 
-/// The labels of a resource's model, or of a relation manager's related model, whose tab has no slug
-/// of its own. A resource's slug, declared or derived from its model's name, that isn't in kebab case
-/// is a compile error. A resource with a `configuration` takes what the value `configuration`, in
-/// scope where the labels are built, changes of them, before its cluster's slug.
 pub(crate) fn resource_labels(declaration: &Declaration) -> syn::Result<TokenStream> {
     let Declaration {
         args,
@@ -63,8 +52,6 @@ pub(crate) fn resource_labels(declaration: &Declaration) -> syn::Result<TokenStr
     })
 }
 
-/// Checks that a resource's slug is in kebab case, as the contract's naming rule makes every wire ID:
-/// `slug`, the one it declares, or else the one that `model`'s name derives, when the macro knows it.
 pub(crate) fn check_slug(slug: Option<&LitStr>, model: Option<&Ident>) -> syn::Result<()> {
     match (slug, model) {
         (Some(slug), _) if !names::is_kebab(&slug.value()) => Err(syn::Error::new_spanned(
@@ -90,8 +77,6 @@ pub(crate) fn check_slug(slug: Option<&LitStr>, model: Option<&Ident>) -> syn::R
     }
 }
 
-/// `base`, an expression of `Labels`, with each of `names` that is set, under `cluster`'s slug when
-/// there is one.
 pub(crate) fn labels(base: TokenStream, names: Names, cluster: Option<&Path>) -> TokenStream {
     let labels = [
         ("model_label", names.model_label),
@@ -111,7 +96,6 @@ pub(crate) fn labels(base: TokenStream, names: Names, cluster: Option<&Path>) ->
     in_cluster(quote!(#base #(#overrides)*), cluster)
 }
 
-/// `labels`, an expression of `Labels`, under `cluster`'s slug when there is one.
 fn in_cluster(labels: TokenStream, cluster: Option<&Path>) -> TokenStream {
     match cluster {
         // A member of a cluster lives under the cluster's path, which its slug is the whole of.

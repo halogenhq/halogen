@@ -1,16 +1,8 @@
-//! The records that the resource's queries reach: the user's scope, which the resource's `query`
-//! narrows, and the records that a table's search, filters and tabs match, through the table's
-//! columns or their `query_with` closures.
-
 use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::Declaration;
 
-/// The resource's `query`, which narrows its model's queries to the user's scope, called on `query`
-/// with `user`, a guest's `None` included, and `configuration`, the registration's, which the
-/// expansion has in scope for a configurable resource. A relation manager's records are its related
-/// resource's, whose `query` narrows them, and its trait has no `query`.
 pub(super) fn narrow(declaration: &Declaration) -> syn::Result<TokenStream> {
     Ok(
         match declaration.function("query").filter(|_| declaration.manager.is_none()) {
@@ -30,9 +22,6 @@ pub(super) fn narrow(declaration: &Declaration) -> syn::Result<TokenStream> {
     )
 }
 
-/// The records that a table's search, filters and tabs match, through the table's columns and the
-/// closures that their `query_with` gives them, which a guest's list runs none of: a guest reaches
-/// no record through one.
 pub(super) fn queries(declaration: &Declaration) -> TokenStream {
     let user = declaration.user;
     quote! {

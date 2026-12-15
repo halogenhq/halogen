@@ -1,7 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 
-/// The rows of a page of a table's records, with each one's abilities, actions and URL.
 pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &impl ToTokens) -> TokenStream {
     quote! {
         /// The rows of a page's records, with the values of the `shown` relation columns, what the
@@ -87,7 +86,6 @@ pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &
     }
 }
 
-/// The order and the pagination of a table's records.
 pub(super) fn sorting(
     index_names: &impl ToTokens,
     index_row_of: &impl ToTokens,

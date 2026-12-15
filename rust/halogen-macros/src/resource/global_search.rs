@@ -1,5 +1,3 @@
-//! The panel's global search over a resource's records.
-
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::ext::IdentExt;
@@ -7,13 +5,11 @@ use syn::{Ident, ImplItem, LitStr};
 
 use crate::args::{Args, GlobalColumn};
 
-/// The global search's code: the items beside the resource, and its methods of `Resource`.
 pub(super) struct GlobalSearchCode {
     pub(super) items: TokenStream,
     pub(super) methods: TokenStream,
 }
 
-/// The hooks that tune a resource's global search, each an optional function of its `impl`.
 pub(super) const GLOBAL_SEARCH_HOOKS: [&str; 5] = [
     "modify_global_search_query",
     "global_search_result_title",
@@ -22,11 +18,6 @@ pub(super) const GLOBAL_SEARCH_HOOKS: [&str; 5] = [
     "global_search_result_actions",
 ];
 
-/// The resource's global search (P12), which `globally_searchable_attributes` opts into: its
-/// columns, typed against the model and its `#[belongs_to]` relations, and `search`, which searches
-/// as the list does and keeps the records the policy lets the user `view` or `update`. A nested
-/// resource searches in `search_nested` instead, under the parent records of the parent resource's
-/// query scope that its policy lets the user `view`, and links each result under its parent record.
 pub(super) fn global_search(
     args: &Args,
     resource: &Ident,

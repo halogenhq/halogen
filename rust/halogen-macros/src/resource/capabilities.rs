@@ -1,9 +1,3 @@
-//! The capabilities that a resource adds to its records' pages, each the `Resource` methods and the
-//! items of a feature of its own: the export and the import, saved views, AI access, what it opens
-//! to the panel's clients, the activity log, discussions, queued actions, the global search and the
-//! reordering. A relation manager's tab has none of them but its queued actions and the global
-//! search's check.
-
 use proc_macro2::TokenStream;
 use quote::quote;
 
@@ -14,11 +8,8 @@ use super::queued::{Queued, notify, queued};
 use super::reordering::{Reordering, reordering};
 use crate::import::{ImportCode, import_code};
 
-/// The capabilities' code.
 pub(super) struct Capabilities {
-    /// The items of the expansion's `const` block.
     pub(super) items: TokenStream,
-    /// The methods of the `impl Resource`.
     pub(super) methods: TokenStream,
 }
 

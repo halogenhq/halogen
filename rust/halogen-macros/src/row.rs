@@ -5,7 +5,6 @@ use quote::quote;
 use syn::ext::IdentExt;
 use syn::{Data, DeriveInput, Fields};
 
-/// The arguments of a field's `#[row(..)]`.
 #[derive(FromField)]
 #[darling(attributes(row))]
 struct RowFieldArgs {
@@ -15,8 +14,6 @@ struct RowFieldArgs {
 const SHAPE: &str = "`halogen::Row` derives on a struct with named fields, one of them `#[row(key)]`, such as \
                      `struct CrawlError { #[row(key)] url: String, clicks: i64 }`";
 
-/// `#[derive(halogen::Row)]`: a typed key per field, which a table of the rows takes as its columns,
-/// and the field marked `#[row(key)]`, which tells the rows apart.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let ident = &input.ident;

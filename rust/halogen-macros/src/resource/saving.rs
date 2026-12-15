@@ -1,8 +1,3 @@
-//! A record's create and update: the model's typed writes or the resource's replacements of them,
-//! the relating of a relation manager's created record to its owner, the writes that an action's
-//! `create_with` or `save_with` replaces, and `store_input` and `update_input`, which run them with
-//! the form's validation, files, related records, hooks and events.
-
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::Ident;
@@ -16,28 +11,18 @@ use super::version::Version;
 use super::writes::write;
 use crate::relation_manager::Manager;
 
-/// The writes of a create and an update.
 pub(super) struct Saving {
-    /// The body of the generated `create_record`: the model's create, or the resource's own `create_record`.
     pub(super) model_create: TokenStream,
-    /// The body of `update_record`: the model's update, or the resource's `save_record`.
     pub(super) model_update: TokenStream,
-    /// Puts the owner's key into a replaced create's data, for a relation manager's `foreign_key`.
     pub(super) relate_data: TokenStream,
-    /// Attaches the record that a replaced create returns to a relation manager's owner.
     pub(super) relate_created: TokenStream,
-    /// The `create_with` of a relation manager header's `CreateAction`, which replaces the create.
     pub(super) create_action_write: TokenStream,
-    /// The `save_with` of an `EditAction` that edits in a modal, which replaces the update.
     pub(super) edit_action_write: TokenStream,
-    /// The constructor's checks of the replaced writes.
     pub(super) write_checks: TokenStream,
-    /// Whether the resource's `create_record` inserts, so that a create sets no column itself.
     pub(super) creates_itself: bool,
 }
 
 impl Saving {
-    /// The writes of the form's `columns`.
     pub(super) fn of(
         declaration: &Declaration,
         columns: &[Ident],
@@ -235,10 +220,8 @@ impl Saving {
     }
 }
 
-/// What `store_input` and `update_input` run.
 pub(super) struct Writes<'a> {
     pub(super) user: &'a syn::Path,
-    /// Authorizes the create.
     pub(super) authorize_create: &'a TokenStream,
     pub(super) lifecycle: &'a Lifecycle,
     pub(super) links: &'a Links,
@@ -246,13 +229,10 @@ pub(super) struct Writes<'a> {
     pub(super) transactions: &'a Transactions,
     pub(super) version: &'a Version,
     pub(super) saving: &'a Saving,
-    /// Makes a save's changes and a conflict's record mutable, to take those of the related records.
     pub(super) extended_mut: &'a Option<TokenStream>,
-    /// The check of the version that an update sends back.
     pub(super) check_version: &'a Option<TokenStream>,
 }
 
-/// `store_input` and `update_input` for `write_target`, the type that implements `Resource`.
 pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenStream {
     let Writes {
         user,

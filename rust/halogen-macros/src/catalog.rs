@@ -6,8 +6,6 @@ use syn::{DeriveInput, LitStr, MetaNameValue, Token};
 use crate::options::unit_variants;
 use crate::serde_names::snake_case;
 
-/// `#[derive(Catalog)]`: the enum's `#[catalog(en = .., vi = ..)]` gives each locale's messages, and
-/// each variant's key is its `#[key("..")]`, or its name in snake case.
 pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let input: DeriveInput = syn::parse2(item)?;
     let variants = unit_variants(&input, "Catalog")?;

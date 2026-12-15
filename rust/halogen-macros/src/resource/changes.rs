@@ -1,7 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 
-/// The changes that a write event carries, with the values of secret columns masked.
 pub(super) fn change_items(columns: &[impl ToTokens]) -> TokenStream {
     quote! {
         /// The record's key, as the write events carry it.

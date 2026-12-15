@@ -1,15 +1,10 @@
-//! The policy's `view`, found as its `discuss` is: an inherent method of the policy resolves before a
-//! trait's constant of the same name, so `Policy::view` is the policy's own method when it has one,
-//! and else the constant that stands for `update`.
+// An inherent method resolves before a trait's constant of the same name, so `Policy::view` is the policy's own method
+// when it has one, and else the constant that stands for `update`.
 
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::Path;
 
-/// The items of a resource's expansion that pick the policy's `view` or `update` for the View page:
-/// `PickView`, whose `pick` runs the one the policy has, `view_access`, which picks it, and
-/// `declares_view`, whether the policy has its own, which a store's resource doesn't ask. `run`
-/// checks the policy's `view`, `self`, on `record` for `user`.
 pub(crate) fn view_items(policy: &Path, user: &TokenStream, run: &TokenStream) -> TokenStream {
     quote! {
         mod view_policy {
