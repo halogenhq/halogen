@@ -7,6 +7,18 @@ import (
 	"demo/tests"
 )
 
+func TestSearchesOnAListKeepTheirUserLoggedIn(t *testing.T) {
+	client := tests.New(t)
+	author := client.Client.NewBrowser()
+	author.PostJSON("/admin/login", map[string]string{"email": "author@example.com", "password": "password"}).AssertRedirect("/admin")
+	// The header goes with each of the list's visits that the user starts.
+	list := author.WithHeader("X-Halogen-Save-Session", "true").Get("/admin/forge/posts?search=async").AssertOK()
+	for range 2 {
+		client.Travel(70 * time.Minute)
+		list.ReloadOnly("records").AssertOK().AssertInertia("Halogen/Resources/Index")
+	}
+}
+
 func TestTheBellsPollsKeepNoIdleTabLoggedIn(t *testing.T) {
 	client := tests.New(t)
 	author := client.Client.NewBrowser()

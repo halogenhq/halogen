@@ -1,7 +1,7 @@
 //! The panel's session: the writes of a staff member's session run one at a time, while a poll only
 //! reads it. So a post's save and the poll of the posts list overlap with neither writing back a
 //! session that the other changed, the save's toast waits for the page, and the bell's polls keep no
-//! idle tab logged in.
+//! idle tab logged in, where the searches of someone at work do.
 
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, User};
@@ -24,7 +24,7 @@ fn toasts(response: &TestResponse, title: &str) -> usize {
 }
 
 /// `request` as a partial reload of `component`'s `props`, as a poll sends it.
-async fn poll(app: &Application, request: TestRequest, component: &str, props: &str) -> TestRequest {
+async fn reload(app: &Application, request: TestRequest, component: &str, props: &str) -> TestRequest {
     request
         .header("x-inertia", "true")
         .header("x-inertia-version", app.halogen::<User>().asset_version().await)
@@ -59,7 +59,7 @@ async fn a_post_saved_while_its_list_polls_shows_its_toast_on_its_page(app: Appl
             .index::<PostResource>()
             .acting_as_past_challenge(&editor)
             .with_cookies_from(&session);
-        poll(&app, list, "Halogen/Resources/Index", "records").await
+        reload(&app, list, "Halogen/Resources/Index", "records").await
     };
     let during = list().await.into_future();
     let (saved, polled) = task::join!(save, during);
@@ -85,8 +85,8 @@ async fn a_post_saved_while_its_list_polls_shows_its_toast_on_its_page(app: Appl
     Ok(())
 }
 
-#[laravel::test]
-async fn the_bells_polls_keep_no_idle_tab_logged_in(app: Application) -> laravel::Result<()> {
+/// The dashboard after an editor's login, with the browser's cookies.
+async fn log_in(app: &Application) -> laravel::Result<TestResponse> {
     let editor = staff(Role::Editor).await?;
     let login = app
         .post("/admin/login")
@@ -99,9 +99,32 @@ async fn the_bells_polls_keep_no_idle_tab_logged_in(app: Application) -> laravel
         .await;
     let page = app.get("/admin/forge").with_cookies_from(&session).await;
     page.assert_ok();
+    Ok(page)
+}
+
+#[laravel::test]
+async fn searches_on_a_list_keep_their_user_logged_in(app: Application) -> laravel::Result<()> {
+    let mut page = log_in(&app).await?;
+    for search in ["async", "borrow"] {
+        app.travel(70.minutes());
+        let list = app
+            .get(&format!("/admin/forge/posts?search={search}"))
+            .with_cookies_from(&page);
+        page = reload(&app, list, "Halogen/Resources/Index", "records")
+            .await
+            .header("x-halogen-save-session", "true")
+            .await;
+        page.assert_ok();
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_bells_polls_keep_no_idle_tab_logged_in(app: Application) -> laravel::Result<()> {
+    let page = log_in(&app).await?;
     let bell = async || {
         let dashboard = app.get("/admin/forge").with_cookies_from(&page);
-        poll(&app, dashboard, "Halogen/Dashboard", "unreadDatabaseNotificationsCount")
+        reload(&app, dashboard, "Halogen/Dashboard", "unreadDatabaseNotificationsCount")
             .await
             .await
     };
