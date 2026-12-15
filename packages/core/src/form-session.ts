@@ -24,7 +24,16 @@ import {
 import type { Translator } from './i18n';
 import { sameJson } from './json';
 import { rememberDraft, restoreDraft } from './remember';
-import { errorMessage, failed, isVisiting, isWriting, requestJson, subscribeToVisits } from './writes';
+import { endSession } from './session-ended';
+import {
+    errorMessage,
+    failed,
+    isUnauthenticated,
+    isVisiting,
+    isWriting,
+    requestJson,
+    subscribeToVisits,
+} from './writes';
 import type {
     Component,
     Conflict,
@@ -390,6 +399,15 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         emit();
     };
 
+    const tellRefusal = (refusal: unknown) =>
+        options.notify({ status: 'danger', title: errorMessage(refusal) ?? options.t('errors.error') });
+
+    // The renderer tells of the network's failures itself.
+    const tellFailure = (failure: unknown) => {
+        if (isUnauthenticated(failure)) endSession();
+        else if (failure instanceof HttpResponseError) tellRefusal(failure);
+    };
+
     const sendChange = () => {
         const { live } = options;
         const name = changed;
@@ -407,8 +425,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 if (request === latest) applyPatch(patch, sent);
             })
             .catch((failure: unknown) => {
-                if (request !== latest || !(failure instanceof HttpResponseError)) return;
-                options.notify({ status: 'danger', title: errorMessage(failure) ?? options.t('errors.error') });
+                if (request === latest) tellFailure(failure);
             })
             .finally(() => {
                 asking--;
@@ -501,10 +518,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 if (result.notification) options.notify(result.notification);
                 if (result.redirect) router.visit(result.redirect);
             })
-            .catch((failure: unknown) => {
-                if (!(failure instanceof HttpResponseError)) return;
-                options.notify({ status: 'danger', title: errorMessage(failure) ?? options.t('errors.error') });
-            })
+            .catch(tellFailure)
             .finally(() => {
                 // The patch has applied, so a save that waited for the action sends the values it set.
                 runningAction = null;
@@ -631,10 +645,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // A validation that the server refuses rather than answers, such as a policy's denial or a locked record's 409,
     // shows its message, where Precognition would otherwise throw it.
     const refusals = (): ValidationConfig => {
-        const refused = (response: { data: unknown }) =>
-            options.notify({ status: 'danger', title: errorMessage(response.data) ?? options.t('errors.error') });
+        const refused = (response: { data: unknown }) => tellRefusal(response.data);
         return {
-            onUnauthorized: refused,
+            onUnauthorized: () => endSession(),
             onForbidden: refused,
             onNotFound: refused,
             onConflict: refused,
@@ -698,6 +711,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
                 preserveScroll: true,
                 onSuccess: (page) => finish(failed(page) ? 'failed' : 'saved'),
                 onError: () => finish('failed'),
+                onHttpException: () => finish('failed'),
                 onNetworkError: () => {
                     finish('failed');
                     return false;
