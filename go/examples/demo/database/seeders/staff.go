@@ -14,7 +14,8 @@ import (
 // with the password "password", and an invitee who hasn't verified their
 // email yet. The admin and the editor, of whom the panel requires a second
 // factor, set their authenticator apps up with the fixed demo secrets below,
-// from which the browser suite's login computes their codes.
+// from which the browser suite's login computes their codes, and the admin
+// kept one recovery code.
 type staffMember struct {
 	name   string
 	email  string
@@ -30,6 +31,9 @@ type staffMember struct {
 	// secret is the base32 secret of their authenticator app, when they set
 	// one up.
 	secret string
+	// recovery is the recovery code that they kept when they set their
+	// authenticator app up.
+	recovery string
 }
 
 var staffMembers = []staffMember{
@@ -37,6 +41,7 @@ var staffMembers = []staffMember{
 		name: "Linh Tran", email: "test@example.com", role: models.RoleAdmin, locale: "en",
 		bio:    "Editor-in-chief of The Forge, and its first writer.",
 		avatar: "avatars/linh-tran.png", verified: true, secret: "KRUGKICGN5ZGOZJ2EBGGS3TIEBKHEYLO",
+		recovery: "forgeadmin-singlecode",
 	},
 	{
 		name: "Minh Nguyen", email: "editor@example.com", role: models.RoleEditor, locale: "vi",
@@ -96,6 +101,13 @@ func staff(ctx context.Context) error {
 		}
 		if member.secret != "" {
 			user.AppAuthenticationSecret = new(crypt.NewEncrypted(member.secret))
+		}
+		if member.recovery != "" {
+			digest, err := hash.Make(ctx, member.recovery)
+			if err != nil {
+				return err
+			}
+			user.AppAuthenticationRecoveryCodes = new(crypt.NewEncrypted([]string{digest}))
 		}
 		if err := model.Create(ctx, &user); err != nil {
 			return err

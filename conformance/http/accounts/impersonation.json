@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An admin signs in with the case's recovery code, opens a writer's panel through the signed action redirect and returns through the banner.",
+    "description": "An admin signs in with the recovery code that the seed gave them, opens a writer's panel through the signed action redirect and returns through the banner.",
     "steps": [
         {
             "request": {

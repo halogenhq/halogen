@@ -17,7 +17,7 @@ pub fn create_with(panel: Panel<User>) -> Application {
     configure(crate::configure_with(panel)).create()
 }
 
-fn configure(app: ApplicationBuilder) -> ApplicationBuilder {
+pub fn configure(app: ApplicationBuilder) -> ApplicationBuilder {
     app.for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
             ("APP_NAME", "Halogen Shop"),

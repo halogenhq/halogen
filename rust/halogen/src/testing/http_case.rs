@@ -3,34 +3,74 @@
 //! the response that the case expects, with every page's props checked against the contract on the
 //! way (`contract-checks`).
 //!
-//! A case names the persona it acts as, which the host turns into a user, and its steps: each one a
-//! request (method, path, query, headers, a JSON, form or file body, an Inertia visit or partial
-//! reload) and the response it expects (status, headers, redirect, the Inertia component, props,
-//! flash, validation errors or JSON). Expected values match exactly, but `"$any"`, which matches
-//! any value, and an object's `"$etc": true`, which allows keys that it doesn't name. A step sends
-//! the cookies of the step before it, as a browser does, so a login or a flash carries over.
+//! A case names the persona it acts as, which the host turns into a user, the environment that the
+//! application runs it with, and its steps: each one a request (method, path, query, headers, a
+//! JSON, form or file body, an Inertia visit or partial reload) and the response it expects
+//! (status, headers, redirect, the Inertia component, props, flash, validation errors or JSON).
+//! Expected values match exactly, but `"$any"`, which matches any value, and an object's
+//! `"$etc": true`, which allows keys that it doesn't name. A step sends the cookies of its persona's
+//! step before it, as a browser does, so a login or a flash carries over.
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::fmt::Write as _;
 use std::fs;
+use std::future::Future;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::process::ExitCode;
+use std::sync::Arc;
 
 use laravel::Application;
+use laravel::auth::Authenticatable;
+use laravel::db::{Decode, IntoExpr};
+use laravel::foundation::ApplicationBuilder;
 use laravel::http::client::Attachment;
+use laravel::model::{Column, Model};
 use laravel::testing::{MakesHttpRequests, TestRequest, TestResponse};
+use libtest_mimic::{Arguments, Completion, Failed, Trial};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-/// Every case under a directory of `conformance/http`, by name: its path under the directory
-/// without `.json`, such as `authentication/login`.
+use super::PassesMultiFactorChallenges;
+use crate::model_column::table_rows;
+
+/// What signs a request in as a persona's user.
+type Login = dyn Fn(TestRequest, String) -> Pin<Box<dyn Future<Output = TestRequest>>> + Send + Sync;
+
+/// The HTTP conformance cases of a directory, `conformance/http`, which a host's test target runs
+/// as its own harness: each case is a test named by its path under the directory without `.json`,
+/// such as `authentication/login`, which `cargo test --test conformance -- authentication/login`
+/// picks.
+///
+/// The target declares `harness = false` in `Cargo.toml`, and its `main` returns the run's exit
+/// code:
 ///
 /// ```ignore
-/// let cases = HttpCases::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../conformance/http"));
-/// cases.case("lists/search").assert_passes(&app, async |request, persona| request).await;
+/// fn main() -> ExitCode {
+///     HttpCases::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/http"))
+///         .except("smoke")
+///         .known_missing(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/known-missing.json"))
+///         .acting_as_first(User::role)
+///         .run(|| app::testing::configure().seed_once(app::seeders::database))
+/// }
 /// ```
-#[derive(Debug)]
 pub struct HttpCases {
     cases: BTreeMap<String, HttpCase>,
+    missing: BTreeMap<String, String>,
+    login: Option<Arc<Login>>,
+}
+
+impl fmt::Debug for HttpCases {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("HttpCases")
+            .field("cases", &self.cases.keys())
+            .field("missing", &self.missing)
+            .finish_non_exhaustive()
+    }
 }
 
 impl HttpCases {
@@ -75,39 +115,136 @@ impl HttpCases {
                         error.instance_path()
                     );
                 }
-                let case: Case =
-                    serde_json::from_value(json).unwrap_or_else(|error| panic!("the case {name} isn't one: {error}"));
-                for (index, step) in case.steps.iter().enumerate() {
-                    for accepted in [&step.response.rust, &step.response.go].into_iter().flatten() {
-                        assert!(
-                            !accepted.note.trim().is_empty(),
-                            "the case {name}, step {}, accepts a difference without a note",
-                            index + 1
-                        );
-                    }
-                }
-                (name.clone(), HttpCase { name, case })
+                (name.clone(), HttpCase::new(name, json))
             })
             .collect();
-        Self { cases }
+        Self {
+            cases,
+            missing: BTreeMap::new(),
+            login: None,
+        }
     }
 
-    /// The cases' names, in order.
-    pub fn names(&self) -> impl Iterator<Item = &str> {
-        self.cases.keys().map(String::as_str)
-    }
-
-    /// The case `name`, such as `authentication/login`.
+    /// Keeps only the cases of `area`, a directory such as `smoke`.
     ///
     /// # Panics
     ///
-    /// Panics when there's no such case.
+    /// Panics when no case is under `area`.
+    #[must_use]
     #[track_caller]
-    pub fn case(&self, name: &str) -> &HttpCase {
-        self.cases
-            .get(name)
-            .unwrap_or_else(|| panic!("there's no HTTP case {name}: {:?}", self.cases.keys()))
+    pub fn only(mut self, area: &str) -> Self {
+        self.assert_area(area);
+        self.cases.retain(|name, _| area_of(name) == area);
+        self
     }
+
+    /// Leaves out the cases of `area`, a directory such as `smoke`, which another app runs.
+    ///
+    /// # Panics
+    ///
+    /// Panics when no case is under `area`.
+    #[must_use]
+    #[track_caller]
+    pub fn except(mut self, area: &str) -> Self {
+        self.assert_area(area);
+        self.cases.retain(|name, _| area_of(name) != area);
+        self
+    }
+
+    #[track_caller]
+    fn assert_area(&self, area: &str) {
+        assert!(
+            self.cases.keys().any(|name| area_of(name) == area),
+            "no HTTP case is under {area}"
+        );
+    }
+
+    /// Reads the cases that the host doesn't pass yet from the file at `path`, each with the
+    /// roadmap's phase that passes it:
+    ///
+    /// ```json
+    /// {
+    ///     "description": "The cases that this app doesn't pass yet.",
+    ///     "missing": [{ "case": "authentication/login", "phase": "P70" }]
+    /// }
+    /// ```
+    ///
+    /// A listed case that fails is ignored with its phase, and one that passes fails, so that it
+    /// leaves the list in the change that makes it pass. A listed name that isn't a case of the run
+    /// fails the run.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the file can't be read, holds a key it doesn't describe, or lists a case twice
+    /// or without its phase.
+    #[must_use]
+    #[track_caller]
+    pub fn known_missing(mut self, path: impl AsRef<Path>) -> Self {
+        self.missing = read_known_missing(path.as_ref());
+        self
+    }
+
+    /// Acts as the user with the lowest key whose `column` holds the persona, the member who first
+    /// took the role, such as `User::role` for the persona `editor`: logged in, with the panel's
+    /// multi-factor challenge passed.
+    ///
+    /// # Panics
+    ///
+    /// A case panics when its persona isn't a value of the column, or no user holds it.
+    #[must_use]
+    pub fn acting_as_first<U, T>(mut self, column: Column<U, T>) -> Self
+    where
+        U: Model + Authenticatable,
+        T: DeserializeOwned + IntoExpr + Clone + Decode + Send + Sync + 'static,
+    {
+        self.login = Some(Arc::new(move |request: TestRequest, persona: String| {
+            Box::pin(async move {
+                let user = first_of(column, &persona).await;
+                request.acting_as(&user).with_multi_factor_challenge_passed(&user)
+            }) as Pin<Box<dyn Future<Output = TestRequest>>>
+        }));
+        self
+    }
+
+    /// Runs each case as a test of its own, on the application that `app` configures, with the
+    /// environment that the case names over the builder's own, and returns the exit code that the
+    /// target's `main` returns. The arguments are libtest's: `cargo test --test conformance --
+    /// lists/` runs the cases under `lists/`.
+    pub fn run(self, app: impl Fn() -> ApplicationBuilder + Send + Sync + 'static) -> ExitCode {
+        let app: Arc<dyn Fn() -> ApplicationBuilder + Send + Sync> = Arc::new(app);
+        let Self {
+            cases,
+            mut missing,
+            login,
+        } = self;
+        let mut trials: Vec<Trial> = cases
+            .into_iter()
+            .map(|(name, case)| {
+                let phase = missing.remove(&name);
+                let (app, login) = (Arc::clone(&app), login.clone());
+                Trial::ignorable_test(name, move || {
+                    let result = case.run(&*app, login.as_deref());
+                    match settle(&case.name, result, phase.as_deref()) {
+                        Ok(None) => Ok(Completion::Completed),
+                        Ok(Some(reason)) => Ok(Completion::ignored_with(reason)),
+                        Err(problem) => Err(Failed::from(problem)),
+                    }
+                })
+            })
+            .collect();
+        if !missing.is_empty() {
+            let names: Vec<String> = missing.into_keys().collect();
+            trials.push(Trial::test("known-missing", move || {
+                Err(format!("the known-missing cases list {names:?}, which this run has no case of").into())
+            }));
+        }
+        libtest_mimic::run(&Arguments::from_args(), trials).exit_code()
+    }
+}
+
+/// The area of the case `name`, its first directory.
+fn area_of(name: &str) -> &str {
+    name.split_once('/').map_or(name, |(area, _)| area)
 }
 
 fn collect(directory: &Path, files: &mut Vec<PathBuf>) {
@@ -125,56 +262,159 @@ fn collect(directory: &Path, files: &mut Vec<PathBuf>) {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct KnownMissing {
+    #[serde(rename = "description")]
+    _description: String,
+    missing: Vec<Missing>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Missing {
+    case: String,
+    phase: String,
+}
+
+#[track_caller]
+fn read_known_missing(path: &Path) -> BTreeMap<String, String> {
+    let text = fs::read_to_string(path).unwrap_or_else(|error| panic!("{} can't be read: {error}", path.display()));
+    parse_known_missing(&text).unwrap_or_else(|problem| panic!("{}: {problem}", path.display()))
+}
+
+fn parse_known_missing(text: &str) -> Result<BTreeMap<String, String>, String> {
+    let file: KnownMissing = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    let mut missing = BTreeMap::new();
+    for entry in file.missing {
+        if entry.phase.trim().is_empty() {
+            return Err(format!("{} is listed without the phase that passes it", entry.case));
+        }
+        if missing.insert(entry.case.clone(), entry.phase).is_some() {
+            return Err(format!("{} is listed twice", entry.case));
+        }
+    }
+    Ok(missing)
+}
+
+/// What a case's result makes of its test: a pass, an ignored test with its reason for a case
+/// that the host doesn't pass yet, or a failure, which a known-missing case that passes is too.
+fn settle(name: &str, result: Result<(), String>, phase: Option<&str>) -> Result<Option<String>, String> {
+    match (result, phase) {
+        (Ok(()), None) => Ok(None),
+        (Ok(()), Some(phase)) => Err(format!(
+            "{name} passes: take it off the known-missing cases, which list it for {phase}"
+        )),
+        (Err(_), Some(phase)) => Ok(Some(format!("passes from {phase}"))),
+        (Err(problem), None) => Err(problem),
+    }
+}
+
+/// The user with the lowest key whose `column` holds `persona`.
+async fn first_of<U, T>(column: Column<U, T>, persona: &str) -> U
+where
+    U: Model,
+    T: DeserializeOwned + IntoExpr + Clone + Decode + Send + Sync + 'static,
+{
+    let value: T = serde_json::from_value(Value::String(persona.to_owned())).unwrap_or_else(|error| {
+        panic!(
+            "the persona {persona} isn't a value of {}'s {}: {error}",
+            U::META.name,
+            column.name()
+        )
+    });
+    table_rows::<U>()
+        .filter(column.eq(value))
+        .order_by(U::META.key.name())
+        .first::<U>()
+        .await
+        .unwrap_or_else(|error| panic!("the users of the persona {persona} can't be read: {error}"))
+        .unwrap_or_else(|| panic!("no {}'s {} is {persona}", U::META.name, column.name()))
+}
+
+fn panic_message(panic: &(dyn std::any::Any + Send)) -> String {
+    panic
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| panic.downcast_ref::<&str>().map(|message| (*message).to_owned()))
+        .unwrap_or_else(|| "the case panicked".to_owned())
+}
+
 /// One HTTP conformance case, which [`HttpCases`] reads.
 #[derive(Debug)]
-pub struct HttpCase {
+struct HttpCase {
     name: String,
     case: Case,
 }
 
 impl HttpCase {
-    /// What the case shows.
-    pub fn description(&self) -> &str {
-        &self.case.description
+    #[track_caller]
+    fn new(name: String, json: Value) -> Self {
+        let case: Case =
+            serde_json::from_value(json).unwrap_or_else(|error| panic!("the case {name} isn't one: {error}"));
+        for (index, step) in case.steps.iter().enumerate() {
+            for accepted in [&step.response.rust, &step.response.go].into_iter().flatten() {
+                assert!(
+                    !accepted.note.trim().is_empty(),
+                    "the case {name}, step {}, accepts a difference without a note",
+                    index + 1
+                );
+            }
+        }
+        Self { name, case }
     }
 
-    /// The persona that the case acts as, such as `editor`, or none for a guest.
-    pub fn persona(&self) -> Option<&str> {
-        self.case.persona.as_deref()
+    /// The environment that the application runs the case with, over the host's own.
+    fn env(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.case.env.iter().map(|(key, value)| (key.as_str(), value.as_str()))
     }
 
-    /// Sends each step's request to `app` in turn, as the step's persona or the case's, which
-    /// `act_as` gives a request (`acting_as` the host's user of that persona), and asserts that each
-    /// response is the one the step expects. Each persona has a browser of its own: a step sends
-    /// the cookies of its persona's step before it.
-    ///
-    /// # Panics
-    ///
-    /// Panics at the first step whose response differs, naming the case, the step and each
-    /// difference, or when a page's props aren't what the contract describes.
-    pub async fn assert_passes(&self, app: &Application, act_as: impl AsyncFn(TestRequest, &str) -> TestRequest) {
+    /// Runs the case on a runtime of its own, as `#[laravel::test]` runs a test, in an application
+    /// that `app` builds with the case's environment.
+    fn run(&self, app: &(dyn Fn() -> ApplicationBuilder + Send + Sync), login: Option<&Login>) -> Result<(), String> {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|error| format!("the case's runtime can't start: {error}"))?;
+        // A contract check panics, as does an application that can't start.
+        panic::catch_unwind(AssertUnwindSafe(|| {
+            runtime.block_on(async {
+                let app = app().with_envs(self.env()).create();
+                app.scope(async || self.check(&app, login).await).await
+            })
+        }))
+        .unwrap_or_else(|panic| Err(panic_message(&*panic)))
+    }
+
+    /// Sends each step's request to `app` in turn, as the step's persona or the case's, and
+    /// returns the first step whose response differs, naming each difference. Each persona has a
+    /// browser of its own: a step sends the cookies of its persona's step before it.
+    async fn check(&self, app: &Application, login: Option<&Login>) -> Result<(), String> {
         let mut previous: BTreeMap<Option<&str>, TestResponse> = BTreeMap::new();
         let mut version: Option<String> = None;
         for (index, step) in self.case.steps.iter().enumerate() {
             let at = format!("the case {}, step {}", self.name, index + 1);
-            let persona = step.request.persona.as_deref().or(self.persona());
+            let persona = step.request.persona.as_deref().or(self.case.persona.as_deref());
             let mut request = step.request.build(app, previous.get(&persona), version.as_deref(), &at);
             if let Some(persona) = persona {
-                request = act_as(request, persona).await;
+                let login = login.ok_or_else(|| {
+                    format!("{at} acts as {persona}: name the users that personas stand for with `acting_as_first`")
+                })?;
+                request = login(request, persona.to_owned()).await;
             }
             let response = request.await;
-            let expected = step.response.expected();
-            let (problems, page_version) = expected.check(app, &step.request, &response);
+            let (problems, page_version) = step.response.expected().check(app, &step.request, &response);
             if !problems.is_empty() {
                 let mut message = format!("{at} ({}):", self.case.description);
                 for problem in problems {
                     let _ = write!(message, "\n  {problem}");
                 }
-                panic!("{message}");
+                return Err(message);
             }
             version = page_version.or(version);
             previous.insert(persona, response);
         }
+        Ok(())
     }
 }
 
@@ -185,6 +425,9 @@ struct Case {
     _schema: Option<String>,
     description: String,
     persona: Option<String>,
+    /// Environment variables that the app runs the case with, over the runner's own.
+    #[serde(default)]
+    env: BTreeMap<String, String>,
     steps: Vec<Step>,
 }
 
@@ -512,5 +755,83 @@ mod tests {
         }))
         .expect("a response");
         assert_eq!(response.expected().props, Some(json!({ "count": 2 })));
+    }
+
+    #[test]
+    fn a_case_names_the_environment_it_runs_in() {
+        let case = HttpCase::new(
+            "realtime/record-channel-allowed".to_owned(),
+            json!({
+                "description": "A channel.",
+                "env": { "BROADCAST_CONNECTION": "reverb", "REVERB_PORT": "443" },
+                "steps": [{ "request": { "method": "GET", "path": "/" }, "response": { "status": 200 } }],
+            }),
+        );
+        assert_eq!(
+            case.env().collect::<Vec<_>>(),
+            [("BROADCAST_CONNECTION", "reverb"), ("REVERB_PORT", "443")]
+        );
+        let guest = HttpCase::new(
+            "authentication/login".to_owned(),
+            json!({
+                "description": "A login.",
+                "steps": [{ "request": { "method": "GET", "path": "/" }, "response": { "status": 200 } }],
+            }),
+        );
+        assert_eq!(guest.env().count(), 0);
+    }
+
+    #[test]
+    fn an_area_is_the_first_directory_of_a_case() {
+        assert_eq!(area_of("smoke/orders"), "smoke");
+        assert_eq!(area_of("lists/query-builder"), "lists");
+        assert_eq!(area_of("orders"), "orders");
+    }
+
+    #[test]
+    fn a_known_missing_case_is_ignored_while_it_fails_and_fails_once_it_passes() {
+        assert_eq!(settle("lists/search", Ok(()), None), Ok(None));
+        assert_eq!(
+            settle("lists/search", Err("differs".into()), None),
+            Err("differs".into())
+        );
+        assert_eq!(
+            settle("api/unauthenticated", Err("differs".into()), Some("T70.41")),
+            Ok(Some("passes from T70.41".into()))
+        );
+        assert_eq!(
+            settle("api/unauthenticated", Ok(()), Some("T70.41")),
+            Err("api/unauthenticated passes: take it off the known-missing cases, which list it for T70.41".into())
+        );
+    }
+
+    #[test]
+    fn the_known_missing_cases_each_name_their_phase_once() {
+        let listed = parse_known_missing(
+            r#"{ "description": "Not yet.", "missing": [{ "case": "api/unauthenticated", "phase": "T70.41" }] }"#,
+        );
+        assert_eq!(
+            listed,
+            Ok(BTreeMap::from([(
+                "api/unauthenticated".to_owned(),
+                "T70.41".to_owned()
+            )]))
+        );
+        assert_eq!(
+            parse_known_missing(
+                r#"{ "description": "Not yet.", "missing": [{ "case": "lists/search", "phase": " " }] }"#
+            ),
+            Err("lists/search is listed without the phase that passes it".to_owned())
+        );
+        assert_eq!(
+            parse_known_missing(
+                r#"{ "description": "Not yet.", "missing": [
+                    { "case": "lists/search", "phase": "P70" },
+                    { "case": "lists/search", "phase": "P71" }
+                ] }"#
+            ),
+            Err("lists/search is listed twice".to_owned())
+        );
+        assert!(parse_known_missing(r#"{ "description": "Not yet.", "missing": [], "extra": true }"#).is_err());
     }
 }

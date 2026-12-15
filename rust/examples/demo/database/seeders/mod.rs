@@ -1,6 +1,6 @@
 //! The Forge's seed: fixed rows from the tables below, with no fake data, and dates at fixed offsets
-//! from the run's date, so that every run gives the same records, keys and order, and the E2E
-//! scenarios need nothing else.
+//! from the run's date but for the readers of The Forge's launch year, so that every run gives the
+//! same records, keys and order, and the HTTP cases and the E2E scenarios need nothing else.
 
 mod audience;
 mod events;

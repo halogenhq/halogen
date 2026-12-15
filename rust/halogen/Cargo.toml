@@ -103,8 +103,10 @@ uuid = { version = "1.29.3", features = ["v5"], optional = true }
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
 # Resolves the host of a client's metadata document or of an identity provider's JWK set on the runtime's
 # resolver, so that the fetch refuses a private, loopback or link-local address, and waits out the auth pages'
-# timebox.
-tokio = { version = "1.54.1", default-features = false, features = ["net", "time"] }
+# timebox; and runs each HTTP case of `halogen::testing::HttpCases` on a runtime of its own.
+tokio = { version = "1.54.1", default-features = false, features = ["net", "rt", "time"] }
+# The harness of a host's HTTP case target, which reports each case as a test of its own.
+libtest-mimic = "0.8.2"
 # The HTTP API's OpenAPI 3.1 document, whose Schema Object holds a schemars 1 schema as it is, keywords and boolean
 # schemas included; without its axum integration. Its schemars 1 line has no release but alphas, so the pin is exact.
 aide = { version = "=0.16.0-alpha.4", default-features = false }
