@@ -113,7 +113,9 @@ The function runs on the request, as every computed column's does. A relation ma
 
 ## Testing
 
-Compare the keys that the list gives each row, such as `items_count`, with `AssertProp`. `halogentest.AssertTableColumnExists` checks a column by name, and `?sort=customer__name` sorts by a relationship's column. A lazy column is absent from `records.data`: open the list with `lazy[]=<route key>`, reload its values with `ReloadOnly("lazyStates")`, and compare `lazyStates.<route key>.<column>`. [Test tables](../testing/tables.md) covers each helper.
+Compare the keys that the list gives each row, such as `items_count`, with `AssertProp`. `halogentest.ReadList(t, page).AssertTableColumnExists(name)` checks a column by name, and `?sort=customer__name` sorts by a relationship's column.
+
+A lazy column is absent from `records.data`. Open the list with `lazy[]=<route key>`, reload its values with `ReloadOnly("lazyStates")`, and compare `lazyStates.<route key>.<column>`. [Test tables](../testing/tables.md) covers each helper.
 
 ::include[../../../go/examples/shop/docs/tables/relationship-columns/tests/orders_test.go#tables/relationship-columns/9]{meta='title="tests/orders_test.go"'}
 
