@@ -25,10 +25,11 @@ func (f *TrashedFilter) Label[T i18n.Words](label T) *TrashedFilter {
 }
 
 // AlwaysVisible keeps the filter on the list.
-func (f *TrashedFilter) AlwaysVisible() *TrashedFilter { f.set("alwaysOn", true); return f }
+func (f *TrashedFilter) AlwaysVisible() *TrashedFilter { f.alwaysOn = true; return f }
 
 func (f *TrashedFilter) bind(*bind.Probe) (schema.Filter, bind.Filter, error) {
-	shown, err := f.schema("TrashedFilter", f.name, cmp.Or(f.label, bind.Field{Column: f.name}.Label()))
+	trashed := schema.TrashedFilter{FilterBase: f.base(f.name, cmp.Or(f.label, bind.Field{Column: f.name}.Label()))}
+	shown, err := schema.FilterOf(schema.BuiltinFilter{TrashedFilter: &trashed})
 	// The resource applies the choice before searches and counts.
 	return shown, bind.Filter{Name: f.name, Constrain: func(context.Context, schema.FilterValue) ([]bind.Constraint, error) { return nil, nil }}, err
 }

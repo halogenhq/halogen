@@ -10,9 +10,6 @@ import (
 )
 
 const (
-	// TabKey is the open tab's key among a list's filters, as ?tab= names
-	// it.
-	TabKey = "tab"
 	// maxFilterValues is how many values a filter takes from the query
 	// string at most.
 	maxFilterValues = 1000
@@ -29,9 +26,9 @@ const (
 // else the table's default sort, but for a full-text search, which orders
 // what it finds by relevance; filter[name], filter[name][] and
 // filter[name][field], its filters' values, or else their defaults while
-// the query string sets none of them, which an empty filter[] does; tab or
-// filter[tab], one of its tabs, or else its default tab or its first; page, or cursor for a
-// table that pages by cursor; and per_page, one of its page sizes. It
+// the query string sets none of them, which an empty filter[] does; tab,
+// one of its tabs, or else its default tab or its first; page, or cursor
+// for a table that pages by cursor; and per_page, one of its page sizes. It
 // ignores empty values, and leaves out what the table doesn't allow.
 func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	query := schema.TableQuery{
@@ -47,9 +44,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		if err != nil {
 			continue
 		}
-		if strings.HasPrefix(key, "filter[") && key != "filter["+TabKey+"]" {
-			setsFilters = true
-		}
+		setsFilters = setsFilters || strings.HasPrefix(key, "filter[")
 		// An empty group= opens the list ungrouped, past its default group.
 		setsGroup = setsGroup || key == "group"
 		value, err := url.QueryUnescape(escapedValue)
@@ -76,7 +71,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 			page = value
 		case "per_page":
 			perPage = value
-		case TabKey, "filter[" + TabKey + "]":
+		case "tab":
 			tab = value
 		default:
 			if brackets, ok := strings.CutPrefix(key, "filter"); ok {
@@ -127,7 +122,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		}
 	}
 	if open, ok := table.OpenTab(tab); ok {
-		query.Filters[TabKey] = schema.FilterValue{Value: open.Name}
+		query.Tab = &open.Name
 	}
 	if !table.Cursor {
 		number, _ := strconv.ParseInt(page, 10, 64)

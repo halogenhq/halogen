@@ -20,7 +20,7 @@ Show the processing orders in packing order, with their record actions:
 
 ::include[../../../go/examples/shop/docs/widgets/table-widgets/widgets/orders_to_pack.go#widgets/table-widgets/1]{meta='title="admin/widgets/orders_to_pack.go"'}
 
-The table's search, sort, tabs, filters and pagination live under the widget's name in the page's query string, such as `orders-to-pack[page]=2`. Its controls reload its own prop and leave the other widgets as they are. The table spans the grid's full width unless its item's `ColumnSpan` says otherwise.
+The table's search, sort, tab, filters and pagination live under the widget's name in the page's query string, such as `orders-to-pack[page]=2`. Its controls reload its own prop and leave the other widgets as they are. The table spans the grid's full width unless its item's `ColumnSpan` says otherwise.
 
 **Binds to:** the resource of `M` that the panel registers, and `M`'s fields as pointers into its probe.
 
@@ -46,7 +46,7 @@ The resource's `ViewAny` and the item's `VisibleFor` both apply: a user whom eit
 | [Resource table](#resource-table) | `widgets.NewTableWidget[M]` | nothing | Uses the resource's table. |
 | [Columns](#columns) | `Columns` | `func(p *M) []any` | Selects the columns shown. |
 | [Query narrowing](#query-narrowing) | `QueryFunc` | `func(*model.Builder[M]) *model.Builder[M]` | Narrows the scoped records. |
-| [Filter defaults](#filter-defaults) | `Filter` | name, text, list of text or `schema.FilterValue` | Supplies a default filter or tab. |
+| [Filter defaults](#filter-defaults) | `Filter`, `Tab` | a filter's name and its text, list of text or `schema.FilterValue`; a tab's name | Supplies a default filter or tab. |
 | [Sort defaults](#sort-defaults) | `DefaultSort` | `func(p *M) *V`, `table.SortDirection` | Replaces the default sort. |
 | [Page size](#page-size) | `PerPage` | `int` | Chooses an offered size. |
 | [Record limits](#record-limits) | `Limit`, `WithoutPagination` | `int`; nothing | Leaves out the pager. |
@@ -80,13 +80,13 @@ The setters of a widget's place, its span, its loading, its refreshes and who se
 
 ### Filter defaults
 
-`Filter` supplies a filter's value by its name, and a tab's under `table.TabKey`:
+`Tab` opens one of the table's tabs, as a click on it does, and `Filter` supplies a filter's value by the filter's name. The pending orders start on their tab:
 
 ::include[../../../go/examples/shop/docs/widgets/table-widgets/widgets/tables.go#widgets/table-widgets/4]{meta='title="admin/widgets/tables.go"'}
 
-A value is text, such as a constant of a string type, a list of text, or a `schema.FilterValue` for a filter of several fields. A tab in the query string replaces only the default tab. Any other filter key replaces every default but the tab together, an empty `filter[]` included, which the user sends by clearing the filters. A tab alone leaves the other defaults on, and a search, a sort or another page replaces none of them.
+A filter's value is text, such as a constant of a string type, a list of text, or a `schema.FilterValue` for a filter of several fields. A tab in the query string replaces the default tab alone, and a name that isn't one of the table's tabs opens its default tab. Any filter key in the query string replaces every default filter together, an empty `filter[]` included, which the user sends by clearing the filters. A tab, a search, a sort or another page leaves the default filters on.
 
-[Filter API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#TableWidget.Filter).
+[Filter API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#TableWidget.Filter) and [Tab API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#TableWidget.Tab).
 
 ### Sort defaults
 
@@ -132,7 +132,7 @@ After a run, the dashboard reloads the widget's prop and `navigationBadges`. The
 
 ## Testing
 
-`halogentest.TableWidgetData[W]` reads the table's data from the page, or from the partial reload of the widget's prop that the browser sends, and checks it against the contract. It returns the `schema.TableWidgetData`: the page of records, what the user may do to each, their record actions and the query that read them. The resource's list assertions check the records that a tab or a filter keeps:
+`halogentest.TableWidgetData[W]` reads the table's data from the page, or from the partial reload of the widget's prop that the browser sends, and checks it against the contract. It returns the `schema.TableWidgetData`: the page of records, what the user may do to each, their record actions and the query that read them, whose `Tab` names the open tab. The resource's list assertions check the records that a tab or a filter keeps:
 
 ::include[../../../go/examples/shop/docs/widgets/table-widgets/tests/orders_test.go#widgets/table-widgets/8]{meta='title="tests/orders_test.go"'}
 

@@ -43,7 +43,7 @@ func TestAStatLeadsToAResourcesListWithItsTabAndFilters(t *testing.T) {
 	overview := halogentest.StatsOverviewData[links](t, client.ActingAs(&staff).Get("/admin/links"))
 
 	for i, want := range []string{
-		"/admin/orders?filter%5Btab%5D=pending",
+		"/admin/orders?tab=pending",
 		"/admin/products?filter%5Bstatus%5D=archived",
 	} {
 		if got := requestURI(t, overview.Stats[i].URL); got != want {

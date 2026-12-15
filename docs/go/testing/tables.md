@@ -39,12 +39,12 @@ Check the accepted choices on the response as well as the records. Halogen drops
 
 | Request | Response |
 |---|---|
-| `tab=pending` | `query.filters.tab` identifies the open [tab](../tables/tabs.md). |
+| `tab=pending` | `query.tab` names the open [tab](../tables/tabs.md), apart from the filters: the table's default tab, or its first, for a name that isn't one of its tabs, and `null` on a table without tabs. |
 | `group=-status` | `query.group` gives the [group](../tables/grouping.md) and direction. The `groups` prop describes the spans on this page. |
 | `sort=-status,placed_at` | `query.sort` lists the accepted levels in priority order. |
 | `search_columns[email]=mai` | `query.searchColumns.email` holds the text on a table that offers individual email search. |
 
-Groups order the records first. The sort levels order records within each group. Halogen considers the first five distinct sort names.
+Only `tab` opens a tab. A `filter[tab]` is a filter like any other, which a table without a filter named `tab` drops. Groups order the records first. The sort levels order records within each group. Halogen considers the first five distinct sort names.
 
 ## Count the records
 
@@ -54,7 +54,7 @@ Test a count limit on both sides of the threshold. On page one, a limit of 10,00
 
 ## Filter with a custom filter or the query builder
 
-Use the [custom filter's](../tables/query-filter.md) name and field names in the URL. Check the chips in `filterIndicators` and the records they describe. Invalid form values leave the filter inactive.
+Use the [form filter's](../tables/query-filter.md#schema) name and field names in the URL, as in `filter[price][min]=100`. Check the chips in `filterIndicators` and the records they describe. Form values that the fields' rules refuse leave the filter inactive.
 
 For a [query builder](../tables/query-builder.md), include each rule's position. Shop's orders list accepts `filter[builder][0][constraint]=shipped_at&filter[builder][0][operator]=is_filled.inverse`. The suffix negates the test, so orders awaiting shipment pass.
 

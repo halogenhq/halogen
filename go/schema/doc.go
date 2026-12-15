@@ -10,10 +10,10 @@
 //   - a prop that may be absent or null is a [Nullable], under omitzero, which writes nothing when
 //     absent, null when null, and its value otherwise.
 //
-// The built-in components and columns that Go builds are types with their component tag,
-// [BuiltinComponent] and [BuiltinColumn]. A form, an infolist or a table holds the open [Component]
-// and [Column], whose props pass through as JSON, as a plugin's component does. A value that stays
-// opaque, such as a record's attribute, is a jsontext.Value.
+// The built-in components, columns and filters that Go builds are types with their component tag,
+// [BuiltinComponent], [BuiltinColumn] and [BuiltinFilter]. A form, an infolist or a table holds the
+// open [Component], [Column] and [Filter], whose props pass through as JSON, as a plugin's
+// component does. A value that stays opaque, such as a record's attribute, is a jsontext.Value.
 //
 // The module embeds its own copy of the contract, contract/v1, which [Contract] serves under
 // [ContractBase] and CI holds identical to the repository's. The contract's suite in this package's

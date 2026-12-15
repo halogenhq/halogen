@@ -34,7 +34,7 @@ func LargeOrders() *widgets.TableWidget[models.Order] {
 // Pending is the orders under the pending tab.
 func Pending() *widgets.TableWidget[models.Order] {
 	//#region widgets/table-widgets/4
-	return widgets.NewTableWidget[models.Order]().Filter(table.TabKey, "pending")
+	return widgets.NewTableWidget[models.Order]().Tab("pending")
 	//#endregion widgets/table-widgets/4
 }
 

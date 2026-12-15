@@ -42,7 +42,7 @@ func ViewQuery(raw string, table *Table) string {
 			setsGroup = true
 		case key == "per_page" && value != "":
 			setsPerPage = true
-		case (key == TabKey || key == "filter["+TabKey+"]") && value != "":
+		case key == "tab" && value != "":
 			tab = value
 		case strings.HasPrefix(key, "filter["):
 			setsFilters = true
@@ -69,11 +69,10 @@ func ViewQuery(raw string, table *Table) string {
 		add("per_page", strconv.FormatInt(*query.PerPage, 10))
 	}
 	if slices.ContainsFunc(table.Tabs, func(t Tab) bool { return t.Name == tab }) {
-		add(TabKey, tab)
+		add("tab", tab)
 	}
 	if setsFilters {
 		names := slices.Sorted(maps.Keys(query.Filters))
-		names = slices.DeleteFunc(names, func(name string) bool { return name == TabKey })
 		if len(names) == 0 {
 			add("filter[]", "")
 		}

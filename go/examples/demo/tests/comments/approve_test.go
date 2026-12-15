@@ -47,8 +47,8 @@ func TestTheDashboardsPendingCommentsOfferTheQueuesActions(t *testing.T) {
 	moderator := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
 
 	pending := halogentest.TableWidgetData[widgets.PendingComments](t, moderator.Get("/admin/forge/audience").AssertOK())
-	if tab := pending.Query.Filters["tab"]; pending.Resource.Slug != "comments" || tab.Value != "pending" {
-		t.Errorf("the widget lists %s on the tab %+v", pending.Resource.Slug, tab)
+	if tab := pending.Query.Tab; pending.Resource.Slug != "comments" || tab == nil || *tab != "pending" {
+		t.Errorf("the widget lists %s on the tab %v", pending.Resource.Slug, tab)
 	}
 	encoded, err := json.Marshal(pending.Records)
 	if err != nil {
