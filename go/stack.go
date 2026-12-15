@@ -23,6 +23,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/compression"
 	"halogenhq.dev/halogen/internal/panelsession"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/internal/validate"
@@ -113,7 +114,7 @@ func IsSessionReadOnly(ctx context.Context) bool {
 // The panel's own Middleware runs last.
 func (p *Panel[U]) stack() web.Stack {
 	session, csrf := p.sessionStack()
-	stack := append(web.Stack{web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
+	stack := append(web.Stack{web.WrapMiddleware(compression.Handler), web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
 	stack = append(stack,
 		auth.Session[U]{Username: p.loginField},
 		web.MiddlewareFunc(panelsession.Loaded),
@@ -217,12 +218,20 @@ func (p *Panel[U]) guest(r *web.Request, next web.Next) *web.Response {
 	return next(r)
 }
 
+// The shared props ask before the route does, so the ability answers once in a
+// request for each user.
+func (p *Panel[U]) authorizeAccess(r *web.Request) error {
+	_, err := p.decided(r, auth.ID(r))
+
+	return err
+}
+
 // AuthorizationDenied is dispatched for a denial that a route answers with a toast too, which noteDenial marks.
 func (p *Panel[U]) admit(r *web.Request, next web.Next) *web.Response {
 	denied := func() {
 		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: auth.ID(r), Method: r.Method, Path: r.URL.Path})
 	}
-	if err := auth.Authorize(r, p.access()); err != nil {
+	if err := p.authorizeAccess(r); err != nil {
 		if web.StatusOf(err) == http.StatusForbidden {
 			denied()
 		}

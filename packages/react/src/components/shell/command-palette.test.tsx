@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { forgetUserStorage } from '@halogenhq/core';
+import { forgetUserStorage, rememberQuery } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT } from '@halogenhq/core/record-modal';
 import { http, HttpResponseError } from '@inertiajs/core';
 import { router, usePage } from '@inertiajs/react';
@@ -74,7 +74,7 @@ describe('CommandPalette', () => {
         expect(screen.queryByRole('option', { name: /^Create/ })).toBeNull();
     });
 
-    it("visits a create page, and opens a simple resource's modal over its own list", async () => {
+    it("visits a create page and a list, and opens a simple resource's modal over its own list", async () => {
         const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
         const creatableResources = [
             { modelLabel: 'post', url: '/admin/posts/create' },
@@ -102,6 +102,11 @@ describe('CommandPalette', () => {
         expect(visit).toHaveBeenLastCalledWith('/admin/tags?create=1');
         await choose('Create post');
         expect(visit).toHaveBeenLastCalledWith('/admin/posts/create');
+
+        // A list opens on the query that the user left it with.
+        rememberQuery('list', { auth: { user: { id: 1 } } }, '/admin/posts', 'search=rust');
+        await choose('Posts');
+        expect(visit).toHaveBeenLastCalledWith('/admin/posts?search=rust');
         visit.mockRestore();
     });
 

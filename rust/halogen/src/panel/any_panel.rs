@@ -221,7 +221,7 @@ impl<U: PanelUser> AnyPanel<U> {
     // The panel's come last, so that the host's rules win over its plugins'.
     pub(crate) fn stylesheets(&self) -> Vec<Stylesheet> {
         self.loaded_modules()
-            .flat_map(AssetModule::stylesheet_files)
+            .flat_map(|module| module.stylesheets.iter().cloned())
             .chain(self.assets.stylesheets.iter().cloned())
             .collect()
     }
@@ -230,7 +230,7 @@ impl<U: PanelUser> AnyPanel<U> {
     pub(crate) fn asset_version(&self) -> Option<String> {
         let renderer = self.renderer?;
         let stylesheet = match &self.branding.host_theme {
-            Some(theme) => theme.version(),
+            Some(theme) => theme.hash(),
             None => renderer.hash("app.css"),
         };
         let bundle = [renderer.hash("app.js"), renderer.hash("fonts.css"), stylesheet];

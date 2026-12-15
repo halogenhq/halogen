@@ -240,7 +240,7 @@ func (c *HTTPCase) Run(t testing.TB, client *laraveltest.Client, actAs ActAs) {
 func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 	root := origin(config.From(client.Context()).App.URL)
 	browsers := map[string]*webtest.Client{}
-	version, renderer := "", ""
+	last, renderer := &page{}, ""
 	for i, step := range c.c.Steps {
 		at := fmt.Sprintf("the case %s, step %d", c.name, i+1)
 		persona := cmpOr(step.Request.Persona, c.c.Persona)
@@ -252,7 +252,7 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 			}
 			browsers[persona] = browser
 		}
-		request, err := step.Request.build(root, version, renderer)
+		request, err := step.Request.build(root, last, renderer)
 		if err != nil {
 			return fmt.Errorf("%s: %w", at, err)
 		}
@@ -264,11 +264,13 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", at, err)
 		}
-		problems, pageVersion := expected.check(&step.Request, response)
+		problems, shown := expected.check(&step.Request, response)
 		if len(problems) > 0 {
 			return fmt.Errorf("%s (%s):\n  %s", at, c.c.Description, strings.Join(problems, "\n  "))
 		}
-		version = cmpOr(pageVersion, version)
+		if shown != nil {
+			last = shown
+		}
 		if script := rendererScript.FindStringSubmatch(response.Body); script != nil {
 			renderer = script[1]
 		}
@@ -333,7 +335,9 @@ type request struct {
 	// Inertia is whether the request is an Inertia visit, as the renderer sends it.
 	Inertia bool `json:"inertia"`
 	// Version is the asset version that an Inertia visit sends, instead of the last page's.
-	Version         string   `json:"version"`
+	Version string `json:"version"`
+	// KeepsOnceProps is whether an Inertia visit names the once props of the case's last page, as the renderer does.
+	KeepsOnceProps  bool     `json:"keepsOnceProps"`
 	Partial         *partial `json:"partial"`
 	FollowRedirects bool     `json:"followRedirects"`
 }
@@ -362,7 +366,7 @@ func text(value any) string {
 // Every language serves the bundle of the renderer that draws a page at the same path.
 var rendererScript = regexp.MustCompile(`/vendor/halogen-([^/"]+)/app\.js`)
 
-func (r *request) build(root, version, renderer string) (*http.Request, error) {
+func (r *request) build(root string, last *page, renderer string) (*http.Request, error) {
 	if renderer == "" && strings.Contains(r.Path, "{renderer}") {
 		return nil, fmt.Errorf("a renderer's file before any page: start the case with a full visit")
 	}
@@ -430,12 +434,15 @@ func (r *request) build(root, version, renderer string) (*http.Request, error) {
 		request.Header.Set("X-Requested-With", "XMLHttpRequest")
 		request.Header.Set("Accept", "text/html, application/xhtml+xml")
 		// The client sends its version with every request, and a redirect it follows is a visit.
-		sent := cmpOr(r.Version, version)
+		sent := cmpOr(r.Version, last.Version)
 		if sent == "" && (r.Method == http.MethodGet || r.FollowRedirects) {
 			return nil, fmt.Errorf("an Inertia visit before any page: start the case with a full visit")
 		}
 		if sent != "" {
 			request.Header.Set("X-Inertia-Version", sent)
+		}
+		if r.KeepsOnceProps {
+			request.Header.Set("X-Inertia-Except-Once-Props", strings.Join(slices.Sorted(maps.Keys(last.OnceProps)), ","))
 		}
 	}
 	if r.Partial != nil {
@@ -508,22 +515,23 @@ type page struct {
 	Props     map[string]jsontext.Value `json:"props"`
 	Version   string                    `json:"version"`
 	Flash     jsontext.Value            `json:"flash"`
+	OnceProps map[string]jsontext.Value `json:"onceProps"`
 }
 
 // The Inertia client finds the script by its data-page attribute.
 var pageScript = regexp.MustCompile(`(?is)<script\s(?:[^>]*\s)?data-page(?:[\s=][^>]*)?>(.*?)</script>`)
 
-func (e expected) check(r *request, response *webtest.Response) ([]string, string) {
+func (e expected) check(r *request, response *webtest.Response) ([]string, *page) {
 	var problems []string
 	if response.Status != e.Status {
 		if location := response.Header.Get("Location"); location != "" {
-			return []string{fmt.Sprintf("the status is %d, not %d, a redirect to %s", response.Status, e.Status, location)}, ""
+			return []string{fmt.Sprintf("the status is %d, not %d, a redirect to %s", response.Status, e.Status, location)}, nil
 		}
 		body := response.Body
 		if len(body) > 600 {
 			body = body[:600]
 		}
-		return []string{fmt.Sprintf("the status is %d, not %d: %s", response.Status, e.Status, body)}, ""
+		return []string{fmt.Sprintf("the status is %d, not %d: %s", response.Status, e.Status, body)}, nil
 	}
 	for _, name := range slices.Sorted(maps.Keys(e.Headers)) {
 		want := e.Headers[name]
@@ -559,11 +567,11 @@ func (e expected) check(r *request, response *webtest.Response) ([]string, strin
 	}
 	isPage := response.Header.Get("X-Inertia") == "true" || e.Component != nil
 	if !isPage || response.Status >= 300 && response.Status < 400 {
-		return problems, ""
+		return problems, nil
 	}
 	p, err := readPage(response)
 	if err != nil {
-		return append(problems, err.Error()), ""
+		return append(problems, err.Error()), nil
 	}
 	if e.Component != nil && p.Component != *e.Component {
 		problems = append(problems, fmt.Sprintf("the component is %s, not %s", p.Component, *e.Component))
@@ -598,7 +606,7 @@ func (e expected) check(r *request, response *webtest.Response) ([]string, strin
 		match(want, actual, part.name, &problems)
 	}
 
-	return problems, p.Version
+	return problems, p
 }
 
 func readPage(response *webtest.Response) (*page, error) {

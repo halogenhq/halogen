@@ -230,7 +230,7 @@ A visit computes the props it asks for and no others (D33):
 - **Closures.** A prop that reads more than the panel and the user is `inertia::lazy`, `optional` or `defer`. What authorizes the page still runs in the handler, so a partial reload of a page that the user may not see fails too.
 - **A prop that the URL asks for** is lazy when the URL opens it and optional otherwise, as a simple resource's `recordModal` under `?create=1` or `?edit={key}` (`record_modal_prop` in `http/handlers/resources.rs`).
 - **One value for several props** goes through `http::memo::once`, on the framework's `laravel::once_for`.
-- **`once` props** hold what the browser keeps between visits: the catalog, the navigation, the user menu and a resource's schema, each under a content hash of what it depends on (`hash.rs`). Records never go in one.
+- **`once` props** hold what the browser keeps between visits: the catalog, the navigation, the user menu and a resource's schema, each under a hash of its contents (`hash.rs`), never a value of the process, so that every instance of a deploy agrees on the key. The navigation's are built to be hashed, in `ShareNavigation`, which runs inside the tenant's and the access checks and leaves a partial reload alone (`navigation/props.rs`). Records never go in one.
 
 ### Toasts
 

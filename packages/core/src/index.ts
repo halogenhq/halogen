@@ -40,6 +40,7 @@ export {
     removeStorage,
     forgetUserStorage,
 } from './user-storage';
+export { rememberedQuery, rememberQuery, rememberedUrl, subscribeToRememberedQueries } from './remembered-query';
 export { cspNonce } from './csp';
 export { isPanelUrl, isSafeUrl, pathOf } from './url';
 export { openDatabaseNotifications } from './toast';

@@ -1,14 +1,13 @@
 import {
-    readJson,
-    removeStorage,
-    userStorageKey,
-    writeJson,
+    rememberedQuery,
+    rememberQuery,
     type FilterValue,
     type Records,
     type Resource,
     type TableQuery,
 } from '@halogenhq/core';
 import {
+    arrivalQuery,
     cappedTotal,
     listParams,
     namespaced,
@@ -39,6 +38,8 @@ type Options = {
     query: TableQuery;
     records: Records;
     searchCapped: boolean;
+    // Whether the server opens the bare list with the user's default view.
+    hasDefaultView: boolean;
     filters: Record<string, FilterValue>;
     tab: string | undefined;
     // An embedded table's namespace in its page's query string, and the page's prop that holds it.
@@ -58,6 +59,7 @@ export function useListQuery({
     query,
     records,
     searchCapped,
+    hasDefaultView,
     filters,
     tab,
     embedded,
@@ -150,28 +152,26 @@ export function useListQuery({
         setSearched(querySearches);
     }, [querySearches]);
 
-    // The browser remembers the user's last query of the list, which a visit from another page to the list without
-    // one, such as from the sidebar or after a save or a delete, returns to (D22). A list that the browser loads by its
-    // address shows what the address says. An embedded table's state is its page's, which the page's address holds,
-    // and a table without query persistence forgets its query, as one that searches readers' emails must.
-    const listKey = userStorageKey('list', { auth, panel }, base);
-    const restored = useRef(false);
+    // The browser remembers the user's last query of the list, which the panel's links to the list carry, so only a
+    // redirect, such as a save's or a delete's, arrives at the list without it (D22). An embedded table's state is its
+    // page's, which the page's address holds. A table without query persistence remembers none, as one that searches
+    // readers' emails must, and neither does one with a default view, which the server opens the bare list with.
+    const arrived = useRef(false);
     const remember = useEffectEvent(() => {
         if (embedded) return;
-        if (resource.table.withoutQueryPersistence) return removeStorage(listKey);
-        const current = window.location.search.slice(1);
-        if (!restored.current) {
-            restored.current = true;
-            const loaded = isDocumentLoad();
-            const stored = readJson(listKey, 'text');
-            if (current === '' && stored && !loaded) {
-                router.visit(`${base}?${stored}`, visitOptions);
-                return;
-            }
-        }
-        writeJson(listKey, withoutCarriedTotal(current), 'text');
+        const owner = { auth, panel };
+        if (resource.table.withoutQueryPersistence) return rememberQuery('list', owner, base, '');
+        const current = withoutCarriedTotal(window.location.search.slice(1));
+        const next = arrived.current
+            ? undefined
+            : arrivalQuery(current, rememberedQuery('list', owner, base), { loaded: isDocumentLoad(), hasDefaultView });
+        arrived.current = true;
+        rememberQuery('list', owner, base, hasDefaultView ? '' : (next ?? current));
+        if (next) router.visit(`${base}?${next}`, visitOptions);
+        // The server leaves a partial reload of the bare list as it is.
+        else if (next === '') router.visit(base, { replace: true });
     });
-    useEffect(() => remember(), [query]);
+    useEffect(() => remember(), [query, hasDefaultView]);
 
     return { loading, visit, visitOptions, sortBy, applyFilters, changeFilter, reset, searched, commitSearch };
 }

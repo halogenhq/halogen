@@ -27,12 +27,13 @@ use crate::http::middleware::{
     HandleInertiaRequests, IdentifyTenant, PageExpired, PreventRequestsDuringMaintenance, ReadSession,
     RedirectIfAuthenticated, RenderMaintenance, ReportMaintenance, RequireMultiFactorChallenge,
     RequirePasswordConfirmation, RequireTenantSubscription, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH,
-    SessionLoaded, SetLocale, WriteSession, compression,
+    SessionLoaded, SetLocale, ShareNavigation, WriteSession, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
 use crate::navigation::SIDEBAR_COOKIE;
 use crate::page::{AnyPage, Page};
+use crate::public_file::PublicFile;
 use crate::renderer::namespace;
 use crate::rich_content;
 use crate::tenancy::{PARENT, PARENT_KEY};
@@ -166,6 +167,15 @@ pub(crate) fn assets<R: Renderer>(route: &mut Router) {
         .middleware(compression());
 }
 
+// At the file's own URL, where a route answers before the framework's static files, which go out uncompressed and with
+// no `Cache-Control`.
+pub(crate) fn public_file(route: &mut Router, file: PublicFile) {
+    let url = file.url().to_owned();
+    route
+        .get(&url, move |request: Request| assets::public(file, request))
+        .middleware(compression());
+}
+
 pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     match &panel.domain {
         Some(domain) => route.domain(domain).group(|route| mount(route, panel)),
@@ -190,6 +200,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(SetLocale(panel.clone()))
         .with(HandleAppearance(panel.branding.theme))
         .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
+        .with(ShareNavigation(panel.clone()))
         .with(RenderMaintenance(panel.clone()))
         .with(PageExpired(panel.clone()))
         .with(panel.http.middleware.clone());

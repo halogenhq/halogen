@@ -67,10 +67,13 @@ A resource that fails to boot is skipped by the checks that need it, so a test o
 
 The panel registers with `app.Bare` and composes its own stack, never the host's web group, whose Inertia middleware would disagree with the panel's on the asset version and answer every visit with a 409.
 
-1. The `Content-Security-Policy` header.
-2. The application's own `EncryptCookies` and `StartSession`, with `panelsession.Write` between them, which runs one write of a session at a time under the session's lock (D38). `Registrar.Middleware` hands the panel the application's `*laravel.Middleware`, whose `Web` it reads once the router asks for the routes, after the application's own changes. The framework has no public accessor for them (LG1).
-3. `auth.Session`, the locale, the panel's `inertia.Middleware` with its root view, shared props, version and error page, the panel on the context, the toasts' collector and the account flows' scope.
-4. The application's `ValidateCSRFToken`, inside Inertia, so that an expired page goes back with a toast. Last, the panel's `Middleware`.
+1. Compression (`internal/compression`), outermost, so that it takes what every other layer wrote: gzip for documents and JSON, and nothing for an image, a font, a CSV download or an event stream. A streamed response writes straight to the connection, past it.
+2. The `Content-Security-Policy` header.
+3. The application's own `EncryptCookies` and `StartSession`, with `panelsession.Write` between them, which runs one write of a session at a time under the session's lock (D38). `Registrar.Middleware` hands the panel the application's `*laravel.Middleware`, whose `Web` it reads once the router asks for the routes, after the application's own changes. The framework has no public accessor for them (LG1).
+4. `auth.Session`, the locale, the panel's `inertia.Middleware` with its root view, shared props, version and error page, the panel on the context, the toasts' collector and the account flows' scope.
+5. The application's `ValidateCSRFToken`, inside Inertia, so that an expired page goes back with a toast. Last, the panel's `Middleware`.
+
+The panel's ability runs once per request and user, the first time that the route or a shared prop asks (`authorizeAccess`).
 
 Then `routes.go` groups the routes by guard: guests', signed in, and those of a member, who passed the panel's ability, the second factor and the verified email. With tenants, the resources and pages sit under the group that identifies the tenant.
 
@@ -130,7 +133,7 @@ An action is a host's type whose methods declare it (`Definition`, `Authorize`, 
 
 A page's props are a type of `internal/pages`, named after the contract's definition and rendered with `inertia.RenderPage`, or with `pages.Render` when some names are known only as the page renders, such as `widget:{name}` (LG22). A field is a type of `schema`, or an `*inertia.Prop` with `omitzero` where the prop is lazy, deferred, optional, once or live. It never repeats a shared prop, which it would replace.
 
-Props that read the same rows share one `sync.OnceValues`, so a partial reload of a badge reads no record. `share` leaves the user out until the panel admits them, since an error page shares the same props.
+Props that read the same rows share one `sync.OnceValues`, so a partial reload of a badge reads no record. A once prop's key is a hash of its contents, never a value of the process, so that every instance of a deploy agrees on it. `share` leaves the user out until the panel admits them, since an error page shares the same props.
 
 `halogen.NewNotification(title).Send(ctx)` adds a toast to the request's list, which the collector flashes as `toasts`. Never flash one yourself. Its words are a key of core's catalog, read in the request's locale. `go/lang/en.json` is CI's copy of it, and another locale's file belongs to the application, as The Forge's `resources/lang/halogen/vi.json` does.
 
@@ -138,7 +141,11 @@ Props that read the same rows share one `sync.OnceValues`, so a partial reload o
 
 `views/app.html` paints the panel's layout, or the login card, before the bundle runs, from the props that `layout.Of` reads. It preloads the chunks of the entry and of the first page from Vite's manifest (`Bundle.Preloads` in `internal/bundle`), prefetches those of the panel's other pages (`Bundle.Prefetches`), and writes the import map that gives every asset module the panel's one core, registry and framework.
 
-A `Renderer` returns its `RendererBundle`: an ID, its npm package, its built files and the stubs of the generators. `Check` refuses a bundle built for another schema version, which `version.json` records. The package itself serves the files under `/vendor/halogen-<id>/`. `react.React` does so on a route of its own: a browser that accepts Brotli gets the copy that the build wrote beside a file (`bundle.Brotli`), and any other file is compressed with gzip on the request. `conformance/http/assets/` holds what both editions answer there. Nothing in the module outside `react` and the examples names a UI framework, which `npm run neutrality:check` holds.
+A `Renderer` returns its `RendererBundle`: an ID, its npm package, its built files and the stubs of the generators. `Check` refuses a bundle built for another schema version, which `version.json` records. The package itself serves the files under `/vendor/halogen-<id>/`. `react.React` does so on a route of its own: a browser that accepts Brotli gets the copy that the build wrote beside a file (`bundle.Brotli`), and any other file is compressed with gzip on the request. Nothing in the module outside `react` and the examples names a UI framework, which `npm run neutrality:check` holds.
+
+The host's files that the panel's pages load from the public directory get routes too (`assets.ServePublic`): the theme, the stylesheets, and a public asset module with its chunks. The framework would serve them uncompressed and with no `Cache-Control`. Each is compressed with gzip once, and immutable at its content hash, or at its own name when that holds one. In debug mode a file is read again, and `assets.CurrentURL` gives the page its hash of the moment.
+
+Both kinds answer through `bundle.File`, and `conformance/http/assets/` holds what both editions answer.
 
 The panel's Inertia version is a hash of the bundle, its stylesheets, its theme and its asset modules.
 

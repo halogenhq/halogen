@@ -1,0 +1,53 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The panel's documents go out compressed to a browser that accepts it and as they are to one that doesn't, while a CSV file that the browser downloads goes out as it is to both.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "headers": {
+                    "accept-encoding": "gzip"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/html; charset=utf-8",
+                    "content-encoding": "gzip"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge"
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-encoding": null
+                },
+                "component": "Halogen/Dashboard"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers/imports/example",
+                "persona": "moderator",
+                "headers": {
+                    "accept-encoding": "gzip"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/csv; charset=utf-8",
+                    "content-encoding": null
+                }
+            }
+        }
+    ]
+}

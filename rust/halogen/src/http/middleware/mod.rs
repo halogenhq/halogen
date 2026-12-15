@@ -18,6 +18,7 @@ mod require_password_confirmation;
 mod require_tenant_subscription;
 mod require_verified_email;
 mod set_locale;
+mod share_navigation;
 
 pub(crate) use authenticate::{AllowGuests, Authenticate};
 pub(crate) use authenticate::{deny_guest, note_denial, panel_access};
@@ -41,6 +42,7 @@ pub(crate) use require_password_confirmation::RequirePasswordConfirmation;
 pub(crate) use require_tenant_subscription::RequireTenantSubscription;
 pub(crate) use require_verified_email::RequireVerifiedEmail;
 pub(crate) use set_locale::SetLocale;
+pub(crate) use share_navigation::ShareNavigation;
 
 // tower-http's default predicate leaves out bodies under 32 bytes, images, gRPC and event streams. A WOFF2 font is
 // Brotli already.

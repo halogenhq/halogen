@@ -192,7 +192,7 @@ impl<U: PanelUser> AnyPanel<U> {
     }
 }
 
-pub(crate) async fn user_menu<U: PanelUser>(
+pub(super) async fn user_menu<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
 ) -> laravel::Result<Option<schema::UserMenu>> {

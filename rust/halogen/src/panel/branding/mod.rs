@@ -3,7 +3,6 @@ mod palette;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::Write;
-use std::sync::{Arc, OnceLock};
 
 use laravel::config::Config;
 use laravel::config::app::App;
@@ -12,8 +11,8 @@ use serde_json::{Value, json};
 
 use self::palette::{Palette, Rgb, Shades};
 use super::{AnyPanel, Panel};
-use crate::hash::content_hash;
 use crate::panel_id::PanelId;
+use crate::public_file::PublicFile;
 use crate::renderer::PanelRenderer;
 use crate::schema::{self, Density, Icon, IconAlias, ThemeMode};
 use crate::theme::Preset;
@@ -32,65 +31,9 @@ pub(crate) struct Branding {
     pub(crate) theme: Theme,
     pub(crate) colors: Colors,
     pub(crate) fonts: Fonts,
-    pub(crate) host_theme: Option<HostTheme>,
+    pub(crate) host_theme: Option<PublicFile>,
     pub(crate) presets: Vec<Preset>,
     pub(crate) icons: BTreeMap<IconAlias, Icon>,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct HostTheme {
-    url: Cow<'static, str>,
-    hash: Arc<OnceLock<Option<String>>>,
-}
-
-impl HostTheme {
-    pub(crate) fn new(url: Cow<'static, str>) -> Self {
-        Self {
-            url,
-            hash: Arc::default(),
-        }
-    }
-
-    pub(crate) fn problem(&self) -> Option<String> {
-        let url = &self.url;
-        (!url.starts_with('/') || url.starts_with("//") || url.contains(['?', '#'])).then(|| {
-            format!(
-                "the theme `{url}` isn't a path of the public directory, such as `/build/halogen/theme.css`, whose \
-                 file the panel hashes: compile it there"
-            )
-        })
-    }
-
-    pub(crate) fn file_problem(&self, app: &App) -> Option<String> {
-        let path = app.public_path(self.url.trim_start_matches('/'));
-        (!path.is_file()).then(|| {
-            format!(
-                "the theme `{}` isn't in the public directory, at `{}`: compile it before the server starts",
-                self.url,
-                path.display(),
-            )
-        })
-    }
-
-    pub(crate) fn version(&self) -> Option<String> {
-        let read = || {
-            let config = laravel::config();
-            std::fs::read(config.app.public_path(self.url.trim_start_matches('/')))
-                .ok()
-                .map(content_hash)
-        };
-        if laravel::config().app.debug {
-            return read();
-        }
-        self.hash.get_or_init(read).clone()
-    }
-
-    fn versioned_url(&self) -> String {
-        match self.version() {
-            Some(version) => format!("{}?id={version}", self.url),
-            None => self.url.to_string(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -174,15 +117,16 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// [`colors`](Self::colors) and the [`font`](Self::font)s apply after it.
     ///
     /// The page loads the file at its content hash, which joins the panel's Inertia version, as an
-    /// [`asset_module`](Self::asset_module)'s does. The panel fails to boot when `url` isn't a path of
-    /// the public directory, or its file isn't there. Rebuild the theme whenever Halogen is updated, so
-    /// that it holds the classes of Halogen's components.
+    /// [`asset_module`](Self::asset_module)'s does. The panel serves it at its own URL, compressed once
+    /// for every request, and the browser keeps it for good. The panel fails to boot when `url` isn't
+    /// a path of the public directory, or its file isn't there. Rebuild the theme whenever Halogen is
+    /// updated, so that it holds the classes of Halogen's components.
     ///
     /// [`Renderer::STYLESHEET`]: crate::Renderer::STYLESHEET
     pub fn theme(mut self, url: impl Into<Cow<'static, str>>) -> Self {
         self.checks.sets("theme");
-        let theme = HostTheme::new(url.into());
-        if let Some(problem) = theme.problem() {
+        let theme = PublicFile::new(url);
+        if let Some(problem) = theme_problem(&theme) {
             self.checks.problem(problem);
         }
         self.branding.host_theme = Some(theme);
@@ -323,12 +267,32 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
 pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config>) -> Vec<String> {
     let mut problems: Vec<String> = config
-        .and_then(|config| panel.branding.host_theme.as_ref()?.file_problem(&config.app))
+        .and_then(|config| missing_theme(panel.branding.host_theme.as_ref()?, &config.app))
         .into_iter()
         .collect();
     problems.extend(crate::theme::problems(panel));
     problems.extend(color_problems(panel));
     problems
+}
+
+fn theme_problem(theme: &PublicFile) -> Option<String> {
+    (!theme.is_public_path()).then(|| {
+        format!(
+            "the theme `{}` isn't a path of the public directory, such as `/build/halogen/theme.css`, whose file the \
+             panel hashes: compile it there",
+            theme.url(),
+        )
+    })
+}
+
+fn missing_theme(theme: &PublicFile, app: &App) -> Option<String> {
+    theme.missing_from(app).map(|path| {
+        format!(
+            "the theme `{}` isn't in the public directory, at `{}`: compile it before the server starts",
+            theme.url(),
+            path.display(),
+        )
+    })
 }
 
 fn color_problems<U>(panel: &AnyPanel<U>) -> Vec<String> {
@@ -922,21 +886,10 @@ mod tests {
 
     #[test]
     fn a_theme_is_a_file_of_the_public_directory() {
-        let theme = |url: &'static str| HostTheme::new(url.into());
-        assert_eq!(theme("/build/halogen/theme.css").problem(), None);
-        for url in [
-            "build/halogen/theme.css",
-            "https://cdn.example.com/theme.css",
-            "//cdn.example.com/theme.css",
-            "/build/halogen/theme.css?v=2",
-        ] {
-            let problem = theme(url).problem();
-            assert!(
-                problem.is_some_and(|problem| problem.contains("isn't a path of the public directory")),
-                "{url}"
-            );
-        }
-        let problem = theme("/build/missing-theme.css").file_problem(&App::default());
+        assert_eq!(theme_problem(&PublicFile::new("/build/halogen/theme.css")), None);
+        let problem = theme_problem(&PublicFile::new("https://cdn.example.com/theme.css"));
+        assert!(problem.is_some_and(|problem| problem.contains("isn't a path of the public directory")));
+        let problem = missing_theme(&PublicFile::new("/build/missing-theme.css"), &App::default());
         assert!(problem.is_some_and(|problem| problem.contains("isn't in the public directory")));
     }
 

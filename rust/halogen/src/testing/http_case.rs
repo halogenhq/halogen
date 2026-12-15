@@ -370,7 +370,7 @@ impl HttpCase {
     // Each persona has a browser of its own.
     async fn check(&self, app: &Application, login: Option<&Login>) -> Result<(), String> {
         let mut previous: BTreeMap<Option<&str>, Vec<TestResponse>> = BTreeMap::new();
-        let mut version: Option<String> = None;
+        let mut last = LastPage::default();
         let mut renderer: Option<String> = None;
         for (index, step) in self.case.steps.iter().enumerate() {
             let at = format!("the case {}, step {}", self.name, index + 1);
@@ -380,7 +380,7 @@ impl HttpCase {
                 .request
                 .path(renderer.as_deref())
                 .map_err(|problem| format!("{at} {problem}"))?;
-            let mut request = step.request.build(app, path, before, version.as_deref(), &at);
+            let mut request = step.request.build(app, path, before, &last, &at);
             if let Some(persona) = persona {
                 let login = login.ok_or_else(|| {
                     format!("{at} acts as {persona}: name the users that personas stand for with `acting_as_first`")
@@ -388,7 +388,7 @@ impl HttpCase {
                 request = login(request, persona.to_owned()).await;
             }
             let response = request.await;
-            let (problems, page_version) = step.response.expected().check(app, &step.request, &response);
+            let (problems, page) = step.response.expected().check(app, &step.request, &response);
             if !problems.is_empty() {
                 let mut message = format!("{at} ({}):", self.case.description);
                 for problem in problems {
@@ -396,12 +396,19 @@ impl HttpCase {
                 }
                 return Err(message);
             }
-            version = page_version.or(version);
+            last = page.unwrap_or(last);
             renderer = renderer_of(&response.text()).map(str::to_owned).or(renderer);
             before.push(response);
         }
         Ok(())
     }
+}
+
+// What the renderer sends of the page it shows.
+#[derive(Debug, Default)]
+struct LastPage {
+    version: Option<String>,
+    once_props: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -441,6 +448,8 @@ struct Request {
     #[serde(default)]
     inertia: bool,
     version: Option<String>,
+    #[serde(default)]
+    keeps_once_props: bool,
     partial: Option<Partial>,
     #[serde(default)]
     follow_redirects: bool,
@@ -489,7 +498,7 @@ impl Request {
         app: &Application,
         mut path: String,
         previous: &[TestResponse],
-        version: Option<&str>,
+        last: &LastPage,
         at: &str,
     ) -> TestRequest {
         if !self.query.is_empty() {
@@ -546,12 +555,15 @@ impl Request {
                 .header("x-requested-with", "XMLHttpRequest")
                 .header("accept", "text/html, application/xhtml+xml");
             // The client sends its version with every request, and a redirect it follows is a visit.
-            let version = self.version.as_deref().or(version);
+            let version = self.version.as_deref().or(last.version.as_deref());
             if version.is_none() && (self.method == "GET" || self.follow_redirects) {
                 panic!("{at} is an Inertia visit before any page: start the case with a full visit");
             }
             if let Some(version) = version {
                 request = request.header("x-inertia-version", version);
+            }
+            if self.keeps_once_props {
+                request = request.header("x-inertia-except-once-props", last.once_props.join(","));
             }
         }
         if let Some(partial) = &self.partial {
@@ -621,7 +633,7 @@ impl Expected {
         serde_json::from_value(response).expect("an accepted difference keeps the response's shape")
     }
 
-    fn check(&self, app: &Application, request: &Request, response: &TestResponse) -> (Vec<String>, Option<String>) {
+    fn check(&self, app: &Application, request: &Request, response: &TestResponse) -> (Vec<String>, Option<LastPage>) {
         let mut problems = Vec::new();
         let status = response.status().as_u16();
         if status != self.status {
@@ -682,7 +694,11 @@ impl Expected {
         if let Some(want) = &self.errors {
             matches(want, &errors, "errors", &mut problems);
         }
-        (problems, Some(page.version.clone()))
+        let last = LastPage {
+            version: Some(page.version.clone()),
+            once_props: page.metadata.once_props.keys().cloned().collect(),
+        };
+        (problems, Some(last))
     }
 }
 
@@ -693,7 +709,9 @@ fn matches(want: &Value, actual: &Value, at: &str, problems: &mut Vec<String>) {
             let etc = want.get("$etc") == Some(&Value::Bool(true));
             for (key, value) in want.iter().filter(|(key, _)| *key != "$etc") {
                 match actual.get(key) {
+                    Some(actual) if value == "$absent" => problems.push(format!("{at}.{key} is {actual}, not absent")),
                     Some(actual) => matches(value, actual, &format!("{at}.{key}"), problems),
+                    None if value == "$absent" => {}
                     None => problems.push(format!("{at}.{key} is missing")),
                 }
             }
@@ -734,6 +752,13 @@ mod tests {
             ["props.a is 2, not 1", "props.b is unexpected: 3"]
         );
         assert_eq!(problems(json!([1, 2]), json!([1])), ["props is [1], not [1,2]"]);
+    }
+
+    #[test]
+    fn an_absent_key_has_no_value() {
+        let absent = json!({ "a": "$absent", "$etc": true });
+        assert!(problems(absent.clone(), json!({ "b": 1 })).is_empty());
+        assert_eq!(problems(absent, json!({ "a": null })), ["props.a is null, not absent"]);
     }
 
     #[test]

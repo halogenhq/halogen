@@ -1,10 +1,10 @@
-import { Link } from '@inertiajs/react';
 import { PanelLeftIcon, XIcon } from 'lucide-react';
 import { memo, type CSSProperties, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { disclosureToggle } from '@/components/fields/control-state';
+import { PanelLink } from '@/components/panel-link';
 import { NavMain } from '@/components/shell/nav-main';
 import { NavUser } from '@/components/shell/nav-user';
 import { RenderHook } from '@/components/render-hook';
@@ -78,7 +78,7 @@ export const AppSidebar = memo(function AppSidebar() {
             <SidebarHeader className={cn(overPage && 'pe-10')}>
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" render={<Link href={panel.homeUrl ?? panel.path} prefetch />}>
+                        <SidebarMenuButton size="lg" render={<PanelLink href={panel.homeUrl ?? panel.path} prefetch />}>
                             {collapsed && panel.brandLogoCollapsed ? (
                                 <img
                                     src={panel.brandLogoCollapsed}

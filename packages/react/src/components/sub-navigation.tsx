@@ -1,7 +1,8 @@
 import type { NavigationBadge, SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
+import { PanelLink } from '@/components/panel-link';
 import { NavBadge } from '@/components/shell/nav-main';
 import { RenderHook } from '@/components/render-hook';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -62,7 +63,7 @@ export function SubNavigation({ items, children }: Props) {
                                         key={item.url}
                                         value={item.url}
                                         aria-current={item.isActive ? 'page' : undefined}
-                                        render={<Link href={item.url} />}
+                                        render={<PanelLink href={item.url} />}
                                         className="flex-none group-data-vertical/tabs:min-h-nav-item"
                                     >
                                         {item.icon && <Icon name={item.icon} aria-hidden="true" />}

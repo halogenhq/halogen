@@ -35,8 +35,9 @@ pub struct NavigationItem {
     pub icon: Option<Icon>,
     /// The icon in place of `icon` while the item is active.
     pub active_icon: Option<Icon>,
-    /// The item is active on the pages whose URL, path and query string, matches this pattern, in
-    /// which `*` matches any run of characters: `/admin/posts*` covers the list and every page under it.
+    /// The item is active on the pages whose path matches this pattern, in which `*` matches any run of
+    /// characters: `/admin/posts*` covers the list and every page under it. A pattern with a query string,
+    /// such as `/admin/posts?tab=draft`, matches the page's path and query string.
     pub active_pattern: String,
     /// The item's place in its group, lowest first. Items without one follow, in the panel's order.
     pub sort: Option<i32>,

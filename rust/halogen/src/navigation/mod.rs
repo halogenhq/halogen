@@ -1,6 +1,7 @@
 mod badges;
 mod build;
 mod items;
+mod props;
 mod tenants;
 #[cfg(test)]
 mod tests;
@@ -10,12 +11,14 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 pub(crate) use self::badges::{badges_prop, has_badges};
-pub(crate) use self::build::{creatable_resources, key, navigation, problems};
+pub(crate) use self::build::problems;
+use self::build::{creatable_resources, navigation};
 pub(crate) use self::items::BoxUrl;
 pub use self::items::{Badge, NavigationItem, NavigationParent};
+pub(crate) use self::props::{props, share_once};
 pub(crate) use self::tenants::{tenant, tenants};
 pub use self::user_menu::MenuItem;
-pub(crate) use self::user_menu::user_menu;
+use self::user_menu::user_menu;
 use crate::PanelUser;
 use crate::i18n::Label;
 use crate::panel::css_length;

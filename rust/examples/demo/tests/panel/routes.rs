@@ -131,6 +131,48 @@ async fn the_panel_and_its_stylesheet_are_compressed(app: Application) {
 }
 
 #[laravel::test]
+async fn the_theme_and_the_asset_module_arrive_compressed_and_stay_in_the_browser(app: Application) {
+    let html = app.get("/admin/login").await.assert_ok().text();
+    for (path, content_type) in [
+        ("/build/halogen/theme.css", "css"),
+        ("/build/halogen-extensions/extensions.js", "javascript"),
+    ] {
+        let versioned = format!("{path}?id=");
+        let start = html
+            .find(&versioned)
+            .unwrap_or_else(|| panic!("no versioned {path}: {html}"));
+        let url = &html[start..start + html[start..].find('"').expect("a closing quote")];
+        let compressed = app.get(url).header("accept-encoding", "gzip, deflate, br, zstd").await;
+        compressed
+            .assert_ok()
+            .assert_header_contains("content-type", content_type)
+            .assert_header("content-encoding", "br")
+            .assert_header("vary", "Accept-Encoding")
+            .assert_header("cache-control", "public, max-age=31536000, immutable");
+        app.get(url)
+            .header("accept-encoding", "gzip")
+            .await
+            .assert_ok()
+            .assert_header("content-encoding", "gzip");
+
+        // A client that accepts neither gets the file as Vite wrote it, under the same tag.
+        let plain = app.get(url).await;
+        plain.assert_ok().assert_header_missing("content-encoding");
+        let file = std::fs::read_to_string(format!("{}/public{path}", env!("CARGO_MANIFEST_DIR"))).expect("the file");
+        assert!(plain.text() == file, "{path} isn't the file");
+        assert_eq!(plain.header("etag"), compressed.header("etag"));
+
+        // Only the content's own hash makes the URL immutable.
+        for stale in [path.to_owned(), format!("{path}?id=0000000000000000")] {
+            app.get(stale)
+                .await
+                .assert_ok()
+                .assert_header("cache-control", "no-cache");
+        }
+    }
+}
+
+#[laravel::test]
 async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
@@ -174,7 +216,7 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .cloned()
         .unwrap_or_default();
     let [extensions, redirects] = [&modules[0], &modules[1]].map(|url| url.as_str().unwrap_or_default().to_owned());
-    // The demo's own module, from `public`, versioned by its file and the Vite manifest beside it.
+    // The demo's own module, from `public`, at its content hash.
     assert!(
         extensions.starts_with("/build/halogen-extensions/extensions.js?id="),
         "{extensions}"
@@ -218,9 +260,14 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .expect("the Calendar's chunk");
     assert_ne!(calendar, "calendar.js", "the chunk's name holds its hash");
     app.get(format!("/build/halogen-extensions/{calendar}"))
+        .header("accept-encoding", "br")
         .await
         .assert_ok()
-        .assert_header_contains("content-type", "javascript");
+        .assert_header_contains("content-type", "javascript")
+        .assert_header("content-encoding", "br")
+        .assert_header_contains("cache-control", "immutable");
+    // What the panel doesn't name stays the framework's to serve.
+    app.get("/build/halogen-extensions/manifest.json").await.assert_ok();
     Ok(())
 }
 

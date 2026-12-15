@@ -50,6 +50,7 @@ mod panel;
 mod panel_id;
 mod panel_user;
 mod plugin;
+mod public_file;
 pub mod relation_manager;
 mod render_hook;
 mod renderer;

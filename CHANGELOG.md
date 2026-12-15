@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A renderer's bundle can hold a Brotli copy beside a file, such as `app.js.br`, which a browser that accepts Brotli gets. The React renderer ships one for each script and stylesheet from 1 KiB.
 - The first page prefetches the code of the panel's other pages.
 - `{renderer}` in the path of an HTTP case is the ID of the renderer that drew the case's last page.
+- An HTTP case's `keepsOnceProps` sends the once props of its last page, and `"$absent"` stands for a key that isn't there.
+- `@halogenhq/core` exports `rememberedQuery`, `rememberQuery`, `rememberedUrl` and `subscribeToRememberedQueries`, and `@halogenhq/core/table` `arrivalQuery` and `opensDefaultView`.
 
 ### Changed
 
@@ -20,6 +22,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The React renderer's bundle is cut by page, so a page's first load fetches a few chunks where it fetched over a hundred. A page's layout loads beside it, its controls, charts and tables as it resolves, and an action's dialog from pointer down or focus.
 - `className` on a primitive of `@halogenhq/react` replaces the primitive's own class when it has one of the preset's names, as `h-control` does `h-8`.
 - The renderer's files have a weak `ETag` and `Vary: Accept-Encoding`, and a conditional request gets a 304 in both editions.
+- The panel serves the theme, the stylesheets and the asset modules that it loads from the public directory, compressed once and immutable at their content hash. A public asset module's `?id=` is the hash of its file.
+- Go compresses the panel's documents and JSON with gzip.
+- The browser keeps the navigation, the user menu and the creatable resources under a hash of their contents, which every instance of a deploy shares, until they change.
+- The panel's links to a list or a dashboard carry the query that the browser remembers, so the page opens on it with one visit.
+- Go decides who may use the panel once per request.
 - The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. `FormStore.autosave` is the last autosave's status, where it was a function.
 - A panel's requests that only read the session run side by side: partial reloads, Precognition, reads that answer JSON, uploads, a discussion's messages and channel authorizations. The session lock holds for page visits and writes alone.
 - A request that only reads the session doesn't extend it, so a tab with a live list or the bell logs out `SESSION_LIFETIME` minutes after its last write or page visit.
@@ -35,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 - An action that opens after another shows none of what the first read of its record.
 - A poll or a prefetch never takes the toast of a save.
+- The sidebar marks the Dashboard, and a page whose item matches its exact path, while the address has a query. An `activePattern` without a query matches the path alone.
 
 ## [0.4.0] - 2026-12-16
 

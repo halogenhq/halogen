@@ -68,7 +68,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 The boot also refuses what a dashboard's filters can't do: the `Unique` rule, `AfterStateUpdated`, file uploads, form actions and expressions that read one another in a cycle. Use `struct{}` as the filters type for a dashboard without shared filters.
 
-`PersistFilters` remembers values for each user and tenant. URL values take precedence. Clearing the filters or logging out clears the saved values. With `FiltersInModal`, the **Filters** button shows the active count and opens the form in a modal.
+`PersistFilters` remembers values for each user and tenant, and the panel's links to the dashboard carry them. URL values take precedence. Clearing the filters or logging out clears the saved values. With `FiltersInModal`, the **Filters** button shows the active count and opens the form in a modal.
 
 ## Add header actions
 
