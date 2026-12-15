@@ -36,6 +36,7 @@ import { recentRecords, recentRecordUrl } from '@/hooks/use-recent-records';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { useAuth, usePanel } from '@/lib/panel-context';
 
 type Props = {
     open: boolean;
@@ -79,8 +80,9 @@ const pathnameOf = (url: string) => new URL(url, 'http://localhost').pathname;
 
 // The sidebar's pages arrive without the user's forbidden resources, which the server already left out.
 export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
-    const { props, url } = usePage();
-    const { panel, auth } = props;
+    const { url } = usePage();
+    const panel = usePanel();
+    const auth = useAuth();
     const t = useTranslator();
     const announcement = useListAnnouncement();
     const search = useGlobalSearch();

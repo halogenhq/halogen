@@ -11,7 +11,7 @@ import {
     type RegisteredPasskey,
 } from '@halogenhq/core';
 import { createPasskey, isPasskeySupported, qrCode } from '@halogenhq/core/multi-factor-authentication';
-import { Form, router, usePage } from '@inertiajs/react';
+import { Form, router } from '@inertiajs/react';
 import { CopyIcon, KeyRoundIcon, LoaderCircleIcon, MailIcon, ShieldCheckIcon, SmartphoneIcon } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -43,6 +43,7 @@ import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
+import { usePanel } from '@/lib/panel-context';
 
 // Under the panel's path.
 const BASE = 'multi-factor-authentication';
@@ -59,7 +60,7 @@ export function MultiFactorAuthentication({
     state: MultiFactorAuthenticationState;
     variant?: SectionVariant;
 }) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const t = useTranslator();
     const base = `${panel.path}/${BASE}`;
 

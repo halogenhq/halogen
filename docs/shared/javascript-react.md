@@ -41,7 +41,13 @@ Keep the [browser import map's entries](renderer-contract.md#the-import-map) ext
 
 A custom page's [layout callback](custom-pages.md#configure-the-layout) returns `LayoutProps`. The renderer places the server's authorized header actions after your page's actions.
 
-Call `useFormStore({ components, operation, record, endpoint, live, actions, draft })`. Only `components` and `operation` are required. Pass the result to `<FormRenderer store={store} resourceUrl={resourceUrl} />`. The hook binds [core's](javascript-core.md#feature-entries) `createFormSession` to React and keeps edits across renders.
+Call `useFormStore({ components, operation, record, endpoint, live, actions, draft, draftKey, autosave })`. Only `components` and `operation` are required. Pass the result to `<FormRenderer store={store} resourceUrl={resourceUrl} />`. The hook binds [core's](javascript-core.md#feature-entries) `createFormSession` to React and keeps edits across renders.
+
+| Option | Effect |
+|---|---|
+| `draft` | Starts the form with these values, unsaved, over the record's |
+| `draftKey` | Keeps the unsaved values in the page's history entry under this key, as [drafts](javascript-core.md#browser-storage-and-drafts) do |
+| `autosave` | `{ delay, except }` saves an edit form `delay` milliseconds after its last change. Changes to the fields in the set `except` start no save. |
 
 ## Patterns
 

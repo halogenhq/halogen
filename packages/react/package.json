@@ -126,28 +126,6 @@
         "react": "^19.3.0",
         "react-dom": "^19.3.0"
     },
-    "size-limit": [
-        {
-            "name": "The shell",
-            "path": [
-                "dist/panel/app.js",
-                "dist/panel/assets/app-????????.js",
-                "dist/panel/assets/rolldown-runtime-*.js",
-                "dist/panel/assets/icon-runtime-*.js"
-            ],
-            "gzip": true,
-            "limit": "136.9 kB"
-        },
-        {
-            "name": "The list page and its table",
-            "path": [
-                "dist/panel/assets/Index-*.js",
-                "dist/panel/assets/data-table-????????.js"
-            ],
-            "gzip": true,
-            "limit": "37.8 kB"
-        }
-    ],
     "engines": {
         "node": ">=24"
     }

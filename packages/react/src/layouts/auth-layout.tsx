@@ -1,14 +1,25 @@
 import { MAX_WIDTHS } from '@halogenhq/core';
-import { Head, usePage } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { RenderHook } from '@/components/render-hook';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
+import { PanelProvider, usePanel } from '@/lib/panel-context';
 import type { LayoutProps } from '@/types';
 
-export default function AuthLayout({ title, description, children }: LayoutProps & { children: ReactNode }) {
-    const { panel } = usePage().props;
+type Props = LayoutProps & { children: ReactNode };
+
+export default function AuthLayout(props: Props) {
+    return (
+        <PanelProvider>
+            <Shell {...props} />
+        </PanelProvider>
+    );
+}
+
+function Shell({ title, description, children }: Props) {
+    const panel = usePanel();
 
     return (
         <main

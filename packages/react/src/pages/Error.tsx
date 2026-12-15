@@ -14,6 +14,7 @@ import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { PanelProvider } from '@/lib/panel-context';
 import type { LayoutProps } from '@/types';
 
 type Props = Omit<ErrorProps, keyof SharedProps> & {
@@ -24,7 +25,15 @@ type Props = Omit<ErrorProps, keyof SharedProps> & {
 // A member sees the page inside the panel's layout, whose header says the message; anyone else on a page of its own.
 // A page opened in a new tab has no way back, so a logged-in user also has a link to the panel's home, and a guest the
 // login.
-export default function Error({ error, description }: Props) {
+export default function Error(props: Props) {
+    return (
+        <PanelProvider>
+            <ErrorContent {...props} />
+        </PanelProvider>
+    );
+}
+
+function ErrorContent({ error, description }: Props) {
     const props = usePage().props;
     const t = useTranslator();
     const { title } = describeError(t, error.status);

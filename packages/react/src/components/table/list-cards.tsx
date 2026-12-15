@@ -3,9 +3,11 @@ import { groupId, type GroupedRows } from '@halogenhq/core/table';
 import type { Row } from '@tanstack/react-table';
 import { Fragment, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import { RowsContext, type RowsContextValue, type SelectableTable } from '@/components/table/data-table-cells';
+import { RowsContext, type RowsContextValue } from '@/components/table/data-table-cells';
 import { SKELETON_ROWS } from '@/components/table/data-table-grid';
+import type { RowStateOf } from '@/components/table/use-rows-context';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { SelectionTable } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import type { ListFeatures } from '@/lib/table-features';
@@ -20,15 +22,15 @@ const DataTableGroupHeading = lazyExport(
 
 type Props = {
     resource: Resource;
-    table: SelectableTable;
-    rowsContext: RowsContextValue;
+    table: SelectionTable;
+    rows: RowsContextValue;
+    stateOf: RowStateOf;
     runs: GroupedRows<Row<ListFeatures, ResourceRecord>>[];
-    rows: number;
+    isEmpty: boolean;
     selectable: boolean;
     loading: boolean;
     columns: Column[];
     linkColumn: string | undefined;
-    recordKey: (record: ResourceRecord) => string;
     isCollapsed: (group: RecordGroup | null) => boolean;
     groupProps: (group: RecordGroup) => {
         title: string;
@@ -43,14 +45,14 @@ type Props = {
 export function ListCards({
     resource,
     table,
-    rowsContext,
-    runs,
     rows,
+    stateOf,
+    runs,
+    isEmpty,
     selectable,
     loading,
     columns,
     linkColumn,
-    recordKey,
     isCollapsed,
     groupProps,
     empty,
@@ -58,8 +60,8 @@ export function ListCards({
     const t = useTranslator();
     const placeholder = <CardsLoading label={t('table.loading', { label: resource.pluralModelLabel })} />;
     return (
-        <RowsContext value={rowsContext}>
-            {rows ? (
+        <RowsContext value={rows}>
+            {!isEmpty ? (
                 <Suspense fallback={placeholder}>
                     {selectable && <SelectCardsPage table={table} />}
                     {runs.map((run, index) => (
@@ -72,10 +74,9 @@ export function ListCards({
                                             ? groupProps(run.group).title
                                             : (resource.table.heading ?? resource.navigationLabel)
                                     }
-                                    records={run.rows.map((row) => row.original)}
-                                    recordKey={recordKey}
+                                    cards={run.rows.map(stateOf)}
                                     columns={columns}
-                                    layout={resource.table.columnsLayout ?? []}
+                                    layout={resource.table.columnsLayout}
                                     grid={resource.table.contentGrid}
                                     linkColumn={linkColumn}
                                     loading={loading}

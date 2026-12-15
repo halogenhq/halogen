@@ -4,6 +4,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `@halogenhq/core` exports `keepSame`, which keeps the identity of the values that a response brings unchanged.
+
+### Changed
+
+- A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
+- A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
+- The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. `FormStore.autosave` is the last autosave's status, where it was a function.
+
+### Fixed
+
+- A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
+
+## [0.4.0] - 2026-12-16
+
 [Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).
 
 ### Added
@@ -800,7 +816,8 @@ First public release.
 - Flash uses ordered `toasts` instead of `toast`; notification assertions match any item.
 - Login props replace `canResetPassword` with `requestPasswordResetUrl`.
 
-[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/halogenhq/halogen/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/halogenhq/halogen/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/halogenhq/halogen/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/halogenhq/halogen/releases/tag/v0.1.0

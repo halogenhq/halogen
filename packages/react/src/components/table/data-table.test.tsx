@@ -1093,18 +1093,8 @@ describe('saved views', () => {
             ],
             canShare: false,
         };
-        vi.mocked(usePage).mockReturnValue({
-            url: '/admin/posts',
-            props: {
-                panel: { path: '/admin', locale: 'en', timezone: 'UTC' },
-                auth: { user: null },
-                translations,
-                savedViews,
-            },
-        } as unknown as ReturnType<typeof usePage>);
-        const table = renderTable(undefined, {
-            columns: [column('title', 'Title'), { ...column('status', 'Status'), toggleable: true }],
-        });
+        const columns = [column('title', 'Title'), { ...column('status', 'Status'), toggleable: true }];
+        const table = renderTable(undefined, { columns }, { savedViews, url: '/admin/posts' });
         await waitFor(() => expect(within(table).queryByRole('columnheader', { name: 'Status' })).toBeNull());
     });
 });

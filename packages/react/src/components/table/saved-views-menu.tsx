@@ -7,7 +7,7 @@ import {
     type TableLayout,
 } from '@halogenhq/core';
 import { activeView, savedViewsUrl, viewGroups, viewQuery, viewUrl } from '@halogenhq/core/table';
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useState, type FormEvent } from 'react';
 import {
@@ -47,6 +47,8 @@ const MAX_NAME_LENGTH = 255;
 
 type Props = {
     views: SavedViews;
+    // The page's URL, whose query tells the view that the list shows.
+    url: string;
     // The list's address, without its query.
     base: string;
     layout: TableLayout;
@@ -57,8 +59,7 @@ type Props = {
 type Naming = { kind: 'save' } | { kind: 'copy'; view: SavedView } | { kind: 'rename'; view: SavedView };
 
 // Lays the table out as the user's default view does when a visit without a query opens the list with it.
-export function SavedViewLayout({ views, onLayout }: Pick<Props, 'views' | 'onLayout'>) {
-    const { url } = usePage();
+export function SavedViewLayout({ views, url, onLayout }: Pick<Props, 'views' | 'url' | 'onLayout'>) {
     const layOut = useEffectEvent(() => {
         const active = activeView(views.views, url);
         if (active?.isDefault && active.isOwn && active.state.layout) onLayout(active.state.layout);
@@ -68,9 +69,8 @@ export function SavedViewLayout({ views, onLayout }: Pick<Props, 'views' | 'onLa
 }
 
 // Each change waits until no request is in flight, which would race it for its toast (see `isRequesting`).
-export function SavedViewsMenu({ views, base, layout, onApply, onLayout }: Props) {
+export function SavedViewsMenu({ views, url, base, layout, onApply, onLayout }: Props) {
     const t = useTranslator();
-    const { url } = usePage();
     const requesting = useIsRequesting();
     const [chosen, setChosen] = useState<string>();
     const [naming, setNaming] = useState<Naming>();

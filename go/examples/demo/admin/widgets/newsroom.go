@@ -48,12 +48,15 @@ func (f *DashboardFilters) Days(ctx context.Context) (date.Date, date.Date) {
 
 // AudienceOverview is the dashboard's row of the newsroom's figures: the
 // readers who subscribed in the last 30 days against the 30 before them,
-// with their days as a sparkline, for the staff who may see readers, and the
-// meetups still to come.
-type AudienceOverview struct{}
+// with their days as a sparkline, for the staff who may see readers, the
+// comments waiting for a moderator, and the meetups still to come.
+type AudienceOverview struct {
+	// Queue returns the URL of the moderation queue's Pending tab.
+	Queue func(ctx context.Context) (string, error)
+}
 
 // Content leaves the readers out for staff who may not manage subscribers.
-func (AudienceOverview) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.StatsOverview, error) {
+func (w AudienceOverview) Content(ctx context.Context, c *widgets.Context[models.User, DashboardFilters]) (*widgets.StatsOverview, error) {
 	var stats []*widgets.Stat
 	if auth.Authorize(ctx, policies.ManageSubscribers()) == nil {
 		subscribed := func() *model.Builder[models.Subscriber] {
@@ -74,12 +77,20 @@ func (AudienceOverview) Content(ctx context.Context, c *widgets.Context[models.U
 		}
 		stats = append(stats, stat.Icon(schema.IconUsers).Color(schema.ColorSuccess).Chart(points...))
 	}
+	pending, err := widgets.NewStatAggregate(c.Scope(model.Query[models.Comment]()).WhereEq("status", models.CommentStatusPending)).Label("Pending comments").Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+	queue, err := w.Queue(ctx)
+	if err != nil {
+		return nil, err
+	}
 	upcoming, err := widgets.NewStatAggregate(model.Query[models.Meetup]().WhereGe("starts_at", date.Now(ctx).UTC())).Label("Upcoming meetups").Count(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	return widgets.NewStatsOverview(append(stats, upcoming.Icon(schema.IconCalendarDays))...), nil
+	return widgets.NewStatsOverview(append(stats, pending.Icon(schema.IconMessageSquare).URL(queue), upcoming.Icon(schema.IconCalendarDays))...), nil
 }
 
 // WriterFees is what the newsroom pays its writers this month: the fees of

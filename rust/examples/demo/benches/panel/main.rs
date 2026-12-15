@@ -9,10 +9,13 @@
 //! The bench empties the database `DATABASE_URL` names with `migrate:fresh --seed`, so the name must contain `bench`.
 //! It then grows the subscribers, the posts and the comments to each scale of `BENCH_ROWS` in turn, and at each
 //! measures the cases of `cases.rs`: each request's latency (p50 and p99), its queries, its payload and the heap it
-//! takes, with the plans of its queries on PostgreSQL and SQLite (`plans.rs`), and fails a case whose page or count
-//! plans without an index it counts on. It also measures the initial JavaScript of each page of the renderer's
-//! embedded bundle. Build it with the engine's feature, as `--no-default-features --features mysql` for MySQL and
-//! MariaDB.
+//! takes, with the plans of its queries (`plans.rs`) and, on MySQL and MariaDB, the rows they read, and fails a case
+//! whose page or count plans without an index it counts on. Build it with the engine's feature, as
+//! `--no-default-features --features mysql` for MySQL and MariaDB, where `DATABASE_URL`'s user needs the right to
+//! `SET GLOBAL` (`mysql.rs`).
+//!
+//! Against a baseline, the run fails where a case's queries, payload or heap grew. A slower median is reported
+//! and fails nothing, since it depends on the machine.
 //!
 //! | Variable | Default | |
 //! |---|---|---|
@@ -20,16 +23,22 @@
 //! | `BENCH_SAMPLES` | `30` | The most samples of a case |
 //! | `BENCH_MIN_SAMPLES` | `5` | The fewest samples of a case, which `BENCH_CASE_SECONDS` can't cut |
 //! | `BENCH_CASE_SECONDS` | `10` | How long a case samples for, past its fewest samples |
+//! | `BENCH_CASES` | | The only cases to measure, as `posts: list,posts: bell reload` |
+//! | `BENCH_PLAN_SECONDS` | `1200` | How long the run's plans may run their statements on MySQL and MariaDB |
 //! | `BENCH_REUSE` | | `1` keeps the database that a run with the same `APP_KEY` left, not `migrate:fresh --seed` |
 //! | `BENCH_OUT` | `target/bench/<engine>.json` | The JSON report |
 //! | `BENCH_BASELINE` | | An earlier run's JSON report on the same engine: the run fails where it regressed |
-//! | `BENCH_TOLERANCE` | `0.3` | How much slower a case's median may be than the baseline's |
+//! | `BENCH_TOLERANCE` | `0.3` | How much slower than the baseline's a median is reported |
 //!
 //! The tables go to stdout, and to the job's summary on GitHub Actions.
+//!
+//! A profiler runs the bench as Cargo's runner. `BENCH_REUSE` and `BENCH_CASES` keep the seed and the other cases out of
+//! the profile, as the `bench` workflow's `profile` job does with `perf` and heaptrack. heaptrack follows the C
+//! library's allocator, which the feature `system-allocator` gives the bench in place of the demo's.
 
-mod bundle;
 mod cases;
 mod heap;
+mod mysql;
 mod plans;
 mod report;
 mod seed;
@@ -40,13 +49,18 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use halogen_react::React;
 use laravel::testing::prelude::*;
 
+use crate::plans::Planner;
 use crate::report::Report;
 
+#[cfg(not(feature = "system-allocator"))]
 #[global_allocator]
 static HEAP: heap::Counting<mimalloc::MiMalloc> = heap::Counting::new(mimalloc::MiMalloc);
+
+#[cfg(feature = "system-allocator")]
+#[global_allocator]
+static HEAP: heap::Counting<std::alloc::System> = heap::Counting::new(std::alloc::System);
 
 /// The queries the application ran since a sample started.
 static QUERIES: AtomicUsize = AtomicUsize::new(0);
@@ -58,6 +72,9 @@ pub struct Settings {
     max_samples: usize,
     min_samples: usize,
     case_seconds: f64,
+    plan_seconds: f64,
+    /// The cases that `BENCH_CASES` names, or none for all of them.
+    cases: Vec<String>,
     is_fresh: bool,
     out: PathBuf,
     baseline: Option<PathBuf>,
@@ -85,7 +102,7 @@ fn main() -> ExitCode {
     }
 }
 
-/// Runs the bench, and returns whether every case ran and held against the baseline.
+/// Runs the bench, and returns whether every case ran and its counts and sizes held against the baseline.
 async fn run(settings: Settings) -> laravel::Result<bool> {
     let app = app::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
@@ -109,34 +126,48 @@ async fn run(settings: Settings) -> laravel::Result<bool> {
             app.command("migrate:fresh --seed --force").await.assert_successful();
         }
 
+        let mut planner = Planner::new(&settings.engine, settings.plan_seconds)?;
         let mut scales = Vec::new();
         for &rows in &settings.rows {
             let started = Instant::now();
             seed::grow(rows, &settings.engine).await?;
             let seed_seconds = started.elapsed().as_secs_f64();
             eprintln!("Seeded {rows} rows in {seed_seconds:.0} s, measuring…");
-            scales.push(cases::run(&app, &settings, rows, seed_seconds).await?);
+            let scale = cases::run(&app, &settings, &mut planner, rows, seed_seconds).await?;
+            if scale.cases.is_empty() && scale.failed.is_empty() {
+                return Err(laravel::Error::msg(format!("BENCH_CASES names no case at {rows} rows")));
+            }
+            scales.push(scale);
         }
         let report = Report {
+            edition: "rust".to_owned(),
             engine: settings.engine.clone(),
+            server: plans::server(&settings.engine).await?,
             scales,
-            bundle: bundle::pages::<React>()?,
         };
 
         report.write(&settings.out)?;
         let mut markdown = report.markdown();
-        let regressions = match &settings.baseline {
-            Some(baseline) => report.regressions(&Report::read(baseline)?, settings.tolerance),
-            None => Vec::new(),
+        let (regressions, slower) = match &settings.baseline {
+            Some(baseline) => {
+                let baseline = Report::read(baseline)?;
+                (
+                    report.regressions(&baseline),
+                    report.slower(&baseline, settings.tolerance),
+                )
+            }
+            None => (Vec::new(), Vec::new()),
         };
-        if !regressions.is_empty() {
-            markdown.push_str("\n### Regressions against the baseline\n\n");
-            for regression in &regressions {
-                markdown.push_str(&format!("- {regression}\n"));
+        for (title, changes) in [
+            ("Regressions against the baseline", &regressions),
+            ("Slower than the baseline, which fails nothing", &slower),
+        ] {
+            if !changes.is_empty() {
+                markdown.push_str(&format!("\n### {title}\n\n- {}\n", changes.join("\n- ")));
             }
         }
         println!("{markdown}");
-        if let Ok(summary) = env::var("GITHUB_STEP_SUMMARY") {
+        if let Some(summary) = variable("GITHUB_STEP_SUMMARY") {
             use std::io::Write;
             std::fs::OpenOptions::new()
                 .append(true)
@@ -151,6 +182,11 @@ async fn run(settings: Settings) -> laravel::Result<bool> {
 }
 
 impl Settings {
+    /// Whether the run measures the case `name`.
+    fn measures(&self, name: &str) -> bool {
+        self.cases.is_empty() || self.cases.iter().any(|case| case == name)
+    }
+
     fn from_env() -> laravel::Result<Self> {
         let database_url = env::var("DATABASE_URL").unwrap_or_default();
         let name = database_url
@@ -189,6 +225,10 @@ impl Settings {
             max_samples: number("BENCH_SAMPLES", 30)?,
             min_samples: number("BENCH_MIN_SAMPLES", 5)?,
             case_seconds: number("BENCH_CASE_SECONDS", 10.0)?,
+            plan_seconds: number("BENCH_PLAN_SECONDS", 1200.0)?,
+            cases: variable("BENCH_CASES")
+                .map(|cases| cases.split(',').map(|case| case.trim().to_owned()).collect())
+                .unwrap_or_default(),
             is_fresh: variable("BENCH_REUSE").as_deref() != Some("1"),
             out,
             baseline: variable("BENCH_BASELINE").map(PathBuf::from),

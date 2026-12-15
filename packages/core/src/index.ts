@@ -45,7 +45,7 @@ export { isPanelUrl, isSafeUrl, pathOf } from './url';
 export { openDatabaseNotifications } from './toast';
 
 // What a renderer runs.
-export { isObject, sameJson } from './json';
+export { isObject, keepSame, sameJson } from './json';
 export {
     isBuiltin,
     isBuiltinColumn,
@@ -85,6 +85,7 @@ export { type FieldConflict } from './form-merge';
 export { resolveForm, itemPatches } from './form-patches';
 // The session itself is `./form-session`'s, so that the shell doesn't load it.
 export type {
+    AutosaveStatus,
     FormSession,
     FormSessionOptions,
     FormStore,

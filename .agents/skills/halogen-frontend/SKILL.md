@@ -134,6 +134,9 @@ The layout stays mounted across visits, with the sidebar's scroll, groups and fo
 - **A hook with `propsKey`** gets its props from the optional `renderHookProps`, once it scrolls into view. The heading's hooks load with the page all the same.
 - **An error page** draws in the layout for a member, and alone for a guest.
 - **A slow visit** to another page shows that page's skeleton after `SLOW_VISIT_DELAY`. `awaitsAnotherPage` leaves out prefetches, partial reloads and writes.
+- **What the pages share** has contexts of its own in `lib/panel-context.tsx`: `usePanel`, `useAuth`, `useLocale` (which `useTranslator`, `useTimeZone` and `useFormattingLocale` read) and `usePlace`. `usePage` renders its component on every response, so it is for a prop that no context holds.
+- **`PanelProvider`** provides them, in both layouts and around a page without one, and keeps the identity of what a response brings unchanged (`useKept`, over core's `keepSame`).
+- **The shell's parts** are memoized, and take what they show. `app-layout-renders.test.tsx` counts their renders.
 - **The focus** moves to the new page's heading (`use-route-focus.ts`).
 - **The sidebar** docks at the panel's breakpoint, which `use-shell-sidebar.ts` decides, since the registry's is fixed. `navigationPlace` says where the navigation goes.
 - **Sticky parts** sit at `--sticky-offset`, so that the focus is never under a bar.
@@ -194,9 +197,14 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 
 ### Budgets
 
-`packages/react/package.json` holds the `size-limit` entries: the shell's, 136.9 kB, and the list page's with its table, 37.8 kB, both gzipped. `conformance/browser/posts-table.spec.ts` holds the first load of the posts list and of the login. Those files are right when a number here isn't.
+| What | Where its limit is | Who measures it |
+|---|---|---|
+| The JavaScript that a page loads before it shows, for the entry, the login, the dashboard, a list, Create, Edit and View | `packages/react/.size-limit.js`, in kB of Brotli at level 11 | `npm run size --workspace @halogenhq/react` on a build, in the `frontend` job |
+| The round trips, requests and bytes of a page of The Forge, cold and repeated | `conformance/browser/trace-budgets.ts` | The trace (`testing-halogen`) |
+| What a letter, a selection, a poll and a badge response render | `resource-form.test.tsx`, `data-table-renders.test.tsx` and `app-layout-renders.test.tsx` | `npm test` |
 
-`npm run size --workspace @halogenhq/react` measures a build. A raised limit comes with its measurement and its reason in the commit. A new chunk on the first load joins the globs.
+- A page's size counts the static closure of the entry, the page and its layout in the bundle's Vite manifest, each shared file once. It names no chunk, so a split or a renamed file needs no change there. A page joins with its component.
+- A limit goes down with the work that lowers its number. A raised one comes with its measurement and its reason in the commit.
 
 ## The copies
 
@@ -224,6 +232,7 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 | `npx oxfmt --check`, `npx oxlint --deny-warnings` | Format and lints, from the package's directory |
 | `eslint-plugin-better-tailwindcss` | No arbitrary value or property in a class, no two-digit offset, and `data-[selected]:` rather than `data-selected:`. A size that is missing becomes a token or a utility |
 | `eslint-plugin-jsx-a11y`, the hooks' rules | The renderer's markup and effects |
+| `no-restricted-imports` in `packages/react/.oxlintrc.json` | `cn` from `@/lib/cn`, and no `usePage` in a list's table and columns |
 | Knip (`knip.jsonc`) | Unused files, exports and dependencies of every workspace |
 | `ui:check` | `components/ui` is what the pinned shadcn CLI writes |
 | `bundle:check` | The bundle has no `data-agent-` |
@@ -236,7 +245,8 @@ The root's `npm run check` runs the neutrality check, Knip, the generated props 
 `testing-halogen` says where a test goes. For the packages:
 
 - **Environment.** Vitest runs in Node, and a suite that needs a document starts with `// @vitest-environment jsdom`.
-- **The setup** (`packages/react/vitest.setup.ts`) gives an English page, the stubs that UI SDK's testing guide asks for, and fails on UI SDK's development warnings. A media query follows `window.innerWidth`, so mock its getter to test a phone.
+- **The setup** (`packages/react/vitest.setup.ts`) gives an English page, the stubs that UI SDK's testing guide asks for, and fails on UI SDK's development warnings. A media query follows `window.innerWidth`, so mock its getter to test a phone. A component without a `PanelProvider` above it reads the mocked page.
+- **A count of renders** takes `PageContext` and `reload` of `src/test/page.ts` for the responses and `counted` of `src/test/commits.tsx` around each part, and unmocks `@/lib/panel-context`.
 - **A shipped component** is tested for what Halogen adds: its name, value, callback and submission, the focus after it closes, and the keys that a composition changes. UI SDK tests its own parts.
 - **A core primitive** is tested with `@ui-sdk/core/testing`: pointer, keys, tab stops, state attributes, server rendering and direction.
 - **A shared pattern** has its case in `patterns/patterns.test.tsx`, and a field its own test file.

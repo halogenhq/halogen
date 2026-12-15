@@ -1,7 +1,7 @@
 import { MAX_WIDTHS, navigationPlace, watchSlowVisits, type BreadcrumbItem } from '@halogenhq/core';
 import { Head, usePage } from '@inertiajs/react';
 import { prepareAnnouncements } from '@ui-sdk/core';
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/shell/app-sidebar';
@@ -20,6 +20,7 @@ import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
+import { PanelProvider, usePanel } from '@/lib/panel-context';
 import type { LayoutProps } from '@/types';
 
 // Loaded when first opened, since a page shows neither until the user asks for it.
@@ -29,9 +30,20 @@ const ShortcutSheet = lazyExport(() => import('@/components/shell/shortcut-sheet
 // Field ids are column names, so the skip link's target is prefixed.
 const CONTENT_ID = 'halogen-content';
 
+type Props = LayoutProps & { children: ReactNode };
+
+export default function AppLayout(props: Props) {
+    return (
+        <PanelProvider>
+            <Shell {...props} />
+        </PanelProvider>
+    );
+}
+
 // The sidebar stays mounted across visits, and the focus lands on the page's heading after one. Every flex column down
-// to the content is `min-w-0`, so a wide table scrolls in its own box rather than widening the page.
-export default function AppLayout({
+// to the content is `min-w-0`, so a wide table scrolls in its own box rather than widening the page. Each response
+// renders the shell with its page, so the parts around the page are memoized, on what each shows.
+function Shell({
     title,
     heading: headingText,
     description,
@@ -40,9 +52,9 @@ export default function AppLayout({
     headerFilters,
     maxContentWidth,
     children,
-}: LayoutProps & { children: ReactNode }) {
+}: Props) {
     const page = usePage();
-    const { panel } = page.props;
+    const panel = usePanel();
     const t = useTranslator();
     const pageTitle = `${title} · ${panel.brandName}`;
     const place = navigationPlace(panel);
@@ -60,6 +72,7 @@ export default function AppLayout({
     const [sheet, setSheet] = useState({ open: false, loaded: false });
     const openPalette = useCallback((open: boolean) => setPalette({ open, loaded: true }), []);
     const openSheet = useCallback((open: boolean) => setSheet({ open, loaded: true }), []);
+    const search = useCallback(() => openPalette(true), [openPalette]);
     const actionsBefore = useRenderHook('pageHeaderActionsBefore');
     const actionsAfter = useRenderHook('pageHeaderActionsAfter');
     const slowVisit = useSlowVisit();
@@ -135,12 +148,7 @@ export default function AppLayout({
             {/* The page takes the room that the docked sidebar leaves, however wide its content would be. */}
             <SidebarInset className="sticky-action-bar-frame min-w-0">
                 {!panel.withoutTopbar && (
-                    <AppSidebarHeader
-                        title={title}
-                        breadcrumbs={crumbs}
-                        place={place}
-                        onSearch={() => openPalette(true)}
-                    />
+                    <AppSidebarHeader title={title} breadcrumbs={crumbs} place={place} onSearch={search} />
                 )}
                 <ImpersonationBanner />
                 <NetworkStatus />
@@ -234,7 +242,7 @@ function ContentBreadcrumbs({
     breadcrumbs: BreadcrumbItem[];
     withToggle: boolean;
 }) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const { overPage } = useShellSidebar();
     const toggle = withToggle && (overPage || panel.sidebar?.collapsible !== 'none');
 
@@ -248,7 +256,7 @@ function ContentBreadcrumbs({
 
 // A component of its own, so that the shortcuts that the page's rows declare as they mount don't render the layout
 // again.
-function KeyboardShortcuts({
+const KeyboardShortcuts = memo(function KeyboardShortcuts({
     openPalette,
     openSheet,
 }: {
@@ -256,7 +264,7 @@ function KeyboardShortcuts({
     openSheet: (open: boolean) => void;
 }) {
     const t = useTranslator();
-    const { panel } = usePage().props;
+    const panel = usePanel();
     useKeyBindings([
         {
             id: 'halogen:command-palette',
@@ -274,4 +282,4 @@ function KeyboardShortcuts({
         },
     ]);
     return null;
-}
+});

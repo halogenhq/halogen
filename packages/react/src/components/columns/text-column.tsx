@@ -7,6 +7,7 @@ import {
     formatDate,
     formatNumber,
     limitWords,
+    type Records,
     splitList,
     type TextColumn,
     type TextSize,
@@ -14,7 +15,7 @@ import {
 } from '@halogenhq/core';
 import { awaitsLazyState } from '@halogenhq/core/table';
 import { CopyIcon } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, use, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { ColumnCellProps, RowLinkWrapper } from '@/components/columns/column-cell';
 import { forValue } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
@@ -44,6 +45,10 @@ export const FONT_WEIGHTS: Record<FontWeight, string> = {
 
 export const FONT_FAMILIES: Record<FontFamily, string> = { sans: 'font-sans', serif: 'font-serif', mono: 'font-mono' };
 
+// The records of the list around a cell. How long ago a moment was counts again as a response brings them, even in a row
+// that doesn't render since its record is the same.
+export const RecordsContext = createContext<Records | null>(null);
+
 // Cuts a text after the lines that the style of `lines` sets.
 export const LINE_CLAMP = 'line-clamp-(--lines)';
 
@@ -70,6 +75,7 @@ export function TextColumnCell({
     const locale = useFormattingLocale();
     const [expanded, setExpanded] = useState(false);
     const wrap = link ?? ((content: ReactNode) => content);
+    if (column.dateTooltip === 'since') use(RecordsContext);
     // A lazy column's value arrives after the row, once the table shows.
     if (awaitsLazyState(column, record)) {
         return (
@@ -290,6 +296,7 @@ export function TextItem({ format, item, last }: ItemProps) {
     const t = useTranslator();
     const timeZone = useTimeZone();
     const locale = useFormattingLocale();
+    if (format.format === 'since') use(RecordsContext);
     const tone = forValue(format.colors, item)?.color ?? format.color ?? undefined;
     const content = (
         <>

@@ -8,7 +8,6 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { usePage } from '@inertiajs/react';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { chunks } from '@/components/actions/action-chunks';
@@ -22,6 +21,7 @@ import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/c
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
+import { usePanel } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
 
 const ImportDialog = lazyExport(chunks.import, 'ImportDialog');
@@ -209,7 +209,7 @@ type Props = {
 
 // The page's address may name an action's modal as a deep link.
 export function HeaderActions({ resource, record, actions, states: given, choice, controls }: Props) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const runner = useActionRunner({
@@ -270,7 +270,7 @@ export function ResourceHeaderActions({
     choice = 'auto',
     className,
 }: ResourceHeaderProps) {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const runner = useActionRunner({
         slug: resource.slug,
         resourceUrl: `${panel.path}/${resource.slug}`,
@@ -317,7 +317,7 @@ export type ResourceActionRunner = {
 // downloads the file and leaves the page as it is, or back with a toast when the export is queued or refused. A
 // relation manager's export and import run under its own `url`.
 export function useResourceActions(resource: Resource, runner: ActionRunner, url?: string): ResourceActionRunner {
-    const { panel } = usePage().props;
+    const panel = usePanel();
     const base = url ?? `${panel.path}/${resource.slug}`;
     // Whether the import's dialog is open, or `undefined` until it first opens.
     const [importing, setImporting] = useState<boolean>();

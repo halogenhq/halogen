@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -82,8 +83,11 @@ func TestTheDashboardListsItsWidgetsAndSendsTheOverviewWithThePage(t *testing.T)
 		page.AssertPropMissing("widget:" + name)
 	}
 	overview := halogentest.StatsOverviewData[widgets.AudienceOverview](t, page)
-	if labels := []string{overview.Stats[0].Label, overview.Stats[1].Label}; !slices.Equal(labels, []string{"New subscribers", "Upcoming meetups"}) {
+	if labels := []string{overview.Stats[0].Label, overview.Stats[1].Label, overview.Stats[2].Label}; !slices.Equal(labels, []string{"New subscribers", "Pending comments", "Upcoming meetups"}) {
 		t.Errorf("the overview shows %v", labels)
+	}
+	if queue := overview.Stats[1].URL; queue == nil || !strings.HasSuffix(*queue, "/admin/forge/comments?tab=pending") {
+		t.Errorf("the pending comments lead to %v", queue)
 	}
 	if chart := overview.Stats[0].Chart; len(chart) != 30 {
 		t.Errorf("the new subscribers' sparkline has %d days", len(chart))
@@ -108,7 +112,7 @@ func TestAWidgetTheUserMayNotSeeIsNeverComputed(t *testing.T) {
 	if got := widgetsOf(page); !slices.Equal(got, []string{"audience-overview", "posts-by-category", "pending-comments", "next-meetup"}) {
 		t.Errorf("the author's dashboard lists %v", got)
 	}
-	if stats := halogentest.StatsOverviewData[widgets.AudienceOverview](t, page).Stats; len(stats) != 1 || stats[0].Label != "Upcoming meetups" {
+	if stats := halogentest.StatsOverviewData[widgets.AudienceOverview](t, page).Stats; len(stats) != 2 || stats[0].Label != "Pending comments" {
 		t.Errorf("the author's overview shows %+v", stats)
 	}
 	// A partial reload that asks for them anyway finds nothing.

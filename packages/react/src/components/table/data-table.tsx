@@ -17,13 +17,13 @@ import type {
 } from '@halogenhq/core';
 import { GROUP, groupParam, listsTableOrder, RECORD_PROPS } from '@halogenhq/core/table';
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
-import { router, usePage } from '@inertiajs/react';
-import { use, useMemo, useState, type ReactNode } from 'react';
+import { router } from '@inertiajs/react';
+import { memo, use, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ViewModal } from '@/components/actions/view-modal';
-import type { RowsContextValue } from '@/components/table/data-table-cells';
+import { RecordsContext } from '@/components/columns/text-column';
 import { DataTableGrid, SKELETON_ROWS } from '@/components/table/data-table-grid';
 import { DataTablePagination } from '@/components/table/data-table-pagination';
 import { DataTableScroll } from '@/components/table/data-table-scroll';
@@ -40,9 +40,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
+import { useKept } from '@/hooks/use-kept';
 import { useListQuery } from '@/hooks/use-list-query';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
+import { usePanel } from '@/lib/panel-context';
 import type { ClientTable } from '@/lib/table-features';
 
 // A list's filters beside it, above, below or in a sidebar, load with the first list that has them.
@@ -85,6 +87,9 @@ type Props = {
     tabCounts?: Record<string, number> | null;
     searchCapped?: boolean;
     canCreate?: boolean;
+    // When the panel keeps saved views, with the page's URL, which tells the one that the list shows.
+    savedViews?: SavedViews | null;
+    url?: string;
     // The page's other props that read the list's query, such as its widgets', which each change of it reloads.
     queryProps?: string[];
     embedded?: EmbeddedTable;
@@ -101,18 +106,11 @@ const NO_BULK_ACTIONS: BulkActionNames = {};
 const NO_RECORD_VERSIONS: RecordVersions = {};
 const NO_QUERY_PROPS: string[] = [];
 const NO_ACTIONS: ActionItem[] = [];
-// What a row does on a click, which it sets aside while it moves by its handle: its link, its cells' edits and actions.
-const SET_ASIDE: Pick<RowsContextValue, 'target' | 'edit' | 'columnAction' | 'clicks' | 'click'> = {
-    target: () => null,
-    edit: () => null,
-    columnAction: () => null,
-    clicks: () => false,
-    click: () => {},
-};
 
+// A response that brings none of a list's props, such as the navigation's badges alone, leaves the list as it is.
 // TanStack takes a table's features as it creates it, so a client-side table waits for its features' chunk and is
 // built once, with them.
-export function DataTable(props: Props) {
+export const DataTable = memo(function DataTable(props: Props) {
     if (props.resource.table.clientSide && !props.embedded)
         return (
             <Suspense fallback={<DataTableLoading resource={props.resource} />}>
@@ -120,7 +118,7 @@ export function DataTable(props: Props) {
             </Suspense>
         );
     return <ListTable {...props} />;
-}
+});
 
 let clientTable: Promise<ClientTable> | undefined;
 
@@ -161,7 +159,7 @@ function showsCards(resource: Resource, narrow: boolean) {
 }
 
 function ListTable({
-    resource,
+    resource: schema,
     records,
     can,
     recordUrls = NO_RECORD_URLS,
@@ -177,14 +175,18 @@ function ListTable({
     tabCounts,
     searchCapped = false,
     canCreate = false,
+    savedViews,
+    url = '',
     queryProps = NO_QUERY_PROPS,
     embedded,
     editInModal,
     renderExpansion,
     client,
 }: Props & { client?: ClientTable }) {
-    const { panel, savedViews } = usePage<{ savedViews?: SavedViews | null }>().props;
+    const panel = usePanel();
     const t = useTranslator();
+    // An embedded table's reload brings its schema anew with its records.
+    const resource = useKept(schema);
     const base = `${panel.path}/${resource.slug}`;
     const narrow = useIsBelow('sm');
     const cards = showsCards(resource, narrow);
@@ -205,7 +207,7 @@ function ListTable({
         editInModal,
         expands,
     });
-    const { key, isSelectable, selectable } = rules;
+    const { key, selectable } = rules;
     const { layout, setLayout, schemaColumns, shownColumns, linkColumns, title, columnPinning, ...elements } =
         useTableLayout({ resource, base, namespace: embedded?.namespace, narrow, expands });
     // The render hooks of each row's actions share the actions' cell, whose column stays out while no row of the page
@@ -221,7 +223,6 @@ function ListTable({
     const tabs = resource.table.tabs ?? [];
     const tab = query.tab ?? resource.table.defaultTab ?? tabs[0]?.name;
     const labels = useFilterLabels(resource.table.filters, filters, base);
-    const selection = useBulkSelection(query, records.data.filter(isSelectable).map(key));
     const listRunner = useActionRunner({
         slug: resource.slug,
         resourceUrl: base,
@@ -251,25 +252,24 @@ function ListTable({
             infinite,
         });
 
-    const { table, sorting, rows, paged, runs, shownRows, rowIndexes, isCollapsed, toggleRow, groupProps } =
-        useListTable({
-            resource,
-            records,
-            query,
-            groups,
-            client,
-            infinite,
-            rules,
-            expands,
-            layout,
-            setLayout,
-            columnPinning,
-            selection,
-            reordering,
-            showsActions,
-            sortBy,
-        });
-    const rowsContext = useRowsContext({
+    const { table, sorting, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable({
+        resource,
+        records,
+        query,
+        groups,
+        client,
+        infinite,
+        rules,
+        expands,
+        layout,
+        setLayout,
+        columnPinning,
+        reordering,
+        showsActions,
+        sortBy,
+    });
+    const selection = useBulkSelection(table, query);
+    const { rows: rowsContext, stateOf } = useRowsContext({
         resource,
         records,
         recordActions,
@@ -278,6 +278,7 @@ function ListTable({
         panelPath: panel.path,
         embedded,
         runner: listRunner,
+        table,
         selection,
         shownRows,
         linkColumns,
@@ -287,12 +288,9 @@ function ListTable({
         rules,
         expansion,
         hasRowHooks,
+        reordering,
         onPreview: (key) => setPreview({ key, open: true }),
     });
-    const shownContext = useMemo(
-        () => (reordering ? { ...rowsContext, ...SET_ASIDE } : rowsContext),
-        [rowsContext, reordering],
-    );
 
     const narrowed = !!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0;
     // The filters open behind a button, unless the table lays them out beside the list, which they then are once the
@@ -365,7 +363,8 @@ function ListTable({
                 onSort={sortBy}
                 onGroup={(group) => visit({ [GROUP]: groupParam(resource.table, group), page: undefined })}
                 savedViews={keepsViews ? savedViews : null}
-                onApplyView={(url) => router.visit(url, visitOptions)}
+                url={url}
+                onApplyView={(view) => router.visit(view, visitOptions)}
                 searched={searched}
                 onSearch={commitSearch}
             />
@@ -385,50 +384,51 @@ function ListTable({
                 </Suspense>
             )}
 
-            {scrolled(
-                cards ? (
-                    <ListCards
-                        resource={resource}
-                        table={table}
-                        rowsContext={rowsContext}
-                        runs={runs}
-                        rows={rows.length}
-                        selectable={selectable}
-                        loading={loading}
-                        columns={shownColumns}
-                        linkColumn={linkColumns[0]}
-                        recordKey={key}
-                        isCollapsed={isCollapsed}
-                        groupProps={groupProps}
-                        empty={empty}
-                    />
-                ) : (
-                    <DataTableGrid
-                        table={table}
-                        resource={resource}
-                        layout={layout}
-                        schemaColumns={schemaColumns}
-                        runs={runs}
-                        multiSort={
-                            sorting.length > 1 &&
-                            shownColumns.some((column) => column.name === sorting[0].id && column.sortable)
-                        }
-                        loading={loading}
-                        frame={elements.frame}
-                        head={elements.head}
-                        tableRef={elements.tableRef}
-                        rowsContext={shownContext}
-                        expanded={expansion.expanded}
-                        onRowToggle={toggleRow}
-                        rowIndexes={rowIndexes}
-                        groupProps={groupProps}
-                        isCollapsed={isCollapsed}
-                        empty={empty}
-                        summaries={summaries}
-                        reordering={reordering ? { base } : undefined}
-                    />
-                ),
-            )}
+            <RecordsContext value={records}>
+                {scrolled(
+                    cards ? (
+                        <ListCards
+                            resource={resource}
+                            table={table}
+                            rows={rowsContext}
+                            stateOf={stateOf}
+                            runs={runs}
+                            isEmpty={rows.length === 0}
+                            selectable={selectable}
+                            loading={loading}
+                            columns={shownColumns}
+                            linkColumn={linkColumns[0]}
+                            isCollapsed={isCollapsed}
+                            groupProps={groupProps}
+                            empty={empty}
+                        />
+                    ) : (
+                        <DataTableGrid
+                            table={table}
+                            resource={resource}
+                            layout={layout}
+                            schemaColumns={schemaColumns}
+                            runs={runs}
+                            multiSort={
+                                sorting.length > 1 &&
+                                shownColumns.some((column) => column.name === sorting[0].id && column.sortable)
+                            }
+                            loading={loading}
+                            frame={elements.frame}
+                            head={elements.head}
+                            tableRef={elements.tableRef}
+                            rows={rowsContext}
+                            stateOf={stateOf}
+                            rowIndexes={rowIndexes}
+                            groupProps={groupProps}
+                            isCollapsed={isCollapsed}
+                            empty={empty}
+                            summaries={summaries}
+                            reordering={reordering ? { base } : undefined}
+                        />
+                    ),
+                )}
+            </RecordsContext>
 
             {searchCapped && (
                 <p role="status" className="text-sm text-muted-foreground">
@@ -453,6 +453,7 @@ function ListTable({
             resource={resource}
             embedded={!!embedded}
             savedViews={keepsViews ? savedViews : null}
+            url={url}
             onLayout={setLayout}
             tab={tab}
             tabCounts={tabCounts}

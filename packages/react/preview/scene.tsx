@@ -49,6 +49,7 @@ import { Widgets } from '@/components/widgets/widget';
 import { useFormStore } from '@/hooks/use-form-store';
 import AppLayout from '@/layouts/app-layout';
 import { useTranslator } from '@/lib/i18n';
+import { PanelProvider } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
 import DashboardPage from '@/pages/Dashboard';
 import Create from '@/pages/Resources/Create';
@@ -88,9 +89,8 @@ export function scenePage(scene: Scene): ScenePage {
         page.url = `/admin/${scene.resource.slug}`;
         Object.assign(page.props, resourcePageProps(scene));
     }
-    if (isScene(scene, 'list')) {
-        page.props.savedViews = scene.props?.savedViews ?? null;
-        if (scene.resource.table.headerActions.length > 0) page.props[managerProp('posts')] = listProps(scene).manager;
+    if (isScene(scene, 'list') && scene.resource.table.headerActions.length > 0) {
+        page.props[managerProp('posts')] = listProps(scene).manager;
     }
     if (isScene(scene, 'dashboard')) {
         page.url = scene.dashboard.url;
@@ -121,6 +121,14 @@ function shownAction(view?: ActionView) {
 }
 
 export function SceneView({ scene }: { scene: Scene }) {
+    return (
+        <PanelProvider>
+            <SceneContent scene={scene} />
+        </PanelProvider>
+    );
+}
+
+function SceneContent({ scene }: { scene: Scene }) {
     if (isScene(scene, 'notification')) return <Toasts scene={scene} />;
     if (isScene(scene, 'menu')) return <Menu scene={scene} />;
     if (isScene(scene, 'action')) return <ActionPage scene={scene} />;
@@ -275,6 +283,8 @@ function ListPage({ scene }: { scene: ListScene }) {
             summaries={props?.summaries}
             tabCounts={props?.tabCounts}
             searchCapped={props?.searchCapped}
+            savedViews={props?.savedViews}
+            url="/admin/posts"
         />
     );
 }

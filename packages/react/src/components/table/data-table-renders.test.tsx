@@ -1,24 +1,46 @@
 // @vitest-environment jsdom
-import type { Records, Resource, TableQuery } from '@halogenhq/core';
-import { router, usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { Action, Column, ResourceRecord, Resource, TableQuery, TableWidgetData } from '@halogenhq/core';
+import { router } from '@inertiajs/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
-import { DataTable } from '@/components/table/data-table';
+import { TableWidget } from '@/components/widgets/table';
+import { PanelProvider } from '@/lib/panel-context';
+import Index from '@/pages/Resources/Index';
+import { takeCommits } from '@/test/commits';
+import { PageContext, reload, type SharedPage } from '@/test/page';
 
-const renders = vi.hoisted(() => ({ cells: 0 }));
+vi.mock('@inertiajs/react', async (original) => ({
+    ...(await original<typeof import('@inertiajs/react')>()),
+    usePage: (await import('@/test/page')).usePage,
+}));
+vi.unmock('@/lib/panel-context');
 
-// Every schema cell draws through `ColumnCell`, which counts its renders here.
+// Every schema cell draws through `ColumnCell`, every row through `RecordRow`, the selection's bar through
+// `SelectionBar`, and the whole list through `ListFrame`.
 vi.mock('@/components/columns/column-cell', async (original) => {
     const actual = await original<typeof import('@/components/columns/column-cell')>();
-    const { createElement } = await import('react');
+    const { counted } = await import('@/test/commits');
     return {
         ...actual,
-        ColumnCell: (props: Parameters<typeof actual.ColumnCell>[0]) => {
-            renders.cells++;
-            return createElement(actual.ColumnCell, props);
-        },
+        ColumnCell: counted(actual.ColumnCell, ({ record, column }) => `cell ${record.id} ${column.name}`),
     };
+});
+vi.mock('@/components/table/data-table-row', async (original) => {
+    const actual = await original<typeof import('@/components/table/data-table-row')>();
+    const { counted } = await import('@/test/commits');
+    return { ...actual, RecordRow: counted(actual.RecordRow, ({ value }) => `row ${value}`) };
+});
+vi.mock('@/components/patterns/selection-bar', async (original) => {
+    const actual = await original<typeof import('@/components/patterns/selection-bar')>();
+    const { counted } = await import('@/test/commits');
+    return { ...actual, SelectionBar: counted(actual.SelectionBar, () => 'bar') };
+});
+vi.mock('@/components/table/list-frame', async (original) => {
+    const actual = await original<typeof import('@/components/table/list-frame')>();
+    const { counted } = await import('@/test/commits');
+    return { ...actual, ListFrame: counted(actual.ListFrame, () => 'list') };
 });
 
 const column = (name: string, label: string) => ({
@@ -30,40 +52,32 @@ const column = (name: string, label: string) => ({
     toggleable: false,
 });
 
-const resource = {
-    version: 1,
-    slug: 'posts',
-    modelLabel: 'post',
-    pluralModelLabel: 'posts',
-    navigationLabel: 'Posts',
-    recordRouteKeyName: 'id',
-    recordTitleAttribute: 'title',
-    table: {
-        columns: [column('title', 'Title'), column('status', 'Status')],
-        filters: [],
-        filtersLayout: 'dropdown',
-        recordActions: [],
-        toolbarActions: [],
-        headerActions: [],
-        paginationPageOptions: [10],
-        defaultPaginationPageOption: 10,
-        searchable: true,
-    },
-} as unknown as Resource;
+const destroy: Action = { name: 'delete', label: 'Delete', requiresConfirmation: true, color: 'danger' };
+const archive: Action = { name: 'archive', label: 'Archive', requiresConfirmation: false };
 
-const records = {
-    data: [
-        { id: 1, title: 'Rust in production', status: 'published' },
-        { id: 2, title: 'Draft: async traits', status: 'draft' },
-    ],
-    current_page: 1,
-    last_page: 1,
-    per_page: 10,
-    total: 2,
-    from: 1,
-    to: 2,
-    links: [],
-} as unknown as Records;
+const resourceWith = (table: Partial<Resource['table']> = {}) =>
+    ({
+        version: 1,
+        slug: 'posts',
+        modelLabel: 'post',
+        pluralModelLabel: 'posts',
+        navigationLabel: 'Posts',
+        recordRouteKeyName: 'id',
+        recordTitleAttribute: 'title',
+        table: {
+            columns: [column('title', 'Title'), column('status', 'Status')],
+            filters: [],
+            filtersLayout: 'dropdown',
+            recordActions: [archive],
+            toolbarActions: [destroy],
+            headerActions: [],
+            paginationPageOptions: [10],
+            defaultPaginationPageOption: 10,
+            maxSelectableRecords: 1000,
+            searchable: true,
+            ...table,
+        },
+    }) as unknown as Resource;
 
 const query: TableQuery = {
     search: null,
@@ -77,38 +91,225 @@ const query: TableQuery = {
     tab: null,
 };
 
+const posts = [
+    { id: 1, title: 'Rust in production', status: 'published' },
+    { id: 2, title: 'Draft: async traits', status: 'draft' },
+    { id: 3, title: 'Typed forms', status: 'draft' },
+];
+
+// What a response brings of the list's records, anew each time, as JSON does.
+function recordProps(data: ResourceRecord[] = posts, state = {}) {
+    const each = <T,>(value: T) => Object.fromEntries(data.map((record) => [String(record.id), value]));
+    const props = {
+        records: {
+            data,
+            current_page: 1,
+            last_page: 1,
+            per_page: 10,
+            total: data.length,
+            from: 1,
+            to: data.length,
+            links: [],
+        },
+        can: each(['view', 'update', 'delete']),
+        recordActions: each({ archive: state }),
+        bulkActions: each(['delete']),
+        recordUrls: null,
+        recordVersions: each(1),
+        groups: null,
+        summaries: null,
+    };
+    return JSON.parse(JSON.stringify(props)) as typeof props;
+}
+
+const pageWith = (table?: Partial<Resource['table']>) =>
+    ({
+        component: 'Halogen/Resources/Index',
+        url: '/admin/posts',
+        version: null,
+        props: {
+            panel: { path: '/admin', locale: 'en', formattingLocale: 'en', timezone: 'UTC' },
+            auth: { user: null },
+            translations,
+            resource: resourceWith(table),
+            ...recordProps(),
+            query,
+            canCreate: true,
+            headerActions: [],
+            actionStates: {},
+            headerWidgets: [],
+            footerWidgets: [],
+        },
+    }) as unknown as SharedPage;
+
+// The page's component takes its props as Inertia's app gives them.
+const on = (page: SharedPage) => (
+    <PageContext value={page}>
+        <PanelProvider>
+            <Index {...(page.props as unknown as ComponentProps<typeof Index>)} />
+        </PanelProvider>
+    </PageContext>
+);
+
+const rowBoxes = () => screen.getAllByRole('checkbox', { name: translations['table.selection.select_row'] });
+
 beforeEach(() => {
-    renders.cells = 0;
-    vi.mocked(usePage).mockReturnValue({
-        props: { panel: { path: '/admin', locale: 'en', timezone: 'UTC' }, auth: { user: null }, translations },
-    } as unknown as ReturnType<typeof usePage>);
     vi.spyOn(router, 'get').mockImplementation(() => {});
 });
 
 afterEach(() => {
     cleanup();
+    takeCommits();
     vi.restoreAllMocks();
     vi.useRealTimers();
 });
 
-describe("a list's search", () => {
-    it('renders no row as the user types, and searches once the input is still', async () => {
+describe("a list's renders", () => {
+    it('are its toolbar alone as the user types a search, which it asks for once the input is still', async () => {
         vi.useFakeTimers();
-        render(
-            <DataTable resource={resource} records={records} can={{ '1': ['view'], '2': ['view'] }} query={query} />,
-        );
+        render(on(pageWith()));
         // The lazy parts of the toolbar settle first.
         await act(async () => {});
-        const drawn = renders.cells;
-        expect(drawn).toBeGreaterThan(0);
+        expect(takeCommits()).toEqual(expect.arrayContaining(['cell 1 title', 'cell 3 status', 'row 2']));
         const search = screen.getByRole<HTMLInputElement>('textbox', { name: translations['table.search'] });
         for (const typed of ['r', 'ru', 'rust']) fireEvent.input(search, { target: { value: typed } });
         expect(search.value).toBe('rust');
-        expect(renders.cells, 'no cell renders on a keystroke').toBe(drawn);
+        expect(takeCommits()).toEqual(['list']);
         expect(router.get).not.toHaveBeenCalled();
         await act(async () => {
             vi.advanceTimersByTime(500);
         });
         expect(vi.mocked(router.get).mock.lastCall?.[1]).toMatchObject({ search: 'rust' });
+    });
+
+    it("are none as the navigation's badges arrive", async () => {
+        const page = pageWith();
+        const { rerender } = render(on(page));
+        await act(async () => {});
+        takeCommits();
+        rerender(on(reload(page, { navigationBadges: { '/admin/comments': { label: '3' } } })));
+        expect(takeCommits()).toEqual([]);
+    });
+
+    it("are the checked row and the selection's bar, and none of the cells", async () => {
+        render(on(pageWith()));
+        // The first selection loads the bar.
+        fireEvent.click(rowBoxes()[0]);
+        await screen.findByRole('region', { name: 'Selected posts' });
+        takeCommits();
+        fireEvent.click(rowBoxes()[1]);
+        expect(screen.getAllByRole('row', { selected: true })).toHaveLength(2);
+        expect(takeCommits()).toEqual(['bar', 'list', 'row 2']);
+    });
+
+    it('are the rows whose record or actions a poll changes', async () => {
+        const page = pageWith();
+        const { rerender } = render(on(page));
+        await act(async () => {});
+        takeCommits();
+        rerender(on(reload(page, recordProps())));
+        expect(takeCommits()).toEqual(['list']);
+
+        const published = posts.map((post) => (post.id === 2 ? { ...post, status: 'published' } : post));
+        const changed = reload(page, recordProps(published));
+        rerender(on(changed));
+        expect(within(screen.getAllByRole('row')[2]).getByText('published')).toBeTruthy();
+        expect(takeCommits()).toEqual(['cell 2 status', 'cell 2 title', 'list', 'row 2']);
+
+        const refused = recordProps(published);
+        refused.recordActions['3'] = { archive: { disabled: true } };
+        rerender(on(reload(changed, refused)));
+        expect(takeCommits()).toEqual(['cell 3 status', 'cell 3 title', 'list', 'row 3']);
+    });
+
+    it('are the relative times alone as a poll brings the same records later', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime('2026-03-04T12:00:00Z');
+        const page = pageWith({
+            columns: [
+                column('title', 'Title'),
+                { ...column('created_at', 'Created'), format: 'since' },
+            ] as unknown as Column[],
+        });
+        const data = posts.map((post) => ({ ...post, created_at: '2026-03-04T11:55:00Z' }));
+        const { rerender } = render(on(reload(page, recordProps(data))));
+        await act(async () => {});
+        expect(screen.getAllByText('5 minutes ago')).toHaveLength(3);
+        takeCommits();
+        vi.setSystemTime('2026-03-04T12:01:00Z');
+        rerender(on(reload(page, recordProps(data))));
+        expect(screen.getAllByText('6 minutes ago')).toHaveLength(3);
+        expect(takeCommits().filter((name) => name.startsWith('cell'))).toEqual([
+            'cell 1 created_at',
+            'cell 2 created_at',
+            'cell 3 created_at',
+        ]);
+    });
+
+    it('are the cards that a poll or a checkbox changes', async () => {
+        const page = pageWith({
+            columnsLayout: [
+                { type: 'column', name: 'title' },
+                { type: 'column', name: 'status' },
+            ],
+        });
+        const { rerender } = render(on(page));
+        await screen.findByText('Typed forms');
+        fireEvent.click(rowBoxes()[0]);
+        await screen.findByRole('region', { name: 'Selected posts' });
+        takeCommits();
+        fireEvent.click(rowBoxes()[1]);
+        const cards = within(screen.getByRole('list', { name: 'Posts' }));
+        expect(cards.getAllByRole('listitem').map((card) => card.dataset.state)).toEqual([
+            'selected',
+            'selected',
+            undefined,
+        ]);
+        expect(takeCommits()).toEqual(['bar', 'list']);
+        rerender(
+            on(reload(page, recordProps(posts.map((post) => (post.id === 3 ? { ...post, title: 'Forms' } : post))))),
+        );
+        expect(screen.getByText('Forms')).toBeTruthy();
+        expect(takeCommits()).toEqual(['bar', 'cell 3 status', 'cell 3 title', 'list']);
+    });
+
+    it("are none of a widget's rows as its poll brings the same table anew", () => {
+        const page = pageWith();
+        const data = () =>
+            ({
+                resource: resourceWith({ toolbarActions: [] }),
+                ...recordProps(),
+                query: { ...query },
+                paginated: true,
+            }) as unknown as TableWidgetData;
+        const widget = (data: TableWidgetData) => (
+            <PageContext value={page}>
+                <PanelProvider>
+                    <TableWidget data={data} name="latest" prop="widget:latest" />
+                </PanelProvider>
+            </PageContext>
+        );
+        const { rerender } = render(widget(data()));
+        takeCommits();
+        rerender(widget(data()));
+        expect(takeCommits()).toEqual(['list']);
+    });
+});
+
+describe('an action that reads the selection', () => {
+    it('posts the records selected as it runs, and renders no row but the checked one in between', async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const merge = { ...archive, selectedRecordsField: 'posts' };
+        render(on(pageWith({ recordActions: [merge], selectable: true })));
+        const button = () => screen.getAllByRole('button', { name: 'Archive' })[2];
+        expect(button().getAttribute('aria-disabled')).toBe('true');
+        fireEvent.click(rowBoxes()[0]);
+        expect(button().getAttribute('aria-disabled')).not.toBe('true');
+        await screen.findByRole('region', { name: 'Selected posts' });
+        takeCommits();
+        fireEvent.click(rowBoxes()[1]);
+        expect(takeCommits()).toEqual(['bar', 'list', 'row 2']);
+        fireEvent.click(button());
+        expect(post).toHaveBeenCalledWith('/admin/posts/3/actions/archive', { posts: ['1', '2'] }, expect.anything());
     });
 });

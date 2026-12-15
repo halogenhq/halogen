@@ -130,7 +130,7 @@ describe('RowActions', () => {
                         view="link"
                         slots={rowSlots(items, true)}
                         reserved={{ primary: true, menu: true }}
-                        selected={selected}
+                        selected={{ isEmpty: selected.length === 0, keys: () => selected }}
                     />
                     {runner.modal}
                 </>
@@ -199,7 +199,7 @@ describe('RowActions', () => {
                     view="link"
                     slots={rowSlots([copy], true)}
                     reserved={{ primary: true, menu: false }}
-                    selected={selected}
+                    selected={{ isEmpty: selected.length === 0, keys: () => selected }}
                 />
             );
         }

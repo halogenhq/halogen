@@ -1,5 +1,5 @@
-//! The heap a request takes: an allocator that wraps the demo's own, mimalloc, and keeps the bytes live and the most
-//! that were live since a measurement started.
+//! The heap a request takes: an allocator that wraps another, counts its calls and their bytes, and keeps the bytes
+//! live and the most that were live since a measurement started.
 
 use std::alloc::{GlobalAlloc, Layout};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -8,6 +8,24 @@ pub struct Counting<A> {
     inner: A,
     live: AtomicUsize,
     peak: AtomicUsize,
+    calls: AtomicUsize,
+    bytes: AtomicUsize,
+}
+
+/// The counters when a measurement started.
+pub struct Start {
+    live: usize,
+    calls: usize,
+    bytes: usize,
+}
+
+/// What was allocated since a measurement started.
+pub struct Taken {
+    /// The most bytes that were live, above those live at the start.
+    pub peak: usize,
+    /// The allocations, and the bytes that they asked for, whether they were freed or not.
+    pub calls: usize,
+    pub bytes: usize,
 }
 
 impl<A> Counting<A> {
@@ -16,19 +34,33 @@ impl<A> Counting<A> {
             inner,
             live: AtomicUsize::new(0),
             peak: AtomicUsize::new(0),
+            calls: AtomicUsize::new(0),
+            bytes: AtomicUsize::new(0),
         }
     }
 
-    /// Starts a measurement: the peak starts again from the bytes live now, which it returns.
-    pub fn start(&self) -> usize {
+    /// Starts a measurement: the peak starts again from the bytes live at this moment.
+    pub fn start(&self) -> Start {
         let live = self.live.load(Ordering::Relaxed);
         self.peak.store(live, Ordering::Relaxed);
-        live
+        Start {
+            live,
+            calls: self.calls.load(Ordering::Relaxed),
+            bytes: self.bytes.load(Ordering::Relaxed),
+        }
     }
 
-    /// The most bytes that were live since the measurement that returned `start`, above `start`.
-    pub fn peak_since(&self, start: usize) -> usize {
-        self.peak.load(Ordering::Relaxed).saturating_sub(start)
+    pub fn since(&self, start: &Start) -> Taken {
+        Taken {
+            peak: self.peak.load(Ordering::Relaxed).saturating_sub(start.live),
+            calls: self.calls.load(Ordering::Relaxed) - start.calls,
+            bytes: self.bytes.load(Ordering::Relaxed) - start.bytes,
+        }
+    }
+
+    fn called(&self, bytes: usize) {
+        self.calls.fetch_add(1, Ordering::Relaxed);
+        self.bytes.fetch_add(bytes, Ordering::Relaxed);
     }
 
     fn grow(&self, bytes: usize) {
@@ -47,6 +79,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for Counting<A> {
         // SAFETY: the caller's layout goes to `inner` unchanged.
         let pointer = unsafe { self.inner.alloc(layout) };
         if !pointer.is_null() {
+            self.called(layout.size());
             self.grow(layout.size());
         }
         pointer
@@ -56,6 +89,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for Counting<A> {
         // SAFETY: as `alloc`.
         let pointer = unsafe { self.inner.alloc_zeroed(layout) };
         if !pointer.is_null() {
+            self.called(layout.size());
             self.grow(layout.size());
         }
         pointer
@@ -71,6 +105,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for Counting<A> {
         // SAFETY: as `dealloc`, with the caller's new size.
         let moved = unsafe { self.inner.realloc(pointer, layout, new_size) };
         if !moved.is_null() {
+            self.called(new_size);
             match new_size.checked_sub(layout.size()) {
                 Some(grown) => self.grow(grown),
                 None => self.shrink(layout.size() - new_size),

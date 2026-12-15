@@ -19,6 +19,8 @@ default = ["postgres"]
 postgres = ["laravel-rust/database-postgres"]
 mysql = ["laravel-rust/database-mysql"]
 sqlite = ["laravel-rust/database-sqlite"]
+# The C library's allocator in the benchmark, which heaptrack follows in place of mimalloc (`benches/panel/main.rs`).
+system-allocator = []
 
 [dependencies]
 # Quotes the lines of a writer's fee statement, which a staff action streams.

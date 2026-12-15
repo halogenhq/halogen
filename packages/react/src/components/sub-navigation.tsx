@@ -9,6 +9,7 @@ import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useScrollEdges } from '@/hooks/use-table-scrolling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 
 type Props = {
     items?: SubNavigationItem[] | null;
@@ -20,9 +21,8 @@ type Props = {
 // press; Enter follows the focused link. At the start or the end, from `lg` up, the items are a column beside the page.
 export function SubNavigation({ items, children }: Props) {
     const t = useTranslator();
-    const { props } = usePage();
-    const position: SubNavigationPosition = props.panel.subNavigationPosition ?? 'start';
-    const badges = props.subNavigationBadges as Record<string, NavigationBadge> | undefined;
+    const position: SubNavigationPosition = usePanel().subNavigationPosition ?? 'start';
+    const badges = usePage().props.subNavigationBadges as Record<string, NavigationBadge> | undefined;
     const narrow = useIsBelow('lg');
     const edges = useRef<HTMLDivElement>(null);
     const [row, setRow] = useState<HTMLDivElement | null>(null);

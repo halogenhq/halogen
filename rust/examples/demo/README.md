@@ -178,6 +178,7 @@ export DATABASE_URL=postgres://postgres@127.0.0.1/halogen_e2e
 npx playwright test
 npx playwright test reactivity
 E2E_PORT=8002 npx playwright test
+npm run trace
 ```
 
 - The run seeds the database once and serves the application on `E2E_PORT`, 8001 by default, with Reverb 2,000 ports above it. `BASE_URL` points it at a server that already runs on a fresh seed, with `SERVER_LOG` naming the file that its stderr goes to.
@@ -185,19 +186,26 @@ E2E_PORT=8002 npx playwright test
 - The setup logs each persona in once, since an authenticator's code works once.
 - Docker serves Playwright's Linux image, on the port 1,000 above, for the screenshots and for WebKit. The baselines are in `conformance/browser/__screenshots__`.
 - `visual.css` hides or masks what depends on the day, such as a date or a monthly figure.
+- `npm run trace` runs `trace.spec.ts` alone, without Docker. It prints what the dashboard, the posts list and a post's form take to load and to use, writes it to `test-results/trace-rust.json` or `trace-go.json`, and fails over a budget of `trace-budgets.ts`.
 
-Label a pull request `e2e` to run the scenarios in CI, and `update snapshots` to have CI retake the screenshots that differ and commit them. The nightly matrix runs them on every engine, with WebKit.
+Label a pull request `e2e` to run the scenarios and the trace in CI, and `update snapshots` to have CI retake the screenshots that differ and commit them. The nightly matrix runs them on every engine, with WebKit.
 
 ## Running the benchmark
 
-`benches/panel` grows the subscribers, posts and comments to each size of `BENCH_ROWS`, then times the requests that the staff make most. It reports each request's latency, queries, payload and heap, and each page's first JavaScript. It empties the database, whose name must contain `bench`.
+`benches/panel` grows the subscribers, posts and comments to each size of `BENCH_ROWS`, then times the requests that the staff make most. It reports each request's latency, queries, payload, heap, allocations and the plans of its queries. It empties the database, whose name must contain `bench`. On MySQL and MariaDB it reads the statements from the server's slow query log, so its user needs the right to `SET GLOBAL`.
 
 ```sh
 cd rust
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 cargo bench -p halogen-demo --bench panel
 ```
 
-The head of `benches/panel/main.rs` lists its variables. [Performance](../../../docs/rust/concepts/performance.md) publishes the results. The `bench` workflow runs it each week on every engine and fails on a regression from the last passing report.
+The head of `benches/panel/main.rs` lists its variables. [Performance](../../../docs/rust/concepts/performance.md) publishes the results.
+
+The `bench` workflow runs it each week on every engine, beside [the Go edition's](../../../go/examples/demo/README.md#running-the-benchmark), whose cases and rows are the same:
+
+- It fails when a case's queries or sizes grew since the last passing report, and only lists the slower medians.
+- Its summary has a table of both editions on PostgreSQL and on SQLite.
+- Its `profile` jobs show the functions that take the CPU time and the allocations of the posts list and the bell's reload. The `profile-rust` and `profile-go` artifacts hold the whole profiles, for the Firefox Profiler (`.perf.gz`), heaptrack and `go tool pprof`.
 
 ## Coverage map
 
@@ -316,7 +324,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | Maintenance mode that holds the panel during a deploy | A logged-in editor reads the maintenance page while a migration holds the users table. | `tests/panel/maintenance.rs` | T70.42 | [Deploy a panel](../../../docs/rust/deployment/deployment.md) |
 | Security events | Who logged in, who was turned away and who took the archive with them, which the activity log keeps. | `tests/panel/security_events.rs` | `tests/panel/security_events_test.go` | [Server events](../../../docs/rust/reference/events.md) |
 | Spans around authorization, validation, writes and queries | Operations times the posts' save action by action, and no span carries an embargoed draft's text. | `tests/posts/spans.rs` | `tests/posts/trace_test.go` | [Trace requests and audit security](../../../docs/rust/deployment/observability.md) |
-| Pages and bundle compressed, with the bundle immutable | Writers file over a phone's connection, and a reload fetches none of the bundle again. `asset-delivery.spec.ts`. | `tests/panel/routes.rs` | Built in | [Diagnose and tune performance](../../../docs/rust/deployment/performance.md) |
+| Pages and bundle compressed, with the bundle immutable | Writers file over a phone's connection, and a second visit fetches none of the bundle again. `asset-delivery.spec.ts`, `trace.spec.ts`. | `tests/panel/routes.rs` | Built in | [Diagnose and tune performance](../../../docs/rust/deployment/performance.md) |
 | Asset modules versioned by their Vite manifests | When a deploy changes the Calendar, the editors' open pages reload. A stale page's visit answers the case `visits/stale-asset-version`. | `tests/panel/routes.rs` | `tests/panel/theme_test.go` | [Register and serve asset modules](../../../docs/rust/extending/asset-modules.md) |
 | Props that run their queries only when the visit asks | The posts list stays open all day while the bell polls, so a reload of the badges runs the badges' queries alone. Case `visits/partial-reload`. | `tests/posts/query_counts.rs` | `tests/posts/query_counts_test.go` | [Where a panel spends its time](../../../docs/rust/concepts/performance.md) |
 | Columns that a page doesn't show left out of its query | No page sends the fee to a role that may not read it. | `tests/posts/scoping.rs` | `WithoutProjection` for the one list that needs the whole record; `tests/posts/projection_test.go` | [Scope the records a user sees](../../../docs/rust/resources/scoping.md) |
@@ -326,7 +334,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | The four database engines | The publisher hosts the magazine on whichever its host offers. | Cargo features, as [Running the tests](#running-the-tests) lists | The drivers of `laravel.Options.Drivers` in `bootstrap/app.go` | [Database compatibility and behavior](../../../docs/rust/reference/databases.md) |
 | The session's lock and the renderer's retry | A save's toast shows once while the bell polls, and a logout holds. `session-lock.spec.ts`. | The default of `session_lock` and `session_lock_wait`; `tests/panel/session_lock.rs` | The default of `SessionLock` | [Deploy a panel](../../../docs/rust/deployment/deployment.md) |
 | Pruning on the schedule, and an export's retention | Abandoned uploads leave the disk after a day, and the subscribers' workbooks two days after their export, whose old link says that it expired. | `halogen:prune` in `src/console/mod.rs`, `exports_retention(2.days())`; `tests/audience/export.rs` | `ExportsRetention(48*time.Hour)`; `tests/audience/exports_test.go`, `tests/posts/collaboration_test.go` | [Run workers, scheduling and pruning](../../../docs/rust/deployment/workers.md) |
-| The benchmark | The audience desk's list will pass a million readers, so a change that costs it a query or a slower list fails the week's `bench` run. | `benches/panel`, as [Running the benchmark](#running-the-benchmark) describes | `bench/bench_test.go` | [Where a panel spends its time](../../../docs/rust/concepts/performance.md) |
+| The benchmark | The audience desk's list will pass a million readers, so a change that costs it a query or a heavier page fails the week's `bench` run. | `benches/panel`, as [Running the benchmark](#running-the-benchmark) describes | `bench/bench_test.go` | [Where a panel spends its time](../../../docs/rust/concepts/performance.md) |
 | A generated resource over the magazine's tables | A resource generated for the venues or the meetups starts with the length checks, checkboxes and editor that the hand-written ones have. | `make:halogen-resource -G` in `tests/generate.rs` | `make:halogen-resource --generate` in `tests/console/generate_test.go` | [Define and register a resource](../../../docs/rust/resources/create-a-resource.md) |
 | The boot's checks in a test | `cargo test` and `go test` check every resource, page and relationship before a deploy boots them. | `assert_panel_boots`; `tests/panel/boot_check.rs` | `halogentest.Validate`; `tests/panel/plugins_test.go` | [Diagnose a failed boot](../../../docs/rust/reference/boot-errors.md) |
 

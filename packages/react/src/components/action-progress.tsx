@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
+import { usePanel } from '@/lib/panel-context';
 import { useIsWriting } from '@/lib/writes';
 
 // How often the runs reload in a panel that doesn't broadcast, in milliseconds.
@@ -16,7 +17,8 @@ const PROP = 'queuedRuns';
 // job refreshes it; otherwise the runs reload alone while one of them goes on, never while a write is in flight.
 export function ActionProgress() {
     const t = useTranslator();
-    const { panel, queuedRuns } = usePage().props;
+    const panel = usePanel();
+    const { queuedRuns } = usePage().props;
     const runs = queuedRuns ?? [];
     const going = runs.some((run) => !run.isFinished && !run.isCancelled);
     const polls = going && !panel.broadcasting;

@@ -1,5 +1,6 @@
+import { memo } from 'react';
 import { Icon } from '@/components/icon';
-import { linkElement, NavBadge, useNavLinks, type NavLink } from '@/components/shell/nav-main';
+import { linkElement, NavBadge, NavIcon, sameItem, useNavLinks, type NavLink } from '@/components/shell/nav-main';
 import {
     NavigationMenu,
     NavigationMenuContent,
@@ -77,13 +78,16 @@ export function TopNavigation() {
     );
 }
 
-function TopLink({ path, item, className }: { path: string; item: NavLink; className?: string }) {
-    const badge = item.badge && `top-nav-badge-${item.url}`;
-    return (
-        <NavigationMenuLink current={item.active} render={linkElement(path, item, badge)} className={className}>
-            {item.icon}
-            <span className="flex-1 truncate">{item.label}</span>
-            {item.badge && <NavBadge badge={item.badge} id={badge} />}
-        </NavigationMenuLink>
-    );
-}
+const TopLink = memo(
+    function TopLink({ path, item, className }: { path: string; item: NavLink; className?: string }) {
+        const badge = item.badge && `top-nav-badge-${item.url}`;
+        return (
+            <NavigationMenuLink current={item.active} render={linkElement(path, item, badge)} className={className}>
+                <NavIcon link={item} />
+                <span className="flex-1 truncate">{item.label}</span>
+                {item.badge && <NavBadge badge={item.badge} id={badge} />}
+            </NavigationMenuLink>
+        );
+    },
+    (before, after) => before.className === after.className && sameItem(before, after),
+);

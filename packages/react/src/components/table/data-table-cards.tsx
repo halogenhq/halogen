@@ -1,18 +1,23 @@
 import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
-import { use, useId, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { Subscribe } from '@tanstack/react-table';
+import { memo, use, useId, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
     DataCell,
+    recordLinkColumn,
+    RowContext,
     RowsContext,
+    sameRow,
     SelectPageCheckbox,
     SelectRowCheckbox,
-    type SelectableTable,
+    type RowState,
 } from '@/components/table/data-table-cells';
 import { disclosureToggle } from '@/components/fields/control-state';
 import { GridLayout } from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Label } from '@/components/ui/label';
+import { isSelected, type SelectionTable } from '@/hooks/use-bulk-selection';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -41,89 +46,110 @@ const ONE_COLUMN: ResponsiveCount = { default: 1 };
 // A value without text has no baseline but its bottom edge, which would lift it over its label, so it centres on it.
 const WITHOUT_TEXT = new Set<Column['component']>(['IconColumn', 'ImageColumn', 'ToggleColumn', 'CheckboxColumn']);
 
-type Props = {
-    label: string;
-    records: ResourceRecord[];
-    recordKey: (record: ResourceRecord) => string;
+type CardProps = {
+    state: RowState;
     columns: Column[];
     // Without one, the columns take their places on the card.
-    layout: ColumnLayout[];
-    grid?: ResponsiveCount | null;
+    layout: ColumnLayout[] | undefined;
     // Titles a card whose columns name no title.
     linkColumn: string | undefined;
+};
+
+type Props = Omit<CardProps, 'state'> & {
+    label: string;
+    cards: RowState[];
+    grid?: ResponsiveCount | null;
     loading: boolean;
 };
 
 function cell(column: Column, record: ResourceRecord, truncate?: boolean) {
-    return <DataCell column={column} value={record[column.name]} record={record} truncate={truncate} />;
+    return <DataCell column={column} value={record[column.name]} truncate={truncate} />;
 }
 
-// The actions float at the end of the first line, a line high and centred on it, so the lines below take the card's
-// width.
-export function DataTableCards(props: Props) {
-    const { label, records, recordKey, columns, layout, linkColumn, loading } = props;
-    const rows = use(RowsContext)!;
-    const byName = new Map(columns.map((column) => [column.name, column]));
-    const tracks = gridColumns(props.grid ?? ONE_COLUMN);
+export function DataTableCards({ label, cards, grid, loading, ...card }: Props) {
     return (
         <GridLayout
-            columns={tracks}
+            columns={gridColumns(grid ?? ONE_COLUMN)}
             role="list"
             aria-label={label}
             aria-busy={loading}
             className={cn('gap-2', loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
         >
-            {records.map((record) => {
-                const key = recordKey(record);
-                const row = rows.row(record);
-                const click = (event: ReactMouseEvent<HTMLLIElement>) =>
-                    rows.click(event, record, () => row?.toggleSelected());
-                return (
-                    // The click only widens the target of the card's own link and checkbox, which take the keys.
-                    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-                    <li
-                        key={key}
-                        data-record-row=""
-                        data-state={row?.getIsSelected() ? 'selected' : undefined}
-                        onMouseDown={click}
-                        onMouseUp={click}
-                        onClick={click}
-                        className={cn(
-                            '@container flex min-w-0 flex-col gap-2 rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-primary-subtle data-[state=selected]:bg-primary-subtle',
-                            rows.tint(record, 0),
-                            rows.clicks(record, !!row?.getCanSelect()) && 'cursor-pointer',
-                        )}
-                    >
-                        <div className="flex min-w-0 items-start gap-2">
-                            {row?.getCanSelect() ? <SelectRowCheckbox row={row} /> : null}
-                            <div className="min-w-0 flex-1 flow-root">
-                                <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden">
-                                    {rows.expands && rows.expandToggle(record, true)}
-                                    {rows.actions(record, true)}
-                                </div>
-                                {/* Blocks rather than a flex column, which would keep beside the actions all the way down. */}
-                                <div className="space-y-1">
-                                    {layout.length > 0 ? (
-                                        layout.map((part, index) => (
-                                            <Part key={index} part={part} columns={byName} record={record} />
-                                        ))
-                                    ) : (
-                                        <Placed columns={columns} linkColumn={linkColumn} record={record} />
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                        {rows.expansion(record, key)}
-                    </li>
-                );
-            })}
+            {cards.map((state) => (
+                <RecordCard key={state.key} state={state} {...card} />
+            ))}
         </GridLayout>
     );
 }
 
+// The actions float at the end of the first line, a line high and centred on it, so the lines below take the card's
+// width. As a table's row does, a card renders again only when what it shows changes, and the selection renders the
+// card's box and its checkbox alone.
+const RecordCard = memo(
+    function RecordCard({ state, columns, layout, linkColumn }: CardProps) {
+        const rows = use(RowsContext)!;
+        const { record } = state;
+        const byName = new Map(columns.map((column) => [column.name, column]));
+        const click = (event: ReactMouseEvent<HTMLLIElement>) => rows.click(event, state);
+        const content = (
+            <>
+                <div className="flex min-w-0 items-start gap-2">
+                    {state.canSelect && <SelectRowCheckbox />}
+                    <div className="min-w-0 flex-1 flow-root">
+                        <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden">
+                            {rows.expands && rows.expandToggle(state, true)}
+                            {rows.actions(state, true)}
+                        </div>
+                        {/* Blocks rather than a flex column, which would keep beside the actions all the way down. */}
+                        <div className="space-y-1">
+                            {layout?.length ? (
+                                layout.map((part, index) => (
+                                    <Part key={index} part={part} columns={byName} record={record} />
+                                ))
+                            ) : (
+                                <Placed columns={columns} linkColumn={linkColumn} record={record} />
+                            )}
+                        </div>
+                    </div>
+                </div>
+                {rows.expansion(state)}
+            </>
+        );
+        return (
+            <RowContext value={state}>
+                <Subscribe source={rows.selection} selector={(selection) => isSelected(selection, state.key)}>
+                    {(selected) => (
+                        // The click only widens the target of the card's own link and checkbox, which take the keys.
+                        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+                        <li
+                            data-record-row=""
+                            data-state={selected ? 'selected' : undefined}
+                            onMouseDown={click}
+                            onMouseUp={click}
+                            onClick={click}
+                            className={cn(
+                                '@container flex min-w-0 flex-col gap-2 rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-primary-subtle data-[state=selected]:bg-primary-subtle',
+                                rows.tint(record, 0),
+                                state.clicks && 'cursor-pointer',
+                            )}
+                        >
+                            {content}
+                        </li>
+                    )}
+                </Subscribe>
+            </RowContext>
+        );
+    },
+    (previous, next) =>
+        previous.columns === next.columns &&
+        previous.layout === next.layout &&
+        previous.linkColumn === next.linkColumn &&
+        sameRow(previous.state, next.state),
+);
+
 // Above the cards, as a table's header checkbox is above its rows, and boxed as a card is, so that its checkbox lines
 // up with theirs.
-export function SelectCardsPage({ table }: { table: SelectableTable }) {
+export function SelectCardsPage({ table }: { table: SelectionTable }) {
     const t = useTranslator();
     const id = useId();
     return (
@@ -146,7 +172,7 @@ function Placed({
     linkColumn: string | undefined;
     record: ResourceRecord;
 }) {
-    const recordLink = use(RowsContext)!.linkColumn(record);
+    const recordLink = recordLinkColumn(use(RowsContext)!.linkColumns, record);
     const title = columns.find((column) => column.card === 'title') ?? columns.find(({ name }) => name === linkColumn);
     // A card's only column titles it, and takes no second place beside or under itself.
     const badge = columns.find((column) => column !== title && column.card === 'badge');
