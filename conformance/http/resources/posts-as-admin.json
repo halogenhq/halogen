@@ -575,6 +575,16 @@
                         "$etc": true
                     },
                     "$etc": true
+                },
+                "go": {
+                    "replace": {
+                        "/props/resource/infolist/components/12": {
+                            "name": "fee",
+                            "component": "TextEntry",
+                            "$etc": true
+                        }
+                    },
+                    "note": "Go's infolist shows the writer's fee entry outside a section; T70.42 puts it in the Forge's fee section as Rust does."
                 }
             }
         }
