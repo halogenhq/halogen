@@ -1,0 +1,2 @@
+      - name: Check the custom elements against the element contract
+        run: npm test

@@ -1,0 +1,3 @@
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers{{ managers }}
+    }

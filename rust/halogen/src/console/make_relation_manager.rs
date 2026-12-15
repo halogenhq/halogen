@@ -3,11 +3,11 @@ use std::path::Path;
 use laravel::console::{Console, command};
 use laravel::str::Str;
 
-use super::edit;
+use super::edit::{self, RESOURCE_HOOKS};
 use super::make_resource::{Tables, read_tables};
 use super::model::{self, Crate};
-use super::project::{Flags, Note, Project, report};
-use super::stub::RelationManager;
+use super::project::{Edit, Flags, Note, PANEL, Project, report};
+use super::stub::resource::{RelationManager, relation_managers_method};
 
 /// Create a relation manager of a model's relation, under its resource's edit page.
 #[command("make:halogen-relation-manager")]
@@ -88,9 +88,10 @@ pub(crate) fn make(
     let related = model::find(base, &krate, &related_name, None)?;
 
     let mut notes = Vec::new();
-    let relations = match flags.generate {
-        true => project.relations(&krate, &related.model, &mut notes)?,
-        false => Vec::new(),
+    let relations = if flags.generate {
+        project.relations(&krate, &related.model, &mut notes)?
+    } else {
+        Vec::new()
     };
     let many = declared.kind == "belongs_to_many";
     // The relation fills the foreign key in, so the form leaves it out.
@@ -112,7 +113,7 @@ pub(crate) fn make(
         relations: &relations,
         table: tables.and_then(|tables| tables.get(&related.model.name)),
     }
-    .render(&project.stub("relation-manager.rs.stub"));
+    .render(&project);
     project.write(&file, &code)?;
     notes.push(Note::Done(format!("Created {file}.")));
     register(&project, &owner, &relation, &manager, &mut notes)?;
@@ -128,136 +129,88 @@ fn register(
     manager: &str,
     notes: &mut Vec<Note>,
 ) -> Result<(), String> {
-    let managers = "src/admin/relation_managers/mod.rs";
-    let source = project.read(managers).unwrap_or_default();
-    project.write(managers, &edit::add_module(&source, relation, manager))?;
-    if let Ok(source) = project.read("src/admin/mod.rs") {
-        let declared = edit::add_public_module(&source, "relation_managers");
-        if declared != source {
-            project.write("src/admin/mod.rs", &declared)?;
-        }
-    }
+    project.export("src/admin/relation_managers/mod.rs", relation, &[manager], notes)?;
+    project.declare(PANEL, "relation_managers", notes)?;
 
     let resource = format!("{owner}Resource");
     let file = format!("src/admin/resources/{}.rs", owner.plural().snake());
-    let call = format!(".add::<{manager}>()");
-    let snippet = |notes: &mut Vec<Note>| {
-        notes.push(Note::Snippet(
+    match project.edit(&file, |source| add_manager(project, source, &resource, manager))? {
+        Edit::Written => notes.push(Note::Done(format!("Added {manager} to {resource} in {file}."))),
+        Edit::Unchanged => {}
+        Edit::Unplaced => notes.push(Note::Snippet(
             format!("Add the manager to `{resource}`'s `relation_managers` in {file}"),
-            format!(
-                "fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {{\n    managers{call}\n}}"
-            ),
-        ));
-    };
-    let Ok(source) = project.read(&file) else {
-        snippet(notes);
-        return Ok(());
-    };
-    if source.contains(&call) {
-        return Ok(());
-    }
-    match add_manager(&source, &resource, manager) {
-        Some(edited) => {
-            project.write(&file, &edited)?;
-            notes.push(Note::Done(format!("Added {manager} to {resource} in {file}.")));
-        }
-        None => snippet(notes),
+            relation_managers_method(project, &[manager]),
+        )),
     }
     Ok(())
 }
 
-/// Adds `fn relation_managers` with `manager` to the `impl` of `resource`, with the `use` lines it
-/// needs. None when the resource lists its managers already, or its `impl` isn't found.
-fn add_manager(source: &str, resource: &str, manager: &str) -> Option<String> {
-    if source.contains("fn relation_managers(") {
-        return None;
+/// Adds `manager` to the `fn relation_managers` of `resource`'s hooks, which it writes when they have
+/// none, with the imports it needs.
+fn add_manager(project: &Project, source: &str, resource: &str, manager: &str) -> Option<String> {
+    let name = "relation_managers";
+    let file = edit::parse(source)?;
+    let hooks = edit::implementation(&file, RESOURCE_HOOKS, Some(resource))?;
+    let edited = if edit::method(hooks, name).is_some() {
+        edit::add_to_method(
+            source,
+            RESOURCE_HOOKS,
+            Some(resource),
+            name,
+            &format!(".add::<{manager}>()"),
+        )?
+    } else {
+        let method = relation_managers_method(project, &[manager]);
+        let edited = edit::put_method(source, resource, name, &method)?;
+        edit::add_uses(&edited, "halogen::relation_manager", &["RelationManagers"])?
+    };
+    if edited == source {
+        return Some(edited);
     }
-    let start = source.find(&format!("ResourceHooks for {resource} {{"))?;
-    let open = start + source[start..].find('{')?;
-    let close = edit::closing_delimiter(source, open)?;
-    let function = format!(
-        "\n    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {{\n        \
-         managers.add::<{manager}>()\n    }}\n"
-    );
-    let body = source[..close].trim_end_matches(['\n', ' ']);
-    let edited = format!("{body}\n{function}{}", &source[close..]);
-
-    let mut lines: Vec<String> = edited.lines().map(str::to_owned).collect();
-    let last_use = lines.iter().rposition(|line| line.starts_with("use "))?;
-    lines.insert(last_use + 1, format!("use crate::admin::relation_managers::{manager};"));
-    lines.insert(
-        last_use + 1,
-        "use halogen::relation_manager::RelationManagers;".to_owned(),
-    );
-    Some(lines.join("\n") + "\n")
+    edit::add_uses(&edited, "crate::admin::relation_managers", &[manager])
 }
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::path::PathBuf;
-
     use super::*;
+    use crate::console::scratch::Scratch;
 
-    /// A scratch project with the demo's layout: users with posts, and posts with tags.
-    struct Scratch(PathBuf);
-
-    impl Scratch {
-        fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("halogen-make-relation-manager-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            let scratch = Self(dir);
-            // The modules that lead to the models, which the generators find them through.
-            scratch.write("src/lib.rs", "pub mod admin;\npub mod models;\npub mod policies;\n");
-            scratch.write(
+    /// The demo's layout: users with posts, and posts with tags.
+    fn blog() -> Scratch {
+        Scratch::new(&[
+            ("src/lib.rs", "pub mod admin;\npub mod models;\npub mod policies;\n"),
+            (
                 "src/models/mod.rs",
                 "mod post;\nmod tag;\nmod user;\n\npub use post::Post;\npub use tag::Tag;\npub use user::User;\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/models/user.rs",
                 "#[model]\npub struct User {\n    pub id: i64,\n    pub name: String,\n\n    #[has_many]\n    pub posts: \
                  HasMany<Post>,\n}\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/models/post.rs",
                 "#[model]\npub struct Post {\n    pub id: i64,\n    pub user_id: i64,\n    pub title: String,\n    \
                  #[default]\n    pub published: bool,\n\n    #[belongs_to_many]\n    pub tags: BelongsToMany<Tag>,\n}\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/models/tag.rs",
                 "#[model]\npub struct Tag {\n    pub id: i64,\n    pub name: String,\n}\n",
-            );
-            scratch.write("src/admin/mod.rs", "pub mod resources;\n\nuse halogen::Panel;\n");
-            scratch.write(
+            ),
+            ("src/admin/mod.rs", "pub mod resources;\n\nuse halogen::Panel;\n"),
+            (
                 "src/admin/resources/users.rs",
                 "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::{User, UserPolicy};\n\n\
-                 #[halogen::resource(model = User, policy = UserPolicy)]\nimpl halogen::ResourceHooks for UserResource {\n    fn form(form: \
-                 Form<User>) -> Form<User> {\n        form\n    }\n\n    fn table(table: Table<User>) -> Table<User> \
-                 {\n        table\n    }\n}\n",
-            );
-            scratch
-        }
-
-        fn write(&self, file: &str, contents: &str) {
-            let path = self.0.join(file);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, contents).unwrap();
-        }
-
-        fn read(&self, file: &str) -> String {
-            fs::read_to_string(self.0.join(file)).unwrap()
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
+                 #[halogen::resource(model = User, policy = UserPolicy)]\nimpl halogen::ResourceHooks for UserResource \
+                 {\n    fn form(form: Form<User>) -> Form<User> {\n        form\n    }\n\n    fn table(table: Table<User>) \
+                 -> Table<User> {\n        table\n    }\n}\n",
+            ),
+        ])
     }
 
     #[test]
     fn generates_and_registers_a_manager_of_a_has_many_relation() {
-        let project = Scratch::new("has-many");
+        let project = blog();
 
         let notes = make(&project.0, "User", "posts", &Flags::with(true, false), None).unwrap();
 
@@ -298,8 +251,49 @@ mod tests {
     }
 
     #[test]
+    fn a_resource_that_lists_managers_gets_another_one() {
+        let project = blog();
+        project.write(
+            "src/admin/resources/users.rs",
+            "use halogen::relation_manager::RelationManagers;\n\nuse crate::admin::relation_managers::OrdersRelationManager;\n\n\
+             impl halogen::ResourceHooks for UserResource {\n    fn relation_managers(managers: RelationManagers<Self>) -> \
+             RelationManagers<Self> {\n        managers.add::<OrdersRelationManager>()\n    }\n}\n",
+        );
+
+        make(&project.0, "User", "posts", &Flags::with(false, false), None).unwrap();
+
+        let resource = project.read("src/admin/resources/users.rs");
+        assert!(resource.contains(".add::<OrdersRelationManager>()"), "{resource}");
+        assert!(resource.contains(".add::<PostsRelationManager>()"), "{resource}");
+        assert!(resource.contains("use crate::admin::relation_managers::PostsRelationManager;"));
+        assert_eq!(resource.matches("fn relation_managers(").count(), 1, "{resource}");
+    }
+
+    #[test]
+    fn a_resource_whose_managers_the_command_cant_extend_gets_the_method_to_paste() {
+        let project = blog();
+        let source = "impl halogen::ResourceHooks for UserResource {\n    fn relation_managers(managers: \
+                      RelationManagers<Self>) -> RelationManagers<Self> {\n        let managers = \
+                      managers.add::<OrdersRelationManager>();\n        managers\n    }\n}\n";
+        project.write("src/admin/resources/users.rs", source);
+
+        let notes = make(&project.0, "User", "posts", &Flags::with(false, false), None).unwrap();
+
+        assert_eq!(project.read("src/admin/resources/users.rs"), source);
+        assert!(
+            notes.iter().any(|note| matches!(
+                note,
+                Note::Snippet(title, code)
+                    if title == "Add the manager to `UserResource`'s `relation_managers` in src/admin/resources/users.rs"
+                        && code.contains("managers.add::<PostsRelationManager>()")
+            )),
+            "{notes:?}"
+        );
+    }
+
+    #[test]
     fn a_belongs_to_many_manager_attaches_and_detaches() {
-        let project = Scratch::new("belongs-to-many");
+        let project = blog();
 
         make(&project.0, "Post", "tags", &Flags::with(true, false), None).unwrap();
 
@@ -316,7 +310,7 @@ mod tests {
 
     #[test]
     fn a_field_that_isnt_a_managed_relation_is_an_error() {
-        let project = Scratch::new("errors");
+        let project = blog();
         assert_eq!(
             make(&project.0, "User", "name", &Flags::with(false, false), None).unwrap_err(),
             "`User::name` isn't a `#[has_many]`, `#[has_one]` or `#[belongs_to_many]` relation."

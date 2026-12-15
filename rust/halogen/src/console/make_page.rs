@@ -4,10 +4,9 @@ use laravel::console::{Console, command};
 use laravel::prelude::Inject;
 use laravel::str::Str;
 
-use super::edit;
 use super::make_component::{ELEMENTS, EXTENSIONS, Listed, Module, Registration, app_tag};
 use super::project::{Flags, Note, Project, report};
-use super::stubs::render;
+use super::stub::Uses;
 use crate::renderer::PanelRenderer;
 
 /// What `make:halogen-page` writes.
@@ -96,9 +95,10 @@ pub(super) async fn make_page(
         (.., true) => Kind::TenantProfile,
         _ => Kind::Schema,
     };
-    let module = match element {
-        true => Module::Elements,
-        false => Module::Extensions(&renderer),
+    let module = if element {
+        Module::Elements
+    } else {
+        Module::Extensions(&renderer)
     };
     let made = match kind {
         Kind::TenantRegistration | Kind::TenantProfile => tenant_model(&flags, &name).and_then(|tenant| {
@@ -142,10 +142,10 @@ fn tenant_model(flags: &Flags, name: &str) -> Result<String, String> {
         .into_iter()
         .find_map(|verb| page.strip_prefix(verb))
         .unwrap_or(page);
-    match model.is_empty() {
-        true => Err("Name the tenant's model with --model, such as `--model Publication`.".to_owned()),
-        false => Ok(model.to_owned()),
+    if model.is_empty() {
+        return Err("Name the tenant's model with --model, such as `--model Publication`.".to_owned());
     }
+    Ok(model.to_owned())
 }
 
 /// Writes `src/<panel>/pages/<name>.rs` under the project at `base`, with the test of a schema page,
@@ -192,7 +192,6 @@ pub(crate) fn make(
         project.refuse_existing(file, force)?;
     }
 
-    let mut notes = Vec::new();
     let title = base_name.headline();
     let tag = app_tag(&format!("{kebab}-page"));
     let (types, props) = (
@@ -203,22 +202,19 @@ pub(crate) fn make(
     let tenant_headline = tenant.headline();
     let tenant_title = tenant_headline.to_lowercase();
     let tenant_slug = tenant.kebab();
-    let exported = match kind {
-        Kind::Form | Kind::ReadOnly => format!("{{{base_name}, {page}}}"),
-        _ => page.clone(),
+    let exported: &[&str] = match kind {
+        Kind::Form | Kind::ReadOnly => &[base_name, &page],
+        _ => &[&page],
     };
-    // The test names the panel's ID type and its pages, in the order that `cargo fmt` keeps.
-    let tested = match kind {
-        Kind::Form => exported.as_str(),
-        _ => page.as_str(),
-    };
-    let mut imports = vec![
-        format!("use app::{directory}::pages::{tested};"),
-        "use app::models::User;".to_owned(),
-    ];
-    imports.extend(panel.iter().map(|panel| format!("use app::{directory}::{panel};")));
-    imports.sort();
-    let imports = imports.join("\n");
+    let mut imports = Uses::default();
+    imports.add("app::models", "User");
+    imports.add(&format!("app::{directory}::pages"), &page);
+    if kind == Kind::Form {
+        imports.add(&format!("app::{directory}::pages"), base_name);
+    }
+    if let Some(panel) = &panel {
+        imports.add(&format!("app::{directory}"), panel);
+    }
     let in_panel = panel
         .as_deref()
         .map(|panel| format!("\n        .panel::<{panel}>()"))
@@ -230,7 +226,7 @@ pub(crate) fn make(
         ("tenant_title", &tenant_title),
         ("tenant_slug", &tenant_slug),
         ("panel_slug", &panel_slug),
-        ("imports", &imports),
+        ("imports", &imports.lines()),
         ("in_panel", &in_panel),
         ("page", page.as_str()),
         ("name", base_name),
@@ -251,50 +247,34 @@ pub(crate) fn make(
         Kind::TenantRegistration => "page.tenant-registration.rs.stub",
         Kind::TenantProfile => "page.tenant-profile.rs.stub",
     };
-    project.write(&file, &render(&project.stub(stub), &values))?;
-    notes.push(Note::Done(format!("Created {file}.")));
+    project.write(&file, &project.render(stub, &values))?;
+    let mut notes = vec![Note::Done(format!("Created {file}."))];
     if let (Some(test), Some(stub)) = (&test, test_stub) {
-        project.write(test, &render(&project.stub(stub), &values))?;
+        project.write(test, &project.render(stub, &values))?;
         notes.push(Note::Done(format!("Created {test}.")));
     }
 
-    let pages = format!("src/{directory}/pages/mod.rs");
-    let source = project.read(&pages).unwrap_or_default();
-    project.write(&pages, &edit::add_module(&source, &snake, &exported))?;
+    project.export(&format!("src/{directory}/pages/mod.rs"), &snake, exported, &mut notes)?;
     let admin = format!("src/{directory}/mod.rs");
-    let call = match kind {
-        Kind::Schema | Kind::Form | Kind::ReadOnly => format!(".page::<pages::{page}>()"),
-        Kind::Custom => format!(".custom_page::<pages::{page}>()"),
-        Kind::Profile => format!(".profile::<pages::{page}>()"),
-        Kind::Registration => format!(".registration::<pages::{page}>()"),
-        Kind::TenantRegistration => format!(".tenant_registration::<pages::{page}>()"),
-        Kind::TenantProfile => format!(".tenant_profile::<pages::{page}>()"),
+    let method = match kind {
+        Kind::Schema | Kind::Form | Kind::ReadOnly => "page",
+        Kind::Custom => "custom_page",
+        Kind::Profile => "profile",
+        Kind::Registration => "registration",
+        Kind::TenantRegistration => "tenant_registration",
+        Kind::TenantProfile => "tenant_profile",
     };
-    match project.read(&admin) {
-        Ok(source) => {
-            let declared = edit::add_public_module(&source, "pages");
-            match edit::add_to_panel(&declared, &call) {
-                Some(edited) => {
-                    project.write(&admin, &edited)?;
-                    notes.push(Note::Done(format!("Added {page} to the panel in {admin}.")));
-                }
-                None => {
-                    project.write(&admin, &declared)?;
-                    notes.push(Note::Snippet(format!("Add the page to the panel in {admin}"), call));
-                }
-            }
-        }
-        Err(_) => notes.push(Note::Snippet("Add the page to the panel".into(), call)),
-    }
+    let call = format!(".{method}::<pages::{page}>()");
+    project.add_to_panel(&admin, "pages", "page", &page, &call, &mut notes)?;
 
     if custom {
-        let template = match module {
-            Module::Extensions(renderer) => project.renderer_stub(renderer, "page.custom"),
-            Module::Elements => project.stub("element.page.js.stub"),
+        let code = match module {
+            Module::Extensions(renderer) => project.render_for(renderer, "page.custom", &values),
+            Module::Elements => project.render("element.page.js.stub", &values),
         };
-        project.write(&component, &render(&template, &values))?;
+        project.write(&component, &code)?;
         notes.push(Note::Done(format!("Created {component}.")));
-        project.write(&schema, &render(&project.stub("component.schema.json.stub"), &values))?;
+        project.write(&schema, &project.render("component.schema.json.stub", &values))?;
         notes.push(Note::Done(format!("Created {schema}.")));
         let registration = Registration {
             name: base_name,
@@ -323,48 +303,22 @@ pub(crate) fn make(
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::path::PathBuf;
-
-    use super::super::make_component::without_layout;
     use super::*;
+    use crate::console::make_component::without_layout;
+    use crate::console::scratch::Scratch;
     use crate::renderer::fixture::Fixture;
 
-    struct Scratch(PathBuf);
-
-    impl Scratch {
-        fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("halogen-make-page-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            let scratch = Self(dir);
-            scratch.write(
-                "src/admin/mod.rs",
-                "pub mod resources;\n\nuse halogen::Panel;\n\npub fn panel() -> Panel<User> {\n    \
-                 Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::UserResource>()\n}\n",
-            );
-            scratch
-        }
-
-        fn write(&self, file: &str, contents: &str) {
-            let path = self.0.join(file);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, contents).unwrap();
-        }
-
-        fn read(&self, file: &str) -> String {
-            fs::read_to_string(self.0.join(file)).unwrap()
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
+    fn panel() -> Scratch {
+        Scratch::new(&[(
+            "src/admin/mod.rs",
+            "pub mod resources;\n\nuse halogen::Panel;\n\npub fn panel() -> Panel<User> {\n    \
+             Panel::new(AdminPolicy::view_panel)\n        .resource::<resources::UserResource>()\n}\n",
+        )])
     }
 
     #[test]
     fn a_custom_page_has_typed_props_a_component_and_a_registration() {
-        let project = Scratch::new("custom");
+        let project = panel();
         let renderer = PanelRenderer::of::<Fixture>();
 
         make(
@@ -441,7 +395,7 @@ mod tests {
 
     #[test]
     fn a_custom_page_joins_the_manifest_of_a_module_that_lists_only_components() {
-        let project = Scratch::new("manifest");
+        let project = panel();
         project.write(
             "src/admin/mod.rs",
             "pub mod components;\npub mod pages;\n\nuse halogen::custom::CustomField;\nuse halogen::{AssetModule, Panel};\n\n\
@@ -480,7 +434,7 @@ mod tests {
 
     #[test]
     fn a_custom_page_keeps_the_props_schema_of_a_component_of_its_name() {
-        let project = Scratch::new("schema-collision");
+        let project = panel();
         project.write(
             "resources/js/halogen/rating.schema.json",
             r#"{ "title": "RatingProps" }"#,
@@ -490,7 +444,7 @@ mod tests {
             make(&project.0, &Module::Elements, "Rating", Kind::Custom, None, None, false).unwrap_err(),
             "resources/js/halogen/rating.schema.json already exists. Pass --force to overwrite it."
         );
-        assert!(!project.0.join("src/admin/pages/rating.rs").exists());
+        assert!(!project.exists("src/admin/pages/rating.rs"));
         assert_eq!(
             project.read("resources/js/halogen/rating.schema.json"),
             r#"{ "title": "RatingProps" }"#
@@ -499,7 +453,7 @@ mod tests {
 
     #[test]
     fn a_custom_pages_element_is_registered_for_every_renderer() {
-        let project = Scratch::new("element");
+        let project = panel();
 
         let notes = make(
             &project.0,
@@ -531,7 +485,7 @@ mod tests {
                 "registerHalogenElement('SalesReports', 'app-sales-reports-page', () => import('./pages/sales-reports.js'));"
             )
         );
-        assert!(!project.0.join(EXTENSIONS).exists());
+        assert!(!project.exists(EXTENSIONS));
         let admin = project.read("src/admin/mod.rs");
         assert!(
             without_layout(&admin).contains(
@@ -545,7 +499,7 @@ mod tests {
 
     #[test]
     fn a_schema_page_needs_no_component() {
-        let project = Scratch::new("schema");
+        let project = panel();
 
         let renderer = PanelRenderer::of::<Fixture>();
         make(
@@ -568,7 +522,7 @@ mod tests {
                 .read("src/admin/mod.rs")
                 .contains(".page::<pages::SettingsPage>()")
         );
-        assert!(!project.0.join(EXTENSIONS).exists());
+        assert!(!project.exists(EXTENSIONS));
         let test = project.read("tests/settings_page.rs");
         assert!(test.contains("use app::admin::pages::SettingsPage;\n"), "{test}");
         assert!(test.contains("async fn the_settings_page_opens("), "{test}");
@@ -591,7 +545,7 @@ mod tests {
 
     #[test]
     fn a_page_of_another_panel_goes_in_its_module_and_joins_it() {
-        let project = Scratch::new("other-panel");
+        let project = panel();
         project.write(
             "src/write/mod.rs",
             "use halogen::Panel;\n\npub fn panel() -> Panel<User, Write> {\n    Panel::new(PortalPolicy::view_portal)\n        \
@@ -664,7 +618,7 @@ mod tests {
 
     #[test]
     fn a_form_page_has_its_data_a_field_mount_submit_and_a_test() {
-        let project = Scratch::new("form");
+        let project = panel();
 
         let renderer = PanelRenderer::of::<Fixture>();
         let notes = make(
@@ -707,7 +661,7 @@ mod tests {
         );
         assert!(!test.contains("{{"), "{test}");
         assert!(notes.contains(&Note::Done("Created tests/newsletter_page.rs.".into())));
-        assert!(!project.0.join(EXTENSIONS).exists());
+        assert!(!project.exists(EXTENSIONS));
         assert_eq!(
             make(
                 &project.0,
@@ -725,7 +679,7 @@ mod tests {
 
     #[test]
     fn a_read_only_page_shows_its_data_with_no_submit() {
-        let project = Scratch::new("read-only");
+        let project = panel();
 
         let renderer = PanelRenderer::of::<Fixture>();
         make(
@@ -750,7 +704,7 @@ mod tests {
 
     #[test]
     fn a_profile_page_edits_the_name_and_email_and_leads_the_user_menu() {
-        let project = Scratch::new("profile");
+        let project = panel();
 
         make(
             &project.0,
@@ -784,12 +738,12 @@ mod tests {
             ),
             "{admin}"
         );
-        assert!(!project.0.join(EXTENSIONS).exists());
+        assert!(!project.exists(EXTENSIONS));
     }
 
     #[test]
     fn a_registration_page_creates_the_user_and_joins_the_panel() {
-        let project = Scratch::new("registration");
+        let project = panel();
 
         make(
             &project.0,
@@ -806,7 +760,7 @@ mod tests {
         assert!(page.contains("pub struct RegisterPage;"), "{page}");
         assert!(page.contains("impl Registration for RegisterPage {"), "{page}");
         assert!(page.contains("Rule::unique(User::email)"), "{page}");
-        assert!(!project.0.join("tests/register_page.rs").exists());
+        assert!(!project.exists("tests/register_page.rs"));
         let admin = project.read("src/admin/mod.rs");
         assert!(
             admin.contains(
@@ -818,7 +772,7 @@ mod tests {
 
     #[test]
     fn a_tenant_registration_page_creates_the_tenant_unless_its_slug_is_the_panels() {
-        let project = Scratch::new("tenant-registration");
+        let project = panel();
         let flags = Flags::default();
         let tenant = tenant_model(&flags, "RegisterPublication").unwrap();
         assert_eq!(tenant, "Publication");
@@ -862,7 +816,7 @@ mod tests {
 
     #[test]
     fn a_tenant_profile_edits_the_current_tenant() {
-        let project = Scratch::new("tenant-profile");
+        let project = panel();
         assert_eq!(
             tenant_model(&Flags::default(), "EditPublicationProfile").as_deref(),
             Ok("Publication")

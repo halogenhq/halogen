@@ -1,0 +1,4 @@
+    /// Rows of a CSV file, each written through the form as the create page writes it.
+    fn import(action: ImportAction<{{ model }}>) -> ImportAction<{{ model }}> {
+        action.columns([{{ columns }}])
+    }

@@ -1,12 +1,16 @@
+use std::collections::HashSet;
 use std::path::Path;
 
 use laravel::console::{Console, command};
 use laravel::str::Str;
+use syn::ExprPath;
+use syn::visit::Visit;
 
-use super::edit;
+use super::edit::{self, RESOURCE_HOOKS};
 use super::model::{self, Crate, Kind, Model};
-use super::project::{Flags, Note, Project, report};
-use super::stub;
+use super::project::{Edit, Flags, Note, PANEL, Project, report};
+use super::stub::resource::export_method;
+use super::stub::use_path;
 
 /// Let a model's resource export its list: a CSV file of the records that its search, filters and
 /// sort select, or an Excel workbook.
@@ -32,19 +36,19 @@ pub(super) async fn make_exporter(
 /// Adds `fn export` to `model`'s resource under the project at `base`.
 pub(crate) fn make(base: &Path, model: &str, flags: &Flags, xlsx: bool) -> Result<Vec<Note>, String> {
     let target = Target::read(base, model, flags, "export")?;
-    let columns: Vec<&str> = match flags.generate {
-        true => {
-            let table = edit::function_body(&target.source, "table").unwrap_or_default();
-            target
-                .model
-                .fields
-                .iter()
-                .filter(|f| f.relation.is_none() && !f.hidden && f.kind != Kind::PasswordHash)
-                .map(|f| f.name.as_str())
-                .filter(|column| named_at(table, &target.model.name, column).is_empty())
-                .collect()
-        }
-        false => Vec::new(),
+    let name = &target.model.name;
+    let columns: Vec<&str> = if flags.generate {
+        let shown = target.table_columns();
+        target
+            .model
+            .fields
+            .iter()
+            .filter(|f| f.relation.is_none() && !f.hidden && f.kind != Kind::PasswordHash)
+            .map(|f| f.name.as_str())
+            .filter(|column| !shown.contains(*column))
+            .collect()
+    } else {
+        Vec::new()
     };
     let mut items = vec!["ExportAction"];
     if !columns.is_empty() {
@@ -53,9 +57,9 @@ pub(crate) fn make(base: &Path, model: &str, flags: &Flags, xlsx: bool) -> Resul
     if xlsx {
         items.push("Xlsx");
     }
-    let method = stub::export_method(&target.model.name, &columns, xlsx);
-    let mut notes = target.add(base, &method, &[("halogen::export", &items)])?;
-    let panel = Project { base }.read("src/admin/mod.rs").unwrap_or_default();
+    let method = export_method(&target.project, name, &columns, xlsx);
+    let mut notes = target.put(&method, &[("halogen::export", &items)])?;
+    let panel = target.project.read(PANEL).unwrap_or_default();
     if xlsx && !panel.contains(".database_notifications::<") {
         notes.push(Note::Warn(
             "A workbook arrives as a database notification: the panel needs `database_notifications`, which \
@@ -66,39 +70,41 @@ pub(crate) fn make(base: &Path, model: &str, flags: &Flags, xlsx: bool) -> Resul
     Ok(notes)
 }
 
-/// The resource of a model, which a generator adds a method to.
-pub(super) struct Target {
+/// The resource of a model, which a generator gives a method.
+pub(super) struct Target<'a> {
+    pub(super) project: Project<'a>,
     pub(super) model: Model,
     pub(super) resource: String,
-    pub(super) file: String,
+    file: String,
     pub(super) source: String,
     method: &'static str,
 }
 
-impl Target {
+impl<'a> Target<'a> {
     /// Reads `model`, in the module tree or the file that `--path` names, and its resource under the
-    /// project at `base`, which gets the method `method`. With `--force`, an existing `method` is
-    /// removed; without it, it is an error.
-    pub(super) fn read(base: &Path, model: &str, flags: &Flags, method: &'static str) -> Result<Self, String> {
+    /// project at `base`, which gets the method `method`. An existing one is an error, unless `--force`
+    /// replaces it.
+    pub(super) fn read(base: &'a Path, model: &str, flags: &Flags, method: &'static str) -> Result<Self, String> {
         let name = model.studly();
         let project = Project { base };
-        let parsed = model::find(base, &Crate::read(base), &name, flags.path.as_deref())?.model;
+        let model = model::find(base, &Crate::read(base), &name, flags.path.as_deref())?.model;
         let resource = format!("{name}Resource");
         let file = format!("src/admin/resources/{}.rs", name.plural().snake());
         let source = project
             .read(&file)
             .map_err(|error| format!("{error}. Create the resource first, with `make:halogen-resource {name}`."))?;
-        let source = match edit::remove_method(&source, method) {
-            Some(_) if !flags.force => {
-                return Err(format!(
-                    "{resource} already has `fn {method}` in {file}. Pass --force to replace it."
-                ));
-            }
-            Some(removed) => removed,
-            None => source,
-        };
+        let written = edit::parse(&source).is_some_and(|file| {
+            edit::implementation(&file, RESOURCE_HOOKS, Some(&resource))
+                .is_some_and(|hooks| edit::method(hooks, method).is_some())
+        });
+        if written && !flags.force {
+            return Err(format!(
+                "{resource} already has `fn {method}` in {file}. Pass --force to replace it."
+            ));
+        }
         Ok(Self {
-            model: parsed,
+            project,
+            model,
             resource,
             file,
             source,
@@ -106,108 +112,107 @@ impl Target {
         })
     }
 
-    /// Adds `code`, the method, to the resource's `impl`, with the `use` lines of `imports`, or says
-    /// how to when the file has no such `impl`.
-    pub(super) fn add(&self, base: &Path, code: &str, imports: &[(&str, &[&str])]) -> Result<Vec<Note>, String> {
+    /// Puts `code`, the method, in the resource's `impl`, with the `use` lines of `imports`, or says how
+    /// to when the file has no such `impl`.
+    pub(super) fn put(&self, code: &str, imports: &[(&str, &[&str])]) -> Result<Vec<Note>, String> {
         let Self {
+            project,
             resource,
             file,
-            source,
             method,
             ..
         } = self;
-        let Some(mut edited) = edit::add_method(source, resource, code) else {
+        let put = project.edit(file, |source| {
+            let edited = edit::put_method(source, resource, method, code)?;
+            imports
+                .iter()
+                .try_fold(edited, |edited, (module, items)| edit::add_uses(&edited, module, items))
+        })?;
+        if put == Edit::Unplaced {
             let uses: String = imports
                 .iter()
-                .map(|(module, items)| format!("use {module}::{{{}}};\n", items.join(", ")))
+                .map(|(module, items)| format!("use {};\n", use_path(module, *items)))
                 .collect();
             return Ok(vec![Note::Snippet(
                 format!("Add `fn {method}` to the `impl {resource}` in {file}"),
                 format!("{uses}\n{code}"),
             )]);
-        };
-        for (module, items) in imports {
-            edited = edit::add_uses(&edited, module, items);
         }
-        Project { base }.write(file, &edited)?;
         Ok(vec![Note::Done(format!(
             "Added `fn {method}` to {resource} in {file}."
         ))])
     }
+
+    /// The model's columns that the resource's `fn table` names, as in `TextColumn::new(Post::title)`.
+    fn table_columns(&self) -> HashSet<String> {
+        let mut shown = NamedColumns {
+            model: &self.model.name,
+            columns: HashSet::new(),
+        };
+        if let Some(file) = edit::parse(&self.source)
+            && let Some(hooks) = edit::implementation(&file, RESOURCE_HOOKS, Some(&self.resource))
+            && let Some(table) = edit::method(hooks, "table")
+        {
+            shown.visit_block(&table.block);
+        }
+        shown.columns
+    }
 }
 
-/// Where `code` names `model`'s `column`, as in `TextColumn::new(Post::title)`.
-pub(super) fn named_at(code: &str, model: &str, column: &str) -> Vec<usize> {
-    let is_ident = |c: char| c.is_alphanumeric() || c == '_';
-    let needle = format!("{model}::{column}");
-    code.match_indices(&needle)
-        .map(|(at, _)| at)
-        .filter(|&at| !code[at + needle.len()..].starts_with(is_ident) && !code[..at].ends_with(is_ident))
-        .collect()
+/// Collects the columns of `model` that code names, such as `title` of `Post::title`.
+struct NamedColumns<'a> {
+    model: &'a str,
+    columns: HashSet<String>,
+}
+
+impl<'ast> Visit<'ast> for NamedColumns<'_> {
+    fn visit_expr_path(&mut self, expr: &'ast ExprPath) {
+        let mut segments = expr.path.segments.iter().rev();
+        if let (Some(column), Some(owner)) = (segments.next(), segments.next())
+            && owner.ident == self.model
+        {
+            self.columns.insert(column.ident.to_string());
+        }
+    }
 }
 
 #[cfg(test)]
 pub(super) mod tests {
-    use std::fs;
-    use std::path::PathBuf;
-
     use super::*;
+    use crate::console::scratch::Scratch;
 
-    /// A scratch project with a post model and its resource, whose table shows its title.
-    pub(crate) struct Scratch(pub(crate) PathBuf);
-
-    impl Scratch {
-        pub(crate) fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("halogen-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            let scratch = Self(dir);
-            // The modules that lead to the models, which the generators find them through.
-            scratch.write("src/lib.rs", "pub mod admin;\npub mod models;\npub mod policies;\n");
-            scratch.write(
+    /// A project with a post model and its resource, whose table shows its title.
+    pub(in crate::console) fn blog() -> Scratch {
+        Scratch::new(&[
+            ("src/lib.rs", "pub mod admin;\npub mod models;\npub mod policies;\n"),
+            (
                 "src/models/mod.rs",
                 "mod post;\nmod tag;\nmod user;\n\npub use post::Post;\npub use tag::Tag;\npub use user::User;\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/models/post.rs",
                 "#[model]\npub struct Post {\n    pub id: i64,\n    pub category_id: Option<i64>,\n    pub title: \
                  String,\n    pub excerpt: Option<String>,\n    #[default]\n    pub published: bool,\n    \
                  #[serde(skip)]\n    pub secret: String,\n    pub created_at: Timestamp,\n\n    #[belongs_to]\n    \
                  pub category: BelongsTo<Category>,\n}\n",
-            );
-            scratch.write(
+            ),
+            (
                 "src/admin/resources/posts.rs",
                 "use halogen::form::{Form, Select, TextEntry, TextInput, Toggle};\nuse halogen::table::{Table, \
                  TextColumn};\n\nuse crate::models::{Category, Post, PostPolicy};\n\n#[halogen::resource(model = \
-                 Post, policy = PostPolicy)]\nimpl halogen::ResourceHooks for PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        \
-                 form.components((\n            TextInput::new(Post::title).required(),\n            \
-                 Select::relationship(Post::category_id, Category::name).label(\"Section\"),\n            \
-                 Toggle::new(Post::published),\n            TextEntry::new(Post::created_at),\n        ))\n    \
-                 }\n\n    fn table(table: Table<Post>) -> Table<Post> {\n        \
-                 table.columns((TextColumn::new(Post::title),))\n    }\n}\n",
-            );
-            scratch
-        }
-
-        pub(crate) fn write(&self, file: &str, contents: &str) {
-            let path = self.0.join(file);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, contents).unwrap();
-        }
-
-        pub(crate) fn read(&self, file: &str) -> String {
-            fs::read_to_string(self.0.join(file)).unwrap()
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
+                 Post, policy = PostPolicy)]\nimpl halogen::ResourceHooks for PostResource {\n    fn form(form: \
+                 Form<Post>) -> Form<Post> {\n        form.components((\n            \
+                 TextInput::new(Post::title).required(),\n            Select::relationship(Post::category_id, \
+                 Category::name).label(\"Section\"),\n            Toggle::new(Post::published),\n            \
+                 TextEntry::new(Post::created_at),\n        ))\n    }\n\n    fn table(table: Table<Post>) -> \
+                 Table<Post> {\n        table.columns((TextColumn::new(Post::title),))\n    }\n}\n",
+            ),
+        ])
     }
 
     #[test]
     fn exports_the_table_or_with_generate_the_models_other_columns() {
-        let project = Scratch::new("make-exporter");
+        let project = blog();
 
         let notes = make(&project.0, "Post", &Flags::with(false, false), false).unwrap();
         assert_eq!(
@@ -240,7 +245,7 @@ pub(super) mod tests {
 
     #[test]
     fn a_model_without_a_resource_is_an_error() {
-        let project = Scratch::new("make-exporter-errors");
+        let project = blog();
         project.write("src/models/tag.rs", "#[model]\npub struct Tag {\n    pub id: i64,\n}\n");
         let error = make(&project.0, "Tag", &Flags::with(false, false), false).unwrap_err();
         assert!(
@@ -250,9 +255,19 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_column_is_named_whole() {
-        assert_eq!(named_at("TextColumn::new(Post::title)", "Post", "title"), [16]);
-        assert!(named_at("TextColumn::new(Post::title_case)", "Post", "title").is_empty());
-        assert!(named_at("TextColumn::new(BlogPost::title)", "Post", "title").is_empty());
+    fn a_resource_without_hooks_gets_the_method_to_paste() {
+        let project = blog();
+        project.write("src/admin/resources/posts.rs", "// Post::title\n");
+        assert_eq!(
+            make(&project.0, "Post", &Flags::with(false, false), false).unwrap(),
+            [Note::Snippet(
+                "Add `fn export` to the `impl PostResource` in src/admin/resources/posts.rs".into(),
+                format!(
+                    "use halogen::export::ExportAction;\n\n{}",
+                    export_method(&project.project(), "Post", &[], false)
+                ),
+            )]
+        );
+        assert_eq!(project.read("src/admin/resources/posts.rs"), "// Post::title\n");
     }
 }
