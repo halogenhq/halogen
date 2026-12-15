@@ -810,7 +810,7 @@ describe('ActionTrigger', () => {
         expect(classes).not.toContain('size-control-sm');
     });
 
-    // P72 audit 3: the density's token, which the stylesheet orders after the registry's size, sets the height.
+    // P72 audit 3: the density's token sets the height, in place of the registry's size.
     it.each([
         ['sm', 'button', 'h-7', 'h-control-sm'],
         ['md', 'button', 'h-8', 'h-control'],
@@ -818,16 +818,14 @@ describe('ActionTrigger', () => {
         ['sm', 'link', 'h-7', 'h-control-sm'],
         ['sm', 'iconButton', 'size-7', 'size-control-sm'],
         ['md', 'iconButton', 'size-8', 'size-control'],
-    ] as const)('sizes a %s %s by its registry size and the density token', (size, view, registry, token) => {
+    ] as const)("sizes a %s %s by the density's token, not its registry size", (size, view, registry, token) => {
         const classes = triggerClasses({ ...archive, icon: 'pencil', size }, view).split(' ');
-        expect(classes).toContain(registry);
         expect(classes).toContain(token);
+        expect(classes).not.toContain(registry);
     });
 
     it("sizes a trigger without a size as a row's, which its place may raise", () => {
-        const classes = triggerClasses(archive, 'button').split(' ');
-        expect(classes).toContain('h-7');
-        expect(classes).toContain('h-control-sm');
+        expect(triggerClasses(archive, 'button').split(' ')).toContain('h-control-sm');
         expect(triggerClasses({ ...archive, size: 'xs' }, 'button')).not.toContain('control');
     });
 
@@ -853,7 +851,6 @@ describe('ActionTrigger', () => {
             />,
         );
         const trigger = screen.getByRole('button', { name: /Archive/ });
-        expect(trigger.className).toContain('h-9');
         expect(trigger.className).toContain('h-control-lg');
         expect(trigger.firstElementChild?.textContent).toBe('Archive');
         expect(trigger.children[1].tagName.toLowerCase()).toBe('svg');
