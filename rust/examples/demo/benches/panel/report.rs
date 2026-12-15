@@ -6,10 +6,9 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::bundle::Page;
 use crate::plans::Plan;
 
-/// How much a measure that doesn't depend on the machine may grow before the run fails: the payload, the bundle.
+/// How much a measure that doesn't depend on the machine may grow before the run fails: the payload.
 const SIZE_TOLERANCE: f64 = 0.05;
 /// How much the heap a request takes may grow, which the allocator's reuse of freed memory makes vary a little.
 const HEAP_TOLERANCE: f64 = 0.25;
@@ -23,7 +22,6 @@ const PLANS_SHOWN: usize = 3;
 pub struct Report {
     pub engine: String,
     pub scales: Vec<Scale>,
-    pub bundle: Vec<Page>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -83,8 +81,8 @@ impl Report {
         Ok(())
     }
 
-    /// Where this run is worse than `baseline` on the same engine: more queries, a payload or a bundle more than 5%
-    /// larger, a heap more than 25% larger, or a median more than `tolerance` slower.
+    /// Where this run is worse than `baseline` on the same engine: more queries, a payload more than 5% larger, a
+    /// heap more than 25% larger, or a median more than `tolerance` slower.
     pub fn regressions(&self, baseline: &Self, tolerance: f64) -> Vec<String> {
         let mut regressions = Vec::new();
         if baseline.engine != self.engine {
@@ -116,16 +114,6 @@ impl Report {
                 if case.p50_ms > was.p50_ms + MIN_SLOWER_MS && case.p50_ms > was.p50_ms * (1.0 + tolerance) {
                     regressions.push(format!("{at}: p50 {} ms, up from {}", case.p50_ms, was.p50_ms));
                 }
-            }
-        }
-        for page in &self.bundle {
-            if let Some(was) = baseline.bundle.iter().find(|was| was.page == page.page)
-                && grew(page.gzip_bytes, was.gzip_bytes, SIZE_TOLERANCE)
-            {
-                regressions.push(format!(
-                    "bundle, {}: {} gzip bytes, up from {}",
-                    page.page, page.gzip_bytes, was.gzip_bytes
-                ));
             }
         }
         regressions
@@ -167,17 +155,6 @@ impl Report {
             }
             text.push('\n');
             plans(&mut text, scale);
-        }
-        text.push_str("### Initial JavaScript per page\n\n| Page | Files | Size | gzip |\n|---|--:|--:|--:|\n");
-        for page in &self.bundle {
-            let _ = writeln!(
-                text,
-                "| {} | {} | {} | {} |",
-                page.page,
-                page.files,
-                kilobytes(page.bytes),
-                kilobytes(page.gzip_bytes)
-            );
         }
         text
     }

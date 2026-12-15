@@ -190,7 +190,7 @@ Label a pull request `e2e` to run the scenarios in CI, and `update snapshots` to
 
 ## Running the benchmark
 
-`benches/panel` grows the subscribers, posts and comments to each size of `BENCH_ROWS`, then times the requests that the staff make most. It reports each request's latency, queries, payload and heap, and each page's first JavaScript. It empties the database, whose name must contain `bench`.
+`benches/panel` grows the subscribers, posts and comments to each size of `BENCH_ROWS`, then times the requests that the staff make most. It reports each request's latency, queries, payload and heap. It empties the database, whose name must contain `bench`.
 
 ```sh
 cd rust

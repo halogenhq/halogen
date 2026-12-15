@@ -1,11 +1,14 @@
 //! What the bench measures at each scale: the visits the staff make most, as the panel's own pages make them (Inertia
 //! visits with the asset version), and the writes that touch the most rows.
 
+use std::io::Write;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use app::admin::resources::{CommentResource, PostResource, SubscriberResource};
 use app::models::{Post, Role, Subscriber, SubscriberStatus, User};
+use flate2::Compression;
+use flate2::write::GzEncoder;
 use halogen::action::DeleteBulkAction;
 use halogen::export::MAX_ROWS;
 use halogen::table::SortDirection;
@@ -485,7 +488,7 @@ impl Run<'_> {
             p99_ms: millis(percentile(&times, 99)),
             queries: *percentile(&sorted(queries), 50),
             bytes: payload.len(),
-            gzip_bytes: crate::bundle::gzip_len(&payload),
+            gzip_bytes: gzip_len(&payload),
             peak_heap_kb: percentile(&sorted(heap), 50) / 1024,
             rows: None,
             plans: plans::explain(&self.settings.engine, statements).await,
@@ -532,4 +535,11 @@ fn percentile<T>(values: &[T], percent: usize) -> &T {
 
 fn millis(duration: &Duration) -> f64 {
     (duration.as_secs_f64() * 10_000.0).round() / 10.0
+}
+
+/// The size of `bytes` compressed as a server compresses them, with gzip's default level.
+fn gzip_len(bytes: &[u8]) -> usize {
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+    encoder.write_all(bytes).expect("compressing into memory");
+    encoder.finish().expect("compressing into memory").len()
 }
