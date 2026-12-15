@@ -65,7 +65,7 @@ This `panel()` enables transactions and unsaved-change alerts. It imports `Redir
 
 ::include[../../../rust/examples/shop/docs/panels/src/configuration.rs#panels/configuration/2]{meta='title="src/admin/mod.rs"'}
 
-A resource can override the redirects. Versioned updates use a transaction to hold their row lock. Custom pages supply their own `transaction` implementation. Rolling back a write leaves external side effects in place.
+A resource can override the redirects. The transactions cover the pages' writes too: a schema page's submit, each page's header actions and a custom page's handlers. Versioned updates use a transaction to hold their row lock. Rolling back a write leaves external side effects in place.
 
 ## Files
 
@@ -173,7 +173,7 @@ Declare [ownership or sharing](../tenancy/ownership.md) on each model-backed res
 | `broadcasting` | Off | [Broadcast writes](../realtime/set-up.md) |
 | `global_search_debounce`, `global_search_key_bindings` | 500 milliseconds, `Cmd+K` / `Ctrl+K` | [Palette delay and shortcuts](command-palette.md) |
 | `global_search_provider`, `without_global_search` | No providers, search on | Add [sources](../resources/global-search.md) or disable record search |
-| `access_tokens`, `oauth_store` | Off | [Client grants](../integrations/access.md) and [OAuth storage](../integrations/oauth.md) |
+| `access_tokens`, `oauth` | Off | [Client grants](../integrations/access.md) and [OAuth storage](../integrations/oauth.md) |
 | `mcp`, `api`, `without_ui` | Browser pages only | Serve [MCP](../integrations/mcp-server.md) or an [HTTP API](../integrations/http-api.md), optionally without pages |
 | `asset_module`, `stylesheet` | No additions | [Application assets](../extending/asset-modules.md) |
 | `theme`, `theme_preset` | Renderer defaults | [Theme files or preset](../extending/themes.md) |

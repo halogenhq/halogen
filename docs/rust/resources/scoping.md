@@ -12,37 +12,37 @@ prerequisites:
 filament: getEloquentQuery
 ---
 
-Hide archived products from staff across the panel, including at bookmarked record URLs. Apply the restriction to the resource query. Its [policy](authorization.md) still decides which operations users can perform on the remaining records.
+Hide archived products from staff across the panel, bookmarked record URLs included. Put the restriction in the resource's query. Its [policy](authorization.md) still decides what users may do with the records that remain.
 
 ## Narrow the base query
 
-In `ProductResource::query`, use `Builder::when` to exclude `ProductStatus::Archived` for anyone who isn't an admin. Return the builder without running it.
+`ProductResource::query` takes the builder, the user and the registration's configuration. With `Builder::when`, it leaves out `ProductStatus::Archived` for anyone who isn't an admin, and returns the builder without running it.
 
 ::include[../../../rust/examples/shop/docs/resources/src/scoping.rs#resources/scoping/1]{meta='title="src/admin/resources/products.rs"'}
 
-This synchronous hook receives the tenant's query on a tenant panel. Keep that builder so the tenant restriction survives. A staff member who opens an archived product gets `404`.
+The hook receives the user as `Option<&User>`: a guest of a panel with [guest access](../users-and-access/guest-access.md) is `None`. A resource that no guest reaches returns `halogen::reaches_nothing(query)` for one, as this one does. On a panel with tenants, the hook receives the tenant's query, so keep that builder and the tenant's restriction stays. A member of staff who opens an archived product gets a `404`.
 
 ## Keep all entry points consistent
 
-The scope applies before list searches, filters, tabs, groups, counts and selections. Halogen also uses it to find records for actions, bulk writes, editable cells, import updates and exports.
+The scope applies before the list's searches, filters, tabs, groups, counts and selections. Halogen also finds the records of actions, bulk writes, editable cells, import updates and exports through it.
 
-The related resource scopes relationship options, manager rows, attach pickers and related entries. An inaccessible submitted key fails validation. In widgets, apply the scope with `Context::scope`.
+The related resource's scope bounds relationship options, a manager's rows, attach pickers and related entries, and a submitted key out of reach fails validation. A widget applies the scope with `Context::scope`.
 
 ## Reuse the scope in application queries [#reuse-the-scope-in-your-own-code]
 
-Count products with fewer than ten units by starting with `ProductResource::scoped_query(user)?`. The `running_out` helper then adds the stock condition and awaits the count.
+Count the products with fewer than ten units from `ProductResource::scoped_query(user)?`. The `running_out` helper adds the stock's condition and awaits the count.
 
 ::include[../../../rust/examples/shop/docs/resources/src/scoping.rs#resources/scoping/2]{meta='title="src/admin/stock.rs"'}
 
-`Product::query()` starts outside the resource. Calling the hook directly adds only its own predicate. The resource helper also applies tenant ownership and excludes trashed rows. In a tenant panel, jobs and commands must identify a tenant before calling it.
+`Product::query()` starts outside the resource, and calling the hook adds its own condition alone. `scoped_query` adds the tenant's ownership and leaves out trashed rows too. On a panel with tenants, a job or a command identifies a tenant before it calls it.
 
 ## Distinguish filters from access
 
-Use tabs, saved views and filters for restrictions the user can clear. Put [access boundaries](../concepts/authorization.md) in the scope. A count that should match the visible table also needs the current filters and search. [Resource widgets](widgets.md) can read that state.
+Tabs, saved views and filters hold the restrictions that the user may clear. [Access boundaries](../concepts/authorization.md) go in the scope. A count that matches the visible table needs the current filters and search too, which [resource widgets](widgets.md) read.
 
 ## Verify isolation
 
-Try the same archived product as staff and as an admin. Check the list, direct URLs and writes. If the list hides the product but the count includes it, look for a raw model query in the count.
+Open one archived product as staff and as an admin, through the list, a direct URL and a write. When the list hides the product and a count includes it, look for a raw model query in the count.
 
 ## See also
 

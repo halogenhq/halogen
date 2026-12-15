@@ -1,6 +1,6 @@
 ---
 title: Run code around a write
-description: Check a write and change validated form data in resource hooks.
+description: Check a write and change validated form data in the resource's hooks.
 type: how-to
 related:
   - concepts/writes
@@ -12,7 +12,7 @@ prerequisites:
 filament: Lifecycle hooks
 ---
 
-Use a [policy](authorization.md) to decide who may write. During [the resource write](../concepts/writes.md), hooks can check the record, supply trusted values and run follow-up work.
+A [policy](authorization.md) decides who may write. During [the resource write](../concepts/writes.md), the hooks of the resource's `impl halogen::ResourceHooks` check the record, supply trusted values and run follow-up work. Each hook is a method of the trait with a default, so a misspelt name or a wrong signature fails to compile.
 
 ## Refuse a validated write
 
@@ -20,74 +20,72 @@ In `CustomerResource::before_delete`, count the customer's pending and processin
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/1]{meta='title="src/admin/resources/customers.rs"'}
 
-The refusal stops deletion and shows a danger toast. A bulk deletion can skip that customer and continue. A client error during a form submission preserves the input.
+The refusal stops the delete and shows a danger toast. A bulk delete skips that customer and continues. A client error during a form submission keeps the input.
 
 | Hook | Arguments in order |
 |---|---|
-| `before_create` | Acting user |
-| `before_save` | Stored record and acting user |
+| `before_create` | Extra input and acting user |
+| `before_save` | Stored record, extra input and acting user |
 | `before_delete` | Record to delete and acting user |
 
 ## Run follow-up work
 
-`after_create` and `after_save` receive the saved record and the user. `after_delete` receives a copy of the deleted record and the user. This product resource uses `laravel::storage` to delete each image from the public disk.
+`after_create` and `after_save` receive the saved record, the extra input and the user. `after_delete` receives a copy of the deleted record and the user. This product resource uses `laravel::storage` to delete each image from the public disk.
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/2]{meta='title="src/admin/resources/products.rs"'}
 
-A database rollback can't restore a file. Defer deletion until commit if the write can still fail. If you support restoring products, keep their images until permanent deletion.
+A database rollback can't restore a file. Defer the delete until commit if the write can still fail. If you restore products, keep their images until the permanent delete.
 
 ## Change validated values [#change-the-forms-values-before-theyre-written]
 
-Use `mutate_before_create` and `mutate_before_save` to pass the same `&mut FormData<Order>` to `stamp_shipment`. The save hook also receives the stored order.
+`mutate_before_create` and `mutate_before_save` pass the same `&mut FormData<Order>` to `stamp_shipment`. The save hook also receives the stored order.
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/3]{meta='title="src/admin/resources/orders.rs"'}
 
-The helper sets a shipment time only for a shipped order with an explicitly empty time. `Some(None)` means the user supplied an empty optional value. An outer `None` means the field was absent.
+The helper sets a shipment time only for a shipped order with an explicitly empty time. `Some(None)` means the user sent an empty optional value. An outer `None` means the field was absent.
 
-Use `FormData::insert` to change a value through a mutable reference. The column determines its input type. Supply trusted values because validation has already run. Only writable form columns reach model setters, and the panel supplies tenant ownership.
+`FormData::insert` changes a value through the mutable reference, typed by the column. Validation has already run, so supply trusted values. Only the form's writable columns reach the model's setters, and the panel supplies tenant ownership.
 
 ## Change initial form values [#change-what-the-form-shows]
 
-For shipped or delivered orders with no shipment time, `mutate_before_fill` displays the placement time in the picker.
+For a shipped or delivered order with no shipment time, `mutate_before_fill` shows the placement time in the picker.
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/4]{meta='title="src/admin/resources/orders.rs"'}
 
-Filling the form leaves storage untouched. The value appears on Edit, in simple edit modals and on View when it displays the form. An editor can change it before saving.
+Filling the form writes nothing. The value shows on Edit, in a simple resource's edit modal and on View when it shows the form. An editor can change it before saving.
 
 ## Keep operation order explicit
 
-1. Halogen authorizes Create or Edit and checks applicable locks and versions.
-2. It validates and decodes input, stores uploads and calls the mutation hook.
-3. It runs the before hook, writes the model and synchronizes relationships.
-4. It dispatches record events and runs the after hook. Only a change triggers `RecordUpdated`.
+1. Halogen authorizes Create or Edit and checks the form's lock and the record's version.
+2. It validates and decodes the input, stores the uploads and calls the mutation hook.
+3. It runs the before hook, writes the model and syncs relationships.
+4. It dispatches the record event and runs the after hook. Only a change dispatches `RecordUpdated`.
 
-Delete runs `before_delete`, removes or trashes the record, dispatches `RecordDeleted` and calls `after_delete`. Pages, simple modals, built-in writes and import rows share the applicable hooks.
+A delete runs `before_delete`, removes or trashes the record, dispatches `RecordDeleted` and calls `after_delete`. Pages, simple modals, built-in actions and import rows share the hooks.
 
 ## Errors and transactions
 
-A hook returns `laravel::Result<()>` and can be async. Inside a transaction, even an after hook's error rolls back database changes. A resource can override the panel's transaction preference. Version checks, locks and relationship synchronization can require a transaction.
+Every hook that can read or write the database is `async` and returns `laravel::Result<()>`. Write it as `async fn`. Inside the write's transaction, an after hook's error rolls back the database changes too. A resource overrides the panel's [`database_transactions`](../panels/configuration.md) with its own argument. A version check, a form lock and relationship syncs run in a transaction either way.
 
-Use [event listeners](../reference/events.md) for shared work. Listeners that run at dispatch participate in the write transaction. Others wait for commit.
+Use [event listeners](../reference/events.md) for shared work. A listener that runs at dispatch joins the write's transaction. The others wait for commit.
 
 ## Read extra input
 
-Declare `input` on the resource to receive its typed value immediately before the user in create and save hooks. Adding the argument alone produces this diagnostic.
+The create and save hooks take the resource's extra input before the user. Declare it with `input = OrderInput`, and the hooks take `&OrderInput`. A resource without one takes `&()`, which the hook names `_input: &()`.
 
-```text
-`after_save` takes the resource's extra input before the user, which needs `#[halogen::resource(.., input = PostInput)]`
-```
-
-Import rows use serde defaults for extra input. Scope queries you issue in hooks to the tenant yourself.
+Import rows decode extra input with serde defaults. Scope the queries you run in a hook to the tenant yourself.
 
 ## Troubleshooting
 
-Check the hook name if the macro reports an unknown function.
+A misspelt hook isn't a method of `ResourceHooks`:
 
 ```text
-`after_saved` isn't a function that the resource reads: did you mean `after_save`?
+error[E0407]: method `after_saved` is not a member of trait `halogen::ResourceHooks`
 ```
 
-If you expected a hook during a custom action, check its handler. A direct model update bypasses the resource's save hooks.
+The compiler suggests the hook you meant. A hook with other arguments, or a sync one where the trait's is `async`, fails against the trait's signature, which the error shows.
+
+A custom action runs no resource hook. A direct model update skips the resource's save hooks.
 
 ## See also
 

@@ -11,60 +11,62 @@ prerequisites:
   - concepts/writes
 ---
 
-Use a record store to browse and delete product photos on disk. A `RecordStore` extends a [table source](../tables/custom-data.md) with lookup and write operations. Halogen keeps [validation and policy checks](../concepts/writes.md) around those calls.
+Browse and delete product photos on disk through a record store. A `RecordStore` extends a [table source](../tables/custom-data.md) with lookups and writes, and Halogen keeps [validation and the policy's checks](../concepts/writes.md) around those calls.
 
 ## Define rows and accessible operations
 
-Define a `ProductPhoto` row and a `ProductPhotos` singleton. The file name is the route key. The shared `photo` helper confines lookups and deletions to files directly under `products/` on the public disk.
+Define a `ProductPhoto` row and a `ProductPhotos` singleton. The file's name is the route key. The shared `photo` helper keeps lookups and deletes to the files directly under `products/` on the public disk.
 
 ::include[../../../rust/examples/shop/src/stores/product_photos.rs#resources/record-stores/1]{meta='title="src/stores/product_photos.rs"'}
 
-`records` collects the directory, reads sizes, filters by name and applies the requested sorts before slicing the page. The name breaks ties. This approach reads the whole folder on each request. For a large collection, push sorting and paging into the data source.
+`records` collects the directory, reads the sizes, filters by name and sorts as asked before it slices the page, and the name breaks ties. This reads the whole folder on each request, so for a large collection push the sorting and paging into the source of the data.
 
-Declare supported filters, search and sorts on `TableSource<User>`. Boot requires sorting by the `#[row(key)]` column. These photos are shared. For private rows, enforce the user's and tenant's boundaries in every method, including direct lookups.
+Declare the supported filters, search and sorts on `TableSource<User>`. The boot check needs a sort by the `#[row(key)]` column. These photos are shared. For private rows, keep each method, direct lookups included, to the user's and the tenant's records.
 
 ## Declare capabilities
 
-List supported operations in `CAPABILITIES`. The photo store declares only `Find` and `Delete`.
+`CAPABILITIES` lists the operations the store supports. The photo store declares `Find` and `Delete` alone.
 
 | Capability | Method | Result |
 |---|---|---|
-| `Find` | `find(key, user)` | Accessible row or `None` |
-| `Create` | `create(data, user)` | Created row |
-| `Update` | `update(key, version, data, user)` | `Stored::Saved` or `Stored::Stale` without a write |
-| `Delete` | `delete(key, user)` | Removal of the accessible row |
+| `Find` | `find(key, user)` | The row the user reaches, or `None` |
+| `Create` | `create(data, user)` | The created row |
+| `Update` | `update(key, version, data, user)` | `Stored::Saved`, or `Stored::Stale` without a write |
+| `Delete` | `delete(key, user)` | The row the user reaches, removed |
 
-Unsupported methods return errors. Supply an external revision with `version(record)` and compare it atomically during `update`. Without a revision, Halogen compares a hash of the Edit values before calling the store. That check can't guard against changes during the call.
+A method the store doesn't support returns an error. `version(record)` supplies an external revision, which `update` compares atomically. Without one, Halogen compares a hash of the Edit values before it calls the store, which can't catch a change during the call.
 
 ## Register the resource
 
-Export both types from `crate::stores`. Set `store = ProductPhotos` and register `ProductPhotoResource` on the panel. The list sorts largest first and offers pages of 25 or 50 files.
+Export both types from `crate::stores`. `#[halogen::resource(store = ProductPhotos, ..)]` goes on the resource's `impl halogen::StoreHooks`, and the panel registers `ProductPhotoResource`. The list sorts largest first and offers pages of 25 or 50 files.
 
 ::include[../../../rust/examples/shop/docs/resources-data/tests/samples/record_stores.rs#resources/record-stores/2]{meta='title="src/admin/resources/photos.rs"'}
 
-`ProductPhotoPolicy` lets the team browse. Only admins can delete, and only after removing the photo from every product. Users add and change images through the product form.
+`StoreHooks` takes the form, the table, an infolist, rules and the action lists: `record_actions`, `toolbar_actions`, `edit_header_actions` and `view_header_actions`. The store filters, searches and sorts the records itself, so a model resource's other hooks, `query` among them, aren't the trait's and fail to compile.
 
-Without explicit labels and slug, Halogen derives them from the row type. Writable stores receive validated data. Field errors return to the form and stale versions open the merge dialog.
+`ProductPhotoPolicy` lets the team browse. Only admins delete, and only after the photo leaves every product. Users add and change images through the product's form.
+
+Without labels and a slug of its own, Halogen derives them from the row's type. A store that writes receives validated data. Field errors go back to the form, and a stale version opens the merge dialog.
 
 ## Match exposed pages to storage
 
-List always exists. The three `without_*_page` flags remove Create, Edit and View routes and their default links. Boot compares enabled operations and table controls with the store's capabilities.
+The list always exists. The three `without_*_page` flags remove the Create, Edit and View routes and their default links. The boot check compares the enabled operations and the table's controls with the store's capabilities.
 
-Store writes have no shared database transaction. Bulk actions process individual records. Atomic runs fail before writing. Stores reject relationship management, replacement writes, resource widgets and soft deletes.
+A store's writes share no database transaction. Bulk actions process each record on its own, and atomic runs fail before writing. A store resource has no relationship management, replacement writes, resource widgets or soft deletes.
 
 ```text
 `soft_deletes` needs a model's deletion time, which a store-backed resource has none of: remove it
 ```
 
-Remove an unsupported control or implement its method and declare the capability.
+Remove the control the store can't serve, or implement its method and declare the capability.
 
 ## Check the store contract
 
-In the integration test, bring `app::stores` into the crate root for the `crate::stores` import. Fake the public disk and put three photos inside the folder and a logo outside it.
+In the integration test, bring `app::stores` into the crate's root for the `crate::stores` import. Fake the public disk and put three photos in the folder and a logo outside it.
 
 ::include[../../../rust/examples/shop/docs/resources-data/tests/samples/record_stores.rs#resources/record-stores/4]{meta='title="tests/photos.rs"'}
 
-`StoreFixtures` lists allowed keys, two expected matches for **aria**, the size sort and an inaccessible key. The two Aria photos are the same size, so the check sees the sort break a tie. `assert_store_conforms` checks key ordering and unsupported operations too. A store with deletion support cleans up rows the checks create. Follow with [page tests](../testing/resources.md) using string keys.
+`StoreFixtures` lists the allowed keys, the two matches of **aria**, the size sort and a key out of reach. The two Aria photos are the same size, so the check sees the sort break a tie. `assert_store_conforms` checks the order of the keys and the unsupported operations too. A store that deletes cleans up the rows that the checks create. Follow with [page tests](../testing/resources.md) on string keys.
 
 ## See also
 
