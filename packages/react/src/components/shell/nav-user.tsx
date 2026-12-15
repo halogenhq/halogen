@@ -7,9 +7,9 @@ import {
     isPanelUrl,
     initials,
 } from '@halogenhq/core';
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { ChevronsUpDownIcon, LogInIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
-import { Fragment, useRef } from 'react';
+import { Fragment, memo, useRef } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { AliasedIcon, Icon } from '@/components/icon';
 import { RenderHook, useRenderHook } from '@/components/render-hook';
@@ -30,10 +30,12 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
+import { useAuth, usePanel } from '@/lib/panel-context';
 
 // A guest of a panel with guest access has a "Log in" link in the menu's place.
-export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
-    const { panel, auth } = usePage().props;
+export const NavUser = memo(function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
+    const panel = usePanel();
+    const auth = useAuth();
     const { overPage } = useShellSidebar();
     const { appearance, updateAppearance } = useAppearance();
     const t = useTranslator();
@@ -225,7 +227,7 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
             {runner.modal}
         </>
     );
-}
+});
 
 function LoginLink({ placement, url }: { placement: 'sidebar' | 'topbar'; url: string }) {
     const t = useTranslator();
