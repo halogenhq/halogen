@@ -88,9 +88,8 @@ export function scenePage(scene: Scene): ScenePage {
         page.url = `/admin/${scene.resource.slug}`;
         Object.assign(page.props, resourcePageProps(scene));
     }
-    if (isScene(scene, 'list')) {
-        page.props.savedViews = scene.props?.savedViews ?? null;
-        if (scene.resource.table.headerActions.length > 0) page.props[managerProp('posts')] = listProps(scene).manager;
+    if (isScene(scene, 'list') && scene.resource.table.headerActions.length > 0) {
+        page.props[managerProp('posts')] = listProps(scene).manager;
     }
     if (isScene(scene, 'dashboard')) {
         page.url = scene.dashboard.url;
@@ -283,6 +282,8 @@ function ListPage({ scene }: { scene: ListScene }) {
             summaries={props?.summaries}
             tabCounts={props?.tabCounts}
             searchCapped={props?.searchCapped}
+            savedViews={props?.savedViews}
+            url="/admin/posts"
         />
     );
 }

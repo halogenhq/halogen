@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `useFormStore` binds the form session and takes one options object: `useFormStore({ components, operation, record, endpoint, live, actions, draft, draftKey, autosave })`.
 - The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, and `FormStore.autosave` is the last autosave's status.
 - A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
+- A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
 - `FormStoreValues` is `FormValues`, the one type of a form's values.
 - `@halogenhq/core` depends on `laravel-precognition`.
 - `halogen::testing::HttpCases` runs each HTTP case as a test of its own from a target with `harness = false`, with the case's `env`, and `only`, `except`, `known_missing` and `acting_as_first` replace `case`, `HttpCase` and `assert_passes`.
@@ -153,6 +154,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A cached widget's key no longer depends on the toolchain that built the application.
 - The dates of access tokens, connected AI clients and passkeys follow the panel's formatting locale, not the browser's.
 - The table of contents marks a section whose heading holds a line break.
+- A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 
 ## [0.3.0] - 2026-12-15
 

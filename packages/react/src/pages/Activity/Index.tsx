@@ -1,4 +1,4 @@
-import type { ActivityEntry, ActivityIndexProps, SharedProps } from '@halogenhq/core';
+import type { ActivityEntry, ActivityIndexProps, ResourceRecord, SharedProps } from '@halogenhq/core';
 import { ActivityChanges } from '@/components/activity-timeline';
 import { DataTable } from '@/components/table/data-table';
 import { useTranslator } from '@/lib/i18n';
@@ -16,9 +16,13 @@ export default function Index({ resource, records, can, recordUrls, query }: Pro
             can={can}
             recordUrls={recordUrls}
             query={query}
-            renderExpansion={(record) => <EntryChanges entry={record.entry as ActivityEntry} />}
+            renderExpansion={entryChanges}
         />
     );
+}
+
+function entryChanges(record: ResourceRecord) {
+    return <EntryChanges entry={record.entry as ActivityEntry} />;
 }
 
 function EntryChanges({ entry }: { entry: ActivityEntry }) {

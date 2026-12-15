@@ -47,6 +47,10 @@ vi.mock(import('@/lib/panel-context'), async (original) => {
             const locale = context.useLocaleOf(panel, translations);
             return use(context.LocaleContext) ?? locale;
         },
+        usePlace: () => {
+            const place = context.placeOf(usePage());
+            return use(context.PlaceContext) ?? place;
+        },
     };
 });
 

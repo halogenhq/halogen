@@ -5,6 +5,7 @@ import type { ComponentType, ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import AppLayout from '@/layouts/app-layout';
+import { takeCommits } from '@/test/commits';
 import { PageContext, reload, visit, type SharedPage } from '@/test/page';
 
 vi.mock('@inertiajs/react', async (original) => ({
@@ -14,21 +15,16 @@ vi.mock('@inertiajs/react', async (original) => ({
 }));
 vi.unmock('@/lib/panel-context');
 
-const commits = vi.hoisted((): string[] => []);
-
 // Every link of the sidebar, its brand's and its user menu's included, draws through one of the two.
 vi.mock('@/components/ui/sidebar', async (original) => {
     const actual = await original<typeof import('@/components/ui/sidebar')>();
-    const { createElement, Profiler } = await import('react');
-    const counted = (Link: ComponentType<any>) =>
-        function Counted(props: { render?: ReactElement<{ href?: string }> }) {
-            const id = props.render?.props.href ?? 'menu';
-            return createElement(Profiler, { id, onRender: () => commits.push(id) }, createElement(Link, props));
-        };
+    const { counted } = await import('@/test/commits');
+    const link = (Part: ComponentType<any>) =>
+        counted(Part, (props: { render?: ReactElement<{ href?: string }> }) => props.render?.props.href ?? 'menu');
     return {
         ...actual,
-        SidebarMenuButton: counted(actual.SidebarMenuButton),
-        SidebarMenuSubButton: counted(actual.SidebarMenuSubButton),
+        SidebarMenuButton: link(actual.SidebarMenuButton),
+        SidebarMenuSubButton: link(actual.SidebarMenuSubButton),
     };
 });
 
@@ -82,8 +78,7 @@ afterEach(() => {
 describe("the shell's renders", () => {
     it('are the one item whose badge a badge response changes', () => {
         const { rerender } = render(on(page));
-        expect(commits).toEqual(expect.arrayContaining(['/admin', '/admin/categories', '/admin/tags', 'menu']));
-        commits.length = 0;
+        expect(takeCommits()).toEqual(expect.arrayContaining(['/admin', '/admin/categories', '/admin/tags', 'menu']));
         rerender(
             on(
                 reload(page, {
@@ -93,16 +88,16 @@ describe("the shell's renders", () => {
         );
         expect(screen.getByRole('link', { name: 'Posts' }).getAttribute('aria-describedby')).toBeTruthy();
         expect(screen.getByText('4')).toBeTruthy();
-        expect(commits).toEqual(['/admin/posts']);
+        expect(takeCommits()).toEqual(['/admin/posts']);
     });
 
     it('are none on a visit to the same page, and the items it leaves and opens on another', () => {
         const { rerender } = render(on(page));
-        commits.length = 0;
+        takeCommits();
         rerender(on(visit(page)));
-        expect(commits).toEqual([]);
+        expect(takeCommits()).toEqual([]);
         rerender(on(visit({ ...page, url: '/admin/tags' })));
         expect(screen.getByRole('link', { name: 'Tags' }).getAttribute('aria-current')).toBe('page');
-        expect([...commits].sort()).toEqual(['/admin/posts', '/admin/tags']);
+        expect(takeCommits()).toEqual(['/admin/posts', '/admin/tags']);
     });
 });

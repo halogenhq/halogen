@@ -4,23 +4,28 @@ import {
     type Alignment,
     type Color,
     type Column,
+    type RecordActionState,
     type ResourceRecord,
     isPanelUrl,
+    sameJson,
 } from '@halogenhq/core';
 import { isEditableColumn, type RowTarget } from '@halogenhq/core/table';
 import { config, Link } from '@inertiajs/react';
+import { Subscribe } from '@tanstack/react-table';
 import { CheckboxIndicator, Checkbox as CheckboxRoot } from '@ui-sdk/react/checkbox';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CheckIcon, MinusIcon } from 'lucide-react';
 import { createContext, use, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import type { SelectedRecords } from '@/components/actions/record-actions';
 import type { CellEdit } from '@/components/columns/cell-write';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { fieldSurface } from '@/components/fields/control-state';
 import { Checkbox } from '@/components/ui/checkbox';
+import { isNoneSelected, isSelected, type SelectionTable } from '@/hooks/use-bulk-selection';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The cells of a list's rows and cards: a schema column's, which holds its row's link, the selection's checkboxes and
-// the row's actions, with what they read of a visit's records through `RowsContext`.
+// the row's actions, which read their record through `RowContext` and what the rows share through `RowsContext`.
 
 export const SELECT = 'select';
 export const EXPAND = 'expand';
@@ -34,52 +39,93 @@ const TITLE_ALIGNMENTS: Record<Alignment, string> = {
     end: 'ms-auto -me-1',
 };
 
-// Changes with each visit while the columns don't.
+// What a row or a card shows of its record, as values that compare as JSON, so that a visit renders the rows it
+// changed. A row that moves by its handle leads nowhere, and takes no click, edit or action.
+export type RowState = {
+    key: string;
+    record: ResourceRecord;
+    // The record's, which its actions run under.
+    url: string;
+    target: RowTarget | null;
+    actions: Record<string, RecordActionState>;
+    // The endpoint of the row's action that runs.
+    running: string | null;
+    canSelect: boolean;
+    canUpdate: boolean;
+    // Whether a click does more than follow the row's link.
+    clicks: boolean;
+    expanded: boolean;
+};
+export const RowContext = createContext<RowState | null>(null);
+
+export function sameRow(a: RowState, b: RowState) {
+    return (Object.keys(b) as (keyof RowState)[]).every((name) => sameJson(a[name], b[name]));
+}
+
+type ColumnAction = { label: string; run: (trigger: HTMLElement) => void };
+
+// What every row shares, which stays as it is while a visit changes the records alone.
 export type RowsContextValue = {
-    target: (record: ResourceRecord) => RowTarget | null;
-    // With `range`, the rows from the one clicked last to `id`, as a shift-click selects them.
-    selectRow: (id: string, selected: boolean, range: boolean) => void;
-    linkColumn: (record: ResourceRecord) => string | undefined;
+    // The selected rows, for what shows them to subscribe to.
+    selection: SelectionTable['atoms']['rowSelection'];
+    // With `range`, the rows from the one clicked last to `key`, as a shift-click selects them.
+    selectRow: (key: string, selected: boolean, range: boolean) => void;
+    toggleRow: (key: string) => void;
+    selectPage: (selected: boolean) => void;
+    // Best first (see `rowLinkColumns`).
+    linkColumns: string[];
     title: string | undefined;
     // `inline` on a card's first line, which its triggers keep to.
-    actions: (record: ResourceRecord, inline?: boolean) => ReactNode;
+    actions: (row: RowState, inline?: boolean) => ReactNode;
     panelPath: string;
     // A card's links take the focus themselves, since a card has no row to take it.
     focusableLinks: boolean;
     newTab: boolean;
     // `null` where the user may not change the record.
-    edit: (record: ResourceRecord, column: Column) => CellEdit | null;
-    columnAction: (
-        record: ResourceRecord,
-        name: string,
-    ) => { label: string; run: (trigger: HTMLElement) => void } | null;
+    edit: (row: RowState, column: Column) => CellEdit | null;
+    columnAction: (row: RowState, name: string, selected?: SelectedRecords) => ColumnAction | null;
+    readsSelection: (action: string) => boolean;
     expands: boolean;
-    expandToggle: (record: ResourceRecord, inline?: boolean) => ReactNode;
-    expansion: (record: ResourceRecord, rowKey: string) => ReactNode;
-    row: (record: ResourceRecord) => SelectableRow | undefined;
+    expandToggle: (row: RowState, inline?: boolean) => ReactNode;
+    expansion: (row: RowState) => ReactNode;
     tint: (record: ResourceRecord, index: number) => string | undefined;
-    clicks: (record: ResourceRecord, canSelect: boolean) => boolean;
     // As the table's `recordClick` says: it follows the row's link by default.
-    click: (event: ReactMouseEvent<HTMLElement>, record: ResourceRecord, toggleSelected: () => void) => void;
+    click: (event: ReactMouseEvent<HTMLElement>, row: RowState) => void;
 };
 export const RowsContext = createContext<RowsContextValue | null>(null);
 
-// The row takes the focus, and Enter on it follows the link that the row's link column holds, as a click does.
-export function DataCell({
-    column,
-    value,
-    record,
-    truncate,
-}: {
-    column: Column;
-    value: unknown;
-    record: ResourceRecord;
-    truncate?: boolean;
-}) {
+// For an action that reads the selection as it runs, and waits, disabled, for one: it renders as the selection starts
+// and ends.
+export function WithSelected({ children }: { children: (selected: SelectedRecords) => ReactNode }) {
+    const { selection } = use(RowsContext)!;
+    return (
+        <Subscribe source={selection} selector={isNoneSelected}>
+            {(isEmpty) => children({ isEmpty, keys: () => Object.keys(selection.get()) })}
+        </Subscribe>
+    );
+}
+
+type DataCellProps = { column: Column; value: unknown; truncate?: boolean };
+
+export function DataCell(props: DataCellProps) {
     const rows = use(RowsContext)!;
-    const target = rows.target(record);
-    const action =
-        'action' in column && typeof column.action === 'string' ? rows.columnAction(record, column.action) : null;
+    const row = use(RowContext)!;
+    const name = 'action' in props.column && typeof props.column.action === 'string' ? props.column.action : undefined;
+    if (!name) return valueCell(props, row, rows, null);
+    if (!rows.readsSelection(name)) return valueCell(props, row, rows, rows.columnAction(row, name));
+    return (
+        <WithSelected>{(selected) => valueCell(props, row, rows, rows.columnAction(row, name, selected))}</WithSelected>
+    );
+}
+
+// The row takes the focus, and Enter on it follows the link that the row's link column holds, as a click does.
+function valueCell(
+    { column, value, truncate }: DataCellProps,
+    row: RowState,
+    rows: RowsContextValue,
+    action: ColumnAction | null,
+) {
+    const { record, target } = row;
     const url = cellState(record, column.name)?.url;
     const wrap = url
         ? (content: ReactNode) => (
@@ -98,7 +144,7 @@ export function DataCell({
                     <span className="sr-only">: {action.label}</span>
                 </button>
             )
-          : target && column.name === rows.linkColumn(record)
+          : target && column.name === recordLinkColumn(rows.linkColumns, record)
             ? (content: ReactNode) => (
                   <RowLink
                       target={target}
@@ -119,7 +165,7 @@ export function DataCell({
             value={value}
             record={record}
             link={wrap}
-            edit={editable ? rows.edit(record, column) : undefined}
+            edit={editable ? rows.edit(row, column) : undefined}
             truncate={truncate || title}
         />
     );
@@ -140,69 +186,69 @@ export function DataCell({
     );
 }
 
-export function ActionsCell({ record }: { record: ResourceRecord }) {
-    return use(RowsContext)!.actions(record);
+export function ActionsCell() {
+    return use(RowsContext)!.actions(use(RowContext)!);
 }
 
-export function ExpandCell({ record }: { record: ResourceRecord }) {
-    return use(RowsContext)!.expandToggle(record);
+export function ExpandCell() {
+    return use(RowsContext)!.expandToggle(use(RowContext)!);
 }
-
-export type SelectableTable = {
-    getIsAllPageRowsSelected: () => boolean;
-    getIsSomePageRowsSelected: () => boolean;
-    toggleAllPageRowsSelected: (value?: boolean) => void;
-};
-type SelectableRow = {
-    id: string;
-    getCanSelect: () => boolean;
-    getIsSelected: () => boolean;
-    toggleSelected: (value?: boolean) => void;
-};
 
 // The registry's checkbox draws a partial selection as its check on no fill, which reads as a disabled checked box, so
 // the page's checkbox takes UI SDK's parts in the registry's look, filled with a dash while some rows are selected.
 // With `id`, a label of its own names it.
-export function SelectPageCheckbox({ table, id }: { table: SelectableTable; id?: string }) {
-    const t = useTranslator();
-    const all = table.getIsAllPageRowsSelected();
-    return (
-        <CheckboxRoot
-            id={id}
-            aria-label={id ? undefined : t('table.selection.select_page')}
-            checked={all || (table.getIsSomePageRowsSelected() && 'indeterminate')}
-            onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked === true)}
-            className={cn(
-                'relative flex size-4 shrink-0 items-center justify-center rounded-sm border border-input transition-colors outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
-                fieldSurface,
-                'data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:text-primary-foreground dark:data-checked:bg-primary dark:data-indeterminate:bg-primary',
-            )}
-        >
-            <CheckboxIndicator className="grid place-content-center text-current">
-                {(state) =>
-                    state.indeterminate ? (
-                        <MinusIcon aria-hidden="true" className="size-3.5" />
-                    ) : (
-                        <CheckIcon aria-hidden="true" className="size-3.5" />
-                    )
-                }
-            </CheckboxIndicator>
-        </CheckboxRoot>
-    );
-}
-
-export function SelectRowCheckbox({ row }: { row: SelectableRow }) {
+export function SelectPageCheckbox({ table, id }: { table: SelectionTable; id?: string }) {
     const t = useTranslator();
     const rows = use(RowsContext)!;
     return (
-        <Checkbox
-            aria-label={t('table.selection.select_row')}
-            className={fieldSurface}
-            checked={row.getIsSelected()}
-            onCheckedChange={(checked, details) =>
-                rows.selectRow(row.id, checked === true, isShiftEvent(details.event))
+        <Subscribe
+            source={table.atoms.rowSelection}
+            selector={() =>
+                table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && ('indeterminate' as const))
             }
-        />
+        >
+            {(checked) => (
+                <CheckboxRoot
+                    id={id}
+                    aria-label={id ? undefined : t('table.selection.select_page')}
+                    checked={checked}
+                    onCheckedChange={(next) => rows.selectPage(next === true)}
+                    className={cn(
+                        'relative flex size-4 shrink-0 items-center justify-center rounded-sm border border-input transition-colors outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+                        fieldSurface,
+                        'data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:text-primary-foreground dark:data-checked:bg-primary dark:data-indeterminate:bg-primary',
+                    )}
+                >
+                    <CheckboxIndicator className="grid place-content-center text-current">
+                        {(state) =>
+                            state.indeterminate ? (
+                                <MinusIcon aria-hidden="true" className="size-3.5" />
+                            ) : (
+                                <CheckIcon aria-hidden="true" className="size-3.5" />
+                            )
+                        }
+                    </CheckboxIndicator>
+                </CheckboxRoot>
+            )}
+        </Subscribe>
+    );
+}
+
+export function SelectRowCheckbox() {
+    const t = useTranslator();
+    const { selection, selectRow } = use(RowsContext)!;
+    const { key } = use(RowContext)!;
+    return (
+        <Subscribe source={selection} selector={(selected) => isSelected(selected, key)}>
+            {(checked) => (
+                <Checkbox
+                    aria-label={t('table.selection.select_row')}
+                    className={fieldSurface}
+                    checked={checked}
+                    onCheckedChange={(next, details) => selectRow(key, next === true, isShiftEvent(details.event))}
+                />
+            )}
+        </Subscribe>
     );
 }
 

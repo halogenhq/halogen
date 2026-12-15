@@ -3,7 +3,7 @@ import type { Page } from '@inertiajs/core';
 import { usePage, WhenVisible } from '@inertiajs/react';
 import { memo } from 'react';
 import { HostComponent } from '@/components/host-component';
-import { usePanel } from '@/lib/panel-context';
+import { placeOf, usePanel, usePlace, type Place } from '@/lib/panel-context';
 
 type Props = { hook: Hook; recordKey?: string };
 
@@ -37,7 +37,8 @@ const HookComponent = memo(function HookComponent({ name, props, recordKey }: Re
 
 // A layout asks for them to leave out an empty place.
 export function useRenderHook(hook: Hook): RenderHookComponent[] {
-    return renderHooksOn(usePage()).filter((item) => item.hook === hook);
+    const place = usePlace();
+    return placed(usePanel()?.renderHooks, place).filter((item) => item.hook === hook);
 }
 
 export function needsHeadingProps(item: RenderHookComponent) {
@@ -46,15 +47,15 @@ export function needsHeadingProps(item: RenderHookComponent) {
 
 // In any hook of the page.
 export function renderHooksOn(page: Page): RenderHookComponent[] {
-    const { panel, resource } = page.props as {
-        panel?: { renderHooks?: RenderHookComponent[] };
-        resource?: { slug?: string };
-    };
-    return (panel?.renderHooks ?? []).filter((item) => isShown(item, page.component, resource?.slug));
+    const { panel } = page.props as { panel?: { renderHooks?: RenderHookComponent[] } };
+    return placed(panel?.renderHooks, placeOf(page));
 }
 
-// `resource` is the slug of the page's resource, if any.
-function isShown(item: RenderHookComponent, component: string, resource: string | undefined): boolean {
+function placed(items: RenderHookComponent[] | undefined, place: Place): RenderHookComponent[] {
+    return (items ?? []).filter((item) => isShown(item, place));
+}
+
+function isShown(item: RenderHookComponent, { component, resource }: Place): boolean {
     if (item.pages?.length && !item.pages.includes(component as NonNullable<RenderHookComponent['pages']>[number])) {
         return false;
     }

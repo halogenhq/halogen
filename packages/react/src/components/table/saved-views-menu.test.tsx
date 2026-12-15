@@ -2,16 +2,8 @@
 import type { SavedView, SavedViews, TableLayout } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SavedViewsMenu } from '@/components/table/saved-views-menu';
-
-const page = { url: '/admin/posts', props: { panel: { locale: 'en' }, translations } };
-
-vi.mock('@inertiajs/react', async (original) => ({
-    ...(await original<typeof import('@inertiajs/react')>()),
-    usePage: () => page,
-}));
 
 const layout: TableLayout = { columnVisibility: {}, columnOrder: [], pinned: [], columnSizing: {}, density: 'compact' };
 
@@ -33,10 +25,6 @@ const views: SavedViews = {
     canShare: true,
 };
 
-beforeEach(() => {
-    page.url = '/admin/posts';
-});
-
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
@@ -46,6 +34,7 @@ async function open(props: Partial<Parameters<typeof SavedViewsMenu>[0]> = {}) {
     render(
         <SavedViewsMenu
             views={views}
+            url="/admin/posts"
             base="/admin/posts"
             layout={layout}
             onApply={() => {}}
@@ -69,8 +58,7 @@ describe('SavedViewsMenu', () => {
     });
 
     it("names the view that the list shows, and offers its owner's changes", async () => {
-        page.url = '/admin/posts?filter[stage]=draft&page=2';
-        await open();
+        await open({ url: '/admin/posts?filter[stage]=draft&page=2' });
         expect(screen.getByRole('button', { name: 'Views: Drafts' })).toBeTruthy();
         expect(await screen.findByRole('menuitem', { name: 'Rename…' })).toBeTruthy();
         expect(screen.getByRole('menuitem', { name: 'Stop opening the list with this view' })).toBeTruthy();
@@ -79,17 +67,15 @@ describe('SavedViewsMenu', () => {
     });
 
     it('lets others copy a shared view, but not change it', async () => {
-        page.url = '/admin/posts?sort=-published_at';
-        await open();
+        await open({ url: '/admin/posts?sort=-published_at' });
         expect(await screen.findByRole('menuitem', { name: 'Save a copy…' })).toBeTruthy();
         expect(screen.queryByRole('menuitem', { name: 'Rename…' })).toBeNull();
         expect(screen.queryByRole('menuitem', { name: 'Delete…' })).toBeNull();
     });
 
     it("saves the list's query, without its page, and layout as a view that reloads the views alone", async () => {
-        page.url = '/admin/posts?search=rust&page=3';
         const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
-        await open();
+        await open({ url: '/admin/posts?search=rust&page=3' });
         await act(async () => fireEvent.click(await screen.findByRole('menuitem', { name: 'Save as a view…' })));
         fireEvent.input(await screen.findByRole('textbox', { name: 'Name' }), { target: { value: 'Rust' } });
         fireEvent.click(screen.getByRole('checkbox', { name: 'Share with the team' }));

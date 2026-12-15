@@ -14,10 +14,10 @@ import type {
 import { groupId, type GroupedRows } from '@halogenhq/core/table';
 import {
     FlexRender,
+    Subscribe,
     type Cell,
     type Header,
     type Column as TanStackColumn,
-    type ReactTable,
     type Row,
 } from '@tanstack/react-table';
 import {
@@ -36,17 +36,23 @@ import {
     ACTIONS,
     EXPAND,
     Fixed,
+    RowContext,
     RowsContext,
+    sameRow,
     SELECT,
     SortIcon,
     type RowsContextValue,
+    type RowState,
 } from '@/components/table/data-table-cells';
 import { DataTableReorder, ReorderHead } from '@/components/table/data-table-reorder';
 import { RecordRow, RecordRows } from '@/components/table/data-table-row';
+import type { ListTable } from '@/components/table/use-list-table';
+import type { RowStateOf } from '@/components/table/use-rows-context';
 import { SortableInstructions } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { isSelected } from '@/hooks/use-bulk-selection';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -98,7 +104,7 @@ const VISIBLE_FROM: Record<ContainerSize, string> = {
 type Runs = GroupedRows<Row<ListFeatures, ResourceRecord>>[];
 
 type Props = {
-    table: ReactTable<ListFeatures, ResourceRecord>;
+    table: ListTable;
     resource: Resource;
     layout: TableLayout;
     schemaColumns: Map<string, Column>;
@@ -110,10 +116,8 @@ type Props = {
     frame: RefObject<HTMLDivElement | null>;
     head: RefObject<HTMLTableSectionElement | null>;
     tableRef: (table: HTMLTableElement | null) => void;
-    rowsContext: RowsContextValue;
-    // The rows that show their expansion, by row id.
-    expanded: Record<string, boolean>;
-    onRowToggle: (key: string) => void;
+    rows: RowsContextValue;
+    stateOf: RowStateOf;
     // The place of each shown row by row id, which the keyboard moves along.
     rowIndexes: Map<string, number>;
     groupProps: (group: RecordGroup) => {
@@ -140,9 +144,8 @@ export function DataTableGrid({
     frame,
     head,
     tableRef,
-    rowsContext,
-    expanded,
-    onRowToggle,
+    rows,
+    stateOf,
     rowIndexes,
     groupProps,
     isCollapsed,
@@ -153,17 +156,18 @@ export function DataTableGrid({
     const t = useTranslator();
     const instructions = useId();
     const heading = resource.table.heading;
-    const visibleColumns = table.getVisibleLeafColumns().length;
+    const columns = table.getVisibleLeafColumns();
+    const { columnPinning } = table.state;
     const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
     const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
     const cellLayout = useMemo<CellLayout>(
-        () => ({ schemaColumns, columnSizing: layout.columnSizing, startEdge, endEdge, visibleColumns }),
-        [schemaColumns, layout.columnSizing, startEdge, endEdge, visibleColumns],
+        () => ({ schemaColumns, columns, columnPinning, columnSizing: layout.columnSizing, startEdge, endEdge }),
+        [schemaColumns, columns, columnPinning, layout.columnSizing, startEdge, endEdge],
     );
     const { cellStyle, pinnedProps, pinnedClassName, cellClassName, fixedWidth } = cellStyles(cellLayout);
 
     // A row of summaries keeps each column's alignment and pinned place, on the footer's surface.
-    const summaryCells = table.getVisibleLeafColumns().map((column) => ({
+    const summaryCells = columns.map((column) => ({
         id: column.id,
         props: {
             ...pinnedProps(column),
@@ -265,68 +269,72 @@ export function DataTableGrid({
         >
             {!startEdge && <ScrollShadow side="start" />}
             {!endEdge && <ScrollShadow side="end" />}
-            <Table ref={tableRef} aria-busy={loading} className={cn(resource.table.columnBorders && COLUMN_BORDERS)}>
-                {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
-                <caption tabIndex={-1} className="sr-only">
-                    {heading ?? resource.navigationLabel}
-                </caption>
-                <TableHeader ref={head} data-halogen-table-header="" className="relative z-2 bg-card">
-                    {grouped && (
-                        <TableRow className="hover:bg-transparent">
-                            {reordering && <ReorderHead rowSpan={2} />}
-                            {groupSpans.map((span) =>
-                                span.group ? (
-                                    <TableHead
-                                        key={span.header.id}
-                                        colSpan={span.columns}
-                                        scope="colgroup"
-                                        className={cn(
-                                            'border-b text-muted-foreground',
-                                            ALIGNMENTS[span.group.alignment ?? 'center'],
-                                            span.group.wrapHeader && 'whitespace-normal',
-                                        )}
-                                    >
-                                        {span.group.label}
-                                    </TableHead>
-                                ) : (
-                                    headCell(span.header, 2)
-                                ),
-                            )}
-                        </TableRow>
-                    )}
-                    {table.getHeaderGroups().map((group) => (
-                        <TableRow key={group.id} className="hover:bg-transparent">
-                            {reordering && !grouped && <ReorderHead />}
-                            {group.headers
-                                .filter((header) => !grouped || columnGroups.has(header.column.id))
-                                .map((header) => headCell(header))}
-                        </TableRow>
-                    ))}
-                </TableHeader>
-                {reordering ? (
-                    <RowsContext value={rowsContext}>
+            <RowsContext value={rows}>
+                <Table
+                    ref={tableRef}
+                    aria-busy={loading}
+                    className={cn(resource.table.columnBorders && COLUMN_BORDERS)}
+                >
+                    {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
+                    <caption tabIndex={-1} className="sr-only">
+                        {heading ?? resource.navigationLabel}
+                    </caption>
+                    <TableHeader ref={head} data-halogen-table-header="" className="relative z-2 bg-card">
+                        {grouped && (
+                            <TableRow className="hover:bg-transparent">
+                                {reordering && <ReorderHead rowSpan={2} />}
+                                {groupSpans.map((span) =>
+                                    span.group ? (
+                                        <TableHead
+                                            key={span.header.id}
+                                            colSpan={span.columns}
+                                            scope="colgroup"
+                                            className={cn(
+                                                'border-b text-muted-foreground',
+                                                ALIGNMENTS[span.group.alignment ?? 'center'],
+                                                span.group.wrapHeader && 'whitespace-normal',
+                                            )}
+                                        >
+                                            {span.group.label}
+                                        </TableHead>
+                                    ) : (
+                                        headCell(span.header, 2)
+                                    ),
+                                )}
+                            </TableRow>
+                        )}
+                        {table.getHeaderGroups().map((group) => (
+                            <TableRow key={group.id} className="hover:bg-transparent">
+                                {reordering && !grouped && <ReorderHead />}
+                                {group.headers
+                                    .filter((header) => !grouped || columnGroups.has(header.column.id))
+                                    .map((header) => headCell(header))}
+                            </TableRow>
+                        ))}
+                    </TableHeader>
+                    {reordering ? (
                         <DataTableReorder
                             resource={resource}
                             base={reordering.base}
                             rows={table.getRowModel().rows}
-                            cells={(row) =>
-                                rowCells(
-                                    row.getVisibleCells(),
-                                    rowsContext.tint(row.original, rowIndexes.get(row.id) ?? 0),
-                                    cellLayout,
-                                )
-                            }
+                            cells={(row) => (
+                                <RowContext value={stateOf(row)}>
+                                    {rowCells(
+                                        row.getVisibleCells(),
+                                        rows.tint(row.original, rowIndexes.get(row.id) ?? 0),
+                                        cellLayout,
+                                    )}
+                                </RowContext>
+                            )}
                             instructions={instructions}
                             className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
                         />
-                    </RowsContext>
-                ) : (
-                    // While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders.
-                    <RecordRows
-                        className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
-                        onRowToggle={onRowToggle}
-                    >
-                        <RowsContext value={rowsContext}>
+                    ) : (
+                        // While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders.
+                        <RecordRows
+                            className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+                            onRowToggle={rows.toggleRow}
+                        >
                             {table.getRowModel().rows.length ? (
                                 runs.map((run, runIndex) => (
                                     <Fragment key={run.group ? groupId(run.group) : `rows-${runIndex}`}>
@@ -334,67 +342,60 @@ export function DataTableGrid({
                                             <Suspense
                                                 fallback={
                                                     <TableRow className="hover:bg-transparent">
-                                                        <TableCell colSpan={visibleColumns} className="h-10 bg-inset">
+                                                        <TableCell colSpan={columns.length} className="h-10 bg-inset">
                                                             {groupProps(run.group).title}
                                                         </TableCell>
                                                     </TableRow>
                                                 }
                                             >
                                                 <DataTableGroupRow
-                                                    columns={visibleColumns}
+                                                    columns={columns.length}
                                                     {...groupProps(run.group)}
                                                 />
                                             </Suspense>
                                         )}
                                         {!isCollapsed(run.group) &&
-                                            run.rows.map((row) => {
-                                                const index = rowIndexes.get(row.id) ?? 0;
-                                                return (
-                                                    <RecordTableRow
-                                                        key={row.id}
-                                                        row={row}
-                                                        cells={row.getVisibleCells()}
-                                                        index={index}
-                                                        tint={rowsContext.tint(row.original, index)}
-                                                        selected={row.getIsSelected()}
-                                                        canSelect={row.getCanSelect()}
-                                                        expanded={!!expanded[row.id]}
-                                                        cellLayout={cellLayout}
-                                                    />
-                                                );
-                                            })}
+                                            run.rows.map((row) => (
+                                                <RecordTableRow
+                                                    key={row.id}
+                                                    row={row}
+                                                    state={stateOf(row)}
+                                                    index={rowIndexes.get(row.id) ?? 0}
+                                                    cellLayout={cellLayout}
+                                                />
+                                            ))}
                                         {groupSummaries(run.group)}
                                     </Fragment>
                                 ))
                             ) : loading ? (
                                 <SkeletonRows
                                     rows={SKELETON_ROWS}
-                                    columns={visibleColumns}
+                                    columns={columns.length}
                                     label={t('table.loading', {
                                         label: resource.pluralModelLabel,
                                     })}
                                 />
                             ) : (
                                 <TableRow className="hover:bg-transparent">
-                                    <TableCell colSpan={visibleColumns} className="whitespace-normal">
+                                    <TableCell colSpan={columns.length} className="whitespace-normal">
                                         {empty}
                                     </TableCell>
                                 </TableRow>
                             )}
-                        </RowsContext>
-                    </RecordRows>
-                )}
-                {summaries && table.getRowModel().rows.length > 0 && (
-                    <Suspense>
-                        <DataTableSummary
-                            cells={summaryCells}
-                            schemaColumns={schemaColumns}
-                            summaries={summaries}
-                            label={resource.pluralModelLabel}
-                        />
-                    </Suspense>
-                )}
-            </Table>
+                        </RecordRows>
+                    )}
+                    {summaries && table.getRowModel().rows.length > 0 && (
+                        <Suspense>
+                            <DataTableSummary
+                                cells={summaryCells}
+                                schemaColumns={schemaColumns}
+                                summaries={summaries}
+                                label={resource.pluralModelLabel}
+                            />
+                        </Suspense>
+                    )}
+                </Table>
+            </RowsContext>
             {reordering && <SortableInstructions id={instructions} />}
         </div>
     );
@@ -410,14 +411,16 @@ type TableColumn = TanStackColumn<ListFeatures, ResourceRecord, unknown>;
 
 type TableCells = Cell<ListFeatures, ResourceRecord, unknown>[];
 
-// What a row's cells read of the table's columns besides the cells themselves, which keeps its identity while the
-// columns' widths and pinned edges stay, so that a row whose record stays doesn't render again.
+// What a row's cells read of the table's columns, whose own methods read their place, pin and width out of sight of
+// `memo`. It keeps its identity while the columns stay as they are.
 type CellLayout = {
     schemaColumns: Map<string, Column>;
+    // In the order they show.
+    columns: TableColumn[];
+    columnPinning: ListTable['state']['columnPinning'];
     columnSizing: TableLayout['columnSizing'];
     startEdge: string | undefined;
     endEdge: string | undefined;
-    visibleColumns: number;
 };
 
 function cellStyles({ schemaColumns, columnSizing, startEdge, endEdge }: CellLayout) {
@@ -496,65 +499,61 @@ function rowCells(cells: TableCells, tint: string | undefined, layout: CellLayou
 
 type RecordTableRowProps = {
     row: Row<ListFeatures, ResourceRecord>;
-    // The row's cells as the table shows them, which change with the columns' visibility, order and pins.
-    cells: TableCells;
+    state: RowState;
     index: number;
-    tint: string | undefined;
-    // Passed as values, since the row's own methods read them out of sight of `memo`.
-    selected: boolean;
-    canSelect: boolean;
-    expanded: boolean;
     cellLayout: CellLayout;
 };
 
-// A record's row renders again only when what it shows changes, so a list that renders for its toolbar or a visit's
-// loading leaves the rows of the records that stay.
-const RecordTableRow = memo(function RecordTableRow({
-    row,
-    cells,
-    index,
-    tint,
-    selected,
-    canSelect,
-    expanded,
-    cellLayout,
-}: RecordTableRowProps) {
-    const rows = use(RowsContext)!;
-    const shown = expanded && rows.expansion(row.original, row.id);
-    const click = (event: ReactMouseEvent<HTMLElement>) => rows.click(event, row.original, () => row.toggleSelected());
-    return (
-        <>
-            <RecordRow
-                value={row.id}
-                index={index}
-                data-record-row=""
-                data-state={selected ? 'selected' : undefined}
-                data-halogen-table-row=""
-                data-halogen-state={selected ? 'selected' : 'unselected'}
-                aria-selected={canSelect ? selected : undefined}
-                onMouseDown={click}
-                onMouseUp={click}
-                onClick={click}
-                // At least the density's row height.
-                className={cn(
-                    'group/row h-row has-[[data-row-link]]:cursor-pointer',
-                    ROW_STATES,
-                    tint,
-                    rows.clicks(row.original, canSelect) && 'cursor-pointer',
+// A record's row renders again only when what it shows changes, so a list that renders for its toolbar, a visit's
+// loading or a poll leaves the rows of the records that stay. TanStack builds `row` anew with each visit's records, and
+// its cells show what `state` and `cellLayout` hold. Only what shows the selection renders with it.
+const RecordTableRow = memo(
+    function RecordTableRow({ row, state, index, cellLayout }: RecordTableRowProps) {
+        const rows = use(RowsContext)!;
+        const tint = rows.tint(state.record, index);
+        const expansion = rows.expansion(state);
+        const click = (event: ReactMouseEvent<HTMLElement>) => rows.click(event, state);
+        const cells = rowCells(row.getVisibleCells(), tint, cellLayout);
+        return (
+            <RowContext value={state}>
+                <Subscribe source={rows.selection} selector={(selection) => isSelected(selection, state.key)}>
+                    {(selected) => (
+                        <RecordRow
+                            value={state.key}
+                            index={index}
+                            data-record-row=""
+                            data-state={selected ? 'selected' : undefined}
+                            data-halogen-table-row=""
+                            data-halogen-state={selected ? 'selected' : 'unselected'}
+                            aria-selected={state.canSelect ? selected : undefined}
+                            onMouseDown={click}
+                            onMouseUp={click}
+                            onClick={click}
+                            // At least the density's row height.
+                            className={cn(
+                                'group/row h-row has-[[data-row-link]]:cursor-pointer',
+                                ROW_STATES,
+                                tint,
+                                state.clicks && 'cursor-pointer',
+                            )}
+                        >
+                            {cells}
+                        </RecordRow>
+                    )}
+                </Subscribe>
+                {expansion && (
+                    <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={cellLayout.columns.length} className="p-0">
+                            {expansion}
+                        </TableCell>
+                    </TableRow>
                 )}
-            >
-                {rowCells(cells, tint, cellLayout)}
-            </RecordRow>
-            {shown && (
-                <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={cellLayout.visibleColumns} className="p-0">
-                        {shown}
-                    </TableCell>
-                </TableRow>
-            )}
-        </>
-    );
-});
+            </RowContext>
+        );
+    },
+    (previous, next) =>
+        previous.index === next.index && previous.cellLayout === next.cellLayout && sameRow(previous.state, next.state),
+);
 
 type ColumnHeader = Header<ListFeatures, ResourceRecord, unknown>;
 

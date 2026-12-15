@@ -24,15 +24,11 @@ import { optimisticRows } from '@/lib/optimistic-rows';
 import { usePanel } from '@/lib/panel-context';
 import { toast } from '@/lib/toast';
 
-// The parts of a TanStack table with `rowSelectionFeature` that the bar needs.
-type SelectableTable = {
-    getSelectedRowIds: () => string[];
-    getIsAllPageRowsSelected: () => boolean;
-};
-
 type Props = {
-    table: SelectableTable;
-    selection: BulkSelection;
+    // The selected records' keys, on every page.
+    selected: string[];
+    isPageSelected: boolean;
+    selection: Pick<BulkSelection, 'allMatching' | 'selectAll' | 'except' | 'clear'>;
     resource: Resource;
     records: Records;
     query: TableQuery;
@@ -58,7 +54,8 @@ const NO_STATE: RecordActionState = {};
 // sends each selected row's version as its page showed it, so that the server rejects a record changed since; every
 // matching record carries none, so such an action stays disabled while they are all selected.
 export function DataTableBulkBar({
-    table,
+    selected,
+    isPageSelected,
     selection,
     resource,
     records,
@@ -75,14 +72,13 @@ export function DataTableBulkBar({
     const plural = new Intl.PluralRules(usePanel().locale);
     const resourceActions = useResourceActions(resource, runner, base);
     const { allMatching, selectAll, except, clear } = selection;
-    const selected = table.getSelectedRowIds();
     // The versions of the rows of each page the selection went through, which a selection on another page keeps.
     const seen = useRef<RecordVersions>({});
     useEffect(() => {
         Object.assign(seen.current, versions);
     }, [versions]);
     const total = recordsTotal(records, resource.table.countLimit);
-    const count = selectionCount(selection.selection, total, selected.length);
+    const count = selectionCount(allMatching ? { all: true, except } : { keys: selected }, total, selected.length);
     // The model's labels are its singular and its plural, so a locale's other plural forms take the plural.
     const label = (count: number) =>
         t('table.records', {
@@ -170,7 +166,7 @@ export function DataTableBulkBar({
         total !== null &&
         total > pageCount &&
         total <= maxSelectableRecords &&
-        table.getIsAllPageRowsSelected();
+        isPageSelected;
 
     // A toolbar's action is the row's height, and a bulk action the small one, which the selection bar pads.
     const actionItem = (action: Action, state: RecordActionState, bulk: boolean): ToolbarItem => ({

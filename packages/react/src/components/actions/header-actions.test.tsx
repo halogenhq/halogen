@@ -284,20 +284,9 @@ describe('DataTableBulkBar', () => {
         const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts' });
         return (
             <DataTableBulkBar
-                table={{
-                    getSelectedRowIds: () => selected,
-                    getIsAllPageRowsSelected: () => false,
-                }}
-                selection={{
-                    rowSelection: {},
-                    onRowSelectionChange: () => {},
-                    toggle: () => {},
-                    allMatching,
-                    selectAll: () => {},
-                    except: [],
-                    selection: allMatching ? { all: true, except: [] } : { keys: selected },
-                    clear: () => {},
-                }}
+                selected={selected}
+                isPageSelected={false}
+                selection={{ allMatching, selectAll: () => {}, except: [], clear: () => {} }}
                 resource={{ ...resource, table }}
                 records={allMatching ? { ...records, total: 40 } : records}
                 query={narrowed}
