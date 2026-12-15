@@ -1,5 +1,4 @@
 import { sameJson, type BreadcrumbItem as Crumb, type NavigationPlace, type Panel } from '@halogenhq/core';
-import { Link } from '@inertiajs/react';
 import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
 import { Fragment, memo } from 'react';
@@ -8,6 +7,7 @@ import { SidebarToggle, TenantMenu, TenantMenuPlaceholder } from '@/components/s
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { controlSurface } from '@/components/fields/control-state';
+import { PanelLink } from '@/components/panel-link';
 import { NavUser } from '@/components/shell/nav-user';
 import { RenderHook } from '@/components/render-hook';
 import {
@@ -65,7 +65,11 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({ title, breadcru
             {toggle && <SidebarToggle />}
             {toggle && place !== 'sidebar' && <ToggleDivider />}
             {place !== 'sidebar' && (
-                <Link href={panel.homeUrl ?? panel.path} prefetch className="me-2 flex shrink-0 items-center gap-2">
+                <PanelLink
+                    href={panel.homeUrl ?? panel.path}
+                    prefetch
+                    className="me-2 flex shrink-0 items-center gap-2"
+                >
                     {panel.brandLogo ? (
                         <BrandLogo panel={panel} className="object-contain object-left" />
                     ) : (
@@ -74,7 +78,7 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({ title, breadcru
                             <span className="truncate font-semibold">{panel.brandName}</span>
                         </>
                     )}
-                </Link>
+                </PanelLink>
             )}
             {panel.tenant?.menu && place !== 'sidebar' && !(place === 'topbar' && overPage) && (
                 <Suspense fallback={<TenantMenuPlaceholder placement="topbar" />}>
@@ -181,7 +185,7 @@ export function PageBreadcrumbs({
                                 {index === crumbs.length - 1 ? (
                                     <BreadcrumbPage className="truncate">{crumb.title}</BreadcrumbPage>
                                 ) : crumb.href ? (
-                                    <BreadcrumbLink className="truncate" render={<Link href={crumb.href} />}>
+                                    <BreadcrumbLink className="truncate" render={<PanelLink href={crumb.href} />}>
                                         {crumb.title}
                                     </BreadcrumbLink>
                                 ) : (
@@ -193,7 +197,7 @@ export function PageBreadcrumbs({
                 </BreadcrumbList>
             </Breadcrumb>
             {back?.href && (
-                <Button variant="ghost" size="sm" className="min-w-0 sm:hidden" render={<Link href={back.href} />}>
+                <Button variant="ghost" size="sm" className="min-w-0 sm:hidden" render={<PanelLink href={back.href} />}>
                     <ArrowLeftIcon className="rtl:rotate-180" />
                     <span className="truncate">{t('layout.back', { title: back.title })}</span>
                 </Button>

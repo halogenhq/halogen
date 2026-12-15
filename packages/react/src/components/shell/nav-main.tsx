@@ -14,10 +14,11 @@ import {
     type NavigationItem,
     isPanelUrl,
 } from '@halogenhq/core';
-import { Link, router, usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { ChevronRightIcon, FileTextIcon, LayoutGridIcon } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { AliasedIcon, Icon } from '@/components/icon';
+import { PanelLink } from '@/components/panel-link';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
     DropdownMenu,
@@ -282,7 +283,7 @@ export function linkElement(path: string, item: NavLink, describedBy?: string) {
     };
     if (item.newTab) return <a {...props} target="_blank" rel="noopener noreferrer" />;
     return isPanelUrl(item.url, path) ? (
-        <Link {...props} prefetch cacheTags={linkCacheTags(path, item.url)} />
+        <PanelLink {...props} prefetch cacheTags={linkCacheTags(path, item.url)} />
     ) : (
         <a {...props} />
     );

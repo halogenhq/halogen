@@ -9,8 +9,9 @@ import {
     type ErrorProps,
     type SharedProps,
 } from '@halogenhq/core';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import { controlSurface } from '@/components/fields/control-state';
+import { PanelLink } from '@/components/panel-link';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -52,7 +53,7 @@ function ErrorContent({ error, description }: Props) {
             {props.auth?.user ? (
                 <Button
                     className={cn('h-control', colorClass('primary', 'solid'))}
-                    render={<Link href={props.panel.homeUrl ?? props.panel.path} />}
+                    render={<PanelLink href={props.panel.homeUrl ?? props.panel.path} />}
                 >
                     {t('errors.actions.go_to', { label: homeLabel(props, t) })}
                 </Button>
