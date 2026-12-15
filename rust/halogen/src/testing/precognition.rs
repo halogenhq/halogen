@@ -40,7 +40,7 @@ pub trait AssertsPrecognition {
     ///
     /// # Panics
     ///
-    /// When the response isn't Precognition's, or its errors name other fields.
+    /// When the response isn't Precognition's, or a field of `columns` has no error.
     fn assert_precognition_invalid<M>(&self, columns: impl IntoModelColumns<M>) -> &Self;
 
     /// Asserts that the Precognition request of a relation manager's link, `AttachAction`'s or
@@ -48,7 +48,7 @@ pub trait AssertsPrecognition {
     ///
     /// # Panics
     ///
-    /// When the response isn't Precognition's, or its errors name other fields.
+    /// When the response isn't Precognition's, or its errors leave out the linked records.
     fn assert_precognition_link_invalid(&self) -> &Self;
 }
 
