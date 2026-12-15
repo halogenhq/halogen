@@ -169,14 +169,15 @@ pub trait CustomEntry: 'static {
 ///     type Value = Near;
 /// }
 ///
-/// table.filters((VenueRadius::new("near", VenueRadiusProps { zoom: 11 }).label("Near a venue"),))
-///
-/// #[filter("near")]
-/// fn near(query: Builder<Meetup>, _user: &User, near: &Near) -> Builder<Meetup> { .. }
+/// table.filters((VenueRadius::new("near", VenueRadiusProps { zoom: 11 })
+///     .label("Near a venue")
+///     .query_with(|query: Builder<Meetup>, _user: &User, near: &Near| {
+///         query.filter(Meetup::venue_id.eq(near.venue))
+///     }),))
 /// ```
 ///
-/// The resource's `#[filter(name)]` method receives the value typed, once it decodes as `Value`
-/// does; a value that doesn't leaves the list unfiltered by it, as a
+/// The filter's `query_with` closure receives the value typed, once it decodes as `Value` does; a
+/// value that doesn't leaves the list unfiltered by it, as a
 /// [`QueryFilter`](crate::table::QueryFilter)'s form does.
 pub trait CustomFilter: 'static {
     /// The name that the asset module registers the component under.
@@ -185,7 +186,7 @@ pub trait CustomFilter: 'static {
     /// What the component receives besides the filter's own props.
     type Props: Serialize;
 
-    /// The value that the component writes and the resource's `#[filter(name)]` method reads, which
+    /// The value that the component writes and the filter's `query_with` closure reads, which
     /// derives [`Input`] as an action's modal does.
     type Value: Input + Sync;
 
