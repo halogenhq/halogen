@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `TestPanel::dashboard_options` fetches a dashboard filter's options, and `AssertsPrecognition::assert_precognition_link_invalid` asserts a refused link of a relation manager.
 - `halogen`'s `testing` feature: `halogen::testing::FakeIdentityProvider` signs ID-JAGs and serves its JWK set, and with `passkeys`, `FakeAuthenticator` answers the panel's passkey ceremonies at `APP_URL`'s relying party.
 - `@halogenhq/core/date-time` and `@halogenhq/core/grid` hold the date, time and grid logic of the field controls, and core's `fields.css` has the `inline-label`, `editor-content` and `time-segments` utilities.
+- Go: `i18n.WordsOf` returns a builder's words as they read at boot, with the catalog's label that a request reads.
 
 ### Changed
 
@@ -94,6 +95,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `assert_activity_logged` and `assert_activity_not_logged` are `TestPanel`'s own methods.
 - `halogen::testing::prelude` holds the kit's traits and `FormData`; `TestPanel`, the other types and the `assert_*` functions are imported from `halogen::testing`, `Outcome` from `halogen::action` and `SortDirection` from `halogen::table`.
 - The date and time fields and the date filter compose the registry's `InputGroup`, with the date picker's input as an `InputGroupInput`.
+- Go: CSV files are written and read with `encoding/csv`. An export quotes a cell that starts with white space, an import reads a `\r\n` inside a quoted cell as `\n`, and text after a closing quote makes the file unreadable.
 
 ### Removed
 
