@@ -146,7 +146,11 @@ The layout stays mounted across visits, with the sidebar's scroll, groups and fo
 
 ## Requests
 
-The server saves the session for a write or a whole page alone, so the page's reads go out side by side and take no toast: JSON, uploads, channel authorizations, deferred props. Three things still need an order, which `writes.ts` keeps for the router's visits:
+The server saves the session for a write, a whole page and a visit that the user starts on the page, such as a filter's. The page's own reads go out side by side, take no toast and don't extend the session: polls, deferred props, live updates, JSON, uploads, channel authorizations.
+
+`visitOptions` decides it for every visit, as Inertia's global visit options. A synchronous visit with `only`, `except` or `reset` is the user's and carries `X-Halogen-Save-Session`. So a reload that runs by itself is async, as `router.reload` is, and a visit that the user picks is not. A whole page goes without the header, since Inertia matches a click with its prefetch by their headers.
+
+Three things still need an order, which `writes.ts` keeps for the router's visits:
 
 - **Writes go one at a time**, after the write or the visit to another page in flight. Inertia interrupts a visit when the next one starts, and the `cookie` session driver has no lock on the server.
 - **A reload of the page's props** never lands after a write that the server hadn't run when it read them.
@@ -154,7 +158,8 @@ The server saves the session for a write or a whole page alone, so the page's re
 
 | Function | Use |
 |---|---|
-| `trackVisits` | Once, before the app: counts the visits, and sends `X-Halogen-Write` with each write, so that the page after it takes its toasts |
+| `trackVisits` | Once, before the app: counts the visits |
+| `visitOptions` | In `createInertiaApp`'s `defaults`: sends `X-Halogen-Save-Session` with the visits that save the session |
 | `isWriting`, `isVisiting`, `subscribeToVisits` | What is in flight |
 | `afterVisits` | Before a write. It gives one turn at a time. |
 | `afterWrites` | Before a reload of the page's props |

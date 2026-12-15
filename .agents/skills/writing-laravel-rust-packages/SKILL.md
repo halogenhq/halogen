@@ -137,7 +137,7 @@ Panel routes register through `routing().routes()`, never `web()`. Under the hos
 - **Order is a decision.** A middleware that answers on its own goes inside `SendContentSecurityPolicy`. The framework's `Next::run` returns a later error already rendered, so whatever wraps it sees the response.
 - **Who writes the session** (`http/middleware/read_session.rs`) is decided by the route and the request before the handler runs, since `StartSession` writes the whole session back after every request (U19, U61).
   - A route that only reads leaves `WriteSession` out, with `.without_middleware::<WriteSession>()`: a read that answers JSON, an upload, a channel's authorization. Do so for each such route that you add.
-  - On any other route, a partial reload without `X-Halogen-Write` and a Precognition request read. A whole page writes, since it ages the flash.
+  - On any other route, a partial reload without `X-Halogen-Save-Session` and a Precognition request read. The renderer sends the header with a write and with a visit that the user starts on the page, such as a filter's. A whole page writes, since it ages the flash.
   - A request that only reads never sees the flash or the errors, sends no session or `XSRF-TOKEN` cookie and doesn't extend the session. A handler that writes the session there fails the request in tests and under `APP_DEBUG`. Code that may run in both asks `halogen::is_session_read_only`.
   - A gate that would remember the intended URL or flash a toast answers a partial reload with a `409` to the page's own URL instead (`intended.rs`).
 - **The session's lock** (`http/middleware/block_session.rs`) is Laravel's `Route::block()` for the requests that write.
