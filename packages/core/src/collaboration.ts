@@ -54,10 +54,7 @@ export type CollaborationTransport = {
     send(update: Uint8Array, initial: boolean): Promise<boolean>;
 };
 
-/**
- * The sync route at `url` as a transport, through Inertia's client, which sends the XSRF token and the socket's ID. Each
- * request waits for a save in flight rather than race it for the session.
- */
+// The sync route at `url` as a transport. Each request waits for a save in flight rather than race it for the session.
 export function httpTransport(url: string): CollaborationTransport {
     const request = <T>(method: 'get' | 'post', data?: CollaborationUpdate, stateVector?: Uint8Array) =>
         requestJson<T>(
