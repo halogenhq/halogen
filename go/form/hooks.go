@@ -256,10 +256,11 @@ func (f *field[F]) requestProps() func(ctx context.Context) (map[string]any, err
 	}); ok {
 		ownProps = own.requestOwnProps()
 	}
+	slots := f.presentation.requestSlots()
 	liveByDefault := f.presentation.liveValidation == nil
 	seconds, followsSeconds := any(f.self).(interface{ followsSeconds() bool })
 	secondsByDefault := followsSeconds && seconds.followsSeconds()
-	if len(texts) == 0 && ownProps == nil && !liveByDefault && !secondsByDefault {
+	if len(texts) == 0 && ownProps == nil && slots == nil && !liveByDefault && !secondsByDefault {
 		return nil
 	}
 
@@ -267,6 +268,9 @@ func (f *field[F]) requestProps() func(ctx context.Context) (map[string]any, err
 		props := map[string]any{}
 		if ownProps != nil {
 			maps.Copy(props, ownProps(ctx))
+		}
+		if slots != nil {
+			maps.Copy(props, slots(ctx))
 		}
 		for prop, label := range texts {
 			props[prop] = label.Message(ctx)

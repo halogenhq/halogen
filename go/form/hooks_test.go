@@ -108,7 +108,8 @@ func TestAComponentsOwnTextsReadInEachRequest(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(
 			form.NewSection("Summary").Description(catalog.Label("note")).Schema(form.NewTextInput(&s.Status)),
-			form.NewTextInput(&s.Title).Suffix(catalog.Label("unit")).Prefix("~"),
+			form.NewTextInput(&s.Title).Suffix(catalog.Label("unit")).Prefix("~").
+				AfterLabel(form.NewTextSlot(catalog.Label("note")).PrefixIcon(schema.IconInfo)).AfterLabel(form.NewTextSlot("Required")),
 		)
 	})
 	if err != nil {
@@ -127,6 +128,13 @@ func TestAComponentsOwnTextsReadInEachRequest(t *testing.T) {
 	}
 	if title := component(t, bound, 1); title["suffix"] != "chữ" || title["prefix"] != "~" {
 		t.Errorf("the title in vi is %v", title)
+	}
+	want := []any{
+		map[string]any{"type": "text", "text": "Độc giả thấy nó trước.", "icon": "info"},
+		map[string]any{"type": "text", "text": "Required"},
+	}
+	if slots := component(t, bound, 1)["afterLabel"]; !reflect.DeepEqual(slots, want) {
+		t.Errorf("the title's slots in vi are %v", slots)
 	}
 }
 
