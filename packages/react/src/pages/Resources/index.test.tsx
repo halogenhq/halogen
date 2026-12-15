@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 import type { SharedProps } from '@halogenhq/core';
-import translations from '@halogenhq/core/lang/en.json';
 import { usePage } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Index from '@/pages/Resources/Index';
+import { english } from '@/test/catalog';
 
 type LayoutArgs = Parameters<typeof Index.layout>[0];
 
 beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/posts',
-        props: { panel: { path: '/admin', locale: 'en' }, auth: { user: null }, translations },
+        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english }, auth: { user: null } },
     } as unknown as ReturnType<typeof usePage>);
 });
 
@@ -22,8 +22,7 @@ afterEach(() => {
 
 const props = (simple: boolean) =>
     ({
-        panel: { path: '/admin', locale: 'en' },
-        translations,
+        panel: { path: '/admin', locale: 'en', catalogUrl: english },
         resource: {
             slug: 'posts',
             modelLabel: 'post',

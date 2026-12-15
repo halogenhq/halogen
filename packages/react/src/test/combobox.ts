@@ -1,8 +1,8 @@
-import translations from '@halogenhq/core/lang/en.json';
 import { http, usePage } from '@inertiajs/react';
 import { act, screen } from '@testing-library/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { vi } from 'vitest';
+import { catalogOf } from '@/test/catalog';
 
 // Answers every request of Inertia's client.
 export function serveOptions(options: unknown) {
@@ -20,16 +20,18 @@ export async function checkCombobox() {
 export function vietnamese() {
     vi.mocked(usePage).mockReturnValue({
         props: {
-            panel: { locale: 'vi', formattingLocale: 'vi' },
-            auth: { user: null },
-            translations: {
-                ...translations,
-                'forms.fields.select.searching': 'Đang tải',
-                'controls.results.one': ':count kết quả',
-                'controls.results.other': ':count kết quả',
-                'forms.fields.select.empty': 'Không có kết quả',
-                'controls.removed': 'Đã bỏ :label',
+            panel: {
+                locale: 'vi',
+                formattingLocale: 'vi',
+                catalogUrl: catalogOf({
+                    'forms.fields.select.searching': 'Đang tải',
+                    'controls.results.one': ':count kết quả',
+                    'controls.results.other': ':count kết quả',
+                    'forms.fields.select.empty': 'Không có kết quả',
+                    'controls.removed': 'Đã bỏ :label',
+                }),
             },
+            auth: { user: null },
         },
     } as unknown as ReturnType<typeof usePage>);
 }

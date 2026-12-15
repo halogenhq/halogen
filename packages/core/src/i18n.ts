@@ -1,4 +1,5 @@
 import type catalog from '../lang/en.json';
+import { catalogAt } from './catalog';
 import type { SharedProps } from './contract.gen';
 
 type PluralCategory = Exclude<Intl.LDMLPluralRule, 'other'>;
@@ -19,22 +20,24 @@ export type Replacements = Record<string, string | number>;
 export type Translator = (key: MessageKey, replacements?: Replacements) => string;
 
 // The part of a page's shared props that its `t()` reads.
-type Localized = {
-    panel?: Pick<SharedProps['panel'], 'locale'>;
-    translations?: SharedProps['translations'];
-};
+type Localized = { panel?: Partial<Pick<SharedProps['panel'], 'locale' | 'catalogUrl'>> };
 
-// A plural message takes the form of `count`'s CLDR plural category in the locale, such as `key.one`, or else
+// Reads the messages that `loadCatalog` loaded for the page. A plural message takes the form of `count`'s CLDR plural category in the locale, such as `key.one`, or else
 // `key.other`.
-export function translator({ panel, translations }: Localized): Translator {
+export function translator({ panel }: Localized): Translator {
     const rules = new Intl.PluralRules(panel?.locale ?? 'en');
-    const messages = translations ?? {};
+    const messages = catalogAt(panel?.catalogUrl);
     return (key, replacements = {}) => {
         const { count } = replacements;
         const forms = typeof count === 'number' ? [`${key}.${rules.select(count)}`, `${key}.other`] : [];
         const message = [key, ...forms].map((candidate) => messages[candidate]).find((found) => found !== undefined);
         return replace(message ?? key, replacements);
     };
+}
+
+// The direction that the messages are written in.
+export function directionOf(t: Translator): 'ltr' | 'rtl' {
+    return t('layout.direction') === 'rtl' ? 'rtl' : 'ltr';
 }
 
 // In that language itself, as a language switcher lists it, such as "Tiếng Việt" for `vi`, or the tag where the browser

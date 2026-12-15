@@ -1,8 +1,8 @@
 // How the renderer's bundle reaches the browser on the posts list and the post form: every script and the stylesheet
-// arrive compressed and `immutable`, the icons included, each the same file in every encoding. Then the Calendar, the
-// demo's asset module's page: the entry and each shared module load once, at their content hashes, no chunk imports
-// them, and the module's registry is the panel's own. On React, the module's imports resolve to the panel's own React
-// and Inertia router. It changes nothing on the server.
+// arrive compressed and `immutable`, the locale's messages included, each the same file in every encoding. Then the
+// Calendar, the demo's asset module's page: the entry and each shared module load once, at their content hashes, no
+// chunk imports them, and the module's registry is the panel's own. On React, the module's imports resolve to the
+// panel's own React and Inertia router. It changes nothing on the server.
 import type { Page, Response } from '@playwright/test';
 
 import { expect, openDashboard, staff, test } from './support';
@@ -53,10 +53,12 @@ const entries = (scripts: URL[], renderer: string) =>
 test("the bundle's delivery", async ({ page, renderer }) => {
     await openDashboard(page);
     const responses = bundle(page, renderer);
+    const messages = page.waitForResponse((response) => new URL(response.url()).pathname === '/admin/lang/en.js');
 
     await page.goto('/admin/forge/posts');
     await expect(page.getByRole('table', { name: 'Posts', exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
+    responses.push(await messages);
     await expectCompressedAndImmutable(responses);
 
     // A copy that the build compressed holds what the plain file does.

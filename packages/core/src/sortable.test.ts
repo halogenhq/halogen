@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { checkServer, mount } from '@ui-sdk/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { translator } from './i18n';
+import { wordsOf } from '../test/words';
 import { inOrder, sortable, sortableMessage } from './sortable';
 
 const markup = `<root>
@@ -66,11 +66,9 @@ describe('sortable', () => {
 describe('sortableMessage', () => {
     it("says each step of a move in the panel's words", () => {
         const say = sortableMessage(
-            translator({
-                translations: {
-                    'forms.fields.sortable.grab': 'Picked up :label, :position of :total.',
-                    'forms.fields.sortable.drop': 'Dropped :label at :position of :total.',
-                },
+            wordsOf({
+                'forms.fields.sortable.grab': 'Picked up :label, :position of :total.',
+                'forms.fields.sortable.drop': 'Dropped :label at :position of :total.',
             }),
         );
         const step = { key: 'b', label: 'Keynote', count: 1, position: 1, total: 3 };

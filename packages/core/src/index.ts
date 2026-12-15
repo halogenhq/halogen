@@ -29,7 +29,8 @@ export type { FieldProps, BreadcrumbItem, LayoutProps, WithOnceProps } from './t
 export { VERSION, LUCIDE_VERSION } from './version';
 export { RECORDS_CHANGED, NOTIFICATION, COLLABORATION_UPDATED, FIELD_FOCUS } from './realtime';
 export { formatNumber, formatDate, limitWords, splitList } from './format';
-export { type MessageKey, type Translator, translator, localeName } from './i18n';
+export { loadCatalog, registerCatalog } from './catalog';
+export { type MessageKey, type Translator, translator, directionOf, localeName } from './i18n';
 export { isColor, colorClass, chartColor } from './color-map';
 export {
     userStorageKey,

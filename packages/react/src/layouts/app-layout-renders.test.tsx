@@ -3,8 +3,8 @@ import { router } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ComponentType, ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import AppLayout from '@/layouts/app-layout';
+import { english } from '@/test/catalog';
 import { takeCommits } from '@/test/commits';
 import { PageContext, reload, visit, type SharedPage } from '@/test/page';
 
@@ -41,6 +41,7 @@ const page = {
         panel: {
             path: '/admin',
             locale: 'en',
+            catalogUrl: english,
             formattingLocale: 'en',
             timezone: 'UTC',
             brandName: 'The Forge',
@@ -54,7 +55,6 @@ const page = {
         },
         auth: { user: { id: 1, name: 'Linh Tran', email: 'linh@example.com' } },
         navigationBadges: { '/admin/posts': { label: '3' }, '/admin/comments': { label: '12' } },
-        translations,
     },
 } as unknown as SharedPage;
 

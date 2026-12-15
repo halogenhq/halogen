@@ -3,8 +3,8 @@ import type { AuthLoginProps } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import Login from '@/pages/Auth/Login';
+import { english } from '@/test/catalog';
 
 afterEach(() => {
     cleanup();
@@ -29,7 +29,7 @@ const input = (name: string) => document.querySelector<HTMLInputElement>(`[data-
 
 describe('the login page', () => {
     it('takes what the user types into the plain form until its own form replaces it, and the focus', () => {
-        const page = { props: { panel: { path: '/admin', locale: 'en', loginField: 'email' }, translations } };
+        const page = { props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, loginField: 'email' } } };
         vi.mocked(usePage).mockReturnValue(page as unknown as ReturnType<typeof usePage>);
         document.body.insertAdjacentHTML('beforeend', plain);
         input('email').value = 'ada@example.com';

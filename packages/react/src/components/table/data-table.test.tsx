@@ -13,6 +13,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { DataTable } from '@/components/table/data-table';
+import { english } from '@/test/catalog';
 
 // Inertia's infinite scroll needs the app's context, which the table's own tests leave out.
 vi.mock('@/components/table/data-table-scroll', () => ({
@@ -102,7 +103,7 @@ function renderTable(
 
 beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({
-        props: { panel: { path: '/admin', locale: 'en', timezone: 'UTC' }, auth: { user: null }, translations },
+        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english, timezone: 'UTC' }, auth: { user: null } },
     } as unknown as ReturnType<typeof usePage>);
     vi.spyOn(router, 'get').mockImplementation(() => {});
 });

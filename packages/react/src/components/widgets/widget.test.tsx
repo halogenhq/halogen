@@ -4,14 +4,14 @@ import { router } from '@inertiajs/react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
 import { Widgets } from '@/components/widgets/widget';
+import { english } from '@/test/catalog';
 
 // The widget's data never comes, so `<Deferred>` shows its fallback without a page.
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
-    usePage: () => ({ props: { panel: { locale: 'en' }, translations }, rescuedProps: [] }),
+    usePage: () => ({ props: { panel: { locale: 'en', catalogUrl: english } }, rescuedProps: [] }),
     Deferred: ({ fallback }: { fallback: ReactNode }) => fallback,
 }));
 

@@ -4,8 +4,8 @@ import { router } from '@inertiajs/react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { toast } from '@/lib/toast';
-import translations from '@halogenhq/core/lang/en.json';
 import { NetworkStatus } from '@/components/network-status';
+import { english } from '@/test/catalog';
 
 vi.mock('@/lib/toast', async (original) => ({
     ...(await original<typeof import('@/lib/toast')>()),
@@ -14,7 +14,7 @@ vi.mock('@/lib/toast', async (original) => ({
 
 // The toasts are worded in the messages of the page that the last visit showed.
 beforeAll(() => {
-    const page = { props: { panel: { locale: 'en' }, translations } };
+    const page = { props: { panel: { locale: 'en', catalogUrl: english } } };
     document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page } }));
 });
 

@@ -5,6 +5,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TextInputField } from '@/components/fields/text-input';
 import { toast } from '@/lib/toast';
+import { english } from '@/test/catalog';
 import { base, classes, controlled, field } from '@/test/fields';
 
 // A copy says so in a toast, which these tests read without a toaster.
@@ -148,7 +149,7 @@ describe('TextInputField on a number column', () => {
     // As a staff member's language gives it.
     function formattingLocale(locale: string) {
         vi.mocked(usePage).mockReturnValue({
-            props: { panel: { locale, formattingLocale: locale }, auth: { user: null }, translations: {} },
+            props: { panel: { locale, catalogUrl: english, formattingLocale: locale }, auth: { user: null } },
         } as unknown as ReturnType<typeof usePage>);
     }
 

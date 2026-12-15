@@ -3,15 +3,15 @@ import type { Component, Form, Resource, ResourceRecord } from '@halogenhq/core'
 import { usePage } from '@inertiajs/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { RelationManagerForm } from '@/components/relation-managers/relation-manager-form';
+import { english } from '@/test/catalog';
 
 afterEach(cleanup);
 
 beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/staff/1/edit',
-        props: { panel: { locale: 'en' }, auth: { user: null }, translations },
+        props: { panel: { locale: 'en', catalogUrl: english }, auth: { user: null } },
     } as unknown as ReturnType<typeof usePage>);
 });
 

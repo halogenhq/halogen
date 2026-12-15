@@ -4,7 +4,7 @@ import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import english from '@halogenhq/core/lang/en.json';
+import messages from '@halogenhq/core/lang/en.json';
 import { DataTable } from '@/components/table/data-table';
 import { TextInputField } from '@/components/fields/text-input';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -17,6 +17,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import AppLayout from '@/layouts/app-layout';
+import { catalogOf } from '@/test/catalog';
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
@@ -29,9 +30,9 @@ vi.mock('@/components/table/data-table-scroll', () => ({
 }));
 
 // English's messages, with the direction that an Arabic or Hebrew catalog sets.
-const translations = { ...english, 'layout.direction': 'rtl' };
+const catalogUrl = catalogOf({ 'layout.direction': 'rtl' });
 
-const t = (key: keyof typeof english) => english[key];
+const t = (key: keyof typeof messages) => messages[key];
 
 beforeEach(() => {
     document.documentElement.dir = 'rtl';
@@ -41,6 +42,7 @@ beforeEach(() => {
             panel: {
                 path: '/admin',
                 locale: 'ar',
+                catalogUrl,
                 formattingLocale: 'en',
                 timezone: 'UTC',
                 brandName: 'The Forge',
@@ -54,7 +56,6 @@ beforeEach(() => {
                 sidebar: {},
             },
             auth: { user: null },
-            translations,
         },
     } as unknown as ReturnType<typeof usePage>);
     vi.spyOn(router, 'prefetch').mockImplementation(() => {});

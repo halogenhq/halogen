@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import type { Filter, FilterValue } from '@halogenhq/core';
 import type { FilterOf } from '@halogenhq/core/filters';
-import translations from '@halogenhq/core/lang/en.json';
 import { usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState, type ComponentType } from 'react';
@@ -11,6 +10,7 @@ import { FilterCombobox } from '@/components/filters/filter-combobox';
 import { FilterSelect, type FilterProps } from '@/components/filters/filter-select';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { FiltersPanel } from '@/components/filters/table-filters';
+import { catalogOf } from '@/test/catalog';
 
 afterEach(cleanup);
 
@@ -118,14 +118,16 @@ describe('FilterCombobox', () => {
     it("says how many options its search finds in the panel's language", async () => {
         vi.mocked(usePage).mockReturnValue({
             props: {
-                panel: { locale: 'vi', formattingLocale: 'vi' },
-                auth: { user: null },
-                translations: {
-                    ...translations,
-                    'controls.results.one': ':count kết quả',
-                    'controls.results.other': ':count kết quả',
-                    'forms.fields.select.empty': 'Không có kết quả',
+                panel: {
+                    locale: 'vi',
+                    catalogUrl: catalogOf({
+                        'controls.results.one': ':count kết quả',
+                        'controls.results.other': ':count kết quả',
+                        'forms.fields.select.empty': 'Không có kết quả',
+                    }),
+                    formattingLocale: 'vi',
                 },
+                auth: { user: null },
             },
         } as unknown as ReturnType<typeof usePage>);
         render(<Filtered filter={stage} control={(props) => <FilterCombobox {...props} options={options} />} />);

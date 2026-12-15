@@ -3,8 +3,8 @@ import type { RelationManagerTab, Resource, ResourceRecord } from '@halogenhq/co
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
+import { english } from '@/test/catalog';
 
 afterEach(() => {
     cleanup();
@@ -20,9 +20,8 @@ beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/staff/1/edit',
         props: {
-            panel: { locale: 'en' },
+            panel: { locale: 'en', catalogUrl: english },
             auth: { user: null },
-            translations,
             relationManagerBadges: {
                 posts: { label: '12' },
                 reviewed_posts: { label: '3', color: 'warning', tooltip: 'Awaiting review' },

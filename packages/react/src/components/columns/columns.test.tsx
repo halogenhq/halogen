@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { type ImageColumn, type ResourceRecord, type TextColumn } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import translations from '@halogenhq/core/lang/en.json';
 import { http, usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CheckboxColumnCell } from '@/components/columns/checkbox-column';
@@ -12,6 +11,7 @@ import { SelectColumnCell } from '@/components/columns/select-column';
 import { TextColumnCell } from '@/components/columns/text-column';
 import { TextInputColumnCell } from '@/components/columns/text-input-column';
 import { ToggleColumnCell } from '@/components/columns/toggle-column';
+import { catalogOf } from '@/test/catalog';
 
 afterEach(cleanup);
 
@@ -346,14 +346,16 @@ describe('SelectColumnCell', () => {
     it("says how many options a searchable cell's search finds in the panel's language", async () => {
         vi.mocked(usePage).mockReturnValue({
             props: {
-                panel: { locale: 'vi', formattingLocale: 'vi' },
-                auth: { user: null },
-                translations: {
-                    ...translations,
-                    'controls.results.one': ':count kết quả',
-                    'controls.results.other': ':count kết quả',
-                    'forms.fields.select.empty': 'Không có kết quả',
+                panel: {
+                    locale: 'vi',
+                    catalogUrl: catalogOf({
+                        'controls.results.one': ':count kết quả',
+                        'controls.results.other': ':count kết quả',
+                        'forms.fields.select.empty': 'Không có kết quả',
+                    }),
+                    formattingLocale: 'vi',
                 },
+                auth: { user: null },
             },
         } as unknown as ReturnType<typeof usePage>);
         const options = [

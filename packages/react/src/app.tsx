@@ -1,12 +1,14 @@
 import {
     isObject,
     cspNonce,
+    directionOf,
     followPage,
     hasToasts,
     isMember,
     isSafeUrl,
     keepIconNodes,
     keepPageIconNodes,
+    loadCatalog,
     refusalToast,
     subscribeToToasts,
     trackVisits,
@@ -49,9 +51,8 @@ let current: Partial<SharedProps> = {};
 // The server writes `<html lang dir>` on the first page only.
 function followLocale({ detail: { page } }: { detail: { page: Page<SharedPageProps> } }) {
     current = page.props;
-    const { panel, translations } = page.props;
-    document.documentElement.lang = panel?.locale ?? 'en';
-    document.documentElement.dir = translations?.['layout.direction'] ?? 'ltr';
+    document.documentElement.lang = page.props.panel?.locale ?? 'en';
+    document.documentElement.dir = directionOf(translator(page.props));
 }
 initializeAppearance();
 trackVisits();
@@ -113,6 +114,7 @@ void createInertiaApp({
                   ),
               )
             : Promise.resolve();
+        const catalogUrl = page?.props.panel?.catalogUrl;
         const [component] = await Promise.all([
             name.startsWith('Halogen/')
                 ? halogenPage(name)
@@ -121,6 +123,8 @@ void createInertiaApp({
                 ? import('@/layouts/app-layout').then((module) => (errorLayout = module.default))
                 : null,
             modules,
+            // The page's words, in the locale that the visit brings.
+            catalogUrl ? loadCatalog(catalogUrl) : null,
         ]);
         return component;
     },

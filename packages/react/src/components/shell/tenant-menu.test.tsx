@@ -5,9 +5,9 @@ import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { TenantMenu } from '@/components/shell/tenant-menu';
 import { SidebarProvider } from '@/components/ui/sidebar';
+import { english } from '@/test/catalog';
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
@@ -50,9 +50,8 @@ function renderMenu(
         url: '/admin/forge/posts',
         component: 'Halogen/Resources/Index',
         props: {
-            panel: { path: '/admin', locale: 'en', tenant, renderHooks },
+            panel: { path: '/admin', locale: 'en', catalogUrl: english, tenant, renderHooks },
             auth: { user: { id: 1, name: 'Linh Tran', email: 'linh@example.com' } },
-            translations,
             tenants,
         },
     } as unknown as ReturnType<typeof usePage>);

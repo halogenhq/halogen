@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { CommandPalette } from '@/components/shell/command-palette';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
+import { catalogOf, english } from '@/test/catalog';
 
 beforeEach(() => setPlatform('other'));
 
@@ -26,6 +27,7 @@ function page(props: Record<string, unknown> = {}, user = 1, panel: Record<strin
         props: {
             panel: {
                 locale: 'en',
+                catalogUrl: english,
                 path: '/admin',
                 navigation: [
                     { items: [{ label: 'Posts', url: '/admin/posts', activePattern: '/admin/posts*' }] },
@@ -36,7 +38,6 @@ function page(props: Record<string, unknown> = {}, user = 1, panel: Record<strin
                 ],
                 ...panel,
             },
-            translations,
             auth: { user: { id: user, name: 'Ada', email: null, avatarUrl: null } },
             ...props,
         },
@@ -202,11 +203,11 @@ describe('CommandPalette', () => {
                 props: {
                     panel: {
                         locale: 'en',
+                        catalogUrl: english,
                         path: '/admin',
                         navigation: [{ items: [{ label: 'Releases', url: '/admin/releases', activePattern: '' }] }],
                         ...searchable,
                     },
-                    translations,
                     auth: { user: { id: 1, name: 'Ada', email: null, avatarUrl: null } },
                 },
             } as unknown as ReturnType<typeof usePage>);
@@ -359,18 +360,12 @@ describe('CommandPalette', () => {
 
     // T35.9: the commands that a search leaves are announced in the panel's language, not UI SDK's English.
     it("says how many commands the typing leaves in the panel's language", async () => {
-        page(
-            {
-                translations: {
-                    ...translations,
-                    'controls.results.one': ':count kết quả',
-                    'controls.results.other': ':count kết quả',
-                    'command_palette.empty': 'Không có kết quả',
-                },
-            },
-            1,
-            { locale: 'vi' },
-        );
+        const catalogUrl = catalogOf({
+            'controls.results.one': ':count kết quả',
+            'controls.results.other': ':count kết quả',
+            'command_palette.empty': 'Không có kết quả',
+        });
+        page({}, 1, { locale: 'vi', catalogUrl });
         palette();
         const announced = () => screen.queryAllByRole('status').map((region) => region.textContent ?? '');
         fireEvent.input(screen.getByRole('combobox'), { target: { value: 'Posts' } });

@@ -3,12 +3,12 @@ import { CHART_LABELS_HOOK, type Chart } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { barRadius, ChartWidget } from '@/components/widgets/chart';
+import { catalogOf, english } from '@/test/catalog';
 
 beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({
-        props: { panel: { locale: 'en-US', timezone: 'Asia/Ho_Chi_Minh' }, auth: { user: null }, translations },
+        props: { panel: { locale: 'en-US', catalogUrl: english, timezone: 'Asia/Ho_Chi_Minh' }, auth: { user: null } },
     } as unknown as ReturnType<typeof usePage>);
 });
 
@@ -41,9 +41,13 @@ describe('ChartWidget', () => {
         vi.stubGlobal('ResizeObserver', undefined);
         vi.mocked(usePage).mockReturnValue({
             props: {
-                panel: { locale: 'ar', formattingLocale: 'en-US', timezone: 'Asia/Ho_Chi_Minh' },
+                panel: {
+                    locale: 'ar',
+                    catalogUrl: catalogOf({ 'layout.direction': 'rtl' }),
+                    formattingLocale: 'en-US',
+                    timezone: 'Asia/Ho_Chi_Minh',
+                },
                 auth: { user: null },
-                translations: { ...translations, 'layout.direction': 'rtl' },
             },
         } as unknown as ReturnType<typeof usePage>);
         const { container } = draw(weekly);

@@ -3,9 +3,9 @@ import type { Action } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { PageHeaderActions } from '@/components/actions/page-header-actions';
 import { toast } from '@/lib/toast';
+import { english } from '@/test/catalog';
 
 vi.mock('@/lib/toast', async (original) => ({
     ...(await original<typeof import('@/lib/toast')>()),
@@ -18,7 +18,7 @@ const purge: Action = { name: 'purge-cache', label: "Purge the website's cache",
 beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/calendar?month=2026-12',
-        props: { panel: { path: '/admin', locale: 'en' }, translations },
+        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english } },
     } as unknown as ReturnType<typeof usePage>);
 });
 

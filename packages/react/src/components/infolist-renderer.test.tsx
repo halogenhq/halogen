@@ -4,13 +4,13 @@ import { router } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { InfolistRenderer } from '@/components/infolist-renderer';
+import { english } from '@/test/catalog';
 
 // `<WhenVisible>` reads the page itself, so it stands in as the placeholders it shows, marked with the prop it loads.
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
-    usePage: () => ({ props: { panel: { locale: 'en' }, translations } }),
+    usePage: () => ({ props: { panel: { locale: 'en', catalogUrl: english } } }),
     WhenVisible: ({ data, fallback }: { data: string; fallback: ReactNode }) => <div data-loads={data}>{fallback}</div>,
 }));
 

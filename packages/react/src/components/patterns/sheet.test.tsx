@@ -2,9 +2,9 @@
 import { usePage } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetTitle } from '@/components/ui/sheet';
+import { catalogOf } from '@/test/catalog';
 
 afterEach(() => {
     cleanup();
@@ -13,7 +13,7 @@ afterEach(() => {
 
 it("names a sheet's close button in the panel's language (UX-057)", () => {
     vi.mocked(usePage).mockReturnValue({
-        props: { panel: { locale: 'vi' }, translations: { ...translations, 'layout.close': 'Đóng' } },
+        props: { panel: { locale: 'vi', catalogUrl: catalogOf({ 'layout.close': 'Đóng' }) } },
     } as unknown as ReturnType<typeof usePage>);
     render(
         <Sheet open>

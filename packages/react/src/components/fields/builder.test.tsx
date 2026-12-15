@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import type { Component, FormStore, OptionLabels, ResourceRecord } from '@halogenhq/core';
-import translations from '@halogenhq/core/lang/en.json';
 import { http, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { useFormStore } from '@/hooks/use-form-store';
+import { catalogOf } from '@/test/catalog';
 
 afterEach(() => {
     cleanup();
@@ -196,14 +196,16 @@ describe('BuilderField', () => {
     it("says how many types of block the picker's search leaves in the panel's language", async () => {
         vi.mocked(usePage).mockReturnValue({
             props: {
-                panel: { locale: 'vi', formattingLocale: 'vi' },
-                auth: { user: null },
-                translations: {
-                    ...translations,
-                    'controls.results.one': ':count kết quả',
-                    'controls.results.other': ':count kết quả',
-                    'forms.fields.builder.empty': 'Không có kết quả',
+                panel: {
+                    locale: 'vi',
+                    catalogUrl: catalogOf({
+                        'controls.results.one': ':count kết quả',
+                        'controls.results.other': ':count kết quả',
+                        'forms.fields.builder.empty': 'Không có kết quả',
+                    }),
+                    formattingLocale: 'vi',
                 },
+                auth: { user: null },
             },
         } as unknown as ReturnType<typeof usePage>);
         await renderForm(undefined, {}, { ...builder, searchable: true });
