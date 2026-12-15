@@ -250,30 +250,33 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Turns a unit struct into a cluster of the panel: resources and pages that share one item of the
+/// Makes a unit struct a cluster of the panel: resources and pages that share one item of the
 /// navigation, a URL prefix, a breadcrumb and a sub-navigation.
 ///
 /// ```ignore
-/// #[halogen::cluster(navigation_icon = Icon::Globe, navigation_group = Desk::Administration)]
+/// #[derive(halogen::Cluster)]
+/// #[cluster(navigation_icon = Icon::Globe, navigation_group = Desk::Administration)]
 /// pub struct WebsiteCluster;
 ///
 /// #[halogen::page(policy = AdminPolicy::view_settings, cluster = WebsiteCluster)]
 /// impl halogen::Page for SettingsPage { /* .. */ }
 /// ```
 ///
-/// The macro implements `halogen::Cluster` for the struct. A resource joins it with
-/// `#[halogen::resource(cluster = WebsiteCluster)]` and a schema page with
-/// `#[halogen::page(cluster = WebsiteCluster)]`, and the panel adds the cluster with its first member.
+/// The derive implements `halogen::Cluster` for the struct. A resource joins it with
+/// `#[halogen::resource(cluster = WebsiteCluster)]`, a schema page with
+/// `#[halogen::page(cluster = WebsiteCluster)]`, and a custom page or a dashboard with its
+/// `PanelPage::CLUSTER`; the panel adds the cluster with its first member.
 ///
-/// Arguments:
+/// `#[cluster(..)]` takes:
 ///
-/// - `slug` and `title`, derived from the type's name without `Cluster` (`website`, "Website") unless
-///   given, and `navigation_label` and `breadcrumb`, the title unless given.
+/// - `slug`, derived from the type's name without `Cluster` (`website`) unless given;
+/// - `title`, words or a catalog key, derived from the name ("Website") unless given, and
+///   `navigation_label` and `breadcrumb`, the title unless given;
 /// - `navigation_icon`, an `Icon`, `navigation_group`, a value of the panel's type of groups such as
 ///   `Desk::Administration`, and `navigation_sort`, of the cluster's item in the navigation.
-#[proc_macro_attribute]
-pub fn cluster(args: TokenStream, item: TokenStream) -> TokenStream {
-    cluster::expand(args.into(), item.into())
+#[proc_macro_derive(Cluster, attributes(cluster))]
+pub fn cluster(item: TokenStream) -> TokenStream {
+    cluster::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
