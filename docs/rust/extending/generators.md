@@ -1,6 +1,6 @@
 ---
 title: Customize the generators
-description: Publish the templates that the make:halogen-* generators write from, change them for your application, and see what each generator adds to your panel.
+description: Change the templates that halogen:install and the make:halogen-* generators write from, and see what each generator adds to your panel.
 type: how-to
 related:
   - reference/commands
@@ -12,7 +12,7 @@ prerequisites:
   - getting-started/installation
 ---
 
-Make the generators write code that matches your application by overriding the templates they write from. Start with the panel installed and its renderer chosen. Everything a generator writes is ordinary code that you own from then on, in your application or in a plugin crate of your own.
+Make the installer and the generators write code that matches your application by overriding the templates they write from. Start with the panel installed and its renderer chosen. Everything a generator writes is ordinary code that you own from then on, in your application or in a plugin crate of your own.
 
 ## Publish the templates
 
@@ -20,7 +20,7 @@ Make the generators write code that matches your application by overriding the t
 laravel halogen:stubs
 ```
 
-`halogen:stubs` copies the bundled templates into `stubs/halogen`: Halogen's own, and the panel's renderer's. A generator reads the application's copy when a file of that exact name exists there, and the bundled template otherwise.
+`halogen:stubs` copies every template into `stubs/halogen`: Halogen's own, and those of the panel's renderer. A command reads your application's copy when a file of that exact name exists there, and the bundled template otherwise.
 
 ## Edit a template
 
@@ -54,34 +54,44 @@ impl {{ policy }} {
 {{ view }}}
 ```
 
-Keep the placeholders the template needs, the imports and the model's and the policy's names among them. The generator replaces each with its value, and leaves a placeholder it doesn't know as written. It formats the Rust it writes with the application's rustfmt configuration.
+Keep the placeholders the template needs, such as the imports, the model's name and the policy's. The generator replaces each with its value, and leaves a placeholder it doesn't know as written. It formats the Rust it writes with your application's rustfmt configuration.
 
 ## Keep only what you change
 
 Delete the copies you didn't change, so that those templates keep following the installed package. Running `halogen:stubs` again writes the copies that are missing and keeps the ones you have. `--force` overwrites them, so read the diff in version control before you keep the result.
 
-Read your copies again on each upgrade: a bundled template may follow an API change that your copy hides, such as the `type Value` that a custom field's trait asks for, or the Vite manifest that the asset module's build writes.
+Read your copies again on each upgrade. A bundled template may follow an API change that your copy hides, such as the `type Value` that a custom field's trait asks for, or the Vite manifest that the asset module's build writes.
 
 ## Choose the template
 
+The first word of a template's name is its family:
+
 | Family | Templates |
 |---|---|
-| Resource | Resource, policy and resource test |
-| Action | Record, bulk and page action, with their tests |
-| Page | Schema, form, read-only, account, tenant and custom-page declarations, with their tests |
-| Widget | Stats, charts and tables |
-| Component | Rust declarations of fields, columns, entries, widgets and hooks, their schemas, and custom-element modules |
-| Panel and cluster | Registration and navigation declarations |
-| Plugin | An application's plugin and its conformance test; a plugin crate's manifest, library, tests, README, changelog, licences, `.gitignore`, Dependabot configuration, CI and release workflows, `package.json` and custom-element cases |
-| Renderer | Field, column, entry, custom page, the asset module's build and the theme |
+| `panel`, `dashboard`, `cluster` | The admin panel with its dashboard and boot test, a panel beside it, and a cluster |
+| `policy` | The admin panel's access rule, with and without verified email addresses, and a resource's policy |
+| `user-command` | The `make:halogen-user` command that the installer writes |
+| `model`, `migration` | The models and migrations of the installer's storage options: notifications, saved views, the activity log, discussions, collaborative drafts, imports, access tokens and OAuth |
+| `resource` | A resource and its test, and the methods that the exporter, the importer and the relation managers add to it |
+| `relation-manager` | A relation manager |
+| `action` | A record, bulk or page action, with its test |
+| `page` | Schema, form, read-only, account, tenant and custom pages, with their tests |
+| `widget` | Stats, charts and tables |
+| `component` | The Rust declarations of fields, columns, entries, widgets and hooks, and the schemas of their props |
+| `element`, `elements` | The custom elements of each kind, and the module that registers them |
+| `extensions` | The module that registers the components written for your renderer |
+| `plugin` | An application's plugin with its asset module and conformance test, and every file of a plugin crate |
+| `theme` | Every file of a theme crate, and the entry of your own theme, which the renderer provides |
 
-A field, a column and an entry bind to a column, so their templates write a value beside the props: `type Value = String` in the Rust declaration, `{{ name }}Value` under the `$defs` of `component.value.schema.json.stub`, and the renderer's and the element's templates type the component's value with it. A widget, a hook and a custom page bind to none, and their templates write props alone.
+A template can be a part that a command adds to another one. `policy.view.rs.stub` is the `view` method that a resource's policy takes with `--view`, and `plugin.crate.ci.element.yml.stub` holds the steps that a crate of custom elements adds to its CI workflow. A part fills a placeholder of the template it joins, such as `{{ view }}` above, so a copy without that placeholder leaves the part out.
 
-A renderer provides six templates by name: `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`, each with its renderer's file extension. Its frontend package keeps them and type-checks them as the generators fill them, and its crate carries a copy. The [command reference](../reference/commands.md) lists each command's files and flags.
+A field, a column and an entry bind to a column, so their templates write a value beside the props. It's `type Value = String` in the Rust declaration and `{{ name }}Value` under the `$defs` of `component.value.schema.json.stub`, and the component's template types its value with it. A widget, a hook and a custom page bind to none, and their templates write props alone.
+
+A renderer provides six templates by name: `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`. `halogen:stubs` gives the first four the renderer's file extension, as in `component.field.tsx.stub`. The renderer's frontend package keeps them and type-checks them as the generators fill them, and its crate carries a copy. The [command reference](../reference/commands.md) lists each command's files and flags.
 
 ### The asset module's build
 
-`extensions.vite.config` builds an asset module for the panel's renderer, and two generators write from it: `make:halogen-component` and `make:halogen-page --custom` for the application's module, and `make:halogen-plugin --crate` for a plugin crate's. A copy of yours keeps these placeholders:
+`extensions.vite.config` builds an asset module for the panel's renderer. `make:halogen-component` and `make:halogen-page --custom` write from it for the application's module, and `make:halogen-plugin --crate` for a plugin crate's. A copy of yours keeps these placeholders:
 
 | Placeholder | The application's module | A plugin crate's module |
 |---|---|---|
@@ -91,9 +101,9 @@ A renderer provides six templates by name: `component.field`, `component.column`
 | `{{ build_script }}`, `{{ watch_script }}` | `build:halogen`, `watch:halogen` | `build`, `watch` |
 | `{{ external }}` | The import map's specifiers, which the build leaves to the panel | The same |
 
-Keep `{{ external }}` in the build's external modules: a module that bundles its own copy of a shared specifier breaks the registry that the panel's components share.
+Keep `{{ external }}` in the build's external modules. A module that bundles its own copy of a shared specifier breaks the registry that the panel's components share.
 
-Keep `manifest: 'manifest.json'` and Vite's default chunk names as well. The panel versions the module by the manifest beside it and loads the chunks by their hashed names, as [asset modules](asset-modules.md#loading-and-versions) explains. `{{ out_dir }}` is a directory of the module's own, which the build empties first, so no chunk of an earlier build stays behind and no other build's manifest shares it.
+Keep `manifest: 'manifest.json'` and Vite's default chunk names as well. The panel versions the module by the manifest beside it and loads the chunks by their hashed names, as [asset modules](asset-modules.md#loading-and-versions) explains. `{{ out_dir }}` is a directory of the module's own, which the build empties first. No chunk of an earlier build stays behind, and no other build's manifest shares the directory.
 
 ## Use the flags they share
 
@@ -118,9 +128,13 @@ A generator writes its files and then adds what they declare to the panel in `sr
 | `make:halogen-plugin` | `.plugin::<plugins::..>()`, for a plugin of the application |
 | `make:halogen-panel` | The panel's registration, in `src/app.rs` |
 
-`make:halogen-plugin --crate` adds nothing to the application. It writes the crate under `packages/`, where it publishes from a repository of its own, and prints the `cargo add --path` and the `.plugin::<..>()` line that install it in the application you develop it in. [Package and publish a plugin](../plugins/publish.md) walks through the crate.
+A generator parses the file and edits the code it finds there, keeping your comments and formatting settings. When it can't read the file, or your panel is built in another shape, it leaves the file as it is and prints the line to add.
 
-A custom component and a custom page also need the asset module that registers them in the browser, and its manifest, the list of what the module registers, which the boot check reads: a panel that renders a component that no loaded module lists fails to boot. `make:halogen-component` and `make:halogen-page --custom` keep the two in step. They register the component or page in the module, `resources/js/halogen-extensions.ts` for the panel's renderer or `public/halogen/elements.js` for custom elements, and then list it in the module's manifest in the panel:
+`make:halogen-plugin --crate` adds nothing to the application. It writes the crate under `packages/`, where it publishes from a repository of its own. It prints the `cargo add --path` and the `.plugin::<..>()` line that install it in the application you develop it in. [Package and publish a plugin](../plugins/publish.md) walks through the crate.
+
+A custom component and a custom page also need the asset module that registers them in the browser. The panel declares that module with a manifest, the list of what it registers. The boot check reads the list, and a panel that renders a component that no loaded module lists fails to boot.
+
+`make:halogen-component` and `make:halogen-page --custom` keep the module and its manifest in step. They register the component or page in `resources/js/halogen-extensions.ts` for the panel's renderer, or in `public/halogen/elements.js` for custom elements. They then list it in the module's manifest in the panel:
 
 ```text {title="src/admin/mod.rs"}
 .asset_module(
@@ -130,7 +144,7 @@ A custom component and a custom page also need the asset module that registers t
 )
 ```
 
-The first component or page of a module adds the `asset_module` call. Each one after it joins that call's list, `.components([..])` for a field, a column, an entry or a widget and `.pages([..])` for a page, and a list that holds it already, by its type or by its name, stays as it is. The generator imports the trait whose `COMPONENT` it reads, such as `halogen::custom::CustomField`.
+The first component or page of a module adds the `asset_module` call, and each one after it joins that call's list. `.components([..])` holds the fields, columns, entries and widgets, and `.pages([..])` the pages. A list that holds it already, by its type or by its name, stays as it is. The generator imports the trait whose `COMPONENT` it reads, such as `halogen::custom::CustomField`.
 
 A manifest that the generator can't extend, such as a list kept in a constant, stays as you wrote it. The command prints the entry to add instead, and the boot check names the component until you add it.
 
@@ -170,7 +184,7 @@ A copy of `extensions.vite.config` that hard-codes `public/build/halogen-extensi
 
 ### A changed chunk doesn't reach open pages
 
-A copy of `extensions.vite.config` without `manifest: 'manifest.json'`, or with chunk names of its own, such as `chunkFileNames: 'halogen/[name].js'`, builds a module that the panel versions by its entry alone. A change to a chunk then leaves the module's version as it was, and browsers keep the chunk they cached. Publish the template again with `--force` and carry your changes over, or add the manifest and remove the chunk names.
+The panel versions a module by its entry alone when the build writes no manifest or names its chunks itself, as with `chunkFileNames: 'halogen/[name].js'`. A change to a chunk then leaves the module's version as it was, and browsers keep the chunk they cached. Publish the template again with `--force` and carry your changes over, or add `manifest: 'manifest.json'` and remove the chunk names.
 
 ## See also
 
