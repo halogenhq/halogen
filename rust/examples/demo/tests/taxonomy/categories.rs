@@ -442,14 +442,14 @@ async fn the_policys_view_lets_every_reader_open_a_section(app: Application) -> 
     app.halogen()
         .tenant(&forge)
         .index::<CategoryResource>()
-        .acting_as_staff(&author)
+        .acting_as_past_challenge(&author)
         .await
         .assert_halogen()
         .equals("can.news", ["view"]);
     app.halogen()
         .tenant(&forge)
         .index::<CategoryResource>()
-        .acting_as_staff(&editor)
+        .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
         .equals("can.news", ["view", "update", "delete"]);
