@@ -12,51 +12,51 @@ prerequisites:
 filament: ViewRecord
 ---
 
-Give users an order summary at `/admin/orders/10263`. A [registered resource](create-a-resource.md) can reuse its form for View or show a separate [infolist](../infolists/index.md).
+Give users an order's summary at `/admin/orders/10263`. A [registered resource](create-a-resource.md) shows its form on the View page, or an [infolist](../infolists/index.md) of its own.
 
 ## Build a read-only summary
 
-Here Edit asks only for the order number. View uses `Infolist<Order>` to show the customer, status and shipping details in two columns. Each item shows its quantity and unit price. The items and notes span the full width.
+Here the edit form asks for the order's number alone, while the View page's `Infolist<Order>` shows the customer, the status and the shipping details in two columns, each item with its quantity and unit price, and the items and the notes across the whole width.
 
 ::include[../../../rust/examples/shop/docs/resources/src/view_page.rs#resources/view-page/1]{meta='title="src/admin/resources/orders.rs" preview="The View page of order 10263 with an Edit button, showing its customer, Shipped status, total, dates, destination, two items and delivery notes."'}
 
-`HasOptions` and `HasColor` supply the status badge's labels and colors. The page receives the values its visible entries need. A hidden entry's value stays on the server.
+`HasOptions` and `HasColor` give the status badge its labels and colors. The page receives the values that its visible entries need, and a hidden entry's value stays on the server.
 
-Omit `infolist` to show the form read-only. Choices show their labels, empty values show a dash and rich content keeps its formatting. The renderer omits hints, placeholders and editing toolbars. Some complex fields keep read-only controls.
+Without `infolist`, the View page shows the form, read-only: choices show their labels, empty values a dash, and rich content keeps its formatting. The renderer leaves out hints, placeholders and editing toolbars, and some complex fields keep their read-only controls.
 
 ## Separate reading from editing
 
-By default, View checks `update`. Give `OrderPolicy` a separate `view` ability so staff can read shipped orders. In this policy, staff can edit only open orders. Admins can edit any order.
+The View page asks the policy's `view` when the policy has one, and its `update` when it doesn't. This `OrderPolicy` has a `view` of its own, so staff read the shipped orders that they may no longer edit: staff edit the open orders alone, and admins any order.
 
 ::include[../../../rust/examples/shop/docs/resources/src/view_page.rs#resources/view-page/2]{meta='title="src/models/order.rs"'}
 
-Bring `OrderPolicy` into scope in the resource module and set `view = true`. This version omits the infolist, so View shows the order number from the form.
+The resource takes the policy as it is, with no argument about `view`. This version has no infolist, so its View page shows the order's number from the form.
 
 ::include[../../../rust/examples/shop/docs/resources/src/view_page.rs#resources/view-page/3]{meta='title="src/admin/resources/orders.rs" preview="The View page of order 10263, showing its number, with an Edit button in its header."'}
 
-With that flag, a missing `view` fails compilation. Pass `--view` when generating a policy to include it. A list row opens Edit if allowed, then falls back to View if the user has [read access](../concepts/authorization.md).
+`make:halogen-resource --view` writes the policy's `view` with the resource. A list's row opens the edit page when the user may update the record, and else the View page when they may [read it](../concepts/authorization.md).
 
 ## Place record operations in the header
 
-View offers **Edit** to users who can update the order. Defining `view_header_actions` replaces the default. Add `EditAction` explicitly to keep it beside **Packing slip**.
+The View page offers **Edit** to the users who may update the order. A `view_header_actions` replaces that default, so add `EditAction` to keep it beside **Packing slip**.
 
 ::include[../../../rust/examples/shop/docs/resources/src/view_page.rs#resources/view-page/4]{meta='title="src/admin/resources/orders.rs" preview="The View page of order 10263 with Packing slip and Edit buttons in its header."'}
 
-The `packing_slip` helper builds a `UrlAction<Order>` from the order number. Your application serves and authorizes the print route. Halogen checks each [header action](../actions/placing-actions.md) that runs on the record.
+The `packing_slip` helper builds a `UrlAction<Order>` from the order's number, and your application serves and authorizes the print route. Halogen checks each [header action](../actions/placing-actions.md) that runs on the record.
 
 ## Read without leaving the list
 
-For a category list, group **View**, **Edit** and **Delete** in the row menu. Configure `ViewAction` with `in_modal()` inside `add_with`.
+A category list groups **View**, **Edit** and **Delete** in the row's menu, with `ViewAction` opening in a modal through `in_modal()` inside `add_with`.
 
 ::include[../../../rust/examples/shop/docs/resources/src/view_page.rs#resources/view-page/5]{meta='title="src/admin/resources/categories.rs"'}
 
-The modal uses the same policy and displays the category name read-only. If the resource declares an infolist, the modal uses it too.
+The modal asks the same policy and shows the category's name read-only, or the resource's infolist when it has one.
 
 ## Add related information
 
-[Relation managers](relation-managers.md) on View keep row **View** actions and omit controls that write. Place a [widget](widgets.md) on `WidgetPage::View` for a summary. Give a larger task a [record page](record-pages.md) in the same sub-navigation.
+[Relation managers](relation-managers.md) on the View page keep their rows' **View** actions and leave out the controls that write. A [widget](widgets.md) on `WidgetPage::View` gives a summary, and a [record page](record-pages.md) in the same sub-navigation gives a larger task its own page.
 
-Test both a reader and an editor. Check the page props for values the reader shouldn't receive.
+Test a reader and an editor, and check that the page's props hold no value that the reader shouldn't receive.
 
 ## See also
 
