@@ -1,0 +1,11 @@
+error[E0599]: no method named `code_expiry_minutes` found for struct `EmailAuthentication<U>` in the current scope
+ --> tests/compile_fail/upgrade/v0_4/codes_expire_after_a_length.rs:8:32
+  |
+8 |     EmailAuthentication::new().code_expiry_minutes(10)
+  |                                ^^^^^^^^^^^^^^^^^^^
+  |
+help: there is a method `code_expiry` with a similar name
+  |
+8 -     EmailAuthentication::new().code_expiry_minutes(10)
+8 +     EmailAuthentication::new().code_expiry(10)
+  |

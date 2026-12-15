@@ -287,9 +287,10 @@ async fn every_bounced_reader_but_two_is_unsubscribed_at_once(app: Application) 
     let status =
         async |id: i64| -> laravel::Result<SubscriberStatus> { Ok(Subscriber::find_or_fail(id).await?.status) };
     for reader in &bounced {
-        let expected = match kept.contains(&reader.id) {
-            true => SubscriberStatus::Bounced,
-            false => SubscriberStatus::Unsubscribed,
+        let expected = if kept.contains(&reader.id) {
+            SubscriberStatus::Bounced
+        } else {
+            SubscriberStatus::Unsubscribed
         };
         assert_eq!(status(reader.id).await?, expected, "{}", reader.email);
     }

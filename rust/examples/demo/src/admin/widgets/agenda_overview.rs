@@ -22,9 +22,10 @@ impl Widget for AgendaOverview {
             Stat::new("Slots", slots.len()).icon(Icon::ListOrdered),
             Stat::new("Confirmed", confirmed)
                 .icon(Icon::CircleCheck)
-                .color(match confirmed == slots.len() {
-                    true => Color::Success,
-                    false => Color::Warning,
+                .color(if confirmed == slots.len() {
+                    Color::Success
+                } else {
+                    Color::Warning
                 }),
         ];
         let ends = slots

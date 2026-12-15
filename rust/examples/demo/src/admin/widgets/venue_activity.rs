@@ -28,9 +28,10 @@ impl Widget for VenueActivity {
             let empty = EmptyState::new("No meetups held yet")
                 .description("The meetups that the venue hosts show here once they have taken place.")
                 .icon(Icon::CalendarDays);
-            let empty = match MeetupResource::check_create(context.user()).await?.allowed() {
-                true => empty.action("Plan a meetup", MeetupResource::url(ResourcePage::Create)?),
-                false => empty,
+            let empty = if MeetupResource::check_create(context.user()).await?.allowed() {
+                empty.action("Plan a meetup", MeetupResource::url(ResourcePage::Create)?)
+            } else {
+                empty
             };
             return Ok(StatsOverviewWidget::new([]).empty_state(empty));
         }

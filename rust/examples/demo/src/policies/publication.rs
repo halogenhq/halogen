@@ -20,8 +20,9 @@ impl PublicationPolicy {
 }
 
 fn publishes(user: &User) -> Access {
-    match user.is_admin() {
-        true => Access::allow(),
-        false => Access::deny("The publisher's admins look after its titles."),
+    if user.is_admin() {
+        Access::allow()
+    } else {
+        Access::deny("The publisher's admins look after its titles.")
     }
 }

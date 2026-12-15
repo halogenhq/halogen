@@ -57,9 +57,10 @@ pub struct RedirectPolicy;
 
 impl RedirectPolicy {
     pub fn view_any<U: RedirectsUser>(user: &U) -> Access {
-        match user.can_read_links() {
-            true => Access::allow(),
-            false => Access::deny("The editors keep the website's links."),
+        if user.can_read_links() {
+            Access::allow()
+        } else {
+            Access::deny("The editors keep the website's links.")
         }
     }
 
@@ -77,9 +78,10 @@ impl RedirectPolicy {
 }
 
 fn keeps_links<U: RedirectsUser>(user: &U) -> Access {
-    match user.can_keep_links() {
-        true => Access::allow(),
-        false => Access::deny("The editors keep the website's links."),
+    if user.can_keep_links() {
+        Access::allow()
+    } else {
+        Access::deny("The editors keep the website's links.")
     }
 }
 

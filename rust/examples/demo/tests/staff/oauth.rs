@@ -99,9 +99,10 @@ async fn read_code(app: &Application, linh: &User, client_id: &str) -> String {
         .get(authorize_url(client_id, "read"))
         .acting_as_past_challenge(linh)
         .await;
-    match page.status().is_redirection() {
-        true => code_of(&page),
-        false => code_of(&allow(app, linh, &page, &["read"]).await),
+    if page.status().is_redirection() {
+        code_of(&page)
+    } else {
+        code_of(&allow(app, linh, &page, &["read"]).await)
     }
 }
 

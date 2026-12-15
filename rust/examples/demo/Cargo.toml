@@ -6,6 +6,9 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[lints]
+workspace = true
+
 # Keep `app` as the library name: `main.rs` and the tests import it.
 [lib]
 name = "app"

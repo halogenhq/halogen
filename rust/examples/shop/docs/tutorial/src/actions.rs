@@ -24,20 +24,20 @@ pub mod policy_decides_whether_order {
         }
 
         pub fn delete(user: &User, _order: &Order) -> Access {
-            match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin deletes an order."),
+            if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin deletes an order.")
             }
         }
 
-        /// Hands an order to the carrier, once it has been paid for or packed. // [!code
-        /// ++]
+        // [!code ++:8]
+        /// Hands an order to the carrier, once it has been paid for or packed.
         pub fn ship(_user: &User, order: &Order) -> Access {
-            // [!code ++]
-            match order.status.is_open() {
-                // [!code ++]
-                true => Access::allow(),
-                false => Access::deny("Only a pending or processing order ships."),
+            if order.status.is_open() {
+                Access::allow()
+            } else {
+                Access::deny("Only a pending or processing order ships.")
             }
         }
     }

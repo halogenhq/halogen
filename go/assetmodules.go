@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"go.laravel.com"
+	laravel "go.laravel.com"
 	"go.laravel.com/view"
 
 	"halogenhq.dev/halogen/internal/assets"

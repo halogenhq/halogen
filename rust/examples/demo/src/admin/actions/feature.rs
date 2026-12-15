@@ -31,9 +31,10 @@ impl Action<PostResource> for Feature {
     async fn handle(post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         let featured = !post.featured;
         post.update().featured(featured).await?;
-        Ok(ActionResult::success(match featured {
-            true => "Featured on the home page.",
-            false => "Taken off the home page.",
+        Ok(ActionResult::success(if featured {
+            "Featured on the home page."
+        } else {
+            "Taken off the home page."
         }))
     }
 }

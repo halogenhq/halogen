@@ -151,13 +151,14 @@ pub mod add_stock_alerts_download {
             _panel: &AnyPanel<User>,
             config: &StockAlertsConfig,
         ) -> laravel::Result<()> {
-            match config.threshold > 0 {
-                true => Ok(()),
-                false => Err(laravel::Error::msg(format!(
+            if config.threshold > 0 {
+                Ok(())
+            } else {
+                Err(laravel::Error::msg(format!(
                     "STOCK_ALERTS_THRESHOLD is {}, but a product runs low below a number of \
                      units, such as 10",
                     config.threshold
-                ))),
+                )))
             }
         }
     }
@@ -219,9 +220,10 @@ pub mod add_stock_alerts_download {
     /// A CSV field: quoted, with its quotes doubled, when it holds a comma, a quote or a
     /// line break.
     fn field(text: &str) -> String {
-        match text.contains([',', '"', '\n', '\r']) {
-            true => format!("\"{}\"", text.replace('"', "\"\"")),
-            false => text.to_owned(),
+        if text.contains([',', '"', '\n', '\r']) {
+            format!("\"{}\"", text.replace('"', "\"\""))
+        } else {
+            text.to_owned()
         }
     }
     //#endregion plugins/build/3

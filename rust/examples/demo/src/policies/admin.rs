@@ -37,9 +37,10 @@ impl AdminPolicy {
 
     /// The publication's settings, which editors and admins change, and viewers and authors read.
     pub fn view_settings(user: &User) -> Access {
-        match user.role.can_edit() || matches!(user.role, Role::Viewer | Role::Author) {
-            true => Access::allow(),
-            false => Access::deny("The editors keep the publication's settings."),
+        if user.role.can_edit() || matches!(user.role, Role::Viewer | Role::Author) {
+            Access::allow()
+        } else {
+            Access::deny("The editors keep the publication's settings.")
         }
     }
 
@@ -49,9 +50,10 @@ impl AdminPolicy {
 
     /// Sends new staff a link to set their password.
     pub fn invite_staff(user: &User) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only admins invite staff."),
+        if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only admins invite staff.")
         }
     }
 }

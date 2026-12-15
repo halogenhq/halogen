@@ -1,0 +1,12 @@
+error[E0282]: type annotations needed
+  --> tests/compile_fail/upgrade/v0_4/sources_take_no_closure.rs:9:36
+   |
+ 9 |     panel.content_security_policy(|csp| {
+   |                                    ^^^
+10 |         csp.add(Directive::ImgSrc, ["https://cdn.shop.example.com"])
+   |         --- type must be known at this point
+   |
+help: consider giving this closure parameter an explicit type
+   |
+ 9 |     panel.content_security_policy(|csp: /* Type */| {
+   |                                       ++++++++++++

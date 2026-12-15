@@ -6,6 +6,9 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[lints]
+workspace = true
+
 # Each target compares the samples of its pages' previews with their frozen scenes,
 # `conformance/previews/<region>.json`, a scene a test of its own. The infolists' text entry
 # and the tables' text column and text formatting have targets of their own, so that no

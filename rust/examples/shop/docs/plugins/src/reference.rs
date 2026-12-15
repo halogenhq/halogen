@@ -311,11 +311,12 @@ pub mod boot {
                     panel.id()
                 )));
             }
-            match config.threshold > 0 {
-                true => Ok(()),
-                false => Err(laravel::Error::msg(
+            if config.threshold > 0 {
+                Ok(())
+            } else {
+                Err(laravel::Error::msg(
                     "STOCK_ALERTS_THRESHOLD is under 1 unit",
-                )),
+                ))
             }
         }
     }

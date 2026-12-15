@@ -17,7 +17,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         .create("halogen_oauth_consents", |table| {
             table.ulid("id").primary();
             table.foreign_id("user_id").constrained().cascade_on_delete();
-            table.foreign_ulid("oauth_client_id").references("halogen_oauth_clients").cascade_on_delete();
+            table
+                .foreign_ulid("oauth_client_id")
+                .references("halogen_oauth_clients")
+                .cascade_on_delete();
             table.json("scopes");
             table.string("issuer").nullable();
             table.timestamps();
@@ -29,7 +32,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         .create("halogen_oauth_authorization_codes", |table| {
             table.ulid("id").primary();
             table.foreign_id("user_id").constrained().cascade_on_delete();
-            table.foreign_ulid("oauth_client_id").references("halogen_oauth_clients").cascade_on_delete();
+            table
+                .foreign_ulid("oauth_client_id")
+                .references("halogen_oauth_clients")
+                .cascade_on_delete();
             table.string("code_hash").length(64).unique();
             table.text("redirect_uri");
             table.string("code_challenge").length(128);
@@ -43,7 +49,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         .create("halogen_oauth_tokens", |table| {
             table.ulid("id").primary();
             table.foreign_id("user_id").constrained().cascade_on_delete();
-            table.foreign_ulid("oauth_client_id").references("halogen_oauth_clients").cascade_on_delete();
+            table
+                .foreign_ulid("oauth_client_id")
+                .references("halogen_oauth_clients")
+                .cascade_on_delete();
             table.string("token_hash").length(64).unique();
             table.string("refresh_token_hash").length(64).nullable().unique();
             table.json("scopes");

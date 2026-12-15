@@ -51,16 +51,18 @@ pub mod restoring_deleting_good {
         // view_any, create, update and delete, then the two abilities of the trash:
 
         pub fn restore(user: &User, _product: &Product) -> Access {
-            match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin changes the catalog."),
+            if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin changes the catalog.")
             }
         }
 
         pub fn force_delete(user: &User, _product: &Product) -> Access {
-            match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin changes the catalog."),
+            if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin changes the catalog.")
             }
         }
     }

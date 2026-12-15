@@ -120,9 +120,10 @@ async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(ap
     for (index, name) in WIDGETS.iter().enumerate().skip(1) {
         page.missing(&format!("widget:{name}"));
         let chart = matches!(*name, "new-subscribers" | "posts-by-category");
-        match chart {
-            true => page.equals(&format!("dashboard.widgets.{index}.whenVisible"), true),
-            false => page.missing(&format!("dashboard.widgets.{index}.whenVisible")),
+        if chart {
+            page.equals(&format!("dashboard.widgets.{index}.whenVisible"), true)
+        } else {
+            page.missing(&format!("dashboard.widgets.{index}.whenVisible"))
         };
         assert_eq!(deferred.contains_key(*name), !chart, "{name}");
     }

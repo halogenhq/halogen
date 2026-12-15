@@ -17,7 +17,7 @@ import (
 	"strconv"
 	"strings"
 
-	"go.laravel.com"
+	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/validation"

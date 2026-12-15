@@ -24,9 +24,10 @@ impl Action<StaffResource> for DownloadFeeStatement {
     }
 
     async fn authorize(user: &User, _member: &User) -> laravel::Result<Access> {
-        Ok(match PostPolicy::view_fee(user) {
-            true => Access::allow(),
-            false => Access::deny("Only admins see what the magazine pays."),
+        Ok(if PostPolicy::view_fee(user) {
+            Access::allow()
+        } else {
+            Access::deny("Only admins see what the magazine pays.")
         })
     }
 

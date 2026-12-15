@@ -11,9 +11,10 @@ pub struct MediaPolicy;
 #[policy]
 impl MediaPolicy {
     pub fn view_any(user: &User) -> Access {
-        match user.role.can_edit() || user.role == Role::Viewer {
-            true => Access::allow(),
-            false => Access::deny("The editors keep the articles' images."),
+        if user.role.can_edit() || user.role == Role::Viewer {
+            Access::allow()
+        } else {
+            Access::deny("The editors keep the articles' images.")
         }
     }
 
@@ -31,16 +32,18 @@ impl MediaPolicy {
         if !user.role.can_edit() {
             return Ok(keeps(user));
         }
-        Ok(match image.is_shown().await? {
-            true => Access::deny("An article shows this image: take it out of the article first."),
-            false => Access::allow(),
+        Ok(if image.is_shown().await? {
+            Access::deny("An article shows this image: take it out of the article first.")
+        } else {
+            Access::allow()
         })
     }
 }
 
 fn keeps(user: &User) -> Access {
-    match user.role.can_edit() {
-        true => Access::allow(),
-        false => Access::deny("The editors keep the articles' images."),
+    if user.role.can_edit() {
+        Access::allow()
+    } else {
+        Access::deny("The editors keep the articles' images.")
     }
 }

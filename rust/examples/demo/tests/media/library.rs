@@ -196,9 +196,10 @@ async fn a_rename_and_a_save_of_an_article_that_shows_the_image_never_overwrite_
         Some(r#"<p>The room filled early.</p><img alt="The room" data-id="posts/hanoi-meetup-room.jpg">"#),
         "the article shows the image by its new name"
     );
-    let expected = match conflicted {
-        true => ("The Hanoi meetup, in pictures", shown.lock_version + 1),
-        false => ("The Hanoi meetup, in twelve pictures", shown.lock_version + 2),
+    let expected = if conflicted {
+        ("The Hanoi meetup, in pictures", shown.lock_version + 1)
+    } else {
+        ("The Hanoi meetup, in twelve pictures", shown.lock_version + 2)
     };
     assert_eq!((reloaded.title.as_str(), reloaded.lock_version), expected);
     Ok(())

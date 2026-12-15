@@ -112,9 +112,10 @@ impl SubscriberPolicy {
 }
 
 fn manages(user: &User) -> Access {
-    match user.role.can_moderate() {
-        true => Access::allow(),
-        false => Access::deny("Readers' addresses are private."),
+    if user.role.can_moderate() {
+        Access::allow()
+    } else {
+        Access::deny("Readers' addresses are private.")
     }
 }
 

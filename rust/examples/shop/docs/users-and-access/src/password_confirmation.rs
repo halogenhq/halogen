@@ -27,9 +27,10 @@ pub mod protect_action {
         }
 
         async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
-            Ok(match user.is_admin() && order.status.is_open() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin cancels an open order."),
+            Ok(if user.is_admin() && order.status.is_open() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin cancels an open order.")
             })
         }
 

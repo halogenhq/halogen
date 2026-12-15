@@ -125,15 +125,14 @@ impl CustomPage for CalendarPage {
             .and_then(|month| civil::Date::strptime("%Y-%m-%d", format!("{month}-01")).ok())
             .unwrap_or_else(|| today(&zone).first_of_month());
         let (from, to) = (start(first, &zone)?, start(first.plus(1.month()), &zone)?);
-        let posts = match portal {
-            true => Vec::new(),
-            false => {
-                PostResource::scoped_query(user)?
-                    .filter(Post::published.eq(true))
-                    .filter(Post::published_at.ge(from) & Post::published_at.lt(to))
-                    .get()
-                    .await?
-            }
+        let posts = if portal {
+            Vec::new()
+        } else {
+            PostResource::scoped_query(user)?
+                .filter(Post::published.eq(true))
+                .filter(Post::published_at.ge(from) & Post::published_at.lt(to))
+                .get()
+                .await?
         };
         let meetups = Meetup::query()
             .filter(Meetup::starts_at.ge(from) & Meetup::starts_at.lt(to))
@@ -149,12 +148,13 @@ impl CustomPage for CalendarPage {
             events.push((at, event(CalendarEventKind::Post, post.title, at, url, None)));
         }
         for meetup in meetups {
-            let (url, key) = match !portal && MeetupPolicy::update(user, &meetup).allowed() {
-                true => (
+            let (url, key) = if !portal && MeetupPolicy::update(user, &meetup).allowed() {
+                (
                     Some(MeetupResource::url(ResourcePage::Edit(&meetup.id))?),
                     Some(meetup.id),
-                ),
-                false => (None, None),
+                )
+            } else {
+                (None, None)
             };
             events.push((
                 meetup.starts_at,
@@ -168,9 +168,10 @@ impl CustomPage for CalendarPage {
             previous_month: first.minus(1.month()).format("%Y-%m"),
             next_month: first.plus(1.month()).format("%Y-%m"),
             weeks: weeks(first, events, &zone),
-            move_url: match !portal && MoveMeetup::can_move(user) {
-                true => Some(MoveMeetup::url()?),
-                false => None,
+            move_url: if !portal && MoveMeetup::can_move(user) {
+                Some(MoveMeetup::url()?)
+            } else {
+                None
             },
         })
     }
@@ -230,9 +231,10 @@ impl PageHandler<CalendarPage> for MoveMeetup {
     type Output = MovedMeetup;
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
-        Ok(match Self::can_move(user) {
-            true => Access::allow(),
-            false => Access::deny("The community team organises meetups."),
+        Ok(if Self::can_move(user) {
+            Access::allow()
+        } else {
+            Access::deny("The community team organises meetups.")
         })
     }
 
@@ -272,9 +274,10 @@ fn post_url(user: &User, post: &Post) -> laravel::Result<Option<String>> {
     if PostPolicy::view(user, post) {
         return PostResource::url(ResourcePage::View(&post.id)).map(Some);
     }
-    match PostPolicy::update(user, post).allowed() {
-        true => PostResource::url(ResourcePage::Edit(&post.id)).map(Some),
-        false => Ok(None),
+    if PostPolicy::update(user, post).allowed() {
+        PostResource::url(ResourcePage::Edit(&post.id)).map(Some)
+    } else {
+        Ok(None)
     }
 }
 

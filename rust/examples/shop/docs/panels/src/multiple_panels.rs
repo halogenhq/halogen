@@ -105,12 +105,13 @@ pub mod use_active_panel_application {
     /// The packer reads where the parcel goes; the office reads who it's for.
     pub fn shipped_message(order: &Order) -> String {
         let number = &order.number;
-        match is_panel::<Warehouse>() {
-            true => format!(
+        if is_panel::<Warehouse>() {
+            format!(
                 "Order #{number} is on its way to {}.",
                 order.shipping_country
-            ),
-            false => format!("Order #{number} shipped."),
+            )
+        } else {
+            format!("Order #{number} shipped.")
         }
     }
     //#endregion panels/multiple-panels/8

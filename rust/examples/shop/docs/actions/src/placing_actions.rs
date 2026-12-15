@@ -56,9 +56,10 @@ pub mod run_action_no_record {
         }
 
         async fn authorize(user: &User) -> laravel::Result<Access> {
-            Ok(match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin cancels orders in bulk."),
+            Ok(if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin cancels orders in bulk.")
             })
         }
 
@@ -106,9 +107,10 @@ pub mod page_dashboard {
         }
 
         async fn authorize(user: &User) -> laravel::Result<Access> {
-            Ok(match user.is_admin() {
-                true => Access::allow(),
-                false => Access::deny("Only an admin changes the catalog."),
+            Ok(if user.is_admin() {
+                Access::allow()
+            } else {
+                Access::deny("Only an admin changes the catalog.")
             })
         }
 

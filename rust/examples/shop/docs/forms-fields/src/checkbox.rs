@@ -87,9 +87,10 @@ pub mod accepted {
         }
 
         async fn authorize(_user: &User, order: &Order) -> laravel::Result<Access> {
-            Ok(match order.status.is_open() {
-                true => Access::allow(),
-                false => Access::deny("Only a pending or processing order is cancelled."),
+            Ok(if order.status.is_open() {
+                Access::allow()
+            } else {
+                Access::deny("Only a pending or processing order is cancelled.")
             })
         }
 

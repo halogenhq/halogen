@@ -125,23 +125,26 @@ impl CustomerPolicy {
     }
 
     pub fn delete(user: &User, _customer: &Customer) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin deletes a customer."),
+        if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only an admin deletes a customer.")
         }
     }
 
     pub fn restore(user: &User, _customer: &Customer) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin restores a customer."),
+        if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only an admin restores a customer.")
         }
     }
 
     pub fn force_delete(user: &User, _customer: &Customer) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin deletes a customer for good."),
+        if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only an admin deletes a customer for good.")
         }
     }
 }

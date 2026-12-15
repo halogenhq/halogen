@@ -9,7 +9,7 @@ import (
 	"net/http"
 
 	"github.com/reearth/ygo/crdt"
-	"go.laravel.com"
+	laravel "go.laravel.com"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/collaboration"

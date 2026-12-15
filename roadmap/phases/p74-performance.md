@@ -5,7 +5,7 @@
 - **Source:** the maintainer's request of 2026-12-16 to measure Halogen against similar panels and make it as light and fast as it can be, with any depth of change allowed (D74). Two analyses of `main` at `fe96eb6b8` hold the evidence: the [browser](../research/performance-browser-2026-12-16.md) and the [server and the build](../research/performance-server-and-build-2026-12-16.md).
 - **Milestone:** M6, waves E1 to E5, released as 0.5.0
 - **Depends on:** P73 merged and 0.4.0 released. Y4 waits for it. It takes P38 T38.12 and T38.13, and finishes P73 T73.1.
-- **Upstream:** U61 and its Go counterpart (a session that a request leaves unchanged), U65 (a stored `tsvector`), U22 and LG8 (nulls order). None of them blocks the phase.
+- **Upstream:** none. A session that a request leaves unchanged (U61), a stored `tsvector` (U65) and the order of nulls (U22, LG8) are Halogen's own (D38).
 - **Priority:** must-v1
 - **Goal:** a panel loads what its page shows and nothing else, renders what changed and nothing else, reads lists from indexes, and compiles its engine once. The look, the behaviour, accessibility, plugins and the way a resource is declared stay.
 
@@ -36,7 +36,7 @@
 | T74.11 | **Fields bind to their own state.** The session publishes per field and per item; a keystroke renders its field and what depends on it | L | E3 | todo |
 | T74.12 | **One tooltip, menu and shortcut registry per table** | M | E3 | todo |
 | T74.13 | **Server rendering as an opt-in.** See the notes | L | E3 | todo |
-| T74.14 | **A search is a union of key sets,** one per index, ranking only the full-text matches (T38.12). The stored vector follows U65 | M | E4 | todo |
+| T74.14 | **A search is a union of key sets,** one per index, ranking only the full-text matches (T38.12). The stored vector is the second half of T38.12 | M | E4 | todo |
 | T74.15 | **Each engine's own nulls order,** by the analysis's table (R2), with the indexes that serve The Forge's lists and a `doctor` check of a list's whole default order | M | E4 | todo |
 | T74.16 | **Counts and pages in Go as in Rust:** the contract's `total` reused, the count beside the page, the far half read from its end. Tab badges in one query in both editions. Counts stay exact (D74) | S | E4 | todo |
 | T74.17 | **Summaries:** one query for a page's groups, and the summary of all matches as a deferred prop | S | E4 | todo |

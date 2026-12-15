@@ -1,0 +1,66 @@
+error: `#[halogen::resource]` goes on an `impl` of `halogen::ResourceHooks`, as `impl halogen::ResourceHooks for PostResource`
+  --> tests/compile_fail/upgrade/v0_4/queries_are_closures.rs:17:6
+   |
+17 | impl OrderResource {
+   |      ^^^^^^^^^^^^^
+
+error: cannot find attribute `filter` in this scope
+  --> tests/compile_fail/upgrade/v0_4/queries_are_closures.rs:31:7
+   |
+31 |     #[filter("to_ship")]
+   |       ^^^^^^
+
+error: cannot find attribute `tab` in this scope
+  --> tests/compile_fail/upgrade/v0_4/queries_are_closures.rs:40:7
+   |
+40 |     #[tab("late")]
+   |       ^^^
+
+error: cannot find attribute `search` in this scope
+  --> tests/compile_fail/upgrade/v0_4/queries_are_closures.rs:45:7
+   |
+45 |     #[search("order_number")]
+   |       ^^^^^^
+   |
+   = note: `search` is an attribute that can be used by the derive macro `Document`, you might be missing a `derive` attribute
+
+error: cannot find attribute `sort` in this scope
+  --> tests/compile_fail/upgrade/v0_4/queries_are_closures.rs:50:7
+   |
+50 |     #[sort("waiting_first")]
+   |       ^^^^
+
+warning: unused import: `OrderPolicy`
+  --> tests/compile_fail/upgrade/v0_4/queries_are_closures.rs:10:28
+   |
+10 | use crate::models::{Order, OrderPolicy, User};
+   |                            ^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no method named `query` found for struct `halogen::table::Tab<M>` in the current scope
+  --> tests/compile_fail/upgrade/v0_4/queries_are_closures.rs:26:54
+   |
+26 |             .tabs([Tab::new("all"), Tab::new("late").query("late")])
+   |                                                      ^^^^^
+   |
+help: there is a method `query_with` with a similar name
+   |
+26 |             .tabs([Tab::new("all"), Tab::new("late").query_with("late")])
+   |                                                           +++++
+
+error[E0599]: no method named `search_by` found for struct `halogen::table::Table<M>` in the current scope
+  --> tests/compile_fail/upgrade/v0_4/queries_are_closures.rs:27:14
+   |
+23 |         table
+24 |             .columns((TextColumn::new(Order::number),))
+25 |             .filters([QueryFilter::new("to_ship").toggle()])
+26 |             .tabs([Tab::new("all"), Tab::new("late").query("late")])
+27 |             .search_by("order_number")
+   |              ^^^^^^^^^
+   |
+help: there is a method `searchable` with a similar name
+   |
+27 -             .search_by("order_number")
+27 +             .searchable("order_number")
+   |

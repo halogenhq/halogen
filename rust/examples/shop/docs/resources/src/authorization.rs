@@ -29,9 +29,10 @@ pub mod declare_operation_abilities {
 
     /// Whether the user may change the catalog, which only admins do.
     fn keeps_catalog(user: &User) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin changes the catalog."),
+        if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only an admin changes the catalog.")
         }
     }
     //#endregion resources/authorization/1
@@ -55,10 +56,11 @@ pub mod add_user_dependent_validation {
         }
 
         fn rules(user: &User, _order: Option<&Order>) -> Rules<Order> {
-            match user.is_admin() {
-                true => Rules::new(),
-                false => Rules::new()
-                    .field(Order::status, [Rule::not_one_of([OrderStatus::Cancelled])]),
+            if user.is_admin() {
+                Rules::new()
+            } else {
+                Rules::new()
+                    .field(Order::status, [Rule::not_one_of([OrderStatus::Cancelled])])
             }
         }
 
