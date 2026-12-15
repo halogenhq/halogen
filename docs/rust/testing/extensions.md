@@ -11,7 +11,7 @@ prerequisites:
   - testing/set-up
 ---
 
-Start with the contract your extension implements. A plain Rust test can check a plugin declaration or a renderer bundle. Use a [test application](set-up.md) for routes, services and stored records.
+Start with the contract your extension implements. A plain Rust test can check a plugin declaration or a renderer bundle. Use a [test application](set-up.md) for routes, services and stored records. Import the checks, such as `assert_plugin_conforms`, from `halogen::testing`.
 
 ## Check a plugin
 
@@ -21,7 +21,7 @@ Import Shop's `StockAlerts`, its `User` model and `halogen_react::React`. Give `
 
 The helper builds the default plugin in an Admin panel without tenants. It checks schema versions, asset registrations and panel boot. It also reads resource and render hook schemas back into the types the renderer expects. Run it for each supported renderer.
 
-With `contract-checks`, the helper validates static component props against `resources/js/halogen/<name>.schema.json`. It looks in the plugin's `MANIFEST_DIR` or falls back to the crate running the tests. A failure identifies the component, owner, JSON path and rule.
+With `contract-checks`, the helper validates static component props against `resources/js/halogen/<name>.schema.json`. It looks in the plugin's `MANIFEST_DIR`, or in the crate running the tests. A failure identifies the component, owner, JSON path and rule.
 
 Use [a panel boot test](smoke-tests.md#check-that-the-panel-boots) for configured values and public files. Exercise async `boot` and `services` in an application. Read `props_with` results from the page's `renderHookProps`.
 
@@ -45,6 +45,8 @@ The test checks that Ada can open the dashboard. To verify the banner itself, as
 
 The builder sets up testing, a session guard and an isolated in-memory database. The panel runs the plugin's configuration and services, including migration registration. Override `DATABASE_URL` with `with_env` for another engine. Use `plugin_with` to exercise application settings.
 
+Keep this test in a target that uses nothing of an application's crate. Laravel for Rust collects every `#[laravel::auth::page]` that the test binary links, and refuses to start when no route serves one. An application's email verification page also needs a user type that derives `MustVerifyEmail`, which the fixture doesn't. To test the plugin inside an application, use that application's own `app`.
+
 ## Check a custom component's props
 
 Register `StockStepper` on a product form and put its schema in the indicated file. With `contract-checks` enabled, read the file as text and pass the panel, component name and schema to `assert_custom_props`.
@@ -62,17 +64,17 @@ Generate the component's TypeScript types from the same schema with `json2ts`. T
 
 ## Check a record store
 
-Derive `halogen::Row` for a rate card and mark `service` as its key. The `fixtures` function describes three visible services, a search with one match, a sort on `zone` and one inaccessible key.
+Derive `halogen::Row` for a rate card and mark `service` as its key. The `fixtures` function builds `StoreFixtures` with three visible services, a search with one match, a sort on `zone` and one inaccessible key.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/extensions.rs#testing/extensions/6]{meta='title="tests/rate_cards.rs"'}
 
 Populate the service fake with those rows. Give two the same zone to exercise the key tiebreaker. Call `assert_store_conforms::<S, User>(&app, fixtures(&admin)).await?` to check two-row pages, totals, search, sorting and direct lookups.
 
-For a writable store supply create and update data. Expect `Stored::Stale` for a stale version. Run tenant stores inside their scope and test cross-tenant requests separately. Model assertions can't inspect store rows.
+For a writable store, supply create and update data. Expect `Stored::Stale` for a stale version. Run tenant stores inside their scope and test cross-tenant requests separately. Model assertions can't inspect store rows.
 
 ## Check a renderer
 
-Import the renderer type and call the fully qualified assertion in a plain test.
+Import the renderer type and call the assertion in a plain test.
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/extensions.rs#testing/extensions/7]{meta='title="tests/contract.rs"'}
 

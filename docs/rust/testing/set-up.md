@@ -72,7 +72,7 @@ Searching by name brings the customer onto the first page beside any matching se
 
 `acting_as(&user)` sends a request as the user, and the panel's multi-factor challenge still stands between them and a page that needs it. For a user who has a second factor, or whom the panel requires to set one up, send `acting_as_past_challenge(&user)` instead. It acts as the user with the session that a passed challenge leaves. A `TestFormState` and a `TestFormAction` take it too. Leave the challenge in place for [account tests](accounts.md).
 
-Create the user's membership before selecting `tenant(&store)`. Select another panel with `panel::<Warehouse>()`. An Inertia visit that sends `x-inertia-version` takes it from `app.halogen().asset_version().await`, the panel's asset version, with no extra visit.
+Create the user's membership before selecting `tenant(&store)`. Select another panel with `panel::<Warehouse>()`. An Inertia visit that sends `x-inertia-version` takes it from `app.halogen::<User>().asset_version().await`, the panel's asset version, with no extra visit.
 
 ## Start from the generated tests
 

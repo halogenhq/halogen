@@ -813,8 +813,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 
     /// Opens the modal of the record action `A` on the record whose route key is `key`, as the list
     /// asks for it when the modal opens: an Inertia partial reload of the list's `actionModal` prop,
-    /// for the panel's asset `version`, which a page's `page().version` holds. The modal is the run's:
-    /// a user whom `A`'s `authorize` denies gets its `403`.
+    /// for the panel's asset `version`, which [`asset_version`](Self::asset_version) reads. The modal is
+    /// the run's: a user whom `A`'s `authorize` denies gets its `403`.
     #[track_caller]
     pub fn action_modal<R, A>(&self, key: impl Display, version: &str) -> TestRequest
     where
@@ -1364,8 +1364,8 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     }
 
     /// Reloads the manager's table alone, as its page does: an Inertia partial reload of the page,
-    /// whose URL doesn't name the edit page's open tab, for the panel's asset `version`, which a
-    /// page's `page().version` holds. Read its response with
+    /// whose URL doesn't name the edit page's open tab, for the panel's asset `version`, which
+    /// [`TestPanel::asset_version`] reads. Read its response with
     /// [`assert_halogen_partial_reload`](super::AssertsHalogenPages::assert_halogen_partial_reload).
     #[track_caller]
     pub fn reload(&self, version: &str) -> TestRequest {
@@ -1574,7 +1574,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
 
     /// The panel's Inertia asset version, which an Inertia visit sends as `x-inertia-version` and
     /// which a visit with another answers with a `409`:
-    /// `.header("x-inertia-version", app.halogen().asset_version().await)`.
+    /// `.header("x-inertia-version", app.halogen::<User>().asset_version().await)`.
     ///
     /// # Panics
     ///
