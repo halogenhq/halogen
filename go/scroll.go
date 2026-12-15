@@ -36,7 +36,7 @@ func listQuery(r *web.Request, list *bind.Table) schema.TableQuery {
 func rowQuery(r *web.Request, list *bind.Table, query schema.TableQuery) schema.TableQuery {
 	if reloadKey(r, list) != "" {
 		// The edit may have moved the record out of the open tab.
-		query.Search, query.SearchColumns, query.Filters = nil, nil, nil
+		query.Search, query.SearchColumns, query.Filters, query.Tab = nil, nil, nil, nil
 	}
 	return query
 }
