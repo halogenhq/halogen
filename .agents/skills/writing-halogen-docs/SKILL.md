@@ -101,7 +101,7 @@ A page holds no `rust` or `go` fence. Each sample is a region of a file that its
 
 Existing `<page>/<n>` IDs stay. Their number recorded the sample's place among the fences of its page, and it stays as it is when the page's content moves. A sample that changes pages takes the new page's prefix in both Shops, the includes, the scene's file and the scene maps together.
 
-`//#region <id>` and `//#endregion <id>` stand on lines of their own around exactly what the reader writes, with a list element's trailing comma inside. A region may show a whole file, a function or a chain. Setup that only the example needs stays outside, but a test's region holds every name the test uses.
+`//#region <id>` and `//#endregion <id>` stand on lines of their own around exactly what the reader writes, with a list element's trailing comma inside. A region may show a whole file, a function or a chain. Setup that only the example needs stays outside, but a test's region holds every name the test uses. A region that no page includes fails the docs test, so its markers go with its last include.
 
 Each include is one line in a paragraph of its own:
 
@@ -129,7 +129,7 @@ Paths here start at `rust/examples/shop/`. Module names are snake_case, such as 
 | A plugin crate's test on `halogen::testing::plugin_app` | `tests/plugin_crate.rs` | A target that names nothing of `app`, whose authentication pages the plugin's application would refuse |
 | Code the compiler rejects | `tests/compile_fail/<section>/<page>/<name>.rs` beside its `.stderr` | trybuild, which builds each file as a binary, so the rejected code sits outside `#[test]` |
 | An API that waits for its phase | `samples/roadmap/<section>/<page>.rs` | Nothing compiles it. The page's `roadmap` names the phase. |
-| A historic upgrade guide's | `samples/upgrade/<guide>.rs` | Nothing compiles it. It stays as the releases wrote it. |
+| A historic upgrade guide's, before and after alike | `samples/upgrade/<guide>.rs` | Nothing compiles it. It stays as the releases wrote it. |
 
 Each docs group is a crate of its own, `halogen-shop-docs-<group>`, because one crate of every sample outgrows a hosted runner. A crate, and a preview target, expands about 20 `#[halogen::resource]` invocations at most, and a section that outgrows that splits along its sidebar's groups, as three do:
 
@@ -164,7 +164,18 @@ Shop and its docs crates format at 90 columns (`rustfmt.toml`). Look at the mark
 
 The site labels such a sample “Doesn't compile”. The compiler's error follows it right away in a `text` block, whose lines that begin with `error` the docs test looks up in the case's `.stderr`. `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` writes the expected diagnostics, on the toolchain that `rust/rust-toolchain.toml` pins and with the committed lock file. Check that the diff shows the intended failure, then run it again without the override.
 
-Upgrade guides are ordered by minor version, newest first after the index. The newest guide's samples compile: for `upgrade/0-3`, the code before is in `tests/compile_fail/upgrade/v0_3/`, the code after in `docs/upgrade/src/v0_3.rs`, its test in `docs/upgrade/tests/samples/v0_3.rs` and its migration in `database/migrations/`. When the next guide takes its place, the outgoing guide's samples freeze together in `samples/upgrade/`, as `0-2.rs` has. Both guides are Rust only, and a release with a Go migration gets a Go guide.
+Upgrade guides are ordered by minor version, newest first after the index. The newest one is checked against the code, and the docs test holds every older one to a single frozen file. All of them are Rust only, and a release with a Go migration gets a Go guide.
+
+| Guide | Code before | Code after |
+|---|---|---|
+| The newest, `upgrade/0-4` | Rejected cases in `tests/compile_fail/upgrade/v0_4/` | `docs/upgrade/src/v0_4.rs`, and `docs/upgrade/tests/samples/v0_4.rs` for a test |
+| `upgrade/0-3` and `upgrade/0-2` | `samples/upgrade/0-3.rs` and `0-2.rs` | The same file |
+
+The guide of the next release freezes the one before it, in one change:
+
+1. Copy every region of the outgoing guide into `samples/upgrade/<guide>.rs`, as the release's tag has it, and point its includes there.
+2. Delete its rejected cases and its modules in `docs/upgrade`. A region in Shop's own code, such as a migration's, loses its markers.
+3. Mark the guide historic in the outline, and add the next one to the outline, `meta.json` and the upgrade index.
 
 ## Show a visible result
 
@@ -273,7 +284,7 @@ Each option's name links to its H3 under a subject H2, which gives the visible r
 
 A lookup opens with one sentence and a table. A longer entry grows into a synopsis, its flags and observed output. Each diagnostic gets a searchable heading, its verbatim message, its cause in one sentence and the fix in code.
 
-An upgrade guide estimates the time for Shop and names what makes it longer. It links its changes under **High impact**, **Medium impact** and **Low impact**, each with **Likelihood of impact**, **You're affected if**, **How you'll notice** with the exact diagnostic, and **What to do** with samples before and after.
+An upgrade guide estimates the time for Shop and names what makes it longer. Near its start it lists the changes that compile and behave differently, since no diagnostic finds them. It links its changes under **High impact**, **Medium impact** and **Low impact**, each with **Likelihood of impact**, **You're affected if**, **How you'll notice** with the exact diagnostic, and **What to do** with samples before and after.
 
 ### Callouts
 
@@ -380,7 +391,7 @@ Sentences average fewer than 20 words, paragraphs hold at most five sentences an
 - **Front matter.** Each page has a body, a title and a description, only the keys above, and related pages and prerequisites that exist.
 - **Editions.** Go has Rust's titles, types, filtered sidebars and ordered H2 and H3 anchors. The missing list and the `Rust only` marks account for every gap.
 - **Samples.** No page has a `rust` or `go` fence, and Shared has no include. A Rust include names a region under its page's ID in a file of Shop, its page includes every Rust region, and a region in a library holds no test. Every Go region has an ID that a Rust page includes.
-- **Frozen and rejected samples.** A frozen sample sits in its page's file and waits for a phase that isn't done. A rejected case has its `.stderr`, and a quoted error is in it.
+- **Frozen and rejected samples.** A frozen sample sits in its page's file and waits for a phase that isn't done, or belongs to a historic upgrade guide, which includes nothing else. A rejected case has its `.stderr`, and a quoted error is in it.
 - **Previews.** Each has alt text, a library sample on a page of a previewed section and a scene file.
 - **Words.** No page of any set uses a rejected one.
 - **Links.** Relative links, Markdown anchors and `blob/main` links resolve in the docs and in the READMEs of the repository, `rust/halogen`, `rust/halogen-react`, the Rust Forge and both Shops, and a crate's relative links stay inside the crate. Each placed row of The Forge's coverage map links its page.
