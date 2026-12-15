@@ -7,10 +7,9 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::bundle::Page;
 use crate::plans::Plan;
 
-/// How much a measure that doesn't depend on the machine may grow before the run fails: the payload, the bundle.
+/// How much a measure that doesn't depend on the machine may grow before the run fails: the payload.
 const SIZE_TOLERANCE: f64 = 0.05;
 /// How much the heap a request takes may grow, which the allocator's reuse of freed memory makes vary a little.
 const HEAP_TOLERANCE: f64 = 0.25;
@@ -29,7 +28,6 @@ pub struct Report {
     #[serde(default)]
     pub server: BTreeMap<String, String>,
     pub scales: Vec<Scale>,
-    pub bundle: Vec<Page>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -96,8 +94,8 @@ impl Report {
         Ok(())
     }
 
-    /// Where this run costs more than `baseline` on the same engine: more queries, a payload or a bundle more than 5%
-    /// larger, or a heap more than 25% larger.
+    /// Where this run costs more than `baseline` on the same engine: more queries, a payload more than 5% larger, or a
+    /// heap more than 25% larger.
     pub fn regressions(&self, baseline: &Self) -> Vec<String> {
         let mut regressions = Vec::new();
         if baseline.engine != self.engine {
@@ -116,16 +114,6 @@ impl Report {
                 regressions.push(format!(
                     "{at}: {} KB of heap, up from {}",
                     case.peak_heap_kb, was.peak_heap_kb
-                ));
-            }
-        }
-        for page in &self.bundle {
-            if let Some(was) = baseline.bundle.iter().find(|was| was.page == page.page)
-                && grew(page.gzip_bytes, was.gzip_bytes, SIZE_TOLERANCE)
-            {
-                regressions.push(format!(
-                    "bundle, {}: {} gzip bytes, up from {}",
-                    page.page, page.gzip_bytes, was.gzip_bytes
                 ));
             }
         }
@@ -205,19 +193,6 @@ impl Report {
             }
             text.push('\n');
             plans(&mut text, scale);
-        }
-        if !self.bundle.is_empty() {
-            text.push_str("### Initial JavaScript per page\n\n| Page | Files | Size | gzip |\n|---|--:|--:|--:|\n");
-        }
-        for page in &self.bundle {
-            let _ = writeln!(
-                text,
-                "| {} | {} | {} | {} |",
-                page.page,
-                page.files,
-                kilobytes(page.bytes),
-                kilobytes(page.gzip_bytes)
-            );
         }
         text
     }

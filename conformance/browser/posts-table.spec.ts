@@ -1,14 +1,11 @@
-// The Posts table on the seeded newsroom: the first loads' JavaScript budgets, the login page's and the posts list's,
-// the persistent layout, number pages and per-page switching, search, sort, the ternary and select filters in the
-// filters' modal, which applies them together, the cells, row actions and selection gated by the policy, and bulk
-// delete. It creates two drafts and deletes them.
-import { gzipSync } from 'node:zlib';
-
+// The Posts table on the seeded newsroom: the persistent layout, number pages and per-page switching, search, sort, the
+// ternary and select filters in the filters' modal, which applies them together, the cells, row actions and selection
+// gated by the policy, and bulk delete. It creates two drafts and deletes them.
 import type { Locator, Page } from '@playwright/test';
 
-import { columnHeaders, columnIndex, expect, openDashboard, records, signIn, sessionFile, test, toast } from './support';
+import { columnHeaders, columnIndex, expect, openDashboard, records, signIn, test, toast } from './support';
 
-/** The posts table, apart from the header widget's table of values. */
+// Apart from the header widget's table of values.
 const table = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
 const rows = (page: Page) => records(table(page));
 
@@ -21,28 +18,24 @@ async function cells(page: Page, header: string) {
     return (await rows(page).all()).map((row) => row.getByRole('cell').nth(index));
 }
 
-/** The titles of the rows, from the column headed Title, without the excerpt under each. */
+// Without the excerpt under each.
 async function titles(page: Page) {
     const texts = await Promise.all((await cells(page, 'Title')).map((cell) => cell.innerText()));
     return texts.map((text) => text.split('\n')[0].trim());
 }
 
-/**
- * Whether `titles` are in a language's alphabetical order, as the database's own collation sorts them (D41). Collations
- * differ on the spaces and punctuation between words: glibc's `en_US.utf8`, which Postgres uses on Linux, passes over
- * them until the letters tie ("Accessible forms in practice" before "A field guide to accessible forms"), where MySQL's,
- * MariaDB's, SQLite's and macOS's weigh a space before any letter. Either order is sorted.
- */
+// The database's own collation sorts the titles (D41), and collations differ on the spaces and punctuation between
+// words: glibc's `en_US.utf8`, which Postgres uses on Linux, passes over them until the letters tie ("Accessible forms
+// in practice" before "A field guide to accessible forms"), where MySQL's, MariaDB's, SQLite's and macOS's weigh a
+// space before any letter. Either order is sorted.
 function isAlphabetical(titles: string[]) {
     return [new Intl.Collator('en'), new Intl.Collator('en', { ignorePunctuation: true })].some((collator) =>
         titles.every((title, index) => index === 0 || collator.compare(titles[index - 1], title) <= 0),
     );
 }
 
-/**
- * Whether the cell shows its timestamp as a date and time in the browser's locale and in the time zone of the seeded
- * admin, who keeps the newsroom's, Hanoi's, whatever the zone of the machine that runs the browser.
- */
+// In the browser's locale and the time zone of the seeded admin, who keeps the newsroom's, Hanoi's, whatever the zone
+// of the machine that runs the browser.
 function showsDateTime(cell: Locator) {
     return cell.getByRole('time').evaluate(
         (time: HTMLTimeElement) =>
@@ -55,7 +48,7 @@ function showsDateTime(cell: Locator) {
     );
 }
 
-/** Runs `action` and waits for the Inertia visit whose URL matches `pattern` to render. */
+// Waits for the Inertia visit that `action` makes to render.
 async function visit(page: Page, pattern: RegExp, action: () => Promise<unknown>) {
     const response = page.waitForResponse(
         (response) => pattern.test(decodeURIComponent(response.url())) && !!response.request().headers()['x-inertia'],
@@ -70,10 +63,8 @@ async function choose(page: Page, label: string, option: string) {
     await page.getByRole('option', { name: option, exact: true }).click();
 }
 
-/** The posts' filters, in the modal that the Filters button opens. */
 const filtersModal = (page: Page) => page.getByRole('dialog', { name: 'Filters' });
 
-/** Opens the filters' modal, sets the filter labelled `label` to `option`, and applies the filters. */
 async function filter(page: Page, label: string, option: string) {
     await page.getByRole('button', { name: /^Filters/ }).click();
     await filtersModal(page).getByRole('combobox', { name: label }).click();
@@ -88,59 +79,7 @@ async function createDraft(page: Page, title: string) {
     await toast(page, 'Post created').waitFor();
 }
 
-/** The gzipped size, in bytes, of every script at `urls`, as the browser downloads them on a first load. */
-async function gzippedSize(urls: Iterable<string>) {
-    let size = 0;
-    for (const url of urls) size += gzipSync(Buffer.from(await (await fetch(url)).arrayBuffer())).length;
-    return size;
-}
-
-// The posts list's whole first load in a browser with an empty cache: the shell, the layout, the list's page and table,
-// the chunks and icons that they import and the demo's asset module, as the network delivers them rather than as a
-// list of the build's file names. The first runs' annotations settle the budget.
-test("the posts list's whole first load", async ({ browser }) => {
-    const page = await (await browser.newContext({ storageState: sessionFile('admin') })).newPage();
-    const scripts = new Set<string>();
-    page.on('request', (request) => request.resourceType() === 'script' && scripts.add(request.url()));
-    await page.goto('/admin/forge/posts');
-    await rows(page).first().waitFor();
-    await page.waitForLoadState('networkidle');
-    const load = await gzippedSize(scripts);
-    test.info().annotations.push({
-        type: "the posts list's first load",
-        description: `${(load / 1024).toFixed(1)} KB of gzipped JavaScript in ${scripts.size} files`,
-    });
-    expect(load, "the posts list's first load needs under 450 KB of gzipped JavaScript").toBeLessThan(450 * 1024);
-});
-
 test('the posts table', async ({ page, browser, run }) => {
-    const scripts = new Set<string>();
-    page.on('request', (request) => request.resourceType() === 'script' && scripts.add(request.url()));
-
-    // The login page is the first load: measure the JavaScript it needs, the demo's asset module included. The budget
-    // follows the measured load, which grew with UI SDK's kernel, which the login form's input and checkbox read (P58
-    // T58.4: 149.8 KB before the switch, 162.7 KB after), and with the renderer contract's entries of core and of
-    // Inertia's core, which load with the shell (P63 T63.4: 167.9 KB), and with the login form, which the page builds
-    // from its typed schema and draws through the form renderer and its fields (P14 T14.7: 297.3 KB). The form renderer
-    // loads each control and layout beyond the basic ones from a chunk of its own, so the login form loads its text
-    // inputs and checkbox alone (P6, P28, P29, P48: about 372 KB with the wave's controls in the first load, 225.8 KB
-    // after the split). The UI and UX polish grew it with UI SDK's password input, the field and form store's fixes and
-    // the popups' placement (P68: 238.6 KB before, 247.0 KB after), with the merge that knows the type roles, cn's
-    // configured engine, which every page's first load reads (P64 T64.12: 10.4 KB), and with the detail polish, whose
-    // fields draw their own states and whose form store derives a draft's followers (P72: 260.7 KB), and with P73's
-    // regrouped modules, which put a shared chunk of 2.4 KB on the login form's first load (P73: 263.5 KB).
-    await page.goto('/admin/login');
-    await page.getByLabel('Email address').waitFor();
-    const initial = await gzippedSize(scripts);
-    test.info().annotations.push({
-        type: 'first load',
-        description: `${(initial / 1024).toFixed(1)} KB of gzipped JavaScript in ${scripts.size} files`,
-    });
-    expect(
-        [...scripts].some((url) => new URL(url).pathname === '/build/halogen-extensions/extensions.js'),
-        "the first load includes the demo's asset module",
-    ).toBe(true);
-    expect(initial, 'the first load needs under 264.5 KB of gzipped JavaScript').toBeLessThan(264.5 * 1024);
     await signIn(page, 'admin');
     await openDashboard(page);
 

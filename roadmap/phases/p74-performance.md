@@ -1,10 +1,10 @@
 # P74: Performance
 
-- **Status:** todo
-- **Effort:** 21 tasks in five waves: seven large, ten medium and four small.
+- **Status:** in progress
+- **Effort:** 22 tasks in five waves: seven large, ten medium and five small.
 - **Source:** the maintainer's request of 2026-12-16 to measure Halogen against similar panels and make it as light and fast as it can be, with any depth of change allowed (D74). Two analyses of `main` at `fe96eb6b8` hold the evidence: the [browser](../research/performance-browser-2026-12-16.md) and the [server and the build](../research/performance-server-and-build-2026-12-16.md).
 - **Milestone:** M6, waves E1 to E5, released as 0.5.0
-- **Depends on:** P73 merged and 0.4.0 released. Y4 waits for it. It takes P38 T38.12 and T38.13, and finishes P73 T73.1.
+- **Depends on:** P73 merged, and 0.4.0 cut before E1 merges. Y4 waits for it. It takes P38 T38.12 and T38.13, and finishes P73 T73.1.
 - **Upstream:** none. A session that a request leaves unchanged (U61), a stored `tsvector` (U65) and the order of nulls (U22, LG8) are Halogen's own (D38).
 - **Priority:** must-v1
 - **Goal:** a panel loads what its page shows and nothing else, renders what changed and nothing else, reads lists from indexes, and compiles its engine once. The look, the behaviour, accessibility, plugins and the way a resource is declared stay.
@@ -33,6 +33,7 @@
 | T74.8 | **Icons as data.** The props that carry an icon's name carry its drawing, and the shell paints it (D13) | M | E2 | todo |
 | T74.9 | **The catalog as an asset.** One hashed module per locale in place of the `translations` prop | M | E2 | todo |
 | T74.10 | **Navigation asks once.** A key for the navigation that every process agrees on, and links that carry the list's remembered query | S | E2 | todo |
+| T74.22 | **Nothing large travels raw or uncached.** A host's compiled theme (The Forge's is 261 kB) goes out compressed and immutable under its hashed `?id=` in both editions, and Go compresses its documents and JSON as Rust does | S | E2 | todo |
 | T74.11 | **Fields bind to their own state.** The session publishes per field and per item; a keystroke renders its field and what depends on it | L | E3 | todo |
 | T74.12 | **One tooltip, menu and shortcut registry per table** | M | E3 | todo |
 | T74.13 | **Server rendering as an opt-in.** See the notes | L | E3 | todo |
@@ -53,6 +54,7 @@
 - The session then expires on time under a live table, a poll or the bell. The renderer sends the user to the login as it does for any expired session.
 - The client's own queue goes (`packages/core/src/writes.ts`): no background request can take a save's toast.
 - Each widget keeps its deferred group, so a slow one holds back none. Badges and counts share one.
+- A broadcast channel's authorization only reads, so a page's channels are authorized side by side. They run one after another today, about half of a cold load's round trips (T74.1's reading).
 - **Done when:** the dashboard's last widget arrives in about the time of the slowest, two overlapping writes still keep both, and an idle session with a live table ends at its lifetime.
 
 **T74.13, server rendering as an opt-in.** Off by default: a panel stays one binary with no Node process. `Panel::ssr()` in Rust and `Panel.SSR()` in Go turn on the edition's documented Inertia SSR.
@@ -74,7 +76,7 @@
 ## Order
 
 1. **E1:** T74.1 and T74.2 first, since every other task reads its numbers there. Then T74.3 ‖ T74.4 ‖ T74.5 ‖ T74.6.
-2. **E2:** T74.7 ‖ T74.8 ‖ T74.9 ‖ T74.10. T74.8 and T74.9 share the contract and one lane.
+2. **E2:** T74.7 ‖ T74.8 ‖ T74.9 ‖ T74.10 ‖ T74.22. T74.8 and T74.9 share the contract and one lane.
 3. **E3:** T74.11 ─▶ T74.12, beside T74.13.
 4. **E4:** T74.14 ‖ T74.15 ‖ T74.16, T74.17 ‖ T74.18 ─▶ T74.19.
 5. **E5:** T74.20 ‖ T74.21.

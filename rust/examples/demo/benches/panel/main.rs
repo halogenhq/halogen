@@ -10,12 +10,12 @@
 //! It then grows the subscribers, the posts and the comments to each scale of `BENCH_ROWS` in turn, and at each
 //! measures the cases of `cases.rs`: each request's latency (p50 and p99), its queries, its payload and the heap it
 //! takes, with the plans of its queries (`plans.rs`) and, on MySQL and MariaDB, the rows they read, and fails a case
-//! whose page or count plans without an index it counts on. It also measures the initial JavaScript of each page of the
-//! renderer's embedded bundle. Build it with the engine's feature, as `--no-default-features --features mysql` for
-//! MySQL and MariaDB, where `DATABASE_URL`'s user needs the right to `SET GLOBAL` (`mysql.rs`).
+//! whose page or count plans without an index it counts on. Build it with the engine's feature, as
+//! `--no-default-features --features mysql` for MySQL and MariaDB, where `DATABASE_URL`'s user needs the right to
+//! `SET GLOBAL` (`mysql.rs`).
 //!
-//! Against a baseline, the run fails where a case's queries, payload or heap grew, or a page's JavaScript. A slower
-//! median is reported and fails nothing, since it depends on the machine.
+//! Against a baseline, the run fails where a case's queries, payload or heap grew. A slower median is reported
+//! and fails nothing, since it depends on the machine.
 //!
 //! | Variable | Default | |
 //! |---|---|---|
@@ -23,7 +23,7 @@
 //! | `BENCH_SAMPLES` | `30` | The most samples of a case |
 //! | `BENCH_MIN_SAMPLES` | `5` | The fewest samples of a case, which `BENCH_CASE_SECONDS` can't cut |
 //! | `BENCH_CASE_SECONDS` | `10` | How long a case samples for, past its fewest samples |
-//! | `BENCH_CASES` | | The only cases to measure, as `posts: list,posts: bell reload`, without the bundle |
+//! | `BENCH_CASES` | | The only cases to measure, as `posts: list,posts: bell reload` |
 //! | `BENCH_PLAN_SECONDS` | `1200` | How long the run's plans may run their statements on MySQL and MariaDB |
 //! | `BENCH_REUSE` | | `1` keeps the database that a run with the same `APP_KEY` left, not `migrate:fresh --seed` |
 //! | `BENCH_OUT` | `target/bench/<engine>.json` | The JSON report |
@@ -36,7 +36,6 @@
 //! the profile, as the `bench` workflow's `profile` job does with `perf` and heaptrack. heaptrack follows the C
 //! library's allocator, which the feature `system-allocator` gives the bench in place of the demo's.
 
-mod bundle;
 mod cases;
 mod heap;
 mod mysql;
@@ -50,7 +49,6 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use halogen_react::React;
 use laravel::testing::prelude::*;
 
 use crate::plans::Planner;
@@ -146,11 +144,6 @@ async fn run(settings: Settings) -> laravel::Result<bool> {
             engine: settings.engine.clone(),
             server: plans::server(&settings.engine).await?,
             scales,
-            bundle: if settings.cases.is_empty() {
-                bundle::pages::<React>()?
-            } else {
-                Vec::new()
-            },
         };
 
         report.write(&settings.out)?;

@@ -123,7 +123,9 @@ At a million posts, the queued case took 10,223 queries and peaked at 8,942 KiB 
 
 The renderer splits pages and optional controls with dynamic imports. Editors, charts and modal content can load on demand. Versioned asset URLs let the browser cache unchanged files across visits.
 
-The [renderer package](https://github.com/halogenhq/halogen/blob/main/packages/react/package.json) sets budgets for the shell, the posts page and table, and the complete first load of that list. Measure your own extensions separately. The [per-page figures](#initial-javascript-per-page) include the files each entry imports.
+The renderer keeps a [size budget](https://github.com/halogenhq/halogen/blob/main/packages/react/.size-limit.js) for the login, the dashboard, a list and the Create, Edit and View pages. Each counts the JavaScript that the page loads before it shows, with its layout and every file they import. The [per-page figures](#initial-javascript-per-page) show one build.
+
+The Forge has a second set of [budgets](https://github.com/halogenhq/halogen/blob/main/conformance/browser/trace-budgets.ts), for the round trips, requests and bytes that a browser needs to open its dashboard, posts list and post form. They cover a first visit and a repeat visit with a warm cache. Measure your own extensions separately.
 
 ## The benchmark
 
