@@ -128,7 +128,7 @@ export function ListToolbar({
         setDrafts(searched);
     }
     // The inputs search as the user types, once they have been still for the table's debounce, unless the table
-    // searches as an input loses the focus. A search the list was last visited with searches nothing.
+    // searches as an input loses the focus. `onSearch` skips the searches that the list already shows.
     const onBlur = resource.table.searchOnBlur === true;
     const debounce = searchDebounce(resource.table);
     useEffect(() => {
