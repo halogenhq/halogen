@@ -47,6 +47,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `Panel.SocialLogin` takes only providers, and the user type finds its account through `accounts.HasSocialLogin`'s `FindForSocialLogin`.
 - Go: `TextColumn.Description`, `FileUpload.StoreFileNamesIn`, the fields' `DeriveFrom`, the form `Tab.BadgeCount`, `Table.DefaultSort`, the table `Tab.Filter` and `Tab.Constraint`, `Indicator.Removing`, `action.NewCopyClientAction` and `action.NewSetClientAction` take typed field pointers.
 - Go: `TextColumn` and `TextEntry` share one formatter, so a text entry gets the column's boot checks, and `schema.TextColumn` and `schema.TextEntry` embed `schema.TextFormat` with the wire unchanged.
+- Every setter of shown words takes a label: `impl Into<Label>` in Rust, `i18n.Words` in Go, whose catalog key is read in the request's locale.
+- A field's helper text, hint and text slot take a catalog's key beside words and Markdown: Rust's `form::Text` converts from any `Catalog` key, and Go's `form.NewTextSlot` takes an `i18n.Label`.
+- Navigation groups match by their label's key: the catalog's key for a catalog label, the words otherwise.
+- `PanelPage`'s and `Cluster`'s navigation group is `fn navigation_group() -> Option<Label>`, and `NavigationGroup::new`, `NavigationItem::group`, `PageOptions::navigation_group` and `ResourceNavigation::navigation_group` use a `Label`.
+- `#[derive(HasLabel)]` converts the enum into a `Label`, so it names a group or any other label.
+- Every Rust setter of a length of time takes `impl Into<laravel::time::ZonedDateTimeArithmetic>`, a `Span` or a `std::time::Duration`; a month counts from now.
+- `EmailAuthentication::code_expiry(10.minutes())` sets how long a mailed code lasts, and Go's `CodeExpiry` takes a `time.Duration`.
+- `Panel::content_security_policy(directive, sources)` and Go's `ContentSecurityPolicy(directive, sources...)` add sources with no closure, beside `content_security_policy_report_to`, `_report_to_panel` and `_report_only` (Go's `ContentSecurityPolicyReportTo`, `ReportToPanel` and `ReportOnly`).
+- Go: `halogentest.ReadList` returns a `ListPage` with the chained assertions of a relation manager's table, and a record's key is any value that names it.
+- Go: `halogentest`'s `AssertRecordActionVisible`, `AssertRecordActionHidden`, `AssertRecordActionEnabled`, `AssertRecordActionDisabled` and `AssertRecordActionHasURL` read a record page's header and take no key.
 
 ### Removed
 
@@ -57,6 +67,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Dashboard::TITLE`, `Dashboard::NAVIGATION_LABEL` and the dashboard's navigation constants.
 - `CustomPage`'s `User`, `SLUG`, `CLUSTER`, `title`, `navigation_label` and navigation constants, and `Page`'s `title`, `navigation_label` and navigation constants.
 - The `#[filter]`, `#[tab]`, `#[ternary]`, `#[search]` and `#[sort]` marks, `Table::search_by` and `table::TAB`.
+- `EmailAuthentication::code_expiry_minutes`, Go's `CodeExpiryMinutes`, `PanelPage::NAVIGATION_GROUP`, `Cluster::NAVIGATION_GROUP` and the public `csp::ContentSecurityPolicy` (Go's `halogen.ContentSecurityPolicy`).
+- Go: `halogentest`'s package-level list assertions, such as `AssertCanSeeTableRecords` and `AssertBulkActionVisible`, and `RelationManagerTable`'s `AssertCanSeeRecords` and `AssertCanNotSeeRecords`; `ReadList` and `ReadRelationManager` share the assertions.
 - `@halogenhq/core`'s `TAB` and `stringProp`, and `filter[tab]` as the open tab.
 - Go's `QueryWithFunc`, `QueryFilter.Schema` and `table.TabKey`.
 - Go's MFA engine methods, session helpers, `Request` and `IsPasswordConfirmed` leave the public API; `accounts.MultiFactorAuthentication` keeps `App`, `Email`, `Required`, `RequiredFor` and `Provider`, and `RequirePasswordConfirmation` stays.
