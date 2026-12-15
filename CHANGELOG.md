@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen::schema::BuiltinFilter` types the built-in filters, and the contract's `Filter` is `BuiltinFilter | CustomFilter | OpenFilter`.
 - `TableWidget::tab` and `ListUrl::tab` open a tab with `?tab=`; Go has `TableWidget.Tab`, and `ListURL.Tab` writes `tab=`.
 - `@halogenhq/core/filters` has `FilterOf<C>` and `isBuiltinFilterName`, which takes a filter's component name.
+- `Table::search_engine(Post::search)` searches a `#[model(searchable)]` model's search engine, behind the `search` feature.
+- `halogen::store` exports every store trait: `DatabaseNotificationStore`, `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `SavedViewStore`, `AccessTokenStore`, `OauthStore` and `EnterpriseIdentityStore`, beside `RecordStore`.
 
 ### Changed
 
@@ -47,9 +49,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `Panel.SocialLogin` takes only providers, and the user type finds its account through `accounts.HasSocialLogin`'s `FindForSocialLogin`.
 - Go: `TextColumn.Description`, `FileUpload.StoreFileNamesIn`, the fields' `DeriveFrom`, the form `Tab.BadgeCount`, `Table.DefaultSort`, the table `Tab.Filter` and `Tab.Constraint`, `Indicator.Removing`, `action.NewCopyClientAction` and `action.NewSetClientAction` take typed field pointers.
 - Go: `TextColumn` and `TextEntry` share one formatter, so a text entry gets the column's boot checks, and `schema.TextColumn` and `schema.TextEntry` embed `schema.TextFormat` with the wire unchanged.
+- The feature stores are derives written after `#[model(..)]`: `#[derive(halogen::DatabaseNotificationStore)]` with `#[database_notification(user = User)]`, and `ActivityLogStore` with `#[activity_log(..)]`, `DiscussionStore` with `#[discussion(..)]`, `CollaborationDraftStore`, `SavedViewStore` with `#[saved_view(..)]`, `AccessTokenStore` with `#[access_token(..)]` and `OauthStore` with `#[oauth(..)]`.
+- Each store trait's `has_table` defaults to the model's table on the model's connection, and the panel's store setters take a `#[model]`.
+- The macros read their arguments with darling: a misspelt argument is "Unknown field" with the closest name, a repeated one "Duplicate field", and a flag given a value "Unexpected type".
+- An `Input`'s keys and a `Blocks` variant's tag follow serde's `rename`, `rename_all`, `flatten` and `skip`, and a flattened input's keys are the outer input's.
+- The View page asks the policy's `view` when it has one, and its `update` when it doesn't.
+- Halogen's `search` feature enables laravel-rust's `search`, and `search_mode(SearchMode::Engine)` without `search_engine` is a boot problem.
+- `halogen-macros` builds on syn 3.
 
 ### Removed
 
+- `#[halogen::database_notification]`, `#[halogen::activity_log]`, `#[halogen::discussion]`, `#[halogen::collaboration_draft]`, `#[halogen::saved_view]`, `#[halogen::access_token]` and `#[halogen::oauth_store]`.
+- The `view = true` argument of `#[halogen::resource]`.
+- `halogen-macros`' `search` feature.
+- The store traits' other paths: `halogen::DatabaseNotificationStore`, `halogen::DiscussionStore` and `halogen::SavedViewStore` as traits, `activity_log::ActivityLogStore`, `ai::AccessTokenStore`, `ai::oauth::OauthStore` and `collaboration::CollaborationDraftStore`.
 - The pages' `transaction` methods, and the `record` argument of `#[halogen::page]`.
 - `mergeConflict`, `mergeSaved`, `keepEdits`, `keepLater`, `withStateValue`, `movedPaths`, `stepPatch` and `mergePatches` leave `@halogenhq/core`'s entry; the form session runs them.
 - Go's `AnyResource`, `Listing`, `OptionsQuery`, `NavigationPlace`, the `SoftDeletes` interface and the `Resource*` capability interfaces, and `Resource`'s runtime methods, such as `Boot`, `Find` and `Authorize`.
