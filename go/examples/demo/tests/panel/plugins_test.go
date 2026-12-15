@@ -124,7 +124,7 @@ func TestTheEditorsFindLostLinksInSearchConsole(t *testing.T) {
 	client := tests.New(t)
 	console, _ := sidebarItem(t, tests.As(t, client, models.RoleEditor), "Search Console")
 	if console == nil || console.URL != "https://search.google.com/search-console/index?resource_id=https://theforge.example/" ||
-		console.OpenURLInNewTab == nil || !*console.OpenURLInNewTab || console.Icon != "search-check" {
+		console.OpenURLInNewTab == nil || !*console.OpenURLInNewTab || console.Icon != schema.IconSearchCheck {
 		t.Errorf("the editor's Search Console is %+v", console)
 	}
 	if console, _ := sidebarItem(t, tests.As(t, client, models.RoleViewer), "Search Console"); console != nil {

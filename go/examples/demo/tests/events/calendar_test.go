@@ -209,7 +209,7 @@ func TestTheCalendarHasASidebarItemAtTheEventsDesk(t *testing.T) {
 			continue
 		}
 		last := group.Items[len(group.Items)-1]
-		if last.Label != "Calendar" || last.URL != "/admin/forge/calendar" || last.Icon != "calendar" {
+		if last.Label != "Calendar" || last.URL != "/admin/forge/calendar" || last.Icon != schema.IconCalendar {
 			t.Errorf("Events ends with %+v", last)
 		}
 		return

@@ -47,7 +47,7 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 		t.Errorf("tags belong under posts, unexpected leading items %v", got)
 	}
 	newsroom := admin["Newsroom"]
-	if newsroom.Icon != "newspaper" || newsroom.Collapsible == nil || !*newsroom.Collapsible {
+	if newsroom.Icon != schema.IconNewspaper || newsroom.Collapsible == nil || !*newsroom.Collapsible {
 		t.Errorf("the Newsroom is %+v", newsroom)
 	}
 	// Writers start a post from the sidebar, beside the posts, which file
@@ -60,7 +60,7 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 		t.Errorf("the posts hold %v", got)
 	}
 	// The archive, a clone of the posts, has an icon of its own.
-	if archive := newsroom.Items[1]; archive.Icon != "archive" {
+	if archive := newsroom.Items[1]; archive.Icon != schema.IconArchive {
 		t.Errorf("the archive's item is %+v", archive)
 	}
 	// The Website cluster, which holds the settings and the Redirects
