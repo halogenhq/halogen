@@ -79,6 +79,21 @@ func postsList(t *testing.T) (*queryLog, *webtest.Response) {
 	return log, list
 }
 
+func TestAVisitThatCarriesTheTotalCountsNothing(t *testing.T) {
+	log, listen := listening()
+	client := tests.New(t, listen)
+	editor := tests.As(t, client, models.RoleEditor)
+	editor.Get("/admin/forge/posts").AssertOK()
+	log.take()
+
+	editor.Get("/admin/forge/posts?page=2").AssertOK().AssertProp("records.total", 60)
+	counted := log.take()
+	editor.Get("/admin/forge/posts?page=2&total=60").AssertOK().AssertProp("records.total", 60)
+	if carried := log.take(); len(carried) != len(counted)-1 {
+		t.Errorf("the page ran %d queries with the total, and %d without: %q", len(carried), len(counted), carried)
+	}
+}
+
 func TestTheBellCountsOnlyTheUnreadNotifications(t *testing.T) {
 	log, list := postsList(t)
 	list.ReloadOnly("unreadDatabaseNotificationsCount").AssertProp("unreadDatabaseNotificationsCount", 0)

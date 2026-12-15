@@ -57,6 +57,25 @@ func ordered[M any](b *model.Builder[M], terms []orderTerm) *model.Builder[M] {
 	return b
 }
 
+// The terms from the other end, which only those by a column or an expression have.
+func reversed(terms []orderTerm) ([]orderTerm, bool) {
+	backward := slices.Clone(terms)
+	for i, term := range terms {
+		if term.sub != nil || term.count != "" || term.named != nil || term.values != nil {
+			return nil, false
+		}
+		backward[i].descending = !term.descending
+		switch term.nulls {
+		case "nulls first":
+			backward[i].nulls = "nulls last"
+		case "nulls last":
+			backward[i].nulls = "nulls first"
+		}
+	}
+
+	return backward, true
+}
+
 // OrderBy orders b's records by column, a column of text that may hold
 // NULL, with its nulls last in both directions on every database (D41).
 func OrderBy[M any](ctx context.Context, b *model.Builder[M], column string, descending bool) *model.Builder[M] {

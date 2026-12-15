@@ -104,6 +104,9 @@ type TableQuery struct {
 	// Tab is the open tab, `?tab=..`: one of the table's tabs, or else its default tab or its first;
 	// nil for a table without tabs.
 	Tab *string `json:"tab"`
+	// Total is the total that the list counted before, `?total=..`, which a visit to another of its
+	// pages carries so that the list doesn't count its records again. The page's props leave it out.
+	Total *int64 `json:"-"`
 }
 
 // TableState is the state of a list that a saved view keeps: its query and the layout of its

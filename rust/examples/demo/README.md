@@ -565,7 +565,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 
 | Feature | Place and why | Rust | Go | Docs |
 |---|---|---|---|---|
-| Numbered pages | An editor sees how many posts a search finds, and the next page opens at its first post. Case `lists/per-page`. | The default; `tests/posts/table.rs` | The default; `tests/posts/list_test.go` | [Paginate and count](../../../docs/rust/tables/pagination.md) |
+| Numbered pages | An editor sees how many posts a search finds, and the next page opens at its first post without counting again. Cases `lists/per-page` and `lists/reused-total`. | The default; `tests/posts/table.rs` | The default; `tests/posts/list_test.go`, `tests/posts/query_counts_test.go` | [Paginate and count](../../../docs/rust/tables/pagination.md) |
 | Page sizes of the list's own | The audience's lists run long: 25, 50 or 100 readers a page. | `paginated([25, 50, 100])`, `default_pagination_page_option`; `tests/audience/subscribers.rs` | `Paginated` in `admin/subscribers.go` | [Paginate and count](../../../docs/rust/tables/pagination.md) |
 | A count that stops at a limit | The team searches a million readers rather than reading them through. | `count_limit(10_000)`; `tests/audience/subscribers.rs` | `CountLimit`; `tests/audience/search_test.go` | [Keep large tables fast](../../../docs/rust/tables/large-tables.md) |
 | Links to the first and last pages | Support jumps to the first readers who signed up. | `extreme_pagination_links`; `tests/audience/subscribers.rs` | T70.42 | [Paginate and count](../../../docs/rust/tables/pagination.md) |

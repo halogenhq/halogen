@@ -25,8 +25,9 @@ const (
 // filter[name][field], its filters' values, or else their defaults while
 // the query string sets none of them, which an empty filter[] does; tab,
 // one of its tabs, or else its default tab or its first; page, or cursor
-// for a table that pages by cursor; and per_page, one of its page sizes. It
-// ignores empty values, and leaves out what the table doesn't allow.
+// for a table that pages by cursor; per_page, one of its page sizes; and
+// total, what the list counted before. It ignores empty values, and leaves
+// out what the table doesn't allow.
 func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	query := schema.TableQuery{
 		Filters:       map[string]schema.FilterValue{},
@@ -34,7 +35,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		Sort:          []schema.SortLevel{},
 	}
 	setsFilters, setsGroup := false, false
-	var tab, page, perPage string
+	var tab, page, perPage, total string
 	for pair := range strings.SplitSeq(rawQuery, "&") {
 		escapedKey, escapedValue, _ := strings.Cut(pair, "=")
 		key, err := url.QueryUnescape(escapedKey)
@@ -68,6 +69,8 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 			page = value
 		case "per_page":
 			perPage = value
+		case "total":
+			total = value
 		case "tab":
 			tab = value
 		default:
@@ -119,6 +122,9 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	if !table.Cursor {
 		number, _ := strconv.ParseInt(page, 10, 64)
 		query.Page = new(max(number, 1))
+		if counted, err := strconv.ParseInt(total, 10, 64); err == nil && counted >= 0 {
+			query.Total = &counted
+		}
 	}
 	size, _ := strconv.Atoi(perPage)
 	if !slices.Contains(table.PageSizes, size) {

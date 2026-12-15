@@ -1352,7 +1352,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 		simple := pagination.NewSimple(found, page)
 		paginator, items = simple.WithQueryString(), simple.Items()
 	default:
-		counted, err := r.paginate(req, listing, page)
+		counted, err := r.paginate(req, listing, page, query.Total)
 		if err != nil {
 			return recordList{}, err
 		}
@@ -1363,25 +1363,21 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: listing.Capped}, err
 }
 
-// Past the CountLimit, the total is the records known to exist, the page's and one more when another follows.
-func (r *Resource[M, U]) paginate(ctx context.Context, listing bind.Listing[M], page pagination.Page) (*pagination.Paginator[M], error) {
-	limit := r.list.CountLimit
-	counting := 0
-	if limit > 0 {
-		counting = limit + 1
-	}
-	total, err := listing.Count(ctx, counting)
+func (r *Resource[M, U]) paginate(ctx context.Context, listing bind.Listing[M], page pagination.Page, counted *int64) (*pagination.Paginator[M], error) {
+	var items []M
+	number, total, err := bind.NumberedPage{
+		Number: page.Number, Size: page.Size, Total: counted,
+		CountLimit: r.list.CountLimit, Reverses: listing.Reverses(), Count: listing.Count,
+		Read: func(ctx context.Context, window bind.Window) (int, error) {
+			var err error
+			items, err = listing.Window(ctx, window)
+			return len(items), err
+		},
+	}.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
-	offset := page.Offset()
-	items, err := listing.Get(ctx, offset, page.Size+1)
-	if err != nil {
-		return nil, err
-	}
-	if limit > 0 && total > limit {
-		total = max(limit+1, offset+len(items))
-	}
+	page.Number = number
 
 	return pagination.New(items[:min(len(items), page.Size)], total, page), nil
 }

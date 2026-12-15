@@ -108,6 +108,27 @@ func (l Listing[M]) Get(ctx context.Context, offset, limit int) ([]M, error) {
 	return Ranked(ctx, l.loaded, l.Ordered(), l.scores, l.key, offset, limit)
 }
 
+// Reverses reports whether the listing also reads from the end of its
+// order, which a function, a group's labels, a count and a full-text
+// search's ranks order one way alone.
+func (l Listing[M]) Reverses() bool {
+	_, ok := reversed(l.order)
+
+	return ok && l.scores == nil
+}
+
+// Window returns the window's records in the listing's order.
+func (l Listing[M]) Window(ctx context.Context, window Window) ([]M, error) {
+	if !window.FromEnd {
+		return l.Get(ctx, window.Offset, window.Limit)
+	}
+	l.order, _ = reversed(l.order)
+	items, err := l.Get(ctx, window.Offset, window.Limit)
+	slices.Reverse(items)
+
+	return items, err
+}
+
 // Keys returns the keys of the listing's records, the first limit of them
 // unless it is 0.
 func (l Listing[M]) Keys(ctx context.Context, limit int) ([]any, error) {
