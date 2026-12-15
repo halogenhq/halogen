@@ -26,12 +26,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `useFormStore` and `createFormSession` return a `FormStore` that is one object for the form's life, with `getField` for one field and `item` for one item of a list. What the form shows is a `FormSnapshot`: read `store.values`, `store.isDirty` and the rest with `useFormSelector`, or from `store.getSnapshot()` in a handler.
 - `@halogenhq/core` keeps `resolveForm`, `itemPatches`, `validatesOnBlur`, `followers`, `derivedValues`, `runTransform` and `copyNotification` to itself, since the form session runs them.
 - A table's rows share one tooltip, one popover for the reasons of their disabled actions, and one menu for each group of their actions, where each trigger had its own.
+- A table registers the shortcut of a row action once, where each row did.
 
 ### Fixed
 
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 - An action that opens after another shows none of what the first read of its record.
 - A field with live validation in a repeater's item or a builder's block is validated under its path, such as `speakers.0.name`.
+- The shortcut of a row action runs on the card that has the focus, where it ran on the last card of the list.
 
 ## [0.4.0] - 2026-12-16
 

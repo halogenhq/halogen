@@ -1,13 +1,22 @@
 // @vitest-environment jsdom
-import type { Action, Resource } from '@halogenhq/core';
+import type { Action, RecordActionState, Resource } from '@halogenhq/core';
 import { matchesShortcut } from '@ui-sdk/core';
 import { setPlatform } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { shortcuts } from '@ui-sdk/react/shortcuts';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordActions } from '@/components/actions/record-actions';
 import type { ActionRunner } from '@/components/actions/action-runner';
-import { availableKeys, isSingleKey, useKeyBindings, useSingleKeyShortcuts } from '@/hooks/use-key-bindings';
+import {
+    availableKeys,
+    isSingleKey,
+    useKeyBindings,
+    useRowKeyBindings,
+    useSingleKeyShortcuts,
+} from '@/hooks/use-key-bindings';
+
+const approve: Action = { name: 'approve', label: 'Approve', requiresConfirmation: false, keyBindings: 'a' };
 
 beforeEach(() => setPlatform('other'));
 
@@ -17,9 +26,27 @@ afterEach(() => {
 });
 
 function Binding({ keys, run, label = 'Run' }: { keys: string; run: () => void; label?: string }) {
-    const element = useRef<HTMLButtonElement>(null);
-    useKeyBindings([{ id: label, label, keys, run, scope: element }]);
-    return <button ref={element}>{label}</button>;
+    useKeyBindings([{ id: label, label, keys, run }]);
+    return <button>{label}</button>;
+}
+
+// A list of cards, each with the states of its actions.
+function Cards({ rows, run }: { rows: Record<string, Record<string, RecordActionState>>; run: (ran: string) => void }) {
+    const list = useRef<HTMLUListElement>(null);
+    useRowKeyBindings([approve], list, (key) => ({
+        states: rows[key],
+        run: (action) => run(`${action.name} ${key}`),
+        running: undefined,
+    }));
+    return (
+        <ul ref={list} data-halogen-table="">
+            {Object.keys(rows).map((key) => (
+                <li key={key} data-record-row={key}>
+                    <button>{key}</button>
+                </li>
+            ))}
+        </ul>
+    );
 }
 
 function SingleKeySwitch() {
@@ -138,45 +165,48 @@ describe('useKeyBindings', () => {
         expect(publish).toHaveBeenCalledTimes(3);
         expect(approve).not.toHaveBeenCalled();
     });
+});
 
-    it("runs a row's binding on the row that has the focus", () => {
-        const first = vi.fn();
-        const second = vi.fn();
+describe('useRowKeyBindings', () => {
+    it('registers once for a list and runs on its row that has the focus, unless that row disables the action', () => {
+        const run = vi.fn();
+        const other = vi.fn();
         render(
-            <table>
-                <tbody>
-                    <tr data-record-row="">
-                        <td>
-                            <Binding keys="a" run={first} label="First" />
-                        </td>
-                    </tr>
-                    <tr data-record-row="">
-                        <td>
-                            <Binding keys="a" run={second} label="Second" />
-                        </td>
-                    </tr>
-                </tbody>
-            </table>,
+            <>
+                <Cards
+                    rows={{
+                        One: { approve: {} },
+                        Two: { approve: {} },
+                        Three: {},
+                        Four: { approve: { disabled: true } },
+                    }}
+                    run={run}
+                />
+                <Cards rows={{ Five: { approve: {} } }} run={other} />
+            </>,
         );
-
+        const pressOn = (name: string) => {
+            const button = screen.getByText(name);
+            act(() => button.focus());
+            fireEvent.keyDown(button, { key: 'a', code: 'KeyA' });
+        };
         fireEvent.keyDown(document.body, { key: 'a', code: 'KeyA' });
-        expect(first).not.toHaveBeenCalled();
-        expect(second).not.toHaveBeenCalled();
+        expect(run).not.toHaveBeenCalled();
+        for (const name of ['Two', 'One', 'Three', 'Four']) pressOn(name);
+        expect(run.mock.calls).toEqual([['approve Two'], ['approve One']]);
+        expect(other).not.toHaveBeenCalled();
+        pressOn('Five');
+        expect(other.mock.calls).toEqual([['approve Five']]);
+        expect(run).toHaveBeenCalledTimes(2);
 
-        const button = screen.getByText('Second');
-        act(() => button.focus());
-        fireEvent.keyDown(button, { key: 'a', code: 'KeyA' });
-        expect(first).not.toHaveBeenCalled();
-        expect(second).toHaveBeenCalledTimes(1);
-
-        act(() => button.blur());
-        fireEvent.keyDown(document.body, { key: 'a', code: 'KeyA' });
-        expect(second).toHaveBeenCalledTimes(1);
+        pressOn('One');
+        expect(shortcuts.list().filter(({ keys }) => keys === 'a')).toHaveLength(1);
+        act(() => screen.getByText('One').blur());
+        expect(shortcuts.list().filter(({ keys }) => keys === 'a')).toEqual([]);
     });
 });
 
 describe('RecordActions', () => {
-    const approve: Action = { name: 'approve', label: 'Approve', requiresConfirmation: false, keyBindings: 'a' };
     const resource = { slug: 'comments', modelLabel: 'comment', recordRouteKeyName: 'id' } as Resource;
     const runner = (run: ActionRunner['run'], running: string | null = null): ActionRunner => ({
         run,

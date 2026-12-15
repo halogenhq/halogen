@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { setPlatform } from '@ui-sdk/core/testing';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useRef } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ShortcutSheet } from '@/components/shell/shortcut-sheet';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
@@ -14,24 +13,13 @@ afterEach(() => {
 });
 
 function Bindings() {
-    const row = useRef<HTMLButtonElement>(null);
     useKeyBindings([
         { id: 'palette', label: 'Open the command palette', keys: 'mod+k', isPanel: true, run: () => {} },
         { id: 'save', label: 'Save', keys: 'mod+s', run: () => {} },
         { id: 'archive', label: 'Archive', keys: 'mod+e', isEnabled: () => false, run: () => {} },
     ]);
-    useKeyBindings([{ id: 'approve', label: 'Approve', keys: 'a', scope: row, run: () => {} }]);
-    return (
-        <table>
-            <tbody>
-                <tr data-record-row="">
-                    <td>
-                        <button ref={row}>Row</button>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
-    );
+    useKeyBindings([{ id: 'approve', label: 'Approve', keys: 'a', onRow: true, run: () => {} }]);
+    return null;
 }
 
 // Once the bindings have registered, as `?` opens the sheet on a page.
@@ -42,7 +30,6 @@ function openSheet() {
             <ShortcutSheet open={false} onOpenChange={() => {}} />
         </>,
     );
-    act(() => screen.getByText('Row').focus());
     rerender(
         <>
             <Bindings />

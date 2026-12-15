@@ -10,12 +10,12 @@ import {
     type ResourceRecord,
     type Translator,
 } from '@halogenhq/core';
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ActionGroupMenu, actionsOf, MenuItems, type MenuTarget } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
-import { useActionKeyBindings } from '@/hooks/use-key-bindings';
+import { useActionKeyBindings, type ActionRun } from '@/hooks/use-key-bindings';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { optimisticRows } from '@/lib/optimistic-rows';
@@ -55,10 +55,11 @@ type Props = {
 // `authorizationNotification` shows the denial as a toast, and doesn't run.
 export function RecordActions(props: Props) {
     const { items, view, className, inline } = props;
-    const { element, states, run, running } = useRecordRun(props);
+    const shown = recordActionRun(props, useTranslator());
+    useActionKeyBindings(actionsOf(items), shown);
     return (
-        <div ref={element} className={cn('flex items-center justify-end gap-3', className)}>
-            {items.map((item, index) => trigger(item, index, { states, view, running, run, inline }))}
+        <div className={cn('flex items-center justify-end gap-3', className)}>
+            {items.map((item, index) => trigger(item, index, { ...shown, view, inline }))}
         </div>
     );
 }
@@ -96,11 +97,11 @@ type RowProps = Props & {
 // A slot that this row leaves empty, but another row fills, keeps its room (see `rowSlots`).
 export function RowActions(props: RowProps) {
     const { view, slots, reserved, inline } = props;
-    const { element, states, run, running } = useRecordRun(props);
-    const drawn = { states, view, running, run, inline, row: recordKey(props.resource, props.record) };
+    const shown = recordActionRun(props, useTranslator());
+    const drawn = { ...shown, view, inline, row: recordKey(props.resource, props.record) };
     const slot = (item: ActionItem | undefined, isReserved: boolean, render: (item: ActionItem) => ReactNode) => {
         if (!item) return null;
-        if (isShown(item, states)) return render(item);
+        if (isShown(item, shown.states)) return render(item);
         if (!isReserved) return null;
         // An invisible copy of the slot's trigger, which holds its width.
         const placeholder = Object.fromEntries(actionsOf([item]).map((action) => [action.name, {}]));
@@ -111,18 +112,15 @@ export function RowActions(props: RowProps) {
         );
     };
     return (
-        <div ref={element} className="flex items-center justify-end gap-3">
+        <div className="flex items-center justify-end gap-3">
             {slot(slots.primary, reserved.primary, (item) => trigger(item, 0, drawn))}
             {slot(slots.menu, reserved.menu, (item) => trigger(item, 1, drawn))}
         </div>
     );
 }
 
-type Drawn = {
-    states: Record<string, RecordActionState>;
+type Drawn = ActionRun & {
     view: ActionView;
-    running: string | undefined;
-    run: (action: Action, trigger: HTMLElement | null) => void;
     inline?: boolean;
     // The key of the table's row that they are on.
     row?: string;
@@ -154,15 +152,6 @@ function trigger(item: ActionItem, index: number, { states, view, running, run, 
             />
         )
     );
-}
-
-// The shortcuts run on the row that holds the focus.
-function useRecordRun(props: Props) {
-    const t = useTranslator();
-    const { states, run, running } = recordActionRun(props, t);
-    const element = useRef<HTMLDivElement>(null);
-    useActionKeyBindings(actionsOf(props.items), states, run, running, element);
-    return { element, states, run, running };
 }
 
 // What a menu that a table's rows share shows on the row that opened it.
@@ -202,7 +191,7 @@ export function recordActionRun(
         tableProp,
     }: RecordRunProps,
     t: Translator,
-) {
+): ActionRun {
     const states = selected.isEmpty ? awaitingSelection(given, actionsOf(items), t) : given;
     const url = (action: Action) => actionUrl(action, states, recordUrl, resourceUrl);
     const run = (action: Action, trigger: HTMLElement | null) => {

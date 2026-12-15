@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+    type Action,
     type Records,
     type RecordActionsPosition,
     type Resource,
@@ -9,6 +10,7 @@ import {
 import { ROW_PROPS } from '@halogenhq/core/table';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { shortcuts } from '@ui-sdk/react/shortcuts';
 import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
@@ -284,6 +286,33 @@ describe('the table’s chrome', () => {
 function onPhone() {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
 }
+
+describe('the shortcuts of the row actions', () => {
+    const archive: Action = { name: 'archive', label: 'Archive', requiresConfirmation: false, keyBindings: 'a' };
+
+    it.each(['table', 'cards'])('register once in the %s, and run on the record that has the focus', async (layout) => {
+        if (layout === 'cards') onPhone();
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderTable(
+            undefined,
+            { recordActions: [archive] },
+            { recordActions: { 1: { archive: {} }, 2: { archive: {} } } },
+        );
+        await act(() => vi.dynamicImportSettled());
+        for (const button of screen.getAllByRole('button', { name: 'Archive' })) {
+            act(() => button.focus());
+            expect(shortcuts.list().filter(({ description }) => description === 'Archive')).toHaveLength(1);
+            fireEvent.keyDown(button, { key: 'a', code: 'KeyA' });
+        }
+        expect(post.mock.calls.map(([url]) => url)).toEqual([
+            '/admin/posts/1/actions/archive',
+            '/admin/posts/2/actions/archive',
+        ]);
+        act(() => (document.activeElement as HTMLElement).blur());
+        fireEvent.keyDown(document.body, { key: 'a', code: 'KeyA' });
+        expect(post).toHaveBeenCalledTimes(2);
+    });
+});
 
 describe('cards', () => {
     // U2: a card holds its record's places alone, compact, with its selection, its link and its actions on one line.

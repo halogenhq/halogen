@@ -19,7 +19,7 @@ import type {
 import { GROUP, groupParam, listsTableOrder, RECORD_PROPS } from '@halogenhq/core/table';
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
 import { router } from '@inertiajs/react';
-import { memo, use, useState, type ReactNode } from 'react';
+import { memo, use, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf, SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
@@ -272,7 +272,9 @@ function ListTable({
         sortBy,
     });
     const selection = useBulkSelection(table, query);
+    const list = useRef<HTMLDivElement>(null);
     const { rows: rowsContext, stateOf } = useRowsContext({
+        list,
         resource,
         records,
         recordActions,
@@ -459,6 +461,7 @@ function ListTable({
     );
     return (
         <ListFrame
+            ref={list}
             resource={resource}
             embedded={!!embedded}
             savedViews={keepsViews ? savedViews : null}

@@ -230,7 +230,7 @@ export function HeaderActions({ resource, record, actions, states: given, choice
         },
         t,
     );
-    useActionKeyBindings(actionsOf(actions), states, run, running);
+    useActionKeyBindings(actionsOf(actions), { states, run, running });
     return (
         <>
             <HeaderActionBar
@@ -282,7 +282,7 @@ export function ResourceHeaderActions({
         if (denial) return void toast({ status: 'danger', title: denial });
         resourceActions.run(action, trigger);
     };
-    useActionKeyBindings(flat, states, run, running);
+    useActionKeyBindings(flat, { states, run, running });
     return (
         <>
             <HeaderActionBar

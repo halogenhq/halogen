@@ -18,7 +18,7 @@ import { usePanel } from '@/lib/panel-context';
 
 // The page offers it while the component that declares it is mounted.
 export type KeyBinding = {
-    // Such as an action's name. The shortcut sheet lists it once, however many rows bind it.
+    // Such as an action's name. The shortcut sheet lists it once, however many components bind it.
     id: string;
     // As the shortcut sheet and the command palette name it.
     label: string;
@@ -27,18 +27,15 @@ export type KeyBinding = {
     run: () => void;
     // Not while an action runs already, for example.
     isEnabled?: () => boolean;
-    // Inside a table's row, the binding runs only while the focus is in that row.
-    scope?: RefObject<HTMLElement | null>;
+    // It runs on the row that has the focus.
+    onRow?: boolean;
     // The panel's own, such as the command palette's, rather than the page's.
     isPanel?: boolean;
 };
 
-// `row` is the one that the binding runs on, once its element has mounted.
-export type RegisteredKeyBinding = KeyBinding & { row: Element | null };
-
-const registered = new Map<string, RegisteredKeyBinding[]>();
+const registered = new Map<string, KeyBinding[]>();
 const listeners = new Set<() => void>();
-let snapshot: RegisteredKeyBinding[] = [];
+let snapshot: KeyBinding[] = [];
 
 function publish() {
     snapshot = [...registered.values()].flat();
@@ -50,21 +47,6 @@ function subscribe(listener: () => void) {
     return () => listeners.delete(listener);
 }
 
-// A table whose every row binds the same keys then runs the focused row's.
-function followFocus(row: Element, scope: string) {
-    const enter = () => shortcuts.setScope(scope, true);
-    const leave = (event: Event) =>
-        shortcuts.setScope(scope, row.contains((event as FocusEvent).relatedTarget as Node | null));
-    row.addEventListener('focusin', enter);
-    row.addEventListener('focusout', leave);
-    shortcuts.setScope(scope, row.contains(document.activeElement));
-    return () => {
-        row.removeEventListener('focusin', enter);
-        row.removeEventListener('focusout', leave);
-        shortcuts.setScope(scope, false);
-    };
-}
-
 // The single-key bindings drop out of a binding's keys while the user has turned them off. Each runs its latest `run`.
 export function useKeyBindings(bindings: KeyBinding[]) {
     const id = useId();
@@ -72,33 +54,26 @@ export function useKeyBindings(bindings: KeyBinding[]) {
     useEffect(() => {
         latest.current = bindings;
     });
-    const signature = JSON.stringify(bindings.map(({ id, label, keys, isPanel }) => [id, label, keys, isPanel]));
+    const signature = JSON.stringify(
+        bindings.map(({ id, label, keys, onRow, isPanel }) => [id, label, keys, onRow, isPanel]),
+    );
     useEffect(() => {
-        // A scope for each row that a binding is in.
-        const scopes = new Map<Element, string>();
-        const held = latest.current.map((binding, index) => {
-            const row = binding.scope?.current?.closest('tr[data-record-row]') ?? null;
-            if (row && !scopes.has(row)) scopes.set(row, `halogen:row:${id}:${scopes.size}`);
-            return {
-                ...binding,
-                run: () => latest.current[index]?.run(),
-                isEnabled: () => latest.current[index]?.isEnabled?.() ?? true,
-                row,
-            };
-        });
+        const held = latest.current.map((binding, index) => ({
+            ...binding,
+            run: () => latest.current[index]?.run(),
+            isEnabled: () => latest.current[index]?.isEnabled?.() ?? true,
+        }));
         const unregister = held.map((binding) =>
             // The keys are read on each press, so that the single-key preference applies at once.
             shortcuts.register(() => availableKeys(binding.keys), binding.run, {
                 description: binding.label,
-                scope: binding.row ? scopes.get(binding.row) : undefined,
                 when: binding.isEnabled,
             }),
         );
-        const unfollow = [...scopes].map(([row, scope]) => followFocus(row, scope));
         registered.set(id, held);
         publish();
         return () => {
-            for (const off of [...unregister, ...unfollow]) off();
+            for (const off of unregister) off();
             registered.delete(id);
             publish();
         };
@@ -106,42 +81,64 @@ export function useKeyBindings(bindings: KeyBinding[]) {
 }
 
 // In the order that the components declared them.
-export function useRegisteredKeyBindings(): RegisteredKeyBinding[] {
+export function useRegisteredKeyBindings(): KeyBinding[] {
     return useSyncExternalStore(subscribe, () => snapshot);
 }
 
-// Each once, though every row of a table declares its own.
-export function pageKeyBindings(bindings: RegisteredKeyBinding[]) {
+// Each once, though two of a page's lists may declare the same action.
+export function pageKeyBindings(bindings: KeyBinding[]) {
     const seen = new Set<string>();
     return bindings.filter((binding) => !binding.isPanel && !seen.has(binding.id) && seen.add(binding.id));
 }
 
-// Each action runs as its trigger would, opening its modal first or following its URL.
-export function useActionKeyBindings(
+export type ActionRun = {
+    // By the action's name. One without a state isn't shown.
+    states: Record<string, RecordActionState>;
+    run: (action: Action, trigger: HTMLElement | null) => void;
+    running: string | undefined;
+};
+
+export function useActionKeyBindings(actions: Action[], shown: ActionRun) {
+    const bindingOf = useActionBinding(() => shown);
+    useKeyBindings(actions.filter((action) => shown.states[action.name] && action.keyBindings).map(bindingOf));
+}
+
+// `list` is the `data-halogen-table` that holds the rows, each with its record's key in `data-record-row`. One binding
+// for each action serves them all, and runs what `runOn` gives for the row that has the focus.
+export function useRowKeyBindings(
     actions: Action[],
-    states: Record<string, RecordActionState>,
-    run: (action: Action, trigger: HTMLElement | null) => void,
-    running: string | undefined,
-    scope?: RefObject<HTMLElement | null>,
+    list: RefObject<HTMLElement | null>,
+    runOn: (key: string) => ActionRun | null,
 ) {
+    const bindingOf = useActionBinding(() => {
+        const row = document.activeElement?.closest<HTMLElement>('[data-record-row]');
+        return row && row.closest('[data-halogen-table]') === list.current ? runOn(row.dataset.recordRow!) : null;
+    });
+    useKeyBindings(
+        actions.filter((action) => action.keyBindings).map((action) => ({ ...bindingOf(action), onRow: true })),
+    );
+}
+
+// An action runs as its trigger would, opening its modal first or following its URL.
+function useActionBinding(shown: () => ActionRun | null) {
     const panel = usePanel();
     const t = useTranslator();
-    useKeyBindings(
-        actions
-            .filter((action) => states[action.name] && action.keyBindings)
-            .map((action) => ({
-                id: action.name,
-                label: actionLabel(action, t),
-                keys: action.keyBindings ?? '',
-                scope,
-                isEnabled: () => !states[action.name]?.disabled && running !== action.name,
-                run: () => {
-                    const url = states[action.name]?.url;
-                    if (url && !action.inModal) follow(action, url, panel.path);
-                    else run(action, focused());
-                },
-            })),
-    );
+    return (action: Action): KeyBinding => ({
+        id: action.name,
+        label: actionLabel(action, t),
+        keys: action.keyBindings ?? '',
+        isEnabled: () => {
+            const on = shown();
+            const state = on?.states[action.name];
+            return !!state && !state.disabled && on?.running !== action.name;
+        },
+        run: () => {
+            const on = shown();
+            const url = on?.states[action.name]?.url;
+            if (url && !action.inModal) follow(action, url, panel.path);
+            else on?.run(action, focused());
+        },
+    });
 }
 
 // As the action's trigger would, as a link.

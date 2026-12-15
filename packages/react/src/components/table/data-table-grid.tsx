@@ -510,7 +510,7 @@ const RecordTableRow = memo(
                         <RecordRow
                             value={state.key}
                             index={index}
-                            data-record-row=""
+                            data-record-row={state.key}
                             data-state={selected ? 'selected' : undefined}
                             data-halogen-table-row=""
                             data-halogen-state={selected ? 'selected' : 'unselected'}
