@@ -6,6 +6,8 @@ exclude = [
     # The crates' and the Go module's API docs, which each release publishes.
     '^https://docs\.rs/halogen',
     '^https://pkg\.go\.dev/halogenhq\.dev',
+    # A release's section of the changelog links the tag that the release then makes.
+    '^https://github\.com/halogenhq/halogen/compare/',
     # npm's website answers 403 to clients it takes for bots.
     '^https://www\.npmjs\.com',
 ]
