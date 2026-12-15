@@ -19,7 +19,6 @@ use std::any::{Any, TypeId, type_name};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -48,6 +47,7 @@ pub use self::record::ErasedRecord;
 use crate::Notification;
 use crate::ResourcePage;
 use crate::form::{FieldAccess, FormData};
+use crate::hash::content_hash;
 use crate::i18n::Label;
 use crate::relation_manager::{ModelQuery, scoped_query};
 use crate::schema;
@@ -823,11 +823,7 @@ pub enum Reordering {
 /// The hash changes only when a column of the form's fields does, so a save can't tell that another
 /// save changed a column the form doesn't show.
 pub fn version_token(column: Option<Value>, projected: &Value) -> Value {
-    column.unwrap_or_else(|| {
-        let mut hasher = DefaultHasher::new();
-        projected.to_string().hash(&mut hasher);
-        Value::String(format!("{:016x}", hasher.finish()))
-    })
+    column.unwrap_or_else(|| Value::String(content_hash(projected.to_string())))
 }
 
 /// The attributes of `record`, a record as its model serializes it, that a page receives: each of
@@ -1507,8 +1503,10 @@ mod tests {
         use serde_json::json;
         let record = json!({ "id": 1, "title": "Hello", "body": null });
         let version = version_token(None, &record);
-        assert!(version.as_str().is_some_and(|hash| hash.len() == 16), "{version}");
-        assert_eq!(version_token(None, &record.clone()), version);
+        assert_eq!(
+            version, "6401beeb5f6f50e6",
+            "the same on every build, since an edit page sends it back after a deploy"
+        );
         assert_ne!(
             version_token(None, &json!({ "id": 1, "title": "Hi", "body": null })),
             version

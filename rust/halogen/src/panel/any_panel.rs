@@ -2,15 +2,16 @@
 
 use std::any::TypeId;
 use std::fmt::Display;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use laravel::http::Request;
+use serde_json::Value;
 
 use super::mounted::current_name;
 use super::{AnyPanel, HomeUrl};
 use crate::action::PageActions;
 use crate::form::item_form_fields;
+use crate::hash::content_hash;
 use crate::http::middleware::request_user;
 use crate::page::{AnyPage, Page, PanelPage, Registered};
 use crate::plugin::{AssetModule, Stylesheet};
@@ -621,11 +622,7 @@ impl<U> Clone for AnyPanel<U> {
 /// The asset version of the content `hashes`, in order: a hash of them all, in hex. An asset whose
 /// hash is unknown counts as such.
 fn fold_hashes(hashes: impl IntoIterator<Item = Option<String>>) -> String {
-    let mut hasher = DefaultHasher::new();
-    for hash in hashes {
-        hash.hash(&mut hasher);
-    }
-    format!("{:016x}", hasher.finish())
+    content_hash(hashes.into_iter().collect::<Value>().to_string())
 }
 
 #[cfg(test)]

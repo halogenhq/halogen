@@ -46,11 +46,11 @@ use laravel::cache;
 use laravel::config::Section;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use super::client_metadata::{self, FetchError};
 use crate::ai::{Grant, ResourceScope, Scope};
 use crate::events::{self, AiClientAuthorized, AiGrantRefused};
+use crate::hash::sha256_hex;
 use crate::resource::BoxFuture;
 use crate::{Panel, PanelId, PanelUser};
 
@@ -504,7 +504,7 @@ pub async fn validate(request: &AssertionRequest<'_>) -> laravel::Result<Result<
     // Last, so that an assertion that fails another rule doesn't use up its `jti`.
     let key = format!(
         "halogen.mcp.id_jag:{}",
-        hex::encode(Sha256::digest(format!("{}\n{jti}", assertion.issuer)))
+        sha256_hex(format!("{}\n{jti}", assertion.issuer))
     );
     let lifetime = (assertion.expires_at.as_second() - now.as_second() + LEEWAY_SECONDS).max(1);
     if !cache::add(&key, true, lifetime.seconds()).await? {
@@ -538,7 +538,7 @@ fn is_id_jag_type(typ: &str) -> bool {
 /// The issuer's JWK set, from the cache unless `refresh` asks to fetch it again, which it does at
 /// most once a minute.
 async fn jwks(trusted: &TrustedIssuer, refresh: bool) -> laravel::Result<Result<JwkSet, Refusal>> {
-    let hash = hex::encode(Sha256::digest(&trusted.jwks_uri));
+    let hash = sha256_hex(&trusted.jwks_uri);
     let key = format!("halogen.mcp.jwks:{hash}");
     if let Some(keys) = cache::get::<JwkSet>(&key).await? {
         let refreshed = format!("halogen.mcp.jwks.refreshed:{hash}");

@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use laravel::inertia::{self, Page, Prop, Props, props};
@@ -15,6 +14,7 @@ use crate::form::{
     FieldAccess, file_urls, hydrate_extra_inputs, item_fields, item_search_result_labels, save_alone,
     search_result_labels,
 };
+use crate::hash::content_hash;
 use crate::http::memo;
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
@@ -1116,9 +1116,11 @@ fn once_schema<U: PanelUser>(
         schema.table.polling_interval = None;
         schema.table.polling_toggle = false;
     }
-    let mut hasher = DefaultHasher::new();
-    serde_json::to_string(&schema)?.hash(&mut hasher);
-    let key = format!("halogen.schema.{}.{:016x}", schema.slug, hasher.finish());
+    let key = format!(
+        "halogen.schema.{}.{}",
+        schema.slug,
+        content_hash(serde_json::to_string(&schema)?)
+    );
     let sent = schema.clone();
     Ok((schema, access, inertia::lazy(async move || sent).once_as(key)))
 }

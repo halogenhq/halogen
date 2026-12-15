@@ -12,10 +12,10 @@
 use laravel::auth::Authenticatable;
 use laravel::rate_limit::{self, Limit, TooManyAttempts};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use crate::PanelUser;
 use crate::action::{MenuAction, UserMenuAction};
+use crate::hash::sha256_hex;
 use crate::i18n::Label;
 use crate::resource::BoxFuture;
 
@@ -158,15 +158,8 @@ impl<U: Authenticatable> Challenge<'_, U> {
     /// user's ID and the session's ID, so that the cache never holds the session's ID.
     pub(crate) fn cache_key(&self, state: &str) -> laravel::Result<String> {
         let user = serde_json::to_string(&self.user.auth_id())?;
-        let digest = Sha256::new()
-            .chain_update(self.panel)
-            .chain_update([0])
-            .chain_update(user)
-            .chain_update([0])
-            .chain_update(self.session)
-            .finalize();
-        let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
-        Ok(format!("halogen.{state}:{hex}"))
+        let hash = sha256_hex(format!("{}\0{user}\0{}", self.panel, self.session));
+        Ok(format!("halogen.{state}:{hash}"))
     }
 }
 

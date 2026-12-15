@@ -15,11 +15,11 @@ use laravel::cache;
 use laravel::http::{StatusCode, header};
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
-use sha2::{Digest, Sha256};
 
 use crate::ai::oauth::{AuthorizationError, AuthorizationRequest, OauthClient, PendingAuthorization, redirect_with};
 use crate::ai::resource_server::mcp_url;
 use crate::ai::{Grant, Mcp, Oauth, Scope};
+use crate::hash::sha256_hex;
 use crate::panel::AnyPanel;
 use crate::schema::{AiScope, ConsentResource, ConsentScope, OauthClientInfo, PageComponent};
 use crate::{Panel, PanelId, PanelUser};
@@ -182,17 +182,8 @@ pub(crate) fn server<U>(panel: &AnyPanel<U>) -> laravel::Result<(&Mcp, &Oauth<U>
 /// holds the session's ID.
 fn key(panel: &str, user: &impl Authenticatable, session: &str, id: &str) -> laravel::Result<String> {
     let user = serde_json::to_string(&user.auth_id())?;
-    let digest = Sha256::new()
-        .chain_update(panel)
-        .chain_update([0])
-        .chain_update(user)
-        .chain_update([0])
-        .chain_update(session)
-        .chain_update([0])
-        .chain_update(id)
-        .finalize();
-    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
-    Ok(format!("{PENDING}:{hex}"))
+    let hash = sha256_hex(format!("{panel}\0{user}\0{session}\0{id}"));
+    Ok(format!("{PENDING}:{hash}"))
 }
 
 /// The pending request under `key`, which it takes, so that a request is answered once.

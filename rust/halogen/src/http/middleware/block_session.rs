@@ -6,7 +6,8 @@ use laravel::db::{DatabaseError, ErrorKind};
 use laravel::http::header::RETRY_AFTER;
 use laravel::http::{Middleware, Next, StatusCode};
 use laravel::prelude::*;
-use sha2::{Digest, Sha256};
+
+use crate::hash::sha256_hex;
 
 /// How long a session's lock lasts, and how long a request waits for it, as Laravel's `Route::block()`.
 pub(crate) const DEFAULT_SECONDS: u64 = 10;
@@ -90,7 +91,7 @@ fn deadlocked(error: &laravel::Error) -> bool {
 /// The lock of the session `id`, which the panels share as they share the session. The ID is hashed, so
 /// that the cache never holds it.
 pub(crate) fn key(id: &str) -> String {
-    format!("halogen.session:{}", hex::encode(Sha256::digest(id.as_bytes())))
+    format!("halogen.session:{}", sha256_hex(id))
 }
 
 #[cfg(test)]

@@ -37,7 +37,6 @@ use laravel::http::{StatusCode, header};
 use laravel::prelude::*;
 use laravel::time::{SignedDuration, ToSpan};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 
 pub(crate) use authorization::{AuthorizationError, AuthorizationRequest, PendingAuthorization, redirect_with};
 pub(crate) use metadata::{authorization_server_metadata, protected_resource_metadata};
@@ -51,6 +50,7 @@ use self::enterprise::{EnterpriseIdentities, EnterpriseIdentityStore};
 use self::store::{OauthStore, Store, UserOauthStore};
 use super::{Grant, Mcp};
 use crate::events::{self, AiClientAuthorized, AiClientRevoked, AiScopeElevated};
+use crate::hash::sha256_hex;
 
 /// How long an access token works: an hour, after which the client refreshes it.
 pub const ACCESS_TOKEN_LIFETIME: SignedDuration = SignedDuration::from_hours(1);
@@ -257,7 +257,7 @@ impl<U: Authenticatable> Oauth<U> {
         let now = laravel::now().timestamp();
         Ok(self
             .store
-            .find_token(&hash(bearer))
+            .find_token(&sha256_hex(bearer))
             .await?
             .filter(|credential| credential.token.is_active(now))
             .map(|credential| (credential.user, credential.token)))
@@ -439,7 +439,7 @@ impl<U: Authenticatable> Oauth<U> {
     ) -> laravel::Result<String> {
         let code = laravel::str::random(SECRET_LENGTH);
         let row = AuthorizationCodeRow {
-            code_hash: hash(&code),
+            code_hash: sha256_hex(&code),
             client: pending.client.clone(),
             redirect_uri: pending.redirect_uri.clone(),
             code_challenge: pending.code_challenge.clone(),
@@ -462,7 +462,8 @@ impl<U: Authenticatable> Oauth<U> {
         verifier: &str,
         resource: &str,
     ) -> Result<TokenResponse, OauthError> {
-        let Some(AuthorizationCode { user, row }) = self.store.take_code(&hash(code)).await.map_err(server_error)?
+        let Some(AuthorizationCode { user, row }) =
+            self.store.take_code(&sha256_hex(code)).await.map_err(server_error)?
         else {
             return Err(OauthError::invalid_grant("the code is invalid or was used"));
         };
@@ -505,7 +506,7 @@ impl<U: Authenticatable> Oauth<U> {
     ) -> Result<TokenResponse, OauthError> {
         let Some(OauthCredential { user, token }) = self
             .store
-            .find_refresh_token(&hash(refresh_token))
+            .find_refresh_token(&sha256_hex(refresh_token))
             .await
             .map_err(server_error)?
         else {
@@ -559,7 +560,7 @@ impl<U: Authenticatable> Oauth<U> {
     /// Revokes the access or refresh token `token` of `client` (RFC 7009). An unknown token, or
     /// another client's, changes nothing, as the RFC has the endpoint answer `200` either way.
     pub(crate) async fn revoke(&self, client: &OauthClient, token: &str) -> laravel::Result<()> {
-        let hashed = hash(token);
+        let hashed = sha256_hex(token);
         let found = match self.store.find_token(&hashed).await? {
             Some(credential) => Some(credential),
             None => self.store.find_refresh_token(&hashed).await?,
@@ -594,8 +595,8 @@ fn mint(
     let scope = grant.to_string();
     let row = OauthTokenRow {
         client: client.id.clone(),
-        token_hash: hash(&access_token),
-        refresh_token_hash: refresh_token.as_deref().map(hash),
+        token_hash: sha256_hex(&access_token),
+        refresh_token_hash: refresh_token.as_deref().map(sha256_hex),
         grant,
         resource: resource.to_owned(),
         expires_at: now.timestamp() + ACCESS_TOKEN_LIFETIME,
@@ -639,11 +640,6 @@ fn server_error(error: laravel::Error) -> OauthError {
     OauthError::new("server_error", "the authorization server failed")
 }
 
-/// The SHA-256 of a code or token, in lowercase hex, as its table holds it.
-fn hash(secret: &str) -> String {
-    hex::encode(Sha256::digest(secret.as_bytes()))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -662,7 +658,7 @@ mod tests {
     #[test]
     fn secrets_are_stored_as_their_sha256() {
         assert_eq!(
-            hash("abc"),
+            sha256_hex("abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
     }

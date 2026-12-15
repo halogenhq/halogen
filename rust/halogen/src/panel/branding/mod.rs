@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use self::palette::{Palette, Rgb, Shades};
 use super::{AnyPanel, Panel};
+use crate::hash::content_hash;
 use crate::panel_id::PanelId;
 use crate::renderer::PanelRenderer;
 use crate::schema::{self, Density, Icon, IconAlias, ThemeMode};
@@ -92,7 +93,7 @@ impl HostTheme {
             let config = laravel::config();
             std::fs::read(config.app.public_path(self.url.trim_start_matches('/')))
                 .ok()
-                .map(|contents| crate::plugin::content_hash(&contents))
+                .map(content_hash)
         };
         if laravel::config().app.debug {
             return read();

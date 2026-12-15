@@ -14,8 +14,9 @@ use cssparser::{
 use laravel::embed::Embedded;
 
 use crate::csp::{ContentSecurityPolicy, Directive};
+use crate::hash::content_hash;
 use crate::panel::AnyPanel;
-use crate::plugin::{Source, content_hash, is_plain_name};
+use crate::plugin::{Source, is_plain_name};
 use crate::schema::Density;
 use crate::{Colors, PanelUser};
 
@@ -111,7 +112,7 @@ impl Preset {
                     .iter()
                     .filter_map(|sheet| self.assets.get(&sheet.path).map(content_hash))
                     .collect();
-                Some(content_hash(hashes.as_bytes()))
+                Some(content_hash(hashes))
             })
             .clone()
     }

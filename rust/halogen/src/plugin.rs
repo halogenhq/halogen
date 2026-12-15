@@ -65,7 +65,6 @@
 use std::any::{Any, TypeId};
 use std::borrow::Cow;
 use std::collections::HashSet;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, OnceLock};
 
 use laravel::config::app::App;
@@ -77,6 +76,7 @@ use serde_json::{Value, json};
 
 use crate::boot::short_name;
 use crate::csp::{ContentSecurityPolicy, Directive};
+use crate::hash::content_hash;
 use crate::panel::attribute;
 use crate::panel::{AnyPanel, Panels, current_name};
 use crate::renderer::{Imports, Manifest, PanelRenderer, imported, unresolved};
@@ -310,7 +310,7 @@ impl ModuleFiles {
         };
         let Some(manifest) = read(&path(MODULE_MANIFEST)) else {
             return Ok(Self {
-                version: Some(content_hash(&module)),
+                version: Some(content_hash(module)),
                 ..Self::default()
             });
         };
@@ -329,7 +329,7 @@ impl ModuleFiles {
         imported(&chunks, own, Imports::All, &mut loaded);
         imported(&chunks, own, Imports::Static, &mut preloads);
         Ok(Self {
-            version: Some(content_hash(&[module, manifest].concat())),
+            version: Some(content_hash([module, manifest].concat())),
             chunks: loaded.iter().map(|file| path(file)).collect(),
             preloads: preloads.iter().map(|file| path(file)).collect(),
         })
@@ -673,13 +673,6 @@ pub(crate) fn is_plain_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
 }
 
-/// A hash of `contents`, in hex.
-pub(crate) fn content_hash(contents: &[u8]) -> String {
-    let mut hasher = DefaultHasher::new();
-    contents.hash(&mut hasher);
-    format!("{:016x}", hasher.finish())
-}
-
 /// A stylesheet that the page links after Halogen's own ([`Panel::stylesheet`] and
 /// [`AssetModule::stylesheets`]).
 #[derive(Debug, Clone)]
@@ -764,7 +757,7 @@ impl Stylesheet {
                     let config = laravel::config();
                     std::fs::read(config.app.public_path(url.trim_start_matches('/')))
                         .ok()
-                        .map(|contents| content_hash(&contents))
+                        .map(content_hash)
                 };
                 match laravel::config().app.debug {
                     true => read(),
@@ -1800,19 +1793,6 @@ mod tests {
             AssetModule::embedded::<Fixture>("reports", BUNDLE, "app.html").file_problem(&app),
             None
         );
-    }
-
-    #[test]
-    fn a_modules_content_hash_follows_its_bytes() {
-        assert_eq!(
-            content_hash(b"registerHalogenComponent()"),
-            content_hash(b"registerHalogenComponent()")
-        );
-        assert_ne!(
-            content_hash(b"registerHalogenComponent()"),
-            content_hash(b"registerHalogenPage()")
-        );
-        assert_eq!(content_hash(b"").len(), 16);
     }
 
     /// The files of a module that Vite built into `build/extensions`, with the manifest

@@ -29,9 +29,9 @@ use laravel::time::ToSpan;
 use laravel::validation::InvalidInput;
 use laravel::workflow::{self, RunId, Status, Workflow};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use super::QueuedImport;
+use crate::hash::sha256_hex;
 use crate::{ModelResource, PanelUser};
 
 /// How many of an import's chunks one batch runs. The run waits once for each batch, so that an
@@ -79,9 +79,9 @@ pub const RECORD_LOCK_SECONDS: i64 = 60;
 /// Fails when the cache's default store isn't defined.
 pub fn record_lock(slug: &str, column: &str, value: &Value) -> laravel::Result<Lock> {
     let workplace = crate::workplace::Workplace::current().key();
-    let identity = Sha256::digest(format!("{workplace}\0{slug}\0{column}\0{value}"));
+    let identity = sha256_hex(format!("{workplace}\0{slug}\0{column}\0{value}"));
     cache::lock(
-        &format!("halogen.imports.record:{}", hex::encode(identity)),
+        &format!("halogen.imports.record:{identity}"),
         RECORD_LOCK_SECONDS.seconds(),
     )
 }

@@ -1,6 +1,5 @@
 use std::any::{TypeId, type_name};
 use std::future::Future;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::marker::PhantomData;
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,6 +13,7 @@ use serde_json::Value;
 use super::chart::{ChartFilter, filter_value};
 use super::table::{self, TableDefaults};
 use crate::action::Input;
+use crate::hash::sha256_hex;
 use crate::model_column::HasQuery;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{ModelQuery, scoped_query};
@@ -813,17 +813,16 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             )
             .await;
         };
-        let mut hasher = DefaultHasher::new();
-        (
-            serde_json::to_string(&*filters)?,
-            serde_json::to_string(&user.auth_id())?,
-            serde_json::to_string(&location)?,
+        let shown = serde_json::to_string(&(
+            &*filters,
+            user.auth_id(),
+            &location,
             resource.as_ref().map(|resource| resource.identity().slug().to_owned()),
             scoped_query(&query_string, &self.name),
-            serde_json::to_string(&crate::tenancy::ownership::cache_scope())?,
-        )
-            .hash(&mut hasher);
-        let key = format!("halogen:widget:{}:{:016x}", self.type_name, hasher.finish());
+            crate::tenancy::ownership::cache_scope(),
+        ))?;
+        // The whole digest: two users' keys that met would show one the other's data.
+        let key = format!("halogen:widget:{}:{}", self.type_name, sha256_hex(shown));
         let (content, name) = (self.content, self.name.clone());
         laravel::cache::flexible(&key, fresh, stale, async move || {
             resolve(content, &name, panel, user, filters, (location, resource), query_string).await

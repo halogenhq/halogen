@@ -24,7 +24,8 @@ use laravel::time::ToSpan;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
+
+use crate::hash::sha256_hex;
 
 /// The most a Client ID Metadata Document may weigh, as the draft's section 10.11 recommends.
 pub const MAX_DOCUMENT_BYTES: usize = 5 * 1024;
@@ -237,10 +238,7 @@ pub async fn client_metadata(client_id: &str) -> Result<ClientMetadata, ClientMe
             "the client's ID isn't a client metadata document's URL".to_owned(),
         ));
     }
-    let key = format!(
-        "halogen.oauth.client_metadata:{}",
-        hex::encode(Sha256::digest(client_id))
-    );
+    let key = format!("halogen.oauth.client_metadata:{}", sha256_hex(client_id));
     let cached = match cache::get::<Cached>(&key).await {
         Ok(cached) => cached,
         Err(error) => {

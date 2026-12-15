@@ -6,9 +6,9 @@ use laravel::http::{HeaderValue, Method, Middleware, Next, StatusCode};
 use laravel::inertia::{self, Props};
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
+use crate::hash::sha256_hex;
 use crate::schema::PageComponent;
 use crate::schema::props::PageError;
 use crate::{Admin, Panel, PanelId, PanelUser};
@@ -38,7 +38,7 @@ pub(crate) struct Maintenance {
 impl Maintenance {
     pub(crate) fn new(secret: Option<&str>, retry: Option<u64>, refresh: Option<u64>) -> Self {
         Self {
-            secret: secret.map(hash),
+            secret: secret.map(sha256_hex),
             retry,
             refresh,
         }
@@ -53,7 +53,7 @@ impl Maintenance {
     fn is_secret(&self, secret: &str) -> bool {
         self.secret
             .as_deref()
-            .is_some_and(|hashed| bool::from(hashed.as_bytes().ct_eq(hash(secret).as_bytes())))
+            .is_some_and(|hashed| bool::from(hashed.as_bytes().ct_eq(sha256_hex(secret).as_bytes())))
     }
 
     /// The bypass cookie's value, which expires with the cookie and holds the secret's hash, so that a
@@ -94,10 +94,6 @@ impl Maintenance {
 struct Bypass {
     expires_at: i64,
     secret: String,
-}
-
-fn hash(secret: &str) -> String {
-    hex::encode(Sha256::digest(secret.as_bytes()))
 }
 
 /// Holds the panel's requests while `halogen:down` holds the application in maintenance, as Laravel's

@@ -5,11 +5,11 @@ use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
 use laravel::time::{SignedDuration, Timestamp, ToSpan, ZonedDateTimeArithmetic};
-use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
 use super::{Grant, Mcp};
 use crate::events::{self, AccessTokenCreated, AccessTokenRevoked};
+use crate::hash::sha256_hex;
 use crate::resource::BoxFuture;
 
 /// How many characters of a token hold its row's ID, a ULID.
@@ -289,7 +289,7 @@ impl<U: Authenticatable> AccessTokens<U> {
             return Ok(None);
         };
         let now = laravel::now().timestamp();
-        if !bool::from(hash(secret).as_bytes().ct_eq(token_hash.as_bytes())) || !token.is_active(now) {
+        if !bool::from(sha256_hex(secret).as_bytes().ct_eq(token_hash.as_bytes())) || !token.is_active(now) {
             return Ok(None);
         }
         if token.last_used_at.is_none_or(|used| used + LAST_USED_RESOLUTION <= now) {
@@ -411,7 +411,7 @@ impl<U: Authenticatable> PendingAccessToken<'_, U> {
         let secret = laravel::str::random(SECRET_LENGTH);
         let row = AccessTokenRow {
             name: self.name,
-            token_hash: hash(&secret),
+            token_hash: sha256_hex(&secret),
             grant: self.grant,
             expires_at: expires_at.timestamp(),
         };
@@ -470,11 +470,6 @@ fn parse(bearer: &str) -> Option<(&str, &str)> {
     Some(body.split_at(ID_LENGTH))
 }
 
-/// The SHA-256 of a token's random part, in lowercase hex, as the `token_hash` column holds it.
-fn hash(secret: &str) -> String {
-    hex::encode(Sha256::digest(secret.as_bytes()))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -528,7 +523,7 @@ mod tests {
     #[test]
     fn the_secret_is_stored_as_its_sha256_in_hex() {
         assert_eq!(
-            hash("abc"),
+            sha256_hex("abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
     }

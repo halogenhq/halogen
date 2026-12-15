@@ -27,10 +27,11 @@
 
 use std::collections::BTreeMap;
 use std::fmt::{Display, Write};
-use std::hash::{DefaultHasher, Hash, Hasher};
 
 use laravel::http::Request;
 use serde_json::{Map, Value};
+
+use crate::hash::content_hash;
 
 mod catalog;
 mod format;
@@ -73,7 +74,7 @@ pub fn chosen_locale(request: &Request) -> Option<String> {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Translator {
     catalogs: BTreeMap<String, BTreeMap<String, String>>,
-    version: u64,
+    version: String,
     offered: Vec<String>,
 }
 
@@ -81,7 +82,7 @@ impl Default for Translator {
     fn default() -> Self {
         let mut translator = Self {
             catalogs: BTreeMap::new(),
-            version: 0,
+            version: String::new(),
             offered: Vec::new(),
         };
         translator
@@ -125,9 +126,7 @@ impl Translator {
         let tag = self.find(&tag).map_or(tag, str::to_owned);
         self.catalogs.entry(tag).or_default().extend(messages);
 
-        let mut hasher = DefaultHasher::new();
-        self.catalogs.hash(&mut hasher);
-        self.version = hasher.finish();
+        self.version = content_hash(serde_json::to_string(&self.catalogs).map_err(|error| error.to_string())?);
         Ok(())
     }
 
@@ -237,8 +236,8 @@ impl Translator {
     }
 
     /// Changes whenever a catalog does, so that a browser that kept a catalog knows when to fetch it again.
-    pub(crate) fn version(&self) -> u64 {
-        self.version
+    pub(crate) fn version(&self) -> &str {
+        &self.version
     }
 }
 
@@ -410,10 +409,21 @@ mod tests {
     #[test]
     fn overrides_english_and_changes_the_version() {
         let mut translator = Translator::default();
-        let version = translator.version();
+        let version = translator.version().to_owned();
         translator.add("en", r#"{ "resources.created": "Added." }"#).unwrap();
         assert_eq!(translator.message("en", "resources.created"), "Added.");
         assert_ne!(translator.version(), version);
+    }
+
+    #[test]
+    fn the_version_is_the_same_on_every_build() {
+        let mut translator = Translator {
+            catalogs: BTreeMap::new(),
+            version: String::new(),
+            offered: Vec::new(),
+        };
+        translator.add("vi", r#"{ "resources.created": "Đã tạo." }"#).unwrap();
+        assert_eq!(translator.version(), "df43b6f04ab509a5");
     }
 
     #[test]

@@ -31,6 +31,7 @@ pub mod events;
 pub mod export;
 pub mod form;
 pub mod global_search;
+mod hash;
 mod hooks;
 mod http;
 pub mod i18n;

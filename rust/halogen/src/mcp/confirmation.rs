@@ -15,11 +15,11 @@ use rmcp::model::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use super::context::Elicitation;
 use super::tools::{Call, Failure, Tool, ToolError};
 use crate::PanelUser;
+use crate::hash::sha256_hex;
 
 /// How long the user has to answer, in seconds, and the retried call to come.
 const LIFETIME_SECONDS: i64 = 300;
@@ -206,7 +206,7 @@ fn refused(message: &'static str) -> Failure {
 fn digest(arguments: &JsonObject) -> String {
     let mut canonical = Value::Object(arguments.clone());
     canonical.sort_all_objects();
-    hex::encode(Sha256::digest(canonical.to_string().as_bytes()))
+    sha256_hex(canonical.to_string())
 }
 
 fn now() -> i64 {

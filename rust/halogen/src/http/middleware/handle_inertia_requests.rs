@@ -63,7 +63,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         let locale = i18n::locale();
         // The browser keeps the catalog until the locale or a message changes.
         let catalog_key = format!(
-            "halogen.translations.{locale}.{:016x}",
+            "halogen.translations.{locale}.{}",
             self.0.localization.translator.version()
         );
         let (translator, catalog_locale) = (Arc::clone(&self.0.localization.translator), locale.clone());
