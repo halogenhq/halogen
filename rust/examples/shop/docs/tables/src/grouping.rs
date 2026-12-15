@@ -13,7 +13,7 @@ pub mod offer_groups {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required(),))
         }
@@ -49,7 +49,7 @@ pub mod group_related_record {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((TextInput::new(Product::name).required(),))
         }

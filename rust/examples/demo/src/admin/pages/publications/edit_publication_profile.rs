@@ -22,7 +22,7 @@ pub struct PublicationProfile {
 /// menu links to for the admins, whom the policy's `update` lets edit it: its name, its tagline, its logo and its
 /// accent.
 #[halogen::page(slug = "publication", title = "Publication profile", policy = PublicationPolicy::update)]
-impl EditPublicationProfilePage {
+impl halogen::Page for EditPublicationProfilePage {
     fn components(form: Form<PublicationProfile>) -> Form<PublicationProfile> {
         form.components((
             TextInput::new(PublicationProfile::name).required().max_length(255),
@@ -41,14 +41,14 @@ impl EditPublicationProfilePage {
         ))
     }
 
-    async fn mount(_user: &User) -> laravel::Result<PublicationProfile> {
+    async fn mount(_user: &User) -> laravel::Result<Option<PublicationProfile>> {
         let publication = current().await?;
-        Ok(PublicationProfile {
+        Ok(Some(PublicationProfile {
             name: publication.name,
             tagline: publication.tagline,
             logo: publication.logo,
             color: publication.color,
-        })
+        }))
     }
 
     async fn submit(_user: &User, profile: PublicationProfile) -> laravel::Result<ActionResult> {

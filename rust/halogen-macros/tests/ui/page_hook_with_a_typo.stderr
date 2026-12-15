@@ -1,0 +1,10 @@
+error[E0407]: method `mout` is not a member of trait `halogen::Page`
+  --> tests/ui/page_hook_with_a_typo.rs:14:5
+   |
+14 |       async fn mout(_user: &User) -> laravel::Result<Option<()>> {
+   |       ^        ---- help: there is an associated function with a similar name: `mount`
+   |  _____|
+   | |
+15 | |         Ok(None)
+16 | |     }
+   | |_____^ not a member of trait `halogen::Page`

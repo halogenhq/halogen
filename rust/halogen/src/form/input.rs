@@ -23,7 +23,7 @@ use super::json_schema::{ULID, array_of, nullable, schema, string_matching, stri
 use super::state::Reach;
 use super::{Field, Form, FormData, Operation};
 use crate::Resource;
-use crate::http::handlers::passwords::CurrentPasswordCheck;
+use crate::auth::current_password::CurrentPasswordCheck;
 use crate::http::precognition::Precognition;
 use crate::schema::FormStatePatch;
 use crate::table::option_text;

@@ -14,13 +14,12 @@ use crate::columns::Relationship;
 /// The resource's `rules`, which return `halogen::form::Rules`, typed by its model's columns, and
 /// the columns that they check, which the panel checks at boot against the form's fields.
 pub(super) fn rules(declaration: &Declaration) -> (TokenStream, Vec<Ident>) {
-    let Declaration { resource, model, .. } = *declaration;
     match declaration.function("rules") {
         Some(rules) => {
-            let name = &rules.sig.ident;
+            let call = declaration.call(rules);
             (
-                quote!(::laravel::validation::Rules::from(#resource::#name(user, record))),
-                ruled_columns(model, rules),
+                quote!(::laravel::validation::Rules::from(#call(user, record))),
+                ruled_columns(declaration.model, rules),
             )
         }
         None => (

@@ -981,7 +981,7 @@ mod tests {
                 (
                     "src/admin/resources/orders.rs",
                     "#[halogen::resource(model = Order, policy = crate::policies::OrderPolicy, navigation_sort = 2)]\n\
-                     impl OrderResource {}\n",
+                     impl halogen::ResourceHooks for OrderResource {}\n",
                 ),
                 (
                     "src/admin/pages/mod.rs",
@@ -989,7 +989,7 @@ mod tests {
                 ),
                 (
                     "src/admin/pages/settings.rs",
-                    "#[halogen::page(policy = AdminPolicy::view_settings)]\nimpl SettingsPage {}\n",
+                    "#[halogen::page(policy = AdminPolicy::view_settings)]\nimpl halogen::Page for SettingsPage {}\n",
                 ),
                 (
                     "domain/blog.rs",

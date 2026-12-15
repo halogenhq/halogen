@@ -19,7 +19,7 @@ pub mod set_record_labels {
         navigation_icon = Icon::UserCog,
         record_title_attribute = User::name
     )]
-    impl TeamResource {
+    impl halogen::ResourceHooks for TeamResource {
         fn form(form: Form<User>) -> Form<User> {
             form.components((TextInput::new(User::name).required().max_length(255),))
         }
@@ -73,7 +73,7 @@ pub mod arrange_navigation {
         navigation_parent_item = ProductResource,
         record_title_attribute = Category::name
     )]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((TextInput::new(Category::name).required(),))
         }
@@ -99,9 +99,9 @@ pub mod show_badge_item {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         /// The orders paid for and waiting to be packed, when there are any.
-        async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+        async fn navigation_badge(user: &User, _: &()) -> laravel::Result<Option<Badge>> {
             let waiting = Self::scoped_query(user)?
                 .filter(Order::status.eq(OrderStatus::Processing))
                 .count()
@@ -133,9 +133,9 @@ pub mod name_individual_records {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         /// Each order reads with its customer, whom its title names.
-        fn query(query: Builder<Order>, _user: &User) -> Builder<Order> {
+        fn query(query: Builder<Order>, _user: Option<&User>, _: &()) -> Builder<Order> {
             query.with(Order::customer)
         }
 
@@ -174,12 +174,13 @@ pub mod word_page_headings {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         /// The list says when the team ships, and a shipped order's edit page says it has
         /// left.
-        fn page_heading(
+        async fn record_heading(
             page: ResourcePage<'_, Order>,
             _user: &User,
+            _: &(),
         ) -> laravel::Result<PageHeading> {
             Ok(match page {
                 ResourcePage::Index => PageHeading {
@@ -257,10 +258,10 @@ pub mod register_configured_resource {
         configuration = OrderList,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn query(
             query: Builder<Order>,
-            _user: &User,
+            _user: Option<&User>,
             list: &OrderList,
         ) -> Builder<Order> {
             match list {
@@ -302,7 +303,7 @@ pub mod register_configured_resource_2 {
         }
     }
     #[halogen::resource(model = Order, policy = OrderPolicy, configuration = OrderList)]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required(),))
         }

@@ -15,7 +15,6 @@ mod access;
 pub(crate) mod auth;
 mod etag;
 pub(crate) mod handlers;
-mod limits;
 pub(crate) mod openapi;
 pub(crate) mod problem;
 pub(crate) mod routes;

@@ -5,7 +5,7 @@ use halogen::table::Table;
 use support::{Post, PostPolicy};
 
 #[halogen::resource(model = Post)]
-impl MissingPolicy {
+impl halogen::ResourceHooks for MissingPolicy {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -16,7 +16,7 @@ impl MissingPolicy {
 }
 
 #[halogen::resource(model = Post, policy = PostPolicy, label = "Post")]
-impl UnknownArgument {
+impl halogen::ResourceHooks for UnknownArgument {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -27,7 +27,7 @@ impl UnknownArgument {
 }
 
 #[halogen::resource(model = Post, policy = PostPolicy, without_projection = true)]
-impl ValuedFlag {
+impl halogen::ResourceHooks for ValuedFlag {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -38,7 +38,7 @@ impl ValuedFlag {
 }
 
 #[halogen::resource(model = Post, policy = PostPolicy, view = "yes")]
-impl TextView {
+impl halogen::ResourceHooks for TextView {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -49,7 +49,7 @@ impl TextView {
 }
 
 #[halogen::resource(model = Post, policy = PostPolicy, version = Post::user_id, without_version_check)]
-impl UncheckedVersion {
+impl halogen::ResourceHooks for UncheckedVersion {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -60,7 +60,7 @@ impl UncheckedVersion {
 }
 
 #[halogen::resource(model = Post, policy = PostPolicy, navigation_sort = "2")]
-impl TextSort {
+impl halogen::ResourceHooks for TextSort {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }

@@ -5,7 +5,7 @@ use halogen::table::Table;
 use support::{Post, PostPolicy};
 
 #[halogen::resource(model = Post, policy = PostPolicy, navigation_group = "Newsroom")]
-impl StringGroup {
+impl halogen::ResourceHooks for StringGroup {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }

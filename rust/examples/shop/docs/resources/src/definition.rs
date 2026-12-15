@@ -21,7 +21,7 @@ pub mod usage {
         max_content_width = Width::Full,
         globally_searchable_attributes = [Order::number, (Order::customer, Customer::name)]
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 TextInput::new(Order::number)
@@ -42,6 +42,6 @@ pub mod usage {
     //#endregion resources/definition/1
 
     pub fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
-        OrderResource::form(form)
+        <OrderResource as halogen::ResourceHooks>::form(form)
     }
 }

@@ -4,7 +4,7 @@ pub mod declare_page_handlers {
     //#region pages/custom-pages/1
     use std::future::Future;
 
-    use halogen::custom::{BoxFuture, CustomPage, PageHandler, PageHandlers};
+    use halogen::custom::{CustomPage, PageHandler, PageHandlers};
     use halogen::i18n::Label;
     use halogen::{HasLabel, Icon};
     use laravel::auth::{Ability, Access};
@@ -76,16 +76,6 @@ pub mod declare_page_handlers {
 
         fn handlers(handlers: PageHandlers<Self>) -> PageHandlers<Self> {
             handlers.add::<ShipScanned>()
-        }
-
-        fn transaction<'a, T: Send + 'a>(
-            enabled: bool,
-            write: BoxFuture<'a, T>,
-        ) -> BoxFuture<'a, T> {
-            match enabled {
-                true => Box::pin(laravel::db::transaction(async move |_| write.await)),
-                false => write,
-            }
         }
     }
 

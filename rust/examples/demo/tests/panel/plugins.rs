@@ -54,7 +54,7 @@ fn the_plugin_added_twice_fails_the_boot_naming_it() {
     slug = "redirects",
     cluster = WebsiteCluster
 )]
-impl CategoryRedirectResource {
+impl halogen::ResourceHooks for CategoryRedirectResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name).required(),
@@ -99,7 +99,7 @@ impl Widget for CategoriesMeetup {
 
 /// Files categories, with the next meetup above them.
 #[halogen::resource(model = Category, policy = CategoryPolicy, tenant = Publication, tenant_ownership_relationship = Category::publication_id, user = User, slug = "meetup-categories")]
-impl MeetupCategoryResource {
+impl halogen::ResourceHooks for MeetupCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name).required(),

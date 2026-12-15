@@ -64,64 +64,33 @@ pub(super) struct Navigation {
 
 impl Navigation {
     pub(super) fn of(declaration: &Declaration) -> syn::Result<Self> {
-        let Declaration {
-            args,
-            resource,
-            manager,
-            ..
-        } = *declaration;
-        let function = |name: &str| declaration.function(name);
+        let Declaration { args, manager, .. } = *declaration;
         let group = match &args.navigation_group {
             Some(group) => {
                 quote_spanned!(group.span()=> ::core::option::Option::Some(::halogen::HasLabel::label(&#group)))
             }
             None => quote!(::core::option::Option::None),
         };
-        for name in ["badge", "is_visible"] {
-            if let (Some(function), None) = (function(name), &manager) {
-                return Err(syn::Error::new_spanned(
-                    &function.sig.ident,
-                    format!(
-                        "`{name}` is a relation manager's, for its tab: a resource's item in the sidebar takes \
-                         `navigation_badge`"
-                    ),
-                ));
-            }
-        }
-        // The badge may count records, so it may be `async`; the sidebar loads it after the page.
-        let navigation_badge = match function("navigation_badge") {
-            Some(badge) if manager.is_some() => {
-                return Err(syn::Error::new_spanned(
-                    &badge.sig.ident,
-                    "a relation manager has no item in the sidebar, so it has no badge: declare `navigation_badge` in the \
-                     related model's resource",
-                ));
-            }
+        // The badge may count records; the sidebar loads it after the page. A relation manager has no
+        // item in the sidebar, and its trait no `navigation_badge`.
+        let navigation_badge = match declaration.function("navigation_badge").filter(|_| manager.is_none()) {
             // A nested resource's badge counts under the parent record that binds it, and shows nothing
             // while no record binds it.
             Some(badge) if args.parent.is_some() => {
-                let name = &badge.sig.ident;
-                let call = match badge.sig.asyncness {
-                    Some(_) => quote!(#resource::#name(user, parent).await),
-                    None => quote!(#resource::#name(user, parent)),
-                };
+                let call = declaration.call(badge);
                 quote!({
                     let parent = self.current_scope().0;
                     ::core::option::Option::Some(::std::boxed::Box::pin(async move {
                         match parent {
-                            ::core::option::Option::Some(parent) => #call,
+                            ::core::option::Option::Some(parent) => #call(user, parent).await,
                             ::core::option::Option::None => ::core::result::Result::Ok(::core::option::Option::None),
                         }
                     }))
                 })
             }
             Some(badge) => {
-                let name = &badge.sig.ident;
-                let call = match badge.sig.asyncness {
-                    Some(_) => quote!(#resource::#name(user).await),
-                    None => quote!(#resource::#name(user)),
-                };
-                quote!(::core::option::Option::Some(::std::boxed::Box::pin(async move { #call })))
+                let call = declaration.call(badge);
+                quote!(::core::option::Option::Some(::std::boxed::Box::pin(async move { #call(user, &()).await })))
             }
             None => quote!({
                 let _ = user;

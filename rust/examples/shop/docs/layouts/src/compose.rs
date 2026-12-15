@@ -16,7 +16,7 @@ pub mod group_related_fields_sections {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((Flex::new().from(ContainerSize::Xl3).schema((
                 Group::new().schema((
@@ -83,7 +83,7 @@ pub mod group_related_fields_sections {
     //#endregion layouts/compose/1
 
     pub fn form(form: halogen::form::Form<Product>) -> halogen::form::Form<Product> {
-        ProductResource::form(form)
+        <ProductResource as halogen::ResourceHooks>::form(form)
     }
 }
 

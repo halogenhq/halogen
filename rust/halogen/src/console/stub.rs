@@ -671,7 +671,7 @@ use crate::admin::relation_managers::PostsRelationManager;
 use crate::models::{Tag, TagPolicy, User};
 
 #[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::name)]
-impl TagResource {
+impl halogen::ResourceHooks for TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
             Select::relationship(Tag::user_id, User::name).label("User").required(),
@@ -909,7 +909,7 @@ use crate::models::Tag;
 use crate::policies::TagPolicy;
 
 #[halogen::resource(model = Tag, policy = TagPolicy)]
-impl TagResource {
+impl halogen::ResourceHooks for TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form
     }

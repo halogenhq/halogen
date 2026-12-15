@@ -9,7 +9,6 @@
 mod access;
 mod confirmation;
 mod context;
-mod limits;
 mod server;
 mod tasks;
 mod tools;

@@ -12,7 +12,7 @@ macro_rules! preview {
         // span can't see.
         type Policy = $policy;
         #[halogen::resource(model = $model, policy = Policy, user = User)]
-        impl Preview {
+        impl halogen::ResourceHooks for Preview {
             fn form(form: Form<$model>) -> Form<$model> {
                 form
             }
@@ -34,7 +34,7 @@ macro_rules! preview {
         // span can't see.
         type Policy = $policy;
         #[halogen::resource(model = $model, policy = Policy, user = User)]
-        impl Preview {
+        impl halogen::ResourceHooks for Preview {
             fn infolist(infolist: Infolist<$model>) -> Infolist<$model> {
                 $infolist(infolist)
             }

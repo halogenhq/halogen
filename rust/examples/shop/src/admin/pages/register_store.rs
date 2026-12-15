@@ -17,7 +17,7 @@ pub struct NewStore {
 }
 
 #[halogen::page(slug = "new", title = "Open a store", policy = StorePolicy::create)]
-impl RegisterStorePage {
+impl halogen::Page for RegisterStorePage {
     fn components(form: Form<NewStore>) -> Form<NewStore> {
         form.components((
             TextInput::new(NewStore::name).required().max_length(255),

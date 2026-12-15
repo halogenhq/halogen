@@ -12,7 +12,7 @@ pub mod refresh_list_once {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required().max_length(20),))
         }
@@ -92,8 +92,8 @@ pub mod keep_navigation_counts_current {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
-        async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+    impl halogen::ResourceHooks for OrderResource {
+        async fn navigation_badge(user: &User, _: &()) -> laravel::Result<Option<Badge>> {
             let pending = Self::scoped_query(user)?
                 .filter(Order::status.eq(OrderStatus::Pending))
                 .count()

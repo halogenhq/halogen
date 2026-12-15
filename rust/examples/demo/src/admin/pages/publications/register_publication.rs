@@ -21,7 +21,7 @@ pub struct NewPublication {
 /// to. `submit` creates it, under the policy's `create`, with the admin as its first member, and takes them there. A
 /// slug that another title has is refused.
 #[halogen::page(slug = "new", title = "Register publication", policy = PublicationPolicy::create)]
-impl RegisterPublicationPage {
+impl halogen::Page for RegisterPublicationPage {
     fn components(form: Form<NewPublication>) -> Form<NewPublication> {
         form.components((
             TextInput::new(NewPublication::name).required().max_length(255),

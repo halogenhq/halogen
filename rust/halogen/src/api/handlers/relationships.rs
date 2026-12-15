@@ -14,7 +14,6 @@ use crate::action::{BulkOutcome, RecordOutcome};
 use crate::ai::{Decision, Scope};
 use crate::api::auth;
 use crate::http::PanelUser;
-use crate::http::handlers::relation_managers;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{BoundRelation, LINKED, ManagerAction};
 use crate::schema::{ActionItem, BuiltinActionName};
@@ -123,7 +122,7 @@ async fn bound<'a, U: PanelUser>(
         let needed = caller.grant.needed(Scope::Write, resource_slug);
         auth::authorize(panel, request, Decision::InsufficientScope(needed))?;
     }
-    let manager = relation_managers::bind(panel, &caller.user, &slug, key, relation).await?;
+    let manager = crate::relation_manager::bind(panel, &caller.user, &slug, key, relation).await?;
     Ok((caller.user.clone(), manager))
 }
 

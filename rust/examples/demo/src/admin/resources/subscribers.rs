@@ -51,7 +51,7 @@ pub struct SubscriberInput {
     record_title_attribute = Subscriber::email,
     globally_searchable_attributes = [Subscriber::email, Subscriber::first_name, Subscriber::last_name]
 )]
-impl SubscriberResource {
+impl halogen::ResourceHooks for SubscriberResource {
     fn form(form: Form<Subscriber>) -> Form<Subscriber> {
         form.columns(2).components((
             // Addresses are stored lowercased, so that a reader can't subscribe twice in two cases. The

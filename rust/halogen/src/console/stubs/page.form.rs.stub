@@ -15,15 +15,15 @@ pub struct {{ name }} {
 /// Node. Add the page's fields to `{{ name }}` and the form, read them in `mount` and write them in
 /// `submit`.
 #[halogen::page(policy = AdminPolicy::view_panel)]
-impl {{ page }} {
+impl halogen::Page for {{ page }} {
     fn components(form: Form<{{ name }}>) -> Form<{{ name }}> {
         form.components((TextInput::new({{ name }}::title).required().max_length(255),))
     }
 
-    async fn mount(_user: &User) -> laravel::Result<{{ name }}> {
-        Ok({{ name }} {
+    async fn mount(_user: &User) -> laravel::Result<Option<{{ name }}>> {
+        Ok(Some({{ name }} {
             title: "{{ title }}".to_owned(),
-        })
+        }))
     }
 
     async fn submit(_user: &User, _data: {{ name }}) -> laravel::Result<ActionResult> {

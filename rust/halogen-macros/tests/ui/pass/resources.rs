@@ -15,7 +15,7 @@ use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
 /// `user` defaults to `crate::models::User`.
 #[halogen::resource(model = Post, policy = PostPolicy)]
-impl PostResource {
+impl halogen::ResourceHooks for PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
             Select::relationship(Post::user_id, User::name).required(),
@@ -40,7 +40,7 @@ impl PostResource {
 /// A model found by its slug, with unique text columns, and fields that a create may leave out
 /// because their columns are `#[default]` or a timestamp.
 #[halogen::resource(model = Category, policy = CategoryPolicy)]
-impl CategoryResource {
+impl halogen::ResourceHooks for CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name).required().unique(),
@@ -86,7 +86,7 @@ impl ShelfPolicy {
 
 /// Categories that the user puts in order, with hooks around the write.
 #[halogen::resource(model = Category, policy = ShelfPolicy, slug = "shelf")]
-impl ShelfResource {
+impl halogen::ResourceHooks for ShelfResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((TextInput::new(Category::name).required(),))
     }
@@ -103,14 +103,14 @@ impl ShelfResource {
         Ok(())
     }
 
-    fn after_reorder(_records: &[Category], _user: &User) -> laravel::Result<()> {
+    async fn after_reorder(_records: &[Category], _user: &User) -> laravel::Result<()> {
         Ok(())
     }
 }
 
 /// `Rule::unique` can't look up a password hash.
 #[halogen::resource(model = User, policy = UserPolicy)]
-impl UserResource {
+impl halogen::ResourceHooks for UserResource {
     fn form(form: Form<User>) -> Form<User> {
         form.components((
             TextInput::new(User::name).required(),
@@ -135,7 +135,7 @@ impl UserResource {
     navigation_icon = Icon::Newspaper,
     record_title_attribute = Post::title,
 )]
-impl ArticleResource {
+impl halogen::ResourceHooks for ArticleResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -147,7 +147,7 @@ impl ArticleResource {
 
 /// Whole records for the pages, and a relationship that only a filter has.
 #[halogen::resource(model = Post, policy = PostPolicy, without_projection)]
-impl WholePostResource {
+impl halogen::ResourceHooks for WholePostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -159,27 +159,30 @@ impl WholePostResource {
     }
 }
 
-/// A query scope, the policy's own `view`, the write hooks, `async` or not, and writes outside
-/// the panel's transactions.
+/// A query scope, the policy's own `view`, the write hooks, and writes outside the panel's
+/// transactions.
 #[halogen::resource(model = Post, policy = PostPolicy, view = true, database_transactions = false)]
-impl ScopedResource {
-    fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
-        query.filter(Post::user_id.eq(user.id))
+impl halogen::ResourceHooks for ScopedResource {
+    fn query(query: Builder<Post>, user: Option<&User>, _: &()) -> Builder<Post> {
+        match user {
+            Some(user) => query.filter(Post::user_id.eq(user.id)),
+            None => halogen::reaches_nothing(query),
+        }
     }
 
-    async fn before_create(_user: &User) -> laravel::Result<()> {
+    async fn before_create(_input: &(), _user: &User) -> laravel::Result<()> {
         Ok(())
     }
 
-    fn after_create(_post: &Post, _user: &User) -> laravel::Result<()> {
+    async fn after_create(_post: &Post, _input: &(), _user: &User) -> laravel::Result<()> {
         Ok(())
     }
 
-    fn before_save(post: &Post, _user: &User) -> laravel::Result<()> {
+    async fn before_save(post: &Post, _input: &(), _user: &User) -> laravel::Result<()> {
         laravel::abort_if(post.published, 409)
     }
 
-    async fn after_save(_post: &Post, _user: &User) -> laravel::Result<()> {
+    async fn after_save(_post: &Post, _input: &(), _user: &User) -> laravel::Result<()> {
         Ok(())
     }
 
@@ -194,7 +197,7 @@ impl ScopedResource {
 
 /// Saves that no version check guards.
 #[halogen::resource(model = Post, policy = PostPolicy, without_version_check)]
-impl UncheckedResource {
+impl halogen::ResourceHooks for UncheckedResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required(),))
     }
@@ -207,7 +210,7 @@ impl UncheckedResource {
 /// An integer column that versions the records, which each save increments. `user_id` stands in
 /// for a column such as `lock_version`.
 #[halogen::resource(model = Post, policy = PostPolicy, version = Post::user_id)]
-impl CountedResource {
+impl halogen::ResourceHooks for CountedResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required(),))
     }
@@ -219,7 +222,7 @@ impl CountedResource {
 
 /// A column the macro can't see, which the resource couldn't save.
 #[halogen::resource(model = Post, policy = PostPolicy)]
-impl IndirectResource {
+impl halogen::ResourceHooks for IndirectResource {
     fn form(form: Form<Post>) -> Form<Post> {
         let title = Post::title;
         form.components((TextInput::new(title),))
@@ -232,7 +235,7 @@ impl IndirectResource {
 
 /// A resource with record actions, one with a modal over a derived input.
 #[halogen::resource(model = Post, policy = PostPolicy)]
-impl ActedResource {
+impl halogen::ResourceHooks for ActedResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required(),))
     }

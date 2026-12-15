@@ -27,7 +27,7 @@ pub mod add_save_counter_2 {
         record_title_attribute = Order::number,
         version = Order::lock_version
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 TextInput::new(Order::number).required().max_length(20),

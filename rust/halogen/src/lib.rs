@@ -31,6 +31,7 @@ pub mod events;
 pub mod export;
 pub mod form;
 pub mod global_search;
+mod hooks;
 mod http;
 pub mod i18n;
 pub mod import;
@@ -53,7 +54,6 @@ mod renderer;
 mod resource;
 mod resource_url;
 pub mod rich_content;
-mod routes;
 mod saved_views;
 pub mod store;
 pub mod table;
@@ -83,8 +83,8 @@ pub use halogen_schema::{
     Color, DatabaseNotificationsPosition, Density, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, ScreenSize,
     Status, SubNavigationPosition, ThemeMode, UserMenuPosition, Width,
 };
+pub use hooks::{RelationManagerHooks, ResourceHooks, StoreHooks};
 pub use http::PanelUser;
-pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
     Boolean, Code, DateTime, FileNames, FilePath, HasRelation, HoldsValue, IntoModelColumns, ModelColumn, Numeric,
     Position, RichContent, Searchable, SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
@@ -108,7 +108,7 @@ pub use resource::{
     ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceActions, ResourceActivityLog, ResourceAdditions,
     ResourceAuthorization, ResourceConfiguration, ResourceDiscussions, ResourceExports, ResourceGlobalSearch,
     ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy,
-    ResourceWrites, SaveWrite, SoftDeletes,
+    ResourceWrites, SaveWrite, SoftDeletes, reaches_nothing,
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};

@@ -13,8 +13,8 @@ use serde::Serialize;
 use super::Panel;
 use super::mounted::Panels;
 use crate::api::problem::{self, ApiPaths};
+use crate::auth::current_password::CurrentPasswordCheck;
 use crate::csp::{ContentSecurityPolicy, Directive};
-use crate::http::handlers::passwords::CurrentPasswordCheck;
 use crate::panel_id::PanelId;
 use crate::plugin::{PluginInstalls, Source};
 use crate::renderer::{PanelRenderer, Renderer};
@@ -105,7 +105,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
             );
         }
         app.routing()
-            .routes(move |route| crate::routes::routes::<U, I>(route, &routed));
+            .routes(move |route| crate::http::routes::routes::<U, I>(route, &routed));
     }
 
     /// Fails with a report of every problem that keeps the panel, with its plugins, from booting

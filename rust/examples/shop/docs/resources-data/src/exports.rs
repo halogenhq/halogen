@@ -13,7 +13,7 @@ pub mod offer_export {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn export(action: ExportAction<Product>) -> ExportAction<Product> {
             action
         }
@@ -51,7 +51,7 @@ pub mod select_data_formatting {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn export(action: ExportAction<Product>) -> ExportAction<Product> {
             action.columns((
                 ExportColumn::new(Product::sku).label("SKU"),
@@ -86,7 +86,7 @@ pub mod offer_workbook_output {
     use crate::models::{Product, ProductPolicy};
 
     #[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn export(action: ExportAction<Product>) -> ExportAction<Product> {
             action.formats((Xlsx, Csv))
         }
@@ -110,7 +110,7 @@ pub mod write_format_own_2 {
     use crate::models::{Product, ProductPolicy};
 
     #[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn export(action: ExportAction<Product>) -> ExportAction<Product> {
             action.formats((Csv, JsonLines))
         }
@@ -134,7 +134,7 @@ pub mod export_selected_records {
     use crate::models::{Product, ProductPolicy};
 
     #[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn export(action: ExportAction<Product>) -> ExportAction<Product> {
             action
         }

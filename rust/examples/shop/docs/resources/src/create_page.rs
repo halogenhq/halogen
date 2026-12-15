@@ -13,7 +13,7 @@ pub mod choose_destination {
         policy = CustomerPolicy,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn create_page_redirect(_customer: &Customer) -> ResourcePage<'_, i64> {
             ResourcePage::Index
         }

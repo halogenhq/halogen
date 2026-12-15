@@ -56,7 +56,7 @@ impl PitchPolicy {
     tenant = Publication,
     tenant_ownership_relationship = Pitch::publication_id
 )]
-impl PitchResource {
+impl halogen::ResourceHooks for PitchResource {
     fn form(form: Form<Pitch>) -> Form<Pitch> {
         form
     }

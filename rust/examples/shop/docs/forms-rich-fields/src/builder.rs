@@ -18,7 +18,7 @@ pub mod usage {
         policy = CategoryPolicy,
         record_title_attribute = Category::name
     )]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((
                 TextInput::new(Category::name).required().max_length(255),
@@ -69,7 +69,7 @@ pub mod usage {
     //#endregion forms/builder/1
 
     pub fn form(form: halogen::form::Form<Category>) -> halogen::form::Form<Category> {
-        CategoryResource::form(form)
+        <CategoryResource as halogen::ResourceHooks>::form(form)
     }
 }
 

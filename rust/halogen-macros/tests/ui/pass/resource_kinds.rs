@@ -17,7 +17,7 @@ use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
 /// The authors, under whose records their posts nest.
 #[halogen::resource(model = User, policy = UserPolicy)]
-impl AuthorResource {
+impl halogen::ResourceHooks for AuthorResource {
     fn form(form: Form<User>) -> Form<User> {
         form.components((TextInput::new(User::name).required(),))
     }
@@ -29,7 +29,7 @@ impl AuthorResource {
 
 /// An author's posts, whose badge counts them under the author that binds them.
 #[halogen::resource(model = Post, policy = PostPolicy, parent = AuthorResource, parent_relationship = Post::user)]
-impl AuthorPostResource {
+impl halogen::ResourceHooks for AuthorPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required(),))
     }
@@ -51,7 +51,7 @@ impl AuthorPostResource {
     globally_searchable_attributes = [Post::title, (Post::user, User::name)],
     global_search_sort = 2
 )]
-impl SearchedPostResource {
+impl halogen::ResourceHooks for SearchedPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required(),))
     }
@@ -67,7 +67,7 @@ impl SearchedPostResource {
 
 /// Categories that the list creates and edits in its modals.
 #[halogen::resource(model = Category, policy = CategoryPolicy, simple)]
-impl TagResource {
+impl halogen::ResourceHooks for TagResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((TextInput::new(Category::name).required(),))
     }
@@ -96,7 +96,7 @@ impl ResourceConfiguration for Shelf {
 
 /// Posts that a panel registers once for each shelf.
 #[halogen::resource(model = Post, policy = PostPolicy, slug = "shelved-posts", configuration = Shelf)]
-impl ShelvedPostResource {
+impl halogen::ResourceHooks for ShelvedPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required(),))
     }

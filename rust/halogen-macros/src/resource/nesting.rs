@@ -4,7 +4,7 @@ use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
 
-use super::{Context, Declaration};
+use super::Context;
 use crate::args::Args;
 
 /// What differs between a resource and a nested resource (`parent = ..`): how it reaches its records
@@ -33,28 +33,6 @@ pub(crate) struct NestedImpl {
     pub write_target: TokenStream,
     /// The methods of its `impl Resource` that the resource's own has too, as `parent_model`.
     pub methods: TokenStream,
-}
-
-/// The check that a nested resource's `navigation_badge` counts under one parent record: its badge
-/// shows on the item of its list in the parent record's sub-navigation, so it takes the user and the
-/// parent record, as `fn navigation_badge(user: &User, meetup: &Meetup) -> Option<Badge>`.
-pub(super) fn check_nested_hooks(declaration: &Declaration) -> syn::Result<()> {
-    let (Some(parent), Some(badge)) = (&declaration.args.parent, declaration.function("navigation_badge")) else {
-        return Ok(());
-    };
-    if badge.sig.inputs.len() == 2 {
-        return Ok(());
-    }
-    let parent = quote!(#parent).to_string().replace(' ', "");
-    Err(syn::Error::new_spanned(
-        &badge.sig.ident,
-        format!(
-            "a nested resource's badge shows on its parent record's sub-navigation, so its `navigation_badge` takes \
-             the parent record too: `fn navigation_badge(user: &{}, parent: &<{parent} as ModelResource>::Model) -> \
-             Option<Badge>`",
-            declaration.user_name,
-        ),
-    ))
 }
 
 pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
@@ -333,71 +311,5 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             write_target: quote!(Nested),
             methods: parent_model_method,
         }),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::resource::declared;
-
-    fn agenda_item(extra: TokenStream, test: impl FnOnce(&Declaration)) {
-        declared(
-            quote!(
-                model = AgendaItem,
-                policy = AgendaItemPolicy,
-                parent = MeetupResource,
-                parent_relationship = AgendaItem::meetup
-            ),
-            quote!(impl AgendaItemResource { #extra }),
-            test,
-        );
-    }
-
-    #[test]
-    fn a_nested_resource_takes_every_hook() {
-        let hooks = quote!(
-            fn export(export: ExportAction<AgendaItem>) -> ExportAction<AgendaItem> {
-                export
-            }
-
-            fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-                actions
-            }
-
-            fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
-                widgets
-            }
-
-            fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
-                pages
-            }
-        );
-        agenda_item(hooks, |declaration| assert!(check_nested_hooks(declaration).is_ok()));
-    }
-
-    #[test]
-    fn a_nested_resources_badge_takes_its_parent_record() {
-        let two = quote!(
-            async fn navigation_badge(user: &User, meetup: &Meetup) -> laravel::Result<Option<Badge>> {
-                Ok(None)
-            }
-        );
-        agenda_item(two, |declaration| assert!(check_nested_hooks(declaration).is_ok()));
-        let one = quote!(
-            fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
-                Ok(None)
-            }
-        );
-        agenda_item(one, |declaration| {
-            let error = check_nested_hooks(declaration).unwrap_err().to_string();
-            assert!(
-                error.ends_with(
-                    "`fn navigation_badge(user: &User, parent: &<MeetupResource as ModelResource>::Model) -> \
-                     Option<Badge>`"
-                ),
-                "{error}"
-            );
-        });
     }
 }

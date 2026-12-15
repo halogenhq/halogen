@@ -20,37 +20,17 @@ pub(super) struct Infolist {
 impl Infolist {
     pub(super) fn of(declaration: &Declaration) -> syn::Result<Self> {
         let Declaration {
-            model,
-            model_name,
-            user,
-            manager,
-            ..
+            model, user, manager, ..
         } = *declaration;
-        let function = |name: &str| declaration.function(name);
-        // Without an infolist, the View page shows the form read-only.
+        // Without an infolist, the View page shows the form read-only. A relation manager shows its
+        // records in its table and modals, and its trait has no `infolist`.
         let mut infolist_relations = Vec::new();
-        let infolist = match function("infolist") {
-            Some(infolist) if manager.is_some() => {
-                return Err(syn::Error::new_spanned(
-                    &infolist.sig.ident,
-                    "a relation manager shows its records in its table and modals, so it has no infolist: declare \
-                     `infolist` in the related model's resource",
-                ));
-            }
-            Some(infolist) if infolist.sig.asyncness.is_some() => {
-                return Err(syn::Error::new_spanned(
-                    infolist.sig.asyncness,
-                    format!(
-                        "`infolist` lays out the entries rather than reading them, so it isn't `async`: \
-                         `fn infolist(infolist: Infolist<{model_name}>) -> Infolist<{model_name}>`"
-                    ),
-                ));
-            }
+        let infolist = match declaration.function("infolist").filter(|_| manager.is_none()) {
             Some(infolist) => {
-                let name = &infolist.sig.ident;
+                let call = declaration.call(infolist);
                 infolist_relations = entry_relations(model, infolist);
                 let relations = infolist_relations.iter().map(entry_relation);
-                quote!(::core::option::Option::Some(Self::#name(
+                quote!(::core::option::Option::Some(#call(
                     ::halogen::entries::Infolist::with_relations([#(#relations),*])
                 )))
             }

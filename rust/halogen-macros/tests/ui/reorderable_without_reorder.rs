@@ -28,7 +28,7 @@ impl CategoryPolicy {
 }
 
 #[halogen::resource(model = Category, policy = CategoryPolicy, user = User)]
-impl CategoryResource {
+impl halogen::ResourceHooks for CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form
     }

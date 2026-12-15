@@ -16,7 +16,7 @@ use crate::models::{Publication, Tag, TagPolicy};
     navigation_icon = Icon::Tags,
     record_title_attribute = Tag::name
 )]
-impl TagResource {
+impl halogen::ResourceHooks for TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
             TextInput::new(Tag::name).required().max_length(255).unique(),

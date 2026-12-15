@@ -16,7 +16,7 @@ use crate::models::{Tag, TagPolicy};
     navigation_sort = 3,
     record_title_attribute = Tag::name
 )]
-impl TagResource {
+impl halogen::ResourceHooks for TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
             TextInput::new(Tag::name)

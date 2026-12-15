@@ -252,10 +252,10 @@ pub(super) fn remove_method(source: &str, name: &str) -> Option<String> {
     Some(format!("{}{}", &source[..start], &source[end..]))
 }
 
-/// Adds `method`, indented as an item of the `impl`, at the end of the `impl` of `resource`. None
-/// when the file has no such `impl`.
+/// Adds `method`, indented as an item of the `impl`, at the end of the `impl` of `resource`'s hooks.
+/// None when the file has no such `impl`.
 pub(super) fn add_method(source: &str, resource: &str, method: &str) -> Option<String> {
-    let start = source.find(&format!("impl {resource} {{"))?;
+    let start = source.find(&format!("ResourceHooks for {resource} {{"))?;
     let open = start + source[start..].find('{')?;
     let close = closing_delimiter(source, open)?;
     let body = source[..close].trim_end_matches(['\n', ' ']);
@@ -359,19 +359,19 @@ pub(super) fn closing_delimiter(source: &str, open: usize) -> Option<usize> {
 mod tests {
     use super::*;
 
-    const RESOURCE: &str = "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n\n    /// Exports.\n    fn export(action: ExportAction<Post>) -> ExportAction<Post> {\n        action\n    }\n}\n";
+    const RESOURCE: &str = "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl halogen::ResourceHooks for PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n\n    /// Exports.\n    fn export(action: ExportAction<Post>) -> ExportAction<Post> {\n        action\n    }\n}\n";
 
     #[test]
     fn adds_and_removes_methods_of_an_impl() {
         let without = remove_method(RESOURCE, "export").unwrap();
         assert_eq!(
             without,
-            "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n}\n"
+            "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl halogen::ResourceHooks for PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n}\n"
         );
         assert!(remove_method(RESOURCE, "import").is_none());
         assert_eq!(
             add_method(&without, "PostResource", "    fn table() {}\n").unwrap(),
-            "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n\n    fn table() {}\n}\n"
+            "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::Post;\n\nimpl halogen::ResourceHooks for PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n\n    fn table() {}\n}\n"
         );
         assert!(add_method(RESOURCE, "TagResource", "    fn table() {}\n").is_none());
         assert_eq!(function_body(RESOURCE, "form").unwrap().trim(), "form");

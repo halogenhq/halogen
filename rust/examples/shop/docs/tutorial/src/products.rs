@@ -222,7 +222,7 @@ pub mod products_have_typed_form {
         navigation_sort = 1,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             use RichEditorTool::*;
 
@@ -343,7 +343,7 @@ pub mod categories_edit_modals_under {
         navigation_sort = 2,
         record_title_attribute = Category::name
     )]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((
                 TextInput::new(Category::name).required().max_length(255),

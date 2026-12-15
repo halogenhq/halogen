@@ -303,7 +303,7 @@ fn application() -> Application {
         .multi_factor_authentication(MultiFactorAuthentication::new())
         .database_notifications::<Stores>()
         .access_tokens::<Stores>()
-        .oauth_store::<Stores>()
+        .oauth::<Stores>()
         .mcp(Mcp::new().oauth().dynamic_client_registration())
         .api(Api::new())
         .global_search_provider(FakeGlobalSearchProvider::new("help", "Help"))

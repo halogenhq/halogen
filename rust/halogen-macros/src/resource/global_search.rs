@@ -76,20 +76,10 @@ pub(super) fn global_search(
             "a relation manager's records are searched through their own resource",
         ));
     }
-    for name in GLOBAL_SEARCH_HOOKS {
-        if let Some(function) = hook(name)
-            && function.sig.asyncness.is_some()
-        {
-            return Err(syn::Error::new_spanned(
-                function.sig.asyncness,
-                format!("`{name}` reads the record or builds the query rather than running it, so it isn't `async`"),
-            ));
-        }
-    }
     let call = |name: &str, arguments: TokenStream, default: TokenStream| match hook(name) {
         Some(function) => {
             let name = &function.sig.ident;
-            quote_spanned!(name.span()=> #resource::#name(#arguments))
+            quote_spanned!(name.span()=> <#resource as ::halogen::ResourceHooks>::#name(#arguments))
         }
         None => default,
     };

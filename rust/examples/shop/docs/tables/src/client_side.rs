@@ -12,7 +12,7 @@ pub mod load_records_local_queries {
         policy = CategoryPolicy,
         record_title_attribute = Category::name
     )]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((TextInput::new(Category::name).required(),))
         }

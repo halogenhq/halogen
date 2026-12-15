@@ -16,7 +16,7 @@ use crate::models::{Category, CategoryPolicy};
     navigation_sort = 2,
     record_title_attribute = Category::name
 )]
-impl CategoryResource {
+impl halogen::ResourceHooks for CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name).required().max_length(255),

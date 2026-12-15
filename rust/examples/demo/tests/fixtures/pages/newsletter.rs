@@ -15,15 +15,15 @@ pub struct Newsletter {
 /// Node. Add the page's fields to `Newsletter` and the form, read them in `mount` and write them in
 /// `submit`.
 #[halogen::page(policy = AdminPolicy::view_panel)]
-impl NewsletterPage {
+impl halogen::Page for NewsletterPage {
     fn components(form: Form<Newsletter>) -> Form<Newsletter> {
         form.components((TextInput::new(Newsletter::title).required().max_length(255),))
     }
 
-    async fn mount(_user: &User) -> laravel::Result<Newsletter> {
-        Ok(Newsletter {
+    async fn mount(_user: &User) -> laravel::Result<Option<Newsletter>> {
+        Ok(Some(Newsletter {
             title: "Newsletter".to_owned(),
-        })
+        }))
     }
 
     async fn submit(_user: &User, _data: Newsletter) -> laravel::Result<ActionResult> {

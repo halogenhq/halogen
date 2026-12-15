@@ -64,14 +64,14 @@ pub mod configure_shared_page_per {
         pub domestic: String,
     }
     #[halogen::page(policy = WarehousePolicy::view_panel)]
-    impl ShippingRatesPage {
+    impl halogen::Page for ShippingRatesPage {
         fn components(form: Form<ShippingRates>) -> Form<ShippingRates> {
             form.components((TextEntry::new(ShippingRates::domestic),))
         }
-        async fn mount(_user: &User) -> laravel::Result<ShippingRates> {
-            Ok(ShippingRates {
+        async fn mount(_user: &User) -> laravel::Result<Option<ShippingRates>> {
+            Ok(Some(ShippingRates {
                 domestic: "$4.90".to_owned(),
-            })
+            }))
         }
     }
     pub fn panel() -> Panel<User, Warehouse> {

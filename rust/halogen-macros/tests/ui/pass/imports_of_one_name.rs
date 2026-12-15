@@ -15,7 +15,7 @@ mod authors {
     use crate::support::{Post, PostPolicy};
 
     #[halogen::resource(model = Post, policy = PostPolicy)]
-    impl PostResource {
+    impl halogen::ResourceHooks for PostResource {
         fn form(form: Form<Post>) -> Form<Post> {
             form.components((TextInput::new(Post::title).required(),))
         }
@@ -38,7 +38,7 @@ mod editors {
     use crate::support::{Post, PostPolicy};
 
     #[halogen::resource(model = Post, policy = PostPolicy, slug = "edited-posts")]
-    impl PostResource {
+    impl halogen::ResourceHooks for PostResource {
         fn form(form: Form<Post>) -> Form<Post> {
             form.components((TextInput::new(Post::title).required(),))
         }

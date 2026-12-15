@@ -12,7 +12,7 @@ pub mod usage {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required(),))
         }
@@ -39,7 +39,7 @@ pub mod textcolumnrelationship {
     use crate::models::*;
 
     #[halogen::resource(model = Order, policy = OrderPolicy)]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form
         }
@@ -62,7 +62,7 @@ pub mod textcolumncount {
     use crate::models::*;
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form
         }
@@ -86,7 +86,7 @@ pub mod textcolumnexists {
     use crate::models::*;
 
     #[halogen::resource(model = Product, policy = ProductPolicy)]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form
         }
@@ -108,7 +108,7 @@ pub mod textcolumnsum {
     use crate::models::*;
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form
         }
@@ -132,7 +132,7 @@ pub mod textcolumnavg {
     use crate::models::*;
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form
         }

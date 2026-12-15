@@ -13,7 +13,7 @@ pub mod save_anywhere_long_form {
         record_title_attribute = Category::name,
         without_sticky_form_actions
     )]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((
                 TextInput::new(Category::name).required().max_length(255),
@@ -62,7 +62,7 @@ pub mod autosave_edit_page {
         record_title_attribute = Product::name,
         autosave = Duration::from_secs(5)
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((
                 TextInput::new(Product::name).required().max_length(255),

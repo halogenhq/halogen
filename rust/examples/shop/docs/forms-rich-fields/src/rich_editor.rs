@@ -12,7 +12,7 @@ pub mod usage {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             use RichEditorTool::*;
 
@@ -46,7 +46,7 @@ pub mod usage {
     //#endregion forms/rich-editor/1
 
     pub fn form(form: halogen::form::Form<Product>) -> halogen::form::Form<Product> {
-        ProductResource::form(form)
+        <ProductResource as halogen::ResourceHooks>::form(form)
     }
 }
 

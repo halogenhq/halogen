@@ -1,3 +1,8 @@
+//! `#[halogen::page]` on an `impl halogen::Page` or an `impl halogen::RecordPage`: the attribute
+//! declares the page's struct and adds to the `impl` what it derives from its arguments and the
+//! `impl`'s names, its slug, title, ability and data, which the compiler checks with the rest of the
+//! `impl` against the trait.
+
 use halogen_schema::names;
 use proc_macro2::{Span, TokenStream};
 use quote::{ToTokens, quote, quote_spanned};
@@ -10,7 +15,7 @@ use syn::{
 
 use crate::action::derived_id;
 use crate::resource::generic_self_type;
-use crate::resource::generics::{declared_user, unit_struct};
+use crate::resource::generics::unit_struct;
 
 const USAGE: &str = "expected `#[halogen::page(policy = SettingsPolicy::view)]`";
 
@@ -21,7 +26,7 @@ struct Args {
     policy: Option<Path>,
     /// The `user` argument, which a page generic over the user takes from its parameter.
     user: Option<Path>,
-    /// The resource whose records a record page shows, which `record` marks.
+    /// The resource whose records a record page shows.
     resource: Option<Path>,
     slug: Option<LitStr>,
     /// Words or a catalog's key, as `navigation_label`.
@@ -49,10 +54,11 @@ struct Args {
 }
 
 impl Args {
-    fn parse(tokens: TokenStream) -> syn::Result<Self> {
+    /// Parses the arguments of a schema page, or with `record`, of a record page.
+    fn parse(tokens: TokenStream, record: bool) -> syn::Result<Self> {
         let (mut policy, mut user, mut navigation_icon, mut navigation_group, mut navigation_sort, mut navigation) =
             (None, None, None, None, None, None);
-        let (mut max_content_width, mut resource, mut record, mut cluster) = (None, None, false, None);
+        let (mut max_content_width, mut resource, mut cluster) = (None, None, None);
         let (mut navigation_parent_item, mut navigation_active_icon): (Option<Path>, Option<Expr>) = (None, None);
         let mut discussions = false;
         let mut requires_tenant_subscription = None;
@@ -81,14 +87,12 @@ impl Args {
             if meta.path.is_ident("navigation_parent_item") {
                 return set(&mut navigation_parent_item, &meta);
             }
-            for (name, flag) in [("record", &mut record), ("discussions", &mut discussions)] {
-                if meta.path.is_ident(name) {
-                    if *flag {
-                        return Err(meta.error("duplicate argument"));
-                    }
-                    *flag = true;
-                    return Ok(());
+            if meta.path.is_ident("discussions") {
+                if discussions {
+                    return Err(meta.error("duplicate argument"));
                 }
+                discussions = true;
+                return Ok(());
             }
             for (name, slot) in [
                 ("navigation_icon", &mut navigation_icon),
@@ -132,7 +136,7 @@ impl Args {
                 }
             }
             Err(meta.error(
-                "unknown argument; expected `policy`, `user`, `resource`, `record`, `slug`, `title`, \
+                "unknown argument; expected `policy`, `user`, `resource`, `slug`, `title`, \
                  `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, \
                  `navigation_parent_item`, `navigation_active_icon`, `navigation`, `max_content_width`, `cluster`, \
                  `discussions` or `requires_tenant_subscription`",
@@ -182,11 +186,16 @@ impl Args {
                     ));
                 }
             }
-            (Some(_), false) | (None, true) => {
+            (None, true) => {
                 return Err(syn::Error::new(
                     Span::call_site(),
-                    "a record page names its resource and `record`: \
-                     `#[halogen::page(resource = PostResource, record)]`",
+                    "a record page names its resource: `#[halogen::page(resource = PostResource)]`",
+                ));
+            }
+            (Some(resource), false) => {
+                return Err(syn::Error::new_spanned(
+                    resource,
+                    "`resource` names the resource of a record page, an `impl halogen::RecordPage`",
                 ));
             }
             (None, false) if policy.is_none() => {
@@ -223,81 +232,123 @@ impl Args {
     }
 }
 
-/// Expands `#[halogen::page]`: declares the page's unit struct and implements `halogen::Page` for it
-/// with the block's `components`, and its `mount` and `submit` when it has them. A page generic over
-/// the host's user, as `impl<U: BoardUser> BoardPage<U>` is, declares its struct with the block's
-/// generics, and each impl declares the parameter.
+/// Expands `#[halogen::page]` on `block`, an `impl halogen::Page` or `impl halogen::RecordPage`:
+/// declares the page's unit struct, adds to the `impl` what the arguments and its names give, and
+/// for a schema page implements `halogen::PanelPage`. A page generic over the host's user, as
+/// `impl<U: BoardUser> halogen::Page for BoardPage<U>` is, declares its struct with the block's
+/// generics, and its `PanelPage` takes them too.
 pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    let mut args = Args::parse(args)?;
-    let block: ItemImpl = syn::parse2(item)?;
-    let (page, user_parameter) = generic_self_type(&block, "#[halogen::page]", "SettingsPage")?;
-    let user = declared_user(args.user.as_ref(), user_parameter.as_ref())?;
-    let Some(parameter) = &user_parameter else {
-        let impls = impls(&args, &block, page, &user)?;
-        return Ok(quote!(#block pub struct #page; #impls));
+    let mut block: ItemImpl = syn::parse2(item)?;
+    let record = matches!(
+        &block.trait_,
+        Some((None, path, _)) if path.segments.last().is_some_and(|segment| segment.ident == "RecordPage")
+    );
+    let hooks = if record { "RecordPage" } else { "Page" };
+    let args = Args::parse(args, record)?;
+    let (page, user_parameter) = generic_self_type(&block, "#[halogen::page]", hooks, "SettingsPage")?;
+    let page = page.clone();
+    let user = match (&user_parameter, &args.user) {
+        (Some(parameter), Some(user)) => {
+            return Err(syn::Error::new_spanned(
+                user,
+                format!(
+                    "a page generic over the host's user takes its user from its parameter `{}`: remove `user`",
+                    parameter.declared
+                ),
+            ));
+        }
+        (Some(parameter), None) => parameter.declared.clone().into(),
+        (None, Some(user)) => user.clone(),
+        (None, None) => syn::parse_quote!(crate::models::User),
     };
-    // The page's own arguments name the parameter as the block declares it, as
-    // `resource = BoardResource<U>`, and the impls as the generated code does.
-    for path in [&mut args.policy, &mut args.resource, &mut args.navigation_parent_item]
-        .into_iter()
-        .flatten()
-    {
-        *path = syn::parse2(parameter.internal_names(path.to_token_stream()))?;
+    let added = added_items(&args, &block, &page, record)?;
+    block.items.extend(added);
+    let declared = unit_struct(&page, user_parameter.as_ref());
+    if record {
+        return Ok(quote!(#declared #block));
     }
-    let impls = parameter.forward(&[page], impls(&args, &block, page, &user)?)?;
-    let declared = unit_struct(page, Some(parameter));
-    Ok(quote!(#block #declared #impls))
+    let slug = slug(&args, &page)?;
+    let cluster = args.cluster.as_ref().map(|cluster| {
+        quote_spanned!(cluster.span()=>
+            const CLUSTER: ::core::option::Option<::halogen::cluster::ClusterInfo> =
+                ::core::option::Option::Some(::halogen::cluster::ClusterInfo::of::<#cluster>());
+        )
+    });
+    let (generics, self_ty) = (&block.generics, &block.self_ty);
+    let where_clause = &generics.where_clause;
+    Ok(quote! {
+        #declared
+
+        impl #generics ::halogen::PanelPage for #self_ty #where_clause {
+            type User = #user;
+
+            const SLUG: &'static str = #slug;
+            #cluster
+        }
+
+        #block
+    })
 }
 
-/// The impls of `page`, the type that `block` declares, whose user is `user`.
-fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::Result<TokenStream> {
+/// The page's slug: the argument, or else the type's name without `Page` in kebab case.
+fn slug(args: &Args, page: &syn::Ident) -> syn::Result<LitStr> {
+    match &args.slug {
+        Some(slug) => Ok(slug.clone()),
+        None => derived_id(page, "halogen::page", "slug", &base_name(page)),
+    }
+}
+
+/// The type's name without `Page`, which the slug and the title derive from.
+fn base_name(page: &syn::Ident) -> String {
+    let name = page.to_string();
+    match name.strip_suffix("Page").filter(|base| !base.is_empty()) {
+        Some(base) => base.to_owned(),
+        None => name,
+    }
+}
+
+/// What the attribute adds to the `impl` of `page`: its data and its title unless the `impl` writes
+/// them, the settings that its arguments give, the ability and `authorize` that `policy` names, and
+/// `HAS_SUBMIT` with `submit`. A record page also takes its resource and its slug, and a schema page
+/// its sidebar's settings and its discussion.
+fn added_items(args: &Args, block: &ItemImpl, page: &syn::Ident, record: bool) -> syn::Result<Vec<ImplItem>> {
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
             _ => None,
         })
     };
-    let components = function("components").ok_or_else(|| {
-        syn::Error::new_spanned(
-            page,
-            "`#[halogen::page]` needs `fn components(form: Form<Data>) -> Form<Data>` in this `impl`, where `Data` \
-             derives `halogen::Input`, or is `()` for a page without fields",
-        )
-    })?;
-    if let Some(asyncness) = components.sig.asyncness {
-        return Err(syn::Error::new_spanned(
-            asyncness,
-            "`components` lays out the page rather than reading data, so it isn't `async`: read the data in `mount`",
-        ));
-    }
-    let data = form_data(components)?;
-
-    let call = |function: &ImplItemFn, arguments: TokenStream| {
-        let name = &function.sig.ident;
-        let call = quote_spanned!(function.sig.span()=> #page::#name(#arguments));
-        match function.sig.asyncness {
-            Some(_) => quote!(#call.await),
-            None => call,
+    let declares_type = |name: &str| {
+        block
+            .items
+            .iter()
+            .any(|item| matches!(item, ImplItem::Type(declared) if declared.ident == name))
+    };
+    let data = match declares_type("Data") {
+        true => None,
+        false => {
+            let components = function("components").ok_or_else(|| {
+                syn::Error::new_spanned(
+                    page,
+                    "`#[halogen::page]` needs `fn components(form: Form<Data>) -> Form<Data>` in this `impl`, where \
+                     `Data` derives `halogen::Input`, or is `()` for a page without fields",
+                )
+            })?;
+            let data = form_data(components)?;
+            Some(quote!(type Data = #data;))
         }
     };
-    let name = page.to_string();
-    let base = name
-        .strip_suffix("Page")
-        .filter(|base| !base.is_empty())
-        .unwrap_or(&name);
-    let slug = match &args.slug {
-        Some(slug) => slug.clone(),
-        None => derived_id(page, "halogen::page", "slug", base)?,
-    };
-    let title = match &args.title {
-        Some(title) => title.to_token_stream(),
-        None => LitStr::new(&names::headline(base), page.span()).to_token_stream(),
-    };
-    let title = quote! {
-        fn title() -> ::halogen::i18n::Label {
-            ::core::convert::Into::into(#title)
+    let title = function("title").is_none().then(|| {
+        let title = match &args.title {
+            Some(title) => title.to_token_stream(),
+            None => LitStr::new(&names::headline(&base_name(page)), page.span()).to_token_stream(),
+        };
+        quote! {
+            fn title() -> ::halogen::i18n::Label {
+                ::core::convert::Into::into(#title)
+            }
         }
-    };
+    });
     let navigation_label = args.navigation_label.as_ref().map(|label| {
         quote! {
             fn navigation_label() -> ::halogen::i18n::Label {
@@ -315,227 +366,40 @@ fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::
             const MAX_CONTENT_WIDTH: ::core::option::Option<::halogen::Width> = ::core::option::Option::Some(#width);
         )
     });
-    let requires_tenant_subscription = args.requires_tenant_subscription.as_ref().map(|required| {
-        quote_spanned!(required.span()=>
-            const REQUIRES_TENANT_SUBSCRIPTION: ::core::option::Option<bool> = ::core::option::Option::Some(#required);
+    let has_submit = function("submit").map(|_| {
+        quote!(
+            const HAS_SUBMIT: bool = true;
         )
     });
-    let transaction = quote! {
-        fn transaction<'a, T: ::core::marker::Send + 'a>(
-            enabled: bool,
-            write: ::core::pin::Pin<
-                ::std::boxed::Box<
-                    dyn ::core::future::Future<Output = ::laravel::Result<T>> + ::core::marker::Send + 'a,
-                >,
-            >,
-        ) -> ::core::pin::Pin<
-            ::std::boxed::Box<dyn ::core::future::Future<Output = ::laravel::Result<T>> + ::core::marker::Send + 'a>,
-        > {
-            if !enabled {
-                return write;
-            }
-            ::std::boxed::Box::pin(::laravel::db::transaction(async move |_| write.await))
-        }
-    };
-
-    if let Some(resource) = &args.resource {
-        let mount = function("mount").ok_or_else(|| {
-            syn::Error::new_spanned(
-                page,
-                "a record page needs `async fn mount(user: &User, record: &Post) -> laravel::Result<Data>`, which \
-                 reads its form's data from the record",
-            )
-        })?;
-        let mount = call(mount, quote!(user, record));
-        let user = quote!(<#resource as ::halogen::ModelResource>::User);
-        let model = quote!(<#resource as ::halogen::ModelResource>::Model);
-        let authorize = args.policy.as_ref().map(|policy| {
-            quote_spanned! {policy.span()=>
-                fn authorize(
-                    user: &#user,
-                    record: &#model,
-                ) -> impl ::core::future::Future<Output = ::laravel::Result<::laravel::auth::Access>> + ::core::marker::Send {
-                    ::laravel::auth::Ability::check(#policy, ::core::option::Option::Some(user), record)
+    let common = quote!(#data #title #navigation_label #navigation_icon #max_content_width #has_submit);
+    let items = match (record, &args.resource) {
+        (true, Some(resource)) => {
+            let slug = slug(args, page)?;
+            let authorize = args.policy.as_ref().map(|policy| {
+                quote_spanned! {policy.span()=>
+                    fn authorize(
+                        user: &<#resource as ::halogen::ModelResource>::User,
+                        record: &<#resource as ::halogen::ModelResource>::Model,
+                    ) -> impl ::core::future::Future<Output = ::laravel::Result<::laravel::auth::Access>> + ::core::marker::Send {
+                        ::laravel::auth::Ability::check(#policy, ::core::option::Option::Some(user), record)
+                    }
                 }
-            }
-        });
-        let submit = function("submit").map(|submit| {
-            let call = call(submit, quote!(user, record, data));
+            });
             quote! {
-                const HAS_SUBMIT: bool = true;
-
-                async fn submit(
-                    user: &#user,
-                    record: &#model,
-                    data: Self::Data,
-                ) -> ::laravel::Result<::halogen::ActionResult> {
-                    #call
-                }
-            }
-        });
-        let authorize_submit = function("authorize_submit").map(|authorize| {
-            let call = call(authorize, quote!(user, record));
-            quote! {
-                async fn authorize_submit(user: &#user, record: &#model) -> ::laravel::Result<::laravel::auth::Access> {
-                    ::laravel::auth::Decision::into_access(#call)
-                }
-            }
-        });
-        let title_fn = function("heading").map(|function| {
-            let ident = &function.sig.ident;
-            quote! {
-                fn #ident(user: &#user, record: &#model, data: &Self::Data) -> ::std::string::String {
-                    #page::#ident(user, record, data)
-                }
-            }
-        });
-        let unsupported = [
-            "navigation_badge",
-            "header_actions",
-            "subheading",
-            "submit_label",
-            "header_widgets",
-            "footer_widgets",
-            "table",
-        ];
-        if let Some(function) = unsupported.into_iter().find_map(function) {
-            return Err(syn::Error::new_spanned(
-                &function.sig.ident,
-                format!(
-                    "a record page has no `{}`: it shows its form under its record's breadcrumbs and sub-navigation",
-                    function.sig.ident
-                ),
-            ));
-        }
-        return Ok(quote! {
-            impl ::halogen::RecordPage for #page {
                 type Resource = #resource;
-                type Data = #data;
-
                 const SLUG: &'static str = #slug;
-                #title
-                #navigation_label
-                #navigation_icon
-                #max_content_width
-
+                #common
                 #authorize
-
-                fn components(form: ::halogen::form::Form<Self::Data>) -> ::halogen::form::Form<Self::Data> {
-                    #page::components(form)
-                }
-
-                async fn mount(user: &#user, record: &#model) -> ::laravel::Result<Self::Data> {
-                    #mount
-                }
-
-                #submit
-                #authorize_submit
-                #title_fn
-                #transaction
-            }
-        });
-    }
-    let mount = function("mount").map(|mount| {
-        let call = call(mount, quote!(user));
-        quote! {
-            async fn mount(user: &Self::User) -> ::laravel::Result<::core::option::Option<Self::Data>> {
-                ::core::result::Result::Ok(::core::option::Option::Some(#call?))
             }
         }
-    });
-    // The badge may count records, so it may be `async`; the sidebar loads it after the page.
-    let navigation_badge = function("navigation_badge").map(|badge| {
-        let call = call(badge, quote!(user));
-        quote! {
-            fn navigation_badge(
-                user: &Self::User,
-            ) -> ::core::option::Option<
-                impl ::core::future::Future<
-                    Output = ::laravel::Result<::core::option::Option<::halogen::Badge>>,
-                > + ::core::marker::Send,
-            > {
-                ::core::option::Option::Some(async move { #call })
-            }
-        }
-    });
-    let header_actions = function("header_actions").map(|actions| {
-        let name = &actions.sig.ident;
-        quote! {
-            fn header_actions(
-                actions: ::halogen::action::PageActions<Self>,
-            ) -> ::halogen::action::PageActions<Self> {
-                #page::#name(actions)
-            }
-        }
-    });
-    let submit = function("submit").map(|submit| {
-        let call = call(submit, quote!(user, data));
-        quote! {
-            const HAS_SUBMIT: bool = true;
-
-            async fn submit(user: &Self::User, data: Self::Data) -> ::laravel::Result<::halogen::ActionResult> {
-                #call
-            }
-        }
-    });
-    // A policy method's decision: a `bool` or an `Access`, or a `laravel::Result` of either.
-    let authorize_submit = function("authorize_submit").map(|authorize| {
-        let call = call(authorize, quote!(user));
-        quote! {
-            async fn authorize_submit(user: &Self::User) -> ::laravel::Result<::laravel::auth::Access> {
-                ::laravel::auth::Decision::into_access(#call)
-            }
-        }
-    });
-    let discussions = args.discussions.then(|| {
-        let moderate = function("moderate_discussion").map(|moderate| {
-            let call = call(moderate, quote!(user));
-            quote! {
-                async fn moderate_discussion(user: &Self::User) -> ::laravel::Result<bool> {
-                    ::core::result::Result::Ok(::laravel::auth::Decision::into_access(#call)?.allowed())
-                }
-            }
-        });
-        quote! {
-            const HAS_DISCUSSIONS: bool = true;
-
-            #moderate
-        }
-    });
-    let heading = |name: &str, output: TokenStream| {
-        function(name).map(|function| {
-            let ident = &function.sig.ident;
-            quote! {
-                fn #ident(user: &Self::User, data: ::core::option::Option<&Self::Data>) -> #output {
-                    #page::#ident(user, data)
-                }
-            }
-        })
+        _ => schema_items(args, common),
     };
-    let title_fn = heading("heading", quote!(::std::string::String));
-    let subheading = heading("subheading", quote!(::core::option::Option<::std::string::String>));
-    let submit_label = heading("submit_label", quote!(::core::option::Option<::std::string::String>));
-    let widgets = ["header_widgets", "footer_widgets"].map(|name| {
-        function(name).map(|function| {
-            let ident = &function.sig.ident;
-            quote! {
-                fn #ident(
-                    widgets: ::halogen::widgets::Widgets<Self::User>,
-                ) -> ::halogen::widgets::Widgets<Self::User> {
-                    #page::#ident(widgets)
-                }
-            }
-        })
-    });
-    let table = function("table").map(|table| {
-        let ident = &table.sig.ident;
-        quote! {
-            fn #ident() -> ::core::option::Option<::halogen::PageTable<Self::User>> {
-                ::core::option::Option::Some(#page::#ident())
-            }
-        }
-    });
+    Ok(syn::parse2::<ItemImpl>(quote!(impl Page { #items }))?.items)
+}
 
+/// What a schema page adds to `common`: its sidebar's settings, its subscription, its discussion and
+/// the ability that its policy names.
+fn schema_items(args: &Args, common: TokenStream) -> TokenStream {
     let navigation_group = args.navigation_group.as_ref().map(|group| {
         quote_spanned!(group.span()=>
             const NAVIGATION_GROUP: ::core::option::Option<&'static (dyn ::halogen::HasLabel + ::core::marker::Sync)> =
@@ -557,10 +421,14 @@ fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::
             const NAVIGATION_ACTIVE_ICON: ::core::option::Option<::halogen::Icon> = ::core::option::Option::Some(#icon);
         )
     });
-    let cluster = args.cluster.as_ref().map(|cluster| {
-        quote_spanned!(cluster.span()=>
-            const CLUSTER: ::core::option::Option<::halogen::cluster::ClusterInfo> =
-                ::core::option::Option::Some(::halogen::cluster::ClusterInfo::of::<#cluster>());
+    let requires_tenant_subscription = args.requires_tenant_subscription.as_ref().map(|required| {
+        quote_spanned!(required.span()=>
+            const REQUIRES_TENANT_SUBSCRIPTION: ::core::option::Option<bool> = ::core::option::Option::Some(#required);
+        )
+    });
+    let discussions = args.discussions.then(|| {
+        quote!(
+            const HAS_DISCUSSIONS: bool = true;
         )
     });
     let should_register_navigation = args.navigation;
@@ -593,50 +461,17 @@ fn impls(args: &Args, block: &ItemImpl, page: &syn::Ident, user: &Path) -> syn::
             }
         },
     };
-
-    Ok(quote! {
-        impl ::halogen::PanelPage for #page {
-            type User = #user;
-
-            const SLUG: &'static str = #slug;
-            #cluster
-
-            #transaction
-        }
-
-        impl ::halogen::Page for #page {
-            type Data = #data;
-
-            #title
-            const SHOULD_REGISTER_NAVIGATION: bool = #should_register_navigation;
-            #navigation_label
-            #navigation_icon
-            #navigation_group
-            #navigation_sort
-            #navigation_parent_item
-            #navigation_active_icon
-            #max_content_width
-            #requires_tenant_subscription
-
-            #authorize
-
-            fn components(form: ::halogen::form::Form<Self::Data>) -> ::halogen::form::Form<Self::Data> {
-                #page::components(form)
-            }
-
-            #mount
-            #navigation_badge
-            #header_actions
-            #submit
-            #authorize_submit
-            #discussions
-            #title_fn
-            #subheading
-            #submit_label
-            #(#widgets)*
-            #table
-        }
-    })
+    quote! {
+        #common
+        const SHOULD_REGISTER_NAVIGATION: bool = #should_register_navigation;
+        #navigation_group
+        #navigation_sort
+        #navigation_parent_item
+        #navigation_active_icon
+        #requires_tenant_subscription
+        #discussions
+        #authorize
+    }
 }
 
 /// The `Data` of `components(form: Form<Data>)`.
@@ -674,11 +509,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_page_implements_its_functions() {
+    fn the_attribute_adds_what_its_arguments_and_the_impls_names_give() {
         let tokens = expand(
             quote!(slug = "settings", policy = SettingsPolicy::view),
             quote!(
-                impl SettingsPage {
+                impl halogen::Page for SettingsPage {
                     fn components(form: Form<Settings>) -> Form<Settings> {
                         form
                     }
@@ -691,21 +526,62 @@ mod tests {
         )
         .unwrap()
         .to_string();
-        assert!(
-            tokens.contains("impl :: halogen :: PanelPage for SettingsPage"),
-            "{tokens}"
-        );
-        assert!(tokens.contains("impl :: halogen :: Page for SettingsPage"), "{tokens}");
-        assert!(tokens.contains("type Data = Settings"), "{tokens}");
-        assert!(tokens.contains("const HAS_SUBMIT : bool = true"), "{tokens}");
+        for expected in [
+            "pub struct SettingsPage ;",
+            "impl :: halogen :: PanelPage for SettingsPage",
+            "type User = crate :: models :: User ;",
+            "const SLUG : & 'static str = \"settings\" ;",
+            "impl halogen :: Page for SettingsPage",
+            "type Data = Settings ;",
+            "fn title () -> :: halogen :: i18n :: Label",
+            "const HAS_SUBMIT : bool = true ;",
+        ] {
+            assert!(tokens.contains(expected), "{expected} in {tokens}");
+        }
         assert!(!tokens.contains("fn mount"), "{tokens}");
         assert!(!tokens.contains("MAX_CONTENT_WIDTH"), "{tokens}");
+        assert!(!tokens.contains("transaction"), "{tokens}");
+
+        let inherent = expand(
+            quote!(policy = SettingsPolicy::view),
+            quote!(impl SettingsPage { fn components(form: Form<()>) -> Form<()> { form } }),
+        )
+        .unwrap_err()
+        .to_string();
+        assert_eq!(
+            inherent,
+            "`#[halogen::page]` goes on an `impl` of `halogen::Page`, as `impl halogen::Page for SettingsPage`"
+        );
+    }
+
+    #[test]
+    fn the_impls_own_data_and_title_stand() {
+        let tokens = expand(
+            quote!(policy = SettingsPolicy::view),
+            quote!(
+                impl halogen::Page for SettingsPage {
+                    type Data = Settings;
+
+                    fn title() -> Label {
+                        Label::from("Site settings")
+                    }
+
+                    fn components(form: Form<Settings>) -> Form<Settings> {
+                        form
+                    }
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        assert_eq!(tokens.matches("type Data").count(), 1, "{tokens}");
+        assert_eq!(tokens.matches("fn title").count(), 1, "{tokens}");
     }
 
     #[test]
     fn the_page_names_its_policys_ability_which_the_panels_hooks_answer_first() {
         let page = quote!(
-            impl SettingsPage {
+            impl halogen::Page for SettingsPage {
                 fn components(form: Form<()>) -> Form<()> {
                     form
                 }
@@ -730,56 +606,13 @@ mod tests {
     }
 
     #[test]
-    fn the_page_forwards_its_capabilities_and_runs_its_writes_in_the_panels_transaction() {
-        let tokens = expand(
-            quote!(policy = SettingsPolicy::view),
-            quote!(
-                impl SettingsPage {
-                    fn components(form: Form<Settings>) -> Form<Settings> {
-                        form
-                    }
-
-                    fn authorize_submit(user: &User) -> Access {
-                        SettingsPolicy::update(user)
-                    }
-
-                    fn subheading(_user: &User, _data: Option<&Settings>) -> Option<String> {
-                        None
-                    }
-
-                    fn table() -> PageTable<User> {
-                        PageTable::source(Report, Table::new())
-                    }
-                }
-            ),
-        )
-        .unwrap()
-        .to_string();
-        assert!(
-            tokens.contains(":: laravel :: auth :: Decision :: into_access (SettingsPage :: authorize_submit (user))"),
-            "{tokens}"
-        );
-        assert!(tokens.contains("fn subheading"), "{tokens}");
-        assert!(!tokens.contains("fn heading"), "{tokens}");
-        assert!(
-            tokens.contains(":: core :: option :: Option :: Some (SettingsPage :: table ())"),
-            "{tokens}"
-        );
-        assert!(tokens.contains(":: laravel :: db :: transaction"), "{tokens}");
-    }
-
-    #[test]
-    fn a_page_generic_over_the_user_forwards_its_parameter() {
+    fn a_page_generic_over_the_user_takes_its_parameter() {
         let tokens = expand(
             quote!(policy = BoardPolicy::view),
             quote!(
-                impl<U: BoardUser> BoardPage<U> {
+                impl<U: BoardUser> halogen::Page for BoardPage<U> {
                     fn components(form: Form<Settings>) -> Form<Settings> {
                         form
-                    }
-
-                    async fn mount(user: &U) -> laravel::Result<Settings> {
-                        Ok(Settings::default())
                     }
                 }
             ),
@@ -788,19 +621,17 @@ mod tests {
         .to_string();
         for expected in [
             "pub struct BoardPage < U : BoardUser > (:: core :: marker :: PhantomData < fn () -> U >) ;",
-            "impl < HalogenU : BoardUser > :: halogen :: PanelPage for BoardPage < HalogenU >",
-            "type User = HalogenU ;",
-            "impl < HalogenU : BoardUser > :: halogen :: Page for BoardPage < HalogenU >",
-            "BoardPage :: < HalogenU > :: components (form)",
-            "BoardPage :: < HalogenU > :: mount (user) . await",
+            "impl < U : BoardUser > :: halogen :: PanelPage for BoardPage < U >",
+            "type User = U ;",
+            "impl < U : BoardUser > halogen :: Page for BoardPage < U >",
         ] {
             assert!(tokens.contains(expected), "{expected} in {tokens}");
         }
 
         let record = expand(
-            quote!(resource = BoardResource<U>, record),
+            quote!(resource = BoardResource<U>),
             quote!(
-                impl<U: BoardUser> BoardHeadingPage<U> {
+                impl<U: BoardUser> halogen::RecordPage for BoardHeadingPage<U> {
                     fn components(form: Form<Heading>) -> Form<Heading> {
                         form
                     }
@@ -814,18 +645,15 @@ mod tests {
         .unwrap()
         .to_string();
         assert!(
-            record.contains("impl < HalogenU : BoardUser > :: halogen :: RecordPage for BoardHeadingPage < HalogenU >"),
+            record.contains("impl < U : BoardUser > halogen :: RecordPage for BoardHeadingPage < U >"),
             "{record}"
         );
-        assert!(
-            record.contains("type Resource = BoardResource < HalogenU >"),
-            "{record}"
-        );
+        assert!(record.contains("type Resource = BoardResource < U >"), "{record}");
 
         let user = expand(
             quote!(policy = BoardPolicy::view, user = User),
             quote!(
-                impl<U: BoardUser> BoardPage<U> {
+                impl<U: BoardUser> halogen::Page for BoardPage<U> {
                     fn components(form: Form<()>) -> Form<()> {
                         form
                     }
@@ -842,7 +670,7 @@ mod tests {
         let tokens = expand(
             quote!(policy = SettingsPolicy::view, cluster = WebsiteCluster),
             quote!(
-                impl SettingsPage {
+                impl halogen::Page for SettingsPage {
                     fn components(form: Form<Settings>) -> Form<Settings> {
                         form
                     }
@@ -856,8 +684,8 @@ mod tests {
             "{tokens}"
         );
         let record = expand(
-            quote!(resource = PostResource, record, cluster = WebsiteCluster),
-            quote!(impl SeoPreviewPage { fn components(form: Form<SearchListing>) -> Form<SearchListing> { form } }),
+            quote!(resource = PostResource, cluster = WebsiteCluster),
+            quote!(impl halogen::RecordPage for SeoPreviewPage { fn components(form: Form<SearchListing>) -> Form<SearchListing> { form } }),
         )
         .unwrap_err()
         .to_string();
@@ -867,7 +695,7 @@ mod tests {
     #[test]
     fn the_page_nests_its_item_under_its_parent_with_an_icon_of_its_own_while_active() {
         let page = quote!(
-            impl AgendaPage {
+            impl halogen::Page for AgendaPage {
                 fn components(form: Form<()>) -> Form<()> {
                     form
                 }
@@ -927,8 +755,8 @@ mod tests {
                 _ => quote!(navigation_active_icon = Icon::Eye),
             };
             let record = expand(
-                quote!(resource = PostResource, record, #argument),
-                quote!(impl SeoPreviewPage { fn components(form: Form<SearchListing>) -> Form<SearchListing> { form } }),
+                quote!(resource = PostResource, #argument),
+                quote!(impl halogen::RecordPage for SeoPreviewPage { fn components(form: Form<SearchListing>) -> Form<SearchListing> { form } }),
             )
             .unwrap_err()
             .to_string();
@@ -941,7 +769,7 @@ mod tests {
         let tokens = expand(
             quote!(policy = SettingsPolicy::view, max_content_width = Width::Full),
             quote!(
-                impl SettingsPage {
+                impl halogen::Page for SettingsPage {
                     fn components(form: Form<Settings>) -> Form<Settings> {
                         form
                     }
@@ -957,7 +785,7 @@ mod tests {
     #[test]
     fn a_page_says_whether_it_needs_the_tenants_subscription() {
         let page = quote!(
-            impl StyleGuidePage {
+            impl halogen::Page for StyleGuidePage {
                 fn components(form: Form<()>) -> Form<()> {
                     form
                 }
@@ -976,8 +804,8 @@ mod tests {
         let unset = expand(quote!(policy = StylePolicy::view), page).unwrap().to_string();
         assert!(!unset.contains("REQUIRES_TENANT_SUBSCRIPTION"), "{unset}");
         let record = expand(
-            quote!(resource = PostResource, record, requires_tenant_subscription = true),
-            quote!(impl SeoPreviewPage { fn components(form: Form<SearchListing>) -> Form<SearchListing> { form } }),
+            quote!(resource = PostResource, requires_tenant_subscription = true),
+            quote!(impl halogen::RecordPage for SeoPreviewPage { fn components(form: Form<SearchListing>) -> Form<SearchListing> { form } }),
         )
         .unwrap_err()
         .to_string();
@@ -985,11 +813,11 @@ mod tests {
     }
 
     #[test]
-    fn a_record_page_reads_its_record_and_leaves_its_policy_to_the_resource() {
+    fn a_record_page_takes_its_resource_and_leaves_its_policy_to_it() {
         let tokens = expand(
-            quote!(resource = PostResource, record, title = "SEO preview"),
+            quote!(resource = PostResource, title = "SEO preview"),
             quote!(
-                impl SeoPreviewPage {
+                impl halogen::RecordPage for SeoPreviewPage {
                     fn components(form: Form<SearchListing>) -> Form<SearchListing> {
                         form
                     }
@@ -1003,7 +831,7 @@ mod tests {
         .unwrap()
         .to_string();
         assert!(
-            tokens.contains("impl :: halogen :: RecordPage for SeoPreviewPage"),
+            tokens.contains("impl halogen :: RecordPage for SeoPreviewPage"),
             "{tokens}"
         );
         assert!(tokens.contains("type Resource = PostResource"), "{tokens}");
@@ -1011,43 +839,20 @@ mod tests {
             tokens.contains("const SLUG : & 'static str = \"seo-preview\""),
             "{tokens}"
         );
-        assert!(tokens.contains("SeoPreviewPage :: mount (user , record)"), "{tokens}");
         assert!(!tokens.contains("PanelPage"), "{tokens}");
         assert!(!tokens.contains("fn authorize"), "{tokens}");
         assert!(!tokens.contains("HAS_SUBMIT"), "{tokens}");
-    }
 
-    #[test]
-    fn a_record_page_needs_its_mount_and_shows_no_page_furniture() {
-        let page = |body: TokenStream| {
-            expand(
-                quote!(resource = PostResource, record),
-                quote!(impl SeoPreviewPage { #body }),
-            )
-            .unwrap_err()
-            .to_string()
-        };
-        let components = quote!(
-            fn components(form: Form<SearchListing>) -> Form<SearchListing> {
-                form
-            }
-        );
-        assert!(page(components.clone()).starts_with("a record page needs `async fn mount"));
-        assert_eq!(
-            page(quote!(
-                #components
-                async fn mount(_user: &User, post: &Post) -> laravel::Result<SearchListing> {
-                    Ok(SearchListing::of(post))
-                }
-                fn subheading(_user: &User, _data: Option<&SearchListing>) -> Option<String> {
-                    None
-                }
-            )),
-            "a record page has no `subheading`: it shows its form under its record's breadcrumbs and sub-navigation"
-        );
+        let unnamed = expand(
+            quote!(),
+            quote!(impl halogen::RecordPage for SeoPreviewPage { fn components(form: Form<SearchListing>) -> Form<SearchListing> { form } }),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(unnamed.starts_with("a record page names its resource"), "{unnamed}");
         let navigation = expand(
-            quote!(resource = PostResource, record, navigation_group = Desk::Content),
-            quote!(impl SeoPreviewPage { #components }),
+            quote!(resource = PostResource, navigation_group = Desk::Content),
+            quote!(impl halogen::RecordPage for SeoPreviewPage { fn components(form: Form<SearchListing>) -> Form<SearchListing> { form } }),
         )
         .unwrap_err()
         .to_string();
@@ -1059,7 +864,7 @@ mod tests {
         let error = expand(
             quote!(policy = SettingsPolicy::view),
             quote!(
-                impl SettingsPage {
+                impl halogen::Page for SettingsPage {
                     fn components(form: Table<Settings>) -> Table<Settings> {
                         form
                     }

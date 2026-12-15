@@ -5,7 +5,7 @@ pub mod register_destinations {
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
     use halogen::{ActionResult, Icon, Input, SubNavigation};
-    use laravel::auth::policy;
+    use laravel::auth::{Access, policy};
     use serde::{Deserialize, Serialize};
 
     use crate::models::{Product, ProductPolicy, User};
@@ -15,7 +15,7 @@ pub mod register_destinations {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((TextInput::new(Product::name).required().max_length(255),))
         }
@@ -49,12 +49,11 @@ pub mod register_destinations {
 
     #[halogen::page(
         resource = ProductResource,
-        record,
         policy = StockPolicy::restock,
         title = "Stock",
         navigation_icon = Icon::Warehouse
     )]
-    impl StockPage {
+    impl halogen::RecordPage for StockPage {
         fn components(form: Form<StockLevel>) -> Form<StockLevel> {
             form.components((TextInput::new(StockLevel::stock)
                 .min_value(0)
@@ -68,8 +67,11 @@ pub mod register_destinations {
             })
         }
 
-        fn authorize_submit(user: &User, product: &Product) -> bool {
-            StockPolicy::restock(user, product)
+        async fn authorize_submit(
+            user: &User,
+            product: &Product,
+        ) -> laravel::Result<Access> {
+            Ok(StockPolicy::restock(user, product).into())
         }
 
         async fn submit(
@@ -107,11 +109,10 @@ pub mod choose_related_records_check {
 
     #[halogen::page(
         resource = ProductResource,
-        record,
         policy = ProductPolicy::view,
         navigation_icon = Icon::Warehouse
     )]
-    impl ShelfPage {
+    impl halogen::RecordPage for ShelfPage {
         fn components(form: Form<Shelf>) -> Form<Shelf> {
             form.components((
                 TextInput::new(Shelf::sku)
@@ -167,7 +168,7 @@ pub mod show_manager_own_page {
         policy = CustomerPolicy,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form.components((TextInput::new(Customer::name).required().max_length(255),))
         }
@@ -182,7 +183,7 @@ pub mod show_manager_own_page {
     }
     //#endregion resources/record-pages/4
     #[halogen::relation_manager(relationship = Customer::orders, record_title_attribute = Order::number)]
-    impl OrdersRelationManager {
+    impl halogen::RelationManagerHooks for OrdersRelationManager {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 TextInput::new(Order::number).required().max_length(20),

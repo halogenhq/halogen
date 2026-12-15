@@ -1,8 +1,8 @@
-error: `rule` isn't a function that the resource reads: did you mean `rules`?
-  --> tests/ui/rejected_resource_keeps_its_items.rs:20:8
+error: `#[halogen::resource]` goes on an `impl` of `halogen::ResourceHooks`, as `impl halogen::ResourceHooks for PostResource`
+  --> tests/ui/rejected_resource_keeps_its_items.rs:11:6
    |
-20 |     fn rule() {}
-   |        ^^^^
+11 | impl PostResource {
+   |      ^^^^^^^^^^^^
 
 warning: unused imports: `PostPolicy` and `User`
  --> tests/ui/rejected_resource_keeps_its_items.rs:5:21

@@ -49,7 +49,7 @@ pub mod add_user_dependent_validation {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((Select::new(Order::status).enum_options().required(),))
         }

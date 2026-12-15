@@ -178,7 +178,7 @@ pub(super) mod tests {
                 "src/admin/resources/posts.rs",
                 "use halogen::form::{Form, Select, TextEntry, TextInput, Toggle};\nuse halogen::table::{Table, \
                  TextColumn};\n\nuse crate::models::{Category, Post, PostPolicy};\n\n#[halogen::resource(model = \
-                 Post, policy = PostPolicy)]\nimpl PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        \
+                 Post, policy = PostPolicy)]\nimpl halogen::ResourceHooks for PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        \
                  form.components((\n            TextInput::new(Post::title).required(),\n            \
                  Select::relationship(Post::category_id, Category::name).label(\"Section\"),\n            \
                  Toggle::new(Post::published),\n            TextEntry::new(Post::created_at),\n        ))\n    \

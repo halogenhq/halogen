@@ -9,7 +9,7 @@ use super::project::{Flags, Note, Project, report};
 use super::stub::{self, MANAGED, Relation, RelationManager, Resource};
 use super::stubs::render;
 use super::{edit, make_relation_manager};
-use crate::routes::PANEL_SEGMENTS;
+use crate::http::routes::PANEL_SEGMENTS;
 
 /// Create a Halogen resource for a model, or with `--all`, for every model that has none. With
 /// `--simple`, its list creates and edits the records in modals.
@@ -864,7 +864,7 @@ mod tests {
         project.write("src/models/tag.rs", TAG);
         project.write(
             "src/admin/resources/users.rs",
-            "#[halogen::resource(model = User, policy = UserPolicy)]\nimpl UserResource {}\n",
+            "#[halogen::resource(model = User, policy = UserPolicy)]\nimpl halogen::ResourceHooks for UserResource {}\n",
         );
 
         let notes = make_all(&project.0, &GENERATE).unwrap();

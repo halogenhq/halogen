@@ -17,7 +17,7 @@ use crate::models::{Post, User};
     title = "Reviews",
     icon = Icon::ClipboardCheck
 )]
-impl ReviewsRelationManager {
+impl halogen::RelationManagerHooks for ReviewsRelationManager {
     async fn badge(owner: &User) -> laravel::Result<Option<Badge>> {
         let awaiting = owner.reviewed_posts().filter(Post::published.eq(false)).count().await?;
         Ok((awaiting > 0).then(|| Badge::new(awaiting).color(Color::Warning).tooltip("Awaiting review")))

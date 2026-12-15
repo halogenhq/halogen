@@ -1,0 +1,709 @@
+//! The hooks of a resource, a relation manager and a resource over a store: the traits whose `impl`
+//! each attribute goes on, so that the compiler rejects a misspelt hook or a wrong signature.
+//!
+//! A hook that may read or write the database is `async`: the host writes `async fn`, which the
+//! trait's `fn .. -> impl Future + Send` admits. A builder, such as `form` or `record_actions`, lays
+//! out what the panel shows and isn't. Each hook has a default, and the attribute reads which ones
+//! the `impl` writes: a hook that isn't written keeps the behaviour that its method describes.
+
+use std::future::Future;
+
+use laravel::db::Builder;
+use laravel::routing::RouteModel;
+
+use crate::action::{Actions, BulkActions, Input, UrlAction};
+use crate::api::ApiAccess;
+use crate::entries::Infolist;
+use crate::export::ExportAction;
+use crate::form::{Form, FormData, Rules};
+use crate::i18n::Label;
+use crate::import::ImportAction;
+use crate::mcp::McpAccess;
+use crate::navigation::Badge;
+use crate::notification::Notification;
+use crate::relation_manager::{HeaderActions, RelationManagers};
+use crate::resource::{RecordLessPage, ResourceConfiguration};
+use crate::schema::PageHeading;
+use crate::store::StoreResource;
+use crate::table::Table;
+use crate::widgets::Widgets;
+use crate::{ModelResource, ResourcePage, SubNavigation};
+
+/// The hooks of a resource over a model, which `#[halogen::resource]` goes on:
+///
+/// ```ignore
+/// #[halogen::resource(model = Post, policy = PostPolicy)]
+/// impl halogen::ResourceHooks for PostResource {
+///     fn form(form: Form<Post>) -> Form<Post> {
+///         form.components((TextInput::new(Post::title).required(),))
+///     }
+///
+///     fn table(table: Table<Post>) -> Table<Post> {
+///         table.columns((TextColumn::new(Post::title).searchable(),))
+///     }
+///
+///     async fn before_save(post: &Post, _input: &(), user: &User) -> laravel::Result<()> {
+///         Ok(())
+///     }
+/// }
+/// ```
+///
+/// The attribute declares the associated types from its arguments: `Input` from `input = ..`,
+/// `Configuration` from `configuration = ..` and `Parent` from a nested resource's `parent = ..`, each
+/// `()` without it. It reads `form`, `table`, `infolist`, `export` and `rules` for the columns and
+/// relations they name, and the `#[filter]`, `#[search]`, `#[sort]`, `#[tab]` and `#[ternary]`
+/// methods of the block, which it moves into an inherent `impl` of the resource. Any other method
+/// belongs in an `impl` of its own.
+///
+/// Each create and save hook runs inside the write's transaction, when the write has one, and its
+/// error halts the write. Read the [resource guide](https://halogenhq.dev/rust/docs/0.x/resources/lifecycle-hooks)
+/// for when each one runs.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a resource",
+    label = "no `impl halogen::ResourceHooks` for this type",
+    note = "add `#[halogen::resource(model = .., policy = ..)]` to an `impl halogen::ResourceHooks for {Self}` block \
+            with `fn form` and `fn table`"
+)]
+pub trait ResourceHooks: ModelResource + Sized {
+    /// The extra input that the form sends beside its model's columns, as `input = PostInput`
+    /// declares it, which the create and save hooks take. `()` without one.
+    type Input: Input;
+
+    /// The configuration of each registration of the resource, as `configuration = Shelf` declares
+    /// it, which `query` and the headings take. `()` without one.
+    type Configuration: ResourceConfiguration;
+
+    /// The parent resource's model of a nested resource, as `parent = MeetupResource` declares it,
+    /// which `navigation_badge` takes. `()` for a resource that isn't nested.
+    type Parent: Send + Sync + 'static;
+
+    /// The create and edit form, built on `form`.
+    fn form(form: Form<Self::Model>) -> Form<Self::Model>;
+
+    /// The list's table, built on `table`.
+    fn table(table: Table<Self::Model>) -> Table<Self::Model>;
+
+    /// What the View page shows, built on `infolist`. Without it, the View page shows the form
+    /// read-only.
+    fn infolist(infolist: Infolist<Self::Model>) -> Infolist<Self::Model> {
+        infolist
+    }
+
+    /// The export of the list's records, which the list's header or toolbar shows with
+    /// `add_export()`. Without it, the resource exports nothing.
+    fn export(action: ExportAction<Self::Model>) -> ExportAction<Self::Model> {
+        action
+    }
+
+    /// The import of records from a file, which the list's header or toolbar shows with
+    /// `add_import()`. Without it, the resource imports nothing.
+    fn import(action: ImportAction<Self::Model>) -> ImportAction<Self::Model> {
+        action
+    }
+
+    /// The rules that the form's input meets beyond its fields' own, for `user`, and on an edit for
+    /// `record`. None by default.
+    fn rules(user: &Self::User, record: Option<&Self::Model>) -> Rules<Self::Model> {
+        let _ = (user, record);
+        Rules::new()
+    }
+
+    /// Narrows every query of the resource to the records that `user`, or a guest with `None`,
+    /// reaches, under the registration's `configuration`. A resource that no guest reaches returns
+    /// [`reaches_nothing`](crate::reaches_nothing) for `None`. Every record by default.
+    fn query(
+        query: Builder<Self::Model>,
+        user: Option<&Self::User>,
+        configuration: &Self::Configuration,
+    ) -> Builder<Self::Model> {
+        let _ = (user, configuration);
+        query
+    }
+
+    /// The actions of each row. Without it, a row's menu shows Edit and Delete.
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+    }
+
+    /// The actions on the selected rows. Without it, the toolbar offers Delete.
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions
+    }
+
+    /// The actions in the list's header. Without it, the header shows the import and the export
+    /// that the resource configures, unless the toolbar shows them.
+    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+    }
+
+    /// The actions in the create page's header. None by default.
+    fn create_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+    }
+
+    /// The actions in the edit page's header. Without it, the header shows View and Delete, and a
+    /// simple resource's edit modal shows none.
+    fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+    }
+
+    /// The actions in the View page's header. Without it, the header shows Edit.
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+    }
+
+    /// The relation managers under the record's form, as tabs. None by default.
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers
+    }
+
+    /// The record's pages in its sub-navigation, beside its edit and View pages. None by default.
+    fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+        pages
+    }
+
+    /// The widgets above the list. None by default.
+    fn header_widgets(widgets: Widgets<Self::User>) -> Widgets<Self::User> {
+        widgets
+    }
+
+    /// The widgets below the list. None by default.
+    fn footer_widgets(widgets: Widgets<Self::User>) -> Widgets<Self::User> {
+        widgets
+    }
+
+    /// What the resource opens to the panel's MCP server: its reads under the policies by default.
+    fn mcp() -> McpAccess<Self> {
+        McpAccess::read()
+    }
+
+    /// What the resource opens to the panel's HTTP API: nothing by default.
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::none()
+    }
+
+    /// The badge of the resource's sidebar item for `user`, such as a count, which loads after the
+    /// page. A nested resource's badge shows on its list's item in the `parent` record's
+    /// sub-navigation. None by default.
+    fn navigation_badge(
+        user: &Self::User,
+        parent: &Self::Parent,
+    ) -> impl Future<Output = laravel::Result<Option<Badge>>> + Send {
+        let _ = (user, parent);
+        async { Ok(None) }
+    }
+
+    /// The heading of the list or the create page for `user`, under the registration's
+    /// `configuration`, which loads no record. The resource's labels by default.
+    fn page_heading(
+        page: RecordLessPage,
+        user: &Self::User,
+        configuration: &Self::Configuration,
+    ) -> impl Future<Output = laravel::Result<PageHeading>> + Send {
+        let _ = (page, user, configuration);
+        async { Ok(PageHeading::default()) }
+    }
+
+    /// The heading of each of the resource's pages, the edit and View pages with their record, in
+    /// place of `page_heading`: a resource writes one of the two.
+    fn record_heading(
+        page: ResourcePage<'_, Self::Model>,
+        user: &Self::User,
+        configuration: &Self::Configuration,
+    ) -> impl Future<Output = laravel::Result<PageHeading>> + Send {
+        let _ = (page, user, configuration);
+        async { Ok(PageHeading::default()) }
+    }
+
+    /// The title of `record` on its pages, in its breadcrumbs and in its row. Without it, the record's
+    /// title is the value of its `record_title_attribute`, or else its route key.
+    fn record_title(record: &Self::Model) -> String {
+        let _ = record;
+        String::new()
+    }
+
+    /// Runs before a record is created by `user`, with the form's extra `input`.
+    fn before_create(input: &Self::Input, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (input, user);
+        async { Ok(()) }
+    }
+
+    /// Runs once `record` is created, with the form's extra `input`.
+    fn after_create(
+        record: &Self::Model,
+        input: &Self::Input,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, input, user);
+        async { Ok(()) }
+    }
+
+    /// Runs before `record` is saved, as it was before the save.
+    fn before_save(
+        record: &Self::Model,
+        input: &Self::Input,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, input, user);
+        async { Ok(()) }
+    }
+
+    /// Runs once `record` is saved.
+    fn after_save(
+        record: &Self::Model,
+        input: &Self::Input,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, input, user);
+        async { Ok(()) }
+    }
+
+    /// Runs before `record` is deleted.
+    fn before_delete(record: &Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async { Ok(()) }
+    }
+
+    /// Runs once `record` is deleted, with a copy of it as it was.
+    fn after_delete(record: &Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async { Ok(()) }
+    }
+
+    /// Runs before the user puts `records` in a reorderable table's order.
+    fn before_reorder(records: &[Self::Model], user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (records, user);
+        async { Ok(()) }
+    }
+
+    /// Runs once `records` hold their new positions.
+    fn after_reorder(records: &[Self::Model], user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (records, user);
+        async { Ok(()) }
+    }
+
+    /// Changes the form's valid values before a create writes them.
+    fn mutate_before_create(
+        data: &mut FormData<Self::Model>,
+        input: &Self::Input,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (data, input, user);
+        async { Ok(()) }
+    }
+
+    /// Changes the form's valid values before a save writes them to `record`.
+    fn mutate_before_save(
+        data: &mut FormData<Self::Model>,
+        record: &Self::Model,
+        input: &Self::Input,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (data, record, input, user);
+        async { Ok(()) }
+    }
+
+    /// Changes the values that the edit form shows of `record`.
+    fn mutate_before_fill(
+        data: &mut FormData<Self::Model>,
+        record: &Self::Model,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (data, record, user);
+        async { Ok(()) }
+    }
+
+    /// Creates the record from the form's valid `data` in place of the model's create. Without it,
+    /// the resource creates through its model, and the default is never called.
+    fn create_record(
+        data: FormData<Self::Model>,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<Self::Model>> + Send {
+        let _ = (data, user);
+        async {
+            Err(laravel::Error::msg(
+                "the resource creates its records through its model",
+            ))
+        }
+    }
+
+    /// Saves `data` to `record` in place of the model's update, and returns the record as saved.
+    /// Without it, the resource saves through its model, and the default is never called.
+    fn save_record(
+        record: Self::Model,
+        data: FormData<Self::Model>,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<Self::Model>> + Send {
+        let _ = (data, user);
+        async move { Ok(record) }
+    }
+
+    /// Deletes `record` in place of the model's delete. Without it, the resource deletes through its
+    /// model, and the default is never called.
+    fn delete_record(record: Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async {
+            Err(laravel::Error::msg(
+                "the resource deletes its records through its model",
+            ))
+        }
+    }
+
+    /// The reason that locks `record`'s form for `user`, which the edit page shows read-only under it
+    /// and an update answers with a `409`. A resource with it locks the record's row for each
+    /// update. Never by default.
+    fn form_locked(record: &Self::Model, user: &Self::User) -> impl Future<Output = Option<String>> + Send {
+        let _ = (record, user);
+        async { None }
+    }
+
+    /// The page that the create page leads to once it creates `record`. Without it, the record's
+    /// edit page, or the list when the user may not edit it.
+    fn create_page_redirect(record: &Self::Model) -> ResourcePage<'_, <Self::Model as RouteModel>::Key>
+    where
+        Self::Model: RouteModel,
+    {
+        let _ = record;
+        ResourcePage::Index
+    }
+
+    /// The page that the edit page leads to once it saves `record`. Without it, the edit page stays.
+    fn edit_page_redirect(record: &Self::Model) -> ResourcePage<'_, <Self::Model as RouteModel>::Key>
+    where
+        Self::Model: RouteModel,
+    {
+        let _ = record;
+        ResourcePage::Index
+    }
+
+    /// The toast once `record` is created, or `None` for no toast. Without it, the page toasts
+    /// "Created.".
+    fn created_notification(record: &Self::Model) -> Option<Notification> {
+        let _ = record;
+        None
+    }
+
+    /// The toast once `record` is saved, or `None` for no toast. Without it, the page toasts "Saved.".
+    fn saved_notification(record: &Self::Model) -> Option<Notification> {
+        let _ = record;
+        None
+    }
+
+    /// Changes the global search's query for `search`, as to load the relations that the results
+    /// show. Needs `globally_searchable_attributes`.
+    fn modify_global_search_query(query: Builder<Self::Model>, search: &str) -> Builder<Self::Model> {
+        let _ = search;
+        query
+    }
+
+    /// The title of `record` among the global search's results. Without it, the record's title.
+    fn global_search_result_title(record: &Self::Model) -> String {
+        Self::record_title(record)
+    }
+
+    /// The details under `record`'s title among the global search's results. None by default.
+    fn global_search_result_details(record: &Self::Model) -> Vec<(Label, String)> {
+        let _ = record;
+        Vec::new()
+    }
+
+    /// Where `record`'s result leads, in place of its edit or View page. `None` by default.
+    fn global_search_result_url(record: &Self::Model) -> Option<String> {
+        let _ = record;
+        None
+    }
+
+    /// The links beside each of the global search's results. None by default.
+    fn global_search_result_actions() -> Vec<UrlAction<Self::Model>> {
+        Vec::new()
+    }
+}
+
+/// The hooks of a relation manager, which `#[halogen::relation_manager]` goes on:
+///
+/// ```ignore
+/// #[halogen::relation_manager(relationship = User::posts)]
+/// impl halogen::RelationManagerHooks for PostsRelationManager {
+///     fn form(form: Form<Post>) -> Form<Post> {
+///         form.components((TextInput::new(Post::title).required(),))
+///     }
+///
+///     fn table(table: Table<Post>) -> Table<Post> {
+///         table.columns((TextColumn::new(Post::title),))
+///     }
+/// }
+/// ```
+///
+/// The attribute declares `Owner`, the model of `relationship`, `Input` from `input = ..` and
+/// `JoinRow` from `join_row_form`, each `()` without it. The manager's records are the related
+/// model's resource's, whose query narrows them and whose titles and pages they take, so the manager
+/// has neither. Read the [relation managers guide](https://halogenhq.dev/rust/docs/0.x/resources/relation-managers).
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a relation manager",
+    label = "no `impl halogen::RelationManagerHooks` for this type",
+    note = "add `#[halogen::relation_manager(relationship = ..)]` to an `impl halogen::RelationManagerHooks for \
+            {Self}` block with `fn form` and `fn table`"
+)]
+pub trait RelationManagerHooks: ModelResource + Sized {
+    /// The extra input that the form sends beside its model's columns, as `input = ..` declares it.
+    type Input: Input;
+
+    /// The model that owns the related records: `User` in `relationship = User::posts`.
+    type Owner: Send + Sync + 'static;
+
+    /// The join row of a `#[belongs_to_many]` relation, whose fields `join_row_form` lays out. `()`
+    /// without one.
+    type JoinRow: Send + Sync + 'static;
+
+    /// The form of the create and edit modals, built on `form`.
+    fn form(form: Form<Self::Model>) -> Form<Self::Model>;
+
+    /// The tab's table, built on `table`.
+    fn table(table: Table<Self::Model>) -> Table<Self::Model>;
+
+    /// The fields that `AttachAction`'s modal adds to fill each join row. None by default.
+    fn join_row_form(form: Form<Self::JoinRow>) -> Form<Self::JoinRow> {
+        form
+    }
+
+    /// The rules that the form's input meets beyond its fields' own. None by default.
+    fn rules(user: &Self::User, record: Option<&Self::Model>) -> Rules<Self::Model> {
+        let _ = (user, record);
+        Rules::new()
+    }
+
+    /// The export of the owner's related records. Without it, the manager exports nothing.
+    fn export(action: ExportAction<Self::Model>) -> ExportAction<Self::Model> {
+        action
+    }
+
+    /// The import of related records from a file. Without it, the manager imports nothing.
+    fn import(action: ImportAction<Self::Model>) -> ImportAction<Self::Model> {
+        action
+    }
+
+    /// The actions of each row. Without it, a row shows Edit and Delete.
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+    }
+
+    /// The actions on the selected rows. None by default.
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions
+    }
+
+    /// The actions in the tab's header. Without it, the header shows Create.
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+        actions
+    }
+
+    /// The tab's badge for `owner`, such as a count. None by default.
+    fn badge(owner: &Self::Owner) -> impl Future<Output = laravel::Result<Option<Badge>>> + Send {
+        let _ = owner;
+        async { Ok(None) }
+    }
+
+    /// Whether the tab shows for `owner`. Always by default.
+    fn is_visible(owner: &Self::Owner) -> bool {
+        let _ = owner;
+        true
+    }
+
+    /// Runs before a record is created by `user`, with the form's extra `input`.
+    fn before_create(input: &Self::Input, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (input, user);
+        async { Ok(()) }
+    }
+
+    /// Runs once `record` is created.
+    fn after_create(
+        record: &Self::Model,
+        input: &Self::Input,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, input, user);
+        async { Ok(()) }
+    }
+
+    /// Runs before `record` is saved, as it was before the save.
+    fn before_save(
+        record: &Self::Model,
+        input: &Self::Input,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, input, user);
+        async { Ok(()) }
+    }
+
+    /// Runs once `record` is saved.
+    fn after_save(
+        record: &Self::Model,
+        input: &Self::Input,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, input, user);
+        async { Ok(()) }
+    }
+
+    /// Runs before `record` is deleted.
+    fn before_delete(record: &Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async { Ok(()) }
+    }
+
+    /// Runs once `record` is deleted, with a copy of it as it was.
+    fn after_delete(record: &Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async { Ok(()) }
+    }
+
+    /// Changes the form's valid values before a create writes them.
+    fn mutate_before_create(
+        data: &mut FormData<Self::Model>,
+        input: &Self::Input,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (data, input, user);
+        async { Ok(()) }
+    }
+
+    /// Changes the form's valid values before a save writes them to `record`.
+    fn mutate_before_save(
+        data: &mut FormData<Self::Model>,
+        record: &Self::Model,
+        input: &Self::Input,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (data, record, input, user);
+        async { Ok(()) }
+    }
+
+    /// Changes the values that the edit modal shows of `record`.
+    fn mutate_before_fill(
+        data: &mut FormData<Self::Model>,
+        record: &Self::Model,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (data, record, user);
+        async { Ok(()) }
+    }
+
+    /// Creates the record from the form's valid `data` in place of the relation's create. Without it,
+    /// the manager creates through the relation, and the default is never called.
+    fn create_record(
+        data: FormData<Self::Model>,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<Self::Model>> + Send {
+        let _ = (data, user);
+        async {
+            Err(laravel::Error::msg(
+                "the relation manager creates its records through its relation",
+            ))
+        }
+    }
+
+    /// Saves `data` to `record` in place of the model's update. Without it, the manager saves through
+    /// the model, and the default is never called.
+    fn save_record(
+        record: Self::Model,
+        data: FormData<Self::Model>,
+        user: &Self::User,
+    ) -> impl Future<Output = laravel::Result<Self::Model>> + Send {
+        let _ = (data, user);
+        async move { Ok(record) }
+    }
+
+    /// Deletes `record` in place of the related resource's delete. Without it, the manager deletes
+    /// through the related resource, and the default is never called.
+    fn delete_record(record: Self::Model, user: &Self::User) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (record, user);
+        async {
+            Err(laravel::Error::msg(
+                "the relation manager deletes its records through the related resource",
+            ))
+        }
+    }
+
+    /// The reason that locks `record`'s edit modal for `user`. Never by default.
+    fn form_locked(record: &Self::Model, user: &Self::User) -> impl Future<Output = Option<String>> + Send {
+        let _ = (record, user);
+        async { None }
+    }
+
+    /// The toast once `record` is created, or `None` for no toast. Without it, the modal toasts
+    /// "Created.".
+    fn created_notification(record: &Self::Model) -> Option<Notification> {
+        let _ = record;
+        None
+    }
+
+    /// The toast once `record` is saved, or `None` for no toast. Without it, the modal toasts
+    /// "Saved.".
+    fn saved_notification(record: &Self::Model) -> Option<Notification> {
+        let _ = record;
+        None
+    }
+}
+
+/// The hooks of a resource over a record store, which `#[halogen::resource(store = ..)]` goes on:
+///
+/// ```ignore
+/// #[halogen::resource(store = MediaStore, policy = MediaPolicy)]
+/// impl halogen::StoreHooks for MediaResource {
+///     fn form(form: Form<Media>) -> Form<Media> {
+///         form.components((TextInput::new(Media::name).required(),))
+///     }
+///
+///     fn table(table: Table<Media>) -> Table<Media> {
+///         table.columns((TextColumn::new(Media::name),))
+///     }
+/// }
+/// ```
+///
+/// The store lists, finds and writes the records, and filters, searches and sorts them itself, so a
+/// store-backed resource has the hooks that lay out its pages alone. Read the
+/// [record stores guide](https://halogenhq.dev/rust/docs/0.x/resources/record-stores).
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a resource over a record store",
+    label = "no `impl halogen::StoreHooks` for this type",
+    note = "add `#[halogen::resource(store = .., policy = ..)]` to an `impl halogen::StoreHooks for {Self}` block \
+            with `fn form` and `fn table`"
+)]
+pub trait StoreHooks: StoreResource {
+    /// The create and edit form, built on `form`.
+    fn form(form: Form<Self::Model>) -> Form<Self::Model>;
+
+    /// The list's table, built on `table`.
+    fn table(table: Table<Self::Model>) -> Table<Self::Model>;
+
+    /// What the View page shows. Without it, the View page shows the form read-only.
+    fn infolist(infolist: Infolist<Self::Model>) -> Infolist<Self::Model> {
+        infolist
+    }
+
+    /// The rules that the form's input meets beyond its fields' own. None by default.
+    fn rules(user: &Self::User, record: Option<&Self::Model>) -> Rules<Self::Model> {
+        let _ = (user, record);
+        Rules::new()
+    }
+
+    /// The actions of each row. Without it, Edit and Delete, as far as the store writes.
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+    }
+
+    /// The actions on the selected rows. Without it, Delete, when the store deletes.
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions
+    }
+
+    /// The edit page's header actions. Without it, View and Delete.
+    fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+    }
+
+    /// The View page's header actions. Without it, Edit.
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+    }
+}

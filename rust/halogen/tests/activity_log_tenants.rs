@@ -177,7 +177,7 @@ impl BulkCollectionAction<ImageResource> for Shortlist {
     without_create_page,
     without_edit_page
 )]
-impl ImageResource {
+impl halogen::StoreHooks for ImageResource {
     fn form(form: Form<Image>) -> Form<Image> {
         form.components((TextInput::new(Image::name),))
     }
@@ -215,7 +215,7 @@ impl ImageResource {
     without_edit_page,
     without_activity_log
 )]
-impl ArchiveResource {
+impl halogen::StoreHooks for ArchiveResource {
     fn form(form: Form<Image>) -> Form<Image> {
         form.components((TextInput::new(Image::name),))
     }

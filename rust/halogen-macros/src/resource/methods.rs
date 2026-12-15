@@ -1,13 +1,38 @@
 //! The resource's methods that a table's filters, searches, sorts, tabs and ternary filters call
-//! by name, with the signatures that they take.
+//! by name, with the signatures that they take. They aren't hooks, so the attribute takes them out
+//! of the hooks' `impl` into an inherent one.
 
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
 use syn::visit::{self, Visit};
-use syn::{Expr, Ident, ImplItem, LitStr};
+use syn::{Expr, Ident, ImplItem, ImplItemFn, LitStr, Type};
 
-use super::hooks::{check_hook_names, hook_call, takes_guests};
 use crate::columns::is_relationship_constraint;
+
+/// Whether `function`'s second parameter, the user of a marked method, is an `Option`, as in
+/// `user: Option<&User>`, so that a guest's list runs it with `None`. A method that takes `&User`
+/// reaches no record for a guest, as a policy method that takes `&User` denies one.
+fn takes_guests(function: &ImplItemFn) -> bool {
+    let Some(syn::FnArg::Typed(user)) = function.sig.inputs.iter().nth(1) else {
+        return false;
+    };
+    matches!(&*user.ty, Type::Path(path) if path.path.segments.last().is_some_and(|segment| segment.ident == "Option"))
+}
+
+/// `call`, a marked method's call with `user`, for a user or a guest: a method that `takes_guests`
+/// runs with `user` as it is, and one that takes `&User` runs for a user, while a guest reaches no
+/// record of `builder`.
+fn guarded(takes_guests: bool, builder: TokenStream, call: TokenStream) -> TokenStream {
+    match takes_guests {
+        true => call,
+        false => quote! {
+            match user {
+                ::core::option::Option::Some(user) => #call,
+                ::core::option::Option::None => reaches_nothing(#builder),
+            }
+        },
+    }
+}
 
 /// A method that applies a `QueryFilter` of the table, as in `#[filter("mine")] fn mine(..)`.
 pub(super) struct FilterMethod {
@@ -182,6 +207,8 @@ pub(super) struct Marks {
     pub(super) sort: Vec<FilterMethod>,
     pub(super) tab: Vec<FilterMethod>,
     pub(super) ternary: Vec<FilterMethod>,
+    /// The marked methods, which the expansion declares in an inherent `impl` of the resource.
+    pub(super) methods: Vec<ImplItem>,
     /// A `#[filter]` method's signature after its name, for the errors.
     filter_signature: String,
 }
@@ -196,9 +223,9 @@ pub(super) struct MarkedCalls {
 }
 
 impl Marks {
-    /// The marked methods of `items`, an `impl` of a resource of `model_name` for `user_name`, and
-    /// the check that every other method of it is one that the resource reads.
-    pub(super) fn take(items: &mut [ImplItem], model_name: &Ident, user_name: &Ident) -> syn::Result<Self> {
+    /// The marked methods of `items`, an `impl` of a resource of `model_name` for `user_name`, which
+    /// it takes out of `items`.
+    pub(super) fn take(items: &mut Vec<ImplItem>, model_name: &Ident, user_name: &Ident) -> syn::Result<Self> {
         let filter_signature = format!(
             "(query: Builder<{model_name}>, user: &{user_name}, value: &FilterValue) -> Builder<{model_name}>`, or with \
              a form, `input: &YourInput"
@@ -214,22 +241,28 @@ impl Marks {
         let ternary_signature =
             format!("(query: Builder<{model_name}>, user: &{user_name}, value: Option<bool>) -> Builder<{model_name}>");
         let ternary_methods = named_methods(items, Marked::TERNARY, &ternary_signature)?;
-        check_hook_names(
-            items,
-            &[
-                &filter_methods,
-                &search_methods,
-                &sort_methods,
-                &tab_methods,
-                &ternary_methods,
-            ],
-        )?;
+        let marked: Vec<&Ident> = [
+            &filter_methods,
+            &search_methods,
+            &sort_methods,
+            &tab_methods,
+            &ternary_methods,
+        ]
+        .into_iter()
+        .flatten()
+        .map(|method| &method.method)
+        .collect();
+        let (methods, hooks): (Vec<ImplItem>, Vec<ImplItem>) = std::mem::take(items)
+            .into_iter()
+            .partition(|item| matches!(item, ImplItem::Fn(function) if marked.contains(&&function.sig.ident)));
+        *items = hooks;
         Ok(Self {
             filter: filter_methods,
             search: search_methods,
             sort: sort_methods,
             tab: tab_methods,
             ternary: ternary_methods,
+            methods,
             filter_signature,
         })
     }
@@ -263,7 +296,7 @@ impl Marks {
                  method,
                  takes_guests,
              }| {
-                let call = hook_call(
+                let call = guarded(
                     *takes_guests,
                     quote!(builder),
                     quote_spanned!(method.span()=> #resource::#method(builder, user, &argument)),
@@ -280,7 +313,7 @@ impl Marks {
                  method,
                  takes_guests,
              }| {
-                let call = hook_call(
+                let call = guarded(
                     *takes_guests,
                     quote!(builder),
                     quote_spanned!(method.span()=> #resource::#method(builder, user, search)),
@@ -297,7 +330,7 @@ impl Marks {
                  method,
                  takes_guests,
              }| {
-                let call = hook_call(
+                let call = guarded(
                     *takes_guests,
                     quote!(builder),
                     quote_spanned!(method.span()=> #resource::#method(builder, user)),
@@ -311,7 +344,7 @@ impl Marks {
                  method,
                  takes_guests,
              }| {
-                let call = hook_call(
+                let call = guarded(
                     *takes_guests,
                     quote!(builder),
                     quote_spanned!(method.span()=> #resource::#method(builder, user, value)),
@@ -326,5 +359,25 @@ impl Marks {
             tab: tab_calls.collect(),
             ternary: ternary_calls.collect(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_marked_method_runs_for_guests_when_its_user_is_an_option() {
+        let method = |function: &str| takes_guests(&syn::parse_str::<ImplItemFn>(function).unwrap());
+        assert!(method(
+            "fn mine(query: Builder<Post>, user: Option<&User>, _: &FilterValue) -> Builder<Post> { query }"
+        ));
+        assert!(method(
+            "fn mine(query: Builder<Post>, user: core::option::Option<&User>, _: &FilterValue) -> Builder<Post> { query }"
+        ));
+        assert!(!method(
+            "fn mine(query: Builder<Post>, user: &User, _: &FilterValue) -> Builder<Post> { query }"
+        ));
+        assert!(!method("fn sort(query: Builder<Post>) -> Builder<Post> { query }"));
     }
 }

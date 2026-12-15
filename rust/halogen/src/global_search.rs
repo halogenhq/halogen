@@ -10,7 +10,7 @@
 //!     globally_searchable_attributes = [Post::title, Post::excerpt, (Post::user, User::name)],
 //!     global_search_results_limit = 5,
 //! )]
-//! impl PostResource {
+//! impl halogen::ResourceHooks for PostResource {
 //!     fn global_search_result_details(post: &Post) -> Vec<(Label, String)> {
 //!         vec![("Author".into(), post.user.name.clone())]
 //!     }
@@ -33,7 +33,7 @@
 //! navigation label, as its sidebar item names it, and each detail's label is words or a key of a
 //! [`Catalog`](crate::i18n::Catalog), worded in the request's locale.
 //!
-//! The optional hooks of the resource's `impl`:
+//! The optional hooks of the resource's [`ResourceHooks`](crate::ResourceHooks):
 //!
 //! | Hook | Default |
 //! |---|---|
@@ -53,12 +53,19 @@
 //! a group of their own under its label, after the resources' groups.
 
 use std::marker::PhantomData;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
+use laravel::task;
+
+use crate::Resource;
 use crate::action::UrlAction;
+use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::model_column::{HasRelation, ModelColumn};
+use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
-use crate::schema;
+use crate::schema::{self, GlobalSearchResultGroup};
 use crate::table::Table;
 use crate::url::is_safe_url;
 
@@ -374,6 +381,121 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
     }
 }
 
+/// How long a search may take in all: a resource whose query hasn't answered by then is left out,
+/// so that one slow table never holds the palette's results back.
+const BUDGET: Duration = Duration::from_secs(2);
+
+/// How many resources search at once, so that a panel of many searchable resources leaves the
+/// database's pool to the other requests.
+const CONCURRENCY: usize = 4;
+
+/// The longest search that a resource matches, as the list's search box and Filament's
+/// `HasGlobalSearch` cut it.
+const MAX_LENGTH: usize = 1_000;
+
+/// The query string's `search`, trimmed and cut to [`MAX_LENGTH`] characters.
+pub(crate) fn search_term(query: &str) -> String {
+    form_urlencoded::parse(query.as_bytes())
+        .find(|(key, _)| key == "search")
+        .map(|(_, value)| value.trim().chars().take(MAX_LENGTH).collect::<String>())
+        .map(|search| search.trim_end().to_owned())
+        .unwrap_or_default()
+}
+
+/// The groups of `resources`, of the panel's searchable resources in their order, that find a
+/// record for `user`, then with `with_providers`, the groups of the panel's providers.
+pub(crate) async fn groups<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    search: &str,
+    resources: Vec<&Arc<dyn Resource<U>>>,
+    with_providers: bool,
+) -> laravel::Result<Vec<GlobalSearchResultGroup>> {
+    let deadline = Instant::now() + BUDGET;
+    let found = task::map(resources, CONCURRENCY, async |resource: &Arc<dyn Resource<U>>| {
+        let Some(searchable) = resource.global_search() else {
+            return Ok(None);
+        };
+        let found = match resource.identity().parent_model() {
+            None => searchable.search(user, search),
+            Some(_) => match panel.parent_of(&**resource) {
+                Some(parent) => searchable.search_nested(user, search, &**parent),
+                None => return Ok(None),
+            },
+        };
+        let left = deadline.saturating_duration_since(Instant::now());
+        match task::timeout(left, found).await {
+            Ok(group) => group,
+            Err(_) => {
+                tracing::warn!(
+                    resource = resource.identity().slug(),
+                    "the global search left out a resource whose query ran over its budget"
+                );
+                Ok(None)
+            }
+        }
+    })
+    .await?;
+    let providers = panel
+        .features
+        .global_search
+        .as_ref()
+        .filter(|_| with_providers)
+        .map(|search| search.providers.as_slice())
+        .unwrap_or_default();
+    let provided = task::map(providers.iter(), CONCURRENCY, async |provider| -> laravel::Result<_> {
+        let left = deadline.saturating_duration_since(Instant::now());
+        let id = provider.id();
+        match task::timeout(left, provider.results(user, search)).await {
+            Ok(results) => Ok(Some(GlobalSearchResultGroup {
+                resource: None,
+                provider: Some(id.to_owned()),
+                label: provider.label().text(),
+                results: safe_results(id, results?),
+            })),
+            Err(_) => {
+                tracing::warn!(
+                    provider = id,
+                    "the global search left out a provider whose search ran over its budget"
+                );
+                Ok(None)
+            }
+        }
+    })
+    .await?;
+    Ok(found
+        .into_iter()
+        .chain(provided)
+        .flatten()
+        .filter(|group| !group.results.is_empty())
+        .collect())
+}
+
+/// The panel's searchable resources in the order their groups show: by `global_search_sort`, a
+/// resource without one at 0, and then as the panel registered them. A resource that the panel
+/// registers more than once, with a configuration, is searched in its first registration alone, so
+/// that a record shows once.
+pub(crate) fn searched<U>(panel: &AnyPanel<U>) -> Vec<&Arc<dyn Resource<U>>> {
+    let mut resources: Vec<_> = panel
+        .resources
+        .iter()
+        .filter(|resource| resource.global_search().is_some())
+        .filter(|resource| {
+            panel
+                .resource_slugs
+                .values()
+                .any(|slug| slug == resource.identity().slug())
+        })
+        .collect();
+    resources.sort_by_key(|resource| {
+        resource
+            .global_search()
+            .and_then(|search| search.global_search_sort())
+            .unwrap_or(0)
+    });
+    resources
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -546,5 +668,16 @@ mod tests {
                 open_url_in_new_tab: true,
             }]
         );
+    }
+
+    #[test]
+    fn the_search_term_is_trimmed_and_cut_to_a_thousand_characters() {
+        assert_eq!(search_term("search=%20rust%20release%20"), "rust release");
+        assert_eq!(search_term("page=2"), "");
+        assert_eq!(search_term("search=+++"), "");
+        let long = format!("search={}", "a".repeat(1_200));
+        assert_eq!(search_term(&long).chars().count(), MAX_LENGTH);
+        let cut = format!("search={}%20b", "a".repeat(999));
+        assert_eq!(search_term(&cut), "a".repeat(999), "the cut leaves no trailing space");
     }
 }

@@ -27,7 +27,7 @@ use crate::models::{AgendaItem, AgendaItemPolicy, Meetup, User};
     record_title_attribute = AgendaItem::title,
     globally_searchable_attributes = [AgendaItem::title]
 )]
-impl AgendaItemResource {
+impl halogen::ResourceHooks for AgendaItemResource {
     /// The slots that no speaker has agreed to yet, on the meetup's Agenda item, which the editors
     /// chase before the programme goes to print.
     async fn navigation_badge(_user: &User, meetup: &Meetup) -> laravel::Result<Option<Badge>> {

@@ -59,11 +59,11 @@ The [navigation](../panels/navigation.md) shows the item to a user whose policy 
 
 ## Count work on the item [#show-a-badge-on-the-item]
 
-The orders item counts the processing orders in `navigation_badge`. It starts from `Self::scoped_query(user)?`, so the count takes in only the orders that user can reach. A count above zero shows as a warning badge, and zero returns `None`, which shows none.
+The orders item counts the processing orders in the `async` hook `navigation_badge`. It starts from `Self::scoped_query(user)?`, so the count takes in only the orders that user can reach. A count above zero shows as a warning badge, and zero returns `None`, which shows none. A resource that isn't nested receives its parent as `&()`.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/4]{meta='title="src/admin/resources/orders.rs"'}
 
-Badges load after the page does. In a cluster, they show in its sub-navigation. A [nested resource's badge](nested-resources.md#count-records-on-the-parents-sub-navigation) takes the parent record as well and shows under it.
+Badges load after the page does. In a cluster, they show in its sub-navigation. A [nested resource's badge](nested-resources.md#count-records-on-the-parents-sub-navigation) takes its parent record and shows under it.
 
 ## Name individual records
 
@@ -71,13 +71,13 @@ Badges load after the page does. In a cluster, they show in its sub-navigation. 
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/5]{meta='title="src/admin/resources/orders.rs"'}
 
-The title function is synchronous and reads the customer that `query` loads. A save can hand back an order whose relations aren't loaded: `try_loaded()` then gives `None`, and the toast names the order by its number.
+The `record_title` hook isn't `async`: it reads the customer that `query` loads. A save can hand back an order whose relations aren't loaded: `try_loaded()` then gives `None`, and the toast names the order by its number.
 
-A record's title also shows in headings, browser tabs, breadcrumbs, confirmations and bulk results. A relation manager titles its records with the related resource's title, and a `record_title` on a manager fails to compile.
+A record's title also shows in headings, browser tabs, breadcrumbs, confirmations and bulk results. A relation manager titles its records with the related resource's title, and `RelationManagerHooks` has no `record_title`.
 
 ## Word the page headings
 
-Each page's heading comes from a catalog message, such as `resources.pages.create.title`, over the resource's labels and the record's title. `page_heading` words it yourself: here the list reminds the team when orders ship, and a shipped order's edit page says that it has left.
+Each page's heading comes from a catalog message, such as `resources.pages.create.title`, over the resource's labels and the record's title. `record_heading` words it yourself: here the list reminds the team when orders ship, and a shipped order's edit page says that it has left.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/6]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -90,7 +90,7 @@ The hook returns a `PageHeading`, and each field it sets replaces one part of th
 | `subheading` | A line below the heading |
 | `breadcrumb` | The [last breadcrumb](../panels/breadcrumbs.md) |
 
-A field left `None` keeps its default. The hook takes the page as a `ResourcePage`, the type that [typed links](linking.md) name: `Index`, `Create`, `Edit(&record)` or `View(&record)`. A hook that takes a `RecordLessPage` instead words the list and the create page alone. It runs on every visit, takes the user and may be async. A relation manager has no page of its own, so it can't declare one.
+A field left `None` keeps its default. `record_heading` takes the page as a `ResourcePage`, the type that [typed links](linking.md) name: `Index`, `Create`, `Edit(&record)` or `View(&record)`, so the edit and View pages read the record for it. `page_heading` takes a `RecordLessPage` instead and words the list and the create page alone, which read no record. A resource writes one of the two. Both are `async`, run on every visit and take the user and the registration's configuration, `&()` without one. A relation manager has no page of its own, and `RelationManagerHooks` has neither hook.
 
 ## Register a resource twice [#register-a-configured-resource]
 
@@ -107,7 +107,7 @@ Each method of the configuration overrides one part of the resource for its regi
 | `navigation_label` | The resource's navigation label |
 | `has_create_page` | `true`. With `false`, the list offers no creation, and Create and Store answer `404`. |
 
-`query` and `page_heading` may take the configuration as their third argument. The panel's module brings `OrderList` and `OrderResource` into scope, registers the default with `resource` and the packing queue with `configured_resource`.
+`configuration = OrderList` makes `OrderList` the `Configuration` of the resource's `ResourceHooks`, which `query`, `page_heading` and `record_heading` take as their third argument. The panel's module brings `OrderList` and `OrderResource` into scope, registers the default with `resource` and the packing queue with `configured_resource`.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/8]{meta='title="src/admin/mod.rs"'}
 

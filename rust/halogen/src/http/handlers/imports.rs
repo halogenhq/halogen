@@ -7,11 +7,11 @@ use serde_json::{Map, Value};
 use crate::PanelId;
 use crate::events::{ImportStarted, dispatch_security};
 use crate::export::{owner, place};
-use crate::http::handlers::relation_managers::bind;
 use crate::http::{PanelUser, throttle};
 use crate::import::{MAX_COLUMNS, QueuedImport, Refused};
 use crate::panel::AnyPanel;
 use crate::relation_manager::Managed;
+use crate::relation_manager::bind;
 use crate::resource::ResourceAbility;
 use crate::schema::Status;
 use crate::tenancy::Segments;
@@ -172,7 +172,7 @@ pub(crate) mod example {
 
     use crate::export::{Csv, ExportFormat};
     use crate::http::PanelUser;
-    use crate::http::handlers::relation_managers::bind;
+    use crate::relation_manager::bind;
     use crate::resource::ResourceAbility;
     use crate::{Panel, Resource};
 
@@ -226,10 +226,10 @@ pub(crate) mod failures {
     use crate::export::{Csv, ExportFormat, file_path, owner, place, workplace_owner};
     use crate::http::PanelUser;
     use crate::http::handlers::exports::files::{download, expired, is_id};
-    use crate::http::handlers::relation_managers::bind;
     use crate::import::failures_name;
     use crate::panel::AnyPanel;
     use crate::relation_manager::Managed;
+    use crate::relation_manager::bind;
     use crate::resource::ResourceAbility;
     use crate::workplace::Workplace;
     use crate::{Panel, Resource};

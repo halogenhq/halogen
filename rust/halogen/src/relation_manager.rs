@@ -1,12 +1,13 @@
 //! Relation managers: tables of a record's related records under its edit and View pages, each in
 //! a tab, as Filament's are.
 //!
-//! A relation manager is an `impl` block under `#[halogen::relation_manager]`, with `form` and
-//! `table` functions typed by the related model, as a resource's are:
+//! A relation manager is an `impl` of [`RelationManagerHooks`](crate::RelationManagerHooks) under
+//! `#[halogen::relation_manager]`, with `form` and `table` functions typed by the related model, as a
+//! resource's are:
 //!
 //! ```ignore
 //! #[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title)]
-//! impl PostsRelationManager {
+//! impl halogen::RelationManagerHooks for PostsRelationManager {
 //!     fn form(form: Form<Post>) -> Form<Post> {
 //!         form.components((TextInput::new(Post::title).required(),))
 //!     }
@@ -55,7 +56,7 @@ use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions, Resource};
 use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption, names};
 use crate::table::Table;
-use crate::{Badge, Width};
+use crate::{Badge, ResourcePage, Width};
 
 /// The query string key that names the open manager tab, such as `?relation=posts`.
 pub const RELATION: &str = "relation";
@@ -299,12 +300,74 @@ pub(crate) async fn reach<'a, U: PanelUser>(
     manager: Option<&Managed>,
 ) -> laravel::Result<Reached<'a, U>> {
     Ok(match manager {
-        Some(managed) => Reached::Manager(
-            crate::http::handlers::relation_managers::bind(panel, user, slug, &managed.owner, &managed.relation)
-                .await?,
-        ),
+        Some(managed) => Reached::Manager(bind(panel, user, slug, &managed.owner, &managed.relation).await?),
         None => Reached::Resource(panel.resource_at(user, slug).await?),
     })
+}
+
+/// The manager of `relation` on the record of `slug` whose route key is `key`, bound to it as its
+/// edit page authorizes it. An unknown resource, record or relation is a `404`, and a user whom the
+/// owner's or the related resource's policy denies gets a `403`. A queued run's job binds it so too.
+pub(crate) async fn bind<'a, U: PanelUser>(
+    panel: &'a AnyPanel<U>,
+    user: &U,
+    slug: &str,
+    key: &str,
+    relation: &str,
+) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
+    bind_on(panel, user, slug, key, relation, Operation::Edit).await
+}
+
+/// The manager of `relation`, bound to its owner as `page` authorizes it: the View page's managers
+/// only read. A relation page is a page of the owner's that the user may view, so its manager needs
+/// the owner's `view` alone, and the related policy authorizes each of its writes, as every
+/// manager's does.
+pub(crate) async fn bind_on<'a, U: PanelUser>(
+    panel: &'a AnyPanel<U>,
+    user: &U,
+    slug: &str,
+    key: &str,
+    relation: &str,
+    page: Operation,
+) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
+    // A nested resource bound to its parent record finds the owner under that record, and shares
+    // the managers of the resource as the panel registered it.
+    let resource = panel.resource_at(user, slug).await?;
+    let registered = panel
+        .registered(slug)?
+        .schema()
+        .relation_managers()
+        .iter()
+        .find(|registered| registered.manager().relationship() == relation)
+        .ok_or_else(|| laravel::abort(404))?;
+    let manager = registered.manager();
+    let page = match registered.is_page() {
+        true => Operation::View,
+        false => page,
+    };
+    let owner = resource
+        .authorization()
+        .owner(user, ResourcePage::of_record(page, key))
+        .await?;
+    let related = related_for(panel, user, manager.related_model()).await?;
+    let bound = manager.bind(owner, related)?;
+    if !bound.is_visible() {
+        return Err(laravel::abort(404));
+    }
+    Ok(bound)
+}
+
+/// The panel's resource of a manager's related model, which must let `user` list its records.
+pub(crate) async fn related_for<'a, U: PanelUser>(
+    panel: &'a AnyPanel<U>,
+    user: &U,
+    model: std::any::TypeId,
+) -> laravel::Result<&'a dyn Resource<U>> {
+    let related = panel.resource_of(model).ok_or_else(|| laravel::abort(404))?;
+    if !related.authorization().can_view_any(Some(user)).await? {
+        return Err(laravel::abort(403));
+    }
+    Ok(&**related)
 }
 
 /// The built-in Export and Import that a relation manager with `fn export` and `fn import` shows in

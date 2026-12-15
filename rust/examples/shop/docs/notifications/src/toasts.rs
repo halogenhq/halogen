@@ -52,14 +52,18 @@ pub mod send_feedback_hook_handler {
     use crate::models::{Product, ProductPolicy, ProductStatus, User};
 
     #[halogen::resource(model = Product, policy = ProductPolicy)]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((TextInput::new(Product::name),))
         }
         fn table(table: Table<Product>) -> Table<Product> {
             table.columns((TextColumn::new(Product::name),))
         }
-        async fn after_save(product: &Product, _user: &User) -> laravel::Result<()> {
+        async fn after_save(
+            product: &Product,
+            _input: &(),
+            _user: &User,
+        ) -> laravel::Result<()> {
             if product.status == ProductStatus::Active && product.stock == 0 {
                 Notification::new(format!("{} is out of stock", product.name))
                     .body("The store shows it as sold out until you restock it.")

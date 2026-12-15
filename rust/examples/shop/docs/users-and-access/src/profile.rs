@@ -22,7 +22,7 @@ pub mod generate_account_page {
     }
 
     #[halogen::page(slug = "profile", title = "Profile", policy = AdminPolicy::view_panel)]
-    impl ProfilePage {
+    impl halogen::Page for ProfilePage {
         fn components(form: Form<Profile>) -> Form<Profile> {
             form.components((
                 TextInput::new(Profile::name).required().max_length(255),
@@ -38,12 +38,12 @@ pub mod generate_account_page {
             ))
         }
 
-        fn mount(user: &User) -> laravel::Result<Profile> {
-            Ok(Profile {
+        async fn mount(user: &User) -> laravel::Result<Option<Profile>> {
+            Ok(Some(Profile {
                 name: user.name.clone(),
                 email: user.email.clone(),
                 current_password: None,
-            })
+            }))
         }
 
         async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {

@@ -92,6 +92,9 @@ pub trait ResourceConfiguration: Default + Send + Sync + 'static {
     }
 }
 
+/// The configuration of a resource that declares none, which its hooks take as `&()`.
+impl ResourceConfiguration for () {}
+
 /// `labels`, a resource's labels as it declares them, with what `configuration` changes of them, under
 /// the slug of the cluster that the configuration names, or else of `cluster`, the resource's own.
 pub fn configured_labels(

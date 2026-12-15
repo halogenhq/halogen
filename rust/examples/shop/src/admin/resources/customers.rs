@@ -28,7 +28,7 @@ use crate::models::{
     navigation_sort = 2,
     record_title_attribute = Customer::name
 )]
-impl CustomerResource {
+impl halogen::ResourceHooks for CustomerResource {
     //#region resources/imports/1
     fn import(action: ImportAction<Customer>) -> ImportAction<Customer> {
         action

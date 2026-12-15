@@ -82,7 +82,7 @@ fn the_boot_refuses_a_social_login_without_providers_with_one_twice_or_without_a
 }
 
 #[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "unlabeled-categories")]
-impl UnlabeledCategoryResource {
+impl halogen::ResourceHooks for UnlabeledCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name).required().label(""),
@@ -99,7 +99,7 @@ impl UnlabeledCategoryResource {
 }
 
 #[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "uploads")]
-impl UploadsResource {
+impl halogen::ResourceHooks for UploadsResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name).required(),
@@ -113,7 +113,7 @@ impl UploadsResource {
 }
 
 #[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "category-trees")]
-impl CategoryTreeResource {
+impl halogen::ResourceHooks for CategoryTreeResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name).required(),
@@ -139,7 +139,7 @@ impl CategoryTreeResource {
 }
 
 #[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "ruled-categories")]
-impl RuledCategoryResource {
+impl halogen::ResourceHooks for RuledCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name).required(),
@@ -158,7 +158,7 @@ impl RuledCategoryResource {
 
 /// Chooses a staff member for a post's fee, an amount rather than any relation's key.
 #[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "paid-posts")]
-impl PaidPostResource {
+impl halogen::ResourceHooks for PaidPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((Select::relationship(Post::fee, User::name),))
     }
@@ -178,7 +178,7 @@ pub struct AssignCategoryInput {
 }
 
 #[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "assigned-categories")]
-impl AssignedCategoryResource {
+impl halogen::ResourceHooks for AssignedCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name).required(),
@@ -259,7 +259,7 @@ fn every_misuse_fails_the_boot_in_one_report() {
 /// Places each action where it can't run: Edit on the list, which has no record, the import on the edit
 /// page, and an export that it doesn't configure.
 #[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "misplaced-posts")]
-impl MisplacedPostResource {
+impl halogen::ResourceHooks for MisplacedPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required(),))
     }
@@ -351,7 +351,7 @@ pub struct Feature;
 pub struct Pin;
 
 #[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "featured-categories")]
-impl FeaturedCategoryResource {
+impl halogen::ResourceHooks for FeaturedCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name).required(),

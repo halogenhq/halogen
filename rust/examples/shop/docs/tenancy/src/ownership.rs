@@ -36,7 +36,7 @@ pub mod own_records_through_tenant {
         tenant_ownership_relationship = Coupon::store_id,
         record_title_attribute = Coupon::code
     )]
-    impl CouponResource {
+    impl halogen::ResourceHooks for CouponResource {
         fn form(form: Form<Coupon>) -> Form<Coupon> {
             form.components((
                 TextInput::new(Coupon::code)
@@ -74,7 +74,7 @@ pub mod share_resource_deliberately {
         simple,
         record_title_attribute = Category::name
     )]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((TextInput::new(Category::name).required(),))
         }
@@ -122,7 +122,7 @@ pub mod own_records_through_join {
         tenant_ownership_relationship = Supplier::stores,
         record_title_attribute = Supplier::name
     )]
-    impl SupplierResource {
+    impl halogen::ResourceHooks for SupplierResource {
         fn form(form: Form<Supplier>) -> Form<Supplier> {
             form.components((
                 TextInput::new(Supplier::name).required().max_length(255),

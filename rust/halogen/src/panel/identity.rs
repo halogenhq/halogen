@@ -10,7 +10,7 @@ use super::{AnyPanel, LOGIN_PAGE, Panel, root};
 use crate::auth::PanelLogin;
 use crate::boot::short_name;
 use crate::http::PanelUser;
-use crate::http::handlers::auth as login;
+use crate::http::routes;
 use crate::panel_id::{PanelId, PanelKey};
 use crate::plugin::Target;
 use crate::renderer::{PanelRenderer, Renderer};
@@ -58,7 +58,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         panel.id = PanelKey::of::<W>();
         panel.root = root::<U, W>;
         if panel.auth.login.is_some() && !bound.iter().any(|what| what == LOGIN_PAGE) {
-            panel.auth.login = Some(login::routes::<PanelLogin<U>, W>);
+            panel.auth.login = Some(routes::login::<PanelLogin<U>, W>);
         }
         Panel {
             any,

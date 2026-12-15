@@ -84,7 +84,7 @@ pub mod show_count_beside_item {
         navigation_sort = 1,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required(),))
         }
@@ -93,7 +93,7 @@ pub mod show_count_beside_item {
             table.columns((TextColumn::new(Order::number),))
         }
 
-        async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+        async fn navigation_badge(user: &User, _: &()) -> laravel::Result<Option<Badge>> {
             let pending = OrderResource::scoped_query(user)?
                 .filter(Order::status.eq(OrderStatus::Pending))
                 .count()
@@ -128,7 +128,7 @@ pub mod nest_item_under_another {
         navigation_active_icon = Icon::FolderOpen,
         record_title_attribute = Category::name
     )]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((TextInput::new(Category::name).required(),))
         }

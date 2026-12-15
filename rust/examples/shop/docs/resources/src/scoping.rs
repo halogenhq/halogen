@@ -13,9 +13,16 @@ pub mod narrow_base_query {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         /// Archived products are the admins' to see: to the staff they don't exist.
-        pub fn query(query: Builder<Product>, user: &User) -> Builder<Product> {
+        fn query(
+            query: Builder<Product>,
+            user: Option<&User>,
+            _: &(),
+        ) -> Builder<Product> {
+            let Some(user) = user else {
+                return halogen::reaches_nothing(query);
+            };
             query.when(!user.is_admin(), |query| {
                 query.filter(Product::status.ne(ProductStatus::Archived))
             })

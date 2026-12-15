@@ -78,12 +78,12 @@ pub mod implement_source_page {
     }
 
     #[halogen::page(policy = AdminPolicy::view_panel)]
-    impl ShippingRatesPage {
+    impl halogen::Page for ShippingRatesPage {
         fn components(form: Form<()>) -> Form<()> {
             form
         }
 
-        fn table() -> PageTable<User> {
+        fn table() -> Option<PageTable<User>> {
             let table = Table::new()
                 .columns((
                     TextColumn::new(ShippingRate::service),
@@ -94,7 +94,7 @@ pub mod implement_source_page {
                 ))
                 .default_sort(ShippingRate::price, SortDirection::Asc)
                 .paginated([10, 25]);
-            PageTable::source(CarrierRates, table)
+            Some(PageTable::source(CarrierRates, table))
         }
     }
     //#endregion tables/custom-data/2

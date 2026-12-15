@@ -188,11 +188,12 @@ pub fn blocks(item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Turns an `impl` block with `form` and `table` functions into a panel resource for a `#[model]`.
+/// Declares a panel resource on its `impl halogen::ResourceHooks`: over a `#[model]`, or with
+/// `store = ..` in place of `model`, over a `halogen::store::RecordStore` on its `impl halogen::StoreHooks`.
 ///
 /// ```ignore
 /// #[halogen::resource(model = Post, policy = PostPolicy)]
-/// impl PostResource {
+/// impl halogen::ResourceHooks for PostResource {
 ///     fn form(form: Form<Post>) -> Form<Post> {
 ///         form.components((TextInput::new(Post::title).required(), Toggle::new(Post::published)))
 ///     }
@@ -200,226 +201,16 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 ///     fn table(table: Table<Post>) -> Table<Post> {
 ///         table.columns((TextColumn::new(Post::title).searchable().sortable(),))
 ///     }
-/// }
 ///
-/// Panel::new(AdminPolicy::view_panel).resource::<PostResource>()
-/// ```
-///
-/// The macro declares `pub struct PostResource` and implements `halogen::Resource<User>` for it:
-///
-/// - The list, View, edit, create and delete endpoints, authorized by the policy's `view_any`,
-///   `view`, `create`, `update` and `delete` methods. The View page shows the form read-only, under
-///   `view` when the resource declares `view = true`, and under `update` otherwise.
-/// - Search, sort and filters whitelisted from the table. A
-///   `SelectFilter::relationship(Post::user, User::name)` constrains through its relation with a
-///   correlated `exists` on the related model's key, so both must be written as paths; the panel
-///   fails to boot on a relationship filter whose relation `new` can't read.
-/// - Records found by the model's route key, which the schema advertises as `recordRouteKeyName`.
-/// - Pages that receive only the attributes they show, as a struct the macro declares beside the
-///   resource: each row of the list is a `PostIndexRow` of the route key, the
-///   `record_title_attribute` and the table's columns, and the edit page's record a
-///   `PostEditRecord` of the route key, the title and the form's fields other than passwords, to
-///   which the form's entries add their values. A column the resource doesn't declare has no field, so
-///   it can't reach a page, and a field that the built table or form doesn't show, such as a column
-///   that `table()` adds only in some branch, is left out at run time. The values are the record's as the model serializes it, so a
-///   `#[serde(skip)]` field never reaches a page either. The list also receives `can`, the
-///   abilities (`view`, `update`, `delete`) that the policy allows on each row, by route key.
-/// - The table's columns must be written as `Post::field` inside `columns(..)`, so that the macro
-///   sees them; the panel fails to boot otherwise.
-/// - Writes through the model's own setters, one per form field, so model hooks and events run.
-///   Each field's column must be written as `Post::field`, as the first argument of the field's
-///   constructor.
-/// - The fields' rules, with `unique` on the model's table and connection, and for each
-///   `Select::relationship(Post::user_id, User::name)`, `exists` on the related model's key. When
-///   the panel has a resource for the related model, the chosen record must also be in that
-///   resource's `query` scope for the user, whether or not the user may list it: a create or update
-///   that writes any other is a field error with the `exists` message, and writes nothing. A null
-///   value isn't checked, nor on an update the value that the record already holds.
-///
-/// Arguments:
-///
-/// - `model` and `policy` (required).
-/// - `user`: the panel's user model, `crate::models::User` by default. A resource generic over the user
-///   takes it from its parameter instead (see below).
-/// - `slug`, `model_label`, `plural_model_label` and `navigation_label`: they are derived from the
-///   model's name (`posts`, "post", "posts", "Posts") unless given. A label is a string or a key of a
-///   `halogen::i18n::Catalog`, such as `Portal::Draft`, which resolves in the request's locale; a model
-///   label from a catalog needs its plural, and a plural from one the navigation label, since Halogen
-///   derives neither from a translation.
-/// - `navigation_icon`, an `Icon` such as `Icon::Users`, and `record_title_attribute`, the model's column
-///   that names a record, such as `Post::title`.
-/// - `navigation_group`, a value of the panel's type of groups such as `Desk::Newsroom`, which
-///   `halogen::HasLabel` names, `navigation_sort`, and `navigation = false`.
-/// - `without_projection`: sends the pages whole records, as the model serializes them.
-/// - `view = true`: the policy has a `view(user, record)` method, which authorizes the View page.
-/// - `database_transactions = false` (or `true`): overrides the panel's
-///   `Panel::database_transactions()` for this resource's writes.
-/// - `version = Post::lock_version`: an integer column that versions the records, and that each
-///   save increments. Without it, `updated_at` versions them, or for a model without one, a hash of
-///   the edit page's record, which misses changes to the columns the form doesn't show.
-/// - `without_version_check`: saves without checking the record's version.
-/// - `without_activity_log`: leaves the resource's writes out of the panel's activity log. With
-///   one, the View page shows a record's timeline to the users whom the policy's optional
-///   `view_activity(user, record)` allows, or else its `view`.
-/// - `discussions`: gives each record a discussion on its View and edit pages, in the panel's
-///   `Panel::discussions`, which the users whom the policy's `view` allows read, those whom its
-///   optional `discuss(user, record)`, or else its `view`, allows post in, and those whom its
-///   optional `moderate_discussion(user, record)` allows moderate.
-/// - `max_content_width = Width::Full`, a `halogen::Width` that bounds the content of the
-///   resource's pages, the panel's `Panel::max_content_width` unless given.
-/// - `input = PostInput`, a `#[derive(halogen::Input)]` struct of the form's extra inputs, which no
-///   column holds, such as `PostInput::notify_subscribers`: its keys are columns of the form's model
-///   for any field, which validates them as any other and never writes them, and the View page
-///   leaves them out. The write hooks below that take one argument more receive the decoded input
-///   before the user, as in `after_create(record: &Post, input: &PostInput, user: &User)`. A field
-///   of the struct that the form may leave out, such as one that a condition hides, takes
-///   `#[serde(default)]`.
-///
-/// The edit and View pages' record carries its version as `version`, and the edit form sends it
-/// back. The update locks the row, inside the write's transaction when the panel has one, and when
-/// another save changed the record since, it writes nothing: the edit page gets back a `conflict`
-/// flash with the record's current values of the fields it shows and its current version, and
-/// merges them into the form (D24). A save without a `version` isn't checked.
-///
-/// Each create, update and delete dispatches `halogen::events::RecordCreated`, `RecordUpdated` or
-/// `RecordDeleted` right after the write, inside its transaction, with the changes to the form's
-/// columns (D25). An update that changes none dispatches nothing.
-///
-/// An optional `fn query(query: Builder<Post>, user: &User) -> Builder<Post>` scopes every read:
-/// the list, its bulk delete, the View and edit pages and the writes, where a record outside it is
-/// a `404`. It also bounds the relationships whose related model this resource manages: the options
-/// they offer, and the records their selects may write.
-///
-/// Each `QueryFilter::new("mine")` of the table needs a method marked `#[filter("mine")]`, of the
-/// form `fn mine(query: Builder<Post>, user: &User, value: &FilterValue) -> Builder<Post>`, which
-/// constrains the list's query while the filter is on. A `QueryFilter::new` with a literal name
-/// and no such method is a compile error, and the panel fails to boot on any other mismatch.
-///
-/// Optional hooks run inside the write, and its transaction when the panel has one: `before_create(user)`,
-/// `after_create(record, user)`, on an update `before_save(record, user)` and
-/// `after_save(record, user)`, and around each delete, a bulk delete's included,
-/// `before_delete(record, user)` and `after_delete(record, user)`. `mutate_before_create(data, user)`
-/// and `mutate_before_save(data, record, user)` change the form's values, a
-/// `&mut halogen::form::FormData<Post>` read and written by typed column, once they are valid and
-/// before the model's setters take them, and `mutate_before_fill(data, record, user)` the record that
-/// the edit and View pages start from. Each returns `laravel::Result<()>` and may be `async`. An
-/// error halts the write: a client error such as `laravel::abort_with(409, "..")` shows its message
-/// as a danger toast, and with transactions, rolls the write back. With `input`, `before_create`,
-/// `after_create`, `before_save`, `after_save`, `mutate_before_create` and `mutate_before_save` may
-/// take `&PostInput` before the user.
-///
-/// An optional `fn form_locked(record: &Post, user: &User) -> Option<String>`, which may be
-/// `async`, locks the record's form while it gives a reason: the edit page shows every field
-/// read-only under a warning with the reason, and an update answers `409` with it, before it
-/// validates anything. The update checks it again on the record that it reads locked in its
-/// transaction, so that a write that locks the form, such as a send, can't come between.
-///
-/// Optional `fn create_page_redirect(record: &Post) -> ResourcePage<'_, i64>` and
-/// `fn edit_page_redirect` choose the page that the create and edit pages go to once they save,
-/// over the panel's `resource_create_page_redirect` and `resource_edit_page_redirect`, and
-/// `fn created_notification(record: &Post) -> Option<Notification>` and `fn saved_notification`
-/// replace the toast that names the model and the record, or send none. A relation manager saves
-/// in a modal that stays on its page, so it takes the toasts' hooks and not the redirects'.
-///
-/// An optional `fn record_actions(actions: Actions<Self>) -> Actions<Self>` lists the actions on each
-/// row, as `actions.add::<Publish>()`, where `Publish` implements `halogen::Action<PostResource>`.
-/// The macro implements `halogen::ModelResource`, which types an action's record and user. A run of
-/// an action finds the record in the query scope, checks that the record offers the action to the
-/// user, runs it inside the write's transaction when the panel has one, and dispatches
-/// `halogen::events::ActionRan` with the changes to the form's columns.
-///
-/// Optional `fn header_widgets(widgets: Widgets<User>) -> Widgets<User>` and `fn footer_widgets`
-/// list the widgets above and below the list and the records' edit and View pages, as
-/// `widgets.add::<PostsOverview>()`, where `PostsOverview` implements `halogen::widgets::Widget`.
-/// A widget reads the list's table query or the record's key from its `Context`.
-///
-/// An optional `fn rules(user: &User, record: Option<&Post>) -> Rules<Post>` adds rules to those of
-/// the form's fields, each on a typed column with values of its type, as in
-/// `Rules::new().field(Post::user_id, [Rule::one_of([user.id])])` (`halogen::form::Rules` and
-/// `Rule`). `user` is the acting user, and `record` the record being edited, or `None` on create. The
-/// policy sees the record as it was before the write, so check the values a user may write here,
-/// such as the owner of a post. The panel fails to boot on a rule for a column that the form has no
-/// field for.
-///
-/// The macro reads these functions by name. One whose name is a typo of theirs, such as `fn rule`
-/// or `fn qeury`, is a compile error that names the function it means, since the macro would never
-/// call it; any other function of the `impl` is the resource's own.
-///
-/// # Generic over the host's user
-///
-/// A plugin's resource, which doesn't know the user model of the application that installs it, is
-/// generic over it in ordinary Rust: the `impl` takes one type parameter, bound by the plugin's own
-/// user trait, which its type takes, and its functions name the parameter where they would name
-/// `User`:
-///
-/// ```ignore
-/// pub trait AnnouncementsUser: Authenticatable + Serialize {
-///     fn can_publish(&self) -> bool;
-/// }
-///
-/// #[halogen::resource(model = Announcement, policy = AnnouncementPolicy)]
-/// impl<U: AnnouncementsUser> AnnouncementResource<U> {
-///     fn query(query: Builder<Announcement>, user: &U) -> Builder<Announcement> {
-///         query
-///     }
-///
-///     fn form(form: Form<Announcement>) -> Form<Announcement> {
-///         form.components((TextInput::new(Announcement::title).required(),))
-///     }
-///
-///     fn table(table: Table<Announcement>) -> Table<Announcement> {
-///         table
+///     async fn before_save(post: &Post, _input: &(), _user: &User) -> laravel::Result<()> {
+///         laravel::abort_if(post.published, 409)
 ///     }
 /// }
 /// ```
 ///
-/// The macro declares `pub struct AnnouncementResource<U: AnnouncementsUser>` and implements
-/// `halogen::Resource<U>` for it under the `impl`'s bounds, so the plugin registers
-/// `.resource::<AnnouncementResource<U>>()` in its `Plugin<U, P>::register` for any user that
-/// implements its trait, and the host only writes `impl AnnouncementsUser for User`. The policy's
-/// methods are generic too, as `fn create<U: AnnouncementsUser>(user: &U) -> bool`, which
-/// laravel-rust takes as abilities over any user; `#[policy]` takes no generic `impl`, so the
-/// policy is a plain `impl`. A mistake in the `impl`, such as a field of another model's column,
-/// is reported in the plugin's code, as for any resource. `user` is no argument of a generic
-/// resource, and its queued work, `export` and `import`, is a compile error, since a queue restores
-/// a job by its type; its actions run in the request.
-///
-/// # Over a record store
-///
-/// `store = MediaStore` in place of `model` declares a resource over a `halogen::store::RecordStore`,
-/// whose records are a `#[derive(halogen::Row)]` struct that `form`, `table` and the optional
-/// `infolist` are typed by:
-///
-/// ```ignore
-/// #[halogen::resource(store = MediaStore, policy = MediaPolicy, slug = "media", without_create_page)]
-/// impl MediaResource {
-///     fn form(form: Form<MediaFile>) -> Form<MediaFile> {
-///         form.components((TextInput::new(MediaFile::name).required(),))
-///     }
-///
-///     fn table(table: Table<MediaFile>) -> Table<MediaFile> {
-///         table.columns((TextColumn::new(MediaFile::name).searchable().sortable(),))
-///     }
-/// }
-/// ```
-///
-/// The macro implements `halogen::ModelResource`, whose `Model` is the record, and
-/// `halogen::store::StoreResource`, for which `halogen` implements `halogen::Resource`. Each request
-/// resolves the store from the application's container, where it registers once. The policy, with
-/// `view = true` as for a model, authorizes every page and action; the form's fields and `rules`
-/// validate each write; the edit page's version is the store's `version`, or a hash of the record,
-/// which a save that another overtook writes nothing over; and each write dispatches its write event,
-/// which the activity log records unless `without_activity_log`. The store finds each record for the
-/// user, so a key outside their reach is a `404`.
-///
-/// The resource has a Create, an Edit and a View page unless `without_create_page`,
-/// `without_edit_page` or `without_view_page` leaves one out, and lists by default the actions that
-/// its pages and its store allow. The panel fails to boot with a page or an action that the store's
-/// `CAPABILITIES` can't serve, naming both, with a store that doesn't sort by its record's key, and
-/// with a table or a form that only a model's query can serve, such as tabs, groups or a unique
-/// field. The `impl` takes `form`, `table`, `infolist`, `rules`, `record_actions`, `toolbar_actions`,
-/// `edit_header_actions` and `view_header_actions`; another hook of a model's resource, such as
-/// `query`, and an argument that stands on a model, such as `soft_deletes`, is a compile error.
+/// Read [Resources](https://halogenhq.dev/rust/docs/0.x/resources/definition) for the arguments and the
+/// hooks, and [Record stores](https://halogenhq.dev/rust/docs/0.x/resources/record-stores) for a
+/// resource over a store.
 #[proc_macro_attribute]
 pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
     let item = proc_macro2::TokenStream::from(item);
@@ -428,24 +219,18 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Turns an `impl` block with a `components` function into a schema page of the panel: a page
-/// besides the resources', such as its settings or the user's profile, which needs no Node.
+/// Declares a page of the panel on its `impl halogen::Page`, or a page of a resource's record on its
+/// `impl halogen::RecordPage`.
 ///
 /// ```ignore
-/// #[derive(halogen::Input, Serialize, Deserialize)]
-/// pub struct Profile {
-///     pub name: String,
-///     pub email: String,
-/// }
-///
 /// #[halogen::page(policy = AdminPolicy::view_panel, navigation_icon = Icon::UserCog)]
-/// impl ProfilePage {
+/// impl halogen::Page for ProfilePage {
 ///     fn components(form: Form<Profile>) -> Form<Profile> {
 ///         form.components((TextInput::new(Profile::name).required(), TextEntry::new(Profile::email)))
 ///     }
 ///
-///     async fn mount(user: &User) -> laravel::Result<Profile> {
-///         Ok(Profile { name: user.name.clone(), email: user.email.clone() })
+///     async fn mount(user: &User) -> laravel::Result<Option<Profile>> {
+///         Ok(Some(Profile { name: user.name.clone(), email: user.email.clone() }))
 ///     }
 ///
 ///     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
@@ -453,53 +238,10 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 ///         Ok(ActionResult::none())
 ///     }
 /// }
-///
-/// Panel::new(AdminPolicy::view_panel).page::<ProfilePage>()
 /// ```
 ///
-/// The macro declares `pub struct ProfilePage;` and implements `halogen::PanelPage` and
-/// `halogen::Page` for it. The page is at `{panel}/{slug}`, renders as `Halogen/Pages/Show` in the
-/// panel's layout, and has a sidebar item for the users whom the policy method, which takes no
-/// record, allows; anyone else gets a `403`.
-///
-/// - `components` lays out the page's form, typed by its data: fields, entries and layouts bound to
-///   the typed keys of a struct that derives `halogen::Input`, or none for `Form<()>`.
-/// - `mount(user)`, optional and possibly `async`, gives the data the form starts from. Without it,
-///   the form starts from its fields' defaults.
-/// - `submit(user, data)`, optional and possibly `async`, receives the data that the fields' rules
-///   validated, after the values of the fields that the user may not change are taken from `mount`.
-///   It returns a `laravel::Result<ActionResult>`: the toast, "Saved." unless set, and the page it
-///   leads to, the page itself unless set. Without it, the page shows its form read-only.
-/// - `header_actions(actions: PageActions<Self>) -> PageActions<Self>`, optional, lists the actions
-///   in the page's header, as `actions.add::<RegenerateApiToken>()`, where `RegenerateApiToken`
-///   implements `halogen::action::PageAction<ProfilePage>`.
-/// - `navigation_badge(user)`, optional and possibly `async`, returns the
-///   `laravel::Result<Option<Badge>>` of the page's sidebar item, which loads after the page.
-/// - `heading(user, data)`, `subheading(user, data)` and `submit_label(user, data)`, optional, word
-///   the page for the user with the data that `mount` gave, when it gave some: the heading is the
-///   title unless given.
-///
-/// Arguments:
-///
-/// - `policy` (required): a policy method without a record, such as `SettingsPolicy::view`.
-/// - `user`: the panel's user model, `crate::models::User` by default. A page generic over the user, as
-///   `impl<U: AnnouncementsUser> BoardSettingsPage<U>`, takes it from its parameter instead, and a
-///   plugin registers it for any user.
-/// - `slug` and `title`, derived from the type's name without `Page` (`profile`, "Profile") unless
-///   given, and `navigation_label`, the title unless given. The title and the navigation label are
-///   words or a key of a `halogen::i18n::Catalog`, such as `Portal::Settings`, which resolves in the
-///   request's locale.
-/// - `navigation_icon`, an `Icon`, `navigation_group`, a value of the panel's type of groups such as
-///   `Desk::Administration`, `navigation_sort`, and `navigation = false`, which leaves the page out of
-///   the sidebar.
-/// - `max_content_width = Width::Full`, a `halogen::Width` that bounds the page's content, the
-///   panel's `Panel::max_content_width` unless given.
-/// - `cluster = WebsiteCluster`, a `#[halogen::cluster]`, which the page joins: it lives under the
-///   cluster's path, as `{panel}/website/settings`, and shows in the cluster's sub-navigation rather
-///   than the sidebar.
-/// - `requires_tenant_subscription = true`, which needs the tenant's subscription before the page
-///   opens, or `= false`, which keeps the page open under the panel's
-///   `requires_tenant_subscription()`.
+/// Read [Schema pages](https://halogenhq.dev/rust/docs/0.x/pages/schema-pages) for the arguments and
+/// the hooks.
 #[proc_macro_attribute]
 pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
     let item = proc_macro2::TokenStream::from(item);
@@ -516,7 +258,7 @@ pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
 /// pub struct WebsiteCluster;
 ///
 /// #[halogen::page(policy = AdminPolicy::view_settings, cluster = WebsiteCluster)]
-/// impl SettingsPage { /* .. */ }
+/// impl halogen::Page for SettingsPage { /* .. */ }
 /// ```
 ///
 /// The macro implements `halogen::Cluster` for the struct. A resource joins it with
@@ -536,12 +278,12 @@ pub fn cluster(args: TokenStream, item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Turns an `impl` block with `form` and `table` functions, typed by a relation's related model, into
-/// a relation manager: the table of an owner record's related records under its edit and View pages.
+/// Declares a relation manager, the table of an owner record's related records under its edit and
+/// View pages, on its `impl halogen::RelationManagerHooks`.
 ///
 /// ```ignore
 /// #[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title)]
-/// impl PostsRelationManager {
+/// impl halogen::RelationManagerHooks for PostsRelationManager {
 ///     fn form(form: Form<Post>) -> Form<Post> {
 ///         form.components((TextInput::new(Post::title).required(),))
 ///     }
@@ -552,64 +294,8 @@ pub fn cluster(args: TokenStream, item: TokenStream) -> TokenStream {
 /// }
 /// ```
 ///
-/// The owner's resource lists it in `fn relation_managers(managers: RelationManagers<Self>) ->
-/// RelationManagers<Self>`, as `managers.add::<PostsRelationManager>()`, which only compiles for a
-/// manager of the resource's own model.
-///
-/// The macro declares `pub struct PostsRelationManager` and implements
-/// `halogen::relation_manager::ManagesRelation<User>` for it. Bound to an owner record, it is a
-/// `halogen::Resource` of the owner's related records, as a `#[halogen::resource]` of the related
-/// model is, with the same projection, search, filters, sort, pages and typed writes:
-///
-/// - Its records are the relation's, `user.posts()`, that the panel's resource of the related model
-///   gives the user through its `query` scope. A record outside them is a `404`.
-/// - The related resource's policy authorizes each read and write, and its `view_any` the tab: the
-///   panel fails to boot without a resource of the related model.
-/// - A create goes through the relation, which fills the owner's key in, and for a
-///   `#[belongs_to_many]` relation, attaches the record to the owner. A required column that a
-///   `#[belongs_to]` relation of the related model sets needn't be a form field.
-///
-/// The owner is authorized as its page is, by its resource: `update` on the edit page, and `view` on
-/// the View page, whose managers are read-only.
-///
-/// Optional functions list the table's actions:
-///
-/// - `fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self>`, with `CreateAction` by
-///   default, and `AttachAction` and `AssociateAction`, whose modals `add_with` sets.
-/// - `fn record_actions(actions: Actions<Self>) -> Actions<Self>`, the rows' `halogen::Actions`, with
-///   `EditAction` and `DeleteAction` by default, and `ViewAction`, `DetachAction`, `DissociateAction`
-///   and the host's own, as `impl Action<PostsRelationManager> for Publish`.
-/// - `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>`, the selection's, with
-///   `DetachBulkAction`, `DissociateBulkAction`, `DeleteBulkAction` and the host's own.
-///
-/// Two optional functions of the owner shape the tab:
-///
-/// - `async fn badge(owner: &User) -> laravel::Result<Option<Badge>>`, possibly not `async`, the tab's
-///   badge, which the page loads after it shows.
-/// - `fn is_visible(owner: &User) -> bool`, whether the owner has the tab at all. A hidden manager's
-///   endpoints are a `404`.
-///
-/// A host action runs under its own `authorize` and the related policy's `update`. Attaching and
-/// detaching compile only for a `#[belongs_to_many]` relation; associating and dissociating write the
-/// related records' foreign key, which `foreign_key` names, and dissociating needs it nullable.
-///
-/// Arguments:
-///
-/// - `relationship` (required): the owner model's relation method, as `User::posts` (D21).
-/// - `user`: the panel's user model, `crate::models::User` by default. A manager generic over the
-///   user, as `impl<U: AnnouncementsUser> CommentsRelationManager<U>`, takes it from its parameter
-///   instead.
-/// - `label` and `icon`: the tab's, which default to the relation's name in title case and none.
-/// - `model_label` and `plural_model_label`, derived from the related model's name unless given, each a
-///   string or a catalog's key, as a resource's.
-/// - `record_title_attribute`, the related model's column, such as `Post::title`, which `AttachAction`
-///   and `AssociateAction` search their records by.
-/// - `foreign_key = Post::user_id`: the related model's column that holds the owner's key.
-/// - `without_projection`, `database_transactions`, `version` and `without_version_check`, as a
-///   resource's.
-///
-/// The hooks, `#[filter]` methods and `rules` of a resource apply too. A manager has no `query` of its
-/// own: its records keep to the related resource's.
+/// Read [Relation managers](https://halogenhq.dev/rust/docs/0.x/resources/relation-managers) for the
+/// arguments and the hooks.
 #[proc_macro_attribute]
 pub fn relation_manager(args: TokenStream, item: TokenStream) -> TokenStream {
     let item = proc_macro2::TokenStream::from(item);
@@ -619,22 +305,29 @@ pub fn relation_manager(args: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 /// What a macro on an `impl` block expands to when it rejects the block: the error, beside the type
-/// that the block implements and the block's own items, so that their imports resolve, their bodies
-/// are still checked, and the error is the only one. A block that names no plain type is the error
+/// that the block implements and the block's functions in an inherent `impl` of it, so that their
+/// imports resolve, their bodies are still checked, and the error is the only one, rather than one
+/// for each item that the trait's `impl` would miss. A block that names no plain type is the error
 /// alone.
 fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
     let error = error.into_compile_error();
     let Ok(mut block) = syn::parse2::<syn::ItemImpl>(item) else {
         return error;
     };
-    let Ok((name, user)) = resource::generic_self_type(&block, "", "") else {
+    let Some((name, user)) = resource::implemented_type(&block) else {
         return error;
     };
     let declared = resource::generics::unit_struct(name, user.as_ref());
-    // `#[filter]` marks a resource's filter methods for the macro alone.
+    block.trait_ = None;
+    // The marks of a resource's marked methods are for the macro alone.
+    block.items.retain(|item| matches!(item, syn::ImplItem::Fn(_)));
     for item in &mut block.items {
         if let syn::ImplItem::Fn(function) = item {
-            function.attrs.retain(|attr| !attr.path().is_ident("filter"));
+            function.attrs.retain(|attr| {
+                !["filter", "search", "sort", "tab", "ternary"]
+                    .iter()
+                    .any(|mark| attr.path().is_ident(mark))
+            });
         }
     }
     quote::quote! {
@@ -880,7 +573,7 @@ pub fn access_token(args: TokenStream, item: TokenStream) -> TokenStream {
 ///
 /// Panel::new(AdminPolicy::view_panel)
 ///     .mcp(Mcp::new().oauth())
-///     .oauth_store::<OauthClient>()
+///     .oauth::<OauthClient>()
 /// ```
 ///
 /// The macro implements `halogen::ai::oauth::OauthStore<User>` for the model, with typed queries

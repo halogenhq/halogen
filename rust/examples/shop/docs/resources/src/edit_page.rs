@@ -13,7 +13,7 @@ pub mod choose_save_destinations {
         policy = CustomerPolicy,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn edit_page_redirect(_customer: &Customer) -> ResourcePage<'_, i64> {
             ResourcePage::Index
         }
@@ -61,7 +61,7 @@ pub mod word_save_confirmation {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn saved_notification(product: &Product) -> Option<Notification> {
             let body = match product.status {
                 ProductStatus::Active => {
@@ -96,7 +96,7 @@ pub mod narrow_short_form {
     use crate::models::{Customer, CustomerPolicy};
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form.max_width(Width::FourExtraLarge).components((
                 TextInput::new(Customer::name).required().max_length(255),
@@ -126,7 +126,7 @@ pub mod add_header_actions {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required().max_length(20),))
         }
@@ -175,7 +175,7 @@ pub mod add_header_actions {
     //#endregion resources/edit-page/5
 
     pub fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
-        OrderResource::form(form)
+        <OrderResource as halogen::ResourceHooks>::form(form)
     }
 }
 
@@ -191,7 +191,7 @@ pub mod lock_records_form {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 TextInput::new(Order::shipping_country)
@@ -201,7 +201,7 @@ pub mod lock_records_form {
             ))
         }
 
-        fn form_locked(order: &Order, _user: &User) -> Option<String> {
+        async fn form_locked(order: &Order, _user: &User) -> Option<String> {
             let reason = match order.status {
                 OrderStatus::Delivered => "This order was delivered, so it can't change.",
                 OrderStatus::Cancelled => "This order was cancelled, so it can't change.",
@@ -230,7 +230,7 @@ pub mod save_one_section_own {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((
                 Section::new("Details").schema((
@@ -257,6 +257,6 @@ pub mod save_one_section_own {
     //#endregion resources/edit-page/7
 
     pub fn form(form: halogen::form::Form<Product>) -> halogen::form::Form<Product> {
-        ProductResource::form(form)
+        <ProductResource as halogen::ResourceHooks>::form(form)
     }
 }

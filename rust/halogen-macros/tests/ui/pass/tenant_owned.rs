@@ -105,7 +105,7 @@ open_policy!(SponsorPolicy, Sponsor);
     tenant_ownership_relationship = Issue::publication_id,
     requires_tenant_subscription = true
 )]
-impl IssueResource {
+impl halogen::ResourceHooks for IssueResource {
     fn form(form: Form<Issue>) -> Form<Issue> {
         form.components((TextInput::new(Issue::number).required().unique(),))
     }
@@ -122,7 +122,7 @@ impl IssueResource {
     tenant = Publication,
     tenant_ownership_relationship = Letter::issue
 )]
-impl LetterResource {
+impl halogen::ResourceHooks for LetterResource {
     fn form(form: Form<Letter>) -> Form<Letter> {
         form.components((
             Select::relationship(Letter::issue_id, Issue::title).required(),
@@ -142,7 +142,7 @@ impl LetterResource {
     tenant = Publication,
     tenant_ownership_relationship = Venue::publications
 )]
-impl VenueResource {
+impl halogen::ResourceHooks for VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
         form.components((TextInput::new(Venue::name).required().unique(),))
     }
@@ -153,7 +153,7 @@ impl VenueResource {
 }
 
 #[halogen::resource(model = Sponsor, policy = SponsorPolicy, user = User, without_tenant_scope, requires_tenant_subscription = false)]
-impl SponsorResource {
+impl halogen::ResourceHooks for SponsorResource {
     fn form(form: Form<Sponsor>) -> Form<Sponsor> {
         form.components((TextInput::new(Sponsor::name).required(),))
     }

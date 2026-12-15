@@ -9,7 +9,7 @@ use laravel::prelude::*;
 use serde_json::{Map, Value};
 
 use super::field_options::{FieldOptions, parent, search};
-use super::relation_managers::{self, manager_page, related_resource};
+use super::relation_managers::{self, manager_page};
 use super::resources::{self, page_schema};
 use crate::PanelId;
 use crate::form::Operation;
@@ -19,6 +19,7 @@ use crate::page::{
     sub_navigation, sub_navigation_badges,
 };
 use crate::panel::AnyPanel;
+use crate::relation_manager::related_for;
 use crate::relation_manager::{RelationManager, RelationManagerTab, prop_name, scoped_query};
 use crate::render_hook::{self, HookPage};
 use crate::schema::PageComponent;
@@ -153,7 +154,7 @@ async fn relation_page<U: PanelUser>(
     let manager = registered.manager();
     let name = manager.relationship();
     let owner = resource.authorization().owner(user, ResourcePage::View(key)).await?;
-    related_resource(panel, user, manager.related_model()).await?;
+    related_for(panel, user, manager.related_model()).await?;
     enter_record_page(&**resource, &owner);
     let title = manager.title();
     let breadcrumbs = record_breadcrumbs(panel, &**resource, &owner, key, title.clone())?;
@@ -178,7 +179,7 @@ async fn relation_page<U: PanelUser>(
             .authorization()
             .owner(&table_user, ResourcePage::View(&table_key))
             .await?;
-        let related = related_resource(&table_panel, &table_user, manager.related_model()).await?;
+        let related = related_for(&table_panel, &table_user, manager.related_model()).await?;
         let bound = manager.bind(owner, related)?;
         manager_page(
             &table_panel,

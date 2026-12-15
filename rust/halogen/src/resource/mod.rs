@@ -9,6 +9,7 @@ pub(crate) mod exposed;
 mod exposure;
 pub(crate) mod finders;
 pub(crate) mod list;
+pub(crate) mod pages;
 pub(crate) mod query;
 mod record;
 pub(crate) mod trash;
@@ -42,6 +43,7 @@ pub use self::exposed::{
 };
 pub use self::exposure::Exposure;
 pub(crate) use self::exposure::{InputMapping, Representation};
+pub use self::finders::reaches_nothing;
 pub use self::record::ErasedRecord;
 use crate::Notification;
 use crate::ResourcePage;

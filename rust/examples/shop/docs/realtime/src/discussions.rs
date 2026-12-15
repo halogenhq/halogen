@@ -31,7 +31,7 @@ pub mod give_resources_records_discussion {
         record_title_attribute = Order::number,
         discussions
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 TextInput::new(Order::number)
@@ -73,23 +73,23 @@ pub mod give_page_discussion {
         navigation_icon = Icon::Truck,
         discussions
     )]
-    impl ShippingDeskPage {
+    impl halogen::Page for ShippingDeskPage {
         fn components(form: Form<ShippingDesk>) -> Form<ShippingDesk> {
             form.components((
                 TextEntry::new(ShippingDesk::to_ship).label("Orders to ship"),
             ))
         }
 
-        async fn mount(user: &User) -> laravel::Result<ShippingDesk> {
+        async fn mount(user: &User) -> laravel::Result<Option<ShippingDesk>> {
             let to_ship = OrderResource::scoped_query(user)?
                 .filter(Order::status.eq(OrderStatus::Processing))
                 .count()
                 .await?;
-            Ok(ShippingDesk { to_ship })
+            Ok(Some(ShippingDesk { to_ship }))
         }
 
-        fn moderate_discussion(user: &User) -> bool {
-            user.is_admin()
+        async fn moderate_discussion(user: &User) -> laravel::Result<bool> {
+            Ok(user.is_admin())
         }
     }
     //#endregion realtime/discussions/4

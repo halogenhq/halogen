@@ -26,12 +26,7 @@ pub(crate) async fn serve<U: PanelUser>(
 ) -> laravel::Result<Response> {
     let origin = origin(&panel, &caller).await?;
     origin.enter();
-    let caller = Caller {
-        user: caller.user,
-        grant: caller.grant,
-        credential: caller.credential,
-        origin,
-    };
+    let caller = Caller { ai: caller, origin };
     let server = Arc::new(McpServer::new(Arc::clone(&panel), caller));
     // The framework's `TrustHosts` checks the Host header, the resource server the Origin, and the
     // credential is a bearer token that a browser never sends on its own.

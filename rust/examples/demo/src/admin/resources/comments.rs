@@ -36,9 +36,9 @@ use crate::models::{Comment, CommentPolicy, CommentStatus, Post, Publication, Us
     record_title_attribute = Comment::author_name,
     soft_deletes = Comment::deleted_at
 )]
-impl CommentResource {
+impl halogen::ResourceHooks for CommentResource {
     /// A comment reads with its post, which its title names.
-    fn query(query: Builder<Comment>, _user: Option<&User>) -> Builder<Comment> {
+    fn query(query: Builder<Comment>, _user: Option<&User>, _: &()) -> Builder<Comment> {
         query.with(Comment::post)
     }
 
@@ -55,17 +55,8 @@ impl CommentResource {
     }
 
     /// The comments on the title's posts waiting for a moderator.
-    async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+    async fn navigation_badge(user: &User, _: &()) -> laravel::Result<Option<Badge>> {
         Self::pending_badge(user).await
-    }
-
-    /// The count of comments waiting for a moderator, or none when the queue is empty.
-    async fn pending_badge(user: &User) -> laravel::Result<Option<Badge>> {
-        let pending = Self::scoped_query(user)?
-            .filter(Comment::status.eq(CommentStatus::Pending))
-            .count()
-            .await?;
-        Ok((pending > 0).then(|| Badge::new(pending).color(Color::Warning)))
     }
 
     /// The post is searched, since the magazine has thousands. Readers write Markdown with code
@@ -231,5 +222,16 @@ impl CommentResource {
         ApiAccess::read()
             .bulk_action::<ApproveSelected>()
             .bulk_action::<MarkSelectedAsSpam>()
+    }
+}
+
+impl CommentResource {
+    /// The count of comments waiting for a moderator, or none when the queue is empty.
+    async fn pending_badge(user: &User) -> laravel::Result<Option<Badge>> {
+        let pending = Self::scoped_query(user)?
+            .filter(Comment::status.eq(CommentStatus::Pending))
+            .count()
+            .await?;
+        Ok((pending > 0).then(|| Badge::new(pending).color(Color::Warning)))
     }
 }

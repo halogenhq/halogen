@@ -23,7 +23,7 @@ pub struct LinksOverview {
     policy = RedirectPolicy::view_any,
     navigation_icon = Icon::Search
 )]
-impl<U: RedirectsUser> CheckLinkPage<U> {
+impl<U: RedirectsUser> halogen::Page for CheckLinkPage<U> {
     fn components(form: Form<LinksOverview>) -> Form<LinksOverview> {
         form.components((
             TextEntry::new(LinksOverview::post_links).label("Post links"),
@@ -31,13 +31,13 @@ impl<U: RedirectsUser> CheckLinkPage<U> {
         ))
     }
 
-    async fn mount(_user: &U) -> laravel::Result<LinksOverview> {
+    async fn mount(_user: &U) -> laravel::Result<Option<LinksOverview>> {
         let config = laravel::config();
         let post_path = &config.section::<RedirectsConfig>().post_path;
-        Ok(LinksOverview {
+        Ok(Some(LinksOverview {
             post_links: format!("{post_path}{{slug}}"),
             kept: Redirect::query().count().await?,
-        })
+        }))
     }
 
     fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {

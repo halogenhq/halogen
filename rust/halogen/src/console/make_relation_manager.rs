@@ -172,7 +172,7 @@ fn add_manager(source: &str, resource: &str, manager: &str) -> Option<String> {
     if source.contains("fn relation_managers(") {
         return None;
     }
-    let start = source.find(&format!("impl {resource} {{"))?;
+    let start = source.find(&format!("ResourceHooks for {resource} {{"))?;
     let open = start + source[start..].find('{')?;
     let close = edit::closing_delimiter(source, open)?;
     let function = format!(
@@ -231,7 +231,7 @@ mod tests {
             scratch.write(
                 "src/admin/resources/users.rs",
                 "use halogen::form::Form;\nuse halogen::table::Table;\n\nuse crate::models::{User, UserPolicy};\n\n\
-                 #[halogen::resource(model = User, policy = UserPolicy)]\nimpl UserResource {\n    fn form(form: \
+                 #[halogen::resource(model = User, policy = UserPolicy)]\nimpl halogen::ResourceHooks for UserResource {\n    fn form(form: \
                  Form<User>) -> Form<User> {\n        form\n    }\n\n    fn table(table: Table<User>) -> Table<User> \
                  {\n        table\n    }\n}\n",
             );
@@ -268,7 +268,7 @@ mod tests {
             ),
             "{manager}"
         );
-        assert!(manager.contains("impl PostsRelationManager {"));
+        assert!(manager.contains("impl halogen::RelationManagerHooks for PostsRelationManager {"));
         assert!(manager.contains("TextInput::new(Post::title).required()"));
         assert!(
             !manager.contains("Post::user_id"),

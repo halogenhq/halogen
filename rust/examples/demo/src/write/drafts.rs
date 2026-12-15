@@ -29,16 +29,19 @@ use crate::models::{Post, PostPolicy, Publication, Stage, User};
     version = Post::lock_version,
     record_title_attribute = Post::title
 )]
-impl DraftResource {
+impl halogen::ResourceHooks for DraftResource {
     /// The writer's own posts that aren't out yet. A published post belongs to the editors, in `/admin`.
-    pub fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
+    fn query(query: Builder<Post>, user: Option<&User>, _: &()) -> Builder<Post> {
+        let Some(user) = user else {
+            return halogen::reaches_nothing(query);
+        };
         query
             .filter(Post::user_id.eq(user.id))
             .filter(Post::published.eq(false))
     }
 
     /// A writer keeps as many unpublished posts here as in `/admin`.
-    async fn before_create(user: &User) -> laravel::Result<()> {
+    async fn before_create(_input: &(), user: &User) -> laravel::Result<()> {
         let drafts = Post::query()
             .filter(Post::user_id.eq(user.id))
             .filter(Post::published.eq(false))
@@ -53,11 +56,11 @@ impl DraftResource {
         Ok(())
     }
 
-    async fn after_create(post: &Post, _user: &User) -> laravel::Result<()> {
+    async fn after_create(post: &Post, _input: &(), _user: &User) -> laravel::Result<()> {
         unique_slug(post).await
     }
 
-    async fn after_save(post: &Post, _user: &User) -> laravel::Result<()> {
+    async fn after_save(post: &Post, _input: &(), _user: &User) -> laravel::Result<()> {
         unique_slug(post).await
     }
 

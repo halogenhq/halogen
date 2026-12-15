@@ -10,7 +10,7 @@ use crate::models::{Meetup, MeetupKind, Venue};
 /// read-only; its edit page books another meetup there, and calls one off when the venue falls
 /// through.
 #[halogen::relation_manager(relationship = Venue::meetups, record_title_attribute = Meetup::title, icon = Icon::CalendarDays)]
-impl MeetupsRelationManager {
+impl halogen::RelationManagerHooks for MeetupsRelationManager {
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.components((
             TextInput::new(Meetup::title).required().max_length(255),

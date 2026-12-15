@@ -4,6 +4,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Resource, relation manager, store and page hooks are trait methods of `ResourceHooks`, `RelationManagerHooks`, `StoreHooks`, `Page` and `RecordPage`, so a misspelt hook or a wrong signature fails to compile.
+- A resource's `record_heading` words its edit and View pages with their record, where `page_heading` words the list and the create page alone.
+- Custom pages run their handlers and actions in the panel's transaction.
+- The MCP server and the HTTP API count calls through one limiter, keyed by an OAuth client rather than its token.
+- `Panel::oauth` names the OAuth server's tables.
+- `check_current_password` lives in `halogen::auth`.
+
+### Removed
+
+- The pages' `transaction` methods, and the `record` argument of `#[halogen::page]`.
+
 ## [0.3.0] - 2026-12-15
 
 [Upgrade to 0.3](docs/rust/upgrade/0-3.md).

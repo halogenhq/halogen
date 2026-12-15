@@ -37,7 +37,7 @@ const SLUG: &str =
     navigation_sort = 1,
     record_title_attribute = Product::name
 )]
-impl ProductResource {
+impl halogen::ResourceHooks for ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         use RichEditorTool::*;
 

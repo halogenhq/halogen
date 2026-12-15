@@ -32,7 +32,7 @@ pub struct Profile {
 /// laptop's fingerprint reader. Their AI access follows: the personal access tokens with which their AI
 /// clients work in the newsroom as them, such as an editor's read-only token for Claude Code.
 #[halogen::page(policy = AdminPolicy::view_panel)]
-impl ProfilePage {
+impl halogen::Page for ProfilePage {
     fn components(form: Form<Profile>) -> Form<Profile> {
         form.components((
             Section::new("Account").schema((
@@ -70,15 +70,15 @@ impl ProfilePage {
         ))
     }
 
-    fn mount(user: &User) -> laravel::Result<Profile> {
-        Ok(Profile {
+    async fn mount(user: &User) -> laravel::Result<Option<Profile>> {
+        Ok(Some(Profile {
             name: user.name.clone(),
             email: user.email.clone(),
             current_password: None,
             avatar: user.avatar.clone(),
             bio: user.bio.clone(),
             locale: user.locale.clone(),
-        })
+        }))
     }
 
     /// Saves the profile. A new email needs the current password, which the field has already

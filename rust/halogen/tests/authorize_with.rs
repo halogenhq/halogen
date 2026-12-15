@@ -31,7 +31,7 @@ impl ReportPolicy {
 }
 
 #[halogen::page(policy = ReportPolicy::view, user = User, title = "Report")]
-impl ReportPage {
+impl halogen::Page for ReportPage {
     fn components(form: Form<()>) -> Form<()> {
         form
     }

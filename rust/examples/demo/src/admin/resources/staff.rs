@@ -70,8 +70,11 @@ pub struct StaffInput {
     record_title_attribute = User::name,
     globally_searchable_attributes = [User::name, User::email]
 )]
-impl StaffResource {
-    fn query(query: Builder<User>, user: &User) -> Builder<User> {
+impl halogen::ResourceHooks for StaffResource {
+    fn query(query: Builder<User>, user: Option<&User>, _: &()) -> Builder<User> {
+        let Some(user) = user else {
+            return halogen::reaches_nothing(query);
+        };
         query.when(user.role.is_writer(), |query| query.filter(User::id.eq(user.id)))
     }
 

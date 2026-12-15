@@ -18,8 +18,8 @@ use std::sync::Arc;
 use laravel::http::{Method, Middleware, Next, StatusCode, header};
 use laravel::prelude::*;
 
-use super::limits;
 use super::problem::ApiPaths;
+use crate::ai::admission::{self, Limits};
 use crate::ai::resource_server::{self, AiCaller, Credential};
 use crate::ai::{Decision, Scope};
 use crate::events::{ACTOR, AuthorizationDenied, Origin, PANEL, dispatch_security};
@@ -79,7 +79,11 @@ impl<U: PanelUser, P: PanelId> Middleware for AuthenticateApi<U, P> {
         }
         if let Some(api) = &panel.ai.api {
             let writes = !matches!(method, Method::GET | Method::HEAD | Method::OPTIONS);
-            limits::attempt(panel, api, &caller, writes).await?;
+            let limits = Limits {
+                calls: api.rate_limit,
+                writes: api.write_rate_limit,
+            };
+            admission::admit(panel, &caller, writes, limits, "halogen.api").await??;
         }
         request.extensions_mut().insert(Arc::new(caller));
         let response = next.run(request).await;

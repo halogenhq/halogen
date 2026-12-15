@@ -8,7 +8,7 @@ pub mod choose_disk_each_kind {
     use crate::models::{Product, ProductPolicy};
 
     #[halogen::resource(model = Product, policy = ProductPolicy)]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((
                 TextInput::new(Product::name).required(),

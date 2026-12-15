@@ -8,7 +8,7 @@ use crate::models::{Order, OrderItem, OrderItemPolicy, Product};
 /// items manager. The sidebar has no item for them, since a line means little apart from
 /// its order.
 #[halogen::resource(model = OrderItem, policy = OrderItemPolicy, navigation = false)]
-impl OrderItemResource {
+impl halogen::ResourceHooks for OrderItemResource {
     fn form(form: Form<OrderItem>) -> Form<OrderItem> {
         form.components((
             Select::relationship(OrderItem::order_id, Order::number)
