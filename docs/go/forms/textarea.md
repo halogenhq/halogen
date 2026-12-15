@@ -33,7 +33,7 @@ Shop shows three lines at first. The field grows as the user types, and the coun
 | [Whitespace removal](#trim) | [`Trim`](https://pkg.go.dev/halogenhq.dev/halogen/form#Textarea.Trim) | none | Remove outer whitespace. |
 | [Preserved whitespace](#without_trim) | [`WithoutTrim`](https://pkg.go.dev/halogenhq.dev/halogen/form#Textarea.WithoutTrim) | none | Keep outer whitespace. |
 | [Character removal](#strip_characters) | [`StripCharacters`](https://pkg.go.dev/halogenhq.dev/halogen/form#Textarea.StripCharacters) | `...string` | Remove characters before trimming. |
-| [Derived text](#derive_from) | [`DeriveFrom`](https://pkg.go.dev/halogenhq.dev/halogen/form#Textarea.DeriveFrom) | `any, schema.DeriveTransform` | Follow one source field. |
+| [Derived text](#derive_from) | [`DeriveFrom`](https://pkg.go.dev/halogenhq.dev/halogen/form#Textarea.DeriveFrom) | a pointer to another field, a `schema.DeriveTransform` | Follow one source field. |
 | [Text from a template](#derive_from_template) | [`DeriveFromTemplate`](https://pkg.go.dev/halogenhq.dev/halogen/form#Textarea.DeriveFromTemplate) | `string, ...any` | Combine source values. |
 | [Initial value](#default) | [`Default`](https://pkg.go.dev/halogenhq.dev/halogen/form#Textarea.Default) | `string` | Start a create with a fixed value. |
 | [Initial value from the user](#default_with) | [`DefaultFunc`](https://pkg.go.dev/halogenhq.dev/halogen/form#Textarea.DefaultFunc) | `func(context.Context) (string, error)` | Choose a value for this request. |
@@ -100,7 +100,7 @@ Derive the starting text from the rest of the form. Once the user edits the dest
 
 ### Derived text [#derive_from]
 
-Pass a pointer from the same model and a transform. Choose `schema.DeriveTransformTrim`, `DeriveTransformCopy`, `DeriveTransformSlug`, `DeriveTransformLowercase` or `DeriveTransformUppercase` from `schema`.
+Pass a pointer to another field of the same probe and a transform. The compiler checks that the source is a pointer, and the boot that it points at a field of the form's model. Choose `schema.DeriveTransformTrim`, `DeriveTransformCopy`, `DeriveTransformSlug`, `DeriveTransformLowercase` or `DeriveTransformUppercase` from `schema`.
 
 ::include[../../../go/examples/shop/docs/forms/textarea/admin/orders.go#forms/textarea/10]{meta='title="admin/orders.go"'}
 
