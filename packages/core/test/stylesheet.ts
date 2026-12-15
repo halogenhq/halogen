@@ -25,17 +25,24 @@ async function loadStylesheet(id: string, from: string) {
     return { path, base: dirname(path), content: await readFile(path, 'utf8') };
 }
 
-// What the compiled stylesheet, which has a line for each declaration and no nested rule, declares for `selector`: at
-// the top, or directly in the at-rule `query`. The last declaration of a property wins.
+// What the compiled stylesheet, which has a line for each declaration, declares for `selector`: at the top, or directly
+// in the at-rule `query`. A nested rule counts under the selector that it resolves to, and the last declaration of a
+// property wins.
 export function declarations(css: string, selector: string, query?: string): Map<string, string> {
     const values = new Map<string, string>();
-    const scope: string[] = [];
+    const scope: { selector: string; query?: string }[] = [];
     for (const line of css.split('\n').map((text) => text.trim())) {
+        const parent = scope.at(-1) ?? { selector: '' };
         if (line.endsWith(' {')) {
-            scope.push(line.slice(0, -' {'.length));
+            const head = line.slice(0, -' {'.length);
+            scope.push(
+                head.startsWith('@')
+                    ? { ...parent, query: head }
+                    : { ...parent, selector: head.replaceAll('&', parent.selector) },
+            );
         } else if (line === '}') {
             scope.pop();
-        } else if (scope.at(-1) === selector && scope.at(-2) === query) {
+        } else if (parent.selector === selector && parent.query === query) {
             const colon = line.indexOf(': ');
             values.set(line.slice(0, colon), line.slice(colon + 2, -1));
         }
