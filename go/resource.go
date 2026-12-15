@@ -1316,7 +1316,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	}
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
 	filtered := r.aggregateQueries(req, list.Aggregates)
-	builder, capped, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.keyColumn, filtered)
+	listing, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.keyColumn, filtered)
 	if err != nil {
 		return recordList{}, err
 	}
@@ -1332,25 +1332,27 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	switch {
 	case limit > 0:
 		page.Number, page.Size = 1, limit
-		simple, err := builder.SimplePaginate(req, page)
+		found, err := listing.Get(req, 0, limit+1)
 		if err != nil {
 			return recordList{}, err
 		}
+		simple := pagination.NewSimple(found, page)
 		paginator, items = simple, simple.Items()
 	case r.list.Cursor:
-		cursor, err := r.cursorPage(req, builder, page, query)
+		cursor, err := r.cursorPage(req, listing.Ordered(), page, query)
 		if err != nil {
 			return recordList{}, err
 		}
 		paginator, items, scroll = cursor.WithQueryString(), cursor.Items(), cursor.ScrollMetadata()
 	case r.list.Simple:
-		simple, err := builder.SimplePaginate(req, page)
+		found, err := listing.Get(req, page.Offset(), page.Size+1)
 		if err != nil {
 			return recordList{}, err
 		}
+		simple := pagination.NewSimple(found, page)
 		paginator, items = simple.WithQueryString(), simple.Items()
 	default:
-		counted, err := r.paginate(req, builder, page)
+		counted, err := r.paginate(req, listing, page)
 		if err != nil {
 			return recordList{}, err
 		}
@@ -1358,32 +1360,30 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	}
 	records, rows, err := r.listed(req, filtered, list, columns, paginator, items)
 
-	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
+	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: listing.Capped}, err
 }
 
 // Past the CountLimit, the total is the records known to exist, the page's and one more when another follows.
-func (r *Resource[M, U]) paginate(ctx context.Context, builder *model.Builder[M], page pagination.Page) (*pagination.Paginator[M], error) {
+func (r *Resource[M, U]) paginate(ctx context.Context, listing bind.Listing[M], page pagination.Page) (*pagination.Paginator[M], error) {
 	limit := r.list.CountLimit
-	if limit == 0 {
-		return builder.Paginate(ctx, page)
+	counting := 0
+	if limit > 0 {
+		counting = limit + 1
 	}
-	counted, err := builder.Limit(limit + 1).Count(ctx)
+	total, err := listing.Count(ctx, counting)
 	if err != nil {
 		return nil, err
 	}
-	size := max(page.Size, 1)
 	offset := page.Offset()
-	items, err := builder.Offset(offset).Limit(size + 1).Get(ctx)
+	items, err := listing.Get(ctx, offset, page.Size+1)
 	if err != nil {
 		return nil, err
 	}
-	total := counted
-	if counted > limit {
+	if limit > 0 && total > limit {
 		total = max(limit+1, offset+len(items))
 	}
-	items = items[:min(len(items), size)]
 
-	return pagination.New(items, total, page), nil
+	return pagination.New(items[:min(len(items), page.Size)], total, page), nil
 }
 
 func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table, query schema.TableQuery) (map[string][]schema.FilterIndicator, error) {

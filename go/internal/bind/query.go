@@ -101,12 +101,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		}
 	}
 	if len(query.Sort) == 0 && !table.OrdersByRelevance(query) {
-		if level := table.Schema.DefaultSort; level != nil {
-			query.Sort = append(query.Sort, schema.SortLevel{Name: level.Column, Descending: level.Descending})
-		}
-		for _, level := range table.Schema.DefaultSortThen {
-			query.Sort = append(query.Sort, schema.SortLevel{Name: level.Column, Descending: level.Descending})
-		}
+		query.Sort = table.defaultSort()
 	}
 	if level := table.Schema.DefaultGroup; level != nil && !setsGroup {
 		query.Group = &schema.SortLevel{Name: level.Column, Descending: level.Descending}
@@ -132,6 +127,18 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 	query.PerPage = new(int64(size))
 
 	return query
+}
+
+func (t *Table) defaultSort() []schema.SortLevel {
+	levels := []schema.SortLevel{}
+	if level := t.Schema.DefaultSort; level != nil {
+		levels = append(levels, schema.SortLevel{Name: level.Column, Descending: level.Descending})
+	}
+	for _, level := range t.Schema.DefaultSortThen {
+		levels = append(levels, schema.SortLevel{Name: level.Column, Descending: level.Descending})
+	}
+
+	return levels
 }
 
 const maxSortLevels = 5

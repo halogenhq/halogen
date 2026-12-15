@@ -406,10 +406,11 @@ pub(super) fn sorting(
         }
 
         /// The order of a table's group and sort: the group's labels and column, and a group by a
-        /// related record's foreign key, then each level of the sort, by its columns or its named sort's closure, in its own direction and beyond
-        /// it as its `ordering` says, then the key unless a level holds it. The key breaks ties, so
-        /// that every record has one place in the order and pages neither repeat nor skip records
-        /// that sort alike. A count leaves out the related records in `trash`.
+        /// related record's foreign key, then a full-text search's relevance, then each level of the
+        /// sort, by its columns or its named sort's closure, in its own direction and beyond it as its
+        /// `ordering` says, then the key unless a level holds it. The key breaks ties, so that every
+        /// record has one place in the order and pages neither repeat nor skip records that sort
+        /// alike. A count leaves out the related records in `trash`.
         #[derive(Clone)]
         struct Sort {
             levels: ::std::vec::Vec<Level>,
@@ -491,20 +492,24 @@ pub(super) fn sorting(
                         });
                     }
                 }
-                // A full-text search orders what it finds by relevance, while the list asks for no sort.
+                // A full-text search orders what its index finds by relevance while the list asks for no
+                // sort, and the table's default sort orders the records found elsewhere.
+                let mut sort = ::std::borrow::Cow::Borrowed(&query.sort);
                 if let ::core::option::Option::Some(search) = &query.search
                     && query.sort.is_empty()
                     && table.orders_by_relevance(::core::option::Option::Some(search))
-                    && let ::core::option::Option::Some(relevance) = relevance(table, search)?
                 {
-                    levels.push(Level {
-                        name: ::std::string::String::from("relevance"),
-                        direction: relevance.direction,
-                        ordering: ::core::option::Option::None,
-                        by: By::Relevance(relevance),
-                    });
+                    sort = ::std::borrow::Cow::Owned(table.default_sort_levels());
+                    if let ::core::option::Option::Some(relevance) = relevance(table, search)? {
+                        levels.push(Level {
+                            name: ::std::string::String::from("relevance"),
+                            direction: relevance.direction,
+                            ordering: ::core::option::Option::None,
+                            by: By::Relevance(relevance),
+                        });
+                    }
                 }
-                for level in &query.sort {
+                for level in sort.iter() {
                     match table.sort_target(&level.name) {
                         ::core::option::Option::Some(::halogen::table::SortTarget::Columns(names)) => {
                             for name in names {
@@ -530,7 +535,11 @@ pub(super) fn sorting(
                     }
                 }
                 if !column_level(&levels, key) {
-                    let last = levels.last().map_or(Direction::Asc, |level| level.direction);
+                    // An engine's scores run in a direction of their own.
+                    let last = levels
+                        .iter()
+                        .rfind(|level| !matches!(level.by, By::Relevance(_)))
+                        .map_or(Direction::Asc, |level| level.direction);
                     levels.push(Level {
                         name: key.into(),
                         direction: last,

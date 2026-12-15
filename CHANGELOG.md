@@ -19,11 +19,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `className` on a primitive of `@halogenhq/react` replaces the primitive's own class when it has one of the preset's names, as `h-control` does `h-8`.
 - The renderer's files have a weak `ETag` and `Vary: Accept-Encoding`, and a conditional request gets a 304 in both editions.
 - The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. `FormStore.autosave` is the last autosave's status, where it was a function.
+- A full-text search reads the index and each column or relationship beside it apart, as a union of keys, and ranks in both editions only what the index finds. Go reads a page's keys first, and then its records.
+- What a full-text search finds outside its index follows in the table's default sort, where it followed by key alone.
 
 ### Fixed
 
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 - An action that opens after another shows none of what the first read of its record.
+- Go: a grouped list keeps its groups together while a full-text search ranks it.
 
 ## [0.4.0] - 2026-12-16
 

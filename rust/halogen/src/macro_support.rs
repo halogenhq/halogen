@@ -28,7 +28,7 @@ pub use crate::resource::finders::{
 };
 pub use crate::resource::list::{ListOrder, cursor_page, numbered_page, simple_page};
 pub use crate::resource::pages::replicated;
-pub use crate::resource::query::{full_text_match, full_text_search};
+pub use crate::resource::query::{found, full_text_match, full_text_search};
 pub use crate::resource::trash::{DeletedAt, trashed_scope, untrashed};
 pub use crate::resource::writes::{SaveTransactions, database_transactions};
 pub use crate::resource::{

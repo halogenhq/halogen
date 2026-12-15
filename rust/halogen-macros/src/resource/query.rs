@@ -130,20 +130,16 @@ pub(super) fn queries(declaration: &Declaration) -> TokenStream {
             }
             let (texts, others): (::std::vec::Vec<&str>, ::std::vec::Vec<&str>) =
                 columns.iter().partition(|name| is_text_column(name) && table.is_search_folded(name));
-            let mut branches: ::std::vec::Vec<::laravel::db::Condition> =
-                ::halogen::macro_support::full_text_match(table, &texts, &terms)?.into_iter().collect();
-            if !others.is_empty() {
-                let mut each_term = ::std::vec::Vec::new();
-                for term in &terms {
-                    let mut conditions = ::std::vec::Vec::new();
-                    for name in &others {
-                        conditions.extend(search_condition(name, term, table.is_search_folded(name), SearchMode::Contains).await?);
-                    }
-                    each_term.push(::laravel::db::any(conditions));
+            let mut elsewhere = ::std::vec::Vec::with_capacity(terms.len());
+            for term in &terms {
+                let mut conditions = ::std::vec::Vec::new();
+                for name in &others {
+                    conditions.extend(search_condition(name, term, table.is_search_folded(name), SearchMode::Contains).await?);
                 }
-                branches.push(::laravel::db::all(each_term));
+                elsewhere.push(conditions);
             }
-            ::core::result::Result::Ok(builder.filter(::laravel::db::any(branches)))
+            let indexed = ::halogen::macro_support::full_text_match(table, &texts, &terms)?;
+            ::core::result::Result::Ok(builder.filter(::halogen::macro_support::found::<ResourceModel>(indexed, elsewhere)))
         }
 
         /// How a full-text search of `search` in the table's folded text columns ranks the
@@ -224,10 +220,10 @@ pub(super) fn queries(declaration: &Declaration) -> TokenStream {
         }
 
         /// `builder`'s records, those that `relevance`'s index finds first, the most relevant first,
-        /// then the others, such as the records that a search finds through an author's name. The
-        /// scores join the records by key, so that the database ranks the rows that the index finds
-        /// and no other. A function rather than a method of `Relevance`, so that a struct that
-        /// isn't a model stays one error.
+        /// then the others, such as the records that a search finds through an author's name, which
+        /// the levels after this one order. The scores join the records by key, so that the database
+        /// ranks the rows that the index finds and no other. A function rather than a method of
+        /// `Relevance`, so that a struct that isn't a model stays one error.
         fn ranked(
             builder: ::laravel::db::Builder<ResourceModel>,
             relevance: &Relevance,

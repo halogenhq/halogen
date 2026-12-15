@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"maps"
+	"reflect"
 	"slices"
 
 	"go.laravel.com/db"
@@ -13,63 +14,139 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// List returns b, the query of the records that the user may reach, as the
-// list's page reads it for query: loading what its columns show, keeping
-// the records that the searches find and those that its filters and its
-// open tab keep, in the sort's order, or by relevance to a full-text search
-// while it asks for none, then key's, in the direction of the sort's last
-// level, so that a page holds the same records each time. It reports
-// whether a search engine found more records than the list reads.
-func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery, key string, filtered map[string]*db.Query) (*model.Builder[M], bool, error) {
+// Listing is the records of a list in its order, which a page, a count and
+// an export read.
+type Listing[M any] struct {
+	// Capped is whether a search engine found more records than the list
+	// reads.
+	Capped bool
+	// What a page loads of its records, of those that the user may reach.
+	loaded   *model.Builder[M]
+	matching *model.Builder[M]
+	key      string
+	order    []orderTerm
+	scores   *db.Query
+}
+
+// List returns the records of b, the query of those that the user may reach,
+// as the list's page reads them for query: loading what its columns show,
+// keeping the records that the searches find and those that its filters and
+// its open tab keep, in the order of its group, then of the sort, or by
+// relevance to a full-text search while it asks for none, and then in the
+// default sort's, then key's, in the direction of the level before it, so
+// that a page holds the same records each time.
+func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery, key string, filtered map[string]*db.Query) (Listing[M], error) {
 	relations := table.Relations()
-	group, grouped := table.OpenGroup(query)
-	if grouped && group.Related != nil && !slices.Contains(relations, group.Related.Relation) {
+	if group, ok := table.OpenGroup(query); ok && group.Related != nil && !slices.Contains(relations, group.Related.Relation) {
 		relations = append(relations, group.Related.Relation)
 	}
 	if len(relations) > 0 {
 		b = b.With(relations...)
 	}
 	b = WithAggregates(b, table.Aggregates, filtered)
-	b, capped, err := Searches(ctx, b, table, query)
+	matching, capped, err := Searches(ctx, b, table, query)
 	if err != nil {
-		return nil, false, err
+		return Listing[M]{}, err
 	}
-	if b, err = Narrow(ctx, b, table, query); err != nil {
-		return nil, false, err
+	if matching, err = Narrow(ctx, matching, table, query); err != nil {
+		return Listing[M]{}, err
 	}
-	if table.OrdersByRelevance(query) {
-		b = Relevance(ctx, b, table.Searched(), *query.Search)
+	order, scores := table.order(db.From(ctx).Dialect(), query, key, filtered)
+
+	return Listing[M]{Capped: capped, loaded: b, matching: matching, key: key, order: order, scores: scores}, nil
+}
+
+func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, filtered map[string]*db.Query) ([]orderTerm, *db.Query) {
+	var terms []orderTerm
+	var scores *db.Query
+	descending := false
+	if group, ok := t.OpenGroup(query); ok {
+		descending = query.Group.Descending
+		terms = t.groupTerms(d, group, descending)
 	}
-	if grouped {
-		b = orderByGroup(ctx, b, table, group, query.Group.Descending)
+	levels := query.Sort
+	if t.OrdersByRelevance(query) {
+		levels = t.defaultSort()
+		relevance, found := t.Searched().relevance(d, *query.Search)
+		terms, scores = append(terms, relevance...), found
 	}
 	var sorted []string
-	descending := false
-	for _, level := range query.Sort {
+	for _, level := range levels {
 		if slices.Contains(sorted, level.Name) {
 			continue
 		}
 		sorted = append(sorted, level.Name)
 		descending = level.Descending
-		if sub := filtered[level.Name]; sub != nil && table.Counts[level.Name] != "" {
-			if descending {
-				b = b.OrderBySubDesc(sub)
-			} else {
-				b = b.OrderBySub(sub)
-			}
-		} else {
-			b = sort(ctx, b, table, level)
-		}
+		terms = append(terms, t.sortTerms(d, level, filtered)...)
 	}
-	switch {
-	case slices.Contains(sorted, key):
-	case descending:
-		b = b.OrderByDesc(key)
-	default:
-		b = b.OrderBy(key)
+	if !slices.Contains(sorted, key) {
+		terms = append(terms, orderTerm{column: key, descending: descending})
 	}
 
-	return b, capped, nil
+	return terms, scores
+}
+
+// Ordered returns the listing's query in its order, for a cursor's page,
+// which a full-text search doesn't rank.
+func (l Listing[M]) Ordered() *model.Builder[M] {
+	return ordered(l.matching, l.order)
+}
+
+// Count returns how many records the listing holds, or counts limit of them
+// at most unless it is 0.
+func (l Listing[M]) Count(ctx context.Context, limit int) (int, error) {
+	if limit > 0 {
+		return l.matching.Limit(limit).Count(ctx)
+	}
+
+	return l.matching.Count(ctx)
+}
+
+// Get returns limit of the listing's records at most, after the first offset
+// of them.
+func (l Listing[M]) Get(ctx context.Context, offset, limit int) ([]M, error) {
+	return Ranked(ctx, l.loaded, l.Ordered(), l.scores, l.key, offset, limit)
+}
+
+// Keys returns the keys of the listing's records, the first limit of them
+// unless it is 0.
+func (l Listing[M]) Keys(ctx context.Context, limit int) ([]any, error) {
+	keys := l.Ordered().Select(l.key)
+	if limit > 0 {
+		keys = keys.Limit(limit)
+	}
+
+	return pluckKeys(ctx, keys, l.scores, TableOf(reflect.TypeFor[M]())+"."+l.key)
+}
+
+// Ranked returns limit of the records of matching, a query in its order, at
+// most, after the first offset of them. An order that reads scores, as
+// [Relevance] gives it, reads the page's keys first, which the scores join,
+// and then their records from loaded.
+func Ranked[M any](ctx context.Context, loaded, matching *model.Builder[M], scores *db.Query, key string, offset, limit int) ([]M, error) {
+	if scores == nil {
+		return matching.Offset(offset).Limit(limit).Get(ctx)
+	}
+	keys, err := pluckKeys(ctx, matching.Select(key).Offset(offset).Limit(limit), scores, TableOf(reflect.TypeFor[M]())+"."+key)
+	if err != nil || len(keys) == 0 {
+		return []M{}, err
+	}
+
+	return loaded.Reorder().WhereIn(key, keys).InOrderOf(key, keys...).Get(ctx)
+}
+
+func pluckKeys(ctx context.Context, matching, scores *db.Query, key string) ([]any, error) {
+	if scores != nil {
+		matching = matching.LeftJoinSub(scores, rankedAlias, rankedAlias+"."+rankedKey, "=", key)
+	}
+	keys, err := matching.Pluck[any](ctx, key)
+	for i, value := range keys {
+		if text, ok := value.([]byte); ok {
+			keys[i] = string(text)
+		}
+	}
+
+	return keys, err
 }
 
 // WithAggregates leaves calculations that need a trash condition to the page query.
@@ -148,53 +225,6 @@ func Narrow[M any](ctx context.Context, b *model.Builder[M], table *Table, query
 	}
 
 	return b, nil
-}
-
-func sort[M any](ctx context.Context, b *model.Builder[M], table *Table, level schema.SortLevel) *model.Builder[M] {
-	if named, ok := table.NamedSorts[level.Name]; ok {
-		return named.Order(b, level.Descending).(*model.Builder[M])
-	}
-	if relation, ok := table.Counts[level.Name]; ok {
-		if level.Descending {
-			return b.OrderByCountDesc(relation)
-		}
-		return b.OrderByCount(relation)
-	}
-	if related, ok := table.Related[level.Name]; ok {
-		return orderByRelated(ctx, b, related, table.relatedOrdering(level.Name, related), level.Descending)
-	}
-	columns, ok := table.SortBy[level.Name]
-	if !ok {
-		columns = []string{level.Name}
-	}
-	owner := TableOf(table.Model)
-	for _, column := range columns {
-		b = order(ctx, b, owner+"."+column, table.ordering(level.Name, column), level.Descending)
-	}
-
-	return b
-}
-
-// A cursor pages by the columns' own values, and so orders them by those alone.
-func (t *Table) ordering(name, column string) ordering {
-	if t.Cursor {
-		return ordering{}
-	}
-
-	return ordering{
-		nullable:   slices.Contains(t.Nullable, column),
-		nullsFirst: slices.Contains(t.NullsFirst, name),
-		text:       slices.Contains(t.Text, column),
-		binary:     slices.Contains(t.Binary, name),
-	}
-}
-
-func (t *Table) relatedOrdering(name string, related RelatedColumn) ordering {
-	return ordering{
-		nullsFirst: slices.Contains(t.NullsFirst, name),
-		text:       related.Text,
-		binary:     slices.Contains(t.Binary, name),
-	}
 }
 
 // Row returns the attributes of record, a pointer to a struct of the

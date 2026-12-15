@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
@@ -59,30 +57,6 @@ func (t *Table) OpenGroup(query schema.TableQuery) (Group, bool) {
 	}
 
 	return t.Groups[at], true
-}
-
-// One related record's rows stay together, since two related records may share a label.
-func orderByGroup[M any](ctx context.Context, b *model.Builder[M], table *Table, group Group, descending bool) *model.Builder[M] {
-	owner := TableOf(table.Model)
-	if len(group.Labels) > 0 {
-		values := make([]any, len(group.Labels))
-		for i, label := range group.Labels {
-			values[i] = label.Value
-		}
-		if descending {
-			slices.Reverse(values)
-		}
-		b = b.InOrderOf(owner+"."+group.Column, values...)
-	}
-	if group.Related != nil {
-		b = orderByRelated(ctx, b, *group.Related, table.relatedOrdering(group.Name, *group.Related), descending)
-		if descending {
-			return b.OrderByDesc(owner + "." + group.Column)
-		}
-		return b.OrderBy(owner + "." + group.Column)
-	}
-
-	return order(ctx, b, owner+"."+group.Column, table.ordering(group.Column, group.Column), descending)
 }
 
 // RecordGroups returns the groups of a page's records, as the browser

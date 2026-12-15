@@ -211,27 +211,19 @@ func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, lim
 	query := bind.ParseQuery(body.Query, list)
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
 	filtered := r.aggregateQueries(ctx, list.Aggregates)
-	builder, _, err := bind.List(ctx, r.trashScope(ctx, query), list, query, r.keyColumn, filtered)
+	scoped := r.trashScope(ctx, query)
+	if body.Keys != nil {
+		scoped = scoped.WhereIn(r.routeKey, body.Keys)
+	}
+	if len(body.Except) > 0 {
+		scoped = scoped.WhereNotIn(r.routeKey, body.Except)
+	}
+	listing, err := bind.List(ctx, scoped, list, query, r.keyColumn, filtered)
 	if err != nil {
 		return nil, err
 	}
-	if body.Keys != nil {
-		builder = builder.WhereIn(r.routeKey, body.Keys)
-	}
-	if len(body.Except) > 0 {
-		builder = builder.WhereNotIn(r.routeKey, body.Except)
-	}
-	if limit > 0 {
-		builder = builder.Limit(limit)
-	}
-	keys, err := builder.Pluck[any](ctx, r.keyColumn)
-	for i, key := range keys {
-		if text, ok := key.([]byte); ok {
-			keys[i] = string(text)
-		}
-	}
 
-	return keys, err
+	return listing.Keys(ctx, limit)
 }
 
 func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys []any) iter.Seq2[[]bind.ExportCell, error] {

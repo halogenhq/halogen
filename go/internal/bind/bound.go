@@ -433,6 +433,17 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 			}
 		}
 	}
+	narrowed.Schema.DefaultSort, narrowed.Schema.DefaultSortThen = nil, nil
+	for _, level := range t.defaultSort() {
+		sort := schema.DefaultSort{Column: level.Name, Descending: level.Descending}
+		switch {
+		case out(level.Name):
+		case narrowed.Schema.DefaultSort == nil:
+			narrowed.Schema.DefaultSort = &sort
+		default:
+			narrowed.Schema.DefaultSortThen = append(narrowed.Schema.DefaultSortThen, sort)
+		}
+	}
 	narrowed.Counts = maps.Clone(t.Counts)
 	narrowed.Related = maps.Clone(t.Related)
 	narrowed.Render = maps.Clone(t.Render)

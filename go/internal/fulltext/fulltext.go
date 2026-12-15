@@ -6,9 +6,12 @@
 package fulltext
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"go.laravel.com/db"
 )
 
 // MaxEngineResults is the most keys that a search engine's search reads.
@@ -58,6 +61,26 @@ func MySQL(terms []string) string {
 	}
 
 	return strings.Join(phrases, " ")
+}
+
+// Score returns the SQL of the score that a row of PostgreSQL, MySQL or
+// MariaDB has for a search of its columns, higher the more relevant, whose
+// one value is the text that [Postgres] or [MySQL] returns. The language is
+// PostgreSQL's text search configuration, or "" for english.
+func Score(d db.Dialect, columns []string, language string) string {
+	texts := make([]string, len(columns))
+	for i, column := range columns {
+		texts[i] = d.Quote(column)
+	}
+	if d != db.Postgres {
+		return "match (" + strings.Join(texts, ", ") + ") against (? in boolean mode)"
+	}
+	configuration := "'" + cmp.Or(language, "english") + "'"
+	for i, text := range texts {
+		texts[i] = "to_tsvector(" + configuration + ", coalesce(" + text + ", ''))"
+	}
+
+	return "ts_rank(" + strings.Join(texts, " || ") + ", websearch_to_tsquery(" + configuration + ", ?))"
 }
 
 // FTS5 returns the search's terms as an FTS5 query in columns of the FTS5
