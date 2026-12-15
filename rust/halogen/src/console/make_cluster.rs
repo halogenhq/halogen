@@ -50,7 +50,7 @@ pub(crate) fn make(base: &Path, name: &str, force: bool) -> Result<Vec<Note>, St
         project.write(admin, &edit::add_public_module(&source, "clusters"))?;
     }
     notes.push(Note::Snippet(
-        format!("Join {cluster} from a resource, a page, a custom page or a dashboard"),
+        format!("Join {cluster} from a resource, a page, or the `PanelPage` of a custom page or a dashboard"),
         format!(
             "#[halogen::resource(model = .., policy = .., cluster = {cluster})]\n\
              #[halogen::page(policy = .., cluster = {cluster})]\n\
@@ -102,7 +102,7 @@ mod tests {
 
         let cluster = project.read("src/admin/clusters/site_settings.rs");
         assert!(
-            cluster.contains("#[halogen::cluster(navigation_icon = Icon::LayoutGrid)]"),
+            cluster.contains("#[derive(halogen::Cluster)]\n#[cluster(navigation_icon = Icon::LayoutGrid)]"),
             "{cluster}"
         );
         assert!(cluster.contains("pub struct SiteSettingsCluster;"), "{cluster}");

@@ -120,6 +120,7 @@ pub mod page_titles_labels_take_2 {
     //#region upgrade/0-3/18
     use std::future::Future;
 
+    use halogen::PanelPage;
     use halogen::custom::CustomPage;
     use halogen::i18n::Label;
     use laravel::auth::{Ability, Access};
@@ -127,16 +128,19 @@ pub mod page_titles_labels_take_2 {
     use crate::models::{OrderPolicy, User};
 
     pub struct ScanToShipPage;
-    impl CustomPage for ScanToShipPage {
+    impl PanelPage for ScanToShipPage {
         type User = User;
-        type Props = ();
-        type Query = ();
-        const COMPONENT: &'static str = "ScanToShip";
         const SLUG: &'static str = "scan-to-ship";
 
         fn title() -> Label {
             "Scan to ship".into()
         }
+    }
+    impl CustomPage for ScanToShipPage {
+        type Props = ();
+        type Query = ();
+        const COMPONENT: &'static str = "ScanToShip";
+
         fn authorize(
             user: &User,
         ) -> impl Future<Output = laravel::Result<Access>> + Send {

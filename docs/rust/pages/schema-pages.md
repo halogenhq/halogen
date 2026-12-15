@@ -17,17 +17,17 @@ Give staff a page where they read the store's settings and admins save changes. 
 
 ## Write a settings page
 
-`#[halogen::page]` goes on the page's `impl halogen::Page`. Each method of the `impl` is a hook of the `Page` trait, so a misspelt one or a wrong signature fails to compile. Define `StoreSettings` as the input of `SettingsPage`. The Store section collects a name and a support email. Shipping takes an optional free shipping threshold. `mount` and `submit` both read the one settings row through `Setting::current()`.
+`#[halogen::page]` goes on the page's `impl halogen::Page`. Each method of the `impl` is a hook of the `Page` trait, so a misspelt one or a wrong signature fails to compile. Define `StoreSettings` as the input of `SettingsPage`. The Store section collects a name and a support email, and Shipping takes an optional free shipping threshold. `mount` and `submit` both read the one settings row through `Setting::current()`.
 
 ::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/1]{meta='title="src/admin/pages/settings.rs"'}
 
-Register `.page::<SettingsPage>()`. Without the `Page` suffix the type gives **Settings** at `/admin/settings`. `SettingsPage::url()` adds the tenant, and `url_in::<P>()` targets another panel.
+Register `.page::<SettingsPage>()`. Without its `Page` suffix, the type gives **Settings** at `/admin/settings`. `SettingsPage::url()` adds the tenant, and `url_in::<W>()` gives the page's URL in the panel `W`.
 
 `ActionResult::none()` keeps the page open with the default confirmation. Return another result for a toast of your own or a redirect. A validation failure keeps the input and shows the errors beside the fields.
 
 ## Separate reading from submitting
 
-`AdminPolicy::view_panel` guards the navigation item and the page. `authorize_submit` restricts saving to admins. Staff see the reason above a read-only form without **Save changes**, and a direct submit is a `403` before the write.
+`AdminPolicy::view_panel` guards the sidebar item and the page, and `authorize_submit` keeps saving to admins. Staff read the reason above a read-only form without **Save changes**, and a direct submit of theirs is a `403` before the write.
 
 | Method | Purpose | Without it |
 |---|---|---|
@@ -42,7 +42,7 @@ Register `.page::<SettingsPage>()`. Without the `Page` suffix the type gives **S
 | `navigation_badge` | `Option` of a future of the item's badge | No badge |
 | `moderate_discussion` | `async`, who moderates the page's discussion | Nobody |
 
-The attribute adds the page's slug, title, data type and ability from its arguments and the `impl`, unless the `impl` writes `title` or `type Data` itself. When the panel's [`database_transactions`](../panels/configuration.md) is on, each submit and each header action runs in a transaction.
+The attribute implements the page's `PanelPage` from its arguments: its user, its slug, its title and its sidebar item, which a custom page and a dashboard declare in the same trait. It adds the data type and the ability to the `impl`, unless the `impl` writes `type Data` itself. A `fn title` or `fn navigation_label` in the `impl` fails to compile with a message that names the argument to use. When the panel's [`database_transactions`](../panels/configuration.md) is on, each submit and each header action runs in a transaction.
 
 ## Choose related records and check unique values
 
@@ -50,13 +50,13 @@ The attribute adds the page's slug, title, data type and ability from its argume
 
 ::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/2]{meta='title="src/admin/pages/receive_stock.rs"'}
 
-The [category select](../forms/relationship-select.md) gets its choices from `GET /admin/receive-stock/fields/category_id/options`. Search sends `?search=`. [Dependent options](../forms/dependent-options.md) send the parents' values in `?parent=`. The category resource checks `view_any` and bounds both the choices and the submitted keys to its scope.
+The [category select](../forms/relationship-select.md) gets its choices from `GET /admin/receive-stock/fields/category_id/options`. A search sends `?search=`, and [dependent options](../forms/dependent-options.md) send their parents' values in `?parent=`. The category resource checks `view_any`, and bounds both the choices and the submitted keys to its scope.
 
 The options endpoint checks the page's access and its submit's. A hidden or locked field is a `403`, and an unknown field a `404`.
 
-`Arrival` has no table. `unique_in(Product::sku)` checks the products table on its connection, and a tenant-owned resource limits the check to the tenant. [`unique_in_where`](../forms/validation-rules.md#database-checks) narrows it further.
+`Arrival` has no table of its own. `unique_in(Product::sku)` checks the products table on its connection, and a tenant-owned resource limits the check to the tenant. [`unique_in_where`](../forms/validation-rules.md#database-checks) narrows it further.
 
-A [file field](../forms/file-upload.md) sends the page's slug as `page` to `POST /admin/uploads` under the same abilities. The token belongs to the page and the field. A submit that succeeds keeps the file, and one that fails discards it.
+A [file field](../forms/file-upload.md) sends the page's slug as `page` to `POST /admin/uploads`, under the same abilities. The token belongs to the page and the field. A submit that succeeds keeps the file, and one that fails discards it.
 
 The boot check names the field that can't serve a rule or a picker.
 
@@ -66,7 +66,7 @@ ReceiveStockPage can't show `category_id`: a page serves no option form: create 
 the `receive-stock` page's `category_id` relates to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers
 ```
 
-Replace `unique()` with a check of one column. Keep the creating and editing of options on the related resource, and register that resource so the panel applies its scope and policy.
+Replace `unique()` with a check of one column. Keep the creating and editing of options on the related resource, and register that resource, so the panel applies its scope and policy.
 
 ## Show a table under the form
 
@@ -90,9 +90,9 @@ This shorter settings page shows a store name field and registers `ClearCache`, 
 
 ::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/6]{meta='title="src/admin/pages/settings.rs"'}
 
-The `clear-cache` endpoint checks the page's access and the action's own admin check. Staff see no button, and a direct request is a `403`.
+The `clear-cache` endpoint checks the page's access and the action's own admin check. Staff see no button, and a direct request of theirs is a `403`.
 
-`header_widgets` and `footer_widgets` take `Widgets<User>`, with `add::<W>()` for widgets whose filters are `()`. A hidden widget loads nothing. The boot check refuses one widget in both places, since they share a prop.
+`header_widgets` and `footer_widgets` take `Widgets<User>`, with `add::<W>()` for the widgets whose filters are `()`. A hidden widget loads nothing. The boot check refuses one widget in both places, since they share a prop.
 
 ## Word the heading and the button for the user
 
@@ -100,15 +100,15 @@ Add these three methods to the first `SettingsPage`. The heading takes the store
 
 ::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/7]{meta='title="src/admin/pages/settings.rs"'}
 
-The heading is the browser's title too. `navigation_label` words the sidebar. A wizard labels its last step's button separately.
+The heading is the browser's title too, and the page's `title` stays its sidebar item's text unless `navigation_label` words it. A wizard labels its last step's button separately.
 
 ## Place and generate the page
 
-The page needs a policy, and its user is `crate::models::User` unless `user` names another. Set the slug and the title, and a navigation label, icon, group, sort or parent. Titles and labels take [catalog keys](../panels/languages.md#label-your-own-fields-from-a-catalog). `navigation = false` keeps the routes alone.
+The page needs a policy, and its user is `crate::models::User` unless `user` names another. The arguments set the slug and the title, and the sidebar item's label, icon, group, sort and parent. Titles and labels take words or [catalog keys](../panels/languages.md#label-your-own-fields-from-a-catalog). `navigation = false` keeps the routes without a sidebar item.
 
-`cluster`, `max_content_width`, `discussions` and `requires_tenant_subscription` go on the declaration. For one panel, `page_with` takes `PageOptions` for the slug, the title, the navigation placement and the badge. A panel's title overrides the heading for the user.
+`cluster`, `max_content_width`, `discussions` and `requires_tenant_subscription` go on the declaration too. For one panel, `page_with` takes `PageOptions` for the slug, the title, the navigation placement and the badge, and a panel's title overrides the heading for the user.
 
-Generate the typed input, `mount` and `submit` and a page test with the form option.
+Generate the typed input, `mount`, `submit` and a page test with the form option.
 
 ```sh
 laravel make:halogen-page Settings --form

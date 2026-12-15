@@ -303,7 +303,10 @@ struct Website;
 
 impl crate::Cluster for Website {
     const SLUG: &'static str = "website";
-    const TITLE: &'static str = "Website";
+
+    fn title() -> crate::i18n::Label {
+        "Website".into()
+    }
 }
 
 /// A custom page of the Blog group that every user opens, whose item nests under the item of the
@@ -312,12 +315,9 @@ macro_rules! page {
     ($name:ident, $slug:literal $(, parent = $parent:ty)? $(, cluster = $cluster:ty)?) => {
         struct $name;
 
-        impl crate::custom::CustomPage for $name {
+        impl crate::PanelPage for $name {
             type User = User;
-            type Props = ();
-            type Query = ();
 
-            const COMPONENT: &'static str = "Page";
             const SLUG: &'static str = $slug;
             const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Blog);
             $(
@@ -330,6 +330,13 @@ macro_rules! page {
             fn title() -> crate::i18n::Label {
                 stringify!($name).into()
             }
+        }
+
+        impl crate::custom::CustomPage for $name {
+            type Props = ();
+            type Query = ();
+
+            const COMPONENT: &'static str = "Page";
 
             async fn authorize(_user: &User) -> laravel::Result<laravel::auth::Access> {
                 Ok(laravel::auth::Access::allow())
@@ -354,17 +361,20 @@ page!(Hosting, "hosting", parent = Domains);
 /// A page that no user opens.
 struct Archive;
 
-impl crate::custom::CustomPage for Archive {
+impl crate::PanelPage for Archive {
     type User = User;
-    type Props = ();
-    type Query = ();
-
-    const COMPONENT: &'static str = "Page";
     const SLUG: &'static str = "archive";
 
     fn title() -> crate::i18n::Label {
         "Archive".into()
     }
+}
+
+impl crate::custom::CustomPage for Archive {
+    type Props = ();
+    type Query = ();
+
+    const COMPONENT: &'static str = "Page";
 
     async fn authorize(_user: &User) -> laravel::Result<laravel::auth::Access> {
         Ok(laravel::auth::Access::deny("Closed."))

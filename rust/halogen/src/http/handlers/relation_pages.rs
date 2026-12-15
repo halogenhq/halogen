@@ -14,17 +14,18 @@ use super::resources::{self, page_schema};
 use crate::PanelId;
 use crate::form::Operation;
 use crate::http::PanelUser;
+use crate::http::precognition::{self, Precognition};
 use crate::page::{
-    ActivePage, AnyRecordPage, RecordFrame, SubPage, record_breadcrumbs, record_page_path, relation_slug,
+    ActivePage, AnyRecordPage, RecordFrame, SubPage, Submitted, record_breadcrumbs, record_page_path, relation_slug,
     sub_navigation, sub_navigation_badges,
 };
 use crate::panel::AnyPanel;
 use crate::relation_manager::related_for;
 use crate::relation_manager::{RelationManager, RelationManagerTab, prop_name, scoped_query};
 use crate::render_hook::{self, HookPage};
-use crate::schema::PageComponent;
+use crate::schema::{PageComponent, Status};
 use crate::tenancy::Segments;
-use crate::{Panel, Resource, ResourcePage};
+use crate::{Notification, Panel, Resource, ResourcePage};
 
 /// A page of the record of `resource` whose route key is `key`, `GET {panel}/{resource}/{key}/{page}`:
 /// the record page or the relation page of that slug in the resource's sub-navigation, or else the
@@ -52,9 +53,9 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
                         .await?,
                     sub_navigation_badges: sub_navigation_badges(&panel, &user, &resource, &key).await?,
                 };
-                return Ok(record_page
-                    .show(&panel, &user, owner, version, frame)
-                    .await?
+                let props = record_page.show(&panel, &user, owner, version, frame).await?;
+                return Ok(inertia::render(PageComponent::PagesShow, props)
+                    .without_ssr()
                     .into_response());
             }
             SubPage::Relation(manager) if relation_slug(manager.manager().relationship()) == page => {
@@ -78,7 +79,10 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
 
 /// Submits the form of the record page `page` of the record of `resource` whose route key is `key`,
 /// `PATCH {panel}/{resource}/{key}/{page}`, as [`show`] finds them, on the record read again inside
-/// the save's transaction. A Precognition request validates the input and submits nothing (D29).
+/// the save's transaction, then shows its toast and goes where it leads, or back to the page. A save
+/// that another save on the record came before goes back to the page with the `conflict`, as an edit
+/// page's does, never as a `409`. A Precognition request validates the input and submits nothing
+/// (D29).
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -87,7 +91,25 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let resource = panel.resource_at(&user, &slug).await?;
     let record_page = find_record_page(&*resource, &page)?;
-    record_page.update(&panel, &user, &*resource, &key, input).await
+    let submitted = record_page.update(&panel, &user, &*resource, &key, input).await?;
+    if Precognition::current().is_some() {
+        return precognition::respond(submitted);
+    }
+    match submitted {
+        Ok(Submitted::Saved(result)) => {
+            let (notification, redirect) = (*result).into_visit(&*panel)?;
+            notification
+                .unwrap_or_else(|| Notification::new(panel.trans("resources.saved", &[])).status(Status::Success))
+                .send()?;
+            let path = record_page_path(resource.identity().slug(), &key, record_page.slug());
+            Ok(Redirect::to(redirect.unwrap_or_else(|| panel.url(&format!("/{path}")))).into_response())
+        }
+        Ok(Submitted::Conflict(conflict)) => {
+            inertia::flash("conflict", conflict)?;
+            Ok(Redirect::back().into_response())
+        }
+        Err(error) => resources::respond(&panel, Err::<(), _>(error), String::new(), |()| Redirect::back()),
+    }
 }
 
 /// The options of a select of the record page `page`'s form on the record of `resource` whose route

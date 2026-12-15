@@ -14,6 +14,7 @@ pub mod arrange_grid {
 
 pub mod add_authorized_reports_page {
     //#region widgets/dashboards/3
+    use halogen::i18n::Label;
     use halogen::widgets::Widgets;
     use halogen::{Dashboard, HasLabel, Icon, PanelPage};
     use laravel::auth::Access;
@@ -28,16 +29,18 @@ pub mod add_authorized_reports_page {
     impl PanelPage for ReportsDashboard {
         type User = User;
         const SLUG: &'static str = "reports";
-    }
-
-    impl Dashboard for ReportsDashboard {
-        type Filters = ();
-
-        const TITLE: Option<&'static str> = Some("Reports");
         const NAVIGATION_ICON: Option<Icon> = Some(Icon::ChartLine);
         const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> =
             Some(&Department::Sales);
         const NAVIGATION_SORT: Option<i32> = Some(3);
+
+        fn title() -> Label {
+            "Reports".into()
+        }
+    }
+
+    impl Dashboard for ReportsDashboard {
+        type Filters = ();
 
         async fn authorize(user: &User) -> laravel::Result<Access> {
             Ok(match user.is_admin() {
@@ -87,6 +90,7 @@ pub mod filter_widgets {
 pub mod filter_widgets_2 {
     //#region widgets/dashboards/5
     use halogen::form::{DateRangePicker, Form, Select};
+    use halogen::i18n::Label;
     use halogen::widgets::{ChartWidget, Context, Widget, Widgets};
     use halogen::{Dashboard, PanelPage};
     use laravel::time::civil;
@@ -126,12 +130,14 @@ pub mod filter_widgets_2 {
     impl PanelPage for ReportsDashboard {
         type User = User;
         const SLUG: &'static str = "reports";
+
+        fn title() -> Label {
+            "Reports".into()
+        }
     }
 
     impl Dashboard for ReportsDashboard {
         type Filters = ReportFilters;
-
-        const TITLE: Option<&'static str> = Some("Reports");
 
         fn filters(form: Form<ReportFilters>) -> Form<ReportFilters> {
             form.columns(2).components((
@@ -202,6 +208,7 @@ pub mod filter_widgets_3 {
 pub mod add_header_actions {
     //#region widgets/dashboards/7
     use halogen::action::{PageAction, PageActions};
+    use halogen::i18n::Label;
     use halogen::widgets::Widgets;
     use halogen::{Action, ActionDefinition, ActionResult, Dashboard, Icon, PanelPage};
     use laravel::auth::Access;
@@ -214,10 +221,12 @@ pub mod add_header_actions {
     impl PanelPage for ReportsDashboard {
         type User = User;
         const SLUG: &'static str = "reports";
+        fn title() -> Label {
+            "Reports".into()
+        }
     }
     impl Dashboard for ReportsDashboard {
         type Filters = ();
-        const TITLE: Option<&'static str> = Some("Reports");
         fn widgets(widgets: Widgets<User>) -> Widgets<User> {
             widgets
         }
@@ -265,6 +274,7 @@ pub mod add_header_actions {
 pub mod add_header_actions_2 {
     use crate::models::User;
     use halogen::action::{PageAction, PageActions};
+    use halogen::i18n::Label;
     use halogen::widgets::Widgets;
     use halogen::{Action, ActionDefinition, ActionResult, Dashboard, PanelPage};
     use laravel::auth::Access;
@@ -272,6 +282,9 @@ pub mod add_header_actions_2 {
     impl PanelPage for ReportsDashboard {
         type User = User;
         const SLUG: &'static str = "reports";
+        fn title() -> Label {
+            "Reports".into()
+        }
     }
     #[derive(Action)]
     pub struct CancelUnpaidOrders;
@@ -289,7 +302,6 @@ pub mod add_header_actions_2 {
     }
     impl Dashboard for ReportsDashboard {
         type Filters = ();
-        const TITLE: Option<&'static str> = Some("Reports");
         fn widgets(widgets: Widgets<User>) -> Widgets<User> {
             widgets
         }

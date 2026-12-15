@@ -125,14 +125,14 @@ struct ProfilePage;
 impl crate::PanelPage for ProfilePage {
     type User = Staff;
     const SLUG: &'static str = "profile";
-}
-
-impl Page for ProfilePage {
-    type Data = ();
 
     fn title() -> crate::i18n::Label {
         "Profile".into()
     }
+}
+
+impl Page for ProfilePage {
+    type Data = ();
 
     async fn authorize(_staff: &Staff) -> laravel::Result<Access> {
         Ok(Access::allow())

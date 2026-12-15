@@ -177,14 +177,14 @@ mod tests {
     impl<U: Authenticatable + Serialize> PanelPage for Masthead<U> {
         type User = U;
         const SLUG: &'static str = "masthead";
-    }
-
-    impl<U: Authenticatable + Serialize> Page for Masthead<U> {
-        type Data = ();
 
         fn title() -> crate::i18n::Label {
             "Masthead".into()
         }
+    }
+
+    impl<U: Authenticatable + Serialize> Page for Masthead<U> {
+        type Data = ();
 
         async fn authorize(_user: &U) -> laravel::Result<Access> {
             Ok(Access::allow())
@@ -226,14 +226,14 @@ mod tests {
     impl PanelPage for Colophon {
         type User = FixtureUser;
         const SLUG: &'static str = "colophon";
-    }
-
-    impl Page for Colophon {
-        type Data = ();
 
         fn title() -> crate::i18n::Label {
             "Colophon".into()
         }
+    }
+
+    impl Page for Colophon {
+        type Data = ();
 
         async fn authorize(_user: &FixtureUser) -> laravel::Result<Access> {
             Ok(Access::allow())

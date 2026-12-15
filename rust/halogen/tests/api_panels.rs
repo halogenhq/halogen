@@ -164,14 +164,14 @@ struct DeskPage;
 impl PanelPage for DeskPage {
     type User = User;
     const SLUG: &'static str = "desk";
-}
-
-impl Page for DeskPage {
-    type Data = ();
 
     fn title() -> halogen::i18n::Label {
         "Desk".into()
     }
+}
+
+impl Page for DeskPage {
+    type Data = ();
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
         Ok(Access::allow())

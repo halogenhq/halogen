@@ -20,7 +20,7 @@ use crate::http::handlers::{
     bulk_action_runs, column_updates, dashboard, database_notifications, discussions, email_authentication,
     email_authentication_codes, exports, field_options, filter_options, form_action_runs, form_states, global_search,
     imports, locales, manifest, multi_factor_challenge, multi_factor_provider_actions, multi_factor_set_up,
-    oauth_clients, oauth_consents, oauth_tokens, page_action_runs, password_confirmations, passwords,
+    oauth_clients, oauth_consents, oauth_tokens, page_action_runs, pages, password_confirmations, passwords,
     protected_resource, recovery_codes, relation_managers, relation_pages, reorderings, resource_action_runs,
     resources, saved_views, tenant_menu_actions, undo, uploads, user_menu_actions,
 };
@@ -33,7 +33,7 @@ use crate::http::middleware::{
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
 use crate::navigation::SIDEBAR_COOKIE;
-use crate::page::AnyPage;
+use crate::page::{AnyPage, Page};
 use crate::renderer::namespace;
 use crate::rich_content;
 use crate::tenancy::{PARENT, PARENT_KEY};
@@ -118,6 +118,34 @@ pub(crate) fn dashboard_routes<D: Dashboard, I: PanelId>(route: &mut Router, pat
     route
         .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<D, I>)
         .middleware(HandlePrecognitiveRequests);
+}
+
+/// The routes of the schema page `P` at `path`, to the handlers of the panel `I`: the page, the
+/// actions in its header, its save, its form's actions, its live fields' state and its selects'
+/// options when it has a `submit`, and its discussion when it has one.
+pub(crate) fn schema_page_routes<P: Page, I: PanelId>(route: &mut Router, path: &str) {
+    route.get(path, pages::show::<P, I>);
+    if P::HAS_SUBMIT {
+        route
+            .patch(path, pages::update::<P, I>)
+            .middleware(HandlePrecognitiveRequests);
+    }
+    route
+        .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P, I>)
+        .middleware(HandlePrecognitiveRequests);
+    if P::HAS_SUBMIT {
+        route.post(
+            &format!("{path}/form-actions/{{action}}"),
+            form_action_runs::pages::store::<P, I>,
+        );
+        route
+            .post(&format!("{path}/form-state"), form_states::pages::store::<P, I>)
+            .middleware(precognition::throttle());
+        route.get(&format!("{path}/fields/{{field}}/options"), pages::options::<P, I>);
+    }
+    if P::HAS_DISCUSSIONS {
+        discussions::page_routes::<P, I>(route, path);
+    }
 }
 
 /// The routes of the custom page `P` at `path`, to the handlers of the panel `I`: the page, the

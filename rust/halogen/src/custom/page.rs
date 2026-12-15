@@ -1,0 +1,341 @@
+//! Custom pages: the [`CustomPage`] trait, the registered page that the panel routes to, and its
+//! `GET`.
+
+use std::any::{Any, TypeId};
+use std::future::Future;
+
+use laravel::auth::{Access, Authenticated};
+use laravel::http::{Query, QueryInput, Request};
+use laravel::inertia::{self, props};
+use laravel::prelude::Inject;
+use laravel::routing::Router;
+use laravel::url;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use super::handler::{PageHandlers, Run};
+use crate::action::PageActions;
+use crate::cluster::ClusterInfo;
+use crate::form::FileRules;
+use crate::i18n::Label;
+use crate::navigation::Badge;
+use crate::page::{AnyPage, Navigation, PageOptions, PanelPage, navigation};
+use crate::resource::BoxFuture;
+use crate::schema::{self, Width};
+use crate::{Admin, Panel, PanelId};
+
+/// A page of the panel that a page component of the host's asset module renders, inside the
+/// panel's layout, with the props that [`props`](Self::props) gives it. The component receives
+/// them as `props`, beside the page's `title`, and the shared props through `usePage()`. The page's
+/// user, slug, cluster, title and sidebar item are its [`PanelPage`]'s, as a dashboard's are:
+///
+/// ```ignore
+/// pub struct ReportsPage;
+///
+/// impl PanelPage for ReportsPage {
+///     type User = User;
+///     const SLUG: &'static str = "reports";
+///
+///     fn title() -> Label {
+///         "Reports".into()
+///     }
+/// }
+///
+/// impl CustomPage for ReportsPage {
+///     type Props = ReportsProps;
+///     type Query = ();
+///
+///     const COMPONENT: &'static str = "Reports";
+///
+///     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
+///         Ability::check(AdminPolicy::view_reports, Some(user), ())
+///     }
+///
+///     async fn props(_user: &User, _query: ()) -> laravel::Result<ReportsProps> {
+///         Ok(ReportsProps { posts: Post::query().count().await? })
+///     }
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).custom_page::<ReportsPage>()
+/// ```
+///
+/// A visit to the page swaps only the content: the sidebar stays mounted, as between Halogen's
+/// own pages. A schema page, which needs no Node, is a [`Page`](crate::Page).
+///
+/// The page's [`Query`](Self::Query) reads its parameters from the query string, such as the month
+/// that a calendar shows, and its `props` are a partial prop: the component reloads them alone for
+/// other parameters with `router.reload({ only: ['props'], data: { month } })`. Its
+/// [`PageHandler`](super::PageHandler)s take typed `POST`s at `{panel}/{slug}/{handler}`, as when the
+/// user drags a meetup to another day, and its [`url`](Self::url) is its typed URL.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a custom page",
+    label = "no `impl halogen::custom::CustomPage` for this type",
+    note = "implement `PanelPage` with the page's user, slug and title, and `CustomPage` with the name of the \
+            component that the asset module registers"
+)]
+pub trait CustomPage: PanelPage {
+    /// What the page component receives as `props`.
+    type Props: Serialize + Send;
+
+    /// The page's parameters in the query string, which [`props`](Self::props) receives: `()` for
+    /// none, or `laravel::http::Query<T>` of a `#[laravel::query]` struct, whose fields with a
+    /// fallback fall back to it when the query string leaves them out or holds what they can't read.
+    type Query: PageQuery;
+
+    /// The name that the asset module registers the page component under, as in
+    /// `registerHalogenPage('Reports', ..)`.
+    const COMPONENT: &'static str;
+
+    /// How wide the page's content is at most, or the panel's
+    /// [`max_content_width`](crate::Panel::max_content_width).
+    const MAX_CONTENT_WIDTH: Option<Width> = None;
+
+    /// Whether the page needs the tenant's subscription, `Some(true)`, or stays open under the panel's
+    /// [`requires_tenant_subscription`](crate::Panel::requires_tenant_subscription), `Some(false)`.
+    /// None follows the panel.
+    const REQUIRES_TENANT_SUBSCRIPTION: Option<bool> = None;
+
+    /// Whether `user` may open the page, usually through a policy method. A user it denies neither
+    /// sees the page's item nor may open the page, which is a `403` with the denial's message.
+    fn authorize(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    /// What the page component receives for `user` and the page's `query`.
+    fn props(user: &Self::User, query: Self::Query) -> impl Future<Output = laravel::Result<Self::Props>> + Send;
+
+    /// The badge of its item for `user`, such as a count, which loads after the page: `None`, by
+    /// default, for no badge, or a future of the badge, which may still find none:
+    ///
+    /// ```ignore
+    /// fn navigation_badge(user: &User) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
+    ///     Some(async move { Ok(Some(Badge::new(count(user).await?))) })
+    /// }
+    /// ```
+    fn navigation_badge(user: &Self::User) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
+        let _ = user;
+        None::<std::future::Ready<laravel::Result<Option<Badge>>>>
+    }
+
+    /// The actions in the page's header, built on `actions`: `actions.add::<ExportCalendar>()`, where
+    /// `ExportCalendar` implements [`PageAction<Self>`](crate::action::PageAction), as a schema
+    /// [`Page`](crate::Page)'s do. None by default.
+    ///
+    /// The panel draws them in the page's header, whatever renders its content, and runs them at
+    /// `POST {panel}/{slug}/actions/{action}` under the page's `authorize` and the action's own.
+    fn header_actions(actions: PageActions<Self>) -> PageActions<Self>
+    where
+        Self: Sized,
+    {
+        actions
+    }
+
+    /// The page's typed `POST` handlers, built on `handlers`: `handlers.add::<MoveMeetup>()`, where
+    /// `MoveMeetup` implements [`PageHandler<Self>`](super::PageHandler). None by default.
+    fn handlers(handlers: PageHandlers<Self>) -> PageHandlers<Self>
+    where
+        Self: Sized,
+    {
+        handlers
+    }
+
+    /// The page's absolute URL, which follows the panel's path.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no panel registers the page.
+    fn url() -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        Self::url_in::<Admin>()
+    }
+
+    /// The page's absolute URL in the panel `W`, which registers it at a slug of its own with
+    /// [`Panel::custom_page_with`](crate::Panel::custom_page_with), as `CalendarPage::url_in::<Write>()`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the panel `W` doesn't register the page.
+    fn url_in<W: PanelId>() -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        url::route(show::<Self, W>, crate::tenancy::route_params_in::<W>())
+    }
+}
+
+/// The parameters of a [`CustomPage`] in the query string.
+pub trait PageQuery: Send + Sized + 'static {
+    /// Reads the parameters from `request`'s query string.
+    fn read(request: &Request) -> impl Future<Output = laravel::Result<Self>> + Send;
+}
+
+impl PageQuery for () {
+    async fn read(_request: &Request) -> laravel::Result<Self> {
+        Ok(())
+    }
+}
+
+impl<T: DeserializeOwned + QueryInput + Send + 'static> PageQuery for Query<T> {
+    async fn read(request: &Request) -> laravel::Result<Self> {
+        Ok(Self(request.query::<T>().await?))
+    }
+}
+
+/// The custom page `P`, which [`Panel::custom_page`](crate::Panel::custom_page) registered, with the
+/// actions in its header and its handlers built once.
+pub(crate) struct RegisteredPage<P: CustomPage> {
+    /// The page's path under the panel.
+    path: String,
+    /// How the panel shows it.
+    options: PageOptions<P::User>,
+    /// Adds its routes, as the panel's handlers that it was registered with.
+    routes: fn(&Self, &mut Router),
+    actions: PageActions<P>,
+    handlers: PageHandlers<P>,
+}
+
+impl<P: CustomPage> RegisteredPage<P> {
+    /// The page for the panel `I`, which shows it as `options` say.
+    pub(crate) fn new<I: PanelId>(options: PageOptions<P::User>) -> Self {
+        Self {
+            path: options.path(P::SLUG, P::CLUSTER),
+            options,
+            routes: Self::add_routes::<I>,
+            actions: P::header_actions(PageActions::new()),
+            handlers: P::handlers(PageHandlers::new()),
+        }
+    }
+
+    /// Adds the page's routes, to the handlers of the panel `I`.
+    fn add_routes<I: PanelId>(&self, route: &mut Router) {
+        let path = format!("/{}", self.path);
+        crate::http::routes::custom_page_routes::<P, I>(route, &path, !self.handlers.is_empty());
+    }
+
+    /// The actions in the page's header as the schema has them, with every field of their modals.
+    pub(crate) fn header_actions_schema(&self) -> Vec<schema::ActionItem> {
+        self.actions.to_schema()
+    }
+
+    /// The handler of the page named `name`, if it has one.
+    pub(super) fn handler(&self, name: &str) -> Option<Run<P::User>> {
+        self.handlers.find(name)
+    }
+
+    /// The page's title in this panel: the panel's for it, or else the page's own.
+    fn title(&self) -> Label {
+        self.options.title_or(P::title)
+    }
+}
+
+/// The ability that `P`'s own [`authorize`](CustomPage::authorize) decides, which a permissions
+/// editor lists as `ReportsPage::authorize`, by the page's type.
+fn ability<P: CustomPage>() -> crate::PolicyAbility {
+    crate::PolicyAbility::new(crate::boot::short_name::<P>(), "authorize")
+}
+
+/// Whether `user` may open `P`: what the panel's [`authorize_with`](crate::Panel::authorize_with)
+/// hooks answer for its [`ability`], or else its own `authorize`.
+pub(super) fn authorize<P: CustomPage>(user: &P::User) -> BoxFuture<'_, Access> {
+    crate::macro_support::hooked(ability::<P>(), Some(user), Box::pin(P::authorize(user)))
+}
+
+impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
+    fn page_type(&self) -> TypeId {
+        TypeId::of::<P>()
+    }
+
+    fn ability(&self) -> Option<crate::PolicyAbility> {
+        Some(ability::<P>())
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn slug(&self) -> &str {
+        &self.path
+    }
+
+    fn navigation(&self) -> Option<Navigation> {
+        navigation::<P>().map(|navigation| self.options.navigation(navigation))
+    }
+
+    fn navigation_badge<'a>(&'a self, user: &'a P::User) -> Option<BoxFuture<'a, Option<Badge>>> {
+        self.options
+            .badge(user)
+            .or_else(|| P::navigation_badge(user).map(|badge| Box::pin(badge) as BoxFuture<'a, Option<Badge>>))
+    }
+
+    fn can_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {
+        Box::pin(async move { Ok(authorize::<P>(user).await?.allowed()) })
+    }
+
+    fn requires_tenant_subscription(&self) -> Option<bool> {
+        P::REQUIRES_TENANT_SUBSCRIPTION
+    }
+
+    fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access> {
+        Box::pin(authorize::<P>(user))
+    }
+
+    fn header_actions(&self) -> &dyn Any {
+        &self.actions
+    }
+
+    fn upload_rules<'a>(
+        &'a self,
+        user: &'a P::User,
+        action: Option<&'a str>,
+        path: &'a str,
+    ) -> BoxFuture<'a, FileRules> {
+        Box::pin(async move {
+            authorize::<P>(user).await?.authorize()?;
+            // A custom page has no form of its own: only its header actions' modals upload.
+            let action = action.ok_or_else(|| laravel::abort(404))?;
+            self.actions.upload_rules(user, action, path).await
+        })
+    }
+
+    fn cluster(&self) -> Option<ClusterInfo> {
+        self.options.cluster_or(P::CLUSTER)
+    }
+
+    fn routes(&self, route: &mut Router) {
+        (self.routes)(self, route);
+    }
+}
+
+/// A custom page, `GET {panel}/{slug}`, under the page's policy: its component with its title, its
+/// content's width, the actions in its header that the user may see, as `headerActions`, and the
+/// props that the page gives the user for the query string's parameters, which a partial reload of
+/// `props` asks for alone. A page of a cluster starts its breadcrumbs with the cluster's and shows
+/// the cluster's sub-navigation.
+pub async fn show<P: CustomPage, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
+    Authenticated(user): Authenticated<P::User>,
+    request: Request,
+) -> laravel::Result<inertia::Page> {
+    authorize::<P>(&user).await?.authorize()?;
+    let (page, actions) = panel.find_page_actions::<P>()?;
+    let title = page
+        .as_any()
+        .downcast_ref::<RegisteredPage<P>>()
+        .map_or_else(P::title, RegisteredPage::title)
+        .text();
+    let cluster = match page.cluster() {
+        Some(cluster) => Some(crate::cluster::page_props(&panel, &user, cluster, page.slug(), &title).await?),
+        None => None,
+    };
+    let header = actions.header_for(&user).await?;
+    let query = P::Query::read(&request).await?;
+    let mut props = props! {
+        title => title,
+        maxContentWidth => P::MAX_CONTENT_WIDTH,
+        headerActions => header.actions,
+        actionStates => header.states,
+        props => inertia::lazy(async move || P::props(&user, query).await),
+    };
+    props.extend(cluster.into_iter().flatten());
+    Ok(inertia::render(P::COMPONENT, props).without_ssr())
+}

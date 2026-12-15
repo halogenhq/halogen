@@ -1,5 +1,6 @@
 use std::future::Future;
 
+use halogen::PanelPage;
 use halogen::custom::CustomPage;
 use halogen::i18n::Label;
 use laravel::auth::{Ability, Access};
@@ -17,17 +18,20 @@ pub struct {{ name }}Props {}
 /// A page of the panel that the `{{ name }}` component of the asset module renders.
 pub struct {{ page }};
 
-impl CustomPage for {{ page }} {
+impl PanelPage for {{ page }} {
     type User = User;
-    type Props = {{ name }}Props;
-    type Query = ();
-
-    const COMPONENT: &'static str = "{{ name }}";
     const SLUG: &'static str = "{{ kebab }}";
 
     fn title() -> Label {
         "{{ title }}".into()
     }
+}
+
+impl CustomPage for {{ page }} {
+    type Props = {{ name }}Props;
+    type Query = ();
+
+    const COMPONENT: &'static str = "{{ name }}";
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         Ability::check(AdminPolicy::view_panel, Some(user), ())
