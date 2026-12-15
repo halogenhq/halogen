@@ -811,25 +811,25 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.post(url).json(input_map(A::NAME, input))
     }
 
-    /// Opens the modal of the record action `A` on the record whose route key is `key`, as the list
-    /// asks for it when the modal opens: an Inertia partial reload of the list's `actionModal` prop,
-    /// for the panel's asset `version`, which [`asset_version`](Self::asset_version) reads. The modal is
-    /// the run's: a user whom `A`'s `authorize` denies gets its `403`.
+    /// Reads what the modal of the record action `A` shows of the record whose route key is `key`, as
+    /// the modal does while it opens, `GET /posts/action-modal?action=publish&record=5`, which
+    /// [`assert_action_modal`](super::AssertsHalogenJson::assert_action_modal) reads. The modal is the
+    /// run's: a user whom `A`'s `authorize` denies gets its `403`.
     #[track_caller]
-    pub fn action_modal<R, A>(&self, key: impl Display, version: &str) -> TestRequest
+    pub fn action_modal<R, A>(&self, key: impl Display) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
         A: Action<R>,
     {
-        self.modal_reload::<R>(A::NAME, key, None, version)
+        self.modal_read::<R>(A::NAME, key, None)
     }
 
-    /// Opens the modal of `F`, an extra footer action in the modal of the record action `A`, on the
-    /// record whose route key is `key`, from `parent`, the input that `A`'s modal holds as the browser
-    /// sends it, valid or not:
-    /// `footer_action_modal::<PostResource, Publish, SchedulePost>(post.id, input, &version)`.
+    /// Reads what the modal of `F`, an extra footer action in the modal of the record action `A`,
+    /// shows of the record whose route key is `key`, from `parent`, the input that `A`'s modal holds
+    /// as the browser sends it, valid or not:
+    /// `footer_action_modal::<PostResource, Publish, SchedulePost>(post.id, input)`.
     #[track_caller]
-    pub fn footer_action_modal<R, A, F>(&self, key: impl Display, parent: impl Serialize, version: &str) -> TestRequest
+    pub fn footer_action_modal<R, A, F>(&self, key: impl Display, parent: impl Serialize) -> TestRequest
     where
         R: Resource<U> + ModelResource + Default,
         A: Action<R>,
@@ -840,7 +840,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             Ok(parent) => parent,
             Err(error) => panic!("the input of `{}` doesn't serialize: {error}", A::NAME),
         };
-        self.modal_reload::<R>(&name, key, Some(&parent), version)
+        self.modal_read::<R>(&name, key, Some(&parent))
     }
 
     /// Runs `F`, an extra footer action in the modal of the record action `A`, on the record whose
@@ -1157,29 +1157,17 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         format!("{}/{}?{}", self.path, self.slug::<R>(), query.finish())
     }
 
-    /// The list's partial reload of its `actionModal` prop, which opens the modal of the action
-    /// `name` on the record `key`, from its parent's `input` for a footer action's.
-    fn modal_reload<R: Resource<U> + Default>(
-        &self,
-        name: &str,
-        key: impl Display,
-        input: Option<&str>,
-        version: &str,
-    ) -> TestRequest {
+    /// The read of what the modal of the action `name` shows of the record `key`, from its parent's
+    /// `input` for a footer action's.
+    fn modal_read<R: Resource<U> + Default>(&self, name: &str, key: impl Display, input: Option<&str>) -> TestRequest {
         let mut query = form_urlencoded::Serializer::new(self.query.clone());
         query.append_pair("action", name);
         query.append_pair("record", &key.to_string());
         if let Some(input) = input {
             query.append_pair("input", input);
         }
-        let url = format!("{}/{}?{}", self.path, self.slug::<R>(), query.finish());
-        self.app
-            .get(url)
-            .header("accept", "application/json")
-            .header("x-inertia", "true")
-            .header("x-inertia-version", version)
-            .header("x-inertia-partial-component", PageComponent::ResourcesIndex.as_str())
-            .header("x-inertia-partial-data", "actionModal")
+        let url = format!("{}/{}/action-modal?{}", self.path, self.slug::<R>(), query.finish());
+        self.app.get(url).header("accept", "application/json")
     }
 
     /// The whole slug of `R`'s pages, under the parent record that [`under`](Self::under) names:

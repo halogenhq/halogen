@@ -55,25 +55,15 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
         .assert_record_action_visible::<MarkAsSpam>(kind.id);
 
     // The modal shows the comment that the list's row cuts short, under the run's authorization.
-    let version = app
-        .get("/admin/forge")
-        .acting_as_past_challenge(&moderator)
-        .await
-        .assert_inertia()
-        .page()
-        .version
-        .clone();
-    app.halogen()
+    let modal = app
+        .halogen()
         .tenant(&forge)
-        .action_modal::<CommentResource, Approve>(kind.id, &version)
+        .action_modal::<CommentResource, Approve>(kind.id)
         .acting_as_past_challenge(&moderator)
         .await
-        .assert_halogen_partial_reload()
-        .equals(
-            "actionModal.heading",
-            format!("Approve {}'s comment?", kind.author_name),
-        )
-        .equals("actionModal.content.values.body", kind.body.clone());
+        .assert_action_modal();
+    assert_eq!(modal.heading, Some(format!("Approve {}'s comment?", kind.author_name)));
+    assert_eq!(modal.content.unwrap().values["body"], kind.body);
 
     app.halogen()
         .tenant(&forge)

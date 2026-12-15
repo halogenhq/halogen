@@ -8,16 +8,15 @@ import (
 	"go.laravel.com/webtest"
 )
 
-// FooterActionModal opens the modal of the footer action named footer in
-// the modal of the record action named name, on the record whose route key
-// is key, as the page at page loads it: from parent, the input that the
-// parent's modal holds as the browser sends it, valid or not. The reload
-// asks for JSON, as the renderer's does, so invalid input is a 422 with its
-// fields' errors:
+// FooterActionModal reads what the modal of the footer action named footer
+// in the modal of the record action named name shows of the record whose
+// route key is key, in the resource whose list is at resource: from parent,
+// the input that the parent's modal holds as the browser sends it, valid or
+// not. Invalid input is a 422 with its fields' errors:
 //
 //	halogentest.FooterActionModal(t, editor, "/admin/posts", "publish", "schedule-post", 5, map[string]any{"published_at": at}).
-//		AssertOK().AssertProp("actionModal.fill.publish_on", at)
-func FooterActionModal(t testing.TB, browser *webtest.Client, page, name, footer string, key, parent any) *webtest.Response {
+//		AssertOK().AssertJSONPath("fill.publish_on", at)
+func FooterActionModal(t testing.TB, browser *webtest.Client, resource, name, footer string, key, parent any) *webtest.Response {
 	t.Helper()
 	input, err := json.Marshal(parent)
 	if err != nil {
@@ -25,7 +24,7 @@ func FooterActionModal(t testing.TB, browser *webtest.Client, page, name, footer
 	}
 	query := url.Values{"action": {name + "." + footer}, "record": {keyText(key)}, "input": {string(input)}}
 
-	return browser.WithHeader("Accept", "application/json").Get(page + "?" + query.Encode()).AssertOK().ReloadOnly("actionModal")
+	return browser.WithHeader("Accept", "application/json").Get(resource + "/action-modal?" + query.Encode())
 }
 
 // CallFooterAction runs the footer action named footer in the modal of the

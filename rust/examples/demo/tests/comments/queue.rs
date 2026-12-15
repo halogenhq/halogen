@@ -419,10 +419,8 @@ async fn a_row_selects_on_a_click_and_expands_to_the_whole_comment(app: Applicat
         .recycle(&forge)
         .await?;
 
-    let page = app
-        .halogen()
+    app.halogen()
         .tenant(&forge)
-        .query([("expand", comment.id)])
         .index::<CommentResource>()
         .acting_as_past_challenge(&moderator)
         .await
@@ -430,13 +428,15 @@ async fn a_row_selects_on_a_click_and_expands_to_the_whole_comment(app: Applicat
         .equals("resource.table.recordClick", "select")
         .equals("resource.table.expandSingle", true)
         .equals("resource.table.expansion.components.0.name", "body")
-        .equals(&format!("recordUrls.{}", comment.id), json!(null))
-        // The expansion loads as its row expands, and never with the list.
-        .missing("expansion")
-        .clone();
-    page.reload_only(&["expansion"])
-        .await
-        .equals("expansion.values.body", "All of it.");
+        .equals(&format!("recordUrls.{}", comment.id), json!(null));
+
+    // The row reads its entries as it expands.
+    let expanded = app
+        .get(format!("/admin/forge/comments/expansion?record={}", comment.id))
+        .acting_as_past_challenge(&moderator)
+        .await;
+    expanded.assert_ok();
+    assert_eq!(expanded.json()["values"]["body"], "All of it.");
     Ok(())
 }
 

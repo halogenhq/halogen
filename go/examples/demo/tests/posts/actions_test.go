@@ -60,16 +60,14 @@ func TestPublishsModalNamesTheHeadlineThatReadersWillSee(t *testing.T) {
 	if publish["recordModal"] != true || publish["keyBindings"] != "alt+shift+p" {
 		t.Errorf("Publish shows as %v", publish)
 	}
-	for _, at := range []string{"/admin/forge/posts", "/admin/forge/posts/5/edit"} {
-		modal := halogentest.ActionModal(t, editor, at, "publish", "5")
-		if modal.Description == nil || *modal.Description != "Readers see “"+post.Title+"” on the website." {
-			t.Errorf("Publish's modal on %s reads %v", at, modal.Description)
-		}
+	modal := halogentest.ActionModal(t, editor, "/admin/forge/posts", "publish", "5")
+	if modal.Description == nil || *modal.Description != "Readers see “"+post.Title+"” on the website." {
+		t.Errorf("Publish's modal reads %v", modal.Description)
 	}
 
 	// The modal shows a record that offers the action alone.
 	contributor := tests.As(t, client, models.RoleContributor)
-	contributor.Get("/admin/forge/posts/2/edit?action=publish&record=2").AssertOK().ReloadOnly("actionModal").AssertForbidden()
+	contributor.Get("/admin/forge/posts/action-modal?action=publish&record=2").AssertForbidden()
 }
 
 // headerAction returns the action named name of the header of a record's
@@ -183,7 +181,7 @@ func TestScheduleInsteadOpensOnPublishsTimeAndPlansThePost(t *testing.T) {
 	// "Schedule instead" starts from Publish's input once it is valid.
 	halogentest.FooterActionModal(t, editor, "/admin/forge/posts", "publish", "schedule-post", "5", map[string]any{"published_at": nextYear}).
 		AssertOK().
-		AssertProp("actionModal.fill.publish_on", nextYear.Format(time.RFC3339))
+		AssertJSONPath("fill.publish_on", nextYear.Format(time.RFC3339))
 	halogentest.FooterActionModal(t, editor, "/admin/forge/posts", "publish", "schedule-post", "5", map[string]any{"published_at": "someday"}).
 		AssertStatus(http.StatusUnprocessableEntity).
 		AssertJSONPath("errors.published_at", []string{"The publish at field must be a valid date."})

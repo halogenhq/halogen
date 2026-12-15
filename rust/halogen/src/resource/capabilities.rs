@@ -862,7 +862,7 @@ pub trait ResourceActions<U>: Send + Sync {
     }
 
     /// What the modal of the record action named `action` shows of the record whose route key is
-    /// `key`, which the pages load as their `actionModal` prop when it opens (see
+    /// `key`, which the modal reads as it opens (see
     /// [`Actions::modal`](crate::action::Actions::modal)): a footer action's reads `input`, its
     /// parent's input. The record and the action are found and authorized as for
     /// [`run_action`](Self::run_action). None by default, which is a `404`.

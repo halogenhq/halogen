@@ -196,39 +196,18 @@ async fn review_now_opens_publish_on_the_post_once_the_list_authorizes_it(app: A
         opens(notification, &post) && reviews(notification, &post)
     });
 
-    // The list serves Publish's modal on the post to the reviewer, under the run's authorization,
-    // and refuses it to the contributor, whose posts an editor publishes.
+    // Publish's modal opens on the post for the reviewer, under the run's authorization, and not for
+    // the contributor, whose posts an editor publishes.
     let modal = |user: &User| {
-        app.get(format!("/admin/forge/posts?action=publish&record={}", post.id))
+        app.halogen()
+            .tenant(&forge)
+            .action_modal::<PostResource, Publish>(post.id)
             .acting_as_past_challenge(user)
-            .header("x-inertia", "true")
-            .header("x-inertia-partial-component", "Halogen/Resources/Index")
-            .header("x-inertia-partial-data", "actionModal")
     };
-    let version = app
-        .get("/admin/forge")
-        .acting_as_past_challenge(&reviewer)
-        .await
-        .assert_inertia()
-        .page()
-        .version
-        .clone();
-    let opened = modal(&reviewer).header("x-inertia-version", &version).await;
     assert_eq!(
-        opened.assert_inertia().page().props["actionModal"]["description"],
-        "Readers see “Review me” on the website."
+        modal(&reviewer).await.assert_action_modal().description.as_deref(),
+        Some("Readers see “Review me” on the website.")
     );
-    let version = app
-        .get("/admin/forge")
-        .acting_as_past_challenge(&contributor)
-        .await
-        .assert_inertia()
-        .page()
-        .version
-        .clone();
-    modal(&contributor)
-        .header("x-inertia-version", &version)
-        .await
-        .assert_forbidden();
+    modal(&contributor).await.assert_forbidden();
     Ok(())
 }

@@ -454,41 +454,33 @@ async fn change_author_opens_on_the_posts_current_author(app: Application) -> la
     let editor = staff(Role::Editor).await?;
     let author = create!(User::factory().has(User::publications, &forge).author() { name: "An Pham" }).await?;
     let post = create!(Post::factory() { user: &author }).recycle(&forge).await?;
-    let version = app.halogen::<User>().asset_version().await;
 
-    let page = app
+    let modal = app
         .halogen()
         .tenant(&forge)
-        .action_modal::<PostResource, ChangeAuthor>(post.id, &version)
+        .action_modal::<PostResource, ChangeAuthor>(post.id)
         .acting_as_past_challenge(&editor)
-        .await;
-    page.assert_ok();
-    let inertia = page.assert_inertia();
-    let props = &inertia.page().props;
-    assert_eq!(props["actionModal"]["fill"], json!({ "user_id": author.id }));
-    assert_eq!(props["actionModal"]["optionLabels"], json!({ "user_id": "An Pham" }));
-    assert!(
-        props.get("records").is_none(),
-        "the partial reload sends the modal alone"
-    );
+        .await
+        .assert_action_modal();
+    assert_eq!(modal.fill.unwrap()["user_id"], json!(author.id));
+    assert_eq!(modal.option_labels["user_id"], "An Pham");
 
     // The modal is the run's: a writer who may not hand the post over gets the run's refusal.
     let mine = create!(Post::factory() { user: &author }).recycle(&forge).await?;
     app.halogen()
         .tenant(&forge)
-        .action_modal::<PostResource, ChangeAuthor>(mine.id, &app.halogen::<User>().asset_version().await)
+        .action_modal::<PostResource, ChangeAuthor>(mine.id)
         .acting_as_past_challenge(&author)
         .await
         .assert_forbidden();
-    // A URL action opens no modal: the typed helper takes none, so the list's reload is written out.
-    app.get(format!("/admin/forge/posts?action=open-original&record={}", post.id))
-        .acting_as_past_challenge(&editor)
-        .header("x-inertia", "true")
-        .header("x-inertia-version", version)
-        .header("x-inertia-partial-component", "Halogen/Resources/Index")
-        .header("x-inertia-partial-data", "actionModal")
-        .await
-        .assert_not_found();
+    // A URL action opens no modal: the typed helper takes none, so the modal's read is written out.
+    app.get(format!(
+        "/admin/forge/posts/action-modal?action=open-original&record={}",
+        post.id
+    ))
+    .acting_as_past_challenge(&editor)
+    .await
+    .assert_not_found();
     Ok(())
 }
 
@@ -525,7 +517,6 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
     let post = create!(Post::factory() { user: &editor, title: "Draft" })
         .recycle(&forge)
         .await?;
-    let version = app.halogen::<User>().asset_version().await;
     let next_year = Timestamp::now() + (24 * 365).hours();
 
     app.halogen()
@@ -547,27 +538,24 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
     let publish = app
         .halogen()
         .tenant(&forge)
-        .action_modal::<PostResource, Publish>(post.id, &version)
+        .action_modal::<PostResource, Publish>(post.id)
         .acting_as_past_challenge(&editor)
-        .await;
-    publish.assert_ok();
-    assert_eq!(
-        publish.assert_inertia().page().props["actionModal"]["footerActions"],
-        json!({ "schedule-post": {} })
-    );
+        .await
+        .assert_action_modal();
+    let offered: Vec<_> = publish.footer_actions.unwrap().into_keys().collect();
+    assert_eq!(offered, ["schedule-post"]);
 
-    // "Schedule instead" starts from Publish's input once it is valid. The renderer asks for JSON, which
-    // changes nothing in the page that a valid input gets.
+    // "Schedule instead" starts from Publish's input once it is valid.
     let footer_modal = |parent: Value| {
         app.halogen()
             .tenant(&forge)
-            .footer_action_modal::<PostResource, Publish, SchedulePost>(post.id, parent, &version)
+            .footer_action_modal::<PostResource, Publish, SchedulePost>(post.id, parent)
             .acting_as_past_challenge(&editor)
     };
-    let opened = footer_modal(json!({ "published_at": next_year })).await;
-    opened.assert_ok();
-    let inertia = opened.assert_inertia();
-    assert!(inertia.page().props["actionModal"]["fill"]["publish_on"].is_string());
+    let opened = footer_modal(json!({ "published_at": next_year }))
+        .await
+        .assert_action_modal();
+    assert!(opened.fill.unwrap()["publish_on"].is_string());
     // An invalid one answers with its fields' errors, which Publish's modal shows as the footer's closes.
     footer_modal(json!({ "published_at": "someday" }))
         .await

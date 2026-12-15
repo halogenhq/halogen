@@ -60,15 +60,16 @@ func CallResourceAction(browser *webtest.Client, resource, name string, input an
 }
 
 // ActionModal returns what the modal of the record action named name shows
-// of the record whose route key is key, as the page at page, such as
-// /admin/posts or /admin/posts/5/edit, loads it as the modal opens: its
-// heading, its description and the input its fields start from.
-func ActionModal(t testing.TB, browser *webtest.Client, page, name string, key any) schema.ActionModal {
+// of the record whose route key is key, as the modal reads it while it opens:
+// its heading, its description, its content and the input its fields start
+// from. The resource's list is at resource, such as /admin/posts, or a
+// relation manager at /admin/staff/3/relations/posts.
+func ActionModal(t testing.TB, browser *webtest.Client, resource, name string, key any) schema.ActionModal {
 	t.Helper()
 	query := url.Values{"action": {name}, "record": {keyText(key)}}
-	reloaded := browser.Get(page + "?" + query.Encode()).AssertOK().ReloadOnly("actionModal").AssertOK()
+	response := browser.WithHeader("Accept", "application/json").Get(resource + "/action-modal?" + query.Encode()).AssertOK()
 	var modal schema.ActionModal
-	readPart(t, reloaded.Prop[any]("actionModal"), &modal)
+	readDefinition(t, response, DefinitionActionModal, &modal)
 
 	return modal
 }
