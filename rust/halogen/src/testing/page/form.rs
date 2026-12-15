@@ -309,7 +309,7 @@ impl<'a> FormState<'a> {
 
     /// Whether `holds` of the field at `path` under `list` in each item of the list that has it, or in
     /// the one that the user would add when none does. An item is a form of its own: its fields'
-    /// expressions read its values (`itemStore` in `packages/react`).
+    /// expressions read its values.
     fn is_every_item(&self, list: &'a Value, path: &str, holds: fn(&Self, &str) -> bool) -> bool {
         let Some((block, children, path)) = item_form(list, path) else {
             return false;
