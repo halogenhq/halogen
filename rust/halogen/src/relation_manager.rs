@@ -46,8 +46,8 @@ use laravel::validation::{Rule, Rules};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::action::RecordLessAction;
 use crate::action::form_action::form_actions_problem;
+use crate::action::{Actions, BulkActions, RecordLessAction};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{Form, FormInput, OPTIONS_LIMIT, Operation, has_uploads, item_form_fields};
 use crate::http::PanelUser;
@@ -1004,6 +1004,43 @@ pub fn join_row_problems<J: 'static>(manager: &str, row: &str, form: &Form<J>, c
     problems
 }
 
+/// What keeps `manager`'s actions from linking and unlinking records: `#[halogen::relation_manager]`
+/// compiles the writes of `compiled`, the actions that the manager's own functions name, and an
+/// action that another function adds to their lists shows without its write.
+pub fn link_problems<M: ModelResource>(
+    manager: &str,
+    header_actions: &HeaderActions<M>,
+    record_actions: &Actions<M>,
+    toolbar_actions: &BulkActions<M>,
+    compiled: &[BuiltinActionName],
+) -> Vec<String> {
+    use BuiltinActionName::{Associate, Attach, Detach, Dissociate};
+    [
+        ("header_actions", Attach, "AttachAction"),
+        ("header_actions", Associate, "AssociateAction"),
+        ("record_actions", Detach, "DetachAction"),
+        ("record_actions", Dissociate, "DissociateAction"),
+        ("toolbar_actions", Detach, "DetachBulkAction"),
+        ("toolbar_actions", Dissociate, "DissociateBulkAction"),
+    ]
+    .into_iter()
+    .filter(|(_, name, _)| !compiled.contains(name))
+    .filter(|(place, name, _)| match *place {
+        "header_actions" => header_actions
+            .iter()
+            .any(|entry| entry.action().name() == name.as_str()),
+        "record_actions" => record_actions.has_builtin(*name),
+        _ => toolbar_actions.has_builtin(*name),
+    })
+    .map(|(place, _, action)| {
+        format!(
+            "{manager}'s `{place}` shows `{action}`, which it takes from another function, so the manager doesn't \
+             compile its write: name `{action}` in `{place}` itself"
+        )
+    })
+    .collect()
+}
+
 /// An action of a relation manager's table header: [`CreateAction`], [`AttachAction`] or
 /// [`AssociateAction`].
 #[diagnostic::on_unimplemented(
@@ -1449,6 +1486,25 @@ mod tests {
         use crate::action::AssociateAction;
 
         HeaderActions::<Tags>::new().add_with::<AssociateAction>(ManagerModal::allow_duplicates);
+    }
+
+    #[test]
+    fn an_action_whose_write_the_manager_does_not_compile_keeps_the_panel_from_booting() {
+        use crate::action::{AttachAction, DetachAction, DissociateBulkAction};
+
+        let header = HeaderActions::<Tags>::new().add::<AttachAction>();
+        let rows = Actions::<Tags>::new().add::<DetachAction>();
+        let toolbar = BulkActions::<Tags>::new().add::<DissociateBulkAction>();
+        let problems =
+            |compiled: &[BuiltinActionName]| link_problems("TagsManager", &header, &rows, &toolbar, compiled);
+        assert_eq!(
+            problems(&[BuiltinActionName::Attach, BuiltinActionName::Detach]),
+            [
+                "TagsManager's `toolbar_actions` shows `DissociateBulkAction`, which it takes from another function, so \
+                 the manager doesn't compile its write: name `DissociateBulkAction` in `toolbar_actions` itself"
+            ]
+        );
+        assert_eq!(problems(&[]).len(), 3);
     }
 
     #[laravel::model::join_row(table = "category_tag")]

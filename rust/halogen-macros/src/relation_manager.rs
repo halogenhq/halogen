@@ -1562,6 +1562,10 @@ mod tests {
         );
         assert!(expanded.contains("type Owner = User ;"), "{expanded}");
         assert!(expanded.contains("type JoinRow = Beat ;"), "{expanded}");
+        assert!(
+            expanded.contains("& toolbar_actions , & [:: halogen :: schema :: BuiltinActionName :: Attach]"),
+            "the boot check refuses an action whose write isn't compiled: {expanded}"
+        );
     }
 
     #[test]

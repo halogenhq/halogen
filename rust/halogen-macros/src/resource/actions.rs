@@ -7,6 +7,7 @@ use quote::{format_ident, quote};
 
 use super::Declaration;
 use super::export::Exchange;
+use crate::relation_manager::Uses;
 
 /// The constructor's code that builds the action lists, from the resource's hooks or else the
 /// defaults. Without its own lists, a resource shows Edit and Delete in each row's menu, offers
@@ -16,7 +17,7 @@ use super::export::Exchange;
 pub(super) fn action_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result<TokenStream> {
     match declaration.manager {
         None => resource_lists(declaration, exchange),
-        Some(_) => manager_lists(declaration),
+        Some(manager) => manager_lists(declaration, &manager.uses),
     }
 }
 
@@ -222,8 +223,16 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
     })
 }
 
-fn manager_lists(declaration: &Declaration) -> syn::Result<TokenStream> {
+fn manager_lists(declaration: &Declaration, uses: &Uses) -> syn::Result<TokenStream> {
     let resource = declaration.resource;
+    let compiled = [
+        (uses.attach, quote!(Attach)),
+        (uses.detach, quote!(Detach)),
+        (uses.associate, quote!(Associate)),
+        (uses.dissociate, quote!(Dissociate)),
+    ]
+    .into_iter()
+    .filter_map(|(used, name)| used.map(|_| name));
     let lists =
         |name: &str, kind: &str, module: &str, default: TokenStream| list(declaration, name, kind, module, default);
     let record_actions = lists(
@@ -260,5 +269,12 @@ fn manager_lists(declaration: &Declaration) -> syn::Result<TokenStream> {
                 ::core::stringify!(#resource),
             ));
         }
+        problems.extend(::halogen::relation_manager::link_problems(
+            ::core::stringify!(#resource),
+            &header_actions,
+            &record_actions,
+            &toolbar_actions,
+            &[#(::halogen::schema::BuiltinActionName::#compiled),*],
+        ));
     })
 }
