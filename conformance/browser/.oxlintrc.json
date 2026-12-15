@@ -1,10 +1,14 @@
 {
     "$schema": "../../node_modules/oxlint/configuration_schema.json",
+    "extends": ["../../.oxlintrc.json"],
+    "plugins": [],
     "jsPlugins": ["eslint-plugin-playwright"],
     "categories": {
         "correctness": "off"
     },
     "rules": {
+        // The scenarios read the panel's words.
+        "i18next/no-literal-string": "off",
         "playwright/no-raw-locators": [
             "error",
             {

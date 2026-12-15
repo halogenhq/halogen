@@ -1,0 +1,69 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": ["eslint", "typescript", "unicorn", "oxc"],
+    "jsPlugins": ["eslint-plugin-i18next"],
+    "rules": {
+        "no-restricted-imports": [
+            "error",
+            {
+                "patterns": [
+                    {
+                        "group": [
+                            "react",
+                            "react/*",
+                            "react-dom",
+                            "react-dom/*",
+                            "vue",
+                            "vue/*",
+                            "svelte",
+                            "svelte/*",
+                            "lucide-react",
+                            "lucide-react/*",
+                            "@lucide/*",
+                            "recharts",
+                            "recharts/*",
+                            "@tiptap/react",
+                            "@tiptap/react/*",
+                            "@tiptap/vue-3",
+                            "@tiptap/vue-3/*"
+                        ],
+                        "message": "Only a renderer names a UI framework or a framework library (D57)."
+                    },
+                    {
+                        "group": ["@inertiajs/*", "@inertiajs/*/*", "!@inertiajs/core", "!@inertiajs/core/*"],
+                        "message": "Outside a renderer, use Inertia's framework-free `@inertiajs/core` alone (D57)."
+                    },
+                    {
+                        "group": ["@ui-sdk/*", "@ui-sdk/*/*", "!@ui-sdk/core", "!@ui-sdk/core/*"],
+                        "message": "Outside a renderer, use UI SDK's framework-free `@ui-sdk/core` alone (D57)."
+                    },
+                    {
+                        "group": ["@tanstack/*-table", "@tanstack/*-table/*", "!@tanstack/table-core"],
+                        "message": "Outside a renderer, use TanStack's framework-free `@tanstack/table-core` alone (D57)."
+                    }
+                ]
+            }
+        ],
+        // The words that read as English, starting with a capital ("Save changes", "Deleted."), so a class list, a path
+        // or a lower-case name passes.
+        "i18next/no-literal-string": [
+            "error",
+            {
+                "mode": "all",
+                "should-validate-template": true,
+                "message": "Write user-facing text in core's lang/en.json and look it up by key (D17)",
+                "words": { "exclude": ["(?!\\s*[A-Z][a-z’']+(?:[\\s,.!?…:;—-]+[A-Za-z’']*)*\\s*$)[^]*"] },
+                // An error is thrown for the developer, `lazyExport` takes the name of an export, and `none` is a UI SDK
+                // slot's reason for needing no focus or keys.
+                "callees": { "exclude": [".*Error", "lazyExport"] },
+                "object-properties": { "exclude": ["none"] }
+            }
+        ]
+    },
+    "overrides": [
+        {
+            "files": ["**/*.test.{ts,tsx}", "**/*.test-d.ts"],
+            "rules": { "i18next/no-literal-string": "off" }
+        }
+    ]
+}
