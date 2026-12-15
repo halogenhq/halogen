@@ -45,7 +45,7 @@ describe('DateFilter', () => {
         component: 'DateFilter',
         name: 'received',
         label: 'Received',
-        hasTime: true,
+        time: true,
     };
 
     it('names each end where it shows, and opens the calendar from either end (UX-018)', async () => {
@@ -59,7 +59,7 @@ describe('DateFilter', () => {
     });
 
     it('marks the preset that holds the range as UI SDK writes it (U1)', async () => {
-        render(<Filtered filter={{ ...received, hasTime: false }} control={DateFilter} />);
+        render(<Filtered filter={{ ...received, time: false }} control={DateFilter} />);
         fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Received' }));
         fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
         fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Received' }));

@@ -209,7 +209,7 @@ pub struct DateFilter {
     pub filter: FilterBase,
     /// Whether either end may name a minute too, beside its day.
     #[serde(default, skip_serializing_if = "components::is_false")]
-    pub has_time: bool,
+    pub time: bool,
 }
 
 builtin_filter!(DateFilter);
@@ -545,9 +545,9 @@ mod tests {
         );
         let published = round_trip(BuiltinFilter::DateFilter(DateFilter {
             filter: base("published_at", "Published at"),
-            has_time: true,
+            time: true,
         }));
-        assert_eq!(published["hasTime"], json!(true));
+        assert_eq!(published["time"], json!(true));
     }
 
     #[test]
@@ -564,9 +564,9 @@ mod tests {
         assert!(filter.props.is_empty());
         let filter: Filter = DateFilter {
             filter: base("created_at", "Created"),
-            has_time: true,
+            time: true,
         }
         .into();
-        assert_eq!(filter.props["hasTime"], json!(true));
+        assert_eq!(filter.props["time"], json!(true));
     }
 }

@@ -118,18 +118,20 @@ func (o *FilterOptions) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	}
 	options := FilterOptions{}
 	for dec.PeekKind() != jsontext.KindEndObject {
-		value, err := dec.ReadToken()
+		name, err := dec.ReadToken()
 		if err != nil {
 			return err
 		}
+		// The next read voids name, so its text is kept first.
+		value := name.String()
 		label, err := dec.ReadToken()
 		if err != nil {
 			return err
 		}
 		if label.Kind() != jsontext.KindString {
-			return fmt.Errorf("schema: the label of the filter's option %q isn't a string", value.String())
+			return fmt.Errorf("schema: the label of the filter's option %q isn't a string", value)
 		}
-		options = append(options, SelectOption{Value: value.String(), Label: label.String()})
+		options = append(options, SelectOption{Value: value, Label: label.String()})
 	}
 	if _, err := dec.ReadToken(); err != nil {
 		return err
@@ -171,12 +173,12 @@ type QueryBuilder struct {
 }
 
 // DateFilter is a filter of the records whose date or instant column falls in a range of days,
-// `filter[name]=from..until`, either end of which may be open, or with HasTime, of minutes.
+// `filter[name]=from..until`, either end of which may be open, or with Time, of minutes.
 type DateFilter struct {
 	FilterBase
 
-	// HasTime is whether either end takes a time of day, to the minute, beside its day.
-	HasTime *bool `json:"hasTime,omitzero"`
+	// Time is whether either end takes a time of day, to the minute, beside its day.
+	Time *bool `json:"time,omitzero"`
 }
 
 // BuiltinFilter is a filter that Halogen ships, with typed props, which the renderer tells apart

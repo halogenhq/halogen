@@ -21,8 +21,9 @@ error[E0277]: a stat or a trend can't add up a column of type `std::string::Stri
 note: required by a bound in `StatAggregate::<M>::sum`
   --> src/widgets/aggregate.rs
    |
+   | impl<M: Aggregates> StatAggregate<M> {
+...
    |     pub fn sum<C>(self, column: C) -> BoxFuture<'static, Stat>
-   |            --- required by a bound in this associated function
 ...
    |         C::Value: Summable,
    |                   ^^^^^^^^ required by this bound in `StatAggregate::<M>::sum`

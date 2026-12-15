@@ -165,7 +165,7 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
     fn to_schema(&self) -> schema::Filter {
         schema::DateFilter {
             filter: self.filter.base(),
-            has_time: self.time,
+            time: self.time,
         }
         .into()
     }
@@ -262,10 +262,7 @@ mod tests {
     #[test]
     fn a_range_of_minutes_keeps_the_timestamps_from_the_first_to_the_end_of_the_last() {
         let filter = DateFilter::<Post>::new(Post::CREATED_AT).time();
-        assert_eq!(
-            serde_json::to_value(filter.to_schema()).unwrap()["hasTime"],
-            json!(true)
-        );
+        assert_eq!(serde_json::to_value(filter.to_schema()).unwrap()["time"], json!(true));
         assert_eq!(
             filter.constraint(&"2026-01-01T09:00..2026-01-01T17:30".into()),
             Some(Constraint::Between(

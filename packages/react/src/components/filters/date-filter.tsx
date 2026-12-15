@@ -57,7 +57,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
     const today = todayIn(timeZone);
     const [from, until] = dateRange(value).map(splitEnd);
     const range = from.date && until.date ? ([from.date, until.date] as [string, string]) : null;
-    const hasTime = filter.hasTime === true;
+    const hasTime = filter.time === true;
     const ends = [
         { end: from, isEnd: false, label: t('table.filters.date.from'), timeLabel: t('table.filters.date.from_time') },
         {
