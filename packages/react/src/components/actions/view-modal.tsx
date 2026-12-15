@@ -2,7 +2,7 @@ import { recordTitle, type RecordView as View } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect } from 'react';
-import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { RecordView } from '@/components/record-view';
 import { DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/cn';
@@ -62,7 +62,7 @@ function ModalView(props: View) {
                     {t('resources.pages.view.title', { title: recordTitle(props.resource, props.record) })}
                 </DialogTitle>
             </DialogHeader>
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className={DIALOG_BODY}>
                 <RecordView {...props} fillsPage={false} />
             </div>
         </>

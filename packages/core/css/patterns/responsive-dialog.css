@@ -5,9 +5,10 @@
  * presents as one, and the sheet takes the window's width, at most 88 % of its height, above the safe area.
  *
  * Both a dialog and a sheet are a column held within the visible window that scrolls as a whole, so a tall form keeps
- * every field and button within reach; a body that scrolls on its own (`min-h-0 flex-1 overflow-y-auto`) keeps the
- * header and the footer in view instead. UI SDK resets a popup's height limit and overflow, and the registry's dialog
- * sets neither, so the pattern sets them, as UI SDK's scrollable dialog does.
+ * every field and button within reach; a body that scrolls on its own keeps the header and the footer in view instead,
+ * and reaches over the popup's padding, which leaves its controls' focus rings room. UI SDK resets a popup's height
+ * limit and overflow, and the registry's dialog sets neither, so the pattern sets them, as UI SDK's scrollable dialog
+ * does.
  */
 
 @utility responsive-dialog {

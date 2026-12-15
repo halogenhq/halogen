@@ -28,7 +28,12 @@ import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
-import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import {
+    DIALOG_BODY,
+    ResponsiveDialog,
+    ResponsiveDialogContent,
+    SHEET_BODY,
+} from '@/components/patterns/responsive-dialog';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { RenderHook } from '@/components/render-hook';
 import { hasWizard } from '@/components/form/resource-form';
@@ -244,7 +249,7 @@ function FormModal(props: ModalProps) {
                         </SheetTitle>
                         {text.description && <SheetDescription>{text.description}</SheetDescription>}
                     </SheetHeader>
-                    {content('flex-1 overflow-y-auto px-4', (buttons) => (
+                    {content(SHEET_BODY, (buttons) => (
                         <SheetFooter>{buttons}</SheetFooter>
                     ))}
                     {discard}
@@ -269,7 +274,7 @@ function FormModal(props: ModalProps) {
                     {text.description && <DialogDescription>{text.description}</DialogDescription>}
                 </DialogHeader>
                 {content(
-                    sticky ? 'min-h-0 flex-1 overflow-y-auto' : '',
+                    sticky ? DIALOG_BODY : '',
                     (buttons) => (
                         <DialogFooter>{buttons}</DialogFooter>
                     ),

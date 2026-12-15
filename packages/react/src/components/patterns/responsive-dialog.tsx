@@ -4,6 +4,11 @@ import { Dialog } from '@/components/ui/dialog';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { cn } from '@/lib/cn';
 
+// A body that scrolls cuts what its controls draw past its edges, such as their focus rings, so it reaches over the
+// popup's padding and gaps.
+export const SHEET_BODY = '-my-1 min-h-0 flex-1 overflow-y-auto px-4 py-1';
+export const DIALOG_BODY = cn(SHEET_BODY, '-mx-4 w-auto');
+
 // Decided each time it opens: a dialog centred in the window from `sm` up, and a bottom sheet below it.
 export function ResponsiveDialog(props: Omit<ComponentProps<typeof Dialog>, 'presentation'>) {
     return <Dialog presentation={useIsBelow('sm') ? 'sheet' : 'dialog'} {...props} />;

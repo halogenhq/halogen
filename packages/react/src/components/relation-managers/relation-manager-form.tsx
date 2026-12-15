@@ -20,7 +20,12 @@ import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import {
+    DIALOG_BODY,
+    ResponsiveDialog,
+    ResponsiveDialogContent,
+    SHEET_BODY,
+} from '@/components/patterns/responsive-dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -82,7 +87,7 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
         onOpenChange: (next: boolean) => !busy && setOpen(next),
         onOpenChangeComplete: (next: boolean) => !next && onClosed(),
     };
-    const form = (footer: (buttons: ReactNode) => ReactNode, className?: string) => (
+    const form = (className: string, footer: (buttons: ReactNode) => ReactNode) => (
         <ManagerForm
             key={round}
             {...props}
@@ -104,12 +109,9 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
                     <SheetHeader className="pe-12">
                         <SheetTitle>{title}</SheetTitle>
                     </SheetHeader>
-                    {form(
-                        (buttons) => (
-                            <SheetFooter className="flex-row justify-end">{buttons}</SheetFooter>
-                        ),
-                        'px-4',
-                    )}
+                    {form(SHEET_BODY, (buttons) => (
+                        <SheetFooter className="flex-row justify-end">{buttons}</SheetFooter>
+                    ))}
                 </SheetContent>
             </Sheet>
         );
@@ -120,7 +122,7 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
                 <DialogHeader className="pe-8">
                     <DialogTitle>{title}</DialogTitle>
                 </DialogHeader>
-                {form((buttons) => (
+                {form(DIALOG_BODY, (buttons) => (
                     <DialogFooter>{buttons}</DialogFooter>
                 ))}
             </ResponsiveDialogContent>
@@ -130,9 +132,7 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
 
 type FormProps = Omit<Props, 'action' | 'onClosed'> & {
     readOnly: boolean;
-    /** The classes of the fields' area. */
-    className?: string;
-    /** The modal's footer around the form's buttons. */
+    className: string;
     footer: (buttons: ReactNode) => ReactNode;
     /** Tells the modal whether a save runs, which keeps it open meanwhile. */
     onBusy: (busy: boolean) => void;
@@ -226,7 +226,7 @@ function ManagerForm({
                 });
             }}
         >
-            <FieldGroup className={cn('min-h-0 flex-1 overflow-y-auto', className)}>
+            <FieldGroup className={className}>
                 <FormRenderer
                     store={store}
                     resourceUrl={managerUrl}

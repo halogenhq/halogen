@@ -5,7 +5,7 @@ import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
-import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { DIALOG_BODY, ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -127,7 +127,7 @@ function BlockForm({
                     .finally(() => setPending(false));
             }}
         >
-            <FieldGroup className="min-h-0 flex-1 overflow-y-auto">
+            <FieldGroup className={DIALOG_BODY}>
                 <FormRenderer store={{ ...store, errors: { ...store.errors, ...errors } }} resourceUrl={resourceUrl} />
                 {errors[''] && (
                     <p role="alert" className="text-sm text-destructive">
