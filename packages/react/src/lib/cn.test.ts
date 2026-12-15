@@ -1,5 +1,8 @@
 import { colorClass } from '@halogenhq/core';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { declarations, stylesheet } from '../../../core/test/stylesheet';
 
@@ -12,8 +15,11 @@ const spacing = names('spacing');
 const containers = names('container');
 
 describe('cn', () => {
-    it("is the one that the registry's components import", async () => {
-        expect((await import('cn')).cn).toBe(cn);
+    it("merges the preset's names in the registry's components", () => {
+        const html = renderToStaticMarkup(createElement(Button, { className: 'h-control' }));
+        const classes = /class="([^"]*)"/.exec(html)?.[1]?.split(' ');
+        expect(classes).toContain('h-control');
+        expect(classes).not.toContain('h-8');
     });
 
     it("reads the type roles from the preset's theme", () => {
