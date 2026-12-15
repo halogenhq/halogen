@@ -168,7 +168,7 @@ func TestPanelsThatLoadOnePluginsBundleServeItOnce(t *testing.T) {
 	bundle := fstest.MapFS{"banner.js": {Data: []byte("export {};\n")}}
 	panel := func(id string) *halogen.Panel[user] {
 		module := halogen.NewEmbeddedAssetModule(renderer, "banner", bundle, "banner.js").Components("BannerNotice").Schema(schema.VersionNumber)
-		return halogen.NewPanel(id, everyone()).Renderer(renderer).Plugins(banner{[]*halogen.AssetModule{module}})
+		return halogen.NewPanel(id, everyone).Renderer(renderer).Plugins(banner{[]*halogen.AssetModule{module}})
 	}
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel("admin"), panel("write"), renderer}})
 	for _, path := range []string{"/admin/login", "/write/login"} {

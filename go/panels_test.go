@@ -50,7 +50,7 @@ func TestTwoPanelsOfOneUserServeTheirOwnRoutesSideBySide(t *testing.T) {
 
 func TestTwoPanelsWithOneIDOrOnePathOnOneHostAreRefused(t *testing.T) {
 	panel := func(id string) *halogen.Panel[member] {
-		return halogen.NewPanel(id, func(context.Context, *member) error { return nil }).Renderer(halogentest.NewFixtureRenderer())
+		return halogen.NewPanel(id, func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(halogentest.NewFixtureRenderer())
 	}
 	for name, test := range map[string]struct {
 		panels []laravel.Package
