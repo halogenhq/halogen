@@ -14,7 +14,7 @@ import (
 
 func TestANameIsUniqueAmongTheTopLevelSections(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 
 	editor.PostJSON("/admin/forge/categories", map[string]any{"name": "News", "slug": "more-news"}).
 		AssertUnprocessable().
@@ -30,7 +30,7 @@ func TestANameIsUniqueAmongTheTopLevelSections(t *testing.T) {
 
 func TestTheAccentIsAHexColor(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 
 	color := editor.Get("/admin/forge/categories").AssertOK().Prop[map[string]any]("resource.form.components.3")
 	// The website theme's accents, which a section picks from.
@@ -66,7 +66,7 @@ func category(t *testing.T, client *laraveltest.Client, slug string) models.Cate
 
 func TestTheParentIsAnotherSectionInTheTreeWithoutTheOneBeingEdited(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	news := category(t, client, "news")
 
 	for _, parent := range []int64{news.ID, 424242} {
@@ -95,7 +95,7 @@ func TestTheParentIsAnotherSectionInTheTreeWithoutTheOneBeingEdited(t *testing.T
 
 func TestASectionNeverNestsUnderASectionOfItsOwn(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	releases, opinion := category(t, client, "releases"), category(t, client, "opinion")
 	editor.PatchJSON("/admin/forge/categories/industry", map[string]any{"name": "Industry", "slug": "industry", "parent_id": releases.ID}).AssertFound()
 	industry := category(t, client, "industry")
@@ -126,7 +126,7 @@ func TestASectionNeverNestsUnderASectionOfItsOwn(t *testing.T) {
 func TestTheSectionsListSendsEverySectionForTheBrowserToSortAndSearch(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -139,5 +139,5 @@ func TestTheSectionsListSendsEverySectionForTheBrowserToSortAndSearch(t *testing
 	list := editor.Get("/admin/forge/categories?per_page=10").AssertOK().
 		AssertProp("resource.table.clientSide", true).
 		AssertProp("query.perPage", float64(1000))
-	halogentest.AssertCountTableRecords(t, list, sections)
+	halogentest.ReadList(t, list).AssertCountTableRecords(sections)
 }

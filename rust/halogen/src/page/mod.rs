@@ -34,7 +34,6 @@ use crate::form::FileRules;
 use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::navigation::{Badge, NavigationParent};
-use crate::options::HasLabel;
 use crate::resource::BoxFuture;
 use crate::schema::Icon;
 
@@ -48,10 +47,13 @@ use crate::schema::Icon;
 ///     type User = User;
 ///     const SLUG: &'static str = "audience";
 ///     const NAVIGATION_ICON: Option<Icon> = Some(Icon::ChartLine);
-///     const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Audience);
 ///
 ///     fn title() -> Label {
 ///         "Audience".into()
+///     }
+///
+///     fn navigation_group() -> Option<Label> {
+///         Some(Desk::Audience.into())
 ///     }
 /// }
 /// ```
@@ -94,9 +96,12 @@ pub trait PanelPage: Send + Sync + 'static {
     /// The icon of its sidebar item, if any.
     const NAVIGATION_ICON: Option<Icon> = None;
 
-    /// The [`NavigationGroup`](crate::NavigationGroup) of its item, such as `Some(&Desk::Newsroom)`, a
-    /// value of the host's type of groups, which [`HasLabel`] names.
-    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = None;
+    /// The [`NavigationGroup`](crate::NavigationGroup) of its item, such as
+    /// `Some(Desk::Newsroom.into())`: a value of the host's type of groups, which
+    /// [`HasLabel`](crate::HasLabel) names and turns into a label, matched by its key.
+    fn navigation_group() -> Option<Label> {
+        None
+    }
 
     /// Its item's place in its group, lowest first.
     const NAVIGATION_SORT: Option<i32> = None;
@@ -117,7 +122,7 @@ pub trait PanelPage: Send + Sync + 'static {
 pub(crate) struct Navigation {
     pub label: Label,
     pub icon: Option<Icon>,
-    pub group: Option<&'static (dyn HasLabel + Sync)>,
+    pub group: Option<Label>,
     pub sort: Option<i32>,
     pub parent: Option<NavigationParent>,
     pub active_icon: Option<Icon>,
@@ -128,7 +133,7 @@ pub(crate) fn navigation<P: PanelPage>() -> Option<Navigation> {
     P::SHOULD_REGISTER_NAVIGATION.then(|| Navigation {
         label: P::navigation_label(),
         icon: P::NAVIGATION_ICON,
-        group: P::NAVIGATION_GROUP,
+        group: P::navigation_group(),
         sort: P::NAVIGATION_SORT,
         parent: P::NAVIGATION_PARENT_ITEM,
         active_icon: P::NAVIGATION_ACTIVE_ICON,
@@ -253,9 +258,9 @@ mod tests {
 
     struct Events;
 
-    impl HasLabel for Events {
-        fn label(&self) -> String {
-            "Events".to_owned()
+    impl From<Events> for Label {
+        fn from(_: Events) -> Self {
+            "Events".into()
         }
     }
 
@@ -268,13 +273,16 @@ mod tests {
             type User = User;
             const SLUG: &'static str = $slug;
             const NAVIGATION_ICON: Option<Icon> = Some(Icon::Calendar);
-            const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Events);
             const NAVIGATION_SORT: Option<i32> = Some(3);
             const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = Some(NavigationParent::of::<Agenda>());
             const NAVIGATION_ACTIVE_ICON: Option<Icon> = Some(Icon::CalendarCheck);
 
             fn title() -> Label {
                 "Calendar".into()
+            }
+
+            fn navigation_group() -> Option<Label> {
+                Some(Events.into())
             }
         };
     }
@@ -362,7 +370,7 @@ mod tests {
             [
                 navigation.label.text(),
                 format!("{:?}", navigation.icon),
-                format!("{:?}", navigation.group.map(HasLabel::label)),
+                format!("{:?}", navigation.group.as_ref().map(Label::text)),
                 format!("{:?}", navigation.sort),
                 format!("{:?}", navigation.parent),
                 format!("{:?}", navigation.active_icon),

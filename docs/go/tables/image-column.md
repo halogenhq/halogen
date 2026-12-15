@@ -40,7 +40,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Text alternative](#alt) | `Alt` | `string` | Describes the images for screen readers. |
+| [Text alternative](#alt) | `Alt` | `string` or an `i18n.Label` | Describes the images for screen readers. |
 | [Decorative images](#decorative) | `Decorative` | — | Marks the images as adding nothing to the row. |
 | [Storage disk](#disk) | `Disk` | a disk's name | Reads the images from files on a disk. |
 | [File visibility](#visibility) | `Visibility` | `form.FileVisibility` | Serves the files at public or signed URLs. |
@@ -63,7 +63,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ### Text alternative [#alt]
 
-`Alt` describes what the images are for, and applies to every image of the column, each item of a list included. A column takes `Alt` or `Decorative`, and the boot stops with both, as with neither.
+`Alt` describes what the images are for, and applies to every image of the column, each item of a list included. A label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog) describes them in the reader's language. A column takes `Alt` or `Decorative`, and the boot stops with both, as with neither.
 
 ::include[../../../go/examples/shop/docs/tables/image-column/admin/columns.go#tables/image-column/3]{meta='title="admin/products.go"'}
 

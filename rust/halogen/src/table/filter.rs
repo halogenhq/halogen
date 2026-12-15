@@ -440,7 +440,7 @@ impl FiltersGrid {
 #[derive(Debug, Clone)]
 pub struct FiltersSection {
     heading: String,
-    description: Option<String>,
+    description: Option<Label>,
     columns: Option<Responsive<u8>>,
     collapsible: bool,
     filters: Vec<&'static str>,
@@ -459,7 +459,7 @@ impl FiltersSection {
     }
 
     /// Sets the text under the heading.
-    pub fn description(mut self, description: impl Into<String>) -> Self {
+    pub fn description(mut self, description: impl Into<Label>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -502,7 +502,7 @@ impl FiltersFormPart for FiltersSection {
     fn to_schema(&self) -> schema::FiltersFormComponent {
         schema::FiltersFormComponent::Section(schema::FiltersFormSection {
             heading: self.heading.clone(),
-            description: self.description.clone(),
+            description: self.description.as_ref().map(Label::text),
             columns: self.columns,
             collapsible: self.collapsible,
             filters: self.filters.iter().map(|&name| name.to_owned()).collect(),

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -98,6 +100,116 @@ func TestAFormDisabledWhenAnExpressionHoldsResolvesItOverItsFields(t *testing.T)
 	})
 	if err == nil || !strings.Contains(err.Error(), "the form's DisabledWhen") {
 		t.Errorf("a DisabledWhen over no field boots with %v", err)
+	}
+}
+
+func TestAComponentsOwnTextsReadInEachRequest(t *testing.T) {
+	catalog := i18n.NewCatalog("forge", "unit", "note").
+		Messages("en", []byte(`{"unit": "words", "note": "Readers see it first."}`)).
+		Messages("vi", []byte(`{"unit": "chữ", "note": "Độc giả thấy nó trước."}`))
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewSection("Summary").Description(catalog.Label("note")).Schema(form.NewTextInput(&s.Status)),
+			form.NewTextInput(&s.Title).Suffix(catalog.Label("unit")).Prefix("~").
+				AfterLabel(form.NewTextSlot(catalog.Label("note")).PrefixIcon(schema.IconInfo)).AfterLabel(form.NewTextSlot("Required")),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := component(t, bound, 1)["suffix"]; got != "words" {
+		t.Errorf("the suffix at boot is %v", got)
+	}
+	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound.Schema = adjusted
+	if section := component(t, bound, 0); section["description"] != "Độc giả thấy nó trước." {
+		t.Errorf("the section in vi is %v", section)
+	}
+	if title := component(t, bound, 1); title["suffix"] != "chữ" || title["prefix"] != "~" {
+		t.Errorf("the title in vi is %v", title)
+	}
+	want := []any{
+		map[string]any{"type": "text", "text": "Độc giả thấy nó trước.", "icon": "info"},
+		map[string]any{"type": "text", "text": "Required"},
+	}
+	if slots := component(t, bound, 1)["afterLabel"]; !reflect.DeepEqual(slots, want) {
+		t.Errorf("the title's slots in vi are %v", slots)
+	}
+}
+
+func TestATabsBadgeAndABlocksGroupReadInEachRequest(t *testing.T) {
+	type quote struct {
+		Text string `json:"text"`
+	}
+	type block struct {
+		Type string         `json:"type"`
+		Data jsontext.Value `json:"data"`
+	}
+	type page struct {
+		ID     int64            `json:"id"`
+		Slug   string           `json:"slug"`
+		Blocks db.JSON[[]block] `json:"blocks"`
+	}
+	catalog := i18n.NewCatalog("forge", "beta", "text").
+		Messages("en", []byte(`{"beta": "Beta", "text": "Text"}`)).
+		Messages("vi", []byte(`{"beta": "Thử nghiệm", "text": "Văn bản"}`))
+	probe, p := bind.NewProbe[page]()
+	bound, err := form.New(
+		form.NewTabs().
+			Tab(form.NewTab("Address").Badge(catalog.Label("beta")).Schema(form.NewTextInput(&p.Slug))).
+			Tab(form.NewTab("Content").Badge("3").Schema(form.NewBuilder(&p.Blocks).
+				Block(form.NewBuilderBlock("quote", func(q *quote) []form.Component {
+					return []form.Component{form.NewTextInput(&q.Text)}
+				}).Group(catalog.Label("text"))))),
+	).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := func(locale string) []any {
+		adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tabs := component(t, bind.Form{Schema: adjusted}, 0)["children"].([]any)
+		address, content := tabs[0].(map[string]any), tabs[1].(map[string]any)
+		builder := content["children"].([]any)[0].(map[string]any)
+
+		return []any{address["badge"], content["badge"], builder["blocks"].([]any)[0].(map[string]any)["group"]}
+	}
+	if got := shown("en"); !reflect.DeepEqual(got, []any{"Beta", "3", "Text"}) {
+		t.Errorf("the badges and the group in en are %v", got)
+	}
+	if got := shown("vi"); !reflect.DeepEqual(got, []any{"Thử nghiệm", "3", "Văn bản"}) {
+		t.Errorf("the badges and the group in vi are %v", got)
+	}
+}
+
+func TestAValidationMessageAndItsAttributeReadInEachRequest(t *testing.T) {
+	catalog := i18n.NewCatalog("forge", "headline", "headline_needed").
+		Messages("en", []byte(`{"headline": "headline", "headline_needed": "Write a headline."}`)).
+		Messages("vi", []byte(`{"headline": "tiêu đề", "headline_needed": "Hãy viết tiêu đề."}`))
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewTextInput(&s.Title).Required().
+			ValidationAttribute(catalog.Label("headline")).
+			ValidationMessage(form.RuleKindRequired, catalog.Label("headline_needed")).
+			ValidationMessage(form.RuleKindMaxLength, "Keep it short."))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for locale, want := range map[string][]string{
+		"en": {"headline", "Write a headline.", "Keep it short."},
+		"vi": {"tiêu đề", "Hãy viết tiêu đề.", "Keep it short."},
+	} {
+		ctx := i18n.WithLocale(context.Background(), locale)
+		title := bound.Inputs[0]
+		messages := title.MessagesIn(ctx)
+		if got := []string{title.AttributeIn(ctx), messages["required"], messages["max"]}; !reflect.DeepEqual(got, want) {
+			t.Errorf("the title's messages in %s are %q", locale, got)
+		}
 	}
 }
 

@@ -34,10 +34,10 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 |---|---|---|---|
 | [Choices](#options-1) | `Options` | `...schema.SelectOption` | Sets the choices. |
 | [Enum choices](#enum_options) | `EnumOptions` | Values with a `Label` method | Sets an enum's values as the choices. |
-| [Empty value text](#placeholder) | `Placeholder` | `string` | Names the choice that keeps everything, "All" by default. |
+| [Empty value text](#placeholder) | `Placeholder` | `string` or an `i18n.Label` | Names the choice that keeps everything, "All" by default. |
 | [Multiple choices](#multiple) | `Multiple` | Nothing | Lets the user pick several choices. |
 | [Empty choice](#empty_option) | `EmptyOption` | Nothing | Adds a choice for the records without a value. |
-| [Empty choice label](#empty_option_label) | `EmptyOptionLabel` | `string` | Names that choice, "None" by default. |
+| [Empty choice label](#empty_option_label) | `EmptyOptionLabel` | `string` or an `i18n.Label` | Names that choice, "None" by default. |
 | [Search](#searchable) | `Searchable` | Nothing | Adds a search field to the choices. |
 | [Default value](#default) | `Default` | A value, or a list of values | Opens the list filtered. |
 | [Relationship choices](#selectfilterrelationship) | `table.NewRelationshipSelectFilter` | A relationship field and a title column | Offers the related records. |
@@ -67,7 +67,7 @@ Call `EnumOptions` with an enum's values, which supply the choices in that order
 
 ### Empty value text [#placeholder]
 
-Name the unrestricted choice with `Placeholder`. The translated default is **All**.
+Name the unrestricted choice with `Placeholder`, in words or with a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog). The translated default is **All**.
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.Placeholder)
 

@@ -2,9 +2,9 @@
 //! sort, records' links, empty state, polling, live events and selection.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use laravel::broadcast::Broadcast;
+use laravel::time::ZonedDateTimeArithmetic;
 use serde_json::{Map, Value};
 
 use super::callback::{Argument, QueryClosure};
@@ -130,13 +130,13 @@ impl<M: 'static> Table<M> {
 
     /// Sets the heading above the table. A dashboard's table widget heads its table with the
     /// widget's own heading.
-    pub fn heading(mut self, heading: impl Into<String>) -> Self {
+    pub fn heading(mut self, heading: impl Into<Label>) -> Self {
         self.heading = Some(heading.into());
         self
     }
 
     /// Sets the text under the table's [`heading`](Self::heading).
-    pub fn description(mut self, description: impl Into<String>) -> Self {
+    pub fn description(mut self, description: impl Into<Label>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -399,13 +399,13 @@ impl<M: 'static> Table<M> {
     }
 
     /// Sets the heading of the list when it has no records at all. It says "No posts" without one.
-    pub fn empty_state_heading(mut self, heading: impl Into<String>) -> Self {
+    pub fn empty_state_heading(mut self, heading: impl Into<Label>) -> Self {
         self.empty_state.heading = Some(heading.into());
         self
     }
 
     /// Sets the text under the heading of the list when it has no records at all.
-    pub fn empty_state_description(mut self, description: impl Into<String>) -> Self {
+    pub fn empty_state_description(mut self, description: impl Into<Label>) -> Self {
         self.empty_state.description = Some(description.into());
         self
     }
@@ -422,7 +422,8 @@ impl<M: 'static> Table<M> {
     ///
     /// When `interval` is shorter than a millisecond.
     #[track_caller]
-    pub fn poll(mut self, interval: Duration) -> Self {
+    pub fn poll(mut self, interval: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let interval = crate::time::exact(interval);
         assert!(
             interval.as_millis() > 0,
             "a table can't poll more often than every millisecond"
@@ -597,7 +598,8 @@ impl<M: 'static> Table<M> {
 
     /// How long the search input waits after the last keystroke before it searches: 500 ms by
     /// default.
-    pub fn search_debounce(mut self, debounce: Duration) -> Self {
+    pub fn search_debounce(mut self, debounce: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let debounce = crate::time::exact(debounce);
         self.search_debounce = Some(debounce);
         self
     }

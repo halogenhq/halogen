@@ -1,12 +1,14 @@
 package bind
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"reflect"
 	"slices"
 	"strings"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -38,7 +40,8 @@ type Importer struct {
 
 // ImportColumn is a column that an import writes.
 type ImportColumn struct {
-	Name, Label string
+	Name        string
+	Label       i18n.Label
 	Required    bool
 	Guesses     []string
 	Example     *string
@@ -71,11 +74,11 @@ type ImportRefusal struct {
 
 func (r *ImportRefusal) Error() string { return "halogen: the import refuses the file: " + r.Reason }
 
-// Schema returns the import as its dialog offers it.
-func (i *Importer) Schema() schema.Importer {
+// Schema returns the import as its dialog offers it in the locale of ctx.
+func (i *Importer) Schema(ctx context.Context) schema.Importer {
 	importer := schema.Importer{Columns: make([]schema.ImportColumn, 0, len(i.Columns)), MaxRows: int64(i.MaxRows)}
 	for _, column := range i.Columns {
-		shown := schema.ImportColumn{Name: column.Name, Label: column.Label, Example: column.Example, Guesses: column.Guesses}
+		shown := schema.ImportColumn{Name: column.Name, Label: column.Label.Message(ctx), Example: column.Example, Guesses: column.Guesses}
 		if column.Required {
 			shown.RequiredMapping = new(true)
 		}
@@ -92,8 +95,9 @@ func (i *Importer) Schema() schema.Importer {
 // of the import reads, by name: the header that mapping names for it,
 // exactly once trimmed, none when mapping names it null or blank, and else
 // the first whose text is the column's name, one of its guesses or its
-// label, ignoring case. It returns the required columns that read none.
-func (i *Importer) Map(header []string, mapping map[string]*string) (map[string]int, []ImportColumn) {
+// label in the locale of ctx, ignoring case. It returns the required columns
+// that read none.
+func (i *Importer) Map(ctx context.Context, header []string, mapping map[string]*string) (map[string]int, []ImportColumn) {
 	positions := map[string]int{}
 	var missing []ImportColumn
 	for _, column := range i.Columns {
@@ -103,7 +107,7 @@ func (i *Importer) Map(header []string, mapping map[string]*string) (map[string]
 				at = slices.IndexFunc(header, func(cell string) bool { return strings.TrimSpace(cell) == strings.TrimSpace(*chosen) })
 			}
 		} else {
-			names := append([]string{column.Name, column.Label}, column.Guesses...)
+			names := append([]string{column.Name, column.Label.Message(ctx)}, column.Guesses...)
 			at = slices.IndexFunc(header, func(cell string) bool {
 				return slices.ContainsFunc(names, func(name string) bool { return strings.EqualFold(strings.TrimSpace(cell), name) })
 			})

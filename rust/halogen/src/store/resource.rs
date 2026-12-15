@@ -28,6 +28,7 @@ use crate::entries::Infolist;
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
 use crate::form::{Field, FieldAccess, FileRules, Form, FormData, ItemKeys, Operation, StoredFiles};
 use crate::http::PanelUser;
+use crate::i18n::Label;
 use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, form_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
 use crate::relation_manager::{ModelQuery, RelationManager};
@@ -110,8 +111,8 @@ pub struct StoreDeclaration<R: StoreResource> {
     pub rules: Option<StoreRules<R>>,
     /// The icon of the resource's sidebar item.
     pub navigation_icon: Option<Icon>,
-    /// The label of the sidebar group of the resource's item, read on each request.
-    pub navigation_group: Option<fn() -> String>,
+    /// The sidebar group of the resource's item, matched by its key.
+    pub navigation_group: Option<fn() -> Label>,
     /// The item's place in its group.
     pub navigation_sort: Option<i32>,
     /// The resource or the page whose item the resource's item nests under.
@@ -789,7 +790,7 @@ impl<R: StoreResource> ResourceNavigation<R::User> for R {
         self.parts().declaration.navigation_icon
     }
 
-    fn navigation_group(&self) -> Option<String> {
+    fn navigation_group(&self) -> Option<Label> {
         self.parts().declaration.navigation_group.map(|group| group())
     }
 

@@ -46,7 +46,7 @@ type Dashboard[U auth.Authenticatable, F any] struct {
 	// The catalog's labels of the title and the navigation label.
 	titleKey, navigationLabelKey *i18n.Label
 	navigationIcon               schema.Icon
-	navigationGroup              string
+	navigationGroup              i18n.Label
 	navigationSort               *int64
 	withoutNavigation            bool
 	persistFilters               bool
@@ -98,7 +98,7 @@ func (d *Dashboard[U, F]) NavigationIcon(icon schema.Icon) *Dashboard[U, F] {
 // NavigationGroup places the dashboard's sidebar item in the group labeled
 // group: words, or a catalog's label.
 func (d *Dashboard[U, F]) NavigationGroup[T i18n.Words](group T) *Dashboard[U, F] {
-	d.navigationGroup, _ = wordsOf(group)
+	d.navigationGroup = i18n.LabelOf(group)
 
 	return d
 }
@@ -773,7 +773,7 @@ func (p *Panel[U]) base(r *web.Request) string {
 
 // sidebarPlace names the dashboard in a boot problem and returns the
 // group of its item.
-func (d *Dashboard[U, F]) sidebarPlace() (name, group string) {
+func (d *Dashboard[U, F]) sidebarPlace() (name string, group i18n.Label) {
 	if d.isHome() {
 		return "the home dashboard", d.navigationGroup
 	}
@@ -785,7 +785,7 @@ func (d *Dashboard[U, F]) sidebarPlace() (name, group string) {
 // sidebar.
 type navigationPage interface {
 	navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error)
-	sidebarPlace() (name, group string)
+	sidebarPlace() (name string, group i18n.Label)
 }
 
 // dashboardRoutes registers each dashboard's routes.

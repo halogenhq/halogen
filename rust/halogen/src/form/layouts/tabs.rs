@@ -8,6 +8,7 @@ use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, EntryRelation, InfolistAccess, InfolistComponent, InfolistEntry, InfolistLayout};
 
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction, relation_name};
+use crate::i18n::Label;
 use crate::model_column::HasRelation;
 use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Visibility, names};
 
@@ -187,7 +188,7 @@ impl<C: ?Sized> Default for Tabs<C> {
 pub struct Tab<C: ?Sized> {
     label: String,
     icon: Option<Icon>,
-    badge: Option<String>,
+    badge: Option<Label>,
     badge_count: Option<&'static str>,
     badge_color: Option<Color>,
     columns: Responsive<u8>,
@@ -228,8 +229,8 @@ impl<C: ?Sized> Tab<C> {
         self
     }
 
-    /// Shows `badge` after the label, such as "New".
-    pub fn badge(mut self, badge: impl Into<String>) -> Self {
+    /// Shows `badge`, words or a catalog's key, after the label, such as "New".
+    pub fn badge(mut self, badge: impl Into<Label>) -> Self {
         self.badge = Some(badge.into());
         self
     }
@@ -253,7 +254,7 @@ impl<C: ?Sized> Tab<C> {
             key: names::kebab(&self.label),
             label: self.label.clone(),
             icon: self.icon,
-            badge: self.badge.clone(),
+            badge: self.badge.as_ref().map(Label::text),
             badge_count: self.badge_count.map(Into::into),
             badge_color: self.badge_color,
             columns: self.columns,

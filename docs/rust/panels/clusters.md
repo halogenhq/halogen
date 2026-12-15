@@ -29,13 +29,13 @@ The derive drops the `Cluster` suffix, so the slug is `catalog` and the title **
 | `title` | Words or a catalog key | Derived title |
 | `navigation_label` | Words or a catalog key | Title |
 | `navigation_icon` | `Icon` | None |
-| `navigation_group` | Typed group | None |
+| `navigation_group` | The group's label, as `Department::Sales` | None |
 | `navigation_sort` | `i32` | After sorted items |
 | `breadcrumb` | Words or a catalog key | Title |
 
 A literal slug uses lowercase ASCII letters and digits, with single hyphens between words. Rust rejects any other literal. A [catalog key](languages.md#label-your-own-fields-from-a-catalog), such as `title = Shop::Catalog`, resolves in the request's locale on every page.
 
-The derive implements the `Cluster` trait, whose `title`, `navigation_label` and `breadcrumb` return a `Label`, beside the `SLUG`, `NAVIGATION_ICON`, `NAVIGATION_GROUP` and `NAVIGATION_SORT` constants. These are the names and types that a page's own navigation item takes.
+The derive implements the `Cluster` trait. Its `title`, `navigation_label` and `breadcrumb` return a `Label`, its `navigation_group` an `Option<Label>`, and `SLUG`, `NAVIGATION_ICON` and `NAVIGATION_SORT` are constants. A page's own navigation item has the same names and types.
 
 ## Assign the members
 

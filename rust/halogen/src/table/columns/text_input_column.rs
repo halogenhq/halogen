@@ -3,6 +3,7 @@ use std::marker::PhantomData;
 use serde_json::Value;
 
 use super::{DisabledFn, editable, editable_cell_state};
+use crate::i18n::Label;
 use crate::model_column::{ModelColumn, Numeric, Searchable, Text, TextInputValue};
 use crate::schema::{self, Color, Icon, InputMode, TextInputType};
 use crate::table::{Column, TableColumn, column};
@@ -19,6 +20,9 @@ use crate::table::{Column, TableColumn, column};
 pub struct TextInputColumn<M, V> {
     column: Column,
     builtin: schema::TextInputColumn,
+    placeholder: Option<Label>,
+    prefix: Option<Label>,
+    suffix: Option<Label>,
     disabled: Option<DisabledFn<M>>,
     model: PhantomData<fn() -> (M, V)>,
 }
@@ -42,6 +46,9 @@ impl<M, V: TextInputValue> TextInputColumn<M, V> {
                 nullable: V::NULLABLE,
                 ..schema::TextInputColumn::default()
             },
+            placeholder: None,
+            prefix: None,
+            suffix: None,
             disabled: None,
             model: PhantomData,
         }
@@ -92,20 +99,20 @@ impl<M, V> TextInputColumn<M, V> {
     }
 
     /// Shows `placeholder` while the input is empty.
-    pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
-        self.builtin.placeholder = Some(placeholder.into());
+    pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
+        self.placeholder = Some(placeholder.into());
         self
     }
 
     /// Shows text before the input, such as a currency's sign. It isn't part of the value.
-    pub fn prefix(mut self, prefix: impl Into<String>) -> Self {
-        self.builtin.prefix = Some(prefix.into());
+    pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
+        self.prefix = Some(prefix.into());
         self
     }
 
     /// Shows text after the input, such as a unit. It isn't part of the value.
-    pub fn suffix(mut self, suffix: impl Into<String>) -> Self {
-        self.builtin.suffix = Some(suffix.into());
+    pub fn suffix(mut self, suffix: impl Into<Label>) -> Self {
+        self.suffix = Some(suffix.into());
         self
     }
 
@@ -141,6 +148,9 @@ impl<M: 'static, V: 'static> TableColumn<M> for TextInputColumn<M, V> {
     fn to_schema(&self) -> schema::Column {
         schema::TextInputColumn {
             column: self.column.base(),
+            placeholder: self.placeholder.as_ref().map(Label::text),
+            prefix: self.prefix.as_ref().map(Label::text),
+            suffix: self.suffix.as_ref().map(Label::text),
             ..self.builtin.clone()
         }
         .into()

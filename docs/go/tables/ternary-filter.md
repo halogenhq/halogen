@@ -39,13 +39,13 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Empty value text](#placeholder) | `Placeholder` | `string` | Names the choice that keeps everything, "All" by default. |
-| [Yes label](#true_label) | `TrueLabel` | `string` | Names the yes choice, "Yes" by default. |
-| [No label](#false_label) | `FalseLabel` | `string` | Names the no choice, "No" by default. |
+| [Empty value text](#placeholder) | `Placeholder` | `string` or an `i18n.Label` | Names the choice that keeps everything, "All" by default. |
+| [Yes label](#true_label) | `TrueLabel` | `string` or an `i18n.Label` | Names the yes choice, "Yes" by default. |
+| [No label](#false_label) | `FalseLabel` | `string` or an `i18n.Label` | Names the no choice, "No" by default. |
 | [Default value](#default) | `Default` | `bool` | Opens the list on the yes or the no records. |
 | [Query condition](#ternaryfilterquery) | `table.NewQueryTernaryFilter` | a name | Leaves the answer to a function of the list's query. |
 
-`Label` names the filter, in words or with a catalog's label that reads in the request's locale. The setters that every filter shares are in the [table package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/table).
+`Label` names the filter, in words or with a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), as the choices do. The setters that every filter shares are in the [table package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/table).
 
 ## Choices
 
@@ -93,7 +93,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Testing
 
-Visit the list with the filter's value in the query string, `?filter[has_orders]=false`, and assert the records it shows and hides with `halogentest`'s [table assertions](https://pkg.go.dev/halogenhq.dev/halogen/halogentest), which read the list page's records by route key. Test both branches and the unrestricted case, and a nullable boolean's null rows, which neither yes nor no keeps:
+Visit the list with the filter's value in the query string, `?filter[has_orders]=false`, and assert the records it shows and hides with [`halogentest.ReadList`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest#ReadList), whose assertions name the records by route key. Test both branches and the unrestricted case, and a nullable boolean's null rows, which neither yes nor no keeps:
 
 ::include[../../../go/examples/shop/docs/tables/ternary-filter/tests/customers_test.go#tables/ternary-filter/6]{meta='title="tests/customers_test.go"'}
 

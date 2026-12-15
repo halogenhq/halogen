@@ -12,7 +12,7 @@ use laravel::auth::Authenticatable;
 use laravel::mail::{self, Address};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ZonedDateTimeArithmetic};
 use laravel::{cache, hash};
 use serde::{Deserialize, Serialize};
 
@@ -61,7 +61,7 @@ struct StoredCode {
 /// A panel's email authentication: a code mailed to the user each time the challenge opens, which
 /// lasts 4 minutes.
 pub struct EmailAuthentication<U> {
-    code_expiry_minutes: u32,
+    code_expiry: ZonedDateTimeArithmetic,
     user: PhantomData<fn() -> U>,
 }
 
@@ -69,7 +69,7 @@ impl<U> std::fmt::Debug for EmailAuthentication<U> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("EmailAuthentication")
-            .field("code_expiry_minutes", &self.code_expiry_minutes)
+            .field("code_expiry", &self.code_expiry)
             .finish_non_exhaustive()
     }
 }
@@ -84,14 +84,14 @@ impl<U: HasEmailAuthentication> EmailAuthentication<U> {
     /// Email authentication whose codes last 4 minutes, as Filament's.
     pub fn new() -> Self {
         Self {
-            code_expiry_minutes: 4,
+            code_expiry: 4.minutes().into(),
             user: PhantomData,
         }
     }
 
-    /// Makes a code last `minutes` rather than 4.
-    pub fn code_expiry_minutes(mut self, minutes: u32) -> Self {
-        self.code_expiry_minutes = minutes;
+    /// Makes a code last `expiry`, such as `10.minutes()`, rather than 4 minutes.
+    pub fn code_expiry(mut self, expiry: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        self.code_expiry = expiry.into();
         self
     }
 
@@ -138,20 +138,24 @@ where
         }
 
         let code = generate_code()?;
-        let minutes = i64::from(self.code_expiry_minutes);
+        let expires_at = laravel::now()
+            .checked_add(self.code_expiry)
+            .map_err(|error| laravel::Error::msg(format!("the email code's expiry is out of range: {error}")))?;
         let stored = StoredCode {
             hash: hash::make(&code).await?.into_string(),
-            expires_at: (laravel::now() + minutes.minutes()).timestamp(),
+            expires_at: expires_at.timestamp(),
         };
         let key = challenge.cache_key("email_authentication.code")?;
+        let expiry = self.code_expiry;
         cache::lock(&format!("{key}:lock"), LOCK_SECONDS.seconds())?
             .block(LOCK_SECONDS.seconds())
-            .get(async || cache::put(&key, &stored, minutes.minutes()).await)
+            .get(async || cache::put(&key, &stored, expiry).await)
             .await?;
+        let minutes = crate::time::exact(self.code_expiry).as_secs().div_ceil(60);
         mail::to(challenge.user)
             .queue(EmailAuthenticationCode {
                 code,
-                expires_in_minutes: self.code_expiry_minutes,
+                expires_in_minutes: u32::try_from(minutes).unwrap_or(u32::MAX),
             })
             .await?;
         Ok(Prepared::CodeSent)

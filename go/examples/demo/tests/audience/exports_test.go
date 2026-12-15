@@ -25,7 +25,6 @@ import (
 func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +39,7 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 
 	// An editor helps the community team with the readers, whose list they
 	// open but don't export.
-	editor := actAs(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	editor.Get("/admin/forge/subscribers").AssertOK()
 	halogentest.Export(editor, "/admin/forge/subscribers", choice).AssertForbidden()
 	fake.AssertNothingPushed()
@@ -48,7 +47,7 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 	// The admin's export of the sponsor's readers is a workbook, which a
 	// queue writes: the plan freezes the selection's key, the batch writes
 	// its range, and its callback the file.
-	admin := actAs(client.Client.NewBrowser(), "admin")
+	admin := tests.As(t, client, models.RoleAdmin)
 	halogentest.Export(admin.From("/admin/forge/subscribers"), "/admin/forge/subscribers", choice).
 		AssertRedirect("/admin/forge/subscribers")
 	client.Attempt(halogentest.QueuedExportPlan(t, fake, "subscribers")).AssertSucceeded()
@@ -88,7 +87,7 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 
 	// The file is the admin's alone, and The Forge's: the admin works for
 	// The Anvil too, whose readers' list doesn't lead to it.
-	actAs(client.Client.NewBrowser(), "moderator").Get("/admin/forge/subscribers/exports/" + name).AssertNotFound()
+	tests.As(t, client, models.RoleModerator).Get("/admin/forge/subscribers/exports/" + name).AssertNotFound()
 	editor.Get("/admin/forge/subscribers/exports/" + name).AssertForbidden()
 	admin.Get("/admin/anvil/subscribers").AssertOK()
 	admin.Get("/admin/anvil/subscribers/exports/" + name).AssertNotFound()
@@ -97,9 +96,8 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 func TestAModeratorMovedToTheEditorsDeskBeforeThePlanRunsExportsNoReader(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
 	fake := queuetest.New(client)
-	moderator := actAs(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 	halogentest.Export(moderator, "/admin/forge/subscribers", halogentest.ExportChoice{Columns: []string{"email"}}).AssertRedirect("/admin/forge/subscribers")
 	plan := halogentest.QueuedExportPlan(t, fake, "subscribers")
 
@@ -126,10 +124,9 @@ func TestAModeratorMovedToTheEditorsDeskBeforeThePlanRunsExportsNoReader(t *test
 func TestAModeratorMovedToTheEditorsDeskWhileTheExportRunsIsToldItFailed(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
 	fake := queuetest.New(client)
 	notifications := notificationtest.New(client)
-	moderator := actAs(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 	halogentest.Export(moderator, "/admin/forge/subscribers", halogentest.ExportChoice{Columns: []string{"email"}}).AssertRedirect("/admin/forge/subscribers")
 	client.Attempt(halogentest.QueuedExportPlan(t, fake, "subscribers")).AssertSucceeded()
 	batch := halogentest.AssertExportQueued(t, fake, "subscribers", 1)
@@ -162,9 +159,7 @@ func TestAModeratorMovedToTheEditorsDeskWhileTheExportRunsIsToldItFailed(t *test
 
 func TestAStreamedExportOfTheReadersRefusesAColumnItDoesntHave(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	admin := actAs(client.Client.NewBrowser(), "admin")
+	admin := tests.As(t, client, models.RoleAdmin)
 
 	rows := halogentest.ExportRows(t, admin, "/admin/forge/subscribers", halogentest.ExportChoice{Columns: []string{"email"}, Format: "csv", Query: "search=example.net"})
 	if len(rows) < 2 || !reflect.DeepEqual(rows[0], []string{"Email"}) {
@@ -184,7 +179,6 @@ func TestAStreamedExportOfTheReadersRefusesAColumnItDoesntHave(t *testing.T) {
 func TestAWorkbookExpiresAndLeavesThePrivateDiskAfterTwoDays(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -194,7 +188,7 @@ func TestAWorkbookExpiresAndLeavesThePrivateDiskAfterTwoDays(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake := queuetest.New(client)
-	admin := actAs(client.Client.NewBrowser(), "admin")
+	admin := tests.As(t, client, models.RoleAdmin)
 	choice := halogentest.ExportChoice{Columns: []string{"email"}, Keys: []string{strconv.FormatInt(ann.ID, 10)}}
 	halogentest.Export(admin, "/admin/forge/subscribers", choice).AssertRedirect("/admin/forge/subscribers")
 	client.Attempt(halogentest.QueuedExportPlan(t, fake, "subscribers")).AssertSucceeded()

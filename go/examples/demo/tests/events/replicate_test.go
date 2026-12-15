@@ -24,11 +24,10 @@ func TestAMeetupIsDuplicatedAsNextMonthsThroughItsForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := strconv.FormatInt(march.ID, 10)
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	moderator := actAs(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 
 	list := moderator.Get("/admin/forge/meetups?per_page=100").AssertOK()
-	halogentest.AssertRecordActionVisible(t, list, key, "replicate")
+	halogentest.ReadList(t, list).AssertRecordActionVisible(key, "replicate")
 	halogentest.AssertActionHasLabel(t, list, "replicate", "Duplicate as next month's meetup")
 
 	halogentest.CallAction(moderator.WithoutRedirects(), "/admin/forge/meetups/"+key, "replicate", nil).AssertFound()
@@ -45,7 +44,7 @@ func TestAMeetupIsDuplicatedAsNextMonthsThroughItsForm(t *testing.T) {
 
 	// The policy's create decides: a viewer, who creates no meetup, isn't
 	// offered a copy.
-	viewer := actAs(client.Client.NewBrowser(), "viewer")
-	halogentest.AssertRecordActionHidden(t, viewer.Get("/admin/forge/meetups?per_page=100").AssertOK(), key, "replicate")
+	viewer := tests.As(t, client, models.RoleViewer)
+	halogentest.ReadList(t, viewer.Get("/admin/forge/meetups?per_page=100").AssertOK()).AssertRecordActionHidden(key, "replicate")
 	halogentest.CallAction(viewer, "/admin/forge/meetups/"+key, "replicate", nil).AssertForbidden()
 }

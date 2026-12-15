@@ -6,7 +6,6 @@ use super::Navigation;
 use crate::cluster::ClusterInfo;
 use crate::i18n::Label;
 use crate::navigation::Badge;
-use crate::options::HasLabel;
 use crate::resource::BoxFuture;
 
 /// The badge of a page's sidebar item for a user, which [`PageOptions::navigation_badge_with`] sets.
@@ -33,7 +32,7 @@ pub struct PageOptions<U> {
     pub(super) title: Option<Label>,
     label: Option<Label>,
     /// The group in place of the page's, `Some(None)` for none.
-    group: Option<Option<&'static (dyn HasLabel + Sync)>>,
+    group: Option<Option<Label>>,
     sort: Option<i32>,
     badge: Option<BoxBadge<U>>,
 }
@@ -92,14 +91,15 @@ impl<U> PageOptions<U> {
         self
     }
 
-    /// The sidebar group of its item in this panel, such as `&Group::Events`.
-    pub fn navigation_group(mut self, group: &'static (dyn HasLabel + Sync)) -> Self {
-        self.group = Some(Some(group));
+    /// The sidebar group of its item in this panel, such as `Desk::Events`, a value of the host's
+    /// type of groups, or a label.
+    pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
+        self.group = Some(Some(group.into()));
         self
     }
 
     /// Leaves its sidebar item in this panel out of the groups, among the items that lead the sidebar,
-    /// when the page's `NAVIGATION_GROUP` names a group that this panel doesn't have.
+    /// when the page's `navigation_group` names a group that this panel doesn't have.
     pub fn without_navigation_group(mut self) -> Self {
         self.group = Some(None);
         self
@@ -140,7 +140,7 @@ impl<U> PageOptions<U> {
     /// What keeps the page `name` from booting in this panel: a cluster and a navigation group both
     /// set, since a member of a cluster shows in the cluster's sub-navigation.
     pub(crate) fn problem(&self, name: &str) -> Option<String> {
-        let (Some(cluster), Some(Some(group))) = (self.cluster, self.group) else {
+        let (Some(cluster), Some(Some(group))) = (self.cluster, &self.group) else {
             return None;
         };
         Some(format!(
@@ -148,7 +148,7 @@ impl<U> PageOptions<U> {
              cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the \
              group to the cluster instead",
             cluster.name(),
-            group.label()
+            group.text()
         ))
     }
 
@@ -162,7 +162,7 @@ impl<U> PageOptions<U> {
         Navigation {
             label: self.label.clone().unwrap_or(navigation.label),
             icon: navigation.icon,
-            group: self.group.unwrap_or(navigation.group),
+            group: self.group.clone().unwrap_or(navigation.group),
             sort: self.sort.or(navigation.sort),
             ..navigation
         }
@@ -180,15 +180,13 @@ mod tests {
 
     struct Events;
 
-    impl HasLabel for Events {
-        fn label(&self) -> String {
-            "Events".to_owned()
+    impl From<Events> for Label {
+        fn from(_: Events) -> Self {
+            "Events".into()
         }
     }
 
-    static EVENTS: Events = Events;
-
-    fn group(options: &PageOptions<()>, page: Option<&'static (dyn HasLabel + Sync)>) -> Option<String> {
+    fn group(options: &PageOptions<()>, page: Option<Label>) -> Option<String> {
         let navigation = Navigation {
             label: "Calendar".into(),
             icon: None,
@@ -197,7 +195,7 @@ mod tests {
             parent: None,
             active_icon: None,
         };
-        options.navigation(navigation).group.map(HasLabel::label)
+        options.navigation(navigation).group.as_ref().map(Label::text)
     }
 
     struct Website;
@@ -227,7 +225,7 @@ mod tests {
                 .problem("CheckLinkPage")
                 .is_none()
         );
-        let grouped = PageOptions::<()>::new().cluster(website).navigation_group(&EVENTS);
+        let grouped = PageOptions::<()>::new().cluster(website).navigation_group(Events);
         assert_eq!(
             grouped
                 .problem("CheckLinkPage")
@@ -241,13 +239,16 @@ mod tests {
 
     #[test]
     fn a_panel_keeps_sets_or_clears_a_pages_group() {
-        assert_eq!(group(&PageOptions::new(), Some(&EVENTS)).as_deref(), Some("Events"));
         assert_eq!(
-            group(&PageOptions::new().navigation_group(&EVENTS), None).as_deref(),
+            group(&PageOptions::new(), Some(Events.into())).as_deref(),
             Some("Events")
         );
         assert_eq!(
-            group(&PageOptions::new().without_navigation_group(), Some(&EVENTS)),
+            group(&PageOptions::new().navigation_group(Events), None).as_deref(),
+            Some("Events")
+        );
+        assert_eq!(
+            group(&PageOptions::new().without_navigation_group(), Some(Events.into())),
             None
         );
     }

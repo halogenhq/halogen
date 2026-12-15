@@ -2,7 +2,7 @@ use halogen::cluster::ClusterInfo;
 use halogen::form::{Form, Select, TextInput};
 use halogen::i18n::Label;
 use halogen::table::{Collation, SortDirection, Table, TextColumn};
-use halogen::{Color, HasLabel, HasOptions, Icon, ResourceConfiguration};
+use halogen::{Color, HasOptions, Icon, ResourceConfiguration};
 use serde_json::Value;
 
 use crate::page::path_of;
@@ -13,7 +13,7 @@ use crate::{Redirect, RedirectPolicy, RedirectStatus, RedirectsUser};
 #[derive(Default)]
 pub struct Placement {
     pub(crate) cluster: Option<ClusterInfo>,
-    pub(crate) group: Option<&'static (dyn HasLabel + Sync)>,
+    pub(crate) group: Option<Label>,
 }
 
 impl ResourceConfiguration for Placement {
@@ -22,7 +22,7 @@ impl ResourceConfiguration for Placement {
     }
 
     fn navigation_group(&self) -> Option<Label> {
-        self.group.map(|group| group.label().into())
+        self.group.clone()
     }
 }
 

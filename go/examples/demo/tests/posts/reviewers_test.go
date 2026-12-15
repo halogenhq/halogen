@@ -35,8 +35,8 @@ func TestTheReviewerThatANewPostNamesIsNotified(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	notifications := notificationtest.New(client)
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
-	reviewer := userWithEmail(t, ctx, "test@example.com")
+	editor := tests.As(t, client, models.RoleEditor)
+	reviewer := *tests.Staff(t, ctx, models.RoleAdmin)
 
 	editor.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{
 		"title": "Review me", "stage": models.StageInReview, "reviewer_id": reviewer.ID,
@@ -46,14 +46,14 @@ func TestTheReviewerThatANewPostNamesIsNotified(t *testing.T) {
 		t.Fatal(err)
 	}
 	halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, reviewer, func(n schema.Notification) bool { return reviews(n, post) })
-	halogentest.AssertDatabaseNotificationNotSent[*halogen.Notification](t, notifications, userWithEmail(t, ctx, "editor@example.com"))
+	halogentest.AssertDatabaseNotificationNotSent[*halogen.Notification](t, notifications, *tests.Staff(t, ctx, models.RoleEditor))
 }
 
 func TestTheReviewerAnEditChoosesIsNotifiedUnlessTheyChoseThemselves(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	me := userWithEmail(t, ctx, "editor@example.com")
-	reviewer := userWithEmail(t, ctx, "test@example.com")
+	me := *tests.Staff(t, ctx, models.RoleEditor)
+	reviewer := *tests.Staff(t, ctx, models.RoleAdmin)
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestTheReviewerAnEditChoosesIsNotifiedUnlessTheyChoseThemselves(t *testing.
 		t.Fatal(err)
 	}
 	edit := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 
 	// Choosing oneself tells nobody.
 	notifications := notificationtest.New(client)
@@ -88,7 +88,7 @@ func TestTheReviewerAnEditChoosesIsNotifiedUnlessTheyChoseThemselves(t *testing.
 
 func TestOnlyVerifiedStaffReviewWhomTheEditorTellsApartByTheirEmails(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	options := func(search string) []map[string]any {
 		return editor.Get("/admin/forge/posts/fields/reviewer_id/options?search=" + search).AssertOK().JSON[[]map[string]any]()
 	}

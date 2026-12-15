@@ -42,8 +42,9 @@ func TestTheListFindsTheCustomersWhoNeverOrdered(t *testing.T) {
 
 	response := client.ActingAs(&staff).Get("/admin/customers?filter[has_orders]=false&search=Quinn")
 
-	halogentest.AssertCanSeeTableRecords(t, response, browser.ID)
-	halogentest.AssertCanNotSeeTableRecords(t, response, buyer.ID)
+	halogentest.ReadList(t, response).
+		AssertCanSeeTableRecords(browser.ID).
+		AssertCanNotSeeTableRecords(buyer.ID)
 }
 
 //#endregion tables/ternary-filter/6

@@ -39,43 +39,43 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Email addresses](#email) | `Email` |  | Request email entry and validate its syntax on the server. |
-| [Telephone numbers](#tel) | `Tel` |  | Request a telephone keypad and validate the number's shape. |
-| [Web addresses](#url) | `URL` |  | Request URL entry and require an `http` or `https` address on the server. |
-| [Password entry](#password) | `Password` |  | Mask the typed text and leave the stored value out of the edit page. |
-| [Password visibility](#revealable) | `Revealable` |  | Add a button that shows and hides the typed password. |
-| [Current password verification](#current_password) | `CurrentPassword` |  | Check a filled value against the saving user's password. |
-| [Locale-aware currency](#money) | `Money` | `string`, an ISO 4217 code | Show a number as currency in the request's formatting locale and submit the amount. |
-| [Numeric text](#numeric) | `Numeric` |  | Request a numeric keyboard and require numeric text. |
-| [Whole numbers](#integer) | `Integer` |  | Require a whole number and step by one. |
-| [Minimum value](#min_value) | `MinValue` | `float64` | Set an inclusive lower bound, which the server checks as well as the control. |
-| [Maximum value](#max_value) | `MaxValue` | `float64` | Set an inclusive upper bound, which the server checks as well as the control. |
-| [Movement increment](#step) | `Step` | `float64` | Set the amount that one move of the control adds or takes away. |
-| [Required multiples](#multiple_of) | `MultipleOf` | a number | Require a multiple of the divisor on the server. |
-| [Greater than another field](#gt) | `GT` | a pointer to another number field | Require a number greater than the other field's. |
-| [At least another field](#gte) | `GTE` | a pointer to another number field | Require a number greater than or equal to the other field's. |
-| [Less than another field](#lt) | `LT` | a pointer to another number field | Require a number less than the other field's. |
-| [At most another field](#lte) | `LTE` | a pointer to another number field | Require a number less than or equal to the other field's. |
-| [Leading text](#prefix) | `Prefix` | `string` | Show text before the control, outside the submitted value. |
-| [Trailing text](#suffix) | `Suffix` | `string` | Show text after the control, outside the submitted value. |
-| [Leading icon](#prefix_icon) | `PrefixIcon` | `schema.Icon` | Draw an icon before the value, after any leading text. |
-| [Trailing icon](#suffix_icon) | `SuffixIcon` | `schema.Icon` | Draw an icon after the value, before any trailing text. |
-| [Copy button](#copyable) | `Copyable` |  | Add a button that copies the value to the clipboard. |
-| [Leading server action](#prefix_action) | `PrefixAction` | `action.NewFormAction(...)` | Place a form action inside the box, before the input. |
-| [Trailing server action](#suffix_action) | `SuffixAction` | `action.NewFormAction(...)` | Place a form action inside the box, after the input. |
-| [Leading browser action](#prefix_client_action) | `PrefixAction` | a client action | Place a client action inside the box, before the input. |
-| [Trailing browser action](#suffix_client_action) | `SuffixAction` | a client action | Place a client action inside the box, after the input, such as one that derives a slug from a name. |
-| [Input masks](#mask) | `Mask` | `schema.Mask` | Write a sum with fixed separators, or text of a fixed shape. |
-| [Suggested text](#datalist) | `Datalist` | `...string` | Suggest values while accepting others. |
-| [Touch-keyboard capitalization](#autocapitalize) | `Autocapitalize` | `schema.Autocapitalize` | Ask a touch keyboard for words, sentences, characters or no capitals. |
-| [Browser autofill](#autocomplete) | `Autocomplete` | `schema.Autocomplete` | Name what the browser may fill the input with. |
-| [Whitespace removal](#trim) | `Trim` |  | Remove the whitespace around the text before validation. |
-| [Preserved whitespace](#without_trim) | `WithoutTrim` |  | Keep the whitespace around the text, whatever the panel's `FormDefaults` say. |
-| [Character removal](#strip_characters) | `StripCharacters` | `...string` | Remove each of the characters before trimming and validation. |
-| [Derived text](#derive_from) | `DeriveFrom` | a pointer to another field, a `schema.DeriveTransform` | Fill the text from another field as the user types it. |
-| [Text from a template](#derive_from_template) | `DeriveFromTemplate` | a template and pointers to fields | Combine several fields in a template. |
-| [Initial value](#default) | `Default` | a value of the column's type | Start the create page with a value, which a create also writes when the request leaves the field out. |
-| [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Work the create page's value out for the request, such as from its user. |
+| [Email addresses](#email) | `Email` | None | Requests email entry and validates its syntax on the server. |
+| [Telephone numbers](#tel) | `Tel` | None | Requests a telephone keypad and validates the number's shape. |
+| [Web addresses](#url) | `URL` | None | Requests URL entry and requires an `http` or `https` address on the server. |
+| [Password entry](#password) | `Password` | None | Masks the typed text and leaves the stored value out of the edit page. |
+| [Password visibility](#revealable) | `Revealable` | None | Adds a button that shows and hides the typed password. |
+| [Current password verification](#current_password) | `CurrentPassword` | None | Checks a filled value against the saving user's password. |
+| [Locale-aware currency](#money) | `Money` | `string`, an ISO 4217 code | Shows a number as currency in the request's formatting locale and submits the amount. |
+| [Numeric text](#numeric) | `Numeric` | None | Requests a numeric keyboard and requires numeric text. |
+| [Whole numbers](#integer) | `Integer` | None | Requires a whole number and steps by one. |
+| [Minimum value](#min_value) | `MinValue` | `float64` | Sets an inclusive lower bound, which the server checks as well as the control. |
+| [Maximum value](#max_value) | `MaxValue` | `float64` | Sets an inclusive upper bound, which the server checks as well as the control. |
+| [Movement increment](#step) | `Step` | `float64` | Sets the amount that one move of the control adds or takes away. |
+| [Required multiples](#multiple_of) | `MultipleOf` | a number | Requires a multiple of the divisor on the server. |
+| [Greater than another field](#gt) | `GT` | a pointer to another number field | Requires a number greater than the other field's. |
+| [At least another field](#gte) | `GTE` | a pointer to another number field | Requires a number greater than or equal to the other field's. |
+| [Less than another field](#lt) | `LT` | a pointer to another number field | Requires a number less than the other field's. |
+| [At most another field](#lte) | `LTE` | a pointer to another number field | Requires a number less than or equal to the other field's. |
+| [Leading text](#prefix) | `Prefix` | `string` or an `i18n.Label` | Shows text before the control, outside the submitted value. |
+| [Trailing text](#suffix) | `Suffix` | `string` or an `i18n.Label` | Shows text after the control, outside the submitted value. |
+| [Leading icon](#prefix_icon) | `PrefixIcon` | `schema.Icon` | Draws an icon before the value, after any leading text. |
+| [Trailing icon](#suffix_icon) | `SuffixIcon` | `schema.Icon` | Draws an icon after the value, before any trailing text. |
+| [Copy button](#copyable) | `Copyable` | None | Adds a button that copies the value to the clipboard. |
+| [Leading server action](#prefix_action) | `PrefixAction` | `action.NewFormAction(...)` | Places a form action inside the box, before the input. |
+| [Trailing server action](#suffix_action) | `SuffixAction` | `action.NewFormAction(...)` | Places a form action inside the box, after the input. |
+| [Leading browser action](#prefix_client_action) | `PrefixAction` | a client action | Places a client action inside the box, before the input. |
+| [Trailing browser action](#suffix_client_action) | `SuffixAction` | a client action | Places a client action inside the box, after the input, such as one that derives a slug from a name. |
+| [Input masks](#mask) | `Mask` | `schema.Mask` | Writes a sum with fixed separators, or text of a fixed shape. |
+| [Suggested text](#datalist) | `Datalist` | `...string` | Suggests values while accepting others. |
+| [Touch-keyboard capitalization](#autocapitalize) | `Autocapitalize` | `schema.Autocapitalize` | Asks a touch keyboard for words, sentences, characters or no capitals. |
+| [Browser autofill](#autocomplete) | `Autocomplete` | `schema.Autocomplete` | Names what the browser may fill the input with. |
+| [Whitespace removal](#trim) | `Trim` | None | Removes the whitespace around the text before validation. |
+| [Preserved whitespace](#without_trim) | `WithoutTrim` | None | Keeps the whitespace around the text, whatever the panel's `FormDefaults` say. |
+| [Character removal](#strip_characters) | `StripCharacters` | `...string` | Removes each of the characters before trimming and validation. |
+| [Derived text](#derive_from) | `DeriveFrom` | a pointer to another field, a `schema.DeriveTransform` | Fills the text from another field as the user types it. |
+| [Text from a template](#derive_from_template) | `DeriveFromTemplate` | a template and pointers to fields | Combines several fields in a template. |
+| [Initial value](#default) | `Default` | a value of the column's type | Starts the create page with a value, which a create also writes when the request leaves the field out. |
+| [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Works the create page's value out for the request, such as from its user. |
 
 The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form), with the text's `MaxLength`, `MinLength` and `Regex`, and `IP`, `IPv4`, `IPv6` and `UUID`, which require an address or a UUID in a text column. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
@@ -211,7 +211,7 @@ A number column takes numeric entry with no setter: a whole number on an integer
 
 ## Look
 
-These setters change how the control looks. They don't change the value that the model stores.
+These setters change how the control looks and leave the stored value alone. The text around it takes words or a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Leading text [#prefix]
 

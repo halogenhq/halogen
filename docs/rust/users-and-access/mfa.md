@@ -62,9 +62,9 @@ The app uses six-digit SHA-1 TOTP codes with 30-second periods. Halogen accepts 
 
 ## Configure emailed codes
 
-Email codes contain six digits and expire after four minutes. Set `EmailAuthentication::code_expiry_minutes` to change the lifetime. The cached hash belongs to the user, panel and browser session. A successful check spends the code.
+Email codes contain six digits and expire after four minutes. `EmailAuthentication::code_expiry` takes another length of time, such as `code_expiry(10.minutes())` with `laravel::time::ToSpan` imported. The cached hash belongs to the user, panel and browser session. A successful check spends the code.
 
-Requesting another code replaces the earlier one, at most twice per minute per user. Run a queue worker to deliver `EmailAuthenticationCode` to the model's mail address.
+Requesting another code replaces the earlier one, at most twice per minute per user. Run a queue worker to deliver `EmailAuthenticationCode` to the model's mail address. The message tells the user how many minutes the code lasts.
 
 ## Offer passkeys
 

@@ -46,13 +46,13 @@ error[E0277]: a ternary filter can't split a column of type `std::string::String
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | Names the unrestricted choice. |
-| [Yes label](#true_label) | `true_label` | `impl Into<String>` | Names the positive answer. |
-| [No label](#false_label) | `false_label` | `impl Into<String>` | Names the negative answer. |
+| [Empty value text](#placeholder) | `placeholder` | `impl Into<Label>` | Names the unrestricted choice. |
+| [Yes label](#true_label) | `true_label` | `impl Into<Label>` | Names the positive answer. |
+| [No label](#false_label) | `false_label` | `impl Into<Label>` | Names the negative answer. |
 | [Default value](#default) | `default` | `bool` | Selects an initial answer. |
 | [Query condition](#ternaryfilterquery) | `TernaryFilter::query` and `query_with` | a name, then `Fn(M::Query, &U, Option<bool>) -> M::Query` | Narrows the query for each answer. |
 
-See [Filter basics](filter-basics.md) for query names and visibility.
+A label is words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog). See [Filter basics](filter-basics.md) for query names and visibility.
 
 ## Choices
 

@@ -1,19 +1,27 @@
 // Package tests starts The Forge for its tests, on its seed, in a database
 // of each test's own: PostgreSQL when DATABASE_URL names one, and SQLite in
-// memory otherwise.
+// memory otherwise. It also gives the tests The Forge's title and its staff,
+// and the browsers that act as them.
 package tests
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+	"go.laravel.com/webtest"
+
+	"halogenhq.dev/halogen/halogentest"
 
 	"demo/bootstrap"
 	"demo/database/seeders"
+	"demo/models"
 )
 
 // key is The Forge's application key in its tests, which encrypts the seed's
@@ -60,4 +68,64 @@ func NewOf(t testing.TB, options laravel.Options, with ...laraveltest.Option) *l
 		t.Fatal(err)
 	}
 	return client
+}
+
+// Forge returns The Forge, the seed's first title.
+func Forge(t testing.TB, ctx context.Context) models.Publication {
+	t.Helper()
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return forge
+}
+
+// Staff returns the seeded staff member who first took role, the persona
+// that an HTTP case names.
+func Staff(t testing.TB, ctx context.Context, role models.Role) *models.User {
+	t.Helper()
+	user, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return &user
+}
+
+// As returns a browser of its own, with no cookies yet, that sends its
+// requests as Staff's member of role, past their second factor.
+func As(t testing.TB, client *laraveltest.Client, role models.Role) *webtest.Client {
+	t.Helper()
+
+	return halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), string(role))
+}
+
+// AsUser returns a browser that sends its requests as user, past their
+// second factor, and shares its cookies with client: pass
+// client.NewBrowser() for a browser of its own.
+func AsUser(client *laraveltest.Client, user *models.User) *webtest.Client {
+	return client.WithContext(func(ctx context.Context) context.Context {
+		return halogentest.WithMultiFactorChallengePassed(ctx, user)
+	}).Client
+}
+
+// Hire returns a new staff member of role at The Forge, reached at email,
+// with no posts. An editor or an admin, whom the panel asks for a second
+// factor, signs in with a code by email.
+func Hire(t testing.TB, ctx context.Context, role models.Role, email string) *models.User {
+	t.Helper()
+	user := models.User{
+		Name: "Lan Pham", Email: email, Password: "unused", Role: role, Locale: "en",
+		HasEmailAuthentication: role.CanEdit(), EmailVerifiedAt: new(time.Now()),
+	}
+	if err := model.Create(ctx, &user); err != nil {
+		t.Fatal(err)
+	}
+	forge := Forge(t, ctx)
+	if err := model.Attach(ctx, &forge, "users", user.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	return &user
 }

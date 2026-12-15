@@ -23,7 +23,7 @@ Build an `Infolist<Product>` that reads `Product::images` from the public disk. 
 
 **Binds to:** `String`, `Json<Vec<String>>` and their optional forms. Each string holds a direct URL or a storage path.
 
-**Compiles only on:** A `FilePath` value with the entry in the `Described` state. Choose `alt` or `decorative` to reach that state. Use [FileUpload](../forms/file-upload.md) for images on an editable form.
+**Compiles only on:** a `FilePath` value with the entry in the `Described` state. Choose `alt` or `decorative` to reach that state. Use [FileUpload](../forms/file-upload.md) for images on an editable form.
 
 <details>
 <summary>Why a disk alone doesn't describe the image</summary>
@@ -40,21 +40,21 @@ error[E0277]: `halogen::entries::ImageEntry<app::models::Product, Option<laravel
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Text alternative](#alt) | `alt` | `impl Into<String>` | Describe each photo. |
-| [Decorative images](#decorative) | `decorative` | None | Give redundant images empty alternative text. |
-| [Storage disk](#disk) | `disk` | disk name | Resolve paths on a named disk. |
-| [File visibility](#visibility) | `visibility` | `FileVisibility` | Choose public or signed links. |
-| [Missing file checks](#check_file_existence) | `check_file_existence` | None | Skip files missing from storage. |
-| [Fallback image](#default_url) | `default_url` | `impl Into<String>` | Show an image when the entry has none. |
-| [Size](#size) | `size` | `u16` | Set the height in CSS pixels. |
-| [Image width](#image_width) | `image_width` | `u16` | Set the width in CSS pixels. |
-| [Circular crop](#circular) | `circular` | None | Display a circle. |
-| [Square crop](#square) | `square` | None | Display a square. |
-| [Image stack](#stacked) | `stacked` | None | Overlap photos in a list. |
-| [Visible value limit](#limit) | `limit` | `u32` | Show the first images and count the rest. |
-| [Stack ring](#ring) | `ring` | `u8` | Choose the ring thickness. |
-| [Stack overlap](#overlap) | `overlap` | `u8` | Set how far photos overlap. |
-| [Wrapping](#wrap) | `wrap` | None | Allow another line of images. |
+| [Text alternative](#alt) | `alt` | `impl Into<Label>` | Describes each photo. |
+| [Decorative images](#decorative) | `decorative` | None | Gives redundant images empty alternative text. |
+| [Storage disk](#disk) | `disk` | a disk's name | Resolves paths on a named disk. |
+| [File visibility](#visibility) | `visibility` | `FileVisibility` | Chooses public or signed links. |
+| [Missing file checks](#check_file_existence) | `check_file_existence` | None | Skips files missing from storage. |
+| [Fallback image](#default_url) | `default_url` | a URL | Shows an image when the entry has none. |
+| [Size](#size) | `size` | `u16` | Sets the height in CSS pixels. |
+| [Image width](#image_width) | `image_width` | `u16` | Sets the width in CSS pixels. |
+| [Circular crop](#circular) | `circular` | None | Displays a circle. |
+| [Square crop](#square) | `square` | None | Displays a square. |
+| [Image stack](#stacked) | `stacked` | None | Overlaps photos in a list. |
+| [Visible value limit](#limit) | `limit` | `u32` | Shows the first images and counts the rest. |
+| [Stack ring](#ring) | `ring` | `u8` | Sets the ring's thickness. |
+| [Stack overlap](#overlap) | `overlap` | `u8` | Sets how far photos overlap. |
+| [Wrapping](#wrap) | `wrap` | None | Allows another line of images. |
 
 Use [entry options](entry-basics.md) for a label, empty message and grid placement.
 
@@ -64,7 +64,7 @@ Choose the alternative according to what the photo tells the reader.
 
 ### Text alternative [#alt]
 
-`ImageEntry::alt` supplies one description for all images in the entry. In a list, choose wording that applies to every photo.
+`ImageEntry::alt` supplies one description for all images in the entry. In a list, choose wording that applies to every photo. A [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) describes them in the reader's language.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.alt)
 
@@ -142,7 +142,7 @@ Bind these options to a list of paths or URLs.
 
 ### Image stack [#stacked]
 
-`stacked()` overlaps neighboring photos. A ring in the background colour separates their edges.
+`stacked()` overlaps neighboring photos. A ring in the background color separates their edges.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ImageEntry.html#method.stacked)
 

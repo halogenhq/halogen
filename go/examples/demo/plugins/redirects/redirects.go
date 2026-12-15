@@ -111,7 +111,7 @@ type Plugin[U User] struct {
 	links PostLinks
 	// cluster or group files the plugin's resource, page and link.
 	cluster *halogen.Cluster
-	group   any
+	group   i18n.Label
 	// panel is the ID of the panel that registered the plugin.
 	panel string
 	// config is the configuration that the plugin read as it installed,
@@ -129,10 +129,7 @@ func New[U User](posts halogen.PanelResource[U], links PostLinks) *Plugin[U] {
 // cluster, under its path and in its sub-navigation, and the link to Search
 // Console under the cluster's sidebar group.
 func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
-	p.cluster, p.group = cluster, nil
-	if label := cluster.GroupLabel(); label != "" {
-		p.group = label
-	}
+	p.cluster, p.group = cluster, cluster.GroupLabel()
 
 	return p
 }
@@ -141,7 +138,7 @@ func (p *Plugin[U]) Cluster(cluster *halogen.Cluster) *Plugin[U] {
 // Console under the application's sidebar group labeled label, words or a
 // catalog's label. Without it or Cluster, they lead the sidebar.
 func (p *Plugin[U]) NavigationGroup[T i18n.Words](label T) *Plugin[U] {
-	p.cluster, p.group = nil, label
+	p.cluster, p.group = nil, i18n.LabelOf(label)
 
 	return p
 }
@@ -196,24 +193,16 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 		OpenURLInNewTab().
 		Icon("search-check").
 		VisibleFor(Create[U])
-	switch group := p.group.(type) {
-	case string:
-		searchConsole.Group(group)
-	case i18n.Label:
-		searchConsole.Group(group)
+	if p.group.Key() != "" {
+		searchConsole.Group(p.group)
 	}
-	if p.cluster != nil {
+	switch {
+	case p.cluster != nil:
 		resource.Cluster(p.cluster)
 		page.Cluster(p.cluster)
-	} else {
-		switch group := p.group.(type) {
-		case string:
-			resource.NavigationGroup(group)
-			page.NavigationGroup(group)
-		case i18n.Label:
-			resource.NavigationGroup(group)
-			page.NavigationGroup(group)
-		}
+	case p.group.Key() != "":
+		resource.NavigationGroup(p.group)
+		page.NavigationGroup(p.group)
 	}
 	panel.
 		Resources(resource).

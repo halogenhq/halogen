@@ -18,9 +18,8 @@ import (
 func TestAReaderAddedByTheTeamIsLowercasedAndTheCreateReturnsToTheList(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
 	// The admin reads the panel in English.
-	admin := actAs(client.Client.NewBrowser(), "admin")
+	admin := tests.As(t, client, models.RoleAdmin)
 
 	// The team adds one reader after another, so the create returns to the
 	// list, with the reader's address and a link to their record.
@@ -48,7 +47,7 @@ func TestAReaderAddedByTheTeamIsLowercasedAndTheCreateReturnsToTheList(t *testin
 		AssertRedirect("/admin/forge/subscribers/create")
 
 	// Readers' addresses are private to the community team.
-	actAs(client.Client.NewBrowser(), "author").Get("/admin/forge/subscribers").AssertForbidden()
+	tests.As(t, client, models.RoleAuthor).Get("/admin/forge/subscribers").AssertForbidden()
 }
 
 func TestAReadersVietnameseNameIsFoundWithOrWithoutAccents(t *testing.T) {
@@ -78,7 +77,7 @@ func TestAReadersVietnameseNameIsFoundWithOrWithoutAccents(t *testing.T) {
 	thuy := reader("Thùy", "Đoàn", "reader1@example.org")
 	duc := reader("Đức", "Lưu", "reader2@example.org")
 	reader("Thu", "Hà", "reader3@example.org")
-	moderator := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 
 	for search, found := range map[string]models.Subscriber{
 		"thuy doan": thuy,
@@ -88,14 +87,15 @@ func TestAReadersVietnameseNameIsFoundWithOrWithoutAccents(t *testing.T) {
 		"ĐỨC":       duc,
 	} {
 		list := halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?search="+url.QueryEscape(search)).AssertOK())
-		halogentest.AssertCountTableRecords(t, list, 1)
-		halogentest.AssertCanSeeTableRecords(t, list, found.ID)
+		halogentest.ReadList(t, list).
+			AssertCountTableRecords(1).
+			AssertCanSeeTableRecords(found.ID)
 	}
 }
 
 func TestTheMailingListPaintsBeforeItsReadersArrive(t *testing.T) {
 	client := tests.New(t)
-	moderator := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 
 	// The list's first response holds its frame and widgets, and defers its
 	// readers and what goes with them, which the page asks for at once.
@@ -106,9 +106,9 @@ func TestTheMailingListPaintsBeforeItsReadersArrive(t *testing.T) {
 		AssertDeferredIn("default", "records", "can", "recordActions", "bulkActions", "recordVersions", "filterIndicators", "query")
 	loaded := halogentest.LoadTable(t, list)
 	// Of each twenty readers, fifteen subscribed and confirmed.
-	halogentest.AssertCountTableRecords(t, loaded, 375)
+	halogentest.ReadList(t, loaded).AssertCountTableRecords(375)
 	all := halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?filter[]=").AssertOK())
-	halogentest.AssertCountTableRecords(t, all, 500)
+	halogentest.ReadList(t, all).AssertCountTableRecords(500)
 	loaded.AssertProp("query.page", 1)
 }
 
@@ -123,10 +123,9 @@ func TestSupportReadsAReaderOnTheirViewPage(t *testing.T) {
 	if err := model.Create(ctx, &an); err != nil {
 		t.Fatal(err)
 	}
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
 	page := "/admin/forge/subscribers/" + strconv.FormatInt(an.ID, 10)
 
-	actAs(client.Client.NewBrowser(), "moderator").Get(page).AssertOK().
+	tests.As(t, client, models.RoleModerator).Get(page).AssertOK().
 		AssertProp("resource.infolist.components.0.name", "email").
 		AssertProp("resource.infolist.components.0.icon", "mail").
 		AssertProp("resource.infolist.components.0.inlineLabel", true).
@@ -135,5 +134,5 @@ func TestSupportReadsAReaderOnTheirViewPage(t *testing.T) {
 		AssertProp("record.email", "an@example.com").
 		AssertProp("record.status", "subscribed").
 		AssertProp("record.editions", []any{"The Weekly Forge", "Meetups and events"})
-	actAs(client.Client.NewBrowser(), "viewer").Get(page).AssertForbidden()
+	tests.As(t, client, models.RoleViewer).Get(page).AssertForbidden()
 }

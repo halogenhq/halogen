@@ -140,8 +140,9 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     });
     let group = args.navigation_group.as_ref().map(|group| {
         quote_spanned!(group.span()=>
-            const NAVIGATION_GROUP: ::core::option::Option<&'static (dyn ::halogen::HasLabel + ::core::marker::Sync)> =
-                ::core::option::Option::Some(&#group);
+            fn navigation_group() -> ::core::option::Option<::halogen::i18n::Label> {
+                ::core::option::Option::Some(::core::convert::Into::into(#group))
+            }
         )
     });
     let sort = args
@@ -211,7 +212,13 @@ mod tests {
             pub struct WebsiteCluster;
         ));
         assert!(tokens.contains("Some (Icon :: Globe)"), "{tokens}");
-        assert!(tokens.contains("Some (& Desk :: Administration)"), "{tokens}");
+        assert!(
+            tokens.contains(
+                "fn navigation_group () -> :: core :: option :: Option < :: halogen :: i18n :: Label > { :: core :: \
+                 option :: Option :: Some (:: core :: convert :: Into :: into (Desk :: Administration)) }"
+            ),
+            "{tokens}"
+        );
         assert!(tokens.contains("const NAVIGATION_SORT"), "{tokens}");
         assert!(
             tokens.contains(":: core :: convert :: Into :: into (Forge :: Website)"),

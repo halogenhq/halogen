@@ -248,10 +248,8 @@ pub fn panel() -> Panel<User> {
         .max_pending_upload_bytes(64 * 1024 * 1024)
         // The venue's map picker draws OpenStreetMap's tiles, and the newsroom's log shows what the strict policy
         // refused, as when a plugin's update injects a style.
-        .content_security_policy(|csp| {
-            csp.add(Directive::ImgSrc, ["https://tile.openstreetmap.org"])
-                .report_to_panel()
-        })
+        .content_security_policy(Directive::ImgSrc, ["https://tile.openstreetmap.org"])
+        .content_security_policy_report_to_panel()
         // Licensed covers that wait for a save and the subscribers' workbooks stay on the private disk,
         // which the deploy points at a private bucket.
         .files_disk("local")

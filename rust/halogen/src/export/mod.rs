@@ -32,6 +32,7 @@ use std::time::{Duration, Instant};
 use laravel::http::Download;
 use laravel::storage::Bytes;
 use laravel::stream::{BoxStream, TryStreamExt, try_stream};
+use laravel::time::ZonedDateTimeArithmetic;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -176,7 +177,8 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
 
     /// Sets how long a streamed export may take, [`TIMEOUT`] by default. The download stops when it
     /// runs out, and the browser marks it as failed rather than saving a file that looks complete.
-    pub fn timeout(mut self, timeout: Duration) -> Self {
+    pub fn timeout(mut self, timeout: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let timeout = crate::time::exact(timeout);
         self.timeout = timeout;
         self
     }

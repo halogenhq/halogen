@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 
 use super::ActionName;
 use crate::http::PanelUser;
+use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::{Notification, NotificationAction, Panel, PanelId, schema};
 
@@ -68,17 +69,17 @@ pub struct ActionStep {
 }
 
 impl ActionStep {
-    /// The step labelled `label`, such as "Emailed the readers".
-    pub fn new(label: impl Into<String>) -> Self {
+    /// The step labelled `label`, words or a catalog's key, such as "Emailed the readers".
+    pub fn new(label: impl Into<Label>) -> Self {
         Self {
-            label: label.into(),
+            label: label.into().text(),
             reason: None,
         }
     }
 
     /// Why the step didn't finish, which the toast shows beside its label.
-    pub fn reason(mut self, reason: impl Into<String>) -> Self {
-        self.reason = Some(reason.into());
+    pub fn reason(mut self, reason: impl Into<Label>) -> Self {
+        self.reason = Some(reason.into().text());
         self
     }
 

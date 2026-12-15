@@ -10,8 +10,6 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
-	"halogenhq.dev/halogen/halogentest"
-
 	"demo/models"
 	"demo/tests"
 )
@@ -22,7 +20,7 @@ func TestASavesStagesEachTakeASpanThatNamesTheResourceAndTheSave(t *testing.T) {
 		options.TracerProvider = sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
 	}))
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	recorder.Reset()
 
 	editor.WithoutRedirects().From("/admin/forge/posts/5/edit").

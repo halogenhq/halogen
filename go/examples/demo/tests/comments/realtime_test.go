@@ -56,7 +56,7 @@ func assertFollowsComments(t *testing.T, page *webtest.Response, prop string) {
 
 func TestTheBadgeAndTheDashboardsPendingCommentsFollowTheQueue(t *testing.T) {
 	client := tests.New(t, reverb)
-	admin := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "admin")
+	admin := tests.As(t, client, models.RoleAdmin)
 
 	page := admin.Get("/admin/forge").AssertOK()
 	assertFollowsComments(t, page, "navigationBadges")
@@ -68,7 +68,7 @@ func TestTheBadgeAndTheDashboardsPendingCommentsFollowTheQueue(t *testing.T) {
 
 func TestTheQueueCountsAReadersCommentAsTheWebsiteSavesIt(t *testing.T) {
 	client := tests.New(t, reverb)
-	moderator := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 
 	// The queue scrolls infinitely, so its tabs' counts are live, and the
 	// event tells it to reload its rows.
@@ -81,7 +81,7 @@ func TestTheQueueCountsAReadersCommentAsTheWebsiteSavesIt(t *testing.T) {
 
 func TestTheWebsitesCommentsChannelAnswersTheTitlesStaffAlone(t *testing.T) {
 	client := tests.New(t, reverb)
-	viewer := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "viewer").WithoutRedirects()
+	viewer := tests.As(t, client, models.RoleViewer).WithoutRedirects()
 	subscribe := func(endpoint, channel string) *webtest.Response {
 		return viewer.PostJSON(endpoint, map[string]any{"socket_id": "1234.5678", "channel_name": channel})
 	}
@@ -95,16 +95,15 @@ func TestTheWebsitesCommentsChannelAnswersTheTitlesStaffAlone(t *testing.T) {
 
 func TestWithoutReverbTheQueueAndTheDashboardsPoll(t *testing.T) {
 	client := tests.New(t)
-	as := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
-	page := as(client.Client.NewBrowser(), "admin").Get("/admin/forge").AssertOK().
+	page := tests.As(t, client, models.RoleAdmin).Get("/admin/forge").AssertOK().
 		AssertProp("dashboard.widgets.4.name", "pending-comments").
 		AssertProp("dashboard.widgets.4.pollingInterval", 30000).
 		AssertProp("dashboard.widgets.4.placeholderHeight", 320)
 	if live := halogentest.LiveProps(t, page); len(live) != 0 {
 		t.Errorf("without Reverb, the dashboard has live props: %v", live)
 	}
-	moderator := as(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 	moderator.Get("/admin/forge/audience").AssertOK().
 		AssertProp("dashboard.widgets.1.name", "pending-comments").
 		AssertProp("dashboard.widgets.1.pollingInterval", 30000)

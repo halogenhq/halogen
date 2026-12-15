@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -65,5 +66,27 @@ func TestAWidgetTakesTheNameThatItsNameMethodGives(t *testing.T) {
 	}
 	if _, err := New(renamed{"Latest orders"}).BindWidget(target); err == nil || !strings.Contains(err.Error(), `the renamed widget's name "Latest orders" isn't in kebab case`) {
 		t.Errorf("a name out of kebab case binds with %v", err)
+	}
+}
+
+func TestAWidgetsWordsReadInTheLocaleOfItsRequest(t *testing.T) {
+	catalog := i18n.NewCatalog("newsroom", "month", "nobody", "invite").
+		Messages("en", []byte(`{"month": "In the last 30 days", "nobody": "Readers show here.", "invite": "Invite a reader"}`)).
+		Messages("vi", []byte(`{"month": "Trong 30 ngày qua", "nobody": "Độc giả hiện ở đây.", "invite": "Mời độc giả"}`))
+	empty := NewEmptyState("No readers").Description(catalog.Label("nobody")).Action(catalog.Label("invite"), "/admin/readers/create")
+	stats := NewStatsOverview(NewStat("Published", 112).Description(catalog.Label("month")), NewStat("Pending", 4)).EmptyState(empty)
+	chart := NewLineChart().EmptyState(empty)
+	for locale, want := range map[string][]string{
+		"vi": {"Trong 30 ngày qua", "Độc giả hiện ở đây.", "Mời độc giả"},
+		"en": {"In the last 30 days", "Readers show here.", "Invite a reader"},
+	} {
+		ctx := i18n.WithLocale(context.Background(), locale)
+		overview, growth := stats.Schema(ctx), chart.Schema(ctx)
+		if got := []string{*overview.Stats[0].Description, *overview.EmptyState.Description, growth.EmptyState.Action.Label}; !reflect.DeepEqual(got, want) {
+			t.Errorf("the words in %s are %q", locale, got)
+		}
+		if overview.Stats[1].Description != nil || overview.EmptyState.Action.URL != "/admin/readers/create" {
+			t.Errorf("the overview in %s is %+v", locale, overview)
+		}
 	}
 }

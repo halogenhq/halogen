@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
-use laravel::time::{SignedDuration, Span, Timestamp, ToSpan};
+use laravel::time::{SignedDuration, Timestamp, ToSpan, ZonedDateTimeArithmetic};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
@@ -339,7 +339,7 @@ pub struct PendingAccessToken<'a, U> {
     user: &'a U,
     name: String,
     grant: Grant,
-    expires_in: Option<Span>,
+    expires_in: Option<ZonedDateTimeArithmetic>,
 }
 
 impl<U> fmt::Debug for PendingAccessToken<'_, U> {
@@ -361,8 +361,8 @@ impl<U> PendingAccessToken<'_, U> {
 
     /// Stops the token after `lifetime`, such as `30.days()`, which is at most the panel's
     /// [`max_token_lifetime`](Mcp::max_token_lifetime).
-    pub fn expires_in(mut self, lifetime: Span) -> Self {
-        self.expires_in = Some(lifetime);
+    pub fn expires_in(mut self, lifetime: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        self.expires_in = Some(lifetime.into());
         self
     }
 }

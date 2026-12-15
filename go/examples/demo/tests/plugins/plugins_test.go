@@ -15,9 +15,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/model"
 	"go.laravel.com/schema"
-	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -105,24 +103,6 @@ func forge(t *testing.T, configure func(panel *halogen.Panel[models.User])) (*la
 	return tests.NewOf(t, options), installs
 }
 
-// staff returns the first staff member of role.
-func staff(t *testing.T, client *laraveltest.Client, role models.Role) *models.User {
-	t.Helper()
-	user, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return &user
-}
-
-// signedIn returns a browser of user past their second factor.
-func signedIn(client *laraveltest.Client, user *models.User) *webtest.Client {
-	return client.WithContext(func(ctx context.Context) context.Context {
-		return halogentest.WithMultiFactorChallengePassed(ctx, user)
-	}).Client
-}
-
 func TestAPluginInstallsItsTableOnceForBothPanelsAndPinsEveryResource(t *testing.T) {
 	client, installs := forge(t, nil)
 	for i, app := range *installs {
@@ -130,7 +110,7 @@ func TestAPluginInstallsItsTableOnceForBothPanelsAndPinsEveryResource(t *testing
 			t.Error("the plugin installed twice in one application")
 		}
 	}
-	editor := signedIn(client, staff(t, client, models.RoleEditor))
+	editor := tests.As(t, client, models.RoleEditor)
 	list := editor.Get("/admin/forge/categories").AssertOK()
 	key := list.Prop[string]("records.data.0.slug")
 	halogentest.CallAction(editor, "/admin/forge/categories/"+key, "pin", nil).AssertOK()
@@ -150,7 +130,7 @@ func TestAGrantHookDeniesWhatThePolicyAllows(t *testing.T) {
 			return nil, nil
 		})
 	})
-	editor := signedIn(client, staff(t, client, models.RoleEditor))
+	editor := tests.As(t, client, models.RoleEditor)
 	editor.Get("/admin/forge/posts").AssertOK()
 	editor.Get("/admin/forge/posts/create").AssertForbidden()
 }
@@ -158,7 +138,7 @@ func TestAGrantHookDeniesWhatThePolicyAllows(t *testing.T) {
 func TestAPluginsSecondFactorChallengesAfterThePassword(t *testing.T) {
 	sms := halogentest.NewFakeMultiFactorAuthenticationProvider[models.User]("sms")
 	client, _ := forge(t, func(panel *halogen.Panel[models.User]) { panel.MultiFactorAuthenticationProvider(sms) })
-	author := staff(t, client, models.RoleAuthor)
+	author := tests.Staff(t, client.Context(), models.RoleAuthor)
 	sms.Enable(author)
 	browser := client.Client.NewBrowser().WithoutRedirects()
 	browser.PostJSON("/admin/login", map[string]string{"email": author.Email, "password": "password"}).
@@ -171,7 +151,7 @@ func TestAPluginsSecondFactorChallengesAfterThePassword(t *testing.T) {
 	browser.PostJSON("/admin/multi-factor-authentication/challenge", map[string]string{"provider": "sms", "code": "000000"}).AssertUnprocessable()
 	browser.PostJSON("/admin/multi-factor-authentication/challenge", map[string]string{"provider": "sms", "code": "123456"}).AssertRedirectContains("/admin")
 	sms.AssertVerifiedFor(t, author)
-	signedIn(client, author).Get("/admin/forge/profile").AssertOK().
+	tests.AsUser(client, author).Get("/admin/forge/profile").AssertOK().
 		AssertProp("multiFactorAuthentication.providers.0.id", "sms").
 		AssertProp("multiFactorAuthentication.providers.0.isEnabled", true)
 }
@@ -189,7 +169,7 @@ func TestThePinsPluginConformsAndComputesItsNoticeForThePage(t *testing.T) {
 			halogentest.AssertPluginConforms(t, panel.Plugins(pins{new([]*laravel.Registrar)}), "pins", pinsSchemas)
 		}
 	}
-	page := signedIn(client, staff(t, client, models.RoleEditor)).Get("/admin/forge/posts").AssertOK()
+	page := tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts").AssertOK()
 	props := halogentest.AssertRenderHookProps(t, page, "PinsNotice", pinsSchemas["pins-notice.schema.json"].Data)
 	if props.(map[string]any)["resource"] != "posts" {
 		t.Errorf("the notice computed %v", props)

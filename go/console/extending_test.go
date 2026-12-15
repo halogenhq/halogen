@@ -286,7 +286,7 @@ func TestMakeActionWritesEachKindWithTheTestThatRunsIt(t *testing.T) {
 	client.Command("make:halogen-action ArchiveSelected --model BlogPost --bulk").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/archive_selected_test.go"),
 		"func TestArchiveSelectedRunsOnTheSelectedBlogPosts(t *testing.T) {",
-		`halogentest.CallBulkAction(browser.WithoutRedirects(), list, "archive-selected", []string{key}, nil).AssertFound()`,
+		`halogentest.CallBulkAction(browser.WithoutRedirects(), list, "archive-selected", []any{key}, nil).AssertFound()`,
 		"halogentest.AssertOutcome(t, browser.Get(list).AssertOK(), key, schema.OutcomeSucceeded)",
 	)
 	client.Command("make:halogen-action RebuildIndex --page Reports --input").AssertSuccessful().

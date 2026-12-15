@@ -98,10 +98,10 @@ A plugin sets the panel's settings with the setters your panel uses. Some setter
 
 | Setter | Adds |
 |---|---|
-| `NavigationGroups` | Sidebar groups, after those declared before. A group whose label a group declared before has adds nothing: the first keeps its place, its icon and its collapsing |
+| `NavigationGroups` | Sidebar groups, after those declared before. A group whose label has the key of one declared before, a catalog's key or the words themselves, keeps that group's place, icon and collapsing, and adds those it left unset |
 | `NavigationItems` | Sidebar items beside the resources', after them in their group unless their sort says otherwise |
 | `MultiFactorAuthenticationProvider` | A second factor after the panel's providers, or the panel's only one when it has none |
-| `ContentSecurityPolicy` | What its function adds to the policy it receives, as the panel and the plugins before it left it |
+| `ContentSecurityPolicy` | Sources to allow in a directive, beside those that the panel and the plugins before it allowed |
 | `Widgets` | Widgets of the home dashboard, after the dashboard's own, as [Dashboard widgets](#widgets) describes |
 | `ResourcesFunc` | Header, record and bulk actions and columns on every resource's pages, the plugins' resources among them |
 | `AuthorizeFunc` | A hook that answers the panel's policy checks ahead of the policies, after the hooks added before |
@@ -110,11 +110,22 @@ A plugin that files its link under a group of the shop's declares that group, so
 
 ::include[../../../go/examples/shop/docs/plugins/reference/supplier/supplier_catalog.go#plugins/reference/7]{meta='title="admin/plugins/supplier_catalog.go"'}
 
-On Shop's panel, which declares Catalog with the `store` icon, the group keeps that icon and its place, and the link joins its items; on a panel that declares no Catalog, the plugin's group follows the panel's groups with the `package` icon. The policy keeps the sources that the panel allowed, and allows the supplier's images too. A function that builds a policy of its own, rather than adding to the one it receives, drops the sources before it and fails the boot, as does a plugin's change to where the reports go or whether the policy only reports, after the panel set them. A provider of a second factor whose ID is `app`, `email` or not kebab case fails the boot too, whoever adds it.
+On Shop's panel, which declares Catalog with the `store` icon, the group keeps that icon and its place, and the link joins its items; on a panel that declares no Catalog, the plugin's group follows the panel's groups with the `package` icon. The policy allows the supplier's images beside every source the panel allowed, since the setter can only add.
+
+A provider of a second factor whose ID is `app`, `email` or not kebab case fails the boot, whoever adds it.
 
 ### Settings of one value
 
-Every other setting holds one value: the brand's name and logos, the favicon, the touch icon and the manifest, `Colors`, `Theme`, the default theme mode and the theme switcher, `ThemeColor`, the fonts, `Density`, the content widths and the sidebar, `FormDefaults`, the panel's path, domain and renderer, its locale, formatting locale and time zone, the login and password reset pages, the login, registration and password reset slugs, the login field and its limit, the profile, `MultiFactorAuthentication` as a whole, the tenants' settings and billing, where the toasts, the bell and the user menu sit, the files disk and the upload limit, the session lock, the activity log, the saved views, the collaborative drafts, the home URL and `NavigationFunc`. A later call of the panel's replaces its earlier one. A plugin that sets one of them after your panel did, or after another plugin did, fails the boot, which names the panel, the plugin and the setting:
+Every other setting holds one value:
+
+- the brand's name and logos, the favicon, the touch icon and the manifest, `Colors`, `Theme`, the default theme mode and the theme switcher, `ThemeColor`, the fonts, `Density`, the content widths and the sidebar
+- the panel's path, domain and renderer, its locale, formatting locale and time zone, the tenants' settings and billing, the home URL and `NavigationFunc`
+- where the [Content Security Policy](../deployment/csp.md#collect-violation-reports) reports go and whether it only reports
+- the login and password reset pages, the login, registration and password reset slugs, the login field and its limit, the profile and `MultiFactorAuthentication` as a whole
+- `FormDefaults`, the files disk and the upload limit, the session lock, the activity log, the saved views and the collaborative drafts
+- where the toasts, the bell and the user menu sit
+
+A later call of the panel's replaces its earlier one. A plugin that sets one of them after your panel did, or after another plugin did, fails the boot, which names the panel, the plugin and the setting:
 
 ```text
 halogen: the admin panel: the midnight-theme plugin: it sets Colors, which the panel sets as well: keep one, by dropping the panel's or by configuring the plugin without its own
@@ -192,7 +203,7 @@ A plugin's components come from its own asset modules, which it adds with `Asset
 
 ## Stylesheets
 
-`AssetModule.Stylesheets` links a module's CSS after the panel's stylesheet, and `Panel.Stylesheet` links CSS of its own after the modules'. The page links each stylesheet's URL once, however many modules list it, and only the stylesheets of the modules that it loads. A plugin compiles its stylesheet on `@halogenhq/core/plugin.css` with the Tailwind CLI, as [Styling a plugin](../extending/asset-modules.md#styling-a-plugin) shows. Local files are checked and versioned by their content; a URL on another origin must be allowed by the policy's `style-src`.
+`AssetModule.Stylesheets` links a module's CSS after the panel's stylesheet, and `Panel.Stylesheet` links CSS of its own after the modules'. The page links each stylesheet's URL once, however many modules list it, and only the stylesheets of the modules that it loads. A plugin compiles its stylesheet on `@halogenhq/core/plugin.css` with the Tailwind CLI, as [Styling a plugin](../extending/asset-modules.md#styling-a-plugin) shows. Local files are checked and versioned by their content; the policy's `style-src` must allow a URL on another origin, which the plugin adds with `ContentSecurityPolicy(halogen.DirectiveStyleSrc, …)`.
 
 ## A plugin of any panel
 
@@ -226,7 +237,6 @@ A plugin listens to the resources' write events with the listeners that its `Ins
 | A plugin's module without a version, or with another than the plugin's | The plugin and the module |
 | A slug that a page or resource shares | Both owners and the slug |
 | A setting of one value that the panel or another plugin sets as well | The plugin, the setting and who set it first |
-| A policy that drops a source allowed before it | The panel and the plugin |
 | A second factor whose ID isn't the provider's own in kebab case | The ID |
 | Two widgets of one name, or a `WithoutPanelWidgets` that leaves out no widget of the panel | The widget's name |
 | A component that the plugin's loaded modules don't list | The owner, the component and the renderer |
@@ -240,7 +250,9 @@ A plugin listens to the resources' write events with the listeners that its `Ins
 
 ## Testing
 
-`halogentest.AssertPluginConforms(t, panel, id, schemas)` checks the plugin of `id` as `panel` lists it, with the value the test configures: the panel boots, as `AssertPanelBoots` checks, the plugin's schema version is this Halogen's, its resources' and render hooks' schemas read as the contract describes them, and the props that the panel sets once on the plugin's components are what their schemas in `schemas` describe. The test builds the panel, of any ID, with a tenant or with the application's resources that a plugin generic over them needs. It runs neither `Install` nor `Boot`, nor reads the public directory. Test a configured value, its branches and its startup on your panel: `halogentest.AssertPanelBoots` reports a setting that your panel and the plugin both set, `laravel.New` returns `Install`'s and `Boot`'s errors, and `halogentest.AssertWidgetVisible[W]` finds a plugin's widget on your home dashboard. [Testing a panel](../testing/index.md) describes the test kit.
+`halogentest.AssertPluginConforms(t, panel, id, schemas)` checks the plugin of `id` as `panel` lists it, with the value the test configures: the panel boots, as `AssertPanelBoots` checks, the plugin's schema version is this Halogen's, its resources' and render hooks' schemas read as the contract describes them, and the props that the panel sets once on the plugin's components are what their schemas in `schemas` describe. The test builds the panel, of any ID, with a tenant or with the application's resources that a plugin generic over them needs.
+
+It runs neither `Install` nor `Boot`, nor reads the public directory. Test a configured value, its branches and its startup on your panel: `halogentest.AssertPanelBoots` reports a setting that your panel and the plugin both set, `laravel.New` returns `Install`'s and `Boot`'s errors, and `halogentest.AssertWidgetVisible[W]` finds a plugin's widget on your home dashboard. [Testing a panel](../testing/index.md) describes the test kit.
 
 ## See also
 

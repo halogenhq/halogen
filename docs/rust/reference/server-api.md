@@ -37,7 +37,7 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 | `halogen::broadcast` | The realtime events and channels of a panel that broadcasts. See [Realtime and collaboration](../realtime/index.md). |
 | `halogen::cluster` | `ClusterInfo`, a cluster with its type erased, which a custom page's or a dashboard's `PanelPage::CLUSTER`, a page's registration and a resource's configuration name. See [Group resources in a cluster](../panels/clusters.md). |
 | `halogen::collaboration` | The shared drafts of a collaborative rich editor. See [Write rich text together](../realtime/collaborative-editing.md). |
-| `halogen::csp` | The panel's Content Security Policy and its directives. See [Content Security Policy](../deployment/csp.md). |
+| `halogen::csp` | `Directive`, the directives of the Content Security Policy that `Panel::content_security_policy` and a plugin's add sources to. See [Content Security Policy](../deployment/csp.md). |
 | `halogen::custom` | Custom fields, columns, entries, filters and layouts, whose components are yours, and custom pages with their typed handlers. See [Extending Halogen](../extending/index.md). |
 | `halogen::discussions` | Discussions on records and pages. See [Discuss records and pages](../realtime/discussions.md). |
 | `halogen::entries` | Infolists and their entries. See [Infolists](../infolists/index.md). |
@@ -45,7 +45,7 @@ Four crates make up the server, all in the Cargo workspace under `rust/`. An app
 | `halogen::export` | Exports and their columns. See [Export records](../resources/exports.md). |
 | `halogen::form` | Forms, fields, layout components, expressions, rules and `FormData`. See [Forms](../forms/index.md). |
 | `halogen::global_search` | The panel's global search. See [Make records findable from global search](../resources/global-search.md). |
-| `halogen::i18n` | Catalogs, labels, the request's locale and time zone. See [Translate a panel](../panels/languages.md). |
+| `halogen::i18n` | Catalogs, `Label`, which every setter of shown words takes, and the request's locale and time zone. See [Translate a panel](../panels/languages.md). |
 | `halogen::import` | Imports and their columns. See [Import records](../resources/imports.md). |
 | `halogen::json` | The JSON types that generated code names, so your crate needn't depend on `serde_json`. |
 | `halogen::macro_support` | What the macros' generated code calls. Your code never names it. |
@@ -88,7 +88,7 @@ The model-column and relation traits cover every model of the framework, with no
 
 `ResourceHooks`, `RelationManagerHooks` and `StoreHooks` are the hooks of a resource, a relation manager and a resource over a store, each a trait whose `impl` the attribute goes on. `ResourceConfiguration` configures one registration of a resource that a panel registers more than once. `ResourcePage` names one page of a resource, with the record of an Edit or View page: a typed link leads to one, and a resource's `record_heading` words one. `page_heading` takes a `RecordLessPage` and words the List and Create pages alone. [Labels, URLs and navigation](../resources/labels-and-urls.md) shows both. `reaches_nothing` narrows a query to no record, as a resource's `query` answers a guest it doesn't admit.
 
-`PanelPage` is what every page of the panel declares the same way: its user, its slug, its cluster, its title and navigation label, both a `Label`, and its sidebar item's constants. A schema page's comes from `#[halogen::page]`, and a [custom page](../pages/custom-pages.md) and a [dashboard](../widgets/dashboards.md) implement it beside their own trait. `Cluster` takes the same names and types for its title and its navigation item.
+`PanelPage` is what every page of the panel declares the same way: its user, its slug, its cluster, its title, navigation label and navigation group, which are methods that return a `Label`, and its sidebar item's constants. A schema page's comes from `#[halogen::page]`, and a [custom page](../pages/custom-pages.md) and a [dashboard](../widgets/dashboards.md) implement it beside their own trait. `Cluster` takes the same names and types for its title and its navigation item.
 
 ## The macros
 
@@ -104,8 +104,8 @@ An application invokes every macro through `halogen`. The resource and page macr
 | `#[derive(halogen::Input)]` | The input struct of an action, a filter's form, a dashboard's filters or a repeater's item |
 | `#[derive(halogen::Row)]` | A row of a `TableSource` |
 | `#[derive(halogen::Blocks)]` | The enum of a `Builder`'s blocks |
-| `#[derive(HasLabel, HasColor, HasIcon, HasDescription, HasOptions)]` | An enum whose variants a select, a badge or a filter shows |
-| `#[derive(halogen::i18n::Catalog)]` | An enum of the application's message keys |
+| `#[derive(HasLabel, HasColor, HasIcon, HasDescription, HasOptions)]` | An enum whose variants a select, a badge or a filter shows. `HasLabel` also turns a variant into a `Label`, which names a navigation group. |
+| `#[derive(halogen::i18n::Catalog)]` | An enum of the application's message keys, each of which is a `Label` |
 | `#[halogen::database_notification(..)]`, `#[halogen::saved_view(..)]`, `#[halogen::activity_log(..)]`, `#[halogen::discussion(..)]`, `#[halogen::collaboration_draft(..)]`, `#[halogen::access_token(..)]`, `#[halogen::oauth_store(..)]` | The model that `halogen:install` writes for each store |
 | `#[derive(HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasPasskeys)]` | The user model, for multi-factor authentication |
 

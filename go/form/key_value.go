@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -13,6 +14,7 @@ import (
 // column of a map of strings.
 type KeyValue struct {
 	field[*KeyValue]
+	textKeys
 
 	keyLabel             string
 	valueLabel           string
@@ -37,30 +39,38 @@ func NewKeyValue[V any](field *V) *KeyValue {
 }
 
 // KeyLabel sets the heading of the keys' column in place of the catalog's.
-func (k *KeyValue) KeyLabel(label string) *KeyValue {
-	k.keyLabel = label
+func (k *KeyValue) KeyLabel[T i18n.Words](label T) *KeyValue {
+	var key *i18n.Label
+	k.keyLabel, key = wordsOf(label)
+	k.textKeys.set("keyLabel", key)
 
 	return k
 }
 
 // ValueLabel sets the heading of the values' column in place of the
 // catalog's.
-func (k *KeyValue) ValueLabel(label string) *KeyValue {
-	k.valueLabel = label
+func (k *KeyValue) ValueLabel[T i18n.Words](label T) *KeyValue {
+	var key *i18n.Label
+	k.valueLabel, key = wordsOf(label)
+	k.textKeys.set("valueLabel", key)
 
 	return k
 }
 
 // KeyPlaceholder sets the text that an empty key input shows.
-func (k *KeyValue) KeyPlaceholder(placeholder string) *KeyValue {
-	k.keyPlaceholder = placeholder
+func (k *KeyValue) KeyPlaceholder[T i18n.Words](placeholder T) *KeyValue {
+	var key *i18n.Label
+	k.keyPlaceholder, key = wordsOf(placeholder)
+	k.textKeys.set("keyPlaceholder", key)
 
 	return k
 }
 
 // ValuePlaceholder sets the text that an empty value input shows.
-func (k *KeyValue) ValuePlaceholder(placeholder string) *KeyValue {
-	k.valuePlaceholder = placeholder
+func (k *KeyValue) ValuePlaceholder[T i18n.Words](placeholder T) *KeyValue {
+	var key *i18n.Label
+	k.valuePlaceholder, key = wordsOf(placeholder)
+	k.textKeys.set("valuePlaceholder", key)
 
 	return k
 }

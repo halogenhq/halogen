@@ -23,15 +23,15 @@ func TestPublishingAnotherWritersPostNotifiesItsAuthor(t *testing.T) {
 	ctx := client.Context()
 	notifications := notificationtest.New(client)
 	broadcasts := broadcasttest.New(client)
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
-	post := unpublishedPostOfAnother(t, ctx, "editor@example.com")
+	editor := tests.As(t, client, models.RoleEditor)
+	post := unpublishedPostOfAnother(t, ctx, models.RoleEditor)
 	author, err := model.Find[models.User](ctx, post.UserID)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	at := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
-	state := halogentest.AssertRecordActionVisible(t, editor.Get(at+"/edit").AssertOK(), "", "publish")
+	state := halogentest.AssertRecordActionVisible(t, editor.Get(at+"/edit").AssertOK(), "publish")
 	page := halogentest.CallActionAsShown(editor, at, "publish", *state.Version, nil).AssertOK()
 
 	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Published.")
@@ -47,7 +47,7 @@ func TestPublishingAnotherWritersPostNotifiesItsAuthor(t *testing.T) {
 		return n.Title == "Published" && n.Status == schema.StatusSuccess && n.Body != nil && *n.Body == post.Title &&
 			open.Label == "Open the post" && open.URL != nil && strings.HasSuffix(*open.URL, at+"/edit") && open.MarkAsRead != nil && *open.MarkAsRead
 	})
-	halogentest.AssertDatabaseNotificationNotSent[*halogen.Notification](t, notifications, userWithEmail(t, ctx, "editor@example.com"))
+	halogentest.AssertDatabaseNotificationNotSent[*halogen.Notification](t, notifications, *tests.Staff(t, ctx, models.RoleEditor))
 	halogentest.AssertNotificationBroadcast(t, broadcasts, author, "Published")
 }
 
@@ -55,15 +55,15 @@ func TestPublishingYourOwnPostNotifiesNobody(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	notifications := notificationtest.New(client)
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
-	me := userWithEmail(t, ctx, "editor@example.com")
+	editor := tests.As(t, client, models.RoleEditor)
+	me := *tests.Staff(t, ctx, models.RoleEditor)
 	post, err := model.Query[models.Post]().WhereEq("user_id", me.ID).WhereEq("published", false).WhereEq("publication_id", 1).OrderBy("id").First(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	at := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
-	state := halogentest.AssertRecordActionVisible(t, editor.Get(at+"/edit").AssertOK(), "", "publish")
+	state := halogentest.AssertRecordActionVisible(t, editor.Get(at+"/edit").AssertOK(), "publish")
 	halogentest.CallActionAsShown(editor, at, "publish", *state.Version, nil).AssertOK()
 	notifications.AssertNothingSent()
 }
@@ -71,18 +71,17 @@ func TestPublishingYourOwnPostNotifiesNobody(t *testing.T) {
 func TestTheAuthorReadsAndMarksTheirNotificationInTheDrawer(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	editor := actAs(client.Client.NewBrowser(), "editor")
-	post := unpublishedPostOfAnother(t, ctx, "editor@example.com")
+	editor := tests.As(t, client, models.RoleEditor)
+	post := unpublishedPostOfAnother(t, ctx, models.RoleEditor)
 	author, err := model.Find[models.User](ctx, post.UserID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	at := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
-	state := halogentest.AssertRecordActionVisible(t, editor.Get(at+"/edit").AssertOK(), "", "publish")
+	state := halogentest.AssertRecordActionVisible(t, editor.Get(at+"/edit").AssertOK(), "publish")
 	halogentest.CallActionAsShown(editor, at, "publish", *state.Version, nil).AssertOK()
 
-	writer := actAs(client.Client.NewBrowser(), string(author.Role))
+	writer := tests.As(t, client, author.Role)
 	page := writer.Get("/admin/forge").AssertOK()
 	if unread := page.Prop[*int]("unreadDatabaseNotificationsCount"); unread == nil || *unread != 1 {
 		t.Fatalf("the bell counts %v unread", unread)
@@ -114,13 +113,13 @@ func TestTheAuthorReadsAndMarksTheirNotificationInTheDrawer(t *testing.T) {
 }
 
 // unpublishedPostOfAnother returns The Forge's first draft whose writer
-// isn't the staff member whose email is email.
-func unpublishedPostOfAnother(t *testing.T, ctx context.Context, email string) models.Post {
+// isn't the staff member who first took role.
+func unpublishedPostOfAnother(t *testing.T, ctx context.Context, role models.Role) models.Post {
 	t.Helper()
 	post, err := model.Query[models.Post]().
 		WhereEq("published", false).
 		WhereEq("publication_id", 1).
-		WhereNe("user_id", userWithEmail(t, ctx, email).ID).
+		WhereNe("user_id", tests.Staff(t, ctx, role).ID).
 		OrderBy("id").
 		First(ctx)
 	if err != nil {
@@ -128,15 +127,4 @@ func unpublishedPostOfAnother(t *testing.T, ctx context.Context, email string) m
 	}
 
 	return post
-}
-
-// userWithEmail returns the staff member whose email is email.
-func userWithEmail(t *testing.T, ctx context.Context, email string) models.User {
-	t.Helper()
-	user, err := model.Query[models.User]().WhereEq("email", email).First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return user
 }

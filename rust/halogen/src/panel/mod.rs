@@ -385,9 +385,9 @@ mod tests {
         Writers,
     }
 
-    impl crate::HasLabel for Desk {
-        fn label(&self) -> String {
-            format!("{self:?}")
+    impl From<Desk> for crate::i18n::Label {
+        fn from(desk: Desk) -> Self {
+            format!("{desk:?}").into()
         }
     }
 

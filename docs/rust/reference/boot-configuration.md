@@ -68,7 +68,7 @@ Rebuild the module for the selected renderer, or target `CustomElements` for ren
 the asset module `/build/halogen-extensions/extensions.js` lists schema version 2, but this Halogen's is version 1: rebuild it with the `@halogenhq/core` of this Halogen
 ```
 
-Install matching core packages and rebuild the module against the server’s wire version.
+Install matching core packages and rebuild the module against the server's wire version.
 
 ### A component no asset module lists
 
@@ -76,7 +76,7 @@ Install matching core packages and rebuild the module against the server’s wir
 ProductResource renders the component `StockGauge`, which none of the panel's asset modules lists: register it in one, and list it, as in `AssetModule::new::<R>(url).components(["StockGauge"])`
 ```
 
-Add the component to its module’s `.components([..])`; list custom page components in `.pages([..])`.
+Add the component to its module's `.components([..])`; list custom page components in `.pages([..])`.
 
 ### An asset module, stylesheet or theme missing from the public directory
 
@@ -101,10 +101,10 @@ The `manifest.json` beside the module belongs to another build, such as the appl
 ### A stylesheet on an origin the policy refuses
 
 ```text
-the stylesheet `https://cdn.example.com/print.css` is on an origin that the panel's Content Security Policy doesn't allow: add it with `content_security_policy(|csp| csp.add(Directive::StyleSrc, [..]))`
+the stylesheet `https://cdn.example.com/print.css` is on an origin that the panel's Content Security Policy doesn't allow: add it with `content_security_policy(Directive::StyleSrc, [..])`
 ```
 
-Allow the stylesheet origin with `Directive::StyleSrc`, or serve the stylesheet from an allowed origin.
+[Allow the origin](../deployment/csp.md#allow-the-sources-your-content-needs) on the panel, as `content_security_policy(Directive::StyleSrc, ["https://cdn.example.com"])`, or serve the stylesheet from the panel's own origin.
 
 ## Navigation and clusters
 
@@ -426,7 +426,7 @@ Derive the framework configuration section and discover it through the plugin se
 the panel's locale `vi` has no messages: add them with `Panel::translations("vi", ..)`
 ```
 
-Register the locale’s messages before selecting that locale.
+Register the locale's messages before selecting that locale.
 
 ### Translations of keys Halogen doesn't have
 
@@ -484,7 +484,7 @@ Pass a three-letter ISO 4217 code such as `EUR` to the money builder.
 the `reviews` plugin (Reviews) was built for schema version 2, but this Halogen's is version 1: update it to a release built for version 1
 ```
 
-Select a plugin release whose `SCHEMA` matches the server’s schema version.
+Select a plugin release whose `SCHEMA` matches the server's schema version.
 
 ### Two plugins share an ID
 
@@ -500,7 +500,7 @@ Register each plugin once and assign distinct `Plugin::ID` values.
 the `reviews` plugin's asset module `/build/reviews.js` doesn't say which schema version its bundle was built for: list it, as in `.schema(1)`
 ```
 
-Declare the asset module’s compiled schema version with `.schema(halogen::schema::VERSION)`.
+Declare the asset module's compiled schema version with `.schema(halogen::schema::VERSION)`.
 
 ### A plugin module with a different schema declaration
 
@@ -516,7 +516,7 @@ Rebuild with matching core packages and align plugin and asset-module schema dec
 the `reviews` plugin's ProductResource renders the component `RatingStars`, which none of the plugin's asset modules for the renderer `react` or for custom elements lists: register it in one, and list it, as in `AssetModule::new::<React>(url).components(["RatingStars"])` or `AssetModule::new::<CustomElements>(url).components(["RatingStars"])`
 ```
 
-List the plugin’s rendered component in a module for the panel renderer or custom elements.
+List the plugin's rendered component in a module for the panel renderer or custom elements.
 
 ## Several panels
 

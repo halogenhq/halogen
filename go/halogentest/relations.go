@@ -18,7 +18,7 @@ import (
 //
 //	posts := halogentest.NewRelationManager("/admin/forge/staff/3", "posts")
 //	posts.Store(author, map[string]any{"title": "From the manager"}).AssertFound()
-//	halogentest.ReadRelationManager(t, posts.Page(author), "posts").AssertCanSeeRecords(61)
+//	halogentest.ReadRelationManager(t, posts.Page(author), "posts").AssertCanSeeTableRecords(61)
 type RelationManager struct {
 	record   string
 	relation string
@@ -128,23 +128,18 @@ func (m *RelationManager) CallAction(browser *webtest.Client, key any, name stri
 // CallBulkAction runs the toolbar action named name, such as detach, on
 // the related records whose route keys are keys, with input as its modal's
 // values.
-func (m *RelationManager) CallBulkAction(browser *webtest.Client, name string, keys []string, input any) *webtest.Response {
+func (m *RelationManager) CallBulkAction(browser *webtest.Client, name string, keys []any, input any) *webtest.Response {
 	if input == nil {
 		input = map[string]any{}
 	}
 
-	return browser.From(m.PageURL()).PostJSON(m.url("/bulk-actions/"+url.PathEscape(name)), map[string]any{"keys": keys, "input": input})
+	return browser.From(m.PageURL()).PostJSON(m.url("/bulk-actions/"+url.PathEscape(name)), map[string]any{"keys": keyTexts(keys), "input": input})
 }
 
 // Link runs the header action named name, attach or associate, on the
 // records whose keys are keys, as its modal does.
 func (m *RelationManager) Link(browser *webtest.Client, name string, keys ...any) *webtest.Response {
-	records := make([]string, len(keys))
-	for i, key := range keys {
-		records[i] = keyText(key)
-	}
-
-	return browser.From(m.PageURL()).PostJSON(m.url("/actions/"+url.PathEscape(name)), map[string]any{"records": records})
+	return browser.From(m.PageURL()).PostJSON(m.url("/actions/"+url.PathEscape(name)), map[string]any{"records": keyTexts(keys)})
 }
 
 // Linkable fetches the records that the header action named name may link,
@@ -175,22 +170,11 @@ func (m *RelationManager) url(path string) string {
 	return m.record + "/relations/" + url.PathEscape(m.relation) + path
 }
 
-// keyText returns key as a URL's segment spells it.
-func keyText(key any) string {
-	text, _ := json.Marshal(key)
-	var plain string
-	if json.Unmarshal(text, &plain) == nil {
-		return plain
-	}
-
-	return string(text)
-}
-
 // RelationManagerTable is the table of a relation manager as a page shows
-// it, whose assertions read its records, their abilities and their
-// actions.
+// it, which a list page's assertions read: its records, what they let the
+// user do and their actions.
 type RelationManagerTable struct {
-	table *table
+	listAssertions[*RelationManagerTable]
 	// Table is the manager's table as the contract types it.
 	Table schema.RelationManagerTable
 }
@@ -207,7 +191,8 @@ func ReadRelationManager(t testing.TB, response *webtest.Response, relation stri
 	if !ok {
 		t.Fatalf("expected the page %s to hold the table of the %s relation manager, %s", p.Component, relation, prop)
 	}
-	read := &RelationManagerTable{table: &table{t: t, name: "the " + relation + " relation manager"}}
+	read := &RelationManagerTable{}
+	read.self, read.table = read, &table{t: t, name: "the " + relation + " relation manager"}
 	if err := json.Unmarshal(raw, &read.table.props); err != nil {
 		t.Fatalf("the table of the %s relation manager doesn't read: %v", relation, err)
 	}
@@ -216,139 +201,4 @@ func ReadRelationManager(t testing.TB, response *webtest.Response, relation stri
 	}
 
 	return read
-}
-
-// Keys returns the route keys of the table's records, in its order.
-func (m *RelationManagerTable) Keys() []string {
-	m.table.t.Helper()
-
-	return m.table.keys()
-}
-
-// AssertCanSeeRecords asserts that the table shows the related records
-// whose route keys are keys.
-func (m *RelationManagerTable) AssertCanSeeRecords(keys ...any) *RelationManagerTable {
-	m.table.t.Helper()
-	shown := m.table.keys()
-	for _, key := range keys {
-		if text := keyText(key); !slices.Contains(shown, text) {
-			m.table.t.Errorf("expected %s to show the record %s, but it shows %v", m.table.name, text, shown)
-		}
-	}
-
-	return m
-}
-
-// AssertCanNotSeeRecords asserts that the table doesn't show the related
-// records whose route keys are keys.
-func (m *RelationManagerTable) AssertCanNotSeeRecords(keys ...any) *RelationManagerTable {
-	m.table.t.Helper()
-	shown := m.table.keys()
-	for _, key := range keys {
-		if text := keyText(key); slices.Contains(shown, text) {
-			m.table.t.Errorf("expected %s not to show the record %s, but it shows %v", m.table.name, text, shown)
-		}
-	}
-
-	return m
-}
-
-// AssertRecordAllowed asserts that the table lets the user ability the
-// related record whose route key is key.
-func (m *RelationManagerTable) AssertRecordAllowed(ability schema.RecordAbility, key any) *RelationManagerTable {
-	m.table.t.Helper()
-	m.table.assertAbility(ability, key, true)
-
-	return m
-}
-
-// AssertRecordForbidden asserts that the table doesn't let the user ability
-// the related record whose route key is key.
-func (m *RelationManagerTable) AssertRecordForbidden(ability schema.RecordAbility, key any) *RelationManagerTable {
-	m.table.t.Helper()
-	m.table.assertAbility(ability, key, false)
-
-	return m
-}
-
-// AssertRecordActionVisible asserts that the row of the related record
-// whose route key is key shows the action named name, enabled or not.
-func (m *RelationManagerTable) AssertRecordActionVisible(key any, name string) *RelationManagerTable {
-	m.table.t.Helper()
-	if _, ok := m.Table.RecordActions[keyText(key)][name]; !ok {
-		m.table.t.Fatalf("expected the row %s of %s to show the %s action, but it shows %v", keyText(key), m.table.name, name, stateNames(m.Table.RecordActions[keyText(key)]))
-	}
-
-	return m
-}
-
-// AssertRecordActionHidden asserts that the row of the related record whose
-// route key is key doesn't show the action named name.
-func (m *RelationManagerTable) AssertRecordActionHidden(key any, name string) *RelationManagerTable {
-	m.table.t.Helper()
-	if _, ok := m.Table.RecordActions[keyText(key)][name]; ok {
-		m.table.t.Fatalf("expected the row %s of %s to hide the %s action, but it shows it", keyText(key), m.table.name, name)
-	}
-
-	return m
-}
-
-// AssertBulkActionVisible asserts that the table offers the toolbar action
-// named name on the selected records.
-func (m *RelationManagerTable) AssertBulkActionVisible(name string) *RelationManagerTable {
-	m.table.t.Helper()
-	m.table.assertBulkAction(name, true)
-
-	return m
-}
-
-// AssertBulkActionHidden asserts that the table doesn't offer the toolbar
-// action named name.
-func (m *RelationManagerTable) AssertBulkActionHidden(name string) *RelationManagerTable {
-	m.table.t.Helper()
-	m.table.assertBulkAction(name, false)
-
-	return m
-}
-
-// AssertHeaderActionVisible asserts that the table's header shows the
-// action named name, such as create, attach or associate.
-func (m *RelationManagerTable) AssertHeaderActionVisible(name string) *RelationManagerTable {
-	m.table.t.Helper()
-	if shown := actionNames(m.table.t, m.table.resource().Table.HeaderActions); !slices.Contains(shown, name) {
-		m.table.t.Fatalf("expected the header of %s to show the %s action, but it shows %v", m.table.name, name, shown)
-	}
-
-	return m
-}
-
-// AssertHeaderActionHidden asserts that the table's header doesn't show the
-// action named name.
-func (m *RelationManagerTable) AssertHeaderActionHidden(name string) *RelationManagerTable {
-	m.table.t.Helper()
-	if shown := actionNames(m.table.t, m.table.resource().Table.HeaderActions); slices.Contains(shown, name) {
-		m.table.t.Fatalf("expected the header of %s to hide the %s action, but it shows it", m.table.name, name)
-	}
-
-	return m
-}
-
-// AssertActionHasLabel asserts the label of the action named name among
-// the table's record, toolbar and header actions.
-func (m *RelationManagerTable) AssertActionHasLabel(name, label string) *RelationManagerTable {
-	m.table.t.Helper()
-	assertActionLabel(m.table.t, m.table.actionLists(), name, label)
-
-	return m
-}
-
-// stateNames returns the names of states, sorted.
-func stateNames(states map[string]schema.RecordActionState) []string {
-	names := make([]string, 0, len(states))
-	for name := range states {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-
-	return names
 }

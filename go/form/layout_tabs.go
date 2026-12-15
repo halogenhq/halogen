@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/names"
@@ -95,6 +96,7 @@ func (t *Tabs) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 			continue
 		}
 		gate(&child, tab, shown)
+		markTexts(&child, outer, tab.texts)
 		children = append(children, child)
 		inputs = append(inputs, bound...)
 	}
@@ -126,6 +128,7 @@ type Tab struct {
 	label      string
 	icon       schema.Icon
 	badge      string
+	texts      textKeys
 	badgeColor schema.Color
 	badgeCount any
 	columns    *schema.Responsive[int]
@@ -155,9 +158,12 @@ func (t *Tab) Icon(icon schema.Icon) *Tab {
 	return t
 }
 
-// Badge sets the badge after the tab's text.
-func (t *Tab) Badge(badge string) *Tab {
-	t.badge = badge
+// Badge sets the badge after the tab's text: words, or a catalog's label,
+// which reads in the request's locale.
+func (t *Tab) Badge[T i18n.Words](badge T) *Tab {
+	var key *i18n.Label
+	t.badge, key = wordsOf(badge)
+	t.texts.set("badge", key)
 
 	return t
 }

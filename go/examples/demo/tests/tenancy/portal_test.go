@@ -17,18 +17,6 @@ import (
 	"demo/tests"
 )
 
-// as returns the browser of the seeded staff member who first took role,
-// such as Bao Le, the first freelance writer, and that member.
-func as(t *testing.T, client interface{ Context() context.Context }, browser *webtest.Client, role models.Role) (*webtest.Client, models.User) {
-	t.Helper()
-	member, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return halogentest.ActAsFirst[models.User](t, client.Context(), "role")(browser, string(role)), member
-}
-
 // labels returns the labels of the portal's top bar, in their order.
 func labels(page *webtest.Response) []string {
 	var labels []string
@@ -43,7 +31,7 @@ func labels(page *webtest.Response) []string {
 
 func TestAWriterWorksOnTheirOwnUnpublishedPostsOfTheTitle(t *testing.T) {
 	client := tests.New(t)
-	writer, bao := as(t, client, client.Client.NewBrowser(), models.RoleContributor)
+	writer, bao := tests.As(t, client, models.RoleContributor), *tests.Staff(t, client.Context(), models.RoleContributor)
 
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(client.Context())
 	if err != nil {
@@ -65,7 +53,7 @@ func TestAWriterWorksOnTheirOwnUnpublishedPostsOfTheTitle(t *testing.T) {
 
 func TestAPitchIsTheWritersAndTheTitles(t *testing.T) {
 	client := tests.New(t)
-	writer, bao := as(t, client, client.Client.NewBrowser(), models.RoleContributor)
+	writer, bao := tests.As(t, client, models.RoleContributor), *tests.Staff(t, client.Context(), models.RoleContributor)
 
 	writer.From("/write/forge/drafts/create").WithoutRedirects().
 		PostJSON("/write/forge/drafts", map[string]any{"title": "Rust on the edge in Da Nang", "stage": "pitch", "excerpt": nil, "content": nil}).
@@ -107,16 +95,16 @@ func TestAWriterLogsInOnTheMagazinesPageAndStartsOnTheirDrafts(t *testing.T) {
 func TestThePortalIsTheWritersAlone(t *testing.T) {
 	client := tests.New(t)
 	for _, role := range []models.Role{models.RoleEditor, models.RoleModerator, models.RoleViewer} {
-		browser, _ := as(t, client, client.Client.NewBrowser(), role)
+		browser := tests.As(t, client, role)
 		browser.Get("/write/forge/drafts").AssertForbidden()
 	}
-	author, _ := as(t, client, client.Client.NewBrowser(), models.RoleAuthor)
+	author := tests.As(t, client, models.RoleAuthor)
 	author.Get("/write/forge/drafts").AssertOK()
 }
 
 func TestAWriterReadsThePortalInTheLanguageTheyChoose(t *testing.T) {
 	client := tests.New(t)
-	writer, bao := as(t, client, client.Client.NewBrowser(), models.RoleContributor)
+	writer, bao := tests.As(t, client, models.RoleContributor), *tests.Staff(t, client.Context(), models.RoleContributor)
 
 	drafts := writer.Get("/write/forge/drafts").AssertOK().AssertProp("panel.locale", "vi")
 	if got := drafts.Prop[[]string]("panel.locales"); !slices.Equal(got, []string{"vi", "en"}) {
@@ -147,7 +135,7 @@ func TestAWriterReadsThePortalInTheLanguageTheyChoose(t *testing.T) {
 
 func TestThePortalOffersOnlyItsOwnLanguages(t *testing.T) {
 	client := tests.New(t)
-	writer, bao := as(t, client, client.Client.NewBrowser(), models.RoleContributor)
+	writer, bao := tests.As(t, client, models.RoleContributor), *tests.Staff(t, client.Context(), models.RoleContributor)
 
 	writer.From("/write/forge/drafts").PutJSON("/write/forge/locale", map[string]string{"locale": "fr"}).
 		AssertUnprocessable().
@@ -157,13 +145,13 @@ func TestThePortalOffersOnlyItsOwnLanguages(t *testing.T) {
 		t.Errorf("the writer's choice is %+v, %v", unchanged.PortalLocale, err)
 	}
 
-	editor, _ := as(t, client, client.Client.NewBrowser(), models.RoleEditor)
+	editor := tests.As(t, client, models.RoleEditor)
 	editor.Get("/admin/forge").AssertOK().AssertPropMissing("panel.locales")
 }
 
 func TestThePortalsLabelsAndTitlesFollowTheWritersLanguage(t *testing.T) {
 	client := tests.New(t)
-	writer, bao := as(t, client, client.Client.NewBrowser(), models.RoleContributor)
+	writer, bao := tests.As(t, client, models.RoleContributor), *tests.Staff(t, client.Context(), models.RoleContributor)
 
 	drafts := writer.Get("/write/forge/drafts").AssertOK().
 		AssertProp("resource.modelLabel", "bài viết").
@@ -189,13 +177,13 @@ func TestThePortalsLabelsAndTitlesFollowTheWritersLanguage(t *testing.T) {
 	reader.Get("/write/forge/calendar").AssertOK().AssertProp("title", "Meetup calendar")
 
 	// The staff's panel shows the page under its own title.
-	editor, _ := as(t, client, client.Client.NewBrowser(), models.RoleEditor)
+	editor := tests.As(t, client, models.RoleEditor)
 	editor.Get("/admin/forge/calendar").AssertOK().AssertProp("title", "Calendar")
 }
 
 func TestThePortalsCalendarShowsTheMeetupsWithoutTheStaffsLinks(t *testing.T) {
 	client := tests.New(t)
-	writer, _ := as(t, client, client.Client.NewBrowser(), models.RoleContributor)
+	writer := tests.As(t, client, models.RoleContributor)
 
 	calendar := writer.Get("/write/forge/calendar").AssertOK().AssertInertia("Calendar").AssertProp("props.moveUrl", nil)
 	for _, week := range calendar.Prop[[][]map[string]any]("props.weeks") {
@@ -211,7 +199,7 @@ func TestThePortalsCalendarShowsTheMeetupsWithoutTheStaffsLinks(t *testing.T) {
 
 func TestADraftGoesToTheEditorsFromItsEditPage(t *testing.T) {
 	client := tests.New(t)
-	writer, _ := as(t, client, client.Client.NewBrowser(), models.RoleContributor)
+	writer := tests.As(t, client, models.RoleContributor)
 
 	edit := writer.Get("/write/forge/drafts/2/edit").AssertOK()
 	actions := edit.Prop[[]schema.ActionItem]("headerActions")
@@ -239,7 +227,7 @@ func TestADraftGoesToTheEditorsFromItsEditPage(t *testing.T) {
 
 func TestWritersSubmitTheirDraftsFromThePostsListToo(t *testing.T) {
 	client := tests.New(t)
-	writer, _ := as(t, client, client.Client.NewBrowser(), models.RoleContributor)
+	writer := tests.As(t, client, models.RoleContributor)
 
 	// Post 6 is Bao Le's published post of The Forge, and post 10 their
 	// draft.

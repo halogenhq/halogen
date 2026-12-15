@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
@@ -36,9 +37,12 @@ func NewImageEntry[V any](field *V) *ImageEntry {
 	return e
 }
 
-// Alt sets the text alternative of each image.
-func (e *ImageEntry) Alt(alt string) *ImageEntry {
-	e.image.Alt = &alt
+// Alt sets the text alternative of each image: words, or a catalog's label,
+// which reads in the request's locale.
+func (e *ImageEntry) Alt[T i18n.Words](alt T) *ImageEntry {
+	words, key := wordsOf(alt)
+	e.image.Alt = &words
+	e.setText("alt", key)
 
 	return e
 }

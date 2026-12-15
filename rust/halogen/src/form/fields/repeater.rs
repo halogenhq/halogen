@@ -84,7 +84,7 @@ pub struct Repeater<M, I> {
     item_label: Option<&'static str>,
     item_numbers: bool,
     without_item_label_truncation: bool,
-    add_action_label: Option<String>,
+    add_action_label: Option<Label>,
     add_action_alignment: Option<Alignment>,
     add_between: bool,
     without_adding: bool,
@@ -338,7 +338,7 @@ impl<M, I: 'static> Repeater<M, I> {
     }
 
     /// Labels the button that adds an item with `label`, rather than "Add to" and the field's label.
-    pub fn add_action_label(mut self, label: impl Into<String>) -> Self {
+    pub fn add_action_label(mut self, label: impl Into<Label>) -> Self {
         self.add_action_label = Some(label.into());
         self
     }
@@ -518,7 +518,7 @@ impl<M, I: 'static> Repeater<M, I> {
             item_label: self.item_label.map(Into::into),
             item_numbers: self.item_numbers,
             without_item_label_truncation: self.without_item_label_truncation,
-            add_action_label: self.add_action_label.clone(),
+            add_action_label: self.add_action_label.as_ref().map(Label::text),
             add_action_alignment: self.add_action_alignment,
             add_between: self.add_between,
             without_adding: self.without_adding,

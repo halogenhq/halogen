@@ -60,6 +60,7 @@ pub mod table;
 pub mod tenancy;
 pub mod testing;
 mod theme;
+mod time;
 mod trace;
 mod url;
 pub mod widgets;

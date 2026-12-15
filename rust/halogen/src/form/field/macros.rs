@@ -276,17 +276,21 @@ macro_rules! field {
                 self
             }
 
-            /// Names the field `attribute` in its validation messages, rather than by its label, as
-            /// in "The post title field is required."
-            pub fn validation_attribute(mut self, attribute: impl Into<String>) -> Self {
+            /// Names the field `attribute`, words or a catalog's key, in its validation messages, rather
+            /// than by its label, as in "The post title field is required."
+            pub fn validation_attribute(mut self, attribute: impl Into<$crate::i18n::Label>) -> Self {
                 self.field.rules_mut().set_attribute(attribute.into());
                 self
             }
 
-            /// Replaces the message of the field's rules of the kind `kind`, which may name the field
-            /// as `:attribute`, as in
+            /// Replaces the message of the field's rules of the kind `kind`, words or a catalog's key,
+            /// which may name the field as `:attribute`, as in
             /// `validation_message(RuleKind::Unique, "Another post already has this :attribute.")`.
-            pub fn validation_message(mut self, kind: $crate::form::RuleKind, message: impl Into<String>) -> Self {
+            pub fn validation_message(
+                mut self,
+                kind: $crate::form::RuleKind,
+                message: impl Into<$crate::i18n::Label>,
+            ) -> Self {
                 self.field.rules_mut().set_message(kind, message.into());
                 self
             }
@@ -441,20 +445,20 @@ macro_rules! field {
                 self
             }
 
-            /// Text shown in the empty input.
-            pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
+            /// Text shown in the empty input, words or a catalog's key.
+            pub fn placeholder(mut self, placeholder: impl Into<$crate::i18n::Label>) -> Self {
                 self.field.set_placeholder(placeholder.into());
                 self
             }
 
-            /// Shows a hint below the field: words, or [`Text::markdown`]($crate::form::Text::markdown),
-            /// which the server renders and sanitizes.
+            /// Shows a hint below the field: words or a catalog's key, or
+            /// [`Text::markdown`]($crate::form::Text::markdown), which the server renders and sanitizes.
             pub fn helper_text(mut self, text: impl Into<$crate::form::Text>) -> Self {
                 self.field.set_helper_text(text.into());
                 self
             }
 
-            /// Shows a short note beside the label, such as "Optional": words, or
+            /// Shows a short note beside the label, such as "Optional": words or a catalog's key, or
             /// [`Text::markdown`]($crate::form::Text::markdown).
             pub fn hint(mut self, hint: impl Into<$crate::form::Text>) -> Self {
                 self.field.set_hint(hint.into());
@@ -475,7 +479,7 @@ macro_rules! field {
 
             /// Gives the [`hint_icon`](Self::hint_icon) a tooltip, which the keyboard reaches too, and
             /// which screen readers read out as the icon's description.
-            pub fn hint_icon_tooltip(mut self, tooltip: impl Into<String>) -> Self {
+            pub fn hint_icon_tooltip(mut self, tooltip: impl Into<$crate::i18n::Label>) -> Self {
                 self.field.set_hint_icon_tooltip(tooltip.into());
                 self
             }

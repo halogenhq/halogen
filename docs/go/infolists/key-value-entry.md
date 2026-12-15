@@ -41,14 +41,14 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Key heading](#key_label) | `KeyLabel` | `string` | Labels the key column. |
-| [Value heading](#value_label) | `ValueLabel` | `string` | Labels the value column. |
+| [Key heading](#key_label) | `KeyLabel` | `string` or an `i18n.Label` | Labels the key column. |
+| [Value heading](#value_label) | `ValueLabel` | `string` or an `i18n.Label` | Labels the value column. |
 
 `Label`, `Placeholder`, `ColumnSpanFull` and the other setters that every entry shares are in the [entries package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/entries).
 
 ## Headers
 
-An empty map shows its placeholder or a dash. Each pair of a map is one row. Name the headings for what the map holds.
+An empty map shows its placeholder or a dash. Each pair of a map is one row. Name the headings for what the map holds, in words or with a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Key heading [#key_label]
 

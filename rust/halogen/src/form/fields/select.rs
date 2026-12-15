@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
-use std::time::Duration;
 
+use laravel::time::ZonedDateTimeArithmetic;
 use laravel::time::{Timestamp, civil};
 use laravel::validation::{InvalidInput, Rule};
 use serde::Serialize;
@@ -19,6 +19,7 @@ use crate::form::{
     Field, FieldAccess, Form, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Operation, RuleKind, field, item_fields,
     located,
 };
+use crate::i18n::Label;
 use crate::model_column::{Boolean, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::BoxFuture;
@@ -53,6 +54,7 @@ pub struct Select<M, V, R = ()> {
     pub(super) preload: bool,
     /// The props that only change how the select looks, which `to_builtin` copies as they are.
     presentation: schema::Select,
+    words: Words,
     model: PhantomData<fn() -> (M, V)>,
     related: PhantomData<fn() -> R>,
 }
@@ -72,6 +74,31 @@ impl<M, V, R> std::fmt::Debug for Select<M, V, R> {
 }
 
 type DisabledFn = dyn Fn(&str) -> bool + Send + Sync;
+
+/// The words that a select shows around its options, which resolve in the request's locale.
+#[derive(Debug, Clone, Default)]
+struct Words {
+    loading_message: Option<Label>,
+    searching_message: Option<Label>,
+    no_search_results_message: Option<Label>,
+    no_options_message: Option<Label>,
+    search_prompt: Option<Label>,
+    prefix: Option<Label>,
+    suffix: Option<Label>,
+}
+
+impl Words {
+    fn apply(&self, select: &mut schema::Select) {
+        let text = |label: &Option<Label>| label.as_ref().map(Label::text);
+        select.loading_message = text(&self.loading_message);
+        select.searching_message = text(&self.searching_message);
+        select.no_search_results_message = text(&self.no_search_results_message);
+        select.no_options_message = text(&self.no_options_message);
+        select.search_prompt = text(&self.search_prompt);
+        select.prefix = text(&self.prefix);
+        select.suffix = text(&self.suffix);
+    }
+}
 
 impl<M, V: FormValue> Select<M, V> {
     /// A select that writes `column`, labelled from the column's name unless `label` sets another.
@@ -502,6 +529,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
             max_items: None,
             preload: false,
             presentation: schema::Select::default(),
+            words: Words::default(),
             model: PhantomData,
             related: PhantomData,
         }
@@ -616,6 +644,7 @@ impl<M, V, R> Select<M, V, R> {
             max_items: self.max_items,
             preload: self.preload,
             presentation: self.presentation,
+            words: self.words,
             model: PhantomData,
             related: PhantomData,
         }
@@ -629,39 +658,40 @@ impl<M, V, R> Select<M, V, R> {
 
     /// Waits until the user's typing pauses for `debounce` before a search goes to the server,
     /// rather than the renderer's own pause, as in `search_debounce(Duration::from_millis(500))`.
-    pub fn search_debounce(mut self, debounce: Duration) -> Self {
+    pub fn search_debounce(mut self, debounce: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let debounce = crate::time::exact(debounce);
         self.presentation.search_debounce = Some(u32::try_from(debounce.as_millis()).unwrap_or(u32::MAX));
         self
     }
 
     /// Shows `message` while the first options load, in place of the panel's.
-    pub fn loading_message(mut self, message: impl Into<String>) -> Self {
-        self.presentation.loading_message = Some(message.into());
+    pub fn loading_message(mut self, message: impl Into<Label>) -> Self {
+        self.words.loading_message = Some(message.into());
         self
     }
 
     /// Shows `message` while a search runs, in place of the panel's.
-    pub fn searching_message(mut self, message: impl Into<String>) -> Self {
-        self.presentation.searching_message = Some(message.into());
+    pub fn searching_message(mut self, message: impl Into<Label>) -> Self {
+        self.words.searching_message = Some(message.into());
         self
     }
 
     /// Shows `message` when a search finds no option, in place of the panel's.
-    pub fn no_search_results_message(mut self, message: impl Into<String>) -> Self {
-        self.presentation.no_search_results_message = Some(message.into());
+    pub fn no_search_results_message(mut self, message: impl Into<Label>) -> Self {
+        self.words.no_search_results_message = Some(message.into());
         self
     }
 
     /// Shows `message` when there is no option at all, in place of the panel's.
-    pub fn no_options_message(mut self, message: impl Into<String>) -> Self {
-        self.presentation.no_options_message = Some(message.into());
+    pub fn no_options_message(mut self, message: impl Into<Label>) -> Self {
+        self.words.no_options_message = Some(message.into());
         self
     }
 
     /// Shows `message` while the search is empty, inviting the user to type, in place of the
     /// panel's.
-    pub fn search_prompt(mut self, message: impl Into<String>) -> Self {
-        self.presentation.search_prompt = Some(message.into());
+    pub fn search_prompt(mut self, message: impl Into<Label>) -> Self {
+        self.words.search_prompt = Some(message.into());
         self
     }
 
@@ -686,14 +716,14 @@ impl<M, V, R> Select<M, V, R> {
     }
 
     /// Shows text before the select, such as a unit's sign. It isn't part of the value.
-    pub fn prefix(mut self, prefix: impl Into<String>) -> Self {
-        self.presentation.prefix = Some(prefix.into());
+    pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
+        self.words.prefix = Some(prefix.into());
         self
     }
 
     /// Shows text after the select. It isn't part of the value.
-    pub fn suffix(mut self, suffix: impl Into<String>) -> Self {
-        self.presentation.suffix = Some(suffix.into());
+    pub fn suffix(mut self, suffix: impl Into<Label>) -> Self {
+        self.words.suffix = Some(suffix.into());
         self
     }
 
@@ -745,6 +775,8 @@ impl<M, V, R> Select<M, V, R> {
 
     fn to_builtin(&self) -> schema::Select {
         let relationship = self.field.relationship();
+        let mut presentation = self.presentation.clone();
+        self.words.apply(&mut presentation);
         schema::Select {
             create_option_form: false,
             edit_option_form: false,
@@ -770,7 +802,7 @@ impl<M, V, R> Select<M, V, R> {
                     [parent] => schema::OptionsFrom::Field((*parent).into()),
                     parents => schema::OptionsFrom::Fields(parents.iter().map(|&parent| parent.into()).collect()),
                 }),
-            ..self.presentation.clone()
+            ..presentation
         }
     }
 }
@@ -1277,6 +1309,7 @@ pub(super) fn labelled<'a>(
 mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
+    use std::time::Duration;
 
     use laravel::db::Json;
     use laravel::validation::{Rule, ValidationError};

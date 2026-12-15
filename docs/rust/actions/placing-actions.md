@@ -49,8 +49,8 @@ Record and page groups share these controls.
 |---|---|---|
 | `add`, `add_with` | An action type | Register an action and optionally adjust its definition here. |
 | `group` | A group of the same kind | Start a menu section. |
-| `label` | `impl Into<Label>` | Supply a name even when only the icon is visible. |
-| `icon`, `color`, `tooltip` | `Icon`, `Color`, `impl Into<String>` | Choose the symbol, tone and hover or focus text. |
+| `label`, `tooltip` | `impl Into<Label>` | Name the group, even when only its icon is visible, and explain it on hover and focus. |
+| `icon`, `color` | `Icon`, `Color` | Choose the symbol and tone. |
 | `button`, `link`, `icon_button`, `badge` | Nothing | Choose how the user opens the menu. |
 | `outlined`, `size`, `icon_position` | Nothing, `ActionSize`, `IconPosition` | Control the outline, dimensions and icon position. |
 | `labeled_from` | `ContainerSize` | Hide the label below this width. |

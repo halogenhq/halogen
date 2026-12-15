@@ -42,17 +42,6 @@ func fillTheFolder(t *testing.T, ctx context.Context) {
 	}
 }
 
-// editor returns the seeded section editor.
-func editor(t *testing.T, ctx context.Context) *models.User {
-	t.Helper()
-	user, err := model.Query[models.User]().WhereEq("role", models.RoleEditor).OrderBy("id").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return &user
-}
-
 // renamed returns the form's data that renames an image to name.
 func renamed(name string) *form.FormData[stores.MediaFile] {
 	data := form.NewFormData(&stores.MediaFile{})
@@ -66,7 +55,7 @@ func TestTheMediaStoreConforms(t *testing.T) {
 	ctx := client.Context()
 	fillTheFolder(t, ctx)
 
-	fixtures := halogentest.NewStoreFixtures(editor(t, ctx), func(f *stores.MediaFile) *string { return &f.Name },
+	fixtures := halogentest.NewStoreFixtures(tests.Staff(t, ctx, models.RoleEditor), func(f *stores.MediaFile) *string { return &f.Name },
 		"hanoi-meetup-room.jpg", "hanoi-meetup-crowd.jpg", "hanoi-room-copy.jpg").
 		Search("ROOM", "hanoi-meetup-room.jpg", "hanoi-room-copy.jpg").
 		Sort(func(f *stores.MediaFile) *int64 { return &f.Size }).
@@ -88,7 +77,7 @@ func TestARenameKeepsTheImagesApartAndTheirExtension(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	fillTheFolder(t, ctx)
-	store, user := stores.MediaStore{}, editor(t, ctx)
+	store, user := stores.MediaStore{}, tests.Staff(t, ctx, models.RoleEditor)
 	room, err := store.Find(ctx, "hanoi-meetup-room.jpg", user)
 	if err != nil || room == nil {
 		t.Fatalf("the room's photo: %v", err)
@@ -113,7 +102,7 @@ func TestARenameKeepsTheImagesApartAndTheirExtension(t *testing.T) {
 func TestTwoRenamesToOneNameKeepBothImages(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	store, user, disk := stores.MediaStore{}, editor(t, ctx), storage.Use("local")
+	store, user, disk := stores.MediaStore{}, tests.Staff(t, ctx, models.RoleEditor), storage.Use("local")
 	sources := []string{"hanoi-meetup-room.jpg", "hanoi-meetup-crowd.jpg"}
 	contents := make([][]byte, len(sources))
 	for i, name := range sources {
@@ -180,7 +169,7 @@ func TestARenameFollowsTheImageIntoItsArticles(t *testing.T) {
 		}
 	}
 
-	if _, err := (stores.MediaStore{}).Update(ctx, "hanoi-meetup-room.jpg", "", renamed("hanoi-meetup-hall.jpg"), editor(t, ctx)); err != nil {
+	if _, err := (stores.MediaStore{}).Update(ctx, "hanoi-meetup-room.jpg", "", renamed("hanoi-meetup-hall.jpg"), tests.Staff(t, ctx, models.RoleEditor)); err != nil {
 		t.Fatal(err)
 	}
 	now, err := model.Find[models.Post](ctx, shown.ID)

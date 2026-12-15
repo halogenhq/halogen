@@ -7,7 +7,7 @@ use std::time::Duration;
 use laravel::auth::{Ability, Authenticatable};
 use laravel::mail::Address;
 use laravel::notification::Receives;
-use laravel::time::Span;
+use laravel::time::ZonedDateTimeArithmetic;
 use serde::Serialize;
 
 use super::{AnyPanel, Panel};
@@ -148,18 +148,19 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 
     /// Keeps the [`activity_log`](Self::activity_log)'s entries for `retention`, as in
     /// `.activity_log_retention(1.year())`, rather than forever: `halogen:prune`, which the
-    /// application schedules, deletes the panel's older entries. A span of months or years counts
+    /// application schedules, deletes the panel's older entries. A length of months or years counts
     /// back from the moment of the prune on the calendar.
     ///
     /// # Panics
     ///
     /// When `retention` isn't positive, so that the panel fails to build.
     #[track_caller]
-    pub fn activity_log_retention(mut self, retention: Span) -> Self {
+    pub fn activity_log_retention(mut self, retention: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let retention = retention.into();
         self.checks.sets("activity_log_retention");
         assert!(
-            retention.is_positive(),
-            "the activity log's retention `{retention}` isn't positive"
+            !crate::time::exact(retention).is_zero(),
+            "the activity log's retention isn't positive"
         );
         match &mut self.features.activity_log {
             Some(log) => log.retention = Some(retention),
@@ -181,7 +182,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// How long the palette waits for the user to stop typing before it searches the records: 500 ms
     /// unless set, as Filament's. The panel fails to boot when `debounce` is over 5 seconds, which
     /// no typing waits for.
-    pub fn global_search_debounce(mut self, debounce: Duration) -> Self {
+    pub fn global_search_debounce(mut self, debounce: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let debounce = crate::time::exact(debounce);
         self.checks.sets("global_search_debounce");
         if debounce > Duration::from_secs(5) {
             self.checks
@@ -292,11 +294,12 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// When `retention` isn't positive, so that the panel fails to build.
     #[track_caller]
-    pub fn collaboration_draft_retention(mut self, retention: Span) -> Self {
+    pub fn collaboration_draft_retention(mut self, retention: impl Into<ZonedDateTimeArithmetic>) -> Self {
+        let retention = retention.into();
         self.checks.sets("collaboration_draft_retention");
         assert!(
-            retention.is_positive(),
-            "the collaborative drafts' retention `{retention}` isn't positive"
+            !crate::time::exact(retention).is_zero(),
+            "the collaborative drafts' retention isn't positive"
         );
         match &mut self.features.collaboration_drafts {
             Some(drafts) => drafts.retention = retention,

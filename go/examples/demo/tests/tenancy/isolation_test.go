@@ -23,7 +23,7 @@ import (
 func TestTheAnvilsPostsStayOutOfTheForgesReach(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	forge, anvil, editor := title(t, ctx, "forge"), title(t, ctx, "anvil"), staff(t, client, models.RoleEditor)
+	forge, anvil, editor := title(t, ctx, "forge"), title(t, ctx, "anvil"), tests.Staff(t, ctx, models.RoleEditor)
 	post := create(t, ctx, &models.Post{PublicationID: anvil.ID, UserID: editor.ID, Title: "Rust on the RP2350", Slug: "rust-on-the-rp2350"})
 	section := create(t, ctx, &models.Category{PublicationID: anvil.ID, Name: "Microcontrollers", Slug: "microcontrollers"})
 
@@ -37,7 +37,7 @@ func TestTheAnvilsPostsStayOutOfTheForgesReach(t *testing.T) {
 func TestTheAnvilsSectionsStayOutOfTheForgesReach(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	forge, anvil, editor := title(t, ctx, "forge"), title(t, ctx, "anvil"), staff(t, client, models.RoleEditor)
+	forge, anvil, editor := title(t, ctx, "forge"), title(t, ctx, "anvil"), tests.Staff(t, ctx, models.RoleEditor)
 	section := create(t, ctx, &models.Category{PublicationID: anvil.ID, Name: "Microcontrollers", Slug: "microcontrollers"})
 
 	halogentest.AssertTenantIsolation(t, client, "admin", admin.Categories(), editor, forge, section)
@@ -50,7 +50,7 @@ func TestTheAnvilsSectionsStayOutOfTheForgesReach(t *testing.T) {
 func TestTheAnvilsTagsStayOutOfTheForgesReach(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	forge, anvil, editor := title(t, ctx, "forge"), title(t, ctx, "anvil"), staff(t, client, models.RoleEditor)
+	forge, anvil, editor := title(t, ctx, "forge"), title(t, ctx, "anvil"), tests.Staff(t, ctx, models.RoleEditor)
 	tag := create(t, ctx, &models.Tag{PublicationID: anvil.ID, Name: "Soldering", Handle: "soldering"})
 
 	halogentest.AssertTenantIsolation(t, client, "admin", admin.Tags(), editor, forge, tag)
@@ -62,7 +62,7 @@ func TestTheAnvilsTagsStayOutOfTheForgesReach(t *testing.T) {
 func TestTheAnvilsIssuesStayOutOfTheForgesReach(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	forge, anvil, editor := title(t, ctx, "forge"), title(t, ctx, "anvil"), staff(t, client, models.RoleEditor)
+	forge, anvil, editor := title(t, ctx, "forge"), title(t, ctx, "anvil"), tests.Staff(t, ctx, models.RoleEditor)
 	issue := create(t, ctx, &models.Issue{PublicationID: anvil.ID, Number: 7, Subject: "Boards of the month"})
 	ours := create(t, ctx, &models.Post{PublicationID: forge.ID, UserID: editor.ID, Title: "Rust on the Pico", Slug: "rust-on-the-pico"})
 	theirs := create(t, ctx, &models.Post{PublicationID: anvil.ID, UserID: editor.ID, Title: "Rust on the RP2350", Slug: "rust-on-the-rp2350"})
@@ -82,7 +82,7 @@ func TestTheAnvilsIssuesStayOutOfTheForgesReach(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	browser := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	browser := tests.As(t, client, models.RoleEditor)
 	options := []map[string]string{{"value": strconv.FormatInt(ours.ID, 10), "label": ours.Title}}
 	browser.GetJSON("/admin/forge/issues/fields/sections.story.post_id/options?search=Rust+on+the+Pico").AssertOK().AssertExactJSON(options)
 	browser.GetJSON("/admin/forge/issues/fields/sections.story.post_id/options?search=RP2350").AssertOK().AssertExactJSON([]any{})
@@ -94,7 +94,7 @@ func TestTheAnvilsIssuesStayOutOfTheForgesReach(t *testing.T) {
 func TestTheAnvilsReadersStayOutOfTheForgesReach(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	forge, anvil, editor := title(t, ctx, "forge"), title(t, ctx, "anvil"), staff(t, client, models.RoleEditor)
+	forge, anvil, editor := title(t, ctx, "forge"), title(t, ctx, "anvil"), tests.Staff(t, ctx, models.RoleEditor)
 	reader := create(t, ctx, &models.Subscriber{PublicationID: anvil.ID, Email: "mai@example.com", FirstName: "Mai"})
 
 	halogentest.AssertTenantIsolation(t, client, "admin", admin.Subscribers(), editor, forge, reader)
@@ -108,7 +108,7 @@ func TestTheAnvilsReadersStayOutOfTheForgesReach(t *testing.T) {
 func TestTheCommentsOnTheAnvilsPostsStayOutOfTheForgesReach(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	forge, anvil, editor := title(t, ctx, "forge"), title(t, ctx, "anvil"), staff(t, client, models.RoleEditor)
+	forge, anvil, editor := title(t, ctx, "forge"), title(t, ctx, "anvil"), tests.Staff(t, ctx, models.RoleEditor)
 	ours := create(t, ctx, &models.Post{PublicationID: forge.ID, UserID: editor.ID, Title: "Async closures in practice", Slug: "async-closures-in-practice"})
 	theirs := create(t, ctx, &models.Post{PublicationID: anvil.ID, UserID: editor.ID, Title: "Rust on the RP2350", Slug: "rust-on-the-rp2350"})
 	comment := create(t, ctx, &models.Comment{PostID: theirs.ID, AuthorName: "Quang", AuthorEmail: "quang@example.com", Body: "Which board?"})

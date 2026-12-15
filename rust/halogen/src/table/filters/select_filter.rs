@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 
 use crate::form::json_schema::{self, array_of, one_of};
 use crate::form::{FormValue, OPTIONS_LIMIT, relation_name};
+use crate::i18n::Label;
 use crate::model_column::{HasQuery, HasRelation, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::RecordOptions;
@@ -29,6 +30,8 @@ pub const EMPTY_OPTION: &str = "__empty";
 pub struct SelectFilter<M, V = (), R = ()> {
     filter: Filter,
     schema: schema::SelectFilter,
+    placeholder: Option<Label>,
+    empty_option_label: Option<Label>,
     decode: fn(&str) -> Option<Value>,
     /// The JSON Schema of a value of the column, or of a related record's key.
     value_json_schema: fn() -> Schema,
@@ -143,6 +146,8 @@ impl<M, V, R> SelectFilter<M, V, R> {
         Self {
             filter,
             schema: schema::SelectFilter::default(),
+            placeholder: None,
+            empty_option_label: None,
             decode,
             value_json_schema,
             options: Vec::new(),
@@ -182,8 +187,8 @@ impl<M, V, R> SelectFilter<M, V, R> {
     }
 
     /// Sets the label of the choice that doesn't filter. The renderer says "All" without one.
-    pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
-        self.schema.placeholder = Some(placeholder.into());
+    pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
+        self.placeholder = Some(placeholder.into());
         self
     }
 
@@ -236,8 +241,8 @@ impl<M, V, R> SelectFilter<M, V, R> {
     }
 
     /// Sets the label of the choice that [`empty_option`](Self::empty_option) adds.
-    pub fn empty_option_label(mut self, label: impl Into<String>) -> Self {
-        self.schema.empty_option_label = Some(label.into());
+    pub fn empty_option_label(mut self, label: impl Into<Label>) -> Self {
+        self.empty_option_label = Some(label.into());
         self
     }
 
@@ -288,6 +293,8 @@ impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R
     fn to_schema(&self) -> schema::Filter {
         schema::SelectFilter {
             filter: self.filter.base(),
+            placeholder: self.placeholder.as_ref().map(Label::text),
+            empty_option_label: self.empty_option_label.as_ref().map(Label::text),
             ..self.schema.clone()
         }
         .into()
@@ -342,10 +349,9 @@ impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R
             })
             .collect();
         let empty = self
-            .schema
             .empty_option_label
-            .clone()
-            .unwrap_or_else(|| "None".to_owned());
+            .as_ref()
+            .map_or_else(|| "None".to_owned(), Label::text);
         let value = match (choices.is_empty(), self.schema.empty_option) {
             (true, false) => (self.value_json_schema)(),
             (true, true) => json_schema::schema(json!({

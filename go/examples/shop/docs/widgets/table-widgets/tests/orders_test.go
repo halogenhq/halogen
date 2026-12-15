@@ -22,11 +22,11 @@ func TestThePaidOrdersWaitToBePacked(t *testing.T) {
 
 	response := client.ActingAs(&staff).Get("/admin/orders?tab=processing&search=" + paid.Number)
 
-	halogentest.AssertCanSeeTableRecords(t, response, paid.Number)
+	halogentest.ReadList(t, response).AssertCanSeeTableRecords(paid.Number)
 
 	response = client.ActingAs(&staff).Get("/admin/orders?tab=processing&search=" + pending.Number)
 
-	halogentest.AssertCanNotSeeTableRecords(t, response, pending.Number)
+	halogentest.ReadList(t, response).AssertCanNotSeeTableRecords(pending.Number)
 }
 
 //#endregion widgets/table-widgets/8

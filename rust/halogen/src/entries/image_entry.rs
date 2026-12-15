@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use super::{EntryBase, EntryKind, entry, entry_component};
 use crate::form::{FileStorage, FileVisibility, List};
+use crate::i18n::Label;
 use crate::model_column::{FilePath, ModelColumn};
 use crate::resource::BoxFuture;
 use crate::schema;
@@ -26,6 +27,7 @@ use crate::table::{Described, Undescribed};
 pub struct ImageEntry<M, V, A = Undescribed> {
     entry: EntryBase<M>,
     builtin: schema::ImageEntry,
+    alt: Option<Label>,
     storage: Option<FileStorage>,
     checks_file_existence: bool,
     value: PhantomData<fn() -> (V, A)>,
@@ -47,6 +49,7 @@ impl<M, V> ImageEntry<M, V> {
         Self {
             entry: EntryBase::new(column.name()),
             builtin: schema::ImageEntry::default(),
+            alt: None,
             storage: None,
             checks_file_existence: false,
             value: PhantomData,
@@ -54,8 +57,8 @@ impl<M, V> ImageEntry<M, V> {
     }
 
     /// Describes each image with `alt`, the text that assistive technology reads in its place.
-    pub fn alt(mut self, alt: impl Into<String>) -> ImageEntry<M, V, Described> {
-        self.builtin.alt = Some(alt.into());
+    pub fn alt(mut self, alt: impl Into<Label>) -> ImageEntry<M, V, Described> {
+        self.alt = Some(alt.into());
         self.described()
     }
 
@@ -70,6 +73,7 @@ impl<M, V> ImageEntry<M, V> {
         ImageEntry {
             entry: self.entry,
             builtin: self.builtin,
+            alt: self.alt,
             storage: self.storage,
             checks_file_existence: self.checks_file_existence,
             value: PhantomData,
@@ -198,6 +202,7 @@ impl<M: 'static, V> EntryKind<M> for ImageEntry<M, V, Described> {
     fn to_builtin(&self) -> schema::Component {
         schema::ImageEntry {
             entry: self.entry.to_schema(),
+            alt: self.alt.as_ref().map(Label::text),
             ..self.builtin.clone()
         }
         .into()

@@ -12,7 +12,6 @@ import (
 	"context"
 	"testing"
 
-	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"demo/models"
@@ -27,17 +26,6 @@ func title(t *testing.T, ctx context.Context, slug string) *models.Publication {
 	}
 
 	return &publication
-}
-
-// staff returns the seeded staff member who first took role.
-func staff(t *testing.T, client *laraveltest.Client, role models.Role) *models.User {
-	t.Helper()
-	user, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return &user
 }
 
 // create creates record, failing the test when it can't.

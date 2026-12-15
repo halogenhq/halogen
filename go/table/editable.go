@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -229,9 +230,12 @@ func (c *SelectColumn) SearchableOptions() *SelectColumn {
 	return c
 }
 
-// Placeholder sets the text shown while nothing is chosen.
-func (c *SelectColumn) Placeholder(placeholder string) *SelectColumn {
-	c.placeholder = placeholder
+// Placeholder sets the text shown while nothing is chosen: words, or a
+// catalog's label, which reads in the request's locale.
+func (c *SelectColumn) Placeholder[T i18n.Words](placeholder T) *SelectColumn {
+	var key *i18n.Label
+	c.placeholder, key = wordsOf(placeholder)
+	c.texts.set("placeholder", key)
 
 	return c
 }
@@ -353,23 +357,32 @@ func (c *TextInputColumn) Step(step float64) *TextInputColumn {
 	return c
 }
 
-// Placeholder sets the text shown while the input is empty.
-func (c *TextInputColumn) Placeholder(placeholder string) *TextInputColumn {
-	c.placeholder = placeholder
+// Placeholder sets the text shown while the input is empty: words, or a
+// catalog's label.
+func (c *TextInputColumn) Placeholder[T i18n.Words](placeholder T) *TextInputColumn {
+	var key *i18n.Label
+	c.placeholder, key = wordsOf(placeholder)
+	c.texts.set("placeholder", key)
 
 	return c
 }
 
-// Prefix shows text before the input, such as a currency's sign.
-func (c *TextInputColumn) Prefix(prefix string) *TextInputColumn {
-	c.prefix = prefix
+// Prefix shows text before the input, such as a currency's sign: words, or
+// a catalog's label.
+func (c *TextInputColumn) Prefix[T i18n.Words](prefix T) *TextInputColumn {
+	var key *i18n.Label
+	c.prefix, key = wordsOf(prefix)
+	c.texts.set("prefix", key)
 
 	return c
 }
 
-// Suffix shows text after the input, such as a unit.
-func (c *TextInputColumn) Suffix(suffix string) *TextInputColumn {
-	c.suffix = suffix
+// Suffix shows text after the input, such as a unit: words, or a catalog's
+// label.
+func (c *TextInputColumn) Suffix[T i18n.Words](suffix T) *TextInputColumn {
+	var key *i18n.Label
+	c.suffix, key = wordsOf(suffix)
+	c.texts.set("suffix", key)
 
 	return c
 }

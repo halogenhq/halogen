@@ -3,6 +3,7 @@ package imports
 import (
 	"fmt"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -11,7 +12,7 @@ import (
 type Column struct {
 	ptr         any
 	related     string
-	label       string
+	label       i18n.Label
 	required    bool
 	cast        func(text string) string
 	separator   *string
@@ -43,9 +44,10 @@ func NewRelationshipColumn[V any](relation *V, title string) *Column {
 }
 
 // Label sets the column's label, which the dialog matches the file's
-// headers with, rather than its form field's.
-func (c *Column) Label(label string) *Column {
-	c.label = label
+// headers with, rather than its form field's: words, or a catalog's label,
+// which reads in the request's locale.
+func (c *Column) Label[T i18n.Words](label T) *Column {
+	c.label = i18n.LabelOf(label)
 
 	return c
 }

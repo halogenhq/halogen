@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use super::{DisabledFn, editable, editable_cell_state};
 use crate::form::{FormValue, OPTIONS_LIMIT};
 use crate::http::PanelUser;
+use crate::i18n::Label;
 use crate::model_column::{HasKey, KeyOf, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
 use crate::resource::RecordOptions;
@@ -27,6 +28,7 @@ use crate::table::{Column, Table, TableColumn, column};
 pub struct SelectColumn<M, V> {
     column: Column,
     builtin: schema::SelectColumn,
+    placeholder: Option<Label>,
     relationship: Option<RecordOptions>,
     disabled_options: Option<Box<DisabledOptionFn>>,
     disabled: Option<DisabledFn<M>>,
@@ -53,6 +55,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
                 nullable: V::NULLABLE,
                 ..schema::SelectColumn::default()
             },
+            placeholder: None,
             relationship: None,
             disabled_options: None,
             disabled: None,
@@ -175,8 +178,8 @@ impl<M, V> SelectColumn<M, V> {
     }
 
     /// Shows `placeholder` while nothing is chosen, rather than the catalog's.
-    pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
-        self.builtin.placeholder = Some(placeholder.into());
+    pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
+        self.placeholder = Some(placeholder.into());
         self
     }
 
@@ -205,6 +208,7 @@ impl<M: 'static, V: 'static> TableColumn<M> for SelectColumn<M, V> {
         schema::SelectColumn {
             column: self.column.base(),
             disabled_options,
+            placeholder: self.placeholder.as_ref().map(Label::text),
             ..self.builtin.clone()
         }
         .into()

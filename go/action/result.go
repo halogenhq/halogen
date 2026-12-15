@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -91,18 +92,19 @@ func Partial(completed, incomplete []*Step) *Result {
 // Step is a step of an action's run, which Partial reports as finished or
 // not.
 type Step struct {
-	label, reason string
+	label, reason i18n.Label
 }
 
-// NewStep returns the step labelled label, such as "Emailed the readers".
-func NewStep(label string) *Step {
-	return &Step{label: label}
+// NewStep returns the step labelled label, words or a catalog's label, such
+// as "Emailed the readers".
+func NewStep[L i18n.Words](label L) *Step {
+	return &Step{label: i18n.LabelOf(label)}
 }
 
 // Reason sets why the step didn't finish, which the toast shows beside its
 // label.
-func (s *Step) Reason(reason string) *Step {
-	s.reason = reason
+func (s *Step) Reason[L i18n.Words](reason L) *Step {
+	s.reason = i18n.LabelOf(reason)
 
 	return s
 }

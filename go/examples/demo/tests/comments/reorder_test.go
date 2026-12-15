@@ -16,7 +16,7 @@ import (
 func TestAnEditorMovesASectionUpTheMenu(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	events := eventtest.New(client)
 
 	halogentest.Reorder(editor.From("/admin/forge/categories"), "/admin/forge/categories", "releases", "news", "industry", "tutorials", "databases", "web", "opinion").
@@ -48,7 +48,7 @@ func TestAnEditorMovesASectionUpTheMenu(t *testing.T) {
 
 func TestAReorderNamesEverySectionOnce(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 
 	halogentest.Reorder(editor, "/admin/forge/categories").
 		AssertUnprocessable().
@@ -59,7 +59,6 @@ func TestAReorderNamesEverySectionOnce(t *testing.T) {
 
 func TestOnlyEditorsSeeTheMenuOrderControl(t *testing.T) {
 	client := tests.New(t)
-	as := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
-	as(client.Client.NewBrowser(), "editor").Get("/admin/forge/categories").AssertOK().AssertProp("resource.table.reorderable", true)
-	as(client.Client.NewBrowser(), "author").Get("/admin/forge/categories").AssertOK().AssertPropMissing("resource.table.reorderable")
+	tests.As(t, client, models.RoleEditor).Get("/admin/forge/categories").AssertOK().AssertProp("resource.table.reorderable", true)
+	tests.As(t, client, models.RoleAuthor).Get("/admin/forge/categories").AssertOK().AssertPropMissing("resource.table.reorderable")
 }

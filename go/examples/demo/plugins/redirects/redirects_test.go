@@ -223,7 +223,7 @@ func TestTheUsersWhoKeepTheLinksManageThemAndReadersReadThem(t *testing.T) {
 
 	for _, reader := range []*user{editor, viewer} {
 		list := client.ActingAs(reader).Get("/admin/redirects").AssertOK()
-		halogentest.AssertCanSeeTableRecords(t, list, feed.ID)
+		halogentest.ReadList(t, list).AssertCanSeeTableRecords(feed.ID)
 	}
 	client.ActingAs(writer).Get("/admin/redirects").AssertForbidden()
 

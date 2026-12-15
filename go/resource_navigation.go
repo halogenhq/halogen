@@ -12,7 +12,7 @@ import (
 // navigationPlacement is where a panel's sidebar shows a resource's item: in
 // the group labeled Group, under the item of Parent, or nowhere.
 type navigationPlacement struct {
-	Group   string
+	Group   i18n.Label
 	Parent  anyResource
 	Without bool
 }
@@ -22,7 +22,7 @@ type navigationPlacement struct {
 type resourceNavigation struct {
 	icon   schema.Icon
 	active schema.Icon
-	group  string
+	group  i18n.Label
 	sort   *int64
 	parent anyResource
 	hidden bool
@@ -45,10 +45,10 @@ func (r *Resource[M, U]) NavigationActiveIcon(icon schema.Icon) *Resource[M, U] 
 }
 
 // NavigationGroup puts the resource's item in the sidebar's group labeled
-// label, words or a catalog's label, which the panel's NavigationGroups
-// declares.
+// label, words or a catalog's label, matched by its key, which the panel's
+// NavigationGroups declares.
 func (r *Resource[M, U]) NavigationGroup[T i18n.Words](label T) *Resource[M, U] {
-	r.navigation.group, _ = wordsOf(label)
+	r.navigation.group = i18n.LabelOf(label)
 
 	return r
 }

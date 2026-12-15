@@ -3,6 +3,7 @@ use std::marker::PhantomData;
 use serde_json::Value;
 
 use crate::form::{Field, FormValue, MAX_ITEMS_FOR_PROCESSING, field, trimmed};
+use crate::i18n::Label;
 use crate::model_column::{ModelColumn, Text, TextList};
 use laravel::validation::Rule;
 
@@ -23,8 +24,8 @@ pub struct TagsInput<M> {
     field: Field,
     separator: Option<String>,
     suggestions: Vec<String>,
-    tag_prefix: Option<String>,
-    tag_suffix: Option<String>,
+    tag_prefix: Option<Label>,
+    tag_suffix: Option<Label>,
     split_keys: Vec<SplitKey>,
     color: Option<Color>,
     min_items: Option<u32>,
@@ -129,13 +130,13 @@ impl<M> TagsInput<M> {
     }
 
     /// Shows `prefix` before each tag in its chip, such as `#`. The value doesn't hold it.
-    pub fn tag_prefix(mut self, prefix: impl Into<String>) -> Self {
+    pub fn tag_prefix(mut self, prefix: impl Into<Label>) -> Self {
         self.tag_prefix = Some(prefix.into());
         self
     }
 
     /// Shows `suffix` after each tag in its chip, such as a unit. The value doesn't hold it.
-    pub fn tag_suffix(mut self, suffix: impl Into<String>) -> Self {
+    pub fn tag_suffix(mut self, suffix: impl Into<Label>) -> Self {
         self.tag_suffix = Some(suffix.into());
         self
     }
@@ -220,8 +221,8 @@ impl<M> TagsInput<M> {
             field: self.field.base(),
             separator: self.separator.clone(),
             suggestions: self.suggestions.clone(),
-            tag_prefix: self.tag_prefix.clone(),
-            tag_suffix: self.tag_suffix.clone(),
+            tag_prefix: self.tag_prefix.as_ref().map(Label::text),
+            tag_suffix: self.tag_suffix.as_ref().map(Label::text),
             split_keys: self.split_keys.clone(),
             color: self.color,
             min_items: self.min_items,

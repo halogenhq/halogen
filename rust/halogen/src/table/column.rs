@@ -28,7 +28,7 @@ pub struct Column {
     alignment: Option<Alignment>,
     width: Option<String>,
     visible_from: Option<ContainerSize>,
-    header_tooltip: Option<String>,
+    header_tooltip: Option<Label>,
     wrap_header: bool,
     vertical_alignment: Option<VerticalAlignment>,
     grow: bool,
@@ -252,7 +252,7 @@ impl Column {
             alignment: self.alignment,
             width: self.width.clone(),
             visible_from: self.visible_from,
-            header_tooltip: self.header_tooltip.clone(),
+            header_tooltip: self.header_tooltip.as_ref().map(Label::text),
             wrap_header: self.wrap_header,
             vertical_alignment: self.vertical_alignment,
             grow: self.grow,
@@ -372,7 +372,7 @@ impl Column {
         self.visible_from = Some(size);
     }
 
-    pub(crate) fn set_header_tooltip(&mut self, tooltip: String) {
+    pub(crate) fn set_header_tooltip(&mut self, tooltip: Label) {
         self.header_tooltip = Some(tooltip);
     }
 
@@ -509,7 +509,7 @@ macro_rules! column {
             }
 
             /// Shows `tooltip` on hover or focus of the header.
-            pub fn header_tooltip(mut self, tooltip: impl Into<String>) -> Self {
+            pub fn header_tooltip(mut self, tooltip: impl Into<$crate::i18n::Label>) -> Self {
                 self.column.set_header_tooltip(tooltip.into());
                 self
             }

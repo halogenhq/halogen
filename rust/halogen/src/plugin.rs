@@ -10,13 +10,13 @@
 //!
 //! #[derive(Default)]
 //! pub struct Redirects {
-//!     group: Option<&'static (dyn HasLabel + Sync)>,
+//!     group: Option<Label>,
 //! }
 //!
 //! impl Redirects {
 //!     /// Files the plugin's items under the host's sidebar `group`.
-//!     pub fn navigation_group(mut self, group: &'static (dyn HasLabel + Sync)) -> Self {
-//!         self.group = Some(group);
+//!     pub fn navigation_group(mut self, group: impl Into<Label>) -> Self {
+//!         self.group = Some(group.into());
 //!         self
 //!     }
 //! }
@@ -37,7 +37,7 @@
 //!
 //!     fn register(&self, panel: Panel<U>, config: &RedirectsConfig) -> Panel<U> {
 //!         panel
-//!             .page_with::<CheckLinkPage>(|page| match self.group {
+//!             .page_with::<CheckLinkPage>(|page| match self.group.clone() {
 //!                 Some(group) => page.navigation_group(group),
 //!                 None => page,
 //!             })
@@ -49,7 +49,7 @@
 //!     }
 //! }
 //!
-//! Panel::new(AdminPolicy::view_panel).plugin_with(Redirects::default().navigation_group(&Desk::Administration))
+//! Panel::new(AdminPolicy::view_panel).plugin_with(Redirects::default().navigation_group(Desk::Administration))
 //! ```
 //!
 //! The panel registers its plugins as it registers itself, once the application's configuration is
@@ -86,7 +86,7 @@ use crate::{Admin, Panel, PanelId};
 /// A plugin of panels whose users are `U`: what it adds to a panel, under its own ID, and what it
 /// installs in the application. The panel adds it by type, built with `Default`, as
 /// `.plugin::<Redirects>()`, or as a value configured in code for that panel, as
-/// `.plugin_with(Redirects::default().navigation_group(&Desk::Administration))`, as Filament's
+/// `.plugin_with(Redirects::default().navigation_group(Desk::Administration))`, as Filament's
 /// plugin objects are configured per panel.
 ///
 /// The value is the plugin's own builder: what the application decides in code, such as the group
@@ -731,7 +731,7 @@ impl Stylesheet {
             }
             Self::External(url) if !csp.allows(Directive::StyleSrc, url) => Some(format!(
                 "the stylesheet `{url}` is on an origin that the panel's Content Security Policy doesn't allow: add \
-                 it with `content_security_policy(|csp| csp.add(Directive::StyleSrc, [..]))`"
+                 it with `content_security_policy(Directive::StyleSrc, [..])`"
             )),
             Self::Embedded { namespace, files, path } if files.get(path).is_none() => Some(format!(
                 "the stylesheet `{namespace}/{path}` isn't in its bundle: embed the directory that holds it"
@@ -1573,7 +1573,7 @@ mod tests {
         );
         assert!(!report.contains("/build/print.css"), "{report}");
         let allowed = Panel::new(any_user::<User>)
-            .content_security_policy(|csp| csp.add(crate::csp::Directive::StyleSrc, ["https://fonts.example.com"]))
+            .content_security_policy(crate::csp::Directive::StyleSrc, ["https://fonts.example.com"])
             .stylesheet("https://fonts.example.com/map.css");
         assert_eq!(boot_report(allowed), "");
     }

@@ -30,6 +30,6 @@ func TestUnshippedOrdersComeFirstInBothDirections(t *testing.T) {
 		browser.Get("/admin/orders?sort="+sort).AssertOK().AssertProp("records.data.0.shipped_at", nil)
 	}
 	found := browser.Get("/admin/orders?search=10263&sort=number").AssertOK()
-	halogentest.AssertCountTableRecords(t, found, 1)
+	halogentest.ReadList(t, found).AssertCountTableRecords(1)
 	found.AssertProp("records.data.0.number", "10263")
 }

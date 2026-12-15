@@ -10,7 +10,6 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/table"
 
@@ -49,7 +48,7 @@ func TestWithoutProjectionAnEditorReceivesTheFeeThatItsPagesHide(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, panel)
 	}))
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	var paid map[string]any
 	for _, row := range editor.Get("/whole/forge/posts?per_page=100").AssertOK().Prop[[]map[string]any]("records.data") {

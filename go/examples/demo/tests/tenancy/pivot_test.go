@@ -10,7 +10,6 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/table"
 
@@ -65,7 +64,7 @@ func TestANameIsUniqueWithinTheTitleThatTheJoinTableLinks(t *testing.T) {
 	member("Mai Tran", "mai.tran@anvil.example.test", title(t, ctx, "anvil"))
 	first := member("Lan Pham", "lan.pham@forge.example.test", title(t, ctx, "forge"))
 	second := member("Hoa Le", "hoa.le@forge.example.test", title(t, ctx, "forge"))
-	admin := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin").WithoutRedirects()
+	admin := tests.As(t, client, models.RoleAdmin).WithoutRedirects()
 	rename := func(user *models.User) string { return "/press/forge/roster/" + strconv.FormatInt(user.ID, 10) }
 
 	// The Anvil's Mai Tran leaves the name free at The Forge.

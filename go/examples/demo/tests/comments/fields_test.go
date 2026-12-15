@@ -14,7 +14,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
-	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
@@ -50,27 +49,23 @@ func open[M any]() halogen.Policy[M, models.User] {
 }
 
 // fixture starts The Forge on its seed with a panel at /fixture that lists
-// resources, and returns it with the browser of the first member of each
-// role.
-func fixture(t *testing.T, resources ...halogen.PanelResource[models.User]) (*laraveltest.Client, func(role string) *webtest.Client) {
+// resources.
+func fixture(t *testing.T, resources ...halogen.PanelResource[models.User]) *laraveltest.Client {
 	t.Helper()
 
 	return serve(t, halogen.NewPanel("fixture", everyone).Resources(resources...))
 }
 
 // serve starts The Forge on its seed with panel, drawn by the fixture
-// renderer, and returns it with the browser of the first member of each
-// role.
-func serve(t *testing.T, panel *halogen.Panel[models.User]) (*laraveltest.Client, func(role string) *webtest.Client) {
+// renderer.
+func serve(t *testing.T, panel *halogen.Panel[models.User]) *laraveltest.Client {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
 	panel.Renderer(renderer)
-	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+
+	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, renderer, panel)
 	}))
-	as := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
-
-	return client, func(role string) *webtest.Client { return as(client.Client.NewBrowser(), role).WithoutRedirects() }
 }
 
 // forgeSections are The Forge's sections, of the title whose ID is 1.
@@ -108,8 +103,8 @@ func TestTheHooksAroundAReorderSeeTheSectionsInTheirNewOrder(t *testing.T) {
 			after = slugs(records)
 			return nil
 		})
-	client, as := fixture(t, sections)
-	editor := as("editor")
+	client := fixture(t, sections)
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	order := []string{"releases", "news", "industry", "tutorials", "databases", "web", "opinion"}
 
 	halogentest.Reorder(editor.From("/fixture/categories"), "/fixture/categories", order...).AssertFound()
@@ -154,13 +149,13 @@ func TestAReadOnlyTableRefusesItsReorder(t *testing.T) {
 					}
 				})
 		})
-	_, as := fixture(t, sections)
+	client := fixture(t, sections)
 
-	as("viewer").Get("/fixture/categories").AssertOK().
+	tests.As(t, client, models.RoleViewer).WithoutRedirects().Get("/fixture/categories").AssertOK().
 		AssertProp("resource.table.readOnly", true).
 		AssertPropMissing("resource.table.reorderable")
-	halogentest.Reorder(as("viewer").From("/fixture/categories"), "/fixture/categories", "releases").AssertForbidden()
-	as("editor").Get("/fixture/categories").AssertOK().AssertProp("resource.table.reorderable", true)
+	halogentest.Reorder(tests.As(t, client, models.RoleViewer).WithoutRedirects().From("/fixture/categories"), "/fixture/categories", "releases").AssertForbidden()
+	tests.As(t, client, models.RoleEditor).WithoutRedirects().Get("/fixture/categories").AssertOK().AssertProp("resource.table.reorderable", true)
 }
 
 // venue is a fixture of a venue with the count of its meetups, which the
@@ -199,7 +194,7 @@ func TestACountEntryCountsTheRelatedResourcesRecordsForItsUser(t *testing.T) {
 			return query.WhereEq("online", false)
 		}).
 		Table(func(m *meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) })
-	client, as := fixture(t, venues, meetups)
+	client := fixture(t, venues, meetups)
 	ctx := client.Context()
 	busiest, err := model.Query[venue]().WithCount("meetups").OrderByCountDesc("meetups").First(ctx)
 	if err != nil {
@@ -211,8 +206,8 @@ func TestACountEntryCountsTheRelatedResourcesRecordsForItsUser(t *testing.T) {
 	}
 	page := "/fixture/venues/" + strconv.FormatInt(busiest.ID, 10)
 
-	as("editor").Get(page).AssertOK().AssertProp("record.meetups_count", float64(onSite))
-	as("author").Get(page).AssertOK().AssertProp("record.meetups_count", nil)
+	tests.As(t, client, models.RoleEditor).WithoutRedirects().Get(page).AssertOK().AssertProp("record.meetups_count", float64(onSite))
+	tests.As(t, client, models.RoleAuthor).WithoutRedirects().Get(page).AssertOK().AssertProp("record.meetups_count", nil)
 }
 
 func TestAListSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T) {
@@ -240,7 +235,7 @@ func TestAListSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T
 					return ""
 				})
 		})
-	client, as := fixture(t, posts)
+	client := fixture(t, posts)
 	ctx := client.Context()
 	shortest, err := model.Query[models.Post]().WhereEq("publication_id", 1).OrderByRaw("length(title)").OrderBy("id").First(ctx)
 	if err != nil {
@@ -250,7 +245,7 @@ func TestAListSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	editor := as("editor")
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 
 	editor.Get("/fixture/posts").AssertOK().
 		AssertProp("resource.table.searchable", true).
@@ -277,7 +272,7 @@ func TestARelationshipFilterKeepsToTheRecordsItsQueryOffers(t *testing.T) {
 						return query.WhereEq("role", models.RoleAuthor)
 					}))
 		})
-	client, as := fixture(t, posts)
+	client := fixture(t, posts)
 	ctx := client.Context()
 	written, err := model.Query[models.Post]().With("user").WhereEq("publication_id", 1).Get(ctx)
 	if err != nil {
@@ -297,7 +292,7 @@ func TestARelationshipFilterKeepsToTheRecordsItsQueryOffers(t *testing.T) {
 	if author == nil || editor == nil {
 		t.Fatal("the seed's Forge has no post by an author and one by an editor")
 	}
-	staff := as("editor")
+	staff := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 
 	staff.Get("/fixture/posts?search="+url.QueryEscape(author.Email)).AssertOK().
 		AssertProp("records.total", float64(byWriter[author.ID]))
@@ -333,7 +328,7 @@ func TestAListsOwnQueriesKeepToTheTenantTheResourceAndTheTrash(t *testing.T) {
 						return query.WhereEq("status", models.CommentStatusSpam).OrWhere("ip_address", "=", flagged)
 					}))
 		})
-	client, as := serve(t, halogen.NewPanel("fixture", everyone).Tenant[models.Publication]().Resources(posts, comments))
+	client := serve(t, halogen.NewPanel("fixture", everyone).Tenant[models.Publication]().Resources(posts, comments))
 	ctx := client.Context()
 	anvil, err := model.Query[models.Publication]().WhereEq("slug", "anvil").First(ctx)
 	if err != nil {
@@ -361,15 +356,17 @@ func TestAListsOwnQueriesKeepToTheTenantTheResourceAndTheTrash(t *testing.T) {
 	elsewhere := comment("Approved at The Anvil", anvilPost.ID, models.CommentStatusApproved, &flagged, nil)
 	trashed := comment("Approved and deleted", forgePost.ID, models.CommentStatusApproved, &flagged, &deleted)
 	outside := []any{pending.ID, elsewhere.ID, trashed.ID}
-	editor := as("editor")
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 
 	searched := editor.Get("/fixture/forge/comments?search=either@example.test").AssertOK()
-	halogentest.AssertCountTableRecords(t, searched, 2)
-	halogentest.AssertCanSeeTableRecords(t, searched, approved.ID, spam.ID)
-	halogentest.AssertCanNotSeeTableRecords(t, searched, outside...)
+	halogentest.ReadList(t, searched).
+		AssertCountTableRecords(2).
+		AssertCanSeeTableRecords(approved.ID, spam.ID).
+		AssertCanNotSeeTableRecords(outside...)
 
 	tab := editor.Get("/fixture/forge/comments?tab=flagged&search=either@example.test").AssertOK()
-	halogentest.AssertCountTableRecords(t, tab, 1)
-	halogentest.AssertCanSeeTableRecords(t, tab, spam.ID)
-	halogentest.AssertCanNotSeeTableRecords(t, tab, outside...)
+	halogentest.ReadList(t, tab).
+		AssertCountTableRecords(1).
+		AssertCanSeeTableRecords(spam.ID).
+		AssertCanNotSeeTableRecords(outside...)
 }

@@ -17,7 +17,7 @@ import (
 func TestATouringSpeakerJoinsEverySelectedMeetupOrNone(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	organiser := moderator(t, client)
+	organiser := tests.As(t, client, models.RoleModerator)
 	meetups, err := model.Query[models.Meetup]().OrderBy("id").Limit(2).Get(ctx)
 	if err != nil || len(meetups) < 2 {
 		t.Fatalf("the seed holds %d meetups: %v", len(meetups), err)

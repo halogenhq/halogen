@@ -132,11 +132,11 @@ After a run, the dashboard reloads the widget's prop and `navigationBadges`. The
 
 ## Testing
 
-`halogentest.TableWidgetData[W]` reads the table's data from the page, or from the partial reload of the widget's prop that the browser sends, and checks it against the contract. It returns the `schema.TableWidgetData`: the page of records, what the user may do to each, their record actions and the query that read them, whose `Tab` names the open tab. The resource's list assertions check the records that a tab or a filter keeps:
+`halogentest.TableWidgetData[W]` reads the table's data from the page, or from the partial reload of the widget's prop that the browser sends, and checks it against the contract. It returns the `schema.TableWidgetData`: the page of records, what the user may do to each, their record actions and the query that read them, whose `Tab` names the open tab. `halogentest.AssertWidgetVisible[W]` and `AssertWidgetHidden[W]` check who sees the widget.
+
+Check the records that a tab or a filter keeps on the resource's own list, which `halogentest.ReadList` reads. Its `AssertCanSeeTableRecords` and `AssertCanNotSeeTableRecords` take the records' route keys:
 
 ::include[../../../go/examples/shop/docs/widgets/table-widgets/tests/orders_test.go#widgets/table-widgets/8]{meta='title="tests/orders_test.go"'}
-
-`halogentest.AssertCanSeeTableRecords` and `AssertCanNotSeeTableRecords` take the records' route keys, and `halogentest.AssertWidgetVisible[W]` and `AssertWidgetHidden[W]` check who sees the widget.
 
 ## See also
 

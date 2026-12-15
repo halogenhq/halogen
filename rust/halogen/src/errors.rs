@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use laravel::http::StatusCode;
 
 use crate::Notification;
+use crate::i18n::Label;
 use crate::schema::{self, Status};
 
 /// The panel's error notifications: on unless
@@ -14,7 +15,8 @@ use crate::schema::{self, Status};
 #[derive(Debug, Clone)]
 pub(crate) struct ErrorNotifications {
     pub(crate) enabled: bool,
-    pub(crate) statuses: BTreeMap<u16, schema::ErrorNotification>,
+    /// The title and the body of each status's toast.
+    pub(crate) statuses: BTreeMap<u16, (Label, Label)>,
 }
 
 impl Default for ErrorNotifications {
@@ -31,10 +33,19 @@ impl ErrorNotifications {
         self.enabled
     }
 
-    /// The panel's own wording, by status, which the renderer uses for the requests that fail outside
-    /// a page.
-    pub(crate) fn statuses(&self) -> &BTreeMap<u16, schema::ErrorNotification> {
-        &self.statuses
+    /// The panel's own wording in the request's locale, by status, which the renderer uses for the
+    /// requests that fail outside a page.
+    pub(crate) fn statuses(&self) -> BTreeMap<u16, schema::ErrorNotification> {
+        self.statuses
+            .iter()
+            .map(|(status, (title, body))| {
+                let worded = schema::ErrorNotification {
+                    title: title.text(),
+                    body: Some(body.text()),
+                };
+                (*status, worded)
+            })
+            .collect()
     }
 
     /// The danger toast of a request that failed with `status`: the panel's wording of the status, or
@@ -45,13 +56,7 @@ impl ErrorNotifications {
             return None;
         }
         let toast = match self.statuses.get(&status.as_u16()) {
-            Some(schema::ErrorNotification { title, body }) => {
-                let toast = Notification::new(title);
-                match body {
-                    Some(body) => toast.body(body),
-                    None => toast,
-                }
-            }
+            Some((title, body)) => Notification::new(title.text()).body(body.clone()),
             None => Notification::new(title()),
         };
         Some(toast.status(Status::Danger))
@@ -87,17 +92,14 @@ pub(crate) fn debug_detail(error: &laravel::Error, debug: bool) -> Option<String
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::TestCatalog;
 
     #[test]
     fn a_status_takes_the_panels_wording_or_else_halogens() {
         let mut notifications = ErrorNotifications::default();
-        notifications.statuses.insert(
-            413,
-            schema::ErrorNotification {
-                title: "Too large to save".into(),
-                body: Some("Attach files under 16 MB.".into()),
-            },
-        );
+        notifications
+            .statuses
+            .insert(413, ("Too large to save".into(), "Attach files under 16 MB.".into()));
         let worded: schema::Notification = notifications
             .toast(StatusCode::PAYLOAD_TOO_LARGE, || "unused".into())
             .unwrap()
@@ -110,6 +112,20 @@ mod tests {
             .unwrap()
             .into();
         assert_eq!((own.title.as_str(), own.body), ("Gone", None));
+    }
+
+    #[test]
+    fn a_status_may_be_worded_by_a_catalogs_keys() {
+        let mut notifications = ErrorNotifications::default();
+        notifications.statuses.insert(
+            404,
+            (TestCatalog::Calendar.into(), "Someone deleted the meetup.".into()),
+        );
+        let worded = &notifications.statuses()[&404];
+        assert_eq!(
+            (worded.title.as_str(), worded.body.as_deref()),
+            ("Calendar", Some("Someone deleted the meetup."))
+        );
     }
 
     #[test]

@@ -70,7 +70,7 @@ func TestViewAndDashboard(t *testing.T) {
 	manager := halogentest.NewRelationManager("/admin/orders/"+order.Number, "items")
 	page := browser.Get(manager.ViewPageURL()).AssertOK()
 	halogentest.ReadInfolist(t, page).AssertInfolistEntryState("number", order.Number)
-	halogentest.ReadRelationManager(t, page, "items").AssertCanSeeRecords(item.ID).AssertCanNotSeeRecords(other.ID)
+	halogentest.ReadRelationManager(t, page, "items").AssertCanSeeTableRecords(item.ID).AssertCanNotSeeTableRecords(other.ID)
 	home := browser.Get("/admin").AssertOK()
 	stats := halogentest.StatsOverviewData[widgets.ShopOverview](t, home)
 	weeks := halogentest.ChartData[widgets.RevenuePerWeek](t, home)

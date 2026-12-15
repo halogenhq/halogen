@@ -70,7 +70,9 @@ pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStr
     let navigation_icon = navigation::icon(args.navigation_icon.as_ref());
     let navigation_group = match &args.navigation_group {
         Some(group) => {
-            quote_spanned!(group.span()=> ::core::option::Option::Some(|| ::halogen::HasLabel::label(&#group)))
+            quote_spanned!(group.span()=>
+                ::core::option::Option::Some(|| -> ::halogen::i18n::Label { ::core::convert::Into::into(#group) })
+            )
         }
         None => quote!(::core::option::Option::None),
     };

@@ -188,7 +188,7 @@ pub(super) enum Denied {
 pub(super) struct Authorization {
     pub(super) denied: Denied,
     /// The message of a denial that gives none of its own.
-    pub(super) message: Option<String>,
+    pub(super) message: Option<Label>,
 }
 
 impl Authorization {
@@ -204,7 +204,7 @@ impl Authorization {
             .flatten()
             .filter(|denial| denial.status().as_u16() == 403)
             .map(|denial| denial.to_string());
-        own.or_else(|| self.message.clone())
+        own.or_else(|| self.message.as_ref().map(Label::text))
     }
 }
 
@@ -558,7 +558,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// The message that [`authorization_tooltip`](Self::authorization_tooltip) and
     /// [`authorization_notification`](Self::authorization_notification) show for a denial that
     /// gives none of its own, such as a policy's `false`.
-    pub fn authorization_message(mut self, message: impl Into<String>) -> Self {
+    pub fn authorization_message(mut self, message: impl Into<Label>) -> Self {
         self.authorization.message = Some(message.into());
         self
     }
@@ -794,10 +794,15 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
 }
 
 impl<M, I> ActionDefinition<M, I> {
-    /// The trigger's label as the definition gives it, which [`localized`] words in each request's
+    /// The words that the definition gives the action, which [`localized`] words in each request's
     /// locale.
-    pub(super) fn trigger_label(&self) -> Option<Label> {
-        self.trigger.label.clone()
+    pub(super) fn words(&self) -> Words {
+        Words {
+            modal_heading: self.modal.heading.clone(),
+            modal_description: self.modal.description.clone(),
+            modal_submit_action_label: self.modal.submit_action_label.clone(),
+            ..self.trigger.words()
+        }
     }
 
     /// Whether the rows show the run's outcome at once, with [`optimistic`](ActionDefinition::optimistic)
@@ -851,11 +856,35 @@ impl<M: 'static> ActionDefinition<M, ()> {
     }
 }
 
-/// `schema`, which an action's definition builds once, as the panel boots, with its trigger's `label`
-/// worded in the request's locale, as a label from a catalog's key is.
-pub(super) fn localized(mut schema: schema::Action, label: Option<&Label>) -> schema::Action {
-    if let Some(label) = label {
+/// The words that an action shows: its trigger's label and tooltip, and its modal's heading,
+/// description and submit label, each words or a catalog's key.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Words {
+    pub(crate) label: Option<Label>,
+    pub(crate) tooltip: Option<Label>,
+    pub(crate) modal_heading: Option<Label>,
+    pub(crate) modal_description: Option<Label>,
+    pub(crate) modal_submit_action_label: Option<Label>,
+}
+
+/// `schema`, which an action's definition builds once, as the panel boots, with its `words` worded in
+/// the request's locale, as a label from a catalog's key is.
+pub(super) fn localized(mut schema: schema::Action, words: &Words) -> schema::Action {
+    let text = |label: &Option<Label>| label.as_ref().map(Label::text);
+    if let Some(label) = &words.label {
         schema.label = label.text();
+    }
+    if words.tooltip.is_some() {
+        schema.tooltip = text(&words.tooltip);
+    }
+    if words.modal_heading.is_some() {
+        schema.modal_heading = text(&words.modal_heading);
+    }
+    if words.modal_description.is_some() {
+        schema.modal_description = text(&words.modal_description);
+    }
+    if words.modal_submit_action_label.is_some() {
+        schema.modal_submit_action_label = text(&words.modal_submit_action_label);
     }
     schema
 }
@@ -1082,5 +1111,35 @@ mod tests {
             Some("Ask an editor.".into())
         );
         assert_eq!(shown(&fallback, Access::deny("Not yours.")), Some("Not yours.".into()));
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    fn an_actions_words_follow_the_requests_locale(_app: laravel::Application) {
+        let definition = ActionDefinition::<(), ()>::new()
+            .label(crate::i18n::TestCatalog::Calendar)
+            .tooltip(crate::i18n::TestCatalog::Calendar)
+            .modal_heading(crate::i18n::TestCatalog::Calendar)
+            .modal_description("Plan the week.")
+            .modal_submit_action_label(crate::i18n::TestCatalog::Calendar);
+        let schema = definition.to_schema("open-calendar");
+        assert_eq!(schema.modal_heading.as_deref(), Some("Calendar"));
+        crate::i18n::set_locale("vi");
+        let localized = localized(schema, &definition.words());
+        assert_eq!(
+            (
+                localized.label.as_str(),
+                localized.tooltip.as_deref(),
+                localized.modal_heading.as_deref(),
+                localized.modal_description.as_deref(),
+                localized.modal_submit_action_label.as_deref(),
+            ),
+            ("Lịch", Some("Lịch"), Some("Lịch"), Some("Plan the week."), Some("Lịch"))
+        );
     }
 }

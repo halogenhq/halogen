@@ -23,11 +23,11 @@ import (
 func TestAnEditorPublishesTheDraftAsTheirPageShowedIt(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	events := eventtest.New(client)
 
 	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
-	state := halogentest.AssertRecordActionVisible(t, page, "", "publish")
+	state := halogentest.AssertRecordActionVisible(t, page, "publish")
 	if state.Version == nil || state.Version.String() != "0" {
 		t.Fatalf("Publish carries the version %v, not the page's", state.Version)
 	}
@@ -40,20 +40,19 @@ func TestAnEditorPublishesTheDraftAsTheirPageShowedIt(t *testing.T) {
 		t.Fatal("a run from a version that a save overtook published the post")
 	}
 
-	state = halogentest.AssertRecordActionVisible(t, editor.Get("/admin/forge/posts/5/edit").AssertOK(), "", "publish")
+	state = halogentest.AssertRecordActionVisible(t, editor.Get("/admin/forge/posts/5/edit").AssertOK(), "publish")
 	halogentest.CallActionAsShown(editor.WithoutRedirects(), "/admin/forge/posts/5", "publish", *state.Version, nil).AssertFound()
 	if post := postWithID(t, ctx, 5); !post.Published || post.Stage != models.StageReady {
 		t.Fatalf("the run left the post %+v", post)
 	}
 	halogentest.AssertActionEvent(t, events, func(e halogen.ActionRan) bool { return e.Action == "publish" && e.Key == "5" })
-	halogentest.AssertRecordActionHidden(t, editor.Get("/admin/forge/posts/5/edit").AssertOK(), "", "publish")
+	halogentest.AssertRecordActionHidden(t, editor.Get("/admin/forge/posts/5/edit").AssertOK(), "publish")
 }
 
 func TestPublishsModalNamesTheHeadlineThatReadersWillSee(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	editor := actAs(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	post := postWithID(t, ctx, 5)
 
 	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
@@ -69,7 +68,7 @@ func TestPublishsModalNamesTheHeadlineThatReadersWillSee(t *testing.T) {
 	}
 
 	// The modal shows a record that offers the action alone.
-	contributor := actAs(client.Client.NewBrowser(), "contributor")
+	contributor := tests.As(t, client, models.RoleContributor)
 	contributor.Get("/admin/forge/posts/2/edit?action=publish&record=2").AssertOK().ReloadOnly("actionModal").AssertForbidden()
 }
 
@@ -89,34 +88,34 @@ func headerAction(t *testing.T, page *webtest.Response, name string) map[string]
 
 func TestTheRowsOfferPublishToThoseWhoMayPublish(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
 	// Post 2 is the contributor's draft, which an editor publishes.
-	contributor := actAs(client.Client.NewBrowser(), "contributor").Get("/admin/forge/posts?search=Laravel").AssertOK()
-	halogentest.AssertRecordActionHidden(t, contributor, "2", "publish")
-	halogentest.AssertBulkActionNotAllowed(t, contributor, "2", "publish-selected")
-	halogentest.AssertRecordActionEnabled(t, contributor, "2", "edit")
+	contributor := tests.As(t, client, models.RoleContributor).Get("/admin/forge/posts?search=Laravel").AssertOK()
+	halogentest.ReadList(t, contributor).
+		AssertRecordActionHidden("2", "publish").
+		AssertBulkActionNotAllowed("2", "publish-selected").
+		AssertRecordActionEnabled("2", "edit")
 
-	editor := actAs(client.Client.NewBrowser(), "editor").Get("/admin/forge/posts?search=Laravel").AssertOK()
-	halogentest.AssertRecordActionEnabled(t, editor, "2", "publish")
-	halogentest.AssertBulkActionAllowed(t, editor, "2", "publish-selected")
+	editor := tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts?search=Laravel").AssertOK()
+	halogentest.ReadList(t, editor).
+		AssertRecordActionEnabled("2", "publish").
+		AssertBulkActionAllowed("2", "publish-selected")
 }
 
 // The case actions/bulk-action checks each post's outcome.
 func TestPublishSelectedDispatchesTheRunOfTheReadyPost(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	events := eventtest.New(client)
 
-	halogentest.CallBulkAction(editor.WithoutRedirects(), "/admin/forge/posts", "publish-selected", []string{"1", "2", "4"}, nil).AssertFound()
+	halogentest.CallBulkAction(editor.WithoutRedirects(), "/admin/forge/posts", "publish-selected", []any{"1", "2", "4"}, nil).AssertFound()
 	halogentest.AssertActionEvent(t, events, func(e halogen.BulkActionRan) bool { return e.Key == "4" })
 }
 
 func TestAnEditorSyncsThePartnerFeedFromTheListsHeader(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	editor := actAs(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +147,7 @@ func TestAnEditorSyncsThePartnerFeedFromTheListsHeader(t *testing.T) {
 	}
 
 	// A writer neither sees the sync nor runs it.
-	author := actAs(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 	halogentest.AssertHeaderActionHidden(t, author.Get("/admin/forge/posts").AssertOK(), "sync-partner-feed")
 	halogentest.CallResourceAction(author, "/admin/forge/posts", "sync-partner-feed", nil).AssertForbidden()
 	feed.AssertSentCount(1)
@@ -167,8 +166,7 @@ func postWithID(t *testing.T, ctx context.Context, id int64) models.Post {
 func TestScheduleInsteadOpensOnPublishsTimeAndPlansThePost(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
-	editor := actAs(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	nextYear := date.Now(ctx).UTC().AddDate(1, 0, 0).Truncate(time.Minute)
 
 	list := editor.Get("/admin/forge/posts").AssertOK()
@@ -202,6 +200,6 @@ func TestScheduleInsteadOpensOnPublishsTimeAndPlansThePost(t *testing.T) {
 	}
 
 	// A contributor may not schedule an editor's post.
-	contributor := actAs(client.Client.NewBrowser(), "contributor")
+	contributor := tests.As(t, client, models.RoleContributor)
 	halogentest.CallFooterAction(contributor, "/admin/forge/posts/2", "publish", "schedule-post", map[string]any{"publish_on": nextYear}).AssertForbidden()
 }

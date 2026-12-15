@@ -19,7 +19,7 @@ Send the choices in the [list URL](../tables/index.md#query-and-access). This te
 
 ::include[../../../go/examples/shop/docs/testing/tables/tests/products_test.go#testing/tables/1]{meta='title="tests/products_test.go"'}
 
-The record assertions take route keys, which are slugs for products. They check membership. Use `AssertProp` on a particular position to check order. Pick an explicit sort if search relevance can vary by database.
+`halogentest.ReadList(t, page)` checks the page against the contract and returns its table. Each assertion returns the table again, so one chain covers the columns, the filters, the records and their number. A record is named by its route key, a slug for a product and an ID for an order's item. `AssertCanSeeTableRecords` checks that the records are on the page, whatever their position. Use `AssertProp` on a particular position to check the order, with an explicit sort when search relevance can vary by database.
 
 | Query | What to check |
 |---|---|
@@ -31,7 +31,7 @@ The record assertions take route keys, which are slugs for products. They check 
 | `filter[low_stock]=true` | Shop's named filter keeps products with fewer than ten units. |
 | `per_page=25&page=2` | The page starts after the first 25 matches. |
 
-For a lazily loaded list, pass the response through `halogentest.LoadTable(t, response)` before checking records. It requests the deferred props and returns the original response if the records are already present.
+A list whose table loads after the page has no records in its first response, and `ReadList` fails with that reason. Pass the response through `halogentest.LoadTable(t, response)`, which requests the deferred props and returns the original response when the records are already there, and read the list from what it returns.
 
 ## Open a tab, a group or a sort of several levels
 
@@ -48,7 +48,7 @@ Only `tab` opens a tab. A `filter[tab]` is a filter like any other, which a tabl
 
 ## Count the records
 
-`halogentest.AssertCountTableRecords` checks the paginator's total when present. With [simple or cursor pagination](../tables/pagination.md), it counts the records on this page.
+`AssertCountTableRecords` checks the paginator's total when the list counts one. With [simple or cursor pagination](../tables/pagination.md), it counts the records on this page.
 
 Test a count limit on both sides of the threshold. On page one, a limit of 10,000 gives a total of 10,001 when there are more matches. Narrow the search below that limit and check the exact total.
 

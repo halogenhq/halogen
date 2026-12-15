@@ -192,7 +192,7 @@ impl Plugin<User> for Extras {
                     .group(Desk::Marketing),
             )
             .multi_factor_authentication_provider(Codes("sms"))
-            .content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.extras.example"]))
+            .content_security_policy(Directive::ImgSrc, ["https://cdn.extras.example"])
             .widget::<Uptime>()
     }
 }
@@ -240,8 +240,8 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for Dusk {
     }
 }
 
-/// A plugin that builds a policy of its own, which drops the host's sources, and sends the reports
-/// to its own service.
+/// A plugin that sends the policy's reports to its own service, where the host sends them to the
+/// panel.
 #[derive(Default)]
 struct Reporter;
 
@@ -251,9 +251,7 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for Reporter {
     type Config = ();
 
     fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
-        panel.content_security_policy(|_| {
-            halogen::csp::ContentSecurityPolicy::default().report_to("https://reports.example/csp")
-        })
+        panel.content_security_policy_report_to("https://reports.example/csp")
     }
 }
 
@@ -280,10 +278,8 @@ fn host<D: Dashboard<User = User>>() -> Panel<User> {
                 .group(Desk::Catalog),
         )
         .multi_factor_authentication(MultiFactorAuthentication::new().provider(Codes("voice")))
-        .content_security_policy(|csp| {
-            csp.add(Directive::ImgSrc, ["https://cdn.host.example"])
-                .report_to_panel()
-        })
+        .content_security_policy(Directive::ImgSrc, ["https://cdn.host.example"])
+        .content_security_policy_report_to_panel()
 }
 
 fn create() -> Application {
@@ -421,15 +417,11 @@ fn a_plugin_that_sets_what_the_host_set_is_named_in_the_boot_report() {
 }
 
 #[test]
-fn a_plugin_that_replaces_the_hosts_policy_is_named_in_the_boot_report() {
+fn a_plugin_that_moves_the_hosts_reports_is_named_in_the_boot_report() {
     let report = boot_report(&panel().plugin::<Reporter>());
     assert!(
-        report.contains("the `reporter` plugin: its `content_security_policy` drops a source that an earlier call"),
-        "{report}"
-    );
-    assert!(
         report.contains(
-            "the `reporter` plugin: it sets `ContentSecurityPolicy::report_to`, which the panel sets as well"
+            "the `reporter` plugin: it sets `content_security_policy_report_to`, which the panel sets as well"
         ),
         "{report}"
     );

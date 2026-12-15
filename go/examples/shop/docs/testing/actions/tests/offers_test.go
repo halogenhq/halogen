@@ -20,10 +20,11 @@ func TestOnlyAnOpenOrderOffersToShip(t *testing.T) {
 	})
 
 	page := client.ActingAs(&staff).Get("/admin/orders?search=8700").AssertOK()
-	halogentest.AssertRecordActionVisible(t, page, pending.Number, "mark-as-shipped")
-	halogentest.AssertRecordActionHidden(t, page, delivered.Number, "mark-as-shipped")
-	halogentest.AssertRecordActionHidden(t, page, pending.Number, "delete")
-	halogentest.AssertBulkActionVisible(t, page, "mark-selected-as-shipped")
+	halogentest.ReadList(t, page).
+		AssertRecordActionVisible(pending.Number, "mark-as-shipped").
+		AssertRecordActionHidden(delivered.Number, "mark-as-shipped").
+		AssertRecordActionHidden(pending.Number, "delete").
+		AssertBulkActionVisible("mark-selected-as-shipped")
 	halogentest.AssertActionHasLabel(t, page, "mark-selected-as-shipped", "Mark as shipped")
 }
 

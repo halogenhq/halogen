@@ -2,7 +2,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use laravel::time::Span;
+use laravel::time::{Span, ZonedDateTimeArithmetic};
 
 use crate::resource::BoxFuture;
 
@@ -93,7 +93,7 @@ impl<S: CollaborationDraftStore> PanelDrafts for Store<S> {
 #[derive(Clone)]
 pub(crate) struct Drafts {
     pub(crate) store: Arc<dyn PanelDrafts>,
-    pub(crate) retention: Span,
+    pub(crate) retention: ZonedDateTimeArithmetic,
 }
 
 impl Drafts {
@@ -101,7 +101,7 @@ impl Drafts {
     pub(crate) fn of<S: CollaborationDraftStore>() -> Self {
         Self {
             store: Arc::new(Store::<S>(PhantomData)),
-            retention: Span::new().days(DEFAULT_RETENTION_DAYS),
+            retention: Span::new().days(DEFAULT_RETENTION_DAYS).into(),
         }
     }
 }

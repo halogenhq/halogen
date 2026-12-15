@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/auth/social"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/schema"
 )
@@ -41,9 +42,10 @@ func NewProvider(name social.Provider) *Provider {
 	return &Provider{settings: accountsession.SocialProvider{Name: name}}
 }
 
-// Label sets the name on the provider's button.
-func (p *Provider) Label(label string) *Provider {
-	p.settings.Label = label
+// Label sets the name on the provider's button: words, or a catalog's
+// label, which reads in the request's locale.
+func (p *Provider) Label[T i18n.Words](label T) *Provider {
+	p.settings.Label = i18n.LabelOf(label)
 
 	return p
 }

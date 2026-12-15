@@ -15,15 +15,15 @@ import (
 // asks for JSON, as the renderer's does, so invalid input is a 422 with its
 // fields' errors:
 //
-//	halogentest.FooterActionModal(t, editor, "/admin/posts", "publish", "schedule-post", "5", map[string]any{"published_at": at}).
+//	halogentest.FooterActionModal(t, editor, "/admin/posts", "publish", "schedule-post", 5, map[string]any{"published_at": at}).
 //		AssertOK().AssertProp("actionModal.fill.publish_on", at)
-func FooterActionModal(t testing.TB, browser *webtest.Client, page, name, footer, key string, parent any) *webtest.Response {
+func FooterActionModal(t testing.TB, browser *webtest.Client, page, name, footer string, key, parent any) *webtest.Response {
 	t.Helper()
 	input, err := json.Marshal(parent)
 	if err != nil {
 		t.Fatalf("the input of the %s action doesn't encode: %v", name, err)
 	}
-	query := url.Values{"action": {name + "." + footer}, "record": {key}, "input": {string(input)}}
+	query := url.Values{"action": {name + "." + footer}, "record": {keyText(key)}, "input": {string(input)}}
 
 	return browser.WithHeader("Accept", "application/json").Get(page + "?" + query.Encode()).AssertOK().ReloadOnly("actionModal")
 }

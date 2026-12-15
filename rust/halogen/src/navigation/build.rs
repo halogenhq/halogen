@@ -9,13 +9,14 @@ use serde_json::Value;
 
 use super::items::{NavigationItem, NavigationParent, Registered, Target};
 use super::{NavigationBuilder, NavigationGroup};
+use crate::Resource;
 use crate::cluster::ClusterInfo;
 use crate::http::PanelUser;
+use crate::i18n::Label;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::BoxAbility;
 use crate::schema::{self, Icon};
-use crate::{HasLabel, Resource};
 
 /// The path of the panel's Activity page under the panel, or under its tenant.
 pub(super) const ACTIVITY_PATH: &str = "/activity";
@@ -57,7 +58,7 @@ pub(super) async fn is_visible<U: PanelUser>(
 
 /// An item of the navigation before it joins its group and its parent.
 pub(super) struct Entry {
-    pub(super) group: Option<String>,
+    pub(super) group: Option<Label>,
     /// The resource or the page whose item it is, which a child names as its parent.
     pub(super) target: Option<TypeId>,
     pub(super) parent: Option<TypeId>,
@@ -157,7 +158,7 @@ async fn page_entry<U: PanelUser>(
     }
     let url = page_url(panel, page);
     Ok(Some(Entry {
-        group: navigation.group.map(HasLabel::label),
+        group: navigation.group,
         target: Some(page.page_type()),
         parent: navigation.parent.map(|parent| parent.registered().id),
         item: schema::NavigationItem {
@@ -362,24 +363,32 @@ async fn activity_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> 
     }))
 }
 
+/// The groups of `entries`, headed in the request's locale: the group without a label, then the
+/// `declared` groups, then any other group in the order its first item comes, each matched by its
+/// label's key.
 pub(super) fn group(declared: &[NavigationGroup], mut entries: Vec<Entry>) -> Vec<schema::NavigationGroup> {
     entries.sort_by_key(|entry| (entry.item.sort.is_none(), entry.item.sort));
+    let mut keys: Vec<Option<Label>> = vec![None];
     let mut groups: Vec<schema::NavigationGroup> = vec![schema::NavigationGroup::default()];
-    groups.extend(declared.iter().map(|group| schema::NavigationGroup {
-        label: Some(group.label.clone()),
-        icon: group.icon,
-        collapsible: group.collapsible,
-        collapsed: group.collapsed,
-        items: Vec::new(),
-    }));
+    for group in declared {
+        keys.push(Some(group.label.clone()));
+        groups.push(schema::NavigationGroup {
+            label: Some(group.label.text()),
+            icon: group.icon,
+            collapsible: group.collapsible,
+            collapsed: group.collapsed,
+            items: Vec::new(),
+        });
+    }
     for Entry { group, item, .. } in nest(entries) {
-        let index = match groups.iter().position(|known| known.label == group) {
+        let index = match keys.iter().position(|known| same_group(known.as_ref(), group.as_ref())) {
             Some(index) => index,
             None => {
                 groups.push(schema::NavigationGroup {
-                    label: group,
+                    label: group.as_ref().map(Label::text),
                     ..schema::NavigationGroup::default()
                 });
+                keys.push(group);
                 groups.len() - 1
             }
         };
@@ -389,6 +398,15 @@ pub(super) fn group(declared: &[NavigationGroup], mut entries: Vec<Entry>) -> Ve
     groups
 }
 
+/// Whether two items' groups are one: both without a group, or both with the same label's key.
+fn same_group(group: Option<&Label>, other: Option<&Label>) -> bool {
+    match (group, other) {
+        (None, None) => true,
+        (Some(group), Some(other)) => group.matches(other),
+        _ => false,
+    }
+}
+
 /// `entries` with each child moved under its parent's item, after the parent's other children: a
 /// child whose parent the user doesn't see in the child's group stays in its place.
 fn nest(entries: Vec<Entry>) -> Vec<Entry> {
@@ -396,9 +414,11 @@ fn nest(entries: Vec<Entry>) -> Vec<Entry> {
         .iter()
         .map(|entry| {
             let parent = entry.parent?;
-            entries
-                .iter()
-                .position(|other| other.parent.is_none() && other.target == Some(parent) && other.group == entry.group)
+            entries.iter().position(|other| {
+                other.parent.is_none()
+                    && other.target == Some(parent)
+                    && same_group(other.group.as_ref(), entry.group.as_ref())
+            })
         })
         .collect();
     let mut nested: Vec<Option<Entry>> = entries.into_iter().map(Some).collect();
@@ -512,7 +532,7 @@ struct Child {
     name: String,
     /// The type of the resource or the page that the item stands for, if any.
     id: Option<TypeId>,
-    group: Option<String>,
+    group: Option<Label>,
     parent: Registered,
     /// The cluster that the item's resource or page joins, whose sub-navigation doesn't nest.
     cluster: Option<ClusterInfo>,
@@ -562,7 +582,7 @@ fn declared_children<U: 'static>(panel: &AnyPanel<U>) -> Vec<Child> {
             group: id
                 .and_then(|id| own_item(panel, id))
                 .and_then(|item| item.group.clone())
-                .or_else(|| navigation.group.map(HasLabel::label)),
+                .or(navigation.group),
             parent: parent.registered(),
             cluster: page.cluster(),
         });
@@ -603,7 +623,8 @@ fn parent_problem<U: 'static>(panel: &AnyPanel<U>, child: &Child) -> Option<Stri
             cluster.name()
         ));
     }
-    if child.group != group_of(panel, own_item(panel, parent.id)).or_else(|| found_group(&found)) {
+    let parent_group = group_of(panel, own_item(panel, parent.id)).or_else(|| found_group(&found));
+    if !same_group(child.group.as_ref(), parent_group.as_ref()) {
         return Some(format!(
             "the navigation item `{name}` is in another group than its parent `{}`: put it in its parent's group",
             parent.name
@@ -658,7 +679,7 @@ fn unregistered(registered: Registered) -> String {
 }
 
 /// The group of `item`, its own or else that of the resource or the page that it stands for.
-fn group_of<U: 'static>(panel: &AnyPanel<U>, item: Option<&NavigationItem<U>>) -> Option<String> {
+fn group_of<U: 'static>(panel: &AnyPanel<U>, item: Option<&NavigationItem<U>>) -> Option<Label> {
     let item = item?;
     item.group.clone().or_else(|| {
         let registered = item.registered()?;
@@ -667,10 +688,10 @@ fn group_of<U: 'static>(panel: &AnyPanel<U>, item: Option<&NavigationItem<U>>) -
 }
 
 /// The group that a resource or a page puts its own item in.
-fn found_group<U: 'static>(found: &Found<'_, U>) -> Option<String> {
+fn found_group<U: 'static>(found: &Found<'_, U>) -> Option<Label> {
     match found {
         Found::Resource(resource) => resource.navigation().navigation_group(),
-        Found::Page(page) => page.navigation()?.group.map(HasLabel::label),
+        Found::Page(page) => page.navigation()?.group,
     }
 }
 

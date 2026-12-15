@@ -1,16 +1,13 @@
 package posts
 
 import (
-	"context"
 	"net/http"
 	"strconv"
 	"testing"
-	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
-	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -22,42 +19,11 @@ import (
 // posts is The Forge's posts list.
 var posts = halogentest.ResourceAt("/admin/forge/posts")
 
-// staffAt returns a browser of user, from the posts list, which a write
-// goes back to, that follows no redirect.
-func staffAt(client *laraveltest.Client, user *models.User) *webtest.Client {
-	return client.WithContext(func(ctx context.Context) context.Context {
-		return halogentest.WithMultiFactorChallengePassed(ctx, user)
-	}).Client.WithoutRedirects().From("/admin/forge/posts")
-}
-
-// newStaff returns a new staff member of role at The Forge.
-func newStaff(t *testing.T, client *laraveltest.Client, role models.Role, email string) *models.User {
-	t.Helper()
-	ctx := client.Context()
-	user := models.User{HasEmailAuthentication: true, Name: "Lan Pham", Email: email, Password: "unused", Role: role, Locale: "en", EmailVerifiedAt: new(time.Now())}
-	if err := model.Create(ctx, &user); err != nil {
-		t.Fatal(err)
-	}
-	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Attach(ctx, &forge, "users", user.ID); err != nil {
-		t.Fatal(err)
-	}
-
-	return &user
-}
-
 // tutorials returns the key of The Forge's Tutorials section.
 func tutorials(t *testing.T, client *laraveltest.Client) int64 {
 	t.Helper()
 	ctx := client.Context()
-	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	section, err := model.Query[models.Category]().WhereEq("publication_id", forge.ID).WhereEq("name", "Tutorials").First(ctx)
+	section, err := model.Query[models.Category]().WhereEq("publication_id", tests.Forge(t, ctx).ID).WhereEq("name", "Tutorials").First(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,13 +33,15 @@ func tutorials(t *testing.T, client *laraveltest.Client) int64 {
 
 func TestAnEditorsSharedViewAppliesForAnotherEditorWhoCopiesItButCannotChangeIt(t *testing.T) {
 	client := tests.New(t)
-	editor := newStaff(t, client, models.RoleEditor, "lan@example.test")
-	colleague := newStaff(t, client, models.RoleEditor, "khoa@example.test")
+	editor := tests.Hire(t, client.Context(), models.RoleEditor, "lan@example.test")
+	colleague := tests.Hire(t, client.Context(), models.RoleEditor, "khoa@example.test")
+	editorAt := tests.AsUser(client, editor).WithoutRedirects().From("/admin/forge/posts")
+	colleagueAt := tests.AsUser(client, colleague).WithoutRedirects().From("/admin/forge/posts")
 	query := "group=stage&filter[category]=" + strconv.FormatInt(tutorials(t, client), 10)
 
-	posts.SaveView(t, staffAt(client, editor), halogentest.View{Name: "The desk's tutorials", Query: query, Shared: true}).
+	posts.SaveView(t, editorAt, halogentest.View{Name: "The desk's tutorials", Query: query, Shared: true}).
 		AssertRedirectContains("/admin/forge/posts")
-	list := staffAt(client, colleague).Get("/admin/forge/posts").AssertOK()
+	list := colleagueAt.Get("/admin/forge/posts").AssertOK()
 	shared := halogentest.SavedView(t, list, "The desk's tutorials")
 	if shared.IsOwn || !shared.Shared {
 		t.Fatalf("expected the colleague to see the editor's view shared, not theirs: %+v", shared)
@@ -86,16 +54,16 @@ func TestAnEditorsSharedViewAppliesForAnotherEditorWhoCopiesItButCannotChangeIt(
 	}
 
 	// The colleague's copy is theirs, with the shared view's state.
-	posts.SaveView(t, staffAt(client, colleague), halogentest.View{Name: "My tutorials", Query: query}).
+	posts.SaveView(t, colleagueAt, halogentest.View{Name: "My tutorials", Query: query}).
 		AssertRedirectContains("/admin/forge/posts")
-	copied := halogentest.SavedView(t, staffAt(client, colleague).Get("/admin/forge/posts").AssertOK(), "My tutorials")
+	copied := halogentest.SavedView(t, colleagueAt.Get("/admin/forge/posts").AssertOK(), "My tutorials")
 	if !copied.IsOwn || copied.Shared || copied.State != shared.State {
 		t.Fatalf("expected the colleague's own copy of the shared view, but got %+v", copied)
 	}
 
-	posts.UpdateView(t, staffAt(client, colleague), shared.ID, map[string]any{"name": "Mine now"}).AssertNotFound()
-	posts.DeleteView(t, staffAt(client, colleague), shared.ID).AssertNotFound()
-	halogentest.SavedView(t, staffAt(client, editor).Get("/admin/forge/posts").AssertOK(), "The desk's tutorials")
+	posts.UpdateView(t, colleagueAt, shared.ID, map[string]any{"name": "Mine now"}).AssertNotFound()
+	posts.DeleteView(t, colleagueAt, shared.ID).AssertNotFound()
+	halogentest.SavedView(t, editorAt.Get("/admin/forge/posts").AssertOK(), "The desk's tutorials")
 
 	// The Anvil's posts list offers neither view, which name a section of
 	// The Forge.
@@ -107,54 +75,55 @@ func TestAnEditorsSharedViewAppliesForAnotherEditorWhoCopiesItButCannotChangeIt(
 	if err := model.Attach(ctx, &anvil, "users", colleague.ID); err != nil {
 		t.Fatal(err)
 	}
-	theirs := staffAt(client, colleague).Get("/admin/anvil/posts").AssertOK()
+	theirs := colleagueAt.Get("/admin/anvil/posts").AssertOK()
 	halogentest.AssertSavedViewMissing(t, theirs, "The desk's tutorials")
 	halogentest.AssertSavedViewMissing(t, theirs, "My tutorials")
 }
 
 func TestAPrivateViewIsItsOwnersAlone(t *testing.T) {
 	client := tests.New(t)
-	editor := newStaff(t, client, models.RoleEditor, "lan@example.test")
-	colleague := newStaff(t, client, models.RoleEditor, "khoa@example.test")
+	editor := tests.Hire(t, client.Context(), models.RoleEditor, "lan@example.test")
+	colleague := tests.Hire(t, client.Context(), models.RoleEditor, "khoa@example.test")
+	editorAt := tests.AsUser(client, editor).WithoutRedirects().From("/admin/forge/posts")
+	colleagueAt := tests.AsUser(client, colleague).WithoutRedirects().From("/admin/forge/posts")
 
-	posts.SaveView(t, staffAt(client, editor), halogentest.View{Name: "My drafts", Query: "filter[stage][]=draft"}).
+	posts.SaveView(t, editorAt, halogentest.View{Name: "My drafts", Query: "filter[stage][]=draft"}).
 		AssertRedirectContains("/admin/forge/posts")
-	mine := halogentest.SavedView(t, staffAt(client, editor).Get("/admin/forge/posts").AssertOK(), "My drafts")
-	halogentest.AssertSavedViewMissing(t, staffAt(client, colleague).Get("/admin/forge/posts").AssertOK(), "My drafts")
-	posts.UpdateView(t, staffAt(client, colleague), mine.ID, map[string]any{"shared": true}).AssertNotFound()
-	posts.DeleteView(t, staffAt(client, colleague), mine.ID).AssertNotFound()
+	mine := halogentest.SavedView(t, editorAt.Get("/admin/forge/posts").AssertOK(), "My drafts")
+	halogentest.AssertSavedViewMissing(t, colleagueAt.Get("/admin/forge/posts").AssertOK(), "My drafts")
+	posts.UpdateView(t, colleagueAt, mine.ID, map[string]any{"shared": true}).AssertNotFound()
+	posts.DeleteView(t, colleagueAt, mine.ID).AssertNotFound()
 
 	// Its owner shares it and deletes it.
-	posts.UpdateView(t, staffAt(client, editor), mine.ID, map[string]any{"shared": true}).
+	posts.UpdateView(t, editorAt, mine.ID, map[string]any{"shared": true}).
 		AssertRedirectContains("/admin/forge/posts")
-	if !halogentest.SavedView(t, staffAt(client, colleague).Get("/admin/forge/posts").AssertOK(), "My drafts").Shared {
+	if !halogentest.SavedView(t, colleagueAt.Get("/admin/forge/posts").AssertOK(), "My drafts").Shared {
 		t.Fatal("expected the colleague to see the view once its owner shares it")
 	}
-	posts.DeleteView(t, staffAt(client, editor), mine.ID).AssertRedirectContains("/admin/forge/posts")
-	halogentest.AssertSavedViewMissing(t, staffAt(client, editor).Get("/admin/forge/posts").AssertOK(), "My drafts")
+	posts.DeleteView(t, editorAt, mine.ID).AssertRedirectContains("/admin/forge/posts")
+	halogentest.AssertSavedViewMissing(t, editorAt.Get("/admin/forge/posts").AssertOK(), "My drafts")
 }
 
 func TestOnlyThePolicysRolesShareTheirViews(t *testing.T) {
 	client := tests.New(t)
-	author := newStaff(t, client, models.RoleAuthor, "lan@example.test")
+	author := tests.Hire(t, client.Context(), models.RoleAuthor, "lan@example.test")
+	authorAt := tests.AsUser(client, author).WithoutRedirects().From("/admin/forge/posts")
 
-	if halogentest.SavedViews(t, staffAt(client, author).Get("/admin/forge/posts").AssertOK()).CanShare {
+	if halogentest.SavedViews(t, authorAt.Get("/admin/forge/posts").AssertOK()).CanShare {
 		t.Fatal("expected an author not to share their views")
 	}
-	posts.SaveView(t, staffAt(client, author), halogentest.View{Name: "Mine", Shared: true}).AssertStatus(http.StatusForbidden)
-	posts.SaveView(t, staffAt(client, author), halogentest.View{Name: "Mine"}).AssertRedirectContains("/admin/forge/posts")
-	mine := halogentest.SavedView(t, staffAt(client, author).Get("/admin/forge/posts").AssertOK(), "Mine")
-	posts.UpdateView(t, staffAt(client, author), mine.ID, map[string]any{"shared": true}).AssertStatus(http.StatusForbidden)
+	posts.SaveView(t, authorAt, halogentest.View{Name: "Mine", Shared: true}).AssertStatus(http.StatusForbidden)
+	posts.SaveView(t, authorAt, halogentest.View{Name: "Mine"}).AssertRedirectContains("/admin/forge/posts")
+	mine := halogentest.SavedView(t, authorAt.Get("/admin/forge/posts").AssertOK(), "Mine")
+	posts.UpdateView(t, authorAt, mine.ID, map[string]any{"shared": true}).AssertStatus(http.StatusForbidden)
 }
 
 func TestAViewSavedWithAFilterTheTableDroppedAppliesWithoutIt(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := newStaff(t, client, models.RoleEditor, "lan@example.test")
-	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	editor := tests.Hire(t, ctx, models.RoleEditor, "lan@example.test")
+	editorAt := tests.AsUser(client, editor).WithoutRedirects().From("/admin/forge/posts")
+	forge := tests.Forge(t, ctx)
 	// A view from before the table dropped its featured filter, its sort by
 	// views and its views column.
 	view := models.SavedView{
@@ -177,7 +146,7 @@ func TestAViewSavedWithAFilterTheTableDroppedAppliesWithoutIt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	kept := halogentest.SavedView(t, staffAt(client, editor).Get("/admin/forge/posts").AssertOK(), "Featured drafts").State
+	kept := halogentest.SavedView(t, editorAt.Get("/admin/forge/posts").AssertOK(), "Featured drafts").State
 	if kept.Query != "filter%5Bstage%5D%5B%5D=draft" {
 		t.Fatalf("expected the view to keep its stage filter alone, but it keeps %s", kept.Query)
 	}
@@ -190,18 +159,19 @@ func TestAViewSavedWithAFilterTheTableDroppedAppliesWithoutIt(t *testing.T) {
 
 func TestAnEditorsDefaultViewOpensTheListWithoutAQuery(t *testing.T) {
 	client := tests.New(t)
-	editor := newStaff(t, client, models.RoleEditor, "lan@example.test")
+	editor := tests.Hire(t, client.Context(), models.RoleEditor, "lan@example.test")
+	editorAt := tests.AsUser(client, editor).WithoutRedirects().From("/admin/forge/posts")
 
-	posts.SaveView(t, staffAt(client, editor), halogentest.View{Name: "Pitches", Query: "filter[stage][]=pitch&page=3", IsDefault: true}).
+	posts.SaveView(t, editorAt, halogentest.View{Name: "Pitches", Query: "filter[stage][]=pitch&page=3", IsDefault: true}).
 		AssertRedirectContains("/admin/forge/posts")
-	staffAt(client, editor).Get("/admin/forge/posts").
+	editorAt.Get("/admin/forge/posts").
 		AssertRedirectContains("/admin/forge/posts?filter%5Bstage%5D%5B%5D=pitch")
-	staffAt(client, editor).Get("/admin/forge/posts?page=2").AssertOK()
+	editorAt.Get("/admin/forge/posts?page=2").AssertOK()
 
 	// A second default takes the first one's place.
-	posts.SaveView(t, staffAt(client, editor), halogentest.View{Name: "Drafts", Query: "filter[stage][]=draft", IsDefault: true}).
+	posts.SaveView(t, editorAt, halogentest.View{Name: "Drafts", Query: "filter[stage][]=draft", IsDefault: true}).
 		AssertRedirectContains("/admin/forge/posts")
-	views := halogentest.SavedViews(t, staffAt(client, editor).Get("/admin/forge/posts?page=1").AssertOK()).Views
+	views := halogentest.SavedViews(t, editorAt.Get("/admin/forge/posts?page=1").AssertOK()).Views
 	defaults := 0
 	for _, view := range views {
 		if view.IsDefault {

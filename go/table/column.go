@@ -47,6 +47,7 @@ type column[C any] struct {
 	width                  string
 	visibleFrom            schema.ContainerSize
 	headerTooltip          string
+	texts                  texts
 	alignment              schema.Alignment
 	hidden                 bool
 	visibleFor             func(ctx context.Context) (bool, error)
@@ -159,9 +160,12 @@ func (c *column[C]) VisibleFrom(size schema.ContainerSize) C {
 }
 
 // HeaderTooltip sets a tooltip on the column's header, which says more of
-// what it shows.
-func (c *column[C]) HeaderTooltip(tooltip string) C {
-	c.headerTooltip = tooltip
+// what it shows: words, or a catalog's label, which reads in the request's
+// locale.
+func (c *column[C]) HeaderTooltip[T i18n.Words](tooltip T) C {
+	var key *i18n.Label
+	c.headerTooltip, key = wordsOf(tooltip)
+	c.texts.set("headerTooltip", key)
 
 	return c.self
 }
@@ -531,7 +535,9 @@ type bound struct {
 	text  bool
 	badge bool
 	// label is the header's label from a catalog, if any.
-	label   *i18n.Label
+	label *i18n.Label
+	// texts are the catalog's labels of the column's other texts.
+	texts   texts
 	source  source
 	builtin schema.BuiltinColumn
 	// custom is the column that a component of the host's asset module
@@ -587,4 +593,10 @@ func checkValues(column string, values ...[]byte) error {
 	}
 
 	return nil
+}
+
+// requestTexts returns the catalog's labels of the column's texts by their
+// prop, which each request reads in its locale.
+func (c *column[C]) requestTexts() texts {
+	return c.texts
 }

@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"go.laravel.com/auth"
@@ -10,6 +11,7 @@ import (
 	"go.laravel.com/notification"
 
 	"halogenhq.dev/halogen/databasenotifications"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/markdown"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/safeurl"
@@ -32,6 +34,10 @@ import (
 // the queue instead.
 type Notification struct {
 	toast schema.Notification
+	// bodyKey and actionKeys are the catalog's labels of the body and of
+	// each action's label and tooltip, which a request reads in its locale.
+	bodyKey    *i18n.Label
+	actionKeys [][2]*i18n.Label
 }
 
 // NewNotification returns a notification titled title, an information unless
@@ -40,9 +46,12 @@ func NewNotification(title string) *Notification {
 	return &Notification{toast: schema.Notification{Title: title, Status: schema.StatusInfo}}
 }
 
-// Body sets the text under the title, as it is written.
-func (n *Notification) Body(body string) *Notification {
-	n.toast.Body, n.toast.BodyHTML = &body, nil
+// Body sets the text under the title, as it is written: words, or a
+// catalog's label, which reads in the locale of the request that sends the
+// notification.
+func (n *Notification) Body[T i18n.Words](body T) *Notification {
+	words, key := wordsOf(body)
+	n.toast.Body, n.toast.BodyHTML, n.bodyKey = &words, nil, key
 
 	return n
 }
@@ -54,7 +63,7 @@ func (n *Notification) Body(body string) *Notification {
 // wrote can't run script in the panel.
 func (n *Notification) MarkdownBody(source string) *Notification {
 	html := markdown.Document(source)
-	n.toast.BodyHTML, n.toast.Body = &html, nil
+	n.toast.BodyHTML, n.toast.Body, n.bodyKey = &html, nil, nil
 
 	return n
 }
@@ -107,6 +116,7 @@ func (n *Notification) Persistent() *Notification {
 func (n *Notification) Actions(actions ...*NotificationAction) *Notification {
 	for _, action := range actions {
 		n.toast.Actions = append(n.toast.Actions, action.action)
+		n.actionKeys = append(n.actionKeys, [2]*i18n.Label{action.labelKey, action.tooltipKey})
 	}
 
 	return n
@@ -143,7 +153,27 @@ func (n *Notification) send(ctx context.Context) {
 	}
 	collected.mu.Lock()
 	defer collected.mu.Unlock()
-	collected.list = append(collected.list, n.toast)
+	collected.list = append(collected.list, n.localized(ctx))
+}
+
+// localized returns the toast with the words that a catalog gives in the
+// locale of ctx.
+func (n *Notification) localized(ctx context.Context) schema.Notification {
+	toast := n.toast
+	if n.bodyKey != nil {
+		toast.Body = new(n.bodyKey.Message(ctx))
+	}
+	toast.Actions = slices.Clone(toast.Actions)
+	for i, keys := range n.actionKeys {
+		if keys[0] != nil {
+			toast.Actions[i].Label = keys[0].Message(ctx)
+		}
+		if keys[1] != nil {
+			toast.Actions[i].Tooltip = new(keys[1].Message(ctx))
+		}
+	}
+
+	return toast
 }
 
 // SendToDatabase stores the notification in user's notifications at once,
@@ -157,7 +187,7 @@ func (n *Notification) send(ctx context.Context) {
 // the store fails. Laravel's notifications panic when the application lists
 // no databasenotifications package.
 func (n *Notification) SendToDatabase(ctx context.Context, user auth.Authenticatable) error {
-	return notification.Send[any](ctx, n, user)
+	return notification.Send[any](ctx, &Notification{toast: n.localized(ctx)}, user)
 }
 
 // Broadcast shows the notification as a toast in each page that user has
@@ -172,7 +202,7 @@ func (n *Notification) Broadcast(ctx context.Context, user auth.Authenticatable)
 		return err
 	}
 
-	return broadcast.Send(ctx, userChannel(user.AuthIdentifier()), notificationEvent, n.toast)
+	return broadcast.Send(ctx, userChannel(user.AuthIdentifier()), notificationEvent, n.localized(ctx))
 }
 
 // notificationEvent is the name that a broadcast notification arrives under.
@@ -209,7 +239,9 @@ func checkNotification(toast schema.Notification) error {
 // one of a resource's record actions on a record, or a button that marks
 // the notification read or unread, or closes its toast.
 type NotificationAction struct {
-	action schema.Action
+	action     schema.Action
+	labelKey   *i18n.Label
+	tooltipKey *i18n.Label
 }
 
 // NewNotificationAction returns an action labelled label, named by the
@@ -220,9 +252,9 @@ func NewNotificationAction(label string) *NotificationAction {
 }
 
 // Label sets the action's label in place of the one that named it, which
-// keeps its name.
-func (a *NotificationAction) Label(label string) *NotificationAction {
-	a.action.Label = label
+// keeps its name: words, or a catalog's label.
+func (a *NotificationAction) Label[T i18n.Words](label T) *NotificationAction {
+	a.action.Label, a.labelKey = wordsOf(label)
 
 	return a
 }
@@ -313,9 +345,11 @@ func (a *NotificationAction) IconButton() *NotificationAction {
 	return a
 }
 
-// Tooltip sets the text that shows as the pointer rests on the action.
-func (a *NotificationAction) Tooltip(tooltip string) *NotificationAction {
-	a.action.Tooltip = &tooltip
+// Tooltip sets the text that shows as the pointer rests on the action:
+// words, or a catalog's label.
+func (a *NotificationAction) Tooltip[T i18n.Words](tooltip T) *NotificationAction {
+	words, key := wordsOf(tooltip)
+	a.action.Tooltip, a.tooltipKey = &words, key
 
 	return a
 }

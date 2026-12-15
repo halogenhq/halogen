@@ -2,6 +2,7 @@ package table_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"reflect"
 	"slices"
@@ -456,6 +457,63 @@ func TestTheLabelsOfACatalogReadInEachRequest(t *testing.T) {
 	}
 	if got := []string{columnLabel(bound.Schema, 0), columnLabel(en, 0), bound.Schema.Filters[0].Label, formLabel(bound.Schema), bound.Schema.Tabs[1].Label}; !slices.Equal(got, []string{"Headline", "Headline", "Featured", "At least", "Long reads"}) {
 		t.Errorf("a request in vi changed the table as it was bound, or another's labels: %q", got)
+	}
+}
+
+func TestTheWordsInsideAColumnAndAFilterReadInEachRequest(t *testing.T) {
+	catalog := i18n.NewCatalog("newsroom", "cover", "total", "headline", "writer", "hint").
+		Messages("en", []byte(`{"cover": "Cover", "total": "In total", "headline": "Headline", "writer": "Writer", "hint": "Who wrote it."}`)).
+		Messages("vi", []byte(`{"cover": "Ảnh bìa", "total": "Tổng cộng", "headline": "Tiêu đề", "writer": "Tác giả", "hint": "Ai đã viết."}`))
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewImageColumn(&s.Title).Alt(catalog.Label("cover")),
+			table.NewTextColumn(&s.Words).Summarize(table.NewSum().Label(catalog.Label("total")), table.NewAverage().Label("Mean"), table.NewRange()),
+		).Filters(
+			table.NewQueryBuilder().Constraints(
+				table.NewTextConstraint(&s.Title).Label(catalog.Label("headline")),
+				table.NewTextConstraint(&s.Status),
+				table.NewRelationshipConstraint(&s.Writer).Label(catalog.Label("writer")),
+			),
+		).FiltersFormSchema(table.NewFiltersSection("Story").Description(catalog.Label("hint")).Filters("builder"))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := func(locale string) []string {
+		adjusted, err := bind.AdjustTable(i18n.WithLocale(context.Background(), locale), bound.Adjustments, bound.Schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var alt string
+		var summaries []schema.Summarizer
+		var constraints []schema.QueryConstraint
+		for _, prop := range []struct {
+			data jsontext.Value
+			into any
+		}{
+			{adjusted.Columns[0].Props["alt"], &alt},
+			{adjusted.Columns[1].Props["summarizers"], &summaries},
+			{adjusted.Filters[0].Props["constraints"], &constraints},
+		} {
+			if err := json.Unmarshal(prop.data, prop.into); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if summaries[2].Label != nil {
+			t.Errorf("the range in %s is labelled %q", locale, *summaries[2].Label)
+		}
+
+		return []string{
+			alt, *summaries[0].Label, *summaries[1].Label,
+			constraints[0].Label, constraints[1].Label, constraints[2].Label,
+			*adjusted.FiltersFormSchema[0].Description,
+		}
+	}
+	if got := shown("vi"); !slices.Equal(got, []string{"Ảnh bìa", "Tổng cộng", "Mean", "Tiêu đề", "Status", "Tác giả", "Ai đã viết."}) {
+		t.Errorf("the words in vi are %q", got)
+	}
+	if got := shown("en"); !slices.Equal(got, []string{"Cover", "In total", "Mean", "Headline", "Status", "Writer", "Who wrote it."}) {
+		t.Errorf("a request in vi changed the words of one in en: %q", got)
 	}
 }
 

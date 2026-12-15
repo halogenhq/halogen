@@ -133,6 +133,7 @@ type EmptyState struct {
 
 	heading     string
 	description string
+	texts       textKeys
 	icon        schema.Icon
 }
 
@@ -145,9 +146,12 @@ func NewEmptyState(heading string) *EmptyState {
 	return e
 }
 
-// Description sets the text under the heading, such as what to do next.
-func (e *EmptyState) Description(description string) *EmptyState {
-	e.description = description
+// Description sets the text under the heading, such as what to do next:
+// words, or a catalog's label.
+func (e *EmptyState) Description[T i18n.Words](description T) *EmptyState {
+	var key *i18n.Label
+	e.description, key = wordsOf(description)
+	e.texts.set("description", key)
 
 	return e
 }
@@ -161,8 +165,7 @@ func (e *EmptyState) Icon(icon schema.Icon) *EmptyState {
 
 func (e *EmptyState) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	shown, err := e.visibility(probe, outer, fmt.Sprintf("the %q empty state", e.heading))
-
-	return builtin(schema.BuiltinComponent{EmptyState: &schema.EmptyState{
+	component, inputs, err := builtin(schema.BuiltinComponent{EmptyState: &schema.EmptyState{
 		Visibility:  shown.schema(),
 		ColumnOrder: e.columnOrder,
 		ColumnSpan:  e.columnSpan,
@@ -171,6 +174,9 @@ func (e *EmptyState) bindWithin(probe *bind.Probe, outer visibility) (schema.Com
 		Heading:     e.heading,
 		Icon:        e.icon,
 	}}, nil, err)
+	markTexts(&component, outer, e.texts)
+
+	return component, inputs, err
 }
 
 // Text is a line of text among a form's components, in the muted text's
@@ -218,6 +224,7 @@ type Icon struct {
 	icon  schema.Icon
 	color schema.Color
 	label string
+	texts textKeys
 }
 
 // NewIcon returns the icon icon.
@@ -236,17 +243,18 @@ func (i *Icon) Color(color schema.Color) *Icon {
 }
 
 // Label says what the icon means, for assistive technology and in a
-// tooltip.
-func (i *Icon) Label(label string) *Icon {
-	i.label = label
+// tooltip: words, or a catalog's label.
+func (i *Icon) Label[T i18n.Words](label T) *Icon {
+	var key *i18n.Label
+	i.label, key = wordsOf(label)
+	i.texts.set("label", key)
 
 	return i
 }
 
 func (i *Icon) bindWithin(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {
 	shown, err := i.visibility(probe, outer, fmt.Sprintf("the %q icon", i.icon))
-
-	return builtin(schema.BuiltinComponent{Icon: &schema.IconPrime{
+	component, inputs, err := builtin(schema.BuiltinComponent{Icon: &schema.IconPrime{
 		Visibility:  shown.schema(),
 		Color:       i.color,
 		ColumnOrder: i.columnOrder,
@@ -255,6 +263,9 @@ func (i *Icon) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 		Icon:        i.icon,
 		Label:       textOrNil(i.label),
 	}}, nil, err)
+	markTexts(&component, outer, i.texts)
+
+	return component, inputs, err
 }
 
 // Image is an image among a form's components, which fills its column unless

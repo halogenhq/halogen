@@ -12,12 +12,10 @@ import (
 
 func TestAPolicyThatWouldLetScriptsRunStopsTheBoot(t *testing.T) {
 	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).
-		ContentSecurityPolicy(func(csp *ContentSecurityPolicy) *ContentSecurityPolicy {
-			return csp.Add(DirectiveScriptSrc, "'unsafe-eval'", "*").
-				Add(DirectiveStyleSrc, "'UNSAFE-INLINE'").
-				Add(DirectiveImgSrc, "https://a.example.com https://b.example.com", "", "https://c.example.com;").
-				Add(Directive("default-src"), "https:")
-		})
+		ContentSecurityPolicy(DirectiveScriptSrc, "'unsafe-eval'", "*").
+		ContentSecurityPolicy(DirectiveStyleSrc, "'UNSAFE-INLINE'").
+		ContentSecurityPolicy(DirectiveImgSrc, "https://a.example.com https://b.example.com", "", "https://c.example.com;").
+		ContentSecurityPolicy(Directive("default-src"), "https:")
 
 	message := panel.Check().Error()
 	for _, want := range []string{
@@ -35,32 +33,23 @@ func TestAPolicyThatWouldLetScriptsRunStopsTheBoot(t *testing.T) {
 	}
 }
 
-func TestAConfigureThatDropsAnEarlierSourceStopsTheBoot(t *testing.T) {
+func TestEachCallAddsToTheSourcesBeforeIt(t *testing.T) {
 	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).
-		ContentSecurityPolicy(func(csp *ContentSecurityPolicy) *ContentSecurityPolicy {
-			return csp.Add(DirectiveImgSrc, "https://cdn.example.com")
-		}).
-		ContentSecurityPolicy(func(csp *ContentSecurityPolicy) *ContentSecurityPolicy {
-			return csp.Add(DirectiveFontSrc, "https://fonts.example.com")
-		})
+		ContentSecurityPolicy(DirectiveImgSrc, "https://cdn.example.com").
+		ContentSecurityPolicy(DirectiveImgSrc, "https://avatars.example.com").
+		ContentSecurityPolicy(DirectiveFontSrc, "https://fonts.example.com")
 	if problems := panel.setterProblems(); len(problems) > 0 {
-		t.Fatalf("two calls that add don't boot: %v", problems)
+		t.Fatalf("three calls that add don't boot: %v", problems)
 	}
-	if policy := csp.Header(panel.csp.sources, "abc", ""); !strings.Contains(policy, "img-src 'self' data: blob: https://cdn.example.com;") || !strings.Contains(policy, "font-src 'self' https://fonts.example.com;") {
+	if policy := csp.Header(panel.csp.sources, "abc", ""); !strings.Contains(policy, "img-src 'self' data: blob: https://cdn.example.com https://avatars.example.com;") || !strings.Contains(policy, "font-src 'self' https://fonts.example.com;") {
 		t.Errorf("the policy lost a call's source: %s", policy)
-	}
-
-	panel.ContentSecurityPolicy(func(*ContentSecurityPolicy) *ContentSecurityPolicy {
-		return (&ContentSecurityPolicy{}).Add(DirectiveImgSrc, "https://other.example.com")
-	})
-	if problems := panel.setterProblems(); len(problems) != 1 || !strings.Contains(problems[0].Error(), "halogen: the admin panel: its ContentSecurityPolicy drops a source that an earlier call allowed") {
-		t.Errorf("a policy built anew boots with %v", problems)
 	}
 }
 
 func TestAReportToTakesOneURL(t *testing.T) {
-	refused := (&ContentSecurityPolicy{}).ReportTo("https://reports.example.com/a, https://reports.example.com/b")
-	if len(refused.problems) != 1 || !strings.Contains(refused.problems[0].Error(), "isn't one URL") {
-		t.Errorf("the problems are %v", refused.problems)
+	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).
+		ContentSecurityPolicyReportTo("https://reports.example.com/a, https://reports.example.com/b")
+	if problems := panel.setterProblems(); len(problems) != 1 || !strings.Contains(problems[0].Error(), "isn't one URL") {
+		t.Errorf("the problems are %v", problems)
 	}
 }

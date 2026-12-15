@@ -21,41 +21,43 @@ Build an `Infolist<Product>` with two columns. The product name spans the row. T
 
 ::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/1]{meta='title="src/admin/resources/products.rs" preview="Aria Wireless Headphones over a two-column grid: Store page aria-wireless-headphones, inline Price $249.00, inline Cost $118.50 with a helper line, and Stock 25 aligned right."'}
 
-**Binds to:** Values an entry reads from a column, computes from a record or loads through a relation.
+**Binds to:** values an entry reads from a column, computes from a record or loads through a relation.
 
-**Compiles only on:** Entries compatible with the infolist's model. Each entry type sets its own value bounds. For example, [TextEntry](text-entry.md) checks the type before it offers a money formatter.
+**Compiles only on:** entries compatible with the infolist's model. Each entry type sets its own value bounds. For example, [TextEntry](text-entry.md) checks the type before it offers a money formatter.
 
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Label](#label) | `label` | text or catalog key | Name the value. |
-| [Hidden label](#hidden_label) | `hidden_label` | None | Keep the label available to screen readers. |
-| [Inline label](#inline_label) | `inline_label` | None | Align label and value side by side. |
-| [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | Explain an absent value. |
-| [Help text](#helper_text) | `helper_text` | `impl Into<String>` | Show an explanation beneath the value. |
-| [Hover and focus text](#tooltip) | `tooltip` | `impl Into<String>` | Explain on hover or focus. |
-| [Horizontal alignment](#alignment) | `alignment` | `Alignment` | Position the value horizontally. |
-| [Grid span](#column_span) | `column_span` | number or `Responsive` | Choose how many columns to occupy. |
-| [Full grid span](#column_span_full) | `column_span_full` | None | Use the entire row. |
-| [Grid start](#column_start) | `column_start` | number or `Responsive` | Choose the first column. |
-| [Visual order](#column_order) | `column_order` | number or `Responsive` | Change visual sequence. |
-| [Value links](#url_with) | `url_with` | `Fn(&M) -> impl Into<Option<String>>` | Make the value a link. |
-| [Separate browser tab](#open_url_in_new_tab) | `open_url_in_new_tab` | None | Keep the panel open. |
-| [Excluded operations](#hidden_on) | `hidden_on` | `Operation` | Omit on chosen pages. |
-| [Allowed operations](#visible_on) | `visible_on` | `Operation` | Include only on chosen pages. |
-| [Policy access](#visible_for) | `visible_for` | policy ability without a record | Check a user ability. |
-| [Record visibility](#visible_with) | `visible_with` | `Fn(&M) -> bool` | Test the current record. |
-| [Record action](#suffix_action) | `suffix_action` | action type parameter | Offer a registered operation. |
-| [URL action](#suffix_url_action) | `suffix_url_action` | `UrlAction<M>` | Offer another destination. |
+| [Label](#label) | `label` | `impl Into<Label>` | Names the value. |
+| [Hidden label](#hidden_label) | `hidden_label` | None | Keeps the label for screen readers alone. |
+| [Inline label](#inline_label) | `inline_label` | None | Aligns label and value side by side. |
+| [Empty value text](#placeholder) | `placeholder` | `impl Into<Label>` | Explains an absent value. |
+| [Help text](#helper_text) | `helper_text` | `impl Into<Label>` | Shows an explanation beneath the value. |
+| [Hover and focus text](#tooltip) | `tooltip` | `impl Into<Label>` | Explains on hover or focus. |
+| [Horizontal alignment](#alignment) | `alignment` | `Alignment` | Positions the value horizontally. |
+| [Grid span](#column_span) | `column_span` | a number, or a `Responsive` value | Chooses how many columns to occupy. |
+| [Full grid span](#column_span_full) | `column_span_full` | None | Uses the entire row. |
+| [Grid start](#column_start) | `column_start` | a number, or a `Responsive` value | Chooses the first column. |
+| [Visual order](#column_order) | `column_order` | a number, or a `Responsive` value | Changes the visual sequence. |
+| [Value links](#url_with) | `url_with` | `Fn(&M) -> impl Into<Option<String>>` | Makes the value a link. |
+| [Separate browser tab](#open_url_in_new_tab) | `open_url_in_new_tab` | None | Keeps the panel open. |
+| [Excluded operations](#hidden_on) | `hidden_on` | `Operation` | Omits the entry on chosen pages. |
+| [Allowed operations](#visible_on) | `visible_on` | `Operation` | Includes the entry on chosen pages alone. |
+| [Policy access](#visible_for) | `visible_for` | a policy method without a record | Checks a user ability. |
+| [Record visibility](#visible_with) | `visible_with` | `Fn(&M) -> bool` | Tests the current record. |
+| [Record action](#suffix_action) | `suffix_action` | an action type | Offers a registered operation. |
+| [URL action](#suffix_url_action) | `suffix_url_action` | `UrlAction<M>` | Offers another destination. |
 
 The examples below use `TextEntry`. The same settings apply to the other entry builders where the page supports them.
 
 ## Labels
 
+An entry's label, like its placeholder, help text and tooltip, takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+
 ### Label
 
-`label` accepts literal wording or a catalog key. The default turns the column name into sentence case. In the product components, give the stock code an explicit label to keep its capitals.
+`label` names the value. The default turns the column name into sentence case. In the product components, give the stock code an explicit label to keep its capitals.
 
 ::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/2]{meta='title="src/admin/resources/products.rs" preview="An entry labelled SKU showing the headphones’ stock-keeping unit, AUD-1001."'}
 
@@ -277,7 +279,7 @@ the `Shipping` section's header action `mark-as-shipped` isn't one of the resour
 
 ## Entries in forms
 
-A form can display stored or computed text, icons, colours, code, key-value maps and supported custom entries. Give each entry a name distinct from the editable inputs. Form validation and saving skip these read-only values.
+A form can display stored or computed text, icons, colors, code, key-value maps and supported custom entries. Give each entry a name distinct from the editable inputs. Form validation and saving skip these read-only values.
 
 The order form below edits the number. On Edit, it also shows the creation time with an absolute timestamp in the tooltip.
 

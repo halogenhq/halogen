@@ -4,6 +4,7 @@ use super::content;
 use super::section::hide_action;
 use crate::action::form_action::FormActionEntry;
 use crate::form::FormActions;
+use crate::i18n::Label;
 use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Status, Visibility};
 
 /// A notice among a form's components, such as a warning about what saving does. It writes
@@ -18,8 +19,8 @@ use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Status, Visibilit
 ///     .footer_actions(FormActions::new().add::<SchedulePost>())
 /// ```
 pub struct Callout<M> {
-    heading: String,
-    description: Option<String>,
+    heading: Label,
+    description: Option<Label>,
     status: Option<Status>,
     icon: Option<Icon>,
     color: Option<Color>,
@@ -43,8 +44,8 @@ impl<M> std::fmt::Debug for Callout<M> {
 }
 
 impl<M> Callout<M> {
-    /// A callout headed `heading`.
-    pub fn new(heading: impl Into<String>) -> Self {
+    /// A callout headed `heading`, words or a catalog's key.
+    pub fn new(heading: impl Into<Label>) -> Self {
         Self {
             heading: heading.into(),
             description: None,
@@ -62,7 +63,7 @@ impl<M> Callout<M> {
     }
 
     /// Shows `description` below the heading.
-    pub fn description(mut self, description: impl Into<String>) -> Self {
+    pub fn description(mut self, description: impl Into<Label>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -88,8 +89,8 @@ impl<M> Callout<M> {
 
     fn to_builtin(&self) -> schema::Callout {
         schema::Callout {
-            heading: self.heading.clone(),
-            description: self.description.clone(),
+            heading: self.heading.text(),
+            description: self.description.as_ref().map(Label::text),
             status: self.status,
             icon: self.icon,
             color: self.color,

@@ -1,27 +1,30 @@
-//! The text that a field shows around its input: its hint, its helper text and its slots, as words
-//! or as Markdown that the server renders and sanitizes.
+//! The text that a field shows around its input: its hint, its helper text and its slots, as a
+//! label or as Markdown that the server renders and sanitizes.
 
 use pulldown_cmark::{Options, Parser, html};
 
 use super::fields::rich_editor::sanitize_html;
+use crate::i18n::{Catalog, Label};
 use crate::schema::{Color, FieldSlot, Icon};
 
-/// Text that a field shows beside its label or under its input: words, as in `hint("Optional")`,
-/// or Markdown, as in `helper_text(Text::markdown("Use **https**."))`. The server renders the
-/// Markdown and sanitizes the HTML with the rich editor's allow-list before any page receives it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Text that a field shows beside its label or under its input: a label, words or a catalog's key
+/// as in `hint("Optional")` or `hint(Forge::Optional)`, or Markdown, as in
+/// `helper_text(Text::markdown("Use **https**."))`. A label resolves in the request's locale. The
+/// server renders the Markdown and sanitizes the HTML with the rich editor's allow-list before any
+/// page receives it.
+#[derive(Debug, Clone)]
 pub struct Text(Content);
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 enum Content {
-    Plain(String),
+    Words(Label),
     Html(String),
 }
 
 impl Text {
-    /// Words shown as they are.
-    pub fn plain(text: impl Into<String>) -> Self {
-        Self(Content::Plain(text.into()))
+    /// A label, shown as it resolves.
+    pub fn plain(text: impl Into<Label>) -> Self {
+        Self(Content::Words(text.into()))
     }
 
     /// Markdown, with links, emphasis, code and lists, rendered to HTML on the server and sanitized.
@@ -43,10 +46,10 @@ impl Text {
         Self(Content::Html(sanitize_html(rendered)))
     }
 
-    /// The words, when the text is plain.
+    /// The words in the request's locale, when the text is a label.
     pub(crate) fn plain_text(&self) -> Option<String> {
         match &self.0 {
-            Content::Plain(text) => Some(text.clone()),
+            Content::Words(label) => Some(label.text()),
             Content::Html(_) => None,
         }
     }
@@ -54,9 +57,15 @@ impl Text {
     /// The sanitized HTML, when the text is Markdown.
     pub(crate) fn html(&self) -> Option<String> {
         match &self.0 {
-            Content::Plain(_) => None,
+            Content::Words(_) => None,
             Content::Html(html) => Some(html.clone()),
         }
+    }
+}
+
+impl From<Label> for Text {
+    fn from(label: Label) -> Self {
+        Self::plain(label)
     }
 }
 
@@ -72,19 +81,39 @@ impl From<String> for Text {
     }
 }
 
+impl From<&String> for Text {
+    fn from(text: &String) -> Self {
+        Self::plain(text)
+    }
+}
+
+impl<C: Catalog> From<C> for Text {
+    fn from(key: C) -> Self {
+        Self::plain(key)
+    }
+}
+
 /// What a field shows after its label, with [`after_label`](crate::form::TextInput::after_label),
 /// or under its input, with [`below_content`](crate::form::TextInput::below_content), as in
 /// `below_content(Slot::character_count())`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Slot(FieldSlot);
+#[derive(Debug, Clone)]
+pub struct Slot(Part);
+
+#[derive(Debug, Clone)]
+enum Part {
+    Text {
+        text: Option<Text>,
+        icon: Option<Icon>,
+        color: Option<Color>,
+    },
+    CharacterCount,
+}
 
 impl Slot {
     /// A text, which [`icon`](Self::icon) and [`color`](Self::color) can mark.
     pub fn text(text: impl Into<Text>) -> Self {
-        let text = text.into();
-        Self(FieldSlot::Text {
-            text: text.plain_text(),
-            html: text.html(),
+        Self(Part::Text {
+            text: Some(text.into()),
             icon: None,
             color: None,
         })
@@ -92,9 +121,8 @@ impl Slot {
 
     /// An icon alone, which [`color`](Self::color) can color.
     pub fn icon(icon: Icon) -> Self {
-        Self(FieldSlot::Text {
+        Self(Part::Text {
             text: None,
-            html: None,
             icon: Some(icon),
             color: None,
         })
@@ -103,12 +131,12 @@ impl Slot {
     /// How many characters the field's value holds as the user types, out of its `max_length` when
     /// it has one, as in "42 / 160".
     pub fn character_count() -> Self {
-        Self(FieldSlot::CharacterCount)
+        Self(Part::CharacterCount)
     }
 
     /// Shows `icon` before the text.
     pub fn prefix_icon(mut self, icon: Icon) -> Self {
-        if let FieldSlot::Text { icon: slot, .. } = &mut self.0 {
+        if let Part::Text { icon: slot, .. } = &mut self.0 {
             *slot = Some(icon);
         }
         self
@@ -116,24 +144,34 @@ impl Slot {
 
     /// Colors the text and its icon.
     pub fn color(mut self, color: Color) -> Self {
-        if let FieldSlot::Text { color: slot, .. } = &mut self.0 {
+        if let Part::Text { color: slot, .. } = &mut self.0 {
             *slot = Some(color);
         }
         self
     }
 
     pub(crate) fn is_character_count(&self) -> bool {
-        matches!(self.0, FieldSlot::CharacterCount)
+        matches!(self.0, Part::CharacterCount)
     }
 
+    /// The slot as the request's page shows it, its text in the request's locale.
     pub(crate) fn to_schema(&self) -> FieldSlot {
-        self.0.clone()
+        match &self.0 {
+            Part::Text { text, icon, color } => FieldSlot::Text {
+                text: text.as_ref().and_then(Text::plain_text),
+                html: text.as_ref().and_then(Text::html),
+                icon: *icon,
+                color: *color,
+            },
+            Part::CharacterCount => FieldSlot::CharacterCount,
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::TestCatalog;
 
     #[test]
     fn markdown_renders_on_the_server_and_loses_what_is_unsafe() {
@@ -180,6 +218,25 @@ mod tests {
         assert_eq!(
             Slot::character_count().color(Color::Danger).to_schema(),
             FieldSlot::CharacterCount
+        );
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    fn a_catalogs_text_resolves_in_the_requests_locale(_app: laravel::Application) {
+        let text = Text::from(TestCatalog::Calendar);
+        let slot = Slot::text(TestCatalog::Calendar);
+        assert_eq!(text.plain_text().as_deref(), Some("Calendar"));
+        crate::i18n::set_locale("vi");
+        assert_eq!(text.plain_text().as_deref(), Some("Lịch"));
+        assert!(
+            matches!(slot.to_schema(), FieldSlot::Text { text: Some(text), .. } if text == "Lịch"),
+            "a slot words its text as the page renders"
         );
     }
 }

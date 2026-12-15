@@ -12,9 +12,7 @@ pub mod allow_sources_content_needs {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
-            .content_security_policy(|csp| {
-                csp.add(Directive::ImgSrc, ["https://cdn.shop.example.com"])
-            })
+            .content_security_policy(Directive::ImgSrc, ["https://cdn.shop.example.com"])
     }
     //#endregion deployment/csp/1
 }
@@ -31,10 +29,8 @@ pub mod collect_violation_reports {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
-            .content_security_policy(|csp| {
-                csp.add(Directive::ImgSrc, ["https://cdn.shop.example.com"])
-                    .report_to_panel()
-            })
+            .content_security_policy(Directive::ImgSrc, ["https://cdn.shop.example.com"])
+            .content_security_policy_report_to_panel()
     }
     //#endregion deployment/csp/4
 }
@@ -50,7 +46,8 @@ pub mod roll_out_stricter_policy {
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
-            .content_security_policy(|csp| csp.report_only().report_to_panel())
+            .content_security_policy_report_only()
+            .content_security_policy_report_to_panel()
     }
     //#endregion deployment/csp/5
 }

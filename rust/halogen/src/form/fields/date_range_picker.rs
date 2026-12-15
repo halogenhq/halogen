@@ -36,7 +36,7 @@ macro_rules! both {
 /// ```
 pub struct DateRangePicker<M, S, E> {
     label: Option<Label>,
-    helper_text: Option<String>,
+    helper_text: Option<Label>,
     column_span: Responsive<ColumnSpan>,
     column_start: Responsive<u8>,
     column_order: Responsive<i16>,
@@ -117,7 +117,7 @@ impl<M, S, E> DateRangePicker<M, S, E> {
     }
 
     /// Shows a hint below the range's inputs.
-    pub fn helper_text(mut self, text: impl Into<String>) -> Self {
+    pub fn helper_text(mut self, text: impl Into<Label>) -> Self {
         self.helper_text = Some(text.into());
         self
     }
@@ -294,7 +294,7 @@ impl<M, S, E> DateRangePicker<M, S, E> {
                 .label
                 .as_ref()
                 .map_or_else(|| self.start.field.label(), Label::text),
-            helper_text: self.helper_text.clone(),
+            helper_text: self.helper_text.as_ref().map(Label::text),
             column_span: self.column_span,
             column_start: self.column_start,
             column_order: self.column_order,

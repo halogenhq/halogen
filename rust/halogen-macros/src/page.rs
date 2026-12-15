@@ -322,8 +322,9 @@ fn panel_items(args: &Args, page: &syn::Ident) -> TokenStream {
     let navigation_icon = navigation_icon(args);
     let navigation_group = args.navigation_group.as_ref().map(|group| {
         quote_spanned!(group.span()=>
-            const NAVIGATION_GROUP: ::core::option::Option<&'static (dyn ::halogen::HasLabel + ::core::marker::Sync)> =
-                ::core::option::Option::Some(&#group);
+            fn navigation_group() -> ::core::option::Option<::halogen::i18n::Label> {
+                ::core::option::Option::Some(::core::convert::Into::into(#group))
+            }
         )
     });
     let navigation_sort = args
@@ -665,7 +666,7 @@ mod tests {
             "fn navigation_label () -> :: halogen :: i18n :: Label",
             "const NAVIGATION_ICON : :: core :: option :: Option < :: halogen :: Icon > = :: core :: option :: \
              Option :: Some (Icon :: Settings)",
-            "Some (& Desk :: Administration)",
+            ":: core :: option :: Option :: Some (:: core :: convert :: Into :: into (Desk :: Administration))",
             "const NAVIGATION_SORT",
             "const SHOULD_REGISTER_NAVIGATION : bool = false ;",
         ] {

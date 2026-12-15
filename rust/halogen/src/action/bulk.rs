@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 
 use super::actions::{assert_new, find_record_less, record_less_states};
 use super::builtin::assert_not_builtin;
-use super::definition::{self, RecordFn};
+use super::definition::{self, RecordFn, Words};
 use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::run::{assert_no_uploads, check_modal, input_json_schema, modal_for, throttle, validate};
@@ -854,8 +854,8 @@ pub struct BulkRecordAction<R: ModelResource> {
     schema: schema::Action,
     /// The action's type, which a duplicate ID's panic names.
     source: &'static str,
-    /// The trigger's label, which each request words in its locale.
-    label: Option<Label>,
+    /// The action's words, which each request words in its locale.
+    words: Words,
     visible: Option<Box<RecordFn<R::Model>>>,
     disabled: Option<Box<RecordFn<R::Model>>>,
     rate_limit: Option<RateLimit>,
@@ -927,7 +927,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
         Self {
             schema,
             source,
-            label: definition.trigger_label(),
+            words: definition.words(),
             visible: definition.visible,
             disabled: definition.disabled,
             rate_limit: definition.rate_limit,
@@ -953,7 +953,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
 
     /// The action's schema with its label in the request's locale.
     pub(crate) fn localized_schema(&self) -> schema::Action {
-        definition::localized(self.schema.clone(), self.label.as_ref())
+        definition::localized(self.schema.clone(), &self.words)
     }
 
     /// The action's schema, with its modal as `user` may see it.

@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -171,8 +172,13 @@ type Action struct {
 	// LabelFunc, when set, returns the label that an application's catalog
 	// gives, in the locale of ctx.
 	LabelFunc func(ctx context.Context) string
-	Builtin   Builtin
-	Kind      ActionKind
+	// Texts return, by their schema's key, the action's words that an
+	// application's catalog gives, in the locale of ctx: tooltip,
+	// modalHeading, modalDescription, modalSubmitActionLabel,
+	// deniedMessage, successTitle and failureTitle.
+	Texts   map[string]func(ctx context.Context) string
+	Builtin Builtin
+	Kind    ActionKind
 	// Visible, when set, says whether the action shows on record.
 	Visible func(ctx context.Context, record any) bool
 	// Disabled, when set, says whether the action shows disabled on record.
@@ -328,7 +334,7 @@ type Partial struct {
 
 // Step is a step of a run, with why it didn't finish when it says.
 type Step struct {
-	Label, Reason string
+	Label, Reason i18n.Label
 }
 
 // Skip is the error of a bulk action's run on one record that it skips,
@@ -428,4 +434,28 @@ type RateLimit struct {
 	// Notification, when set, returns the toast of a run over the limit,
 	// from how long the user waits, in place of the panel's.
 	Notification func(wait time.Duration) schema.Notification
+}
+
+// Text returns the action's words of key in the locale of ctx, or words when
+// no catalog gives them.
+func (a *Action) Text(ctx context.Context, key, words string) string {
+	if text, ok := a.Texts[key]; ok {
+		return text(ctx)
+	}
+
+	return words
+}
+
+// SetText makes the action read its words of key from label in each
+// request's locale, or, when label is nil, read the words that its schema
+// holds, the same in every locale.
+func (a *Action) SetText(key string, label func(ctx context.Context) string) {
+	if label == nil {
+		delete(a.Texts, key)
+		return
+	}
+	if a.Texts == nil {
+		a.Texts = map[string]func(ctx context.Context) string{}
+	}
+	a.Texts[key] = label
 }

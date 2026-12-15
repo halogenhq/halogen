@@ -33,7 +33,7 @@ type schemaDeclarer interface {
 func (p *Panel[U]) declaredSchemas(booted map[anyResource]bool) []declaredSchema {
 	declared := []declaredSchema{{fmt.Sprintf("the %s panel", p.id), p.shell.brand}}
 	for _, group := range p.shell.groups {
-		declared = append(declared, declaredSchema{fmt.Sprintf("the %s panel's %s navigation group", p.id, group.Label()), group.Schema(context.Background())})
+		declared = append(declared, declaredSchema{fmt.Sprintf("the %s panel's %s navigation group", p.id, group.Label().Key()), group.Schema(context.Background())})
 	}
 	for i, resource := range p.resources {
 		if !booted[resource] {

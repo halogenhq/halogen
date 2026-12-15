@@ -60,13 +60,13 @@ The operations the resource offers decide which methods its [policy](authorizati
 
 ### Names
 
-The [naming rule](../reference/routes.md) splits the declared name into words: `OrderItem` gives **order item**, **Order Items** and `order-items`, and `OauthClient` gives `oauth-clients`. The label arguments override the singular, the plural and the navigation label.
+The [naming rule](../reference/routes.md) splits the declared name into words: `OrderItem` gives **order item**, **Order Items** and `order-items`, and `OauthClient` gives `oauth-clients`. The label arguments override the singular, the plural and the navigation label with words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 The macro checks declared slugs and those derived from the model, so a name in another script needs a slug of its own. The boot check covers kebab case and collisions, values that only exist at run time included.
 
 ### Navigation
 
-Icons and groups are typed. A parent item names another resource. The active icon is the resting one unless set. Lower sort positions come first, and unsorted items follow in registration order. `navigation = false` hides the item and keeps its routes. [Navigation and badges](labels-and-urls.md) has the details.
+An icon is a variant of `Icon`. `navigation_group` takes the group's label, usually a variant of an enum that derives `HasLabel`, as `Department::Sales`. A parent item names another resource. The active icon is the resting one unless set. Lower sort positions come first, and unsorted items follow in registration order. `navigation = false` hides the item and keeps its routes. [Navigation and badges](labels-and-urls.md) has the details.
 
 ### Page shape
 
@@ -82,7 +82,7 @@ A configuration type implements `ResourceConfiguration` and `Default`, and each 
 
 ### Write behaviour
 
-`database_transactions` overrides the panel's choice of whether writes run in a transaction. A check that has to be atomic runs in one either way. `autosave` takes the idle `Duration` after which a form saves itself. `input` names a typed value that the create and save hooks take beside the form's data. [Soft deletes](soft-deletes.md) need a nullable timestamp column and the abilities to restore and to delete for good.
+`database_transactions` overrides the panel's choice of whether writes run in a transaction. A check that has to be atomic runs in one either way. `autosave` takes the length of the pause after which a form saves itself, such as `Duration::from_secs(5)`. `input` names a typed value that the create and save hooks take beside the form's data. [Soft deletes](soft-deletes.md) need a nullable timestamp column and the abilities to restore and to delete for good.
 
 ### Data exposure
 

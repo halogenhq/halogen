@@ -12,8 +12,9 @@ use crate::form::FormValue;
 use crate::schema::{Color, Icon};
 
 /// A value with a label, such as an enum's variant that shows as words. `#[derive(HasLabel)]` labels
-/// each variant of a unit-only enum by its name, as "In review" for `InReview`, or by its
-/// `#[label("..")]`.
+/// each variant of a unit-only enum by its name, as "In review" for `InReview`, by its
+/// `#[label("..")]`, or by a catalog's key, `#[label(Forge::InReview)]`, and turns each value into its
+/// [`Label`](crate::i18n::Label), which a setter of shown words takes, as a navigation group does.
 ///
 /// ```ignore
 /// #[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum, HasLabel, HasOptions)]
@@ -30,8 +31,7 @@ pub trait HasLabel {
     fn label(&self) -> String;
 }
 
-/// A reference labels as its value does, so that a group that a plugin receives as
-/// `&'static (dyn HasLabel + Sync)` files a navigation item as the value would.
+/// A reference labels as its value does.
 impl<T: HasLabel + ?Sized> HasLabel for &T {
     fn label(&self) -> String {
         (**self).label()

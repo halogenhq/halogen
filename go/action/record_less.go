@@ -53,7 +53,7 @@ func (a *ResourceAction[U, I]) BindAction(target bind.ActionTarget) (bind.Action
 	}
 	a.trigger.apply(&bound.Schema, "")
 	a.bindLabel(bound)
-	a.modal.apply(&bound.Schema)
+	a.modal.apply(bound)
 	bound.Schema.ResourceAction = new(true)
 
 	return bind.ActionItem{Action: bound}, nil
@@ -103,7 +103,7 @@ func (a *PageAction[U, I]) BindAction(target bind.ActionTarget) (bind.ActionItem
 	}
 	a.trigger.apply(&bound.Schema, "")
 	a.bindLabel(bound)
-	a.modal.apply(&bound.Schema)
+	a.modal.apply(bound)
 
 	return bind.ActionItem{Action: bound}, nil
 }

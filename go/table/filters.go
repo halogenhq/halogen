@@ -42,6 +42,7 @@ type filter struct {
 	name     string
 	label    string
 	labelKey *i18n.Label
+	texts    texts
 	alwaysOn bool
 }
 
@@ -50,7 +51,7 @@ func (f *filter) key() string { return f.name }
 // adjustment returns the filter's label from a catalog, which reads in each
 // request's locale.
 func (f *filter) adjustment() bind.TableAdjustment {
-	return bind.TableAdjustment{Part: bind.TableFilter, Label: messageOf(f.labelKey)}
+	return bind.TableAdjustment{Part: bind.TableFilter, Label: messageOf(f.labelKey), Texts: f.texts.messages()}
 }
 
 // columnOf returns column when the filter keeps a column of its own, or ""
@@ -158,23 +159,32 @@ func (f *TernaryFilter) Label[T i18n.Words](label T) *TernaryFilter {
 	return f
 }
 
-// Placeholder sets the label of the choice that keeps every record.
-func (f *TernaryFilter) Placeholder(placeholder string) *TernaryFilter {
-	f.shown.Placeholder = &placeholder
+// Placeholder sets the label of the choice that keeps every record: words,
+// or a catalog's label, which reads in the request's locale.
+func (f *TernaryFilter) Placeholder[T i18n.Words](placeholder T) *TernaryFilter {
+	words, key := wordsOf(placeholder)
+	f.shown.Placeholder = &words
+	f.texts.set("placeholder", key)
 
 	return f
 }
 
-// TrueLabel sets the label of the choice that keeps the true records.
-func (f *TernaryFilter) TrueLabel(label string) *TernaryFilter {
-	f.shown.TrueLabel = &label
+// TrueLabel sets the label of the choice that keeps the true records:
+// words, or a catalog's label.
+func (f *TernaryFilter) TrueLabel[T i18n.Words](label T) *TernaryFilter {
+	words, key := wordsOf(label)
+	f.shown.TrueLabel = &words
+	f.texts.set("trueLabel", key)
 
 	return f
 }
 
-// FalseLabel sets the label of the choice that keeps the false records.
-func (f *TernaryFilter) FalseLabel(label string) *TernaryFilter {
-	f.shown.FalseLabel = &label
+// FalseLabel sets the label of the choice that keeps the false records:
+// words, or a catalog's label.
+func (f *TernaryFilter) FalseLabel[T i18n.Words](label T) *TernaryFilter {
+	words, key := wordsOf(label)
+	f.shown.FalseLabel = &words
+	f.texts.set("falseLabel", key)
 
 	return f
 }
@@ -453,8 +463,10 @@ func (f *SelectFilter) Options(options ...schema.SelectOption) *SelectFilter {
 
 // Placeholder sets the text of the filter's select while it keeps every
 // record.
-func (f *SelectFilter) Placeholder(placeholder string) *SelectFilter {
-	f.shown.Placeholder = &placeholder
+func (f *SelectFilter) Placeholder[T i18n.Words](placeholder T) *SelectFilter {
+	words, key := wordsOf(placeholder)
+	f.shown.Placeholder = &words
+	f.texts.set("placeholder", key)
 
 	return f
 }
@@ -491,9 +503,12 @@ func (f *SelectFilter) EmptyOption() *SelectFilter {
 	return f
 }
 
-// EmptyOptionLabel sets the label of the choice that EmptyOption adds.
-func (f *SelectFilter) EmptyOptionLabel(label string) *SelectFilter {
-	f.shown.EmptyOptionLabel = &label
+// EmptyOptionLabel sets the label of the choice that EmptyOption adds:
+// words, or a catalog's label.
+func (f *SelectFilter) EmptyOptionLabel[T i18n.Words](label T) *SelectFilter {
+	words, key := wordsOf(label)
+	f.shown.EmptyOptionLabel = &words
+	f.texts.set("emptyOptionLabel", key)
 
 	return f
 }

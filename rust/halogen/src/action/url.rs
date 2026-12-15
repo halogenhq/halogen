@@ -3,7 +3,7 @@ use std::future::Future;
 
 use laravel::auth::{Ability, Access};
 
-use super::definition::{RecordFn, UserBadgeFn};
+use super::definition::{RecordFn, UserBadgeFn, Words};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use crate::Badge;
 use crate::i18n::Label;
@@ -107,10 +107,10 @@ impl<M> UrlAction<M> {
         source("UrlAction", &self.trigger)
     }
 
-    /// The trigger's label as the action gives it, which a record action words in each request's
+    /// The trigger's words as the action gives them, which a record action words in each request's
     /// locale.
-    pub(super) fn trigger_label(&self) -> Option<Label> {
-        self.trigger.label.clone()
+    pub(super) fn words(&self) -> Words {
+        self.trigger.words()
     }
 
     pub(super) fn to_schema(&self) -> schema::Action {
@@ -250,7 +250,7 @@ impl<R: ModelResource> std::fmt::Debug for ResourceUrlAction<R> {
 /// What a [`ResourceUrlAction`] is made of, as the action on no record that it becomes takes it.
 pub(super) struct ResourceUrlParts<U> {
     pub(super) schema: schema::Action,
-    pub(super) label: Option<Label>,
+    pub(super) words: Words,
     pub(super) url: Option<Box<UserUrlFn<U>>>,
     pub(super) ability: Option<BoxAbility<U>>,
     pub(super) count_badge: Option<Box<UserBadgeFn<U>>>,
@@ -320,8 +320,8 @@ impl<R: ModelResource> ResourceUrlAction<R> {
         let mut schema = url_schema(&self.name, &self.trigger, self.open_url_in_new_tab);
         schema.resource_action = true;
         ResourceUrlParts {
+            words: self.trigger.words(),
             schema,
-            label: self.trigger.label,
             url: self.url,
             ability: self.ability,
             count_badge: self.count_badge,

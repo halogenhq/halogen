@@ -64,7 +64,7 @@ func contested() *halogen.Panel[models.User] {
 func TestASentIssueChangesNoMore(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	writer := editor(t, client)
+	writer := tests.As(t, client, models.RoleEditor)
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestASaveChecksTheLockAgainOnceItHoldsTheIssue(t *testing.T) {
 		options.Packages = append(options.Packages, contested())
 	}))
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
 	if err != nil {
 		t.Fatal(err)

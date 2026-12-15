@@ -6,7 +6,6 @@ import (
 
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
@@ -15,8 +14,7 @@ import (
 
 func TestAnEditorKeepsAColleaguesContactDetailsOnTheirOwnPage(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
-	editor, viewer := actAs(client.Client.NewBrowser(), "editor"), actAs(client.Client.NewBrowser(), "viewer")
+	editor, viewer := tests.As(t, client, models.RoleEditor), tests.As(t, client, models.RoleViewer)
 	writer, err := model.Query[models.User]().WhereEq("role", models.RoleAuthor).First(client.Context())
 	if err != nil {
 		t.Fatal(err)

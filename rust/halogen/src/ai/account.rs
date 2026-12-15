@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use laravel::inertia::{self, Props};
-use laravel::time::{Timestamp, ToSpan, ZonedDateTime};
+use laravel::time::{Timestamp, ToSpan, ZonedDateTime, ZonedDateTimeArithmetic};
 
 use super::oauth::ConnectedClient;
 use super::{AiAccess, Grant, Operation, PersonalAccessToken, Scope};
@@ -175,7 +175,7 @@ impl Offer {
 
 /// The lifetimes of [`LIFETIMES`] within `longest` from `now`, or the whole days of `longest` alone
 /// when it is shorter than a week.
-fn lifetimes(now: &ZonedDateTime, longest: laravel::time::Span) -> laravel::Result<Vec<u16>> {
+fn lifetimes(now: &ZonedDateTime, longest: impl Into<ZonedDateTimeArithmetic>) -> laravel::Result<Vec<u16>> {
     let out_of_range =
         |error| laravel::Error::msg(format!("the panel's longest token lifetime is out of range: {error}"));
     let latest = now.checked_add(longest).map_err(out_of_range)?;

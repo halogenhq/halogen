@@ -26,9 +26,7 @@ func (SupplierCatalog) Register(panel *halogen.Panel[models.User]) {
 			Icon("truck").
 			Group("Catalog").
 			OpenURLInNewTab()).
-		ContentSecurityPolicy(func(csp *halogen.ContentSecurityPolicy) *halogen.ContentSecurityPolicy {
-			return csp.Add(halogen.DirectiveImgSrc, "https://images.supplier.example")
-		})
+		ContentSecurityPolicy(halogen.DirectiveImgSrc, "https://images.supplier.example")
 }
 
 //#endregion plugins/reference/7

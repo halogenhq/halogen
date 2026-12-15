@@ -40,9 +40,9 @@ In `CustomerResource`, staff can search names, order customers by purchase count
 | [Minimum container width](#visible_from) | `visible_from` | `ContainerSize` | Reveals a column when its container fits. |
 | [Horizontal alignment](#alignment) | `alignment` | `Alignment` | Positions contents across the cell. |
 | [Vertical alignment](#vertical_alignment) | `vertical_alignment` | `VerticalAlignment` | Positions contents within a tall row. |
-| [Column width](#width) | `width` | `impl Into<String>` | Sets a CSS width. |
+| [Column width](#width) | `width` | a CSS width | Sets the column's width. |
 | [Remaining width](#grow) | `grow` | None | Uses spare width. |
-| [Header help](#header_tooltip) | `header_tooltip` | `impl Into<String>` | Adds an explanation beside the header. |
+| [Header help](#header_tooltip) | `header_tooltip` | `impl Into<Label>` | Adds an explanation beside the header. |
 | [Wrapped headers](#wrap_header) | `wrap_header` | None | Lets a long title span lines. |
 | [Empty sort values](#sort_nulls) | `sort_nulls` | `Nulls` | Chooses where nulls sort. |
 | [Card title](#card_title-card_description-card_badge-card_meta) | `card_title` | None | Provides the card heading. |
@@ -56,9 +56,11 @@ Check the individual column reference for the search, sorting and linking option
 
 ## The header
 
+The header's texts take words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
+
 ### Label
 
-`label` accepts text or a catalog key. The default comes from the column name in sentence case. On a customer row, shorten the heading for the [order count](relationship-columns.md#textcolumncount) to **Orders**.
+The default label is the column's name in sentence case. On a customer row, `label` shortens the heading for the [order count](relationship-columns.md#textcolumncount) to **Orders**.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/2]{meta='preview="An Orders column holding the two customers’ order counts, 7 and 1."'}
 

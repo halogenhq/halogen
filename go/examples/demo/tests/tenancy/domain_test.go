@@ -12,7 +12,6 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 
 	"demo/models"
@@ -76,7 +75,7 @@ func TestAPanelWithTenantDomainsBoots(t *testing.T) {
 
 func TestATitleAnswersItsMembersOnItsHost(t *testing.T) {
 	client := tests.New(t, withPanel(pressDesk()))
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	editor.Get("http://forge.example.test/press/masthead").AssertOK().
 		AssertProp("panel.path", "/press").
@@ -86,7 +85,7 @@ func TestATitleAnswersItsMembersOnItsHost(t *testing.T) {
 
 func TestAHostOfAnotherTitleOrOfNoneIsNotFound(t *testing.T) {
 	client := tests.New(t, withPanel(pressDesk()))
-	author := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "author")
+	author := tests.As(t, client, models.RoleAuthor)
 
 	for _, url := range []string{
 		"http://anvil.example.test/press",
@@ -99,7 +98,7 @@ func TestAHostOfAnotherTitleOrOfNoneIsNotFound(t *testing.T) {
 
 func TestATitlesPagesAnswerOnItsHostAlone(t *testing.T) {
 	client := tests.New(t, withPanel(pressDesk()))
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	editor.Get("/press/masthead").AssertNotFound()
 	editor.Get("/press/forge/masthead").AssertNotFound()
@@ -107,7 +106,7 @@ func TestATitlesPagesAnswerOnItsHostAlone(t *testing.T) {
 
 func TestThePanelsPathLeadsToTheDefaultTitlesHost(t *testing.T) {
 	client := tests.New(t, withPanel(pressDesk()))
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 
 	editor.Get("/press").AssertRedirect("http://forge.example.test/press")
 	version := versionOf(t, editor.Get("http://forge.example.test/press/masthead").AssertOK())
@@ -118,7 +117,7 @@ func TestThePanelsPathLeadsToTheDefaultTitlesHost(t *testing.T) {
 
 func TestAGuestLogsInOnThePanelsOwnHost(t *testing.T) {
 	client := tests.New(t, withPanel(pressDesk()))
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
 	version := versionOf(t, editor.Get("http://forge.example.test/press/masthead").AssertOK())
 	guest := client.Client.NewBrowser().WithoutRedirects()
 

@@ -431,6 +431,16 @@ func shownAction(ctx context.Context, action *bind.Action) (schema.Action, error
 	case action.LabelKey != "":
 		shown.Label = translate(ctx, action.LabelKey, action.LabelReplace)
 	}
+	for key, field := range map[string]**string{
+		"tooltip":                &shown.Tooltip,
+		"modalHeading":           &shown.ModalHeading,
+		"modalDescription":       &shown.ModalDescription,
+		"modalSubmitActionLabel": &shown.ModalSubmitActionLabel,
+	} {
+		if text, ok := action.Texts[key]; ok {
+			*field = new(text(ctx))
+		}
+	}
 	if len(action.Adjustments) > 0 {
 		modal, err := bind.Adjust(ctx, action.Adjustments, schema.Form{Components: shown.Schema})
 		if err != nil {

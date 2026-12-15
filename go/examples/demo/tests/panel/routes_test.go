@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"halogenhq.dev/halogen/halogentest"
-
 	"demo/models"
 	"demo/tests"
 )
@@ -24,9 +22,8 @@ func TestTheMagazinesHomePageKeepsOutOfThePanels(t *testing.T) {
 
 func TestBrowsersRevalidateThePanelsPagesAndKeepNoCopyOfAMembers(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 	client.Client.NewBrowser().Get("/admin/login").AssertOK().AssertHeader("Cache-Control", "private, no-cache")
-	actAs(client.Client.NewBrowser(), "editor").Get("/admin/forge").AssertOK().AssertHeader("Cache-Control", "private, no-store")
-	actAs(client.Client.NewBrowser(), "author").Get("/write/forge/drafts").AssertOK().AssertHeader("Cache-Control", "private, no-store")
+	tests.As(t, client, models.RoleEditor).Get("/admin/forge").AssertOK().AssertHeader("Cache-Control", "private, no-store")
+	tests.As(t, client, models.RoleAuthor).Get("/write/forge/drafts").AssertOK().AssertHeader("Cache-Control", "private, no-store")
 	client.Client.NewBrowser().Get("/write/register").AssertOK().AssertHeader("Cache-Control", "private, no-cache")
 }

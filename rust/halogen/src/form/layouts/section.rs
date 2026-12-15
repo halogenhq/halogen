@@ -10,6 +10,7 @@ use crate::entries::{
     Entry, EntryRelation, InfolistAccess, InfolistActions, InfolistComponent, InfolistEntry, InfolistLayout,
 };
 use crate::form::{Field, FieldAccess, FormActions, FormComponent, IntoComponents, Restriction};
+use crate::i18n::Label;
 use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 
 /// A titled group of components, laid out in the form's columns unless it sets its own, that the
@@ -31,7 +32,7 @@ use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility, names};
 /// `header_actions(InfolistActions::new().add::<Publish>())`.
 pub struct Section<C: LayoutChild + ?Sized> {
     heading: String,
-    description: Option<String>,
+    description: Option<Label>,
     icon: Option<Icon>,
     columns: Responsive<u8>,
     aside: bool,
@@ -106,7 +107,7 @@ impl<C: LayoutChild + ?Sized> Section<C> {
     }
 
     /// Shows `description` below the heading.
-    pub fn description(mut self, description: impl Into<String>) -> Self {
+    pub fn description(mut self, description: impl Into<Label>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -325,7 +326,7 @@ impl<C: LayoutChild + ?Sized> Section<C> {
     ) -> schema::Component {
         schema::Section {
             heading: self.heading.clone(),
-            description: self.description.clone(),
+            description: self.description.as_ref().map(Label::text),
             icon: self.icon,
             columns: self.columns,
             aside: self.aside,

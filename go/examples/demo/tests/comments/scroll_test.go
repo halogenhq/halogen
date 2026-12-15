@@ -14,9 +14,9 @@ import (
 
 func TestTheQueuePagesInBothDirectionsAndMergesByRouteKey(t *testing.T) {
 	client := tests.New(t)
-	moderator := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 	first := moderator.Get(queue + "?tab=pending").AssertOK()
-	halogentest.AssertCountTableRecords(t, first, 10)
+	halogentest.ReadList(t, first).AssertCountTableRecords(10)
 	first.AssertProp("resource.table.infiniteScroll", true)
 	page := first.Prop[schema.CursorPaginator]("records")
 	if page.NextCursor == nil || page.PrevCursor != nil {
@@ -46,20 +46,19 @@ func TestTheQueuePagesInBothDirectionsAndMergesByRouteKey(t *testing.T) {
 
 func TestOnlyTheWrittenRowReloadsWithinItsTitle(t *testing.T) {
 	client := tests.New(t)
-	as := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
-	moderator := as(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 	first := moderator.Get(queue + "?tab=pending").AssertOK()
 	cursor := first.Prop[string]("records.next_cursor")
 	moderator.Get(queue+"?row=2&row=1&cursor="+url.QueryEscape(cursor)).AssertOK().ReloadOnly("records", "recordVersions").AssertOK().AssertProp("records.data.0.id", 1).AssertPropMissing("records.data.1")
 	moderator.Get("/admin/anvil/comments?row=1").AssertOK().ReloadOnly("records", "recordVersions").AssertOK().AssertPropMissing("records.data.0")
-	viewer := as(client.Client.NewBrowser(), "viewer")
+	viewer := tests.As(t, client, models.RoleViewer)
 	halogentest.UpdateColumn(viewer.WithoutRedirects(), queue+"/1", "status", "approved", nil).AssertForbidden()
-	halogentest.UpdateColumn(as(client.Client.NewBrowser(), "moderator").WithoutRedirects(), queue+"/1", "status", "unknown", nil).AssertUnprocessable().AssertInvalid("status")
+	halogentest.UpdateColumn(tests.As(t, client, models.RoleModerator).WithoutRedirects(), queue+"/1", "status", "unknown", nil).AssertUnprocessable().AssertInvalid("status")
 }
 
 func TestSpamShowsTintedInTheQueue(t *testing.T) {
 	client := tests.New(t)
-	moderator := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
+	moderator := tests.As(t, client, models.RoleModerator)
 	rows := moderator.Get("/admin/forge/comments?tab=spam").AssertOK().Prop[[]map[string]any]("records.data")
 	if len(rows) == 0 {
 		t.Fatal("the spam tab lists no comment")

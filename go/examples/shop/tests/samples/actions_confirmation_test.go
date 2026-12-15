@@ -37,7 +37,7 @@ func TestRefundRequiresAnAdminAndRecentConfirmation(t *testing.T) {
 	reader := client.ActingAs(&staff).Client
 	halogentest.CallAction(reader, record, "refund-order", nil).AssertForbidden()
 	page := reader.Get("/admin/products?search=Aria").AssertOK()
-	halogentest.AssertRecordActionDisabled(t, page, "aria-wireless-headphones", "restock", "Only an admin changes the catalog.")
+	halogentest.ReadList(t, page).AssertRecordActionDisabled("aria-wireless-headphones", "restock", "Only an admin changes the catalog.")
 	browser := client.ActingAs(&manager).Client.WithoutRedirects()
 	modal := halogentest.ActionModal(t, browser, list, "cancel-order", order.Number)
 	if modal.Content == nil {

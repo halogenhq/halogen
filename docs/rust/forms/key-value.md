@@ -45,10 +45,10 @@ error[E0277]: a key-value field can't edit a column of type `Option<laravel::db:
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Key column label](#key_label) | `key_label` | `impl Into<String>` | Name the first column. |
-| [Value column label](#value_label) | `value_label` | `impl Into<String>` | Name the second column. |
-| [Empty key hint](#key_placeholder) | `key_placeholder` | `impl Into<String>` | Suggest a key. |
-| [Empty value hint](#value_placeholder) | `value_placeholder` | `impl Into<String>` | Suggest a value. |
+| [Key column label](#key_label) | `key_label` | `impl Into<Label>` | Name the first column. |
+| [Value column label](#value_label) | `value_label` | `impl Into<Label>` | Name the second column. |
+| [Empty key hint](#key_placeholder) | `key_placeholder` | `impl Into<Label>` | Suggest a key. |
+| [Empty value hint](#value_placeholder) | `value_placeholder` | `impl Into<Label>` | Suggest a value. |
 | [Insertion controls](#without_adding) | `without_adding` | None | Hide the add control. |
 | [Removal controls](#without_deleting) | `without_deleting` | None | Hide row removal. |
 | [Fixed keys](#without_editing_keys) | `without_editing_keys` | None | Lock key inputs. |
@@ -58,7 +58,7 @@ error[E0277]: a key-value field can't edit a column of type `Option<laravel::db:
 
 ## Labels
 
-Use column labels to explain what each half of a row holds. Placeholders give examples until the user types.
+Use column labels to explain what each half of a row holds. Placeholders give examples until the user types. Each takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Key column label [#key_label]
 

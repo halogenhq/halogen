@@ -48,6 +48,8 @@ type Page[D any, U auth.Authenticatable] struct {
 	in              *Cluster
 	subheading      string
 	submitLabel     string
+	submitLabelKey  *i18n.Label
+	subheadingKey   *i18n.Label
 	maxContentWidth schema.Width
 	abilityName     string
 	access          func() auth.Ability[U]
@@ -86,7 +88,7 @@ type Page[D any, U auth.Authenticatable] struct {
 // when it isn't the page's title.
 type pageNavigation struct {
 	icon    schema.Icon
-	group   string
+	group   i18n.Label
 	sort    *int64
 	without bool
 	label   func(ctx context.Context) string
@@ -117,17 +119,19 @@ func (pg *Page[D, U]) Cluster(c *Cluster) *Page[D, U] {
 	return pg
 }
 
-// Subheading sets the line under the page's heading.
-func (pg *Page[D, U]) Subheading(subheading string) *Page[D, U] {
-	pg.subheading = subheading
+// Subheading sets the line under the page's heading: words, or a catalog's
+// label, which reads in the request's locale.
+func (pg *Page[D, U]) Subheading[T i18n.Words](subheading T) *Page[D, U] {
+	pg.subheading, pg.subheadingKey = wordsOf(subheading)
 
 	return pg
 }
 
 // SubmitLabel sets the label of the form's submit button, which says what
-// submitting does: "Save changes" unless set.
-func (pg *Page[D, U]) SubmitLabel(label string) *Page[D, U] {
-	pg.submitLabel = label
+// submitting does: "Save changes" unless set. It takes words, or a
+// catalog's label, which reads in the request's locale.
+func (pg *Page[D, U]) SubmitLabel[T i18n.Words](label T) *Page[D, U] {
+	pg.submitLabel, pg.submitLabelKey = wordsOf(label)
 
 	return pg
 }
@@ -148,9 +152,9 @@ func (pg *Page[D, U]) NavigationIcon(icon schema.Icon) *Page[D, U] {
 }
 
 // NavigationGroup puts the page's item in the sidebar's group labeled
-// label: words, or a catalog's label.
+// label: words, or a catalog's label, matched by its key.
 func (pg *Page[D, U]) NavigationGroup[T i18n.Words](label T) *Page[D, U] {
-	pg.navigation.group, _ = wordsOf(label)
+	pg.navigation.group = i18n.LabelOf(label)
 
 	return pg
 }
@@ -284,7 +288,7 @@ func (pg *Page[D, U]) pageTitle(ctx context.Context) string {
 
 func (pg *Page[D, U]) pageIcon() schema.Icon { return pg.navigation.icon }
 
-func (pg *Page[D, U]) sidebarPlace() (name, group string) {
+func (pg *Page[D, U]) sidebarPlace() (name string, group i18n.Label) {
 	return "the " + pg.path() + " page", pg.navigation.group
 }
 
@@ -444,8 +448,14 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	if pg.subheading != "" {
 		page.Subheading = &pg.subheading
 	}
+	if pg.subheadingKey != nil {
+		page.Subheading = new(pg.subheadingKey.Message(r.Context()))
+	}
 	if pg.submitLabel != "" {
 		page.SubmitLabel = &pg.submitLabel
+	}
+	if pg.submitLabelKey != nil {
+		page.SubmitLabel = new(pg.submitLabelKey.Message(r.Context()))
 	}
 	page.MaxContentWidth = pg.maxContentWidth
 	props := pages.PagesShow{

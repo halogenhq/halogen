@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/auth"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -104,16 +105,16 @@ func (d *Definition[M, I]) CountBadgeFunc[U any](badge func(ctx context.Context,
 // AuthorizationMessage sets what AuthorizationTooltip and
 // AuthorizationNotification show of a denial that gives no message of its
 // own, such as auth.Allow(false), which otherwise hides the action.
-func (d *Definition[M, I]) AuthorizationMessage(message string) *Definition[M, I] {
-	d.deniedMessage = message
+func (d *Definition[M, I]) AuthorizationMessage[L i18n.Words](message L) *Definition[M, I] {
+	d.deniedMessage, d.deniedMessageKey = wordsOf(message)
 
 	return d
 }
 
 // SuccessNotificationTitle sets the title of a bulk run's toast when it ran
 // on every selected record, in place of the panel's count of them.
-func (d *Definition[M, I]) SuccessNotificationTitle(title string) *Definition[M, I] {
-	d.successTitle = title
+func (d *Definition[M, I]) SuccessNotificationTitle[L i18n.Words](title L) *Definition[M, I] {
+	d.successTitle, d.successTitleKey = wordsOf(title)
 
 	return d
 }
@@ -121,8 +122,8 @@ func (d *Definition[M, I]) SuccessNotificationTitle(title string) *Definition[M,
 // FailureNotificationTitle sets the title of a bulk run's toast when it
 // skipped or failed on some of the selected records, in place of the
 // panel's count of them. The toast's body still counts them by reason.
-func (d *Definition[M, I]) FailureNotificationTitle(title string) *Definition[M, I] {
-	d.failureTitle = title
+func (d *Definition[M, I]) FailureNotificationTitle[L i18n.Words](title L) *Definition[M, I] {
+	d.failureTitle, d.failureTitleKey = wordsOf(title)
 
 	return d
 }
@@ -131,6 +132,9 @@ func (d *Definition[M, I]) FailureNotificationTitle(title string) *Definition[M,
 // bulk run, and binds its trigger's style on each record.
 func (d *Definition[M, I]) bindStyle(action *bind.Action) {
 	action.DeniedMessage, action.SuccessTitle, action.FailureTitle = d.deniedMessage, d.successTitle, d.failureTitle
+	action.SetText("deniedMessage", messageOf(d.deniedMessageKey))
+	action.SetText("successTitle", messageOf(d.successTitleKey))
+	action.SetText("failureTitle", messageOf(d.failureTitleKey))
 	if !d.style.isSet() {
 		return
 	}

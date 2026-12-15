@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::{RuleKind, attribute};
 use crate::form::Operation;
 use crate::form::json_schema::{ULID, anchored, array_of, one_of, type_of, typed};
+use crate::i18n::Label;
 use crate::schema::InputMode;
 
 /// What validates one field: whether it is required and unique, its rules in the order they were
@@ -22,8 +23,8 @@ pub(crate) struct FieldRules {
     /// Whether each item of the list that holds the field must hold a value of its own.
     distinct: bool,
     rules: Vec<(Option<RuleKind>, Rule)>,
-    messages: Vec<(RuleKind, String)>,
-    attribute: Option<String>,
+    messages: Vec<(RuleKind, Label)>,
+    attribute: Option<Label>,
     max_length: Option<usize>,
     min_length: Option<usize>,
     patterns: Vec<String>,
@@ -165,25 +166,25 @@ impl FieldRules {
         self.add(kind, rule);
     }
 
-    pub(crate) fn set_message(&mut self, kind: RuleKind, message: String) {
+    pub(crate) fn set_message(&mut self, kind: RuleKind, message: Label) {
         self.messages.retain(|(known, _)| *known != kind);
         self.messages.push((kind, message));
     }
 
-    pub(crate) fn set_attribute(&mut self, attribute: String) {
+    pub(crate) fn set_attribute(&mut self, attribute: Label) {
         self.attribute = Some(attribute);
     }
 
     /// The name that messages give the field labelled `label`: its `validation_attribute`, or else
     /// the label as [`attribute`] words it.
     pub(crate) fn attribute(&self, label: &str) -> String {
-        self.attribute.clone().unwrap_or_else(|| attribute(label))
+        self.attribute.as_ref().map_or_else(|| attribute(label), Label::text)
     }
 
     /// `rule`, of the kind `kind`, with the message that `validation_message` gave the kind.
     pub(crate) fn with_message(&self, kind: RuleKind, rule: Rule) -> Rule {
         match self.messages.iter().find(|(known, _)| *known == kind) {
-            Some((_, message)) => rule.message(message.clone()),
+            Some((_, message)) => rule.message(message.text()),
             None => rule,
         }
     }

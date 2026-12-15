@@ -40,11 +40,11 @@ Register `ReportsDashboard` beside the home dashboard. Its `PanelPage` gives adm
 
 ::include[../../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/3]{meta='title="src/admin/reports.rs"'}
 
-`title` returns a `Label`, words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog), which the heading and the sidebar item show. `navigation_label` gives the item other words, and `NAVIGATION_PARENT_ITEM` and `NAVIGATION_ACTIVE_ICON` shape it as a [page's item](../panels/navigation.md#nest-an-item-under-another) does.
+`title` returns a `Label`, words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog), which the heading and the sidebar item show. `navigation_label` gives the item other words, `navigation_group` returns the label of its group, and `NAVIGATION_PARENT_ITEM` and `NAVIGATION_ACTIVE_ICON` shape it as a [page's item](../panels/navigation.md#nest-an-item-under-another) does.
 
 Without `authorize`, every user of the panel opens the dashboard. A denial removes its sidebar and palette entries and answers `403` on a direct visit. To leave out the sidebar item alone, set `SHOULD_REGISTER_NAVIGATION = false` on the `PanelPage`.
 
-To move Reports into an [Insights cluster](../panels/clusters.md), set `CLUSTER` on its `PanelPage` to `Some(ClusterInfo::of::<InsightsCluster>())` and drop `NAVIGATION_GROUP`. The cluster supplies the group, the sub-navigation and the breadcrumb, and the path becomes `/admin/insights/reports`. The home dashboard can't join a cluster.
+To move Reports into an [Insights cluster](../panels/clusters.md), set `CLUSTER` on its `PanelPage` to `Some(ClusterInfo::of::<InsightsCluster>())` and leave out `navigation_group`. The cluster supplies the group, the sub-navigation and the breadcrumb, and the path becomes `/admin/insights/reports`. The home dashboard can't join a cluster.
 
 ## Filter the widgets
 

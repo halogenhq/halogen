@@ -57,7 +57,7 @@ func TestAccountsGuestPanelOnlyOpensTheListsAndRecordsThePolicyAllows(t *testing
 	guest.PatchJSON("/public/venues/1", map[string]string{"name": "changed"}).AssertStatus(401)
 	guest.Get("/public").AssertRedirect("/public/login")
 	guest.Get("/public/contact").AssertRedirect("/public/login")
-	author := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "author").WithoutRedirects()
+	author := tests.As(t, client, models.RoleAuthor).WithoutRedirects()
 	author.Get("/public/contact").AssertRedirect("/public/confirm-password")
 	halogentest.ConfirmPassword(author, "/public", "password").AssertRedirect("/public/contact")
 	author.Get("/public/contact").AssertOK().AssertProp("record.email", "author@example.com")

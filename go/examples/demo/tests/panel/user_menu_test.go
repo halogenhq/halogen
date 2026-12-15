@@ -3,7 +3,6 @@ package panel
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -15,34 +14,11 @@ import (
 	"demo/tests"
 )
 
-// writer returns a new writer of role at The Forge.
-func writer(t *testing.T, client *laraveltest.Client, role models.Role, email string) *models.User {
-	t.Helper()
-	ctx := client.Context()
-	user := models.User{Name: "Minh Le", Email: email, Password: "unused", Role: role, Locale: "en", EmailVerifiedAt: new(time.Now())}
-	if err := model.Create(ctx, &user); err != nil {
-		t.Fatal(err)
-	}
-	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Attach(ctx, &forge, "users", user.ID); err != nil {
-		t.Fatal(err)
-	}
-
-	return &user
-}
-
 // post files a post of the writer at The Forge.
 func post(t *testing.T, client *laraveltest.Client, writer *models.User, title string, published bool) models.Post {
 	t.Helper()
 	ctx := client.Context()
-	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	post := models.Post{PublicationID: forge.ID, UserID: writer.ID, Title: title, Published: published}
+	post := models.Post{PublicationID: tests.Forge(t, ctx).ID, UserID: writer.ID, Title: title, Published: published}
 	if err := model.Create(ctx, &post); err != nil {
 		t.Fatal(err)
 	}
@@ -53,8 +29,8 @@ func post(t *testing.T, client *laraveltest.Client, writer *models.User, title s
 func TestAWriterClearsTheirDraftsFromTheUserMenu(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	author := writer(t, client, models.RoleAuthor, "minh@example.com")
-	colleague := writer(t, client, models.RoleContributor, "lan@example.com")
+	author := tests.Hire(t, ctx, models.RoleAuthor, "minh@example.com")
+	colleague := tests.Hire(t, ctx, models.RoleContributor, "lan@example.com")
 	mine := []models.Post{post(t, client, author, "Pitch one", false), post(t, client, author, "Pitch two", false)}
 	out := post(t, client, author, "Out", true)
 	theirs := post(t, client, colleague, "Their pitch", false)
@@ -83,7 +59,7 @@ func TestAWriterClearsTheirDraftsFromTheUserMenu(t *testing.T) {
 
 func TestAnEditorKeepsNoDraftsToClear(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	menu := editor.Get("/admin/forge").AssertOK().Prop[schema.UserMenu]("panel.userMenu")
 	for _, group := range menu.Groups {
@@ -99,10 +75,9 @@ func TestAnEditorKeepsNoDraftsToClear(t *testing.T) {
 
 func TestTheUserMenuLinksWritersToTheContributorPortal(t *testing.T) {
 	client := tests.New(t)
-	as := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
-	for role, linked := range map[string]bool{"author": true, "contributor": true, "editor": false, "moderator": false, "viewer": false} {
-		menu := as(client.Client.NewBrowser(), role).Get("/admin/forge").AssertOK().Prop[schema.UserMenu]("panel.userMenu")
+	for role, linked := range map[models.Role]bool{models.RoleAuthor: true, models.RoleContributor: true, models.RoleEditor: false, models.RoleModerator: false, models.RoleViewer: false} {
+		menu := tests.As(t, client, role).Get("/admin/forge").AssertOK().Prop[schema.UserMenu]("panel.userMenu")
 		url, shown := "", false
 		for _, group := range menu.Groups {
 			for _, item := range group {

@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::widget::{Data, WidgetContent, sealed};
 use crate::ModelResource;
+use crate::i18n::Label;
 use crate::model_column::ModelColumn;
 use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, StatComparison};
 use crate::table::FilterValue;
@@ -83,9 +84,10 @@ impl Stat {
         self
     }
 
-    /// The text under the figure, such as "32k increase".
-    pub fn description(mut self, description: impl Into<String>) -> Self {
-        self.0.description = Some(description.into());
+    /// The text under the figure, such as "32k increase": words or a catalog's key, in the request's
+    /// locale.
+    pub fn description(mut self, description: impl Into<Label>) -> Self {
+        self.0.description = Some(description.into().text());
         self
     }
 
@@ -250,9 +252,10 @@ impl EmptyState {
         })
     }
 
-    /// The text under the heading, such as what to do next.
-    pub fn description(mut self, description: impl Into<String>) -> Self {
-        self.0.description = Some(description.into());
+    /// The text under the heading, such as what to do next: words or a catalog's key, in the
+    /// request's locale.
+    pub fn description(mut self, description: impl Into<Label>) -> Self {
+        self.0.description = Some(description.into().text());
         self
     }
 
@@ -264,9 +267,9 @@ impl EmptyState {
 
     /// A link labelled `label` to `url`, a page of the panel, such as a resource's create page that
     /// `PostResource::url(ResourcePage::Create)` gives.
-    pub fn action(mut self, label: impl Into<String>, url: impl Into<String>) -> Self {
+    pub fn action(mut self, label: impl Into<Label>, url: impl Into<String>) -> Self {
         self.0.action = Some(schema::WidgetLink {
-            label: label.into(),
+            label: label.into().text(),
             url: url.into(),
         });
         self

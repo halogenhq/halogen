@@ -42,7 +42,7 @@ func TestTheRowsShowTheShipmentAtOnce(t *testing.T) {
 	list.AssertProp("resource.table.toolbarActions.0.optimistic.status", "shipped")
 
 	catalog := client.ActingAs(&admin).Get("/admin/products?search=Aria").AssertOK()
-	featured := halogentest.AssertRecordActionVisible(t, catalog, "aria-wireless-headphones", "toggle-featured")
+	featured := halogentest.ReadList(t, catalog).RecordActionState("aria-wireless-headphones", "toggle-featured")
 	if string(featured.Optimistic["featured"]) != "false" || featured.Version == nil {
 		t.Fatalf("the featured headphones' toggle shows %v at version %v", featured.Optimistic, featured.Version)
 	}

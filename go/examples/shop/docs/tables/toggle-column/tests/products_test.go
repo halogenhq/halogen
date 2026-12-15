@@ -24,8 +24,9 @@ func TestAnAdminFeaturesAProduct(t *testing.T) {
 	record := list + "/" + product.Slug
 	browser := client.ActingAs(&admin).Client
 	page := browser.Get(list + "?search=Cedar").AssertOK()
-	halogentest.AssertCanSeeTableRecords(t, page, product.Slug)
-	halogentest.AssertTableColumnExists(t, page, "featured")
+	halogentest.ReadList(t, page).
+		AssertCanSeeTableRecords(product.Slug).
+		AssertTableColumnExists("featured")
 	saved := halogentest.UpdateColumn(browser.From(list), record, "featured", true, nil)
 	halogentest.AssertNotified(t, saved, schema.StatusSuccess, "Product saved")
 	halogentest.UpdateColumn(client.ActingAs(&staff).Client, record, "featured", false, nil).AssertForbidden()

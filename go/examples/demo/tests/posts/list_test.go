@@ -18,26 +18,29 @@ import (
 
 func TestTheStageFilterKeepsThePostsOfTheChosenStages(t *testing.T) {
 	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	list := editor.Get("/admin/forge/posts").AssertOK()
-	halogentest.AssertTableColumnExists(t, list, "title")
-	halogentest.AssertTableFilterExists(t, list, "stage")
-	halogentest.AssertCountTableRecords(t, list, 60)
+	halogentest.ReadList(t, list).
+		AssertTableColumnExists("title").
+		AssertTableFilterExists("stage").
+		AssertCountTableRecords(60)
 
 	drafts := editor.Get("/admin/forge/posts?filter[stage]=draft").AssertOK()
-	halogentest.AssertCountTableRecords(t, drafts, 8)
-	halogentest.AssertCanSeeTableRecords(t, drafts, 58, 2)
-	halogentest.AssertCanNotSeeTableRecords(t, drafts, 55, 59)
+	halogentest.ReadList(t, drafts).
+		AssertCountTableRecords(8).
+		AssertCanSeeTableRecords(58, 2).
+		AssertCanNotSeeTableRecords(55, 59)
 
 	pitches := editor.Get("/admin/forge/posts?filter[stage][]=draft&filter[stage][]=pitch&per_page=25").AssertOK()
-	halogentest.AssertCountTableRecords(t, pitches, 15)
-	halogentest.AssertCanSeeTableRecords(t, pitches, 58, 2)
+	halogentest.ReadList(t, pitches).
+		AssertCountTableRecords(15).
+		AssertCanSeeTableRecords(58, 2)
 }
 
 func postBy(t *testing.T, ctx context.Context, writer *models.User, title string, published *time.Time) {
 	t.Helper()
-	post := models.Post{PublicationID: forgeID(t, ctx), UserID: writer.ID, Title: title, Slug: models.Slug(title), Stage: models.StageDraft}
+	post := models.Post{PublicationID: tests.Forge(t, ctx).ID, UserID: writer.ID, Title: title, Slug: models.Slug(title), Stage: models.StageDraft}
 	if published != nil {
 		post.Stage, post.Published, post.PublishedAt = models.StageReady, true, published
 	}
@@ -50,11 +53,11 @@ func TestDraftsWithoutAPublicationDateComeLastEitherWay(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	now := time.Now()
-	writer := newStaff(t, client, models.RoleAuthor, "zephyr@example.test")
+	writer := tests.Hire(t, client.Context(), models.RoleAuthor, "zephyr@example.test")
 	postBy(t, ctx, writer, "Zephyr older", new(now.Add(-48*time.Hour)))
 	postBy(t, ctx, writer, "Zephyr newer", new(now.Add(-time.Hour)))
 	postBy(t, ctx, writer, "Zephyr draft", nil)
-	author := staffAt(client, writer)
+	author := tests.AsUser(client, writer).WithoutRedirects().From("/admin/forge/posts")
 
 	for sort, titles := range map[string][]string{
 		"published_at":  {"Zephyr older", "Zephyr newer", "Zephyr draft"},
@@ -70,11 +73,11 @@ func TestDraftsWithoutAPublicationDateComeLastEitherWay(t *testing.T) {
 func TestTitlesSortAlphabeticallyWhateverTheirCase(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	writer := newStaff(t, client, models.RoleAuthor, "zephyr@example.test")
+	writer := tests.Hire(t, client.Context(), models.RoleAuthor, "zephyr@example.test")
 	for _, title := range []string{"banana bread, zephyr", "Apple pie, zephyr", "Cherry tart, zephyr", "apricot jam, zephyr"} {
 		postBy(t, ctx, writer, title, nil)
 	}
-	author := staffAt(client, writer)
+	author := tests.AsUser(client, writer).WithoutRedirects().From("/admin/forge/posts")
 
 	for sort, titles := range map[string][]string{
 		"title":  {"Apple pie, zephyr", "apricot jam, zephyr", "banana bread, zephyr", "Cherry tart, zephyr"},
@@ -105,7 +108,7 @@ func TestAuthorsSortAlphabeticallyWhateverTheirCase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 
 	for sort, authors := range map[string][]string{
 		"user__name":  {"Anh Zephyr", "bao Zephyr", "Chau Zephyr", "duc Zephyr"},
@@ -121,7 +124,7 @@ func TestAuthorsSortAlphabeticallyWhateverTheirCase(t *testing.T) {
 func TestTheAuthorFilterOffersTheWritersAlone(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := tests.As(t, client, models.RoleEditor)
 	writers, err := model.Query[models.User]().WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor}).Get(ctx)
 	if err != nil {
 		t.Fatal(err)

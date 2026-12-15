@@ -16,9 +16,8 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
-		ContentSecurityPolicy(func(csp *halogen.ContentSecurityPolicy) *halogen.ContentSecurityPolicy {
-			return csp.ReportOnly().ReportToPanel()
-		})
+		ContentSecurityPolicyReportOnly().
+		ContentSecurityPolicyReportToPanel()
 }
 
 //#endregion deployment/csp/5

@@ -47,7 +47,7 @@ error[E0277]: `ImageColumn<Product, Option<Json<Vec<String>>>>` isn't a column o
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Text alternative](#alt) | `alt` | `impl Into<String>` | Describes each image. |
+| [Text alternative](#alt) | `alt` | `impl Into<Label>` | Describes each image. |
 | [Decorative images](#decorative) | `decorative` | None | Supplies an empty alternative. |
 | [Storage disk](#disk) | `disk` | a disk's name | Resolves stored paths on a named disk. |
 | [File visibility](#visibility) | `visibility` | `FileVisibility` | Chooses public or signed URLs. |
@@ -70,7 +70,7 @@ See [Column basics](column-basics.md) for the width of the whole cell and its la
 
 ### Text alternative [#alt]
 
-Use `ImageColumn::alt` when the photos convey information. In the products column tuple, the same description applies to every photo in each list.
+Use `ImageColumn::alt` when the photos convey information. In the products column tuple, the same description applies to every photo in each list. A [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) describes them in the reader's language.
 
 ::include[../../../rust/examples/shop/docs/tables-columns/src/image_column.rs#tables/image-column/3]
 

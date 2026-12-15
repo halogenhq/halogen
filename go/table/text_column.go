@@ -4,11 +4,13 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"time"
 
 	"go.laravel.com/date"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/textformat"
@@ -191,9 +193,12 @@ func (c *TextColumn) Wrap() *TextColumn {
 	return c
 }
 
-// Placeholder sets the text of a cell without a value.
-func (c *TextColumn) Placeholder(placeholder string) *TextColumn {
-	c.placeholder = placeholder
+// Placeholder sets the text of a cell without a value: words, or a
+// catalog's label, which reads in the request's locale.
+func (c *TextColumn) Placeholder[T i18n.Words](placeholder T) *TextColumn {
+	var key *i18n.Label
+	c.placeholder, key = wordsOf(placeholder)
+	c.texts.set("placeholder", key)
 
 	return c
 }
@@ -216,9 +221,11 @@ func (c *TextColumn) Compact() *TextColumn {
 	return c
 }
 
-// Tooltip sets the tooltip of every cell.
-func (c *TextColumn) Tooltip(tooltip string) *TextColumn {
-	c.tooltip = tooltip
+// Tooltip sets the tooltip of every cell: words, or a catalog's label.
+func (c *TextColumn) Tooltip[T i18n.Words](tooltip T) *TextColumn {
+	var key *i18n.Label
+	c.tooltip, key = wordsOf(tooltip)
+	c.texts.set("tooltip", key)
 
 	return c
 }
@@ -391,4 +398,16 @@ func isMoment(t reflect.Type) bool {
 	}
 
 	return t == reflect.TypeFor[time.Time]() || t == reflect.TypeFor[date.Date]()
+}
+
+// requestTexts returns the catalog's labels of the column's texts, its
+// format's prefix and suffix among them, which each request reads in its
+// locale.
+func (c *TextColumn) requestTexts() texts {
+	own := maps.Clone(c.texts)
+	for prop, label := range textformat.Texts(&c.formatter) {
+		own.set(prop, label)
+	}
+
+	return own
 }

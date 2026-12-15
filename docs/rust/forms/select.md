@@ -63,24 +63,24 @@ Halogen checks the option values at boot. For example, a string supplied for a n
 | [Unbounded processing](#without_max_items_for_processing) | `without_max_items_for_processing` | | Remove the processing limit. |
 | [Choices used by siblings](#distinct_sibling_options) | `distinct_sibling_options` | | Prevent duplicates across items. |
 | [Search input](#searchable) | `searchable` | | Filter by label. |
-| [Search delay](#search_debounce) | `search_debounce` | `Duration` | Delay server requests. |
+| [Search delay](#search_debounce) | `search_debounce` | `impl Into<ZonedDateTimeArithmetic>` | Delay server requests. |
 | [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs | Explain options. |
 | [Option icons](#icons) | `icons` | `(value, Icon)` pairs | Show an icon per choice. |
 | [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Block matching options. |
-| [Initial loading text](#loading_message) | `loading_message` | `impl Into<String>` | Describe the first load. |
-| [Search progress text](#searching_message) | `searching_message` | `impl Into<String>` | Indicate search progress. |
-| [No matching choices](#no_search_results_message) | `no_search_results_message` | `impl Into<String>` | Explain an empty search. |
-| [Empty choice list](#no_options_message) | `no_options_message` | `impl Into<String>` | Explain an empty list. |
-| [Search invitation](#search_prompt) | `search_prompt` | `impl Into<String>` | Invite a search. |
+| [Initial loading text](#loading_message) | `loading_message` | `impl Into<Label>` | Describe the first load. |
+| [Search progress text](#searching_message) | `searching_message` | `impl Into<Label>` | Indicate search progress. |
+| [No matching choices](#no_search_results_message) | `no_search_results_message` | `impl Into<Label>` | Explain an empty search. |
+| [Empty choice list](#no_options_message) | `no_options_message` | `impl Into<Label>` | Explain an empty list. |
+| [Search invitation](#search_prompt) | `search_prompt` | `impl Into<Label>` | Invite a search. |
 | [Clearing a choice](#without_selectable_placeholder) | `without_selectable_placeholder` | | Remove clearing controls. |
 | [Opening side](#position) | `position` | `SelectPosition` | Choose the opening side. |
 | [Single-line labels](#without_option_label_wrapping) | `without_option_label_wrapping` | | Keep labels to one line. |
-| [Leading text](#prefix) | `prefix` | `impl Into<String>` | Add leading text. |
-| [Trailing text](#suffix) | `suffix` | `impl Into<String>` | Add trailing text. |
+| [Leading text](#prefix) | `prefix` | `impl Into<Label>` | Add leading text. |
+| [Trailing text](#suffix) | `suffix` | `impl Into<Label>` | Add trailing text. |
 | [Leading icon](#prefix_icon) | `prefix_icon` | `Icon` | Show a leading icon. |
 | [Trailing icon](#suffix_icon) | `suffix_icon` | `Icon` | Show a trailing icon. |
 
-See [Field basics](field-basics.md) for shared options and [Relationship selects](relationship-select.md) for choices backed by records.
+A `Label` is words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog). See [Field basics](field-basics.md) for shared options and [Relationship selects](relationship-select.md) for choices backed by records.
 
 ## Options and values
 
@@ -226,7 +226,7 @@ Static options filter in the browser. Relationships and remote callbacks search 
 
 ### Search delay [#search_debounce]
 
-In an order form, import `std::time::Duration` and use `search_debounce` to wait half a second after typing before looking up customers.
+`search_debounce` waits for a pause in the typing before the server searches. It takes a length of time, such as a `std::time::Duration` or `500.milliseconds()` with `laravel::time::ToSpan` imported. In an order form, wait half a second before looking up customers.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/15]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -262,7 +262,7 @@ Reserve delivery confirmation for the carrier. `disabled_options_with` checks ea
 
 ## Messages
 
-Override the catalog wording on a single select to tell the user what to do next.
+Override the catalog wording on a single select to tell the user what to do next. Each message is a `Label`, so a key of your own catalog reads in the request's locale.
 
 ### Initial loading text [#loading_message]
 

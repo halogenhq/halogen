@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
@@ -83,8 +84,8 @@ func (r *Resource[M, U]) bootTransfers(probe *bind.Probe, p *M, form bind.Form) 
 			problems = append(problems, fmt.Errorf("its import writes %s through the form, which has no field for it: add one", column.Name))
 			continue
 		}
-		if column.Label == "" {
-			importer.Columns[i].Label = form.Inputs[at].Label
+		if column.Label.Key() == "" {
+			importer.Columns[i].Label = i18n.LabelOf(form.Inputs[at].Label)
 		}
 		if column.Related == nil {
 			importer.Columns[i].Type = form.Inputs[at].WireType()
@@ -138,21 +139,21 @@ func (r *Resource[M, U]) defaultTransfers(place actionPlace) []bind.ActionItem {
 
 // declareTransfers adds the export, with the columns of the table that the
 // user sees, and the import to declared.
-func (r *Resource[M, U]) declareTransfers(declared *schema.Resource, withheld []string) {
+func (r *Resource[M, U]) declareTransfers(ctx context.Context, declared *schema.Resource, withheld []string) {
 	if r.export != nil {
-		exporter := r.export.Schema(r.sheet(declared.Table, withheld))
+		exporter := r.export.Schema(r.sheet(ctx, declared.Table, withheld))
 		declared.Table.Exporter = &exporter
 	}
 	if r.imports != nil {
-		importer := r.imports.Schema()
+		importer := r.imports.Schema(ctx)
 		declared.Table.Importer = &importer
 	}
 }
 
 // sheet returns the columns that the export may write of table, the table
 // that the user sees.
-func (r *Resource[M, U]) sheet(table schema.Table, withheld []string) bind.Sheet {
-	return bind.NewSheet(table.Columns, r.export.Columns, !r.export.Unselected, withheld)
+func (r *Resource[M, U]) sheet(ctx context.Context, table schema.Table, withheld []string) bind.Sheet {
+	return bind.NewSheet(ctx, table.Columns, r.export.Columns, !r.export.Unselected, withheld)
 }
 
 // authorizeExport returns nil when the user may export the list: list it,

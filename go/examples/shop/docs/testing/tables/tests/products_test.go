@@ -30,10 +30,11 @@ func TestStaffFindActiveHeadphones(t *testing.T) {
 
 	url := fmt.Sprintf("/admin/products?search=headphones&sort=-name&filter[status]=active&filter[category]=%d", shelf.ID)
 	page := client.ActingAs(&staff).Get(url).AssertOK()
-	halogentest.AssertTableFilterExists(t, page, "status")
-	halogentest.AssertCountTableRecords(t, page, 2)
-	halogentest.AssertCanSeeTableRecords(t, page, aria.Slug, solo.Slug)
-	halogentest.AssertCanNotSeeTableRecords(t, page, draft.Slug, cable.Slug)
+	halogentest.ReadList(t, page).
+		AssertTableFilterExists("status").
+		AssertCountTableRecords(2).
+		AssertCanSeeTableRecords(aria.Slug, solo.Slug).
+		AssertCanNotSeeTableRecords(draft.Slug, cable.Slug)
 	page.AssertProp("records.data.0.name", solo.Name)
 }
 

@@ -18,7 +18,6 @@ use crate::ai::{AccessTokenRow, AccessTokenStore, Mcp, PersonalAccessToken, Toke
 use crate::api::Api;
 use crate::auth::social::Provider;
 use crate::auth::{HasEmailChangeVerification, HasImpersonation, HasSocialLogin, MultiFactorAuthentication};
-use crate::csp::ContentSecurityPolicy;
 use crate::database_notifications::{DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 use crate::form::Form;
 use crate::macro_support::HasKey;
@@ -310,7 +309,7 @@ fn application() -> Application {
         .locales(["en", "vi"])
         .translations("vi", "{}")
         .broadcasting()
-        .content_security_policy(ContentSecurityPolicy::report_to_panel)
+        .content_security_policy_report_to_panel()
         .readiness_route();
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))

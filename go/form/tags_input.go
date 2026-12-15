@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -21,6 +22,7 @@ import (
 type TagsInput struct {
 	field[*TagsInput]
 	textCleaning[*TagsInput]
+	textKeys
 
 	separator              string
 	separated              bool
@@ -71,16 +73,20 @@ func (t *TagsInput) Suggestions(suggestions ...string) *TagsInput {
 
 // TagPrefix shows text before each tag in its chip, which the value doesn't
 // hold.
-func (t *TagsInput) TagPrefix(prefix string) *TagsInput {
-	t.tagPrefix = prefix
+func (t *TagsInput) TagPrefix[T i18n.Words](prefix T) *TagsInput {
+	var key *i18n.Label
+	t.tagPrefix, key = wordsOf(prefix)
+	t.textKeys.set("tagPrefix", key)
 
 	return t
 }
 
 // TagSuffix shows text after each tag in its chip, which the value doesn't
 // hold.
-func (t *TagsInput) TagSuffix(suffix string) *TagsInput {
-	t.tagSuffix = suffix
+func (t *TagsInput) TagSuffix[T i18n.Words](suffix T) *TagsInput {
+	var key *i18n.Label
+	t.tagSuffix, key = wordsOf(suffix)
+	t.textKeys.set("tagSuffix", key)
 
 	return t
 }

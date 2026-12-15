@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
@@ -13,8 +12,7 @@ import (
 
 func TestTheWebsiteClusterLeadsToTheSettingsUnderItsOwnPath(t *testing.T) {
 	client := tests.New(t)
-	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
-	admin := actAs(client.Client.NewBrowser(), "admin")
+	admin := tests.As(t, client, models.RoleAdmin)
 
 	// The cluster's own path leads to its first page that the user may
 	// open.

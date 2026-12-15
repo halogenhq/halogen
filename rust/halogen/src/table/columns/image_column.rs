@@ -4,6 +4,7 @@ use std::marker::PhantomData;
 use serde_json::Value;
 
 use crate::form::{FileVisibility, List};
+use crate::i18n::Label;
 use crate::model_column::{FilePath, ModelColumn};
 use crate::resource::Abilities;
 use crate::schema;
@@ -27,6 +28,7 @@ use crate::table::{Column, Table, TableColumn, column, option_text};
 pub struct ImageColumn<M, V, A = Undescribed> {
     column: Column,
     builtin: schema::ImageColumn,
+    alt: Option<Label>,
     model: PhantomData<fn() -> M>,
     value: PhantomData<fn() -> (V, A)>,
 }
@@ -56,14 +58,15 @@ impl<M, V> ImageColumn<M, V> {
         Self {
             column: Column::new(column.name()),
             builtin: schema::ImageColumn::default(),
+            alt: None,
             model: PhantomData,
             value: PhantomData,
         }
     }
 
     /// Describes each image with `alt`, the text that assistive technology reads in its place.
-    pub fn alt(mut self, alt: impl Into<String>) -> ImageColumn<M, V, Described> {
-        self.builtin.alt = Some(alt.into());
+    pub fn alt(mut self, alt: impl Into<Label>) -> ImageColumn<M, V, Described> {
+        self.alt = Some(alt.into());
         self.described()
     }
 
@@ -78,6 +81,7 @@ impl<M, V> ImageColumn<M, V> {
         ImageColumn {
             column: self.column,
             builtin: self.builtin,
+            alt: self.alt,
             model: PhantomData,
             value: PhantomData,
         }
@@ -201,6 +205,7 @@ impl<M: 'static, V: 'static> TableColumn<M> for ImageColumn<M, V, Described> {
     fn to_schema(&self) -> schema::Column {
         schema::ImageColumn {
             column: self.column.base(),
+            alt: self.alt.as_ref().map(Label::text),
             ..self.builtin.clone()
         }
         .into()

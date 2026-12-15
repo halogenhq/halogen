@@ -39,10 +39,10 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Key column label](#key_label) | `KeyLabel` | `string` | Replace the key column's label. |
-| [Value column label](#value_label) | `ValueLabel` | `string` | Replace the value column's label. |
-| [Empty key hint](#key_placeholder) | `KeyPlaceholder` | `string` | Show example text in an empty key input without storing that text. |
-| [Empty value hint](#value_placeholder) | `ValuePlaceholder` | `string` | Show example text in an empty value input without storing that text. |
+| [Key column label](#key_label) | `KeyLabel` | `string` or an `i18n.Label` | Replace the key column's label. |
+| [Value column label](#value_label) | `ValueLabel` | `string` or an `i18n.Label` | Replace the value column's label. |
+| [Empty key hint](#key_placeholder) | `KeyPlaceholder` | `string` or an `i18n.Label` | Show example text in an empty key input without storing that text. |
+| [Empty value hint](#value_placeholder) | `ValuePlaceholder` | `string` or an `i18n.Label` | Show example text in an empty value input without storing that text. |
 | [Insertion controls](#without_adding) | `WithoutAdding` | nothing | Remove the controls that add rows. |
 | [Removal controls](#without_deleting) | `WithoutDeleting` | nothing | Remove the controls that delete rows. |
 | [Fixed keys](#without_editing_keys) | `WithoutEditingKeys` | nothing | Make existing keys read-only while leaving their values editable. |
@@ -52,7 +52,7 @@ The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanF
 
 ## Labels
 
-Labels name the two columns of rows, and hints show the kind of text each takes.
+Labels name the two columns of rows, and hints show the kind of text each takes. Each is words or a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Key column label [#key_label]
 

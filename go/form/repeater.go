@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
@@ -115,6 +116,7 @@ func (l list) listRules() []validation.Rule {
 type Repeater struct {
 	field[*Repeater]
 	list
+	textKeys
 
 	items         *itemForm
 	simple        bool
@@ -266,8 +268,10 @@ func (r *Repeater) WithoutItemLabelTruncation() *Repeater {
 }
 
 // AddActionLabel sets the label of the button that adds an item.
-func (r *Repeater) AddActionLabel(label string) *Repeater {
-	r.addActionLabel = label
+func (r *Repeater) AddActionLabel[T i18n.Words](label T) *Repeater {
+	var key *i18n.Label
+	r.addActionLabel, key = wordsOf(label)
+	r.textKeys.set("addActionLabel", key)
 
 	return r
 }

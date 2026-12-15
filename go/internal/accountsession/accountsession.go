@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/auth/social"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -87,7 +88,7 @@ type App struct {
 
 // Email is the settings of codes by email.
 type Email struct {
-	CodeExpiryMinutes int
+	CodeExpiry time.Duration
 }
 
 // Factors is a panel's multi-factor authentication as its builder sets it,
@@ -115,7 +116,7 @@ type Registration[U any] struct {
 // SocialProvider is a social login's button and the scopes it asks for.
 type SocialProvider struct {
 	Name   social.Provider
-	Label  string
+	Label  i18n.Label
 	Icon   schema.Icon
 	Scopes []string
 }

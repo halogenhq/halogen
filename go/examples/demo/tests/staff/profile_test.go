@@ -12,13 +12,13 @@ import (
 
 func TestOnlyTheProfileTellsWhenTheEmailWasVerified(t *testing.T) {
 	client := tests.New(t)
-	admin := as(client, member(t, client, models.RoleAdmin))
+	admin := tests.As(t, client, models.RoleAdmin)
 	invitee, err := model.Query[models.User]().WhereEq("email", "invited@example.com").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	verified := admin.Get(fmt.Sprintf("/admin/forge/staff/%d", member(t, client, models.RoleEditor).ID)).AssertOK()
+	verified := admin.Get(fmt.Sprintf("/admin/forge/staff/%d", tests.Staff(t, client.Context(), models.RoleEditor).ID)).AssertOK()
 	if at := verified.Prop[string]("record.email_verified_at"); at == "" {
 		t.Error("the editor's profile doesn't tell when their email was verified")
 	}
@@ -39,8 +39,8 @@ func TestOnlyTheProfileTellsWhenTheEmailWasVerified(t *testing.T) {
 func TestAColleaguesSettingsReadDownTabsWhoseBeatsCountTheSectionsTheyCover(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	admin := as(client, member(t, client, models.RoleAdmin))
-	editor := member(t, client, models.RoleEditor)
+	admin := tests.As(t, client, models.RoleAdmin)
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
 	edit := fmt.Sprintf("/admin/forge/staff/%d", editor.ID)
 
 	page := admin.Get(edit+"/edit").AssertOK().

@@ -11,6 +11,7 @@ use super::CellStates;
 use crate::action::ActionName;
 use crate::form::fields::rich_editor::sanitize_html;
 use crate::form::{self, List};
+use crate::i18n::Label;
 use crate::model_column::{
     DateTime, HasRelation, ModelColumn, Numeric, RelationSource, RelationValue, Searchable, Text,
 };
@@ -58,6 +59,7 @@ use crate::table::{Collation, Column, IntoSummarizers, Summary, TableColumn, col
 pub struct TextColumn<M, V, S = Stored> {
     column: Column,
     builtin: schema::TextColumn,
+    words: Words,
     state: Option<State<M>>,
     loader: Option<Loader<M>>,
     cells: CellStates<M>,
@@ -71,6 +73,15 @@ impl<M, V, S> std::fmt::Debug for TextColumn<M, V, S> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.debug_struct("TextColumn").finish_non_exhaustive()
     }
+}
+
+/// The words that a text column shows around its values, which resolve in the request's locale.
+#[derive(Debug, Clone, Default)]
+struct Words {
+    prefix: Option<Label>,
+    suffix: Option<Label>,
+    placeholder: Option<Label>,
+    tooltip: Option<Label>,
 }
 
 /// How the server renders a column's text before the row carries it.
@@ -447,6 +458,7 @@ impl<M, V, S> TextColumn<M, V, S> {
         Self {
             column,
             builtin: schema::TextColumn::default(),
+            words: Words::default(),
             state,
             loader: None,
             cells: CellStates::default(),
@@ -595,20 +607,20 @@ impl<M, V, S> TextColumn<M, V, S> {
     }
 
     /// Shows `prefix` before the value, such as a currency sign.
-    pub fn prefix(mut self, prefix: impl Into<String>) -> Self {
-        self.builtin.prefix = Some(prefix.into());
+    pub fn prefix(mut self, prefix: impl Into<Label>) -> Self {
+        self.words.prefix = Some(prefix.into());
         self
     }
 
     /// Shows `suffix` after the value, such as a unit.
-    pub fn suffix(mut self, suffix: impl Into<String>) -> Self {
-        self.builtin.suffix = Some(suffix.into());
+    pub fn suffix(mut self, suffix: impl Into<Label>) -> Self {
+        self.words.suffix = Some(suffix.into());
         self
     }
 
     /// Shows `placeholder`, muted, when the record has no value.
-    pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
-        self.builtin.placeholder = Some(placeholder.into());
+    pub fn placeholder(mut self, placeholder: impl Into<Label>) -> Self {
+        self.words.placeholder = Some(placeholder.into());
         self
     }
 
@@ -692,8 +704,8 @@ impl<M, V, S> TextColumn<M, V, S> {
     }
 
     /// Shows `tooltip` on hover or focus of each cell.
-    pub fn tooltip(mut self, tooltip: impl Into<String>) -> Self {
-        self.builtin.tooltip = Some(tooltip.into());
+    pub fn tooltip(mut self, tooltip: impl Into<Label>) -> Self {
+        self.words.tooltip = Some(tooltip.into());
         self
     }
 
@@ -963,6 +975,10 @@ impl<M, V, S> TextColumn<M, V, S> {
         schema::TextColumn {
             column: column.base(),
             summarizers: self.summaries.iter().map(Summary::to_schema).collect(),
+            prefix: self.words.prefix.as_ref().map(Label::text),
+            suffix: self.words.suffix.as_ref().map(Label::text),
+            placeholder: self.words.placeholder.as_ref().map(Label::text),
+            tooltip: self.words.tooltip.as_ref().map(Label::text),
             ..self.builtin.clone()
         }
     }

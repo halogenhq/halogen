@@ -1,6 +1,28 @@
 //! The panel's Content Security Policy (D30): scripts and style elements run only with the request's
 //! nonce, scripts also when those load them, through `'strict-dynamic'`, with no `'unsafe-eval'`, and
-//! the browsers' reports of what it refused.
+//! the browsers' reports of what it refused. Every response of the panel carries it:
+//!
+//! ```text
+//! default-src 'self'; script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…';
+//! style-src-elem 'self' 'nonce-…'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:;
+//! font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self';
+//! frame-ancestors 'self'
+//! ```
+//!
+//! No script is evaluated from a string, so the policy has no `'unsafe-eval'`. The `<style>` elements
+//! that the renderer adds as it runs, UI SDK's among them, read the nonce from the page's
+//! `<meta property="csp-nonce">`. Only `style` attributes, which the components set to place and
+//! size what they show, keep `'unsafe-inline'`. A host or a plugin adds the origins that its own
+//! content needs to a [`Directive`] with
+//! [`Panel::content_security_policy`](crate::Panel::content_security_policy), and asks for the
+//! browsers' reports with
+//! [`content_security_policy_report_to_panel`](crate::Panel::content_security_policy_report_to_panel):
+//!
+//! ```ignore
+//! Panel::new(AdminPolicy::view_panel)
+//!     .content_security_policy(Directive::ImgSrc, ["https://cdn.example.com"])
+//!     .content_security_policy_report_to_panel()
+//! ```
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -11,7 +33,7 @@ use laravel::http::{Middleware, Next, StatusCode};
 use laravel::prelude::*;
 use serde_json::Value;
 
-/// The path under the panel that [`ContentSecurityPolicy::report_to_panel`] sends reports to.
+/// The path under the panel that the reports go to, with `content_security_policy_report_to_panel`.
 pub(crate) const REPORTS_PATH: &str = "/csp-reports";
 
 /// The Reporting API's name of the endpoint that receives the reports.
@@ -20,7 +42,8 @@ const REPORT_GROUP: &str = "halogen-csp";
 /// The most violations of one report request that the panel logs.
 const MAX_LOGGED: usize = 20;
 
-/// A directive of the panel's [`ContentSecurityPolicy`] that the host may add sources to.
+/// A directive of the panel's Content Security Policy that the host may add sources to, with
+/// [`Panel::content_security_policy`](crate::Panel::content_security_policy).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Directive {
     /// `script-src`. Browsers that know `'strict-dynamic'` ignore host sources here, and load only the
@@ -71,30 +94,11 @@ enum Reports {
     Url(String),
 }
 
-/// The `Content-Security-Policy` header that the panel sends with each response. Its scripts and
-/// `<style>` elements run only with the request's nonce, which the framework's view nonce
-/// (`laravel::view::csp_nonce`) gives the page's tags, and its scripts also when those load them:
-///
-/// ```text
-/// default-src 'self'; script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…';
-/// style-src-elem 'self' 'nonce-…'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:;
-/// font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self';
-/// frame-ancestors 'self'
-/// ```
-///
-/// No script is evaluated from a string, so the policy has no `'unsafe-eval'`. The `<style>` elements
-/// that the renderer adds as it runs, UI SDK's among them, read the nonce from the page's
-/// `<meta property="csp-nonce">`. Only `style` attributes, which the components set to place and
-/// size what they show, keep `'unsafe-inline'`.
-/// Add the origins that the host's own content needs, and a plugin's, with
-/// [`Panel::content_security_policy`](crate::Panel::content_security_policy):
-///
-/// ```ignore
-/// Panel::new(AdminPolicy::view_panel)
-///     .content_security_policy(|csp| csp.add(Directive::ImgSrc, ["https://cdn.example.com"]).report_to_panel())
-/// ```
+/// The `Content-Security-Policy` header that the panel sends with each response, with the sources
+/// that the host and its plugins added. Its scripts and `<style>` elements run only with the request's
+/// nonce, which the framework's view nonce (`laravel::view::csp_nonce`) gives the page's tags.
 #[derive(Debug, Clone, Default)]
-pub struct ContentSecurityPolicy {
+pub(crate) struct ContentSecurityPolicy {
     sources: BTreeMap<Directive, Vec<String>>,
     reports: Option<Reports>,
     is_report_only: bool,
@@ -111,7 +115,7 @@ impl ContentSecurityPolicy {
     /// `script-src`, which the panel's strict script policy never allows, or `'unsafe-inline'` to
     /// `style-src`, whose elements need the nonce.
     #[track_caller]
-    pub fn add<S: Into<String>>(mut self, directive: Directive, sources: impl IntoIterator<Item = S>) -> Self {
+    pub(crate) fn add(mut self, directive: Directive, sources: impl IntoIterator<Item = impl Into<String>>) -> Self {
         for source in sources {
             let source = source.into();
             assert_source(&source, directive.name());
@@ -139,7 +143,7 @@ impl ContentSecurityPolicy {
     ///
     /// When `url` is empty, or holds whitespace, `;` or `,`.
     #[track_caller]
-    pub fn report_to(mut self, url: impl Into<String>) -> Self {
+    pub(crate) fn report_to(mut self, url: impl Into<String>) -> Self {
         let url = url.into();
         assert_source(&url, "report-uri");
         self.reports = Some(Reports::Url(url));
@@ -150,15 +154,14 @@ impl ContentSecurityPolicy {
     /// logs it at the `warn` level, with the page's path, the directive, the refused source's origin
     /// and where in which script it happened, and never the page's query or a sample of the refused
     /// code. Each address sends at most 60 reports a minute, of at most 64 KB.
-    pub fn report_to_panel(mut self) -> Self {
+    pub(crate) fn report_to_panel(mut self) -> Self {
         self.reports = Some(Reports::Panel);
         self
     }
 
     /// Sends the policy as `Content-Security-Policy-Report-Only`: browsers report what it would refuse,
-    /// and refuse nothing. Roll a stricter policy out with it, with [`report_to`](Self::report_to) or
-    /// [`report_to_panel`](Self::report_to_panel), then enforce it once the reports are quiet.
-    pub fn report_only(mut self) -> Self {
+    /// and refuse nothing.
+    pub(crate) fn report_only(mut self) -> Self {
         self.is_report_only = true;
         self
     }
@@ -179,28 +182,6 @@ impl ContentSecurityPolicy {
                     .strip_prefix(source)
                     .is_some_and(|rest| rest.starts_with(['/', '?', '#']))
         })
-    }
-
-    /// Whether the policy allows every source that `earlier` allows.
-    pub(crate) fn keeps_sources_of(&self, earlier: &Self) -> bool {
-        earlier.sources.iter().all(|(directive, sources)| {
-            let kept = self.sources.get(directive);
-            sources
-                .iter()
-                .all(|source| kept.is_some_and(|kept| kept.contains(source)))
-        })
-    }
-
-    /// The settings of one value that differ from `earlier`'s: where the reports go, and whether the
-    /// policy only reports.
-    pub(crate) fn changed_settings(&self, earlier: &Self) -> Vec<&'static str> {
-        [
-            (self.reports != earlier.reports).then_some("ContentSecurityPolicy::report_to"),
-            (self.is_report_only != earlier.is_report_only).then_some("ContentSecurityPolicy::report_only"),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
     }
 
     /// Whether the policy reports to the panel's own route, which the panel then registers.
@@ -308,7 +289,7 @@ impl Middleware for SendContentSecurityPolicy {
 }
 
 /// Logs the browsers' reports of what the panel's policy refused: `POST {panel}/csp-reports`, which
-/// [`ContentSecurityPolicy::report_to_panel`] adds, outside the session, since browsers send the
+/// `content_security_policy_report_to_panel` adds, outside the session, since browsers send the
 /// reports without the page's cookies and CSRF token. It takes both the Reporting API's
 /// `application/reports+json` list and `report-uri`'s `application/csp-report` object, logs up to 20
 /// violations of each, and answers `204`, or `400` to a body that is neither.

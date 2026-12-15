@@ -43,39 +43,39 @@ error[E0277]: a date component can't show a column of type `String`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Field label](#label) | `label` | `impl Into<Label>` | Name both ends together. |
-| [Supporting text](#helper_text) | `helper_text` | `impl Into<String>` | Explain the interval. |
-| [Required value](#required) | `required` | None | Require a complete pair. |
-| [Calendar days](#without_time) | `without_time` | None | Pick dates alone. |
-| [Hours and minutes](#without_seconds) | `without_seconds` | None | Omit seconds. |
-| [Visible seconds](#seconds) | `seconds` | None | Show seconds. |
-| [Display time zone](#timezone) | `timezone` | `&str` | Set the display zone. |
-| [Earliest day](#min_date) | `min_date` | `civil::Date` | Bound the earliest day. |
-| [Latest day](#max_date) | `max_date` | `civil::Date` | Bound the latest day. |
-| [After the server clock](#after_date) | `after_date` | `Date` | Require a future start. |
-| [Unavailable days](#disabled_dates) | `disabled_dates` | `civil::Date`s | Exclude dates at either end. |
-| [Hour increments](#hours_step) | `hours_step` | `u8` | Limit hours. |
-| [Minute increments](#minutes_step) | `minutes_step` | `u8` | Limit minutes. |
-| [Second increments](#seconds_step) | `seconds_step` | `u8` | Limit seconds. |
-| [Starting weekday](#first_day_of_week) | `first_day_of_week` | `Weekday` | Choose the first weekday. |
-| [Empty calendar position](#default_focused_date) | `default_focused_date` | `civil::Date` | Position the empty calendar. |
-| [Grid span](#column_span) | `column_span` | spans and positions | Set the width. |
-| [Full grid row](#column_span_full) | `column_span_full` | None | Use the entire row. |
-| [Starting grid column](#column_start) | `column_start` | spans and positions | Choose the first column. |
-| [Visual grid order](#column_order) | `column_order` | spans and positions | Adjust visual order. |
-| [Excluded operation](#hidden_on) | `hidden_on` | an operation, or an `Expression` | Omit both fields on one operation. |
-| [Visible while an expression holds](#visible_when) | `visible_when` | an operation, or an `Expression` | Show both conditionally. |
-| [Hidden while an expression holds](#hidden_when) | `hidden_when` | an operation, or an `Expression` | Hide both conditionally. |
+| [Field label](#label) | `label` | `impl Into<Label>` | Names both ends together. |
+| [Supporting text](#helper_text) | `helper_text` | `impl Into<Label>` | Explains the interval. |
+| [Required value](#required) | `required` | None | Requires a complete pair. |
+| [Calendar days](#without_time) | `without_time` | None | Picks dates alone. |
+| [Hours and minutes](#without_seconds) | `without_seconds` | None | Omits seconds. |
+| [Visible seconds](#seconds) | `seconds` | None | Shows seconds. |
+| [Display time zone](#timezone) | `timezone` | `&str` | Sets the display zone. |
+| [Earliest day](#min_date) | `min_date` | `civil::Date` | Bounds the earliest day. |
+| [Latest day](#max_date) | `max_date` | `civil::Date` | Bounds the latest day. |
+| [After the server clock](#after_date) | `after_date` | `Date` | Requires a future start. |
+| [Unavailable days](#disabled_dates) | `disabled_dates` | `civil::Date`s | Excludes dates at either end. |
+| [Hour increments](#hours_step) | `hours_step` | `u8` | Limits hours. |
+| [Minute increments](#minutes_step) | `minutes_step` | `u8` | Limits minutes. |
+| [Second increments](#seconds_step) | `seconds_step` | `u8` | Limits seconds. |
+| [Starting weekday](#first_day_of_week) | `first_day_of_week` | `Weekday` | Chooses the first weekday. |
+| [Empty calendar position](#default_focused_date) | `default_focused_date` | `civil::Date` | Positions the empty calendar. |
+| [Grid span](#column_span) | `column_span` | a number, or a `Responsive` value | Sets the width. |
+| [Full grid row](#column_span_full) | `column_span_full` | None | Uses the entire row. |
+| [Starting grid column](#column_start) | `column_start` | a number, or a `Responsive` value | Chooses the first column. |
+| [Visual grid order](#column_order) | `column_order` | a number, or a `Responsive` value | Adjusts visual order. |
+| [Excluded operation](#hidden_on) | `hidden_on` | `Operation` | Omits both fields on one operation. |
+| [Visible while an expression holds](#visible_when) | `visible_when` | `Expression` | Shows both conditionally. |
+| [Hidden while an expression holds](#hidden_when) | `hidden_when` | `Expression` | Hides both conditionally. |
 
 See [Field basics](field-basics.md) and the [date comparison rules](validation-rules.md#date-comparisons).
 
 ## Labels
 
-The range has a shared label. Its two inputs take their names from the respective columns.
+The range has a shared label. Its two inputs take their names from the respective columns. The label and the supporting text take words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Field label [#label]
 
-`DateRangePicker::label` replaces the start column's label with text or a catalog key. This `Form<Product>` calls the pair **Sale window**.
+`DateRangePicker::label` replaces the start column's label. This `Form<Product>` calls the pair **Sale window**.
 
 ::include[../../../rust/examples/shop/docs/forms-fields/src/date_range_picker.rs#forms/date-range-picker/3]{meta='preview="A Sale window range showing November 27 through November 30, 2026."'}
 

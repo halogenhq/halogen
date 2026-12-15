@@ -41,7 +41,7 @@ async fn halogen_prune_deletes_the_entries_past_a_year_and_no_others(app: Applic
     app.command("halogen:prune")
         .await
         .assert_successful()
-        .assert_error_output_contains("Deleted 2 activity log entries older than 1y.");
+        .assert_error_output_contains("Deleted 2 activity log entries written before ");
     app.halogen()
         .tenant(&forge)
         .assert_activity_not_logged::<PostResource>(&old.id)
@@ -56,7 +56,7 @@ async fn halogen_prune_deletes_the_entries_past_a_year_and_no_others(app: Applic
     app.command("halogen:prune")
         .await
         .assert_successful()
-        .assert_error_output_contains("Deleted 0 activity log entries older than 1y.");
+        .assert_error_output_contains("Deleted 0 activity log entries written before ");
     app.halogen()
         .tenant(&forge)
         .assert_activity_logged::<PostResource>(&recent.id, |entry| entry.event == ActivityEvent::Updated)

@@ -194,8 +194,8 @@ pub fn index_full_text<M: 'static>(table: &mut crate::table::Table<M>, is_text: 
 }
 
 /// The milliseconds of a resource's `autosave` delay, as its schema carries them.
-pub fn milliseconds(delay: std::time::Duration) -> u32 {
-    u32::try_from(delay.as_millis()).unwrap_or(u32::MAX)
+pub fn milliseconds(delay: impl Into<laravel::time::ZonedDateTimeArithmetic>) -> u32 {
+    u32::try_from(crate::time::exact(delay).as_millis()).unwrap_or(u32::MAX)
 }
 
 /// The schema of a resource's `table`, whose records' title is the column `title`, which heads each

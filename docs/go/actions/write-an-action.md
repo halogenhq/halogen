@@ -83,10 +83,21 @@ This test runs Shop's shipping action as one of the staff, on a pending order th
 
 ::include[../../../go/examples/shop/docs/actions/write-an-action/tests/mark_as_shipped_test.go#actions/write-an-action/5]{meta='title="tests/mark_as_shipped_test.go"'}
 
-`halogentest.CallAction` posts the run as the browser that the row's trigger runs it from, and `AssertFlash` reads the toast that the run flashes before it goes back to the list. Test refusals and invalid input as well as successful work: a run that the policy denies returns `403` with the denial's message, which `AssertForbidden` checks. `CallActionAsShown`, `CallBulkAction`, `AssertOutcome`, `AssertRecordActionVisible` and `AssertActionEvent` cover versioned runs, the selection's outcomes, the rows' triggers and the run's event; [package halogentest](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) lists them.
+`halogentest.CallAction` posts the run as the browser that the row's trigger runs it from, and `AssertFlash` reads the toast that the run flashes before it goes back to the list. Test refusals and invalid input as well as successful work: a run that the policy denies returns `403` with the denial's message, which `AssertForbidden` checks.
+
+| To check | Use |
+|---|---|
+| A run that sends the version the page showed | `halogentest.CallActionAsShown` |
+| A run over a selection, and what became of each record | `halogentest.CallBulkAction`, `AssertOutcome` |
+| A row's trigger, by the record's route key and the action's name | `halogentest.ReadList(t, page).AssertRecordActionVisible` |
+| A trigger in the header of a record's page, by the action's name | `halogentest.AssertRecordActionVisible` |
+| The run's event | `halogentest.AssertActionEvent` |
+
+[Test actions](../testing/actions.md) uses each of them, and [package halogentest](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) lists their arguments.
 
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
 - Reference: [HTTP routes and endpoint behavior](../../shared/routes.md)
+- Testing: [Test actions](../testing/actions.md)
