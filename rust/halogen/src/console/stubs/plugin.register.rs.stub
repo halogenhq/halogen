@@ -1,0 +1,1 @@
+            .asset_module(AssetModule::embedded::<{{ renderer }}>("{{ id }}", BUNDLE, "{{ module }}").schema({{ schema }}))

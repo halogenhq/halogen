@@ -608,26 +608,22 @@ pub(crate) async fn doctor(
         });
     }
     let count = reports.iter().map(|panel| panel.report.count()).sum::<usize>();
-    match json {
-        true => {
-            let output = JsonReport {
-                panels: &reports,
-                problems: count,
-            };
-            console.line(serde_json::to_string_pretty(&output)?);
-        }
-        false => {
-            print(console, &reports);
-            match count {
-                0 => console.success("No problems found."),
-                _ => console.warn(format!("{count} problems found.")),
-            }
+    if json {
+        let output = JsonReport {
+            panels: &reports,
+            problems: count,
+        };
+        console.line(serde_json::to_string_pretty(&output)?);
+    } else {
+        print(console, &reports);
+        match count {
+            0 => console.success("No problems found."),
+            _ => console.warn(format!("{count} problems found.")),
         }
     }
     Ok(u8::from(strict && count > 0))
 }
 
-/// A panel's report, under the panel's ID.
 #[derive(Serialize)]
 struct PanelReport {
     id: &'static str,
@@ -688,9 +684,10 @@ fn plugin_row(plugin: &PluginReport) -> [String; 5] {
         format!("{} ({})", plugin.id, plugin.name),
         plugin.version.unwrap_or("-").to_owned(),
         plugin.schema.to_string(),
-        match modules.is_empty() {
-            true => "-".to_owned(),
-            false => modules.join(", "),
+        if modules.is_empty() {
+            "-".to_owned()
+        } else {
+            modules.join(", ")
         },
         plugin.config_section.to_owned(),
     ]

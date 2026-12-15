@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use laravel::console::{Console, command};
 use laravel::prelude::*;
+use laravel::str::Ulid;
 use laravel::stream::TryStreamExt;
 use laravel::time::{ZonedDateTime, ZonedDateTimeArithmetic};
 
@@ -304,14 +305,7 @@ async fn prune_panel(files: &PanelFiles, console: &mut Console) -> bool {
 /// with.
 fn imports_before(now: i64, seconds: i64) -> String {
     let millis = now.saturating_sub(seconds.saturating_mul(1000));
-    ulid_text(u64::try_from(millis).unwrap_or_default(), 0)
-}
-
-/// The text of the ULID made of `millis` and `random`, in the case that `laravel::str::ulid()` writes an
-/// import's id in, which laravel-rust chooses: ids only sort by time against text of the same case.
-fn ulid_text(millis: u64, random: u128) -> String {
-    let text = ulid::Ulid::from_parts(millis, random).to_string();
-    text.parse::<laravel::str::Ulid>().map_or(text, |id| id.to_string())
+    Ulid::from_parts(u64::try_from(millis).unwrap_or_default(), 0).to_string()
 }
 
 /// The moment `retention` before `now`, counted back on the calendar, in RFC 3339.
@@ -355,7 +349,7 @@ mod tests {
 
     #[test]
     fn the_imports_before_a_moment_are_those_whose_ids_sort_below_it() {
-        let started = ulid_text(1_800_000_000_000, u128::MAX);
+        let started = Ulid::from_parts(1_800_000_000_000, u128::MAX).to_string();
         assert!(
             imports_before(1_800_000_000_000, 3600) < started,
             "an import is kept for an hour"

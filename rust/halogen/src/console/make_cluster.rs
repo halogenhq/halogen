@@ -3,9 +3,7 @@ use std::path::Path;
 use laravel::console::{Console, command};
 use laravel::str::Str;
 
-use super::edit;
-use super::project::{Flags, Note, Project, report};
-use super::stubs::render;
+use super::project::{Flags, Note, PANEL, Project, report};
 
 /// Create a cluster, which resources and pages join with `cluster = ..` to share one navigation item,
 /// a path, a breadcrumb and a sub-navigation.
@@ -39,16 +37,11 @@ pub(crate) fn make(base: &Path, name: &str, force: bool) -> Result<Vec<Note>, St
 
     let title = base_name.headline();
     let values = [("cluster", cluster.as_str()), ("slug", &slug), ("title", &title)];
-    project.write(&file, &render(&project.stub("cluster.rs.stub"), &values))?;
+    project.write(&file, &project.render("cluster.rs.stub", &values))?;
     let mut notes = vec![Note::Done(format!("Created {file}."))];
 
-    let clusters = "src/admin/clusters/mod.rs";
-    let source = project.read(clusters).unwrap_or_default();
-    project.write(clusters, &edit::add_module(&source, &snake, &cluster))?;
-    let admin = "src/admin/mod.rs";
-    if let Ok(source) = project.read(admin) {
-        project.write(admin, &edit::add_public_module(&source, "clusters"))?;
-    }
+    project.export("src/admin/clusters/mod.rs", &snake, &[&cluster], &mut notes)?;
+    project.declare(PANEL, "clusters", &mut notes)?;
     notes.push(Note::Snippet(
         format!("Join {cluster} from a resource, a page, or the `PanelPage` of a custom page or a dashboard"),
         format!(
@@ -62,41 +55,16 @@ pub(crate) fn make(base: &Path, name: &str, force: bool) -> Result<Vec<Note>, St
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::path::PathBuf;
-
     use super::*;
-
-    struct Scratch(PathBuf);
-
-    impl Scratch {
-        fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("halogen-make-cluster-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            fs::create_dir_all(dir.join("src/admin")).unwrap();
-            fs::write(
-                dir.join("src/admin/mod.rs"),
-                "pub mod pages;\n\nuse halogen::Panel;\n\npub fn panel() -> Panel<User> {\n    \
-                 Panel::new(AdminPolicy::view_panel)\n}\n",
-            )
-            .unwrap();
-            Self(dir)
-        }
-
-        fn read(&self, file: &str) -> String {
-            fs::read_to_string(self.0.join(file)).unwrap()
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
+    use crate::console::scratch::Scratch;
 
     #[test]
     fn a_cluster_is_declared_in_the_clusters_module() {
-        let project = Scratch::new("declare");
+        let project = Scratch::new(&[(
+            "src/admin/mod.rs",
+            "pub mod pages;\n\nuse halogen::Panel;\n\npub fn panel() -> Panel<User> {\n    \
+             Panel::new(AdminPolicy::view_panel)\n}\n",
+        )]);
 
         let notes = make(&project.0, "SiteSettings", false).unwrap();
 

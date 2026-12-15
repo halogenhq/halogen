@@ -1,0 +1,4 @@
+    let name = match name {
+        Some(name) => name,
+        None => console.ask("Name").required(true).await?,
+    };

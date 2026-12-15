@@ -1,0 +1,11 @@
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+        actions.add::<CreateAction>().add::<AttachAction>()
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<EditAction>().add::<DetachAction>()
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<DetachBulkAction>()
+    }

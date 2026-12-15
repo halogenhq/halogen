@@ -1,0 +1,14 @@
+/// What `{{ plugin }}Notice` receives as `props`, which
+/// `resources/js/halogen/{{ kebab }}-notice.schema.json` describes.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct {{ plugin }}NoticeProps {}
+
+/// The {{ title }} plugin's notice at the end of the sidebar's navigation, a custom element of the plugin's
+/// module, which every renderer hosts.
+pub struct {{ plugin }}Notice;
+
+impl HookComponent for {{ plugin }}Notice {
+    const COMPONENT: &'static str = "{{ plugin }}Notice";
+    type Props = {{ plugin }}NoticeProps;
+}

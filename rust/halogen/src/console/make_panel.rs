@@ -4,13 +4,8 @@ use laravel::console::{Console, command};
 use laravel::prelude::Inject;
 use laravel::str::Str;
 
-use super::install::{add_provider, declare_module, provider_snippet};
 use super::project::{Flags, Note, Project, report};
-use super::stubs::render;
 use crate::renderer::PanelRenderer;
-
-const LIB: &str = "src/lib.rs";
-const APP: &str = "src/app.rs";
 
 /// Create another panel beside the admin panel: `src/<name>/mod.rs` with the panel's ID type, which
 /// `url_in::<Write>` and `app.halogen().panel::<Write>()` name, and the panel at `/<name>`, drawn by the
@@ -52,34 +47,11 @@ pub(crate) fn make(base: &Path, renderer: &PanelRenderer, name: &str, force: boo
         ("title", &title),
         ("renderer", renderer.path),
     ];
-    project.write(&file, &render(&project.stub("panel.rs.stub"), &values))?;
+    project.write(&file, &project.render("panel.rs.stub", &values))?;
     let mut notes = vec![Note::Done(format!("Created the {title} panel in {file}."))];
 
-    let lib = project.read(LIB).unwrap_or_default();
-    match declare_module(&lib, &module, true) {
-        Some(edited) if edited == lib => {}
-        Some(edited) => {
-            project.write(LIB, &edited)?;
-            notes.push(Note::Done(format!("Declared the `{module}` module in {LIB}.")));
-        }
-        None => notes.push(Note::Snippet(
-            format!("Declare the module in {LIB}"),
-            format!("pub mod {module};"),
-        )),
-    }
-
-    let app = project.read(APP).unwrap_or_default();
-    match add_provider(&app, &module) {
-        Some(edited) if edited == app => {}
-        Some(edited) => {
-            project.write(APP, &edited)?;
-            notes.push(Note::Done(format!("Registered the panel in {APP}.")));
-        }
-        None => notes.push(Note::Snippet(
-            format!("Register the panel in {APP}: import `crate::{module}` and add it to the providers"),
-            provider_snippet(&module),
-        )),
-    }
+    project.declare_in_lib(&module, &mut notes)?;
+    project.register_panel(&module, &mut notes)?;
     notes.push(Note::Warn(format!(
         "The panel lets in whom `AdminPolicy::view_panel` admits: give it a rule of its own in {file}, then open \
          /{slug}."
@@ -89,11 +61,9 @@ pub(crate) fn make(base: &Path, renderer: &PanelRenderer, name: &str, force: boo
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::path::PathBuf;
-
     use super::*;
     use crate::Renderer;
+    use crate::console::scratch::Scratch;
     use crate::renderer::fixture::Fixture;
 
     const APP_RS: &str = "use laravel::Application;
@@ -109,42 +79,21 @@ pub fn configure() -> ApplicationBuilder {
 }
 ";
 
-    struct Scratch(PathBuf);
+    const LIB_RS: &str = "pub mod admin;\nmod app;\npub mod models;\npub mod policies;\n\npub use \
+                          app::create;\n\n#[cfg(doctest)]\nmod docs;\n";
 
-    impl Scratch {
-        fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("halogen-make-panel-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            let scratch = Self(dir);
-            scratch.write("rustfmt.toml", "max_width = 120\n");
-            scratch.write("src/app.rs", APP_RS);
-            scratch.write(
-                "src/lib.rs",
-                "pub mod admin;\nmod app;\npub mod models;\npub mod policies;\n\npub use app::create;\n\n#[cfg(doctest)]\nmod docs;\n",
-            );
-            scratch
-        }
-
-        fn write(&self, file: &str, contents: &str) {
-            let path = self.0.join(file);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, contents).unwrap();
-        }
-
-        fn read(&self, file: &str) -> String {
-            fs::read_to_string(self.0.join(file)).unwrap()
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
+    /// An application whose `halogen:install` has run.
+    fn installed() -> Scratch {
+        Scratch::new(&[
+            ("rustfmt.toml", "max_width = 120\n"),
+            ("src/app.rs", APP_RS),
+            ("src/lib.rs", LIB_RS),
+        ])
     }
 
     #[test]
     fn writes_the_panels_id_type_and_registers_it_beside_the_admin_panel() {
-        let project = Scratch::new("write");
+        let project = installed();
 
         let notes = make(&project.0, &PanelRenderer::of::<Fixture>(), "Write", false).unwrap();
 
@@ -188,7 +137,7 @@ pub fn configure() -> ApplicationBuilder {
 
     #[test]
     fn a_name_of_words_is_a_kebab_case_path_and_a_snake_case_module() {
-        let project = Scratch::new("words");
+        let project = installed();
 
         make(&project.0, &PanelRenderer::of::<Fixture>(), "ContributorPortal", false).unwrap();
 
@@ -207,7 +156,7 @@ pub fn configure() -> ApplicationBuilder {
 
     #[test]
     fn the_admin_panel_is_installs_and_an_app_it_cannot_read_gets_the_lines_to_paste() {
-        let project = Scratch::new("refusals");
+        let project = installed();
         assert!(
             make(&project.0, &PanelRenderer::of::<Fixture>(), "Admin", false)
                 .unwrap_err()
@@ -219,7 +168,7 @@ pub fn configure() -> ApplicationBuilder {
         assert!(
             notes.contains(&Note::Snippet(
                 "Register the panel in src/app.rs: import `crate::write` and add it to the providers".into(),
-                provider_snippet("write"),
+                "use crate::write;\n\n.with_providers(|providers| {\n    providers.add(write::panel());\n})".into(),
             )),
             "{notes:?}"
         );

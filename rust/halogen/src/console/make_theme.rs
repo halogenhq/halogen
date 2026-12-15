@@ -5,9 +5,8 @@ use laravel::prelude::Inject;
 use laravel::str::Str;
 
 use super::edit;
-use super::make_plugin::CrateOptions;
-use super::project::{Flags, Note, Project, report};
-use super::stubs::render;
+use super::make_plugin::{CrateOptions, HALOGEN_MINOR, last_segment};
+use super::project::{Edit, Flags, Note, PANEL, Project, report};
 use crate::renderer::PanelRenderer;
 
 /// The theme's entry, which Tailwind compiles.
@@ -16,8 +15,6 @@ const ENTRY: &str = "resources/css/halogen/theme.css";
 /// Where Tailwind writes the theme, and the URL that the panel loads it from.
 const OUTPUT: &str = "public/build/halogen/theme.css";
 const URL: &str = "/build/halogen/theme.css";
-
-const PANEL: &str = "src/admin/mod.rs";
 
 /// Create the panel's theme: the Tailwind entry that compiles the renderer's stylesheet with your
 /// components' utilities, which the panel loads in place of its own with `Panel::theme`, or with
@@ -65,25 +62,25 @@ fn make(base: &Path, renderer: &PanelRenderer, force: bool) -> Result<Vec<Note>,
     let project = Project { base };
     project.refuse_existing(ENTRY, force)?;
     let build = format!("npx @tailwindcss/cli -i {ENTRY} -o {OUTPUT} --minify");
-    let theme = render(
-        &project.renderer_stub(renderer, "theme.css"),
+    let theme = project.render_for(
+        renderer,
+        "theme.css",
         &[("stylesheet", renderer.stylesheet), ("build", &build)],
     );
     project.write(ENTRY, &theme)?;
     let mut notes = vec![Note::Done(format!("Created {ENTRY}."))];
 
     let call = format!(r#".theme("{URL}")"#);
-    let loaded = project
-        .read(PANEL)
-        .ok()
-        .filter(|source| !source.contains(".theme("))
-        .and_then(|source| edit::add_to_panel(&source, &call));
-    match loaded {
-        Some(edited) => {
-            project.write(PANEL, &edited)?;
-            notes.push(Note::Done(format!("Loaded the theme in the panel in {PANEL}.")));
-        }
-        None => notes.push(Note::Snippet(format!("Load the theme in the panel in {PANEL}"), call)),
+    // A panel that loads a theme of its own keeps it.
+    let loaded = project.edit(PANEL, |source| {
+        (!source.contains(".theme("))
+            .then(|| edit::add_to_panel(source, &call))
+            .flatten()
+    })?;
+    if loaded == Edit::Written {
+        notes.push(Note::Done(format!("Loaded the theme in the panel in {PANEL}.")));
+    } else {
+        notes.push(Note::Snippet(format!("Load the theme in the panel in {PANEL}"), call));
     }
     notes.push(Note::Snippet(
         "Install Tailwind beside the renderer's package, then compile the theme into the public directory".into(),
@@ -140,10 +137,6 @@ fn make_crate(
         project.refuse_existing(file, force)?;
     }
 
-    let renderer_name = renderer.path.rsplit("::").next().unwrap_or(renderer.path);
-    let halogen_minor = env!("CARGO_PKG_VERSION")
-        .rsplit_once('.')
-        .map_or(env!("CARGO_PKG_VERSION"), |(minor, _)| minor);
     let repository = options
         .repository
         .map(|url| format!("\nrepository = \"{url}\""))
@@ -159,19 +152,19 @@ fn make_crate(
         ("crate_name", &crate_name),
         ("lib", &lib),
         ("halogen", env!("CARGO_PKG_VERSION")),
-        ("halogen_minor", halogen_minor),
+        ("halogen_minor", HALOGEN_MINOR),
         ("laravel", laravel::VERSION),
         ("rust_version", env!("CARGO_PKG_RUST_VERSION")),
         ("repository", &repository),
         ("repository_json", &repository_json),
         ("renderer", renderer.path),
-        ("renderer_name", renderer_name),
+        ("renderer_name", last_segment(renderer.path)),
         ("stylesheet", renderer.stylesheet),
     ];
 
     let mut notes = Vec::new();
     for (file, stub) in &files {
-        project.write(file, &render(&project.stub(stub), &values))?;
+        project.write(file, &project.render(stub, &values))?;
         notes.push(Note::Done(format!("Created {file}.")));
     }
     let renderer_crate = renderer.path.split("::").next().unwrap_or(renderer.path);
@@ -204,40 +197,16 @@ fn make_crate(
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::path::PathBuf;
-
     use super::*;
+    use crate::console::scratch::Scratch;
     use crate::renderer::fixture::Fixture;
-
-    struct Scratch(PathBuf);
-
-    impl Scratch {
-        fn new(name: &str, panel: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("halogen-make-theme-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            fs::create_dir_all(dir.join("src/admin")).unwrap();
-            fs::write(dir.join(PANEL), panel).unwrap();
-            Self(dir)
-        }
-
-        fn read(&self, file: &str) -> String {
-            fs::read_to_string(self.0.join(file)).unwrap()
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
 
     const SOURCE: &str = "pub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        \
                           .resource::<resources::PostResource>()\n}\n";
 
     #[test]
     fn the_theme_compiles_the_renderers_stylesheet_and_loads_in_the_panel() {
-        let project = Scratch::new("new", SOURCE);
+        let project = Scratch::new(&[(PANEL, SOURCE)]);
 
         let notes = make(&project.0, &PanelRenderer::of::<Fixture>(), false).unwrap();
 
@@ -255,7 +224,7 @@ mod tests {
     #[test]
     fn a_panel_keeps_its_theme_and_the_entry_needs_force() {
         let source = SOURCE.replace(")\n}", ")\n        .theme(\"/css/admin.css\")\n}");
-        let project = Scratch::new("existing", &source);
+        let project = Scratch::new(&[(PANEL, &source)]);
 
         let renderer = PanelRenderer::of::<Fixture>();
         let notes = make(&project.0, &renderer, false).unwrap();
@@ -271,7 +240,7 @@ mod tests {
 
     #[test]
     fn a_theme_crate_publishes_as_it_is_and_layers_on_any_panel() {
-        let project = Scratch::new("crate", SOURCE);
+        let project = Scratch::new(&[(PANEL, SOURCE)]);
         let options = CrateOptions {
             vendor: None,
             repository: Some("https://github.com/halogenhq/halogen-soft-theme"),
@@ -371,7 +340,7 @@ mod tests {
 
     #[test]
     fn a_community_theme_is_named_after_its_vendor() {
-        let project = Scratch::new("vendor", SOURCE);
+        let project = Scratch::new(&[(PANEL, SOURCE)]);
         let options = CrateOptions {
             vendor: Some("Acme"),
             repository: None,

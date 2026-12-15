@@ -1,0 +1,3 @@
+    pub fn view(_user: &User, _record: &{{ model }}) -> bool {
+        true
+    }

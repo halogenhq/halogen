@@ -1,12 +1,22 @@
 //! The application that a generator writes into, the flags that every `make:halogen-*` command takes,
 //! and what a generator tells the user.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use laravel::console::{Console, clap};
+
+use super::edit;
+use super::model::Crate;
+use super::stub::use_path;
+
+/// The admin panel's file, whose modules hold what the generators write.
+pub(super) const PANEL: &str = "src/admin/mod.rs";
+const LIB: &str = "src/lib.rs";
+const APP: &str = "src/app.rs";
 
 /// What a generator did, or what it leaves to the user.
 #[derive(Debug, PartialEq, Eq)]
@@ -102,6 +112,16 @@ impl Flags {
     }
 }
 
+/// What became of an edit of a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Edit {
+    Written,
+    /// The file has the change already.
+    Unchanged,
+    /// There's no such file, or no place in it for the change, which is left to the user.
+    Unplaced,
+}
+
 /// The application under `base`.
 pub(super) struct Project<'a> {
     pub(super) base: &'a Path,
@@ -126,18 +146,142 @@ impl Project<'_> {
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir).map_err(|error| format!("Can't create {}: {error}", dir.display()))?;
         }
-        let contents = match file.ends_with(".rs") {
-            true => rustfmt(self.base, contents),
-            false => contents.to_owned(),
+        let contents = if file.ends_with(".rs") {
+            rustfmt(self.base, contents)
+        } else {
+            contents.to_owned()
         };
         fs::write(&path, contents).map_err(|error| format!("Can't write {file}: {error}"))
     }
 
     /// Fails when `file` exists and the command may not overwrite it.
     pub(super) fn refuse_existing(&self, file: &str, force: bool) -> Result<(), String> {
-        match self.exists(file) && !force {
-            true => Err(format!("{file} already exists. Pass --force to overwrite it.")),
-            false => Ok(()),
+        if self.exists(file) && !force {
+            return Err(format!("{file} already exists. Pass --force to overwrite it."));
+        }
+        Ok(())
+    }
+
+    /// Writes `file` as `edit` changes it.
+    pub(super) fn edit(&self, file: &str, edit: impl FnOnce(&str) -> Option<String>) -> Result<Edit, String> {
+        if !self.exists(file) {
+            return Ok(Edit::Unplaced);
+        }
+        let source = self.read(file)?;
+        Ok(match edit(&source) {
+            Some(edited) if edited == source => Edit::Unchanged,
+            Some(edited) => {
+                self.write(file, &edited)?;
+                Edit::Written
+            }
+            None => Edit::Unplaced,
+        })
+    }
+
+    /// Exports `items` of the module `module` from its parent's `file`, which it creates when there is
+    /// none, and returns what became of it.
+    pub(super) fn export(
+        &self,
+        file: &str,
+        module: &str,
+        items: &[&str],
+        notes: &mut Vec<Note>,
+    ) -> Result<Edit, String> {
+        if !self.exists(file) {
+            self.write(file, "")?;
+        }
+        let exported = self.edit(file, |source| edit::add_module(source, module, items))?;
+        if exported == Edit::Unplaced {
+            notes.push(Note::Snippet(
+                format!("Export {} from {file}", items.join(" and ")),
+                format!("mod {module};\n\npub use {};", use_path(module, items)),
+            ));
+        }
+        Ok(exported)
+    }
+
+    /// Declares `pub mod module;` in `file`, and returns what became of it.
+    pub(super) fn declare(&self, file: &str, module: &str, notes: &mut Vec<Note>) -> Result<Edit, String> {
+        let declared = self.edit(file, |source| edit::declare_module(source, module, true))?;
+        if declared == Edit::Unplaced {
+            notes.push(Note::Snippet(
+                format!("Declare the module in {file}"),
+                format!("pub mod {module};"),
+            ));
+        }
+        Ok(declared)
+    }
+
+    /// Declares `pub mod module;` in `src/lib.rs`.
+    pub(super) fn declare_in_lib(&self, module: &str, notes: &mut Vec<Note>) -> Result<(), String> {
+        if self.declare(LIB, module, notes)? == Edit::Written {
+            notes.push(Note::Done(format!("Declared the `{module}` module in {LIB}.")));
+        }
+        Ok(())
+    }
+
+    /// Declares `pub mod module;` in the file of `panel`, and adds `name`, a `kind` such as a page, to
+    /// the panel with `call`.
+    pub(super) fn add_to_panel(
+        &self,
+        panel: &str,
+        module: &str,
+        kind: &str,
+        name: &str,
+        call: &str,
+        notes: &mut Vec<Note>,
+    ) -> Result<(), String> {
+        if !self.exists(panel) {
+            let command = if panel == PANEL {
+                "halogen:install"
+            } else {
+                "make:halogen-panel"
+            };
+            notes.push(Note::Warn(format!(
+                "There's no {panel}: run `{command}` to create the panel."
+            )));
+            notes.push(Note::Snippet(
+                format!("Then declare the module in {panel} and add the {kind} to the panel"),
+                format!("pub mod {module};\n\n{call}"),
+            ));
+            return Ok(());
+        }
+        self.declare(panel, module, notes)?;
+        match self.edit(panel, |source| edit::add_to_panel(source, call))? {
+            Edit::Written => notes.push(Note::Done(format!("Added {name} to the panel in {panel}."))),
+            Edit::Unchanged => {}
+            Edit::Unplaced => notes.push(Note::Snippet(
+                format!("Add the {kind} to the panel in {panel}"),
+                call.to_owned(),
+            )),
+        }
+        Ok(())
+    }
+
+    /// Adds the panel of the module `module` to the application's providers in `src/app.rs`.
+    pub(super) fn register_panel(&self, module: &str, notes: &mut Vec<Note>) -> Result<(), String> {
+        match self.edit(APP, |source| edit::add_provider(source, module))? {
+            Edit::Written => notes.push(Note::Done(format!("Registered the panel in {APP}."))),
+            Edit::Unchanged => {}
+            Edit::Unplaced => notes.push(Note::Snippet(
+                format!("Register the panel in {APP}: import `crate::{module}` and add it to the providers"),
+                format!(
+                    "use crate::{module};\n\n.with_providers(|providers| {{\n    providers.add({module}::panel());\n}})"
+                ),
+            )),
+        }
+        Ok(())
+    }
+
+    /// Warns of each of `models` that has no factory, with which the test in `file` creates its records.
+    pub(super) fn check_factories(&self, krate: &Crate, file: &str, models: BTreeSet<&str>, notes: &mut Vec<Note>) {
+        for model in models {
+            if krate.find(&format!("{model}Factory")).is_none() {
+                notes.push(Note::Warn(format!(
+                    "{file} creates its {model} records with `{model}::factory()`: give {model} a factory before you \
+                     run it."
+                )));
+            }
         }
     }
 }

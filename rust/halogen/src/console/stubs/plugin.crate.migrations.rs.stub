@@ -1,0 +1,2 @@
+// The plugin's tables, whose migrations `migrate` runs with the application's, in the order of their names.
+laravel::db::migrations!(fn migrations = "database/migrations");
