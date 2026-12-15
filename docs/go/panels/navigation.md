@@ -90,7 +90,7 @@ halogen: the categories resource's item is under the products resource's, which 
 
 ## Mark the open page with another icon
 
-`NavigationActiveIcon("folder-open")` replaces the item's icon while one of the resource's pages is open, as the Categories sample above shows, and an item's `ActiveIcon` replaces the declared one. A cluster's sub-navigation keeps each member's icon.
+`NavigationActiveIcon(schema.IconFolderOpen)` replaces the item's icon while one of the resource's pages is open, as the Categories sample above shows, and an item's `ActiveIcon` replaces the declared one. A cluster's sub-navigation keeps each member's icon.
 
 ## Choose a navigation position
 

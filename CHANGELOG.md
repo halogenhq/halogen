@@ -96,6 +96,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen::testing::prelude` holds the kit's traits and `FormData`; `TestPanel`, the other types and the `assert_*` functions are imported from `halogen::testing`, `Outcome` from `halogen::action` and `SortDirection` from `halogen::table`.
 - The date and time fields and the date filter compose the registry's `InputGroup`, with the date picker's input as an `InputGroupInput`.
 - Go: CSV files are written and read with `encoding/csv`. An export quotes a cell that starts with white space, an import reads a `\r\n` inside a quoted cell as `\n`, and text after a closing quote makes the file unreadable.
+- Go: `make:halogen-cluster` names its icon by its constant, `schema.IconLayoutGrid`.
 
 ### Removed
 

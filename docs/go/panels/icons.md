@@ -12,7 +12,7 @@ prerequisites:
 filament: Icons
 ---
 
-`schema.Icon` names a built-in shape by its kebab-case name, or a custom icon that your asset module registers; `schema.IconAlias` names a place in the panel's interface whose shape you can replace.
+`schema.Icon` names a built-in shape, through a constant such as `schema.IconStore`, or a custom icon that your asset module registers; `schema.IconAlias` names a place in the panel's interface whose shape you can replace.
 
 ## Usage
 
@@ -24,7 +24,9 @@ Icons inherit their control's size and text color. Give a control whose icon rep
 
 ## Built-in names
 
-A built-in icon is a name of Lucide's catalog, such as `"shopping-cart"`, which the contract's icon catalog lists. `schema.LucideVersion` is the catalog's release, `1.85.0`, and the renderer draws that same release. Built-in shapes load as they're needed, and the browser caches their chunks.
+Package `schema` has a constant for each icon of Lucide's catalog, named `Icon` and the icon's words: `shopping-cart` is `schema.IconShoppingCart`, so a misspelt icon fails to compile. `schema.LucideVersion` is the catalog's release, `1.85.0`, and the renderer draws that same release. Built-in shapes load as they're needed, and the browser caches their chunks.
+
+An `Icon` is a string, the icon's name in the schema, so a name that your application stores converts with `schema.Icon(name)`.
 
 **Checked at boot:** a name that isn't in the catalog fails the panel's boot check, for each icon that the panel, its navigation groups, resources, relation managers, pages and dashboards declare, and the application doesn't start:
 

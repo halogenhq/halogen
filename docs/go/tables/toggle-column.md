@@ -52,7 +52,7 @@ The column also takes the shared [table column options](https://pkg.go.dev/halog
 
 ### Off icon [#off_icon]
 
-[OffIcon](https://pkg.go.dev/halogenhq.dev/halogen/table#ToggleColumn.OffIcon) selects the icon for false. The example uses `"eye-off"` for products absent from the home page.
+[OffIcon](https://pkg.go.dev/halogenhq.dev/halogen/table#ToggleColumn.OffIcon) selects the icon for false. The example uses `schema.IconEyeOff` for products absent from the home page.
 
 ### On color [#on_color]
 
