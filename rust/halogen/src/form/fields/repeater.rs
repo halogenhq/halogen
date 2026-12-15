@@ -1363,7 +1363,6 @@ mod tests {
 
     use super::*;
     use crate::action::InputField;
-    use crate::action::input::decode_input;
     use crate::form::{FileUpload, FormComponent, FormState, Select, Step, TextInput, Toggle, Wizard, field};
     use crate::model_column::fixtures::Post;
 
@@ -1397,11 +1396,7 @@ mod tests {
         const PHOTO: InputField<Self, Option<String>> = InputField::new("photo");
     }
 
-    impl Input for Member {
-        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
-            decode_input(values, &[])
-        }
-    }
+    impl Input for Member {}
 
     impl FormValue for Member {
         type Input = Self;

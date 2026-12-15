@@ -26,8 +26,26 @@ use crate::form::json_schema;
 /// without a modal takes `()`. The derive also implements [`FormValue`](crate::form::FormValue),
 /// which decodes a repeater's item from its values as `decode` does.
 pub trait Input: Serialize + DeserializeOwned + Send + 'static {
-    /// Decodes the modal's validated values, which the derive does with [`decode_input`].
-    fn decode(values: Map<String, Value>) -> laravel::Result<Self>;
+    /// Decodes the modal's validated values: [normalizes](Self::normalize) them, and then
+    /// deserializes the struct, so that its serde attributes, such as `#[serde(default)]`, apply. A
+    /// value that isn't valid for its field is that field's error, a `422`, and a payload that still
+    /// doesn't fit the struct a `400`.
+    fn decode(mut values: Map<String, Value>) -> laravel::Result<Self> {
+        let mut errors = InvalidInput::new();
+        Self::normalize(&mut values, &mut errors);
+        if !errors.is_empty() {
+            return Err(errors.into());
+        }
+        serde_json::from_value(Value::Object(values))
+            .map_err(|_| laravel::abort_with(400, "The action's input is invalid."))
+    }
+
+    /// Brings each field's value in `values` to the one that its type deserializes from, under the
+    /// name that serde reads it by, and adds an invalid one to `errors`. The derive's does so with
+    /// [`normalize_input`], for the fields of the inputs that it flattens too; the default leaves them.
+    fn normalize(values: &mut Map<String, Value>, errors: &mut InvalidInput) {
+        let _ = (values, errors);
+    }
 
     /// `values` as the form sends them, from a query string, whose values are all text, such as the
     /// dashboard's filters. The derive reads each field's value as its type's
@@ -135,15 +153,12 @@ impl<S: InputOf<M>, T: 'static, M> ModelColumn<M> for InputField<S, T> {
 /// invalid for the field.
 pub type Normalize = fn(Value) -> Option<Value>;
 
-/// Decodes an input from the modal's validated `values`: each field in `fields` is normalized
-/// first, and a value that isn't valid for its field is that field's error, a `422`. The values are
-/// then deserialized into `I`, so the struct's serde attributes, such as `#[serde(default)]`,
-/// apply; a payload that still doesn't fit the struct is a `400`.
-pub fn decode_input<I: DeserializeOwned>(
-    mut values: Map<String, Value>,
+/// Normalizes each of `fields` in `values`, and adds one whose value isn't valid for it to `errors`.
+pub fn normalize_input(
+    values: &mut Map<String, Value>,
     fields: &[(&'static str, Normalize)],
-) -> laravel::Result<I> {
-    let mut errors = InvalidInput::new();
+    errors: &mut InvalidInput,
+) {
     for &(name, normalize) in fields {
         let Some(value) = values.remove(name) else {
             continue;
@@ -157,11 +172,6 @@ pub fn decode_input<I: DeserializeOwned>(
             }
         }
     }
-    if !errors.is_empty() {
-        return Err(errors.into());
-    }
-    serde_json::from_value(Value::Object(values))
-        .map_err(|_| laravel::abort_with(400, "The action's input is invalid."))
 }
 
 #[cfg(test)]
@@ -172,11 +182,18 @@ mod tests {
     use super::*;
     use crate::form::FormValue;
 
-    #[derive(Debug, PartialEq, Deserialize)]
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Assign {
         user_id: i64,
         #[serde(default)]
         note: Option<String>,
+    }
+
+    impl Input for Assign {
+        fn normalize(values: &mut Map<String, Value>, errors: &mut InvalidInput) {
+            let user_id: Normalize = |value| serde_json::to_value(<i64 as FormValue>::decode(value)?).ok();
+            normalize_input(values, &[("user_id", user_id)], errors);
+        }
     }
 
     fn values(value: Value) -> Map<String, Value> {
@@ -186,26 +203,22 @@ mod tests {
         }
     }
 
-    const FIELDS: &[(&str, Normalize)] = &[("user_id", |value| {
-        serde_json::to_value(<i64 as FormValue>::decode(value)?).ok()
-    })];
-
     #[test]
     fn fields_decode_as_their_form_fields_write_them() {
-        let input: Assign = decode_input(values(json!({ "user_id": "7" })), FIELDS).unwrap();
+        let input = Assign::decode(values(json!({ "user_id": "7" }))).unwrap();
         assert_eq!(input, Assign { user_id: 7, note: None });
     }
 
     #[test]
     fn an_invalid_field_is_a_field_error() {
-        let error = decode_input::<Assign>(values(json!({ "user_id": "seven" })), FIELDS).unwrap_err();
+        let error = Assign::decode(values(json!({ "user_id": "seven" }))).unwrap_err();
         assert_eq!(error.status().as_u16(), 422);
         assert_eq!(error.to_string(), "The user id field is invalid.");
     }
 
     #[test]
     fn an_input_that_does_not_fit_the_struct_is_a_bad_request() {
-        let error = decode_input::<Assign>(values(json!({})), FIELDS).unwrap_err();
+        let error = Assign::decode(values(json!({}))).unwrap_err();
         assert_eq!(error.status().as_u16(), 400);
     }
 

@@ -211,11 +211,10 @@ impl<M> IntoEntryName<M> for EntryName<M> {
 mod tests {
     use laravel::db::Json;
     use serde::{Deserialize, Serialize};
-    use serde_json::{Map, Value};
+    use serde_json::Value;
 
     use super::*;
     use crate::action::Input;
-    use crate::action::input::decode_input;
     use crate::form::{Blocks, FormValue};
 
     struct Meetup;
@@ -256,11 +255,7 @@ mod tests {
         const LOGO: InputField<Self, Option<String>> = InputField::new("logo");
     }
 
-    impl Input for Speaker {
-        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
-            decode_input(values, &[])
-        }
-    }
+    impl Input for Speaker {}
 
     macro_rules! form_value {
         ($($ty:ident),*) => {$(

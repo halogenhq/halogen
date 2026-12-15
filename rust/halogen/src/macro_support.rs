@@ -9,7 +9,7 @@
 
 pub use crate::action::bulk::{BULK_CHUNK, BulkOutcome, BulkRun};
 pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
-pub use crate::action::input::{InputOf, Normalize, decode_input, input_json_schema};
+pub use crate::action::input::{InputOf, Normalize, input_json_schema, normalize_input};
 pub use crate::action::queued::{TimeBudget, finish_run, follow_run, queued_actions, run_chunk};
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::auth::app_authentication::remaining_recovery_codes;

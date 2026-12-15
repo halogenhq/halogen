@@ -618,7 +618,6 @@ mod tests {
 
     use super::*;
     use crate::action::InputField;
-    use crate::action::input::decode_input;
     use crate::form::{FileUpload, FormComponent, Select, TextInput, field};
     use crate::model_column::fixtures::Post;
 
@@ -686,11 +685,7 @@ mod tests {
 
     macro_rules! input {
         ($($ty:ident),*) => {$(
-            impl Input for $ty {
-                fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
-                    decode_input(values, &[])
-                }
-            }
+            impl Input for $ty {}
 
             impl FormValue for $ty {
                 type Input = Self;

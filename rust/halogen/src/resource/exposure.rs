@@ -297,10 +297,6 @@ mod tests {
     }
 
     impl Input for NewNote {
-        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
-            Ok(serde_json::from_value(Value::Object(values))?)
-        }
-
         fn json_schema() -> schemars::Schema {
             schemars::json_schema!({
                 "type": "object",

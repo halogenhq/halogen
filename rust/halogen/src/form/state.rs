@@ -443,7 +443,6 @@ mod tests {
     use serde::Deserialize;
 
     use super::*;
-    use crate::action::input::decode_input;
     use crate::action::{Input, InputField};
     use crate::form::{FormComponent, Repeater, Select, Step, TextInput, Toggle, Wizard};
     use crate::model_column::fixtures::Post;
@@ -601,11 +600,7 @@ mod tests {
         const BIO: InputField<Self, Option<String>> = InputField::new("bio");
     }
 
-    impl Input for Speaker {
-        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
-            decode_input(values, &[])
-        }
-    }
+    impl Input for Speaker {}
 
     impl FormValue for Speaker {
         type Input = Self;

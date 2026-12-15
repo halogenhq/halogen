@@ -168,7 +168,6 @@ mod tests {
 
     use super::testing::assert_takes;
     use super::*;
-    use crate::action::input::decode_input;
     use crate::action::{Input, InputField};
     use crate::form::{
         DateTimePicker, FieldAccess, FileUpload, Form, FormComponent, FormValue, Hidden, Operation, Repeater, Select,
@@ -368,11 +367,7 @@ mod tests {
         const ROLE: InputField<Self, Option<String>> = InputField::new("role");
     }
 
-    impl Input for Speaker {
-        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
-            decode_input(values, &[])
-        }
-    }
+    impl Input for Speaker {}
 
     impl FormValue for Speaker {
         type Input = Self;
@@ -459,11 +454,7 @@ mod tests {
         notify: bool,
     }
 
-    impl Input for Publish {
-        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
-            decode_input(values, &[])
-        }
-    }
+    impl Input for Publish {}
 
     #[test]
     fn an_input_without_a_form_is_any_object_and_none_is_empty() {

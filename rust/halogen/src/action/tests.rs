@@ -7,11 +7,9 @@ use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, json};
 
-use super::input::decode_input;
 use super::result::Redirect;
 use super::*;
 use crate::form::TextInput;
-
 use crate::resource::RecordAbility;
 use crate::schema::{self, BuiltinActionName};
 use crate::{Badge, Color, Icon, ResourcePage};
@@ -71,11 +69,7 @@ struct PublishInput {
     note: String,
 }
 
-impl Input for PublishInput {
-    fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
-        decode_input(values, &[])
-    }
-}
+impl Input for PublishInput {}
 
 impl PublishInput {
     const NOTE: InputField<Self, String> = InputField::new("note");
@@ -655,11 +649,7 @@ struct RenameInput {
     title: String,
 }
 
-impl Input for RenameInput {
-    fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
-        decode_input(values, &[])
-    }
-}
+impl Input for RenameInput {}
 
 impl RenameInput {
     const TITLE: InputField<Self, String> = InputField::new("title");
@@ -813,11 +803,7 @@ struct DuplicateInput {
     title: String,
 }
 
-impl Input for DuplicateInput {
-    fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
-        decode_input(values, &[])
-    }
-}
+impl Input for DuplicateInput {}
 
 impl DuplicateInput {
     const TITLE: InputField<Self, String> = InputField::new("title");

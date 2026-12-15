@@ -56,7 +56,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
         schemas.push(quote!((#name, (&Field::<#ty>(::core::marker::PhantomData)).json_schema(), #required)));
         query_readers.push(quote!((#name, (&Field::<#ty>(::core::marker::PhantomData)).from_query())));
     }
-    // A flattened input's keys are this input's too, and its values normalize as it decodes them.
+    // A flattened input's keys are this input's too, so its values normalize with this input's.
     let flattened_items = flattened.iter().map(|inner| {
         quote! {
             impl ::halogen::macro_support::InputOf<#ident> for #inner {
@@ -64,16 +64,9 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             }
         }
     });
-    let flattened_decodes = flattened.iter().map(|inner| {
-        quote! {
-            let inner = <#inner as ::halogen::action::Input>::decode(::core::clone::Clone::clone(&values))?;
-            if let Value::Object(normalized) = ::halogen::json::to_value(inner)
-                .map_err(|_| ::laravel::abort_with(400, "The action's input is invalid."))?
-            {
-                values.extend(normalized);
-            }
-        }
-    });
+    let flattened_normalizers = flattened
+        .iter()
+        .map(|inner| quote!(<#inner as ::halogen::action::Input>::normalize(values, errors);));
     let flattened_queries = flattened
         .iter()
         .map(|inner| quote!(let mut values = <#inner as ::halogen::action::Input>::from_query(values);));
@@ -104,7 +97,6 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             }
         }
     });
-    let mutable_values = (!flattened.is_empty()).then(|| quote!(mut));
     Ok(quote! {
         #[allow(non_upper_case_globals)]
         impl #ident {
@@ -162,9 +154,12 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             }
 
             impl ::halogen::action::Input for #ident {
-                fn decode(#mutable_values values: ::halogen::json::Map<::std::string::String, Value>) -> ::laravel::Result<Self> {
-                    #(#flattened_decodes)*
-                    ::halogen::macro_support::decode_input(values, &[#(#normalizers),*])
+                fn normalize(
+                    values: &mut ::halogen::json::Map<::std::string::String, Value>,
+                    errors: &mut ::laravel::validation::InvalidInput,
+                ) {
+                    #(#flattened_normalizers)*
+                    ::halogen::macro_support::normalize_input(values, &[#(#normalizers),*], errors);
                 }
 
                 fn from_query(
@@ -294,7 +289,7 @@ mod tests {
             "{tokens}"
         );
         assert!(
-            tokens.contains("< Byline as :: halogen :: action :: Input > :: decode"),
+            tokens.contains("< Byline as :: halogen :: action :: Input > :: normalize (values , errors)"),
             "{tokens}"
         );
         assert!(
