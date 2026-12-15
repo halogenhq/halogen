@@ -97,7 +97,8 @@ export function useDatabaseNotifications(open: boolean) {
                     [COUNT]: all ? 0 : Math.max(0, total + unread(after) - unread(before)),
                 };
             },
-            onHttpException: fail,
+            // Core's `followSession` answers an ended session.
+            onHttpException: ({ status }) => (status === 401 ? undefined : fail()),
             onNetworkError: fail,
             onFinish,
         });

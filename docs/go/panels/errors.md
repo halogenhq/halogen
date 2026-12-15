@@ -31,9 +31,11 @@ A policy denial's message, or one written for the user with `web.Errorf`, such a
 
 ## Preserve input after a failure
 
-Validation failures retain input and mark fields. Other failed saves go back to their page with a danger toast, so the form keeps its input. An Inertia visit whose CSRF token expired stays on its form with **The page expired, so nothing was saved. Try again.** A save in an [ended session](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) leads to the login page. Any other request, a Precognition request among them, keeps Laravel for Go's `403` with its `X-CSRF-Error: token-mismatch` header.
+Validation failures retain input and mark fields. Other failed saves go back to their page with a danger toast, so the form keeps its input. An Inertia visit whose CSRF token expired stays on its form with **The page expired, so nothing was saved. Try again.** Any other request, a Precognition request among them, keeps Laravel for Go's `403` with its `X-CSRF-Error: token-mismatch` header.
 
 An `ErrorNotification` for `403` doesn't replace the expiry message.
+
+A save in an [ended session](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) gets a `401` and writes nothing. Its form stays under a toast whose **Log in** opens the login in another tab, and the same form saves once the user is logged in there.
 
 ## Customize failed visits
 
@@ -47,7 +49,7 @@ A key that the catalog leaves out keeps its message. A key that Halogen has no m
 
 ## Delegate error handling
 
-`WithoutErrorNotifications` lets failed writes render the error page and requests that the server refused before the panel saw them open Inertia's error dialog. An expired session keeps Laravel for Go's `403` with its `X-CSRF-Error` header. Choose it when your frontend implements the corresponding feedback.
+`WithoutErrorNotifications` lets failed writes render the error page and requests that the server refused before the panel saw them open Inertia's error dialog. A write that the CSRF check refuses keeps Laravel for Go's `403` with its `X-CSRF-Error` header, and the toast of an ended session stays. Choose it when your frontend implements the corresponding feedback.
 
 ## See also
 

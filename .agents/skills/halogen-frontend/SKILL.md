@@ -65,7 +65,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `form-*.ts`, `field-text.ts`, `expr.ts`, `mask.ts` | [Forms](references/forms.md) |
 | `table-*.ts`, `saved-views.ts`, `record.ts`, `rows.ts` | [Lists](references/lists.md) |
 | `writes.ts`, `errors.ts`, `undo.ts`, `cache-tags.ts` | Requests, their failures and what they invalidate |
-| `navigation.ts`, `slow-visits.ts`, `toast.ts`, `stuck.ts`, `login.ts`, `member.ts` | The shell's rules |
+| `navigation.ts`, `slow-visits.ts`, `toast.ts`, `session-ended.ts`, `stuck.ts`, `login.ts`, `member.ts` | The shell's rules |
 | `user-storage.ts`, `remember.ts`, `remembered-query.ts` | What the browser keeps, by user, tenant and path |
 | `i18n.ts`, `format.ts`, `color-map.ts`, `css-hooks.ts`, `width.ts`, `csp.ts`, `url.ts`, `search-fold.ts`, `json.ts` | Messages, values, looks and small rules |
 
@@ -164,7 +164,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 | `afterVisits` | Before a write. It gives one turn at a time. |
 | `afterWrites` | Before a reload of the page's props |
 | `yieldToWrites(options)` | A reload that its caller asks for again, which a write cancels |
-| `requestJson(config)` | A JSON request, with `errorMessage` and `fieldErrors` to read its failure |
+| `requestJson(config)` | A JSON request, with `errorMessage`, `fieldErrors` and `isUnauthenticated` to read its failure |
 | `withRecordPatch`, `withRecordsPatch`, `withRecordOrder` | An optimistic visit's records |
 | `failed(page)` | Whether a visit that succeeded flashed a refusal |
 
@@ -173,6 +173,17 @@ In React, `usePolling` is the one way to poll: it rests between two reloads, sto
 - **A failed visit** keeps its page. `refusalToast` words what a page can't explain, and a `429` shows the toast that it flashed.
 - **Optimistic writes** are Inertia's optimistic visits, in three places: an editable cell (`columns/cell-write.tsx`), an action without input (`runOptimistic` in `actions/action-runner.tsx`) and a reorder. Inertia rolls them back, and the cell shows its own error. An action patches the list's or the embedded table's rows. A page without rows has nothing to patch.
 - **Precognition** has its own client, which `form-session.ts` drives.
+
+### An ended session
+
+A write and a request that only reads the session get a `401` once the session has ended. It isn't an Inertia page, so Inertia hands it to the cancelable `httpException` event, which says nothing of the visit. `followSession` (`session-ended.ts`) takes it there, once, before the app:
+
+- **A form that isn't saved keeps the page**, under one toast with a link to the login in another tab. The login sets the session's and the `XSRF-TOKEN` cookies, which each request reads as it goes, so the next save passes.
+- **Any other page visits its own URL**, which the server sends to the login and back.
+- **Which forms aren't saved** comes from `useUnsavedChanges`, the hook of the prompt before leaving, through `holdUnsavedForm`. A form that calls the hook needs nothing else.
+- **A poll goes on** and shows no second toast. The first visit that succeeds dismisses it.
+- **An `onHttpException` of a visit** runs before the event, and `false` from it stops the event. Let a `401` through, as `keepPageOnRefusal` does.
+- **A JSON request's `401`** never reaches the event. Where a refusal would show, call `endSession`, as the form session, `uploadFile` and `use-record-modal.ts` do.
 
 ### Realtime
 
@@ -185,7 +196,7 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 
 ## Toasts and shortcuts
 
-- **`toast()`** of `lib/toast.ts` mounts the toaster with the first message and resolves once it is shown. `app.tsx` shows every toast that a visit flashed, in order.
+- **`toast()`** of `lib/toast.ts` mounts the toaster with the first message and resolves once it is shown. One with an `id` takes the place of the toast that shows under it, and `dismissToast(id)` closes that. `app.tsx` shows every toast that a visit flashed, in order.
 - A toast that offers Undo deletes the undo on the server when it closes unused (`forgetUndo`).
 - **Shortcuts** go through `useKeyBindings`, in UI SDK's syntax, so that the sheet and the palette list them. A row's binding runs for the focused row. The user can turn single keys off (WCAG 2.1.4).
 - **What changes without the focus** is announced with `announce`, in the panel's locale.

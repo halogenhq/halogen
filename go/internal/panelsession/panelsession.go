@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
@@ -174,6 +175,39 @@ func Loaded(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	r.Report(err)
+
+	return response
+}
+
+// Ended answers a write, or a reload that a page sends by itself, whose
+// session has ended with a 401 rather than the login page, so that the
+// renderer can keep a page whose form holds what the user typed. It runs
+// before the CSRF check, which the page's old token fails, and outside
+// Inertia's middleware, whose error page would take the page's place. The
+// routes that guests use leave it out, with Without, and Opens names the
+// requests that the others answer for a guest.
+type Ended struct {
+	Opens func(r *web.Request) bool
+}
+
+// Handle calls next for a user, a guest's visit and what Opens names.
+func (m Ended) Handle(r *web.Request, next web.Next) *web.Response {
+	isWrite := r.Method != http.MethodGet && r.Method != http.MethodHead
+	keepsPage := r.ExpectsJSON() || isVisit(r) && (isWrite || IsReadOnly(r))
+	if !keepsPage || auth.Check(r) || m.Opens != nil && m.Opens(r) {
+		return next(r)
+	}
+
+	return Unauthenticated(r)
+}
+
+// Unauthenticated is the 401 of a request whose page stays.
+func Unauthenticated(r *web.Request) *web.Response {
+	response := web.JSON(map[string]string{"message": "Unauthenticated."}).WithStatus(http.StatusUnauthorized)
+	// Precognition's client throws on an answer without it.
+	if r.Header.Get("Precognition") == "true" {
+		return response.WithHeader("Precognition", "true")
+	}
 
 	return response
 }

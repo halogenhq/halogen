@@ -1,7 +1,8 @@
 //! The panel's session: the writes of a staff member's session run one at a time, while a poll only
 //! reads it. So a post's save and the poll of the posts list overlap with neither writing back a
 //! session that the other changed, the save's toast waits for the page, and the bell's polls keep no
-//! idle tab logged in, where the searches of someone at work do.
+//! idle tab logged in, where the searches of someone at work do. A save that the ended session
+//! refuses passes once its user logs in again.
 
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, User};
@@ -132,16 +133,47 @@ async fn the_bells_polls_keep_no_idle_tab_logged_in(app: Application) -> laravel
     app.travel(70.minutes());
     bell().await.assert_ok();
     app.travel(70.minutes());
-    // The page loads whole, so that the login leads back to it.
-    let ended = bell().await;
-    ended
-        .assert_status(409)
-        .assert_header("x-inertia-location", "http://localhost/admin/forge");
+    bell().await.assert_unauthorized();
+    // The page visits itself, so that the login leads back to it.
     app.get("/admin/forge")
         .with_cookies_from(&page)
-        .with_cookies_from(&ended)
         .await
         .assert_redirect_to("/admin/login")
         .assert_session_has("url.intended", "http://localhost/admin/forge");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_save_refused_in_an_ended_session_passes_once_its_user_logs_in_again(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let post = draft(&staff(Role::Editor).await?, "Borrowing in async Rust").await?;
+    let save = async |page: &TestResponse| {
+        app.halogen()
+            .tenant(&forge)
+            .update::<PostResource>(
+                post.id,
+                FormData::new()
+                    .set(Post::title, "Borrowing in async Rust, revised")
+                    .set(Post::excerpt, post.excerpt.clone())
+                    .set(Post::cover_licensed, post.cover_licensed),
+            )
+            .header("x-inertia", "true")
+            .from(&app.halogen().tenant(&forge).edit_url::<PostResource>(post.id))
+            .with_cookies_from(page)
+            .await
+    };
+
+    let page = log_in(&app).await?;
+    app.travel(3.hours());
+    save(&page).await.assert_unauthorized();
+    assert_eq!(Post::find_or_fail(post.id).await?.title, "Borrowing in async Rust");
+
+    save(&log_in(&app).await?).await.assert_redirect();
+    assert_eq!(
+        Post::find_or_fail(post.id).await?.title,
+        "Borrowing in async Rust, revised"
+    );
     Ok(())
 }

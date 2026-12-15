@@ -51,6 +51,9 @@ func (a *Accounts[U]) MembersOnly(guard web.MiddlewareFunc) web.MiddlewareFunc {
 		if a.IsGuestRead(r) {
 			response := next(r)
 			if response.Status == http.StatusForbidden && r.Method == http.MethodGet && !r.IsPrefetch() && !r.ExpectsJSON() {
+				if panelsession.IsReadOnly(r) {
+					return panelsession.Unauthenticated(r)
+				}
 				return panelsession.Detour(r, a.services.Intended, web.Redirect(urls.To(r, a.services.Login)))
 			}
 			return response

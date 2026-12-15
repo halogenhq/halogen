@@ -1,9 +1,18 @@
-import { http, router, type HttpRequestConfig, type HttpResponse, type Page, type VisitOptions } from '@inertiajs/core';
+import {
+    http,
+    HttpResponseError,
+    router,
+    type HttpRequestConfig,
+    type HttpResponse,
+    type Page,
+    type VisitOptions,
+} from '@inertiajs/core';
 import { createValidator, type ValidationConfig } from 'laravel-precognition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component, FormAction } from './contract.gen';
 import { createFormSession, type FormSessionOptions } from './form-session';
 import { translator } from './i18n';
+import { endSession } from './session-ended';
 
 const inFlight = vi.hoisted(() => ({ writing: false, visiting: false, listeners: new Set<() => void>() }));
 
@@ -16,6 +25,8 @@ vi.mock('./writes', async (original) => ({
         return () => inFlight.listeners.delete(listener);
     },
 }));
+
+vi.mock('./session-ended', () => ({ endSession: vi.fn() }));
 
 type FakeValidator = {
     validate: ReturnType<typeof vi.fn>;
@@ -45,7 +56,11 @@ vi.mock('laravel-precognition', async (original) => ({
 }));
 
 type Visit = { method: 'post' | 'patch'; url: string; data: Record<string, unknown>; options: VisitOptions };
-type Ask = { config: HttpRequestConfig; answer: (body: object) => Promise<void> };
+type Ask = {
+    config: HttpRequestConfig;
+    answer: (body: object) => Promise<void>;
+    refuse: (status: number, message: string) => Promise<void>;
+};
 
 let visits: Visit[] = [];
 let asked: Ask[] = [];
@@ -77,11 +92,16 @@ beforeEach(() => {
     vi.spyOn(router, 'patch').mockImplementation(visit('patch'));
     vi.spyOn(http, 'getClient').mockReturnValue({
         request: (config: HttpRequestConfig) =>
-            new Promise<HttpResponse>((resolve) => {
+            new Promise<HttpResponse>((resolve, reject) => {
                 asked.push({
                     config,
                     answer: async (body) => {
                         resolve({ status: 200, data: JSON.stringify(body), headers: {} });
+                        await settled();
+                    },
+                    refuse: async (status, message) => {
+                        const response = { status, data: JSON.stringify({ message }), headers: {} };
+                        reject(new HttpResponseError('Failed', response));
                         await settled();
                     },
                 });
@@ -94,6 +114,7 @@ afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
     notify.mockReset();
+    vi.mocked(endSession).mockReset();
 });
 
 function text(name: string, props: object = {}): Component {
@@ -402,6 +423,36 @@ describe("a session's validation", () => {
             endpoint: { method: 'post', url: '/x', wrap: (input) => ({ input }) },
         }).store();
         expect(wrapped.validateField).toBeUndefined();
+    });
+});
+
+describe("a session's refused requests", () => {
+    it("show the refusal's message, but for a 401, which tells that the login has ended", async () => {
+        const { store } = open({
+            components: meetup,
+            live,
+            endpoint: { method: 'post', url: '/admin/meetups' },
+            actions: { url: '/admin/meetups/form-actions', action: 'create', states: { publish: {} } },
+        });
+        store().setValue('venue', 'Toong');
+        store().updateState?.('venue');
+        await asked[0].refuse(401, 'Unauthenticated.');
+        expect(endSession).toHaveBeenCalledTimes(1);
+        store().runAction({ name: 'publish' } as FormAction);
+        await asked[1].refuse(401, 'Unauthenticated.');
+        expect(endSession).toHaveBeenCalledTimes(2);
+        expect(store().runningAction).toBeNull();
+        store().validate?.(['venue'], vi.fn());
+        const config = precognition.created[0].validate.mock.calls[0][0] as ValidationConfig;
+        config.onUnauthorized?.({ status: 401, data: { message: 'Unauthenticated.' }, headers: {} }, {} as never);
+        expect(endSession).toHaveBeenCalledTimes(3);
+        expect(notify).not.toHaveBeenCalled();
+        expect(store().values.venue).toBe('Toong');
+
+        store().runAction({ name: 'publish' } as FormAction);
+        await asked[2].refuse(403, 'Only editors publish.');
+        expect(notify).toHaveBeenCalledExactlyOnceWith({ status: 'danger', title: 'Only editors publish.' });
+        expect(endSession).toHaveBeenCalledTimes(3);
     });
 });
 

@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/webtest"
+
 	"demo/tests"
 )
 
@@ -28,9 +30,28 @@ func TestTheBellsPollsKeepNoIdleTabLoggedIn(t *testing.T) {
 	client.Travel(70 * time.Minute)
 	page.ReloadOnly("unreadDatabaseNotificationsCount").AssertOK()
 	client.Travel(70 * time.Minute)
-	// The page loads whole, so that the login leads back to it.
-	page.ReloadOnly("unreadDatabaseNotificationsCount").AssertConflict().AssertHeader("X-Inertia-Location", "http://example.com/admin/forge")
+	page.ReloadOnly("unreadDatabaseNotificationsCount").AssertUnauthorized()
+	// The page visits itself, so that the login leads back to it.
 	author.WithoutRedirects().Get("/admin/forge").AssertRedirect("/admin/login")
 	author.WithoutRedirects().PostJSON("/admin/login", map[string]string{"email": "author@example.com", "password": "password"}).
 		AssertRedirect("http://example.com/admin/forge")
+}
+
+func TestASaveRefusedInAnEndedSessionPassesOnceTheUserLogsInAgain(t *testing.T) {
+	client := tests.New(t)
+	author := client.Client.NewBrowser().WithoutRedirects()
+	login := map[string]string{"email": "author@example.com", "password": "password"}
+	author.PostJSON("/admin/login", login).AssertRedirect("/admin")
+	edit := "/admin/forge/posts/5/edit"
+	author.Get(edit).AssertOK()
+
+	client.Travel(3 * time.Hour)
+	save := func() *webtest.Response {
+		return author.WithHeader("X-Inertia", "true").From(edit).
+			PatchBody("/admin/forge/posts/5", "application/json", []byte(`{"title":"TypeScript 6 at work"}`))
+	}
+	save().AssertUnauthorized()
+	author.PostJSON("/admin/login", login).AssertRedirect("/admin")
+	save().AssertRedirect(edit)
+	author.Get(edit).AssertOK().AssertProp("record.title", "TypeScript 6 at work")
 }

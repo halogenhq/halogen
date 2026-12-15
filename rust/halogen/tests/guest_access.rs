@@ -213,6 +213,18 @@ async fn a_guest_asking_for_json_is_refused_rather_than_sent_to_log_in(app: Appl
 }
 
 #[laravel::test(app = with_guests)]
+async fn a_lists_poll_that_a_guest_may_not_read_keeps_the_page(app: Application) {
+    app.get("/admin/media")
+        .header("x-inertia", "true")
+        .header("x-inertia-version", app.halogen::<User>().asset_version().await)
+        .header("x-inertia-partial-component", "Halogen/Resources/Index")
+        .header("x-inertia-partial-data", "records")
+        .await
+        .assert_unauthorized()
+        .assert_exact_json(json!({ "message": "Unauthenticated." }));
+}
+
+#[laravel::test(app = with_guests)]
 async fn a_guest_reaches_no_other_page_of_the_panel(app: Application) {
     app.get("/admin").await.assert_redirect_to("/admin/login");
     app.get("/admin/media/cover/edit")

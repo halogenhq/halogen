@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { endSession } from '@halogenhq/core';
 import { HttpResponseError } from '@inertiajs/core';
 import { http, usePage } from '@inertiajs/react';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
@@ -10,6 +11,11 @@ import { toast } from '@/lib/toast';
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
     usePage: vi.fn(),
+}));
+
+vi.mock('@halogenhq/core', async (original) => ({
+    ...(await original<typeof import('@halogenhq/core')>()),
+    endSession: vi.fn(),
 }));
 
 vi.mock('@/lib/toast', async (original) => ({
@@ -129,5 +135,15 @@ describe("a footer action's modal", () => {
         expect(toast).toHaveBeenCalledWith(
             expect.objectContaining({ status: 'danger', body: 'Only editors schedule posts.' }),
         );
+    });
+
+    it('tells that the session has ended rather than that the request failed', async () => {
+        answer(401, { message: 'Unauthenticated.' });
+        const onFailed = vi.fn();
+        renderHook(() => useRecordModal({ ...options, action: 'publish', onFailed }));
+
+        await waitFor(() => expect(onFailed).toHaveBeenCalled());
+        expect(endSession).toHaveBeenCalledOnce();
+        expect(toast).not.toHaveBeenCalled();
     });
 });

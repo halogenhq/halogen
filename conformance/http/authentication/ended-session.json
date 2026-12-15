@@ -1,0 +1,68 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Once the session has ended, what a page sends by itself and what it writes get a 401, so that a form on it keeps its values: a live table's poll, a save, which the CSRF check would refuse too, and a live validation. A visit to the page, a search that the user runs on it and the logout lead to the login page.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/login" },
+            "response": { "status": 200, "component": "Halogen/Auth/Login", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": {
+                "status": 401,
+                "headers": { "x-inertia": null, "x-inertia-location": null, "set-cookie": null },
+                "json": { "message": "Unauthenticated." }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "inertia": true,
+                "from": "/admin/forge/tags",
+                "headers": { "sec-fetch-site": "cross-site" },
+                "json": { "name": "Rust language", "handle": "rust" }
+            },
+            "response": {
+                "status": 401,
+                "headers": { "x-inertia": null },
+                "json": { "message": "Unauthenticated." }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "headers": { "precognition": "true", "precognition-validate-only": "name" },
+                "json": { "name": "Rust language" }
+            },
+            "response": {
+                "status": 401,
+                "headers": { "precognition": "true" },
+                "json": { "message": "Unauthenticated." }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags",
+                "query": { "search": "rust" },
+                "headers": { "X-Halogen-Save-Session": "true" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["records"] }
+            },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/logout", "inertia": true, "from": "/admin/forge/tags" },
+            "response": { "status": 302, "redirect": "/admin/login" }
+        }
+    ]
+}

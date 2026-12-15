@@ -157,6 +157,11 @@ export async function requestJson<T>(config: HttpRequestConfig): Promise<T> {
     return (response.data === '' ? undefined : JSON.parse(response.data)) as T;
 }
 
+// Whether the session has ended, which `endSession` answers.
+export function isUnauthenticated(failure: unknown): boolean {
+    return failure instanceof HttpResponseError && failure.response.status === 401;
+}
+
 // The JSON body of an error answer: a failed request's text, or the body that Precognition parsed already.
 function errorBody(failure: unknown): unknown {
     const data = failure instanceof HttpResponseError ? failure.response.data : failure;
@@ -168,8 +173,10 @@ function errorBody(failure: unknown): unknown {
     }
 }
 
-// The `message` of an error answer's `ErrorResponse` or `ValidationErrorResponse`, such as a policy's refusal.
+// The `message` of an error answer's `ErrorResponse` or `ValidationErrorResponse`, such as a policy's refusal. A `401`'s
+// is the framework's own, which isn't worded for the user.
 export function errorMessage(failure: unknown): string | undefined {
+    if (isUnauthenticated(failure)) return undefined;
     const body = errorBody(failure);
     if (!isObject(body)) return undefined;
     const { message } = body as Partial<ErrorResponse>;

@@ -27,7 +27,7 @@ use crate::http::middleware::{
     HandleInertiaRequests, IdentifyTenant, PageExpired, PreventRequestsDuringMaintenance, ReadSession,
     RedirectIfAuthenticated, RenderMaintenance, ReportMaintenance, RequireMultiFactorChallenge,
     RequirePasswordConfirmation, RequireTenantSubscription, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH,
-    SessionLoaded, SetLocale, ShareNavigation, WriteSession, compression,
+    SessionEnded, SessionLoaded, SetLocale, ShareNavigation, WriteSession, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
@@ -197,6 +197,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(ReadSession)
         .with(StartSession)
         .with(SessionLoaded::<U>::new())
+        .with(SessionEnded::<U>::new())
         .with(SetLocale(panel.clone()))
         .with(HandleAppearance(panel.branding.theme))
         .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
@@ -359,31 +360,40 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .middleware(web)
         .with_head(head)
         .group(move |route| {
-            // The browser fetches the manifest without the user's cookies.
-            route.get("/manifest.webmanifest", manifest::show::<U, I>);
-            // A guest switches the language of the login page too.
-            if has_locales {
-                route.put("/locale", locales::update::<U, I>);
-            }
-            // The host's fixed paths beat the resources' `/{resource}`.
-            for register in &host_routes {
-                register(route);
-            }
-            route.middleware(guest).group(|route| {
-                for routes in [login, password_reset, registration].into_iter().flatten() {
-                    routes(route, &slugs);
+            // What a guest uses, the login page's form among them.
+            route.without_middleware::<SessionEnded<U>>().group(|route| {
+                // The browser fetches the manifest without the user's cookies.
+                route.get("/manifest.webmanifest", manifest::show::<U, I>);
+                // A guest switches the language of the login page too.
+                if has_locales {
+                    route.put("/locale", locales::update::<U, I>);
                 }
-                if let Some(routes) = social_login {
-                    routes(route);
+                // The host's fixed paths beat the resources' `/{resource}`.
+                for register in &host_routes {
+                    register(route);
+                }
+                route.middleware(guest).group(|route| {
+                    for routes in [login, password_reset, registration].into_iter().flatten() {
+                        routes(route, &slugs);
+                    }
+                    if let Some(routes) = social_login {
+                        routes(route);
+                    }
+                });
+                // The old address's link, which works for whoever opens it, logged in or not.
+                if let Some(email_change) = email_change {
+                    (email_change.revert)(route);
+                }
+                if multi_factor_authentication.is_some() {
+                    multi_factor_challenge_routes::<U, I>(route);
                 }
             });
-            // The old address's link, which works for whoever opens it, logged in or not.
-            if let Some(email_change) = email_change {
-                (email_change.revert)(route);
-            }
 
             route.middleware(authenticate.clone()).group(|route| {
-                route.post("/logout", auth::logout::<U, I>);
+                // Who logs out leaves the page, whether or not the session has ended.
+                route
+                    .post("/logout", auth::logout::<U, I>)
+                    .without_middleware::<SessionEnded<U>>();
                 // The prompt's own routes, which an unverified user may reach.
                 if let Some(verification) = verification {
                     (verification.routes)(route);
@@ -395,14 +405,14 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
             });
 
             if let Some(multi_factor_authentication) = multi_factor_authentication {
-                multi_factor_challenge_routes::<U, I>(route);
                 route
                     .middleware(challenged)
                     .group(|route| multi_factor_authentication.routes::<U, I>(route));
             }
 
             if let Some(guest_routes) = guest_routes.clone() {
-                route.middleware(guest_routes).group(|route| {
+                let readable = route.without_middleware::<SessionEnded<U>>().middleware(guest_routes);
+                readable.group(|route| {
                     readable_resource_routes::<U, I>(route);
                     for &slug in &clusters {
                         route
@@ -505,7 +515,9 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                                     route.get("/", dashboard::home::<U, I>);
                                 });
                                 // The renderer posts these under the page's path, which is the tenant's.
-                                route.post("/logout", auth::logout::<U, I>);
+                                route
+                                    .post("/logout", auth::logout::<U, I>)
+                                    .without_middleware::<SessionEnded<U>>();
                                 if has_locales {
                                     route.put("/locale", locales::update::<U, I>);
                                 }

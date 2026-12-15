@@ -129,7 +129,9 @@ Send `X-Halogen-Save-Session: true` with a partial reload that saves the session
 | A reload of the page's props | Once no write is in flight. A write that starts cancels a poll, a badge's reload or a lazy prop's, which is asked for again afterwards. |
 | JSON, uploads and channel authorizations | At once |
 
-A poll that finds its session ended gets a `409` with the page's URL in `X-Inertia-Location`, which Inertia loads in full, and the server sends that visit to the login page.
+Once the session has ended, a write, a request for JSON and a request that only reads the session get a `401` with an [error body](flash-and-errors.md#request-errors). It holds no Inertia page, so Inertia hands it to the `httpException` event. Every other visit goes to the login page.
+
+Core's [`followSession`](javascript-core.md#an-ended-session) answers the `401`: a page whose form isn't saved stays and leads to the login in another tab, and any other page goes to the login. A visit with an `onHttpException` of its own returns nothing for a `401`, so that core gets it.
 
 ## The registry
 

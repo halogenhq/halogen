@@ -2,7 +2,7 @@ use laravel::auth::Access;
 use laravel::http::{Method, Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
-use super::detour;
+use super::{detour, is_session_read_only, unauthenticated};
 use crate::events::{ACTOR, AuthorizationDenied, Origin, PANEL, dispatch_security};
 use crate::http::memo;
 use crate::panel::AnyPanel;
@@ -91,6 +91,9 @@ pub(crate) fn deny_guest<U: PanelUser>(
     let visit = *request.method() == Method::GET && !request.prefetch() && !request.expects_json();
     if panel.auth.login.is_none() || !visit || denial.status() != StatusCode::FORBIDDEN {
         return Err(denial);
+    }
+    if is_session_read_only(request) {
+        return Ok(unauthenticated(request));
     }
     detour(
         request,
