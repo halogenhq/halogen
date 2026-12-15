@@ -94,6 +94,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `assert_activity_logged` and `assert_activity_not_logged` are `TestPanel`'s own methods.
 - `halogen::testing::prelude` holds the kit's traits and `FormData`; `TestPanel`, the other types and the `assert_*` functions are imported from `halogen::testing`, `Outcome` from `halogen::action` and `SortDirection` from `halogen::table`.
 - The date and time fields and the date filter compose the registry's `InputGroup`, with the date picker's input as an `InputGroupInput`.
+- `halogen:stubs` publishes every template of `halogen:install` and the generators, Halogen's 119 and the renderer's: the panel, the access rule, the `make:halogen-user` command, the models and migrations of the storage options, and the parts of a resource and of a plugin crate.
+- A copy of `plugin.test.rs.stub` names the renderer's type with `{{ renderer_name }}`, and `{{ renderer }}` is its path.
+- `make:halogen-relation-manager` adds the manager to the `relation_managers` method that the resource has.
+- A generator without a panel to add to names the command that creates it, and prints the module and the call to add.
 
 ### Removed
 
@@ -132,6 +136,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A repeater's and a builder's fields read their labels in the request's locale, as does the error over a type of block's `max_items`.
 - A relation manager that takes `AttachAction`, `DetachAction` or their kin from another function is a boot problem rather than an action that writes nothing.
 - Go: a simple page of a table source or of the Activity page links its next and previous pages with the list's search, sort and filters.
+- The generators edit a file whose strings or comments hold braces, parentheses or declarations, and a panel whose calls span lines or carry a comment.
 
 ## [0.3.0] - 2026-12-15
 
