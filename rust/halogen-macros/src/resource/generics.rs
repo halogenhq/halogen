@@ -342,8 +342,8 @@ mod tests {
             crate::resource::expand(
                 quote!(model = Board, policy = BoardPolicy, #args),
                 quote!(
-                    impl<U: BoardUser> BoardResource<U> {
-                        fn query(query: Builder<Board>, user: &U) -> Builder<Board> {
+                    impl<U: BoardUser> halogen::ResourceHooks for BoardResource<U> {
+                        fn query(query: Builder<Board>, user: Option<&U>, _: &()) -> Builder<Board> {
                             query
                         }
 
