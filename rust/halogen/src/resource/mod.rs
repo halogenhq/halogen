@@ -53,7 +53,7 @@ use crate::relation_manager::{ModelQuery, scoped_query};
 use crate::schema;
 use crate::schema::names;
 use crate::schema::props::{RecordGroup, SortLevel, TableSummaries};
-use crate::table::{FilterValue, LazyStates, MAX_FILTER_VALUES, TAB, read_filter_key};
+use crate::table::{FilterValue, LazyStates, MAX_FILTER_VALUES, read_filter_key};
 
 /// The boxed future that the methods of a resource's capabilities return, of a `laravel::Result<T>`.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
@@ -1041,8 +1041,10 @@ pub struct TableQuery {
     pub total: Option<u64>,
     /// The filters' values, by filter name: one for `filter[name]`, and a list for a repeated
     /// `filter[name][]`, or fields for `filter[name][key]`, of at most
-    /// [`MAX_FILTER_VALUES`](crate::table::MAX_FILTER_VALUES) values, and the open tab under [`TAB`].
+    /// [`MAX_FILTER_VALUES`](crate::table::MAX_FILTER_VALUES) values.
     pub filters: BTreeMap<String, FilterValue>,
+    /// The open [`Tab`](crate::table::Tab), `?tab=..`.
+    pub tab: Option<String>,
 }
 
 impl TableQuery {
@@ -1062,9 +1064,7 @@ impl TableQuery {
                 "cursor" => table.cursor = Some(value.to_owned()),
                 "per_page" => table.per_page = value.parse().ok(),
                 "total" => table.total = value.parse().ok(),
-                TAB => {
-                    table.filters.insert(TAB.to_owned(), value.into());
-                }
+                "tab" => table.tab = Some(value.to_owned()),
                 key => {
                     if let Some(name) = key
                         .strip_prefix("search_columns[")
@@ -1534,6 +1534,22 @@ mod tests {
         assert_eq!(query.page, Some(2));
         assert_eq!(query.per_page, None);
         assert_eq!(query.filters.get("verified"), Some(&"1".into()));
+        assert_eq!(query.tab, None);
+    }
+
+    #[test]
+    fn the_tab_is_its_own_key_and_filter_tab_a_filter() {
+        let query = TableQuery::parse("tab=pending&filter%5Btab%5D=1");
+        assert_eq!(query.tab.as_deref(), Some("pending"));
+        assert_eq!(query.filters["tab"], "1".into());
+        assert_eq!(
+            serde_json::to_value(&query).unwrap()["tab"],
+            serde_json::json!("pending")
+        );
+        assert_eq!(
+            serde_json::to_value(TableQuery::default()).unwrap()["tab"],
+            serde_json::Value::Null
+        );
     }
 
     #[test]

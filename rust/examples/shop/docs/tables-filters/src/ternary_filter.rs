@@ -68,21 +68,14 @@ pub mod ternaryfilterquery {
                 .filters((TernaryFilter::query("has_orders")
                     .label("Has ordered")
                     .true_label("Has ordered")
-                    .false_label("Never ordered"),))
-        }
-
-        /// "Has ordered": the customers with an order, or with no, those without any.
-        #[ternary("has_orders")]
-        fn has_orders(
-            query: Builder<Customer>,
-            _user: &User,
-            value: Option<bool>,
-        ) -> Builder<Customer> {
-            match value {
-                Some(true) => query.has(Customer::orders),
-                Some(false) => query.doesnt_have(Customer::orders),
-                None => query,
-            }
+                    .false_label("Never ordered")
+                    .query_with(|query: Builder<Customer>, _user: &User, value| {
+                        match value {
+                            Some(true) => query.has(Customer::orders),
+                            Some(false) => query.doesnt_have(Customer::orders),
+                            None => query,
+                        }
+                    }),))
         }
     }
     //#endregion tables/ternary-filter/4

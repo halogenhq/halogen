@@ -51,9 +51,7 @@ use crate::{ModelResource, ResourcePage, SubNavigation};
 /// The attribute declares the associated types from its arguments: `Input` from `input = ..`,
 /// `Configuration` from `configuration = ..` and `Parent` from a nested resource's `parent = ..`, each
 /// `()` without it. It reads `form`, `table`, `infolist`, `export` and `rules` for the columns and
-/// relations they name, and the `#[filter]`, `#[search]`, `#[sort]`, `#[tab]` and `#[ternary]`
-/// methods of the block, which it moves into an inherent `impl` of the resource. Any other method
-/// belongs in an `impl` of its own.
+/// relations they name. Any method that isn't a hook belongs in an `impl` of its own.
 ///
 /// Each create and save hook runs inside the write's transaction, when the write has one, and its
 /// error halts the write. Read the [resource guide](https://halogenhq.dev/rust/docs/0.x/resources/lifecycle-hooks)

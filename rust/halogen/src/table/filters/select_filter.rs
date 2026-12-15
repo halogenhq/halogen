@@ -28,12 +28,12 @@ pub const EMPTY_OPTION: &str = "__empty";
 /// ```
 pub struct SelectFilter<M, V = (), R = ()> {
     filter: Filter,
+    schema: schema::SelectFilter,
     decode: fn(&str) -> Option<Value>,
     /// The JSON Schema of a value of the column, or of a related record's key.
     value_json_schema: fn() -> Schema,
+    /// The options' values, in order.
     options: Vec<String>,
-    multiple: bool,
-    empty_option: bool,
     /// The related records that a relationship filter offers, and how it labels them.
     relationship: Option<RecordOptions>,
     types: Types<M, V, R>,
@@ -93,9 +93,10 @@ impl<M> SelectFilter<M> {
         );
         select.relationship =
             Some(RecordOptions::new(title.name(), OPTIONS_LIMIT).of_model::<<M as HasRelation<R>>::Related>());
-        select
-            .filter
-            .prop("relationship", json!({ "name": name, "titleAttribute": title.name() }));
+        select.schema.relationship = Some(schema::SelectFilterRelationship {
+            name: name.into(),
+            title_attribute: title.name().into(),
+        });
         select
     }
 }
@@ -141,11 +142,10 @@ impl<M, V, R> SelectFilter<M, V, R> {
     fn with_filter(filter: Filter, decode: fn(&str) -> Option<Value>, value_json_schema: fn() -> Schema) -> Self {
         Self {
             filter,
+            schema: schema::SelectFilter::default(),
             decode,
             value_json_schema,
             options: Vec::new(),
-            multiple: false,
-            empty_option: false,
             relationship: None,
             types: PhantomData,
         }
@@ -177,13 +177,13 @@ impl<M, V, R> SelectFilter<M, V, R> {
             labels.insert(value.clone(), Value::String(label.into()));
             self.options.push(value);
         }
-        self.filter.prop("options", labels);
+        self.schema.options = Some(labels);
         self
     }
 
     /// Sets the label of the choice that doesn't filter. The renderer says "All" without one.
     pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
-        self.filter.prop("placeholder", placeholder.into());
+        self.schema.placeholder = Some(placeholder.into());
         self
     }
 
@@ -196,11 +196,10 @@ impl<M, V, R> SelectFilter<M, V, R> {
     #[track_caller]
     pub fn multiple(mut self) -> Self {
         assert!(
-            !self.empty_option,
+            !self.schema.empty_option,
             "a select filter with an empty option can't be `multiple`"
         );
-        self.multiple = true;
-        self.filter.prop("multiple", true);
+        self.schema.multiple = true;
         self
     }
 
@@ -208,14 +207,14 @@ impl<M, V, R> SelectFilter<M, V, R> {
     /// related records on the server as the user types, and loads none with the page unless it
     /// [`preload`](Self::preload)s them.
     pub fn searchable(mut self) -> Self {
-        self.filter.prop("searchable", true);
+        self.schema.searchable = true;
         self
     }
 
     /// Loads a searchable relationship filter's first related records with the page, as one that
     /// isn't searchable does, so that its first choices show before any search.
     pub fn preload(mut self) -> Self {
-        self.filter.prop("preload", true);
+        self.schema.preload = true;
         self
     }
 
@@ -228,15 +227,17 @@ impl<M, V, R> SelectFilter<M, V, R> {
     /// When the filter is [`multiple`](Self::multiple).
     #[track_caller]
     pub fn empty_option(mut self) -> Self {
-        assert!(!self.multiple, "a `multiple` select filter can't have an empty option");
-        self.empty_option = true;
-        self.filter.prop("emptyOption", true);
+        assert!(
+            !self.schema.multiple,
+            "a `multiple` select filter can't have an empty option"
+        );
+        self.schema.empty_option = true;
         self
     }
 
     /// Sets the label of the choice that [`empty_option`](Self::empty_option) adds.
     pub fn empty_option_label(mut self, label: impl Into<String>) -> Self {
-        self.filter.prop("emptyOptionLabel", label.into());
+        self.schema.empty_option_label = Some(label.into());
         self
     }
 
@@ -252,11 +253,11 @@ impl<M, V, R> SelectFilter<M, V, R> {
             option_text(value).unwrap_or_else(|| panic!("a select filter's default can't be `{value}`"))
         };
         let value = match serde_json::to_value(value) {
-            Ok(Value::Array(values)) => FilterValue::Many(values.iter().map(text).collect()),
-            Ok(value) => FilterValue::One(text(&value)),
+            Ok(Value::Array(values)) => schema::FilterDefault::Many(values.iter().map(text).collect()),
+            Ok(value) => schema::FilterDefault::One(text(&value)),
             Err(error) => panic!("a select filter's default must serialize to JSON: {error}"),
         };
-        self.filter.prop("default", json!(value));
+        self.schema.default = Some(value);
         self
     }
 }
@@ -285,7 +286,11 @@ filter!(SelectFilter<M, V, R>);
 
 impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R> {
     fn to_schema(&self) -> schema::Filter {
-        self.filter.to_schema("SelectFilter")
+        schema::SelectFilter {
+            filter: self.filter.base(),
+            ..self.schema.clone()
+        }
+        .into()
     }
 
     fn filter(&self) -> &Filter {
@@ -299,7 +304,7 @@ impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
         let column = self.filter.column()?;
         let is_relationship = self.relationship.is_some();
-        if self.empty_option && value.as_str() == Some(EMPTY_OPTION) {
+        if self.schema.empty_option && value.as_str() == Some(EMPTY_OPTION) {
             return Some(match is_relationship {
                 true => Constraint::Unrelated(column),
                 false => Constraint::IsNull(column),
@@ -327,7 +332,7 @@ impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R
     /// [`multiple`](SelectFilter::multiple) filter. The empty option is
     /// [`EMPTY_OPTION`].
     fn json_schema(&self) -> Schema {
-        let labels = self.filter.prop_value("options").and_then(Value::as_object);
+        let labels = self.schema.options.as_ref();
         let mut choices: Vec<(Value, String)> = self
             .options
             .iter()
@@ -337,10 +342,11 @@ impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R
             })
             .collect();
         let empty = self
-            .filter
-            .prop_text("emptyOptionLabel")
+            .schema
+            .empty_option_label
+            .clone()
             .unwrap_or_else(|| "None".to_owned());
-        let value = match (choices.is_empty(), self.empty_option) {
+        let value = match (choices.is_empty(), self.schema.empty_option) {
             (true, false) => (self.value_json_schema)(),
             (true, true) => json_schema::schema(json!({
                 "anyOf": [(self.value_json_schema)(), { "const": EMPTY_OPTION, "title": empty }],
@@ -352,7 +358,7 @@ impl<M: 'static, V: 'static, R: 'static> TableFilter<M> for SelectFilter<M, V, R
                 one_of(choices)
             }
         };
-        match self.multiple {
+        match self.schema.multiple {
             true => array_of(value),
             false => value,
         }

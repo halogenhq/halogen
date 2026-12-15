@@ -55,7 +55,10 @@ filter!(TrashedFilter);
 
 impl<M: 'static> TableFilter<M> for TrashedFilter<M> {
     fn to_schema(&self) -> schema::Filter {
-        self.filter.to_schema("TrashedFilter")
+        schema::TrashedFilter {
+            filter: self.filter.base(),
+        }
+        .into()
     }
 
     fn filter(&self) -> &Filter {

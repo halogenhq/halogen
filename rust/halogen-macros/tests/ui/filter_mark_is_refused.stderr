@@ -1,0 +1,13 @@
+error: cannot find attribute `filter` in this scope
+  --> tests/ui/filter_mark_is_refused.rs:20:7
+   |
+20 |     #[filter("mine")]
+   |       ^^^^^^
+
+error[E0407]: method `mine` is not a member of trait `halogen::ResourceHooks`
+  --> tests/ui/filter_mark_is_refused.rs:21:5
+   |
+21 | /     fn mine(query: Builder<Post>, _user: &User, _value: &FilterValue) -> Builder<Post> {
+22 | |         query
+23 | |     }
+   | |_____^ not a member of trait `halogen::ResourceHooks`

@@ -44,23 +44,94 @@ fn relation_model_labels_are_independent_of_the_tab_title() {
     assert_eq!(labels.slug, "posts");
 }
 
+/// What a `Constraint::Query` gives a query of `Post`s for the user `ann`.
+fn queried(constraint: &Constraint) -> Vec<String> {
+    let Constraint::Query(callback) = constraint else {
+        panic!("{constraint:?} isn't a closure's");
+    };
+    callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap()
+}
+
 #[test]
-fn query_filters_are_shown_and_constrain_through_their_method() {
+fn query_filters_are_shown_and_constrain_through_their_closure() {
     let table = Table::<Post>::new()
         .columns((TextColumn::new(Post::RATING).hidden(),))
         .filters((
-            QueryFilter::new("rating").toggle(),
+            QueryFilter::new("rating")
+                .toggle()
+                .query_with(|mut query: Vec<String>, user: &String| {
+                    query.push(format!("rated by {user}"));
+                    query
+                }),
             SelectFilter::new(Post::TITLE).options([("a", "A"), ("b", "B")]),
         ));
     assert_eq!(table.query_filters(), ["rating"]);
+    assert!(table.has_query_callbacks());
     assert_eq!(names(&table.to_schema().filters), [json!("rating"), json!("title")]);
     let values = BTreeMap::from([("rating", FilterValue::from("1")), ("title", ["a", "b"].into())]);
+    let constraints = table.constraints(None, &values);
+    assert_eq!(queried(&constraints[0]), ["rated by ann"]);
+    assert_eq!(constraints[1], Constraint::In("title", vec![json!("a"), json!("b")]));
+}
+
+#[test]
+fn a_table_searches_through_its_closure() {
+    let table = table().search_with(|mut query, user: &String, search: &str| {
+        query.push(format!("{user} searches {search}"));
+        query
+    });
+    assert!(table.has_search_callback() && table.searchable_columns().is_empty());
+    assert!(table.to_schema().searchable);
+    let callback = table
+        .search_callback("rust")
+        .expect("the table searches through its closure");
+    assert_eq!(callback.owner(), "search");
     assert_eq!(
-        table.constraints(&values),
+        callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
+        ["ann searches rust"]
+    );
+    assert!(Table::<Post>::new().search_callback("rust").is_none());
+}
+
+#[test]
+fn a_filter_or_a_named_sort_without_its_closure_is_a_boot_problem() {
+    let table = Table::<Post>::new()
+        .filters((
+            QueryFilter::new("mine"),
+            TernaryFilter::query("has_comments"),
+            TernaryFilter::new(Post::PUBLISHED),
+        ))
+        .default_sort_by([Sort::named("next", SortDirection::Asc)]);
+    assert_eq!(
+        table.list_problems("Posts"),
         [
-            Constraint::Query("rating", "1".into()),
-            Constraint::In("title", vec![json!("a"), json!("b")]),
+            "Posts's `mine` filter keeps every record: give it its query with `query_with`",
+            "Posts's `has_comments` filter keeps every record: give it its query with `query_with`",
+            "Posts's `next` sort orders nothing: give `Sort::named(\"next\", ..)` its order with `query_with`",
         ]
+    );
+    let given = Table::<Post>::new()
+        .filters((QueryFilter::new("mine").query_with(|query: Vec<String>, _: &String| query),))
+        .default_sort_by([Sort::named("next", SortDirection::Asc).query_with(|query: Vec<String>, _| query)]);
+    assert!(given.list_problems("Posts").is_empty());
+}
+
+#[test]
+fn a_closure_of_another_user_type_is_a_boot_problem() {
+    let table = Table::<Post>::new()
+        .filters((QueryFilter::new("mine").query_with(|query: Vec<String>, _: &String| query),))
+        .tabs([Tab::new("scheduled").query_with(|query: Vec<String>, _: &u32| query)])
+        .search_with(|query, _: &String, _: &str| query);
+    assert_eq!(
+        table.callback_problems::<u32>("Posts"),
+        [
+            "Posts's `mine` filter's `query_with` takes a `alloc::string::String`, but the panel's user is a `u32`",
+            "Posts's `search_with` takes a `alloc::string::String`, but the panel's user is a `u32`",
+        ]
+    );
+    assert_eq!(
+        table.callback_problems::<String>("Posts"),
+        ["Posts's `scheduled` tab's `query_with` takes a `u32`, but the panel's user is a `alloc::string::String`"]
     );
 }
 
@@ -180,7 +251,10 @@ fn the_search_names_its_labels_only_where_the_columns_cant() {
         Some(vec!["Title".into(), "Body".into(), "Views".into()])
     );
     assert_eq!(
-        table().search_by("full_text").to_schema().search_labels,
+        table()
+            .search_with(|query, _: &String, _: &str| query)
+            .to_schema()
+            .search_labels,
         Some(Vec::new())
     );
 }
@@ -219,7 +293,7 @@ fn filter_values_become_constraints() {
         ("unknown", "1"),
     ]);
     assert_eq!(
-        table().constraints(values),
+        table().constraints(None, values),
         [
             Constraint::Equals("published", json!(true)),
             Constraint::IsNull("published_at"),
@@ -227,10 +301,10 @@ fn filter_values_become_constraints() {
         ]
     );
     assert_eq!(
-        table().constraints(on([("scheduled", "1")])),
+        table().constraints(None, on([("scheduled", "1")])),
         [Constraint::IsNotNull("published_at")]
     );
-    assert!(table().constraints(on([("scheduled", "maybe")])).is_empty());
+    assert!(table().constraints(None, on([("scheduled", "maybe")])).is_empty());
 }
 
 #[test]
@@ -337,11 +411,11 @@ fn create_another_is_on_unless_turned_off() {
 fn a_nullable_bool_is_filtered_on_its_value() {
     let table = Table::<Post>::new().filters([TernaryFilter::new(Post::FEATURED)]);
     assert_eq!(
-        table.constraints(on([("featured", "1")])),
+        table.constraints(None, on([("featured", "1")])),
         [Constraint::Equals("featured", json!(true))]
     );
     assert_eq!(
-        table.constraints(on([("featured", "0")])),
+        table.constraints(None, on([("featured", "0")])),
         [Constraint::Equals("featured", json!(false))]
     );
 }
@@ -449,7 +523,7 @@ fn a_column_shows_only_to_the_users_its_ability_allows() {
         assert_eq!(table.searchable_columns(), ["title"]);
         assert_eq!(table.sort_columns("rating"), None);
         assert_eq!(
-            table.constraints(&values),
+            table.constraints(None, &values),
             [Constraint::Equals("featured", json!(true))]
         );
         assert!(table.is_withheld("rating") && table.is_withheld("body") && !table.is_withheld("title"));
@@ -464,7 +538,7 @@ fn a_column_shows_only_to_the_users_its_ability_allows() {
     assert_eq!(table.sortable_columns(), ["title", "rating"]);
     assert_eq!(table.searchable_columns(), ["title"]);
     assert_eq!(table.sort_columns("rating"), Some(vec!["rating"]));
-    assert_eq!(table.constraints(&values).len(), 2);
+    assert_eq!(table.constraints(None, &values).len(), 2);
     assert!(!table.is_withheld("rating") && table.is_withheld("body"));
 }
 
@@ -479,7 +553,10 @@ fn a_column_that_another_column_shows_isnt_withheld() {
     assert!(!table.is_withheld("body"));
     assert_eq!(names(&table.to_schema().columns), [json!("body")]);
     assert!(table.searchable_columns().is_empty());
-    assert_eq!(table.constraints(on([("body", "1")])), [Constraint::IsNotNull("body")]);
+    assert_eq!(
+        table.constraints(None, on([("body", "1")])),
+        [Constraint::IsNotNull("body")]
+    );
 }
 
 #[test]
@@ -501,7 +578,7 @@ fn a_column_kept_out_of_a_client_leaves_however_many_columns_show_it() {
     assert_eq!(names(&table.to_schema().filters), [json!("rating")]);
     assert_eq!(table.sort_names(), ["rating"]);
     assert!(table.searchable_columns().is_empty());
-    assert_eq!(table.constraints(on([("body", "1")])), []);
+    assert_eq!(table.constraints(None, on([("body", "1")])), []);
 }
 
 #[test]
@@ -604,18 +681,32 @@ fn tabbed() -> Table<Post> {
 fn the_open_tab_constrains_the_list_and_the_first_is_open_without_one() {
     let table = tabbed();
     let published = || Constraint::Equals("published", json!(true));
-    assert_eq!(table.constraints(on([("tab", "published")])), [published()]);
-    assert!(table.constraints(on([("tab", "all")])).is_empty());
-    assert!(table.constraints(on([("tab", "unknown")])).is_empty());
+    assert_eq!(table.constraints(Some("published"), on([])), [published()]);
+    assert!(table.constraints(Some("all"), on([])).is_empty());
+    assert!(table.constraints(Some("unknown"), on([])).is_empty());
     assert_eq!(
-        table.constraints(on([("tab", "published"), ("title", "Hello")])),
+        table.constraints(Some("published"), on([("title", "Hello")])),
         [Constraint::Equals("title", json!("Hello")), published()]
     );
     let first = Table::<Post>::new().tabs([
         Tab::new("published").filter(Post::PUBLISHED, true),
         Tab::new("drafts").filter(Post::PUBLISHED, false),
     ]);
-    assert_eq!(first.constraints(on([])), [published()]);
+    assert_eq!(first.constraints(None, on([])), [published()]);
+    assert_eq!(first.constraints(Some("unknown"), on([])), [published()]);
+}
+
+#[test]
+fn a_tab_queries_through_its_closure_after_the_filters() {
+    let table = Table::<Post>::new()
+        .filters([TernaryFilter::new(Post::FEATURED)])
+        .tabs([Tab::new("mine").query_with(|mut query: Vec<String>, user: &String| {
+            query.push(format!("posts of {user}"));
+            query
+        })]);
+    let constraints = table.constraints(None, on([("featured", "1")]));
+    assert_eq!(constraints[0], Constraint::Equals("featured", json!(true)));
+    assert_eq!(queried(&constraints[1]), ["posts of ann"]);
 }
 
 #[test]
@@ -626,23 +717,38 @@ fn tabs_parse_from_the_query_string_and_open_the_first_by_default() {
         json!([{ "name": "all", "label": "All" }, { "name": "published", "label": "Published", "badgeCount": true }])
     );
     let query = TableQuery::parse("tab=published").apply_defaults(&schema, "tab=published");
-    assert_eq!(query.filters[TAB], "published".into());
+    assert_eq!(query.tab.as_deref(), Some("published"));
+    assert!(query.filters.is_empty());
     for raw in ["", "tab=other"] {
         let query = TableQuery::parse(raw).apply_defaults(&schema, raw);
-        assert_eq!(query.filters[TAB], "all".into(), "{raw:?}");
+        assert_eq!(query.tab.as_deref(), Some("all"), "{raw:?}");
     }
-    assert!(
-        !TableQuery::parse("")
-            .apply_defaults(&table().to_schema(), "")
-            .filters
-            .contains_key(TAB)
+    let defaulted = tabbed().default_tab("published").to_schema();
+    assert_eq!(
+        TableQuery::parse("").apply_defaults(&defaulted, "").tab.as_deref(),
+        Some("published")
+    );
+    assert_eq!(
+        TableQuery::parse("tab=all")
+            .apply_defaults(&table().to_schema(), "tab=all")
+            .tab,
+        None
     );
 }
 
 #[test]
-#[should_panic(expected = "can't be named `tab`")]
-fn no_filter_takes_the_tabs_key() {
-    let _ = Table::<Post>::new().filters([TernaryFilter::new(Post::PUBLISHED).name("tab")]);
+fn a_filter_may_be_named_tab_and_reads_filter_tab() {
+    let table = tabbed().filters([TernaryFilter::new(Post::FEATURED).name("tab")]);
+    let query = TableQuery::parse("filter[tab]=1&tab=published");
+    assert_eq!(query.filters["tab"], "1".into());
+    assert_eq!(query.tab.as_deref(), Some("published"));
+    assert_eq!(
+        table.constraints(query.tab.as_deref(), &query.filters),
+        [
+            Constraint::Equals("featured", json!(true)),
+            Constraint::Equals("published", json!(true))
+        ]
+    );
 }
 
 #[test]
@@ -660,9 +766,8 @@ fn defaults_filter_a_list_whose_query_string_sets_no_filter() {
         ("mine".to_owned(), "1".into()),
         ("published".to_owned(), "1".into()),
     ]);
-    for raw in ["", "search=x&page=2", "tab=all", "filter[tab]=all"] {
-        let mut filters = TableQuery::parse(raw).apply_defaults(&schema, raw).filters;
-        filters.remove(TAB);
+    for raw in ["", "search=x&page=2", "tab=all"] {
+        let filters = TableQuery::parse(raw).apply_defaults(&schema, raw).filters;
         assert_eq!(filters, defaults, "{raw:?}");
     }
     let featured = TableQuery::parse("filter[featured]=1").apply_defaults(&schema, "filter[featured]=1");

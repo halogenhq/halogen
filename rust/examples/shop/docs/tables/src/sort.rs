@@ -74,15 +74,14 @@ pub mod sort_order_no_column {
                     TextColumn::new(Order::number).sortable(),
                     TextColumn::new(Order::placed_at).date_time().sortable(),
                 ))
-                .default_sort_by([Sort::named("waiting_first", SortDirection::Desc)])
-        }
-
-        /// The orders still to ship, then the shipped ones, newest first when descending.
-        #[sort("waiting_first")]
-        fn waiting_first(query: Builder<Order>, direction: Direction) -> Builder<Order> {
-            query
-                .order_by(expr(Order::shipped_at.is_null()).order(direction))
-                .order_by(Order::placed_at.expr().order(direction))
+                // The orders still to ship, then the shipped ones, newest first when
+                // descending.
+                .default_sort_by([Sort::named("waiting_first", SortDirection::Desc)
+                    .query_with(|query: Builder<Order>, direction: Direction| {
+                        query
+                            .order_by(expr(Order::shipped_at.is_null()).order(direction))
+                            .order_by(Order::placed_at.expr().order(direction))
+                    })])
         }
     }
     //#endregion tables/sort/3

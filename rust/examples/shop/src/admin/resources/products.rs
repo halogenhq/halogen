@@ -7,9 +7,8 @@ use halogen::form::{
     TextInput, Toggle, ToggleButtons,
 };
 use halogen::table::{
-    ColorColumn, FilterValue, FontFamily, FontWeight, ImageColumn, QueryFilter,
-    SelectColumn, SelectFilter, Table, TextColumn, TextInputColumn, TextSize,
-    ToggleColumn,
+    ColorColumn, FontFamily, FontWeight, ImageColumn, QueryFilter, SelectColumn,
+    SelectFilter, Table, TextColumn, TextInputColumn, TextSize, ToggleColumn,
 };
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
 use laravel::db::Builder;
@@ -247,17 +246,13 @@ impl halogen::ResourceHooks for ProductResource {
                 SelectFilter::new(Product::status).options(ProductStatus::options()),
                 SelectFilter::relationship(Product::category, Category::name)
                     .label("Category"),
-                QueryFilter::new("low_stock").label("Low stock").toggle(),
+                // The products to reorder, below 10 units.
+                QueryFilter::new("low_stock")
+                    .label("Low stock")
+                    .toggle()
+                    .query_with(|query: Builder<Product>, _user: &User| {
+                        query.filter(Product::stock.lt(10))
+                    }),
             ))
-    }
-
-    /// The products to reorder, below 10 units.
-    #[filter("low_stock")]
-    fn low_stock(
-        query: Builder<Product>,
-        _user: &User,
-        _value: &FilterValue,
-    ) -> Builder<Product> {
-        query.filter(Product::stock.lt(10))
     }
 }

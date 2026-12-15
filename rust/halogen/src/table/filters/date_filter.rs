@@ -71,7 +71,6 @@ impl<M> DateFilter<M> {
             self.filter.name()
         );
         self.time = true;
-        self.filter.prop("hasTime", true);
         self
     }
 }
@@ -164,7 +163,11 @@ impl End {
 
 impl<M: 'static> TableFilter<M> for DateFilter<M> {
     fn to_schema(&self) -> schema::Filter {
-        self.filter.to_schema("DateFilter")
+        schema::DateFilter {
+            filter: self.filter.base(),
+            has_time: self.time,
+        }
+        .into()
     }
 
     fn filter(&self) -> &Filter {

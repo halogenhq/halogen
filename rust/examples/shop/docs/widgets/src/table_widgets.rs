@@ -2,7 +2,7 @@
 
 pub mod usage {
     //#region widgets/table-widgets/1
-    use halogen::table::{SortDirection, TAB};
+    use halogen::table::SortDirection;
     use halogen::widgets::{Context, TableWidget, Widget};
 
     use crate::admin::resources::OrderResource;
@@ -23,7 +23,7 @@ pub mod usage {
             _context: &Context<'_, Self>,
         ) -> laravel::Result<TableWidget<OrderResource>> {
             Ok(TableWidget::new()
-                .filter(TAB, "processing")
+                .tab("processing")
                 .default_sort(Order::placed_at, SortDirection::Asc)
                 .record_actions())
         }
@@ -60,13 +60,12 @@ pub mod query_narrowing {
     }
 }
 
-pub mod filter_defaults {
+pub mod tab_defaults {
     use crate::admin::resources::OrderResource;
-    use halogen::table::TAB;
     use halogen::widgets::TableWidget;
     fn table() -> TableWidget<OrderResource> {
         //#region widgets/table-widgets/4
-        TableWidget::<OrderResource>::new().filter(TAB, "pending")
+        TableWidget::<OrderResource>::new().tab("pending")
         //#endregion widgets/table-widgets/4
     }
 }

@@ -14,7 +14,8 @@ use halogen_schema::props::{
     ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SharedProps,
 };
 use halogen_schema::{
-    BuiltinColumn, BuiltinComponent, Dashboard, Form, Infolist, Operation, OptionForm, Panel, Resource, Widget,
+    BuiltinColumn, BuiltinComponent, BuiltinFilter, Dashboard, Form, Infolist, Operation, OptionForm, Panel, Resource,
+    Widget,
 };
 use jsonschema::{Draft, Registry, Validator};
 use serde::Serialize;
@@ -238,7 +239,7 @@ fn every_corpus_case_is_what_the_contract_describes_and_what_the_types_read_and_
                     // grouped or filtered.
                     ("query", Some((page, read))) => {
                         let mut query = json!({ "search": null, "searchColumns": {}, "sort": [], "group": null,
-                            "page": 1, "cursor": null, "perPage": 10, "filters": {} });
+                            "page": 1, "cursor": null, "perPage": 10, "filters": {}, "tab": null });
                         query
                             .as_object_mut()
                             .unwrap()
@@ -277,6 +278,7 @@ fn presence_round_trip(name: &str) -> Read {
         "OptionForm" => round_trip::<OptionForm>,
         "BuiltinComponent" => round_trip::<BuiltinComponent>,
         "BuiltinColumn" => round_trip::<BuiltinColumn>,
+        "BuiltinFilter" => round_trip::<BuiltinFilter>,
         // A host's custom page has no type of Halogen's: its props are the host's own.
         "HostPageProps" => |_| Ok(()),
         name => panic!("the presence cases of `{name}` have no Rust type"),

@@ -113,7 +113,8 @@ impl<M: 'static> Table<M> {
         let sorted = DefaultLevel {
             name: column,
             direction: reorder.direction,
-            method: false,
+            named: false,
+            order: None,
         };
         if self.default_sort != [sorted] {
             let direction = match reorder.direction {

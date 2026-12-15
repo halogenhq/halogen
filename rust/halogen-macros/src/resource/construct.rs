@@ -3,14 +3,13 @@
 
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Ident, LitStr};
+use syn::Ident;
 
 use super::Declaration;
 use super::export::Exchange;
 use super::has_many::HasManyCode;
 use super::infolist::Infolist;
 use super::links::Links;
-use super::methods::{FilterMethod, Marks};
 use super::mode::Mode;
 use super::relation_filters::RelationFilters;
 use super::relations::Relations;
@@ -22,7 +21,6 @@ use super::version::Version;
 /// and form declare.
 pub(super) struct Constructor<'a> {
     pub(super) declaration: &'a Declaration<'a>,
-    pub(super) marks: &'a Marks,
     pub(super) mode: &'a Mode,
     pub(super) tenancy: &'a TenancyCode,
     pub(super) version: &'a Version,
@@ -50,7 +48,6 @@ pub(super) struct Constructor<'a> {
 pub(super) fn constructor(parts: Constructor) -> TokenStream {
     let Constructor {
         declaration,
-        marks,
         mode,
         tenancy,
         version,
@@ -73,6 +70,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
         resource,
         model,
         model_name,
+        user,
         ..
     } = *declaration;
     let Mode {
@@ -102,16 +100,6 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
     let write_checks = &saving.write_checks;
     let soft_deletes = args.soft_deletes.is_some();
     let is_manager = declaration.manager.is_some();
-    fn names(methods: &[FilterMethod]) -> Vec<&LitStr> {
-        methods.iter().map(|method| &method.name).collect()
-    }
-    let (filter_names, search_names, sort_names, tab_names, ternary_names) = (
-        names(&marks.filter),
-        names(&marks.search),
-        names(&marks.sort),
-        names(&marks.tab),
-        names(&marks.ternary),
-    );
     // A configurable resource builds each registration with its configuration, and `new` the one of
     // the configuration's `Default`.
     let (new, build) = match &args.configuration {
@@ -223,40 +211,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                         ));
                     }
                 }
-                let marked: [(&str, &str, &[&str], ::std::vec::Vec<&str>); 4] = [
-                    ("search", "Table::search_by", &[#(#search_names),*], table.search_method().into_iter().collect()),
-                    ("sort", "Sort::named", &[#(#sort_names),*], table.sort_methods()),
-                    ("tab", "Tab::query", &[#(#tab_names),*], table.tab_methods()),
-                    ("ternary", "TernaryFilter::query", &[#(#ternary_names),*], table.ternary_methods()),
-                ];
-                for (attribute, call, methods, called) in marked {
-                    for name in called.iter().copied().filter(|name| !methods.contains(name)) {
-                        problems.push(::std::format!(
-                            "{} can't apply `{call}({name:?})`: add a `#[{attribute}({name:?})]` method",
-                            ::core::stringify!(#resource),
-                        ));
-                    }
-                    for name in methods.iter().copied().filter(|name| !called.contains(name)) {
-                        problems.push(::std::format!(
-                            "{}'s `#[{attribute}({name:?})]` method applies nothing: add `{call}({name:?})` to `table()`",
-                            ::core::stringify!(#resource),
-                        ));
-                    }
-                }
-                let filters: &[&str] = &[#(#filter_names),*];
-                let query_filters = table.query_filters();
-                for name in query_filters.iter().copied().filter(|name| !filters.contains(name)) {
-                    problems.push(::std::format!(
-                        "{} can't apply `QueryFilter::new({name:?})`: add a `#[filter({name:?})]` method",
-                        ::core::stringify!(#resource),
-                    ));
-                }
-                for name in filters.iter().copied().filter(|name| !query_filters.contains(name)) {
-                    problems.push(::std::format!(
-                        "{}'s `#[filter({name:?})]` method applies no filter: add `QueryFilter::new({name:?})` to `table()`",
-                        ::core::stringify!(#resource),
-                    ));
-                }
+                problems.extend(table.callback_problems::<#user>(::core::stringify!(#resource)));
                 if ::halogen::macro_support::search_mode(&table) == ::halogen::table::SearchMode::Engine && !SEARCHES_ENGINE {
                     problems.push(::std::format!(
                         "{} searches its search engine only when `table()` names `SearchMode::Engine` itself",
@@ -290,10 +245,10 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                             ));
                         }
                     }
-                    for method in table.sort_methods() {
+                    for name in table.named_sorts() {
                         problems.push(::std::format!(
-                            "{} can't sort by `{method}`: a cursor-paginated table can't sort through a method. \
-                             Remove `Sort::named({method:?}, ..)` or `{paging}`",
+                            "{} can't sort by `{name}`: a cursor-paginated table can't sort through a closure. \
+                             Remove `Sort::named({name:?}, ..)` or `{paging}`",
                             ::core::stringify!(#resource),
                         ));
                     }

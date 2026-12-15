@@ -8,12 +8,13 @@ use std::sync::Arc;
 use schemars::Schema;
 use serde_json::{Map, Value};
 
+use super::callback::{Argument, QueryCallback};
 use super::column::{Collation, Column, Nulls};
 use super::filter::{Constraint, FilterValue};
 use super::group::{GroupOrder, GroupSpec};
 use super::sort::{DefaultLevel, SortTarget};
 use super::tab::Tab;
-use super::{MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, TAB, Table, TableColumn, TableFilter};
+use super::{MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, Table, TableColumn, TableFilter};
 use crate::form::{OPTIONS_LIMIT, json_schema};
 use crate::resource::{RecordOptions, TableQuery};
 use crate::schema;
@@ -98,14 +99,14 @@ impl<M: 'static> Table<M> {
     pub(super) fn shown_default_sort(&self) -> impl Iterator<Item = &DefaultLevel> {
         self.default_sort
             .iter()
-            .filter(|level| level.method || !self.is_withheld(level.name))
+            .filter(|level| level.named || !self.is_withheld(level.name))
     }
 
     /// The columns a search looks in: those of the searchable columns, then those that
-    /// [`searchable`](Self::searchable) adds, but the withheld ones. A table searched
-    /// [`search_by`](Self::search_by) a method looks in none.
+    /// [`searchable`](Self::searchable) adds, but the withheld ones. A table that searches
+    /// [`search_with`](Self::search_with) a closure looks in none.
     pub fn searchable_columns(&self) -> Vec<&'static str> {
-        if self.search_method.is_some() {
+        if self.search_callback.is_some() {
             return Vec::new();
         }
         let mut columns: Vec<&'static str> = Vec::new();
@@ -124,10 +125,10 @@ impl<M: 'static> Table<M> {
 
     /// The labels that the search input's default placeholder names, when they aren't those of the
     /// columns marked searchable, which the renderer names otherwise: with the model columns that
-    /// [`Table::searchable`] adds and no column shows, or none for a [`Table::search_by`]
-    /// method.
+    /// [`Table::searchable`] adds and no column shows, or none for a [`Table::search_with`]
+    /// closure.
     pub(super) fn search_labels(&self) -> Option<Vec<String>> {
-        if self.search_method.is_some() {
+        if self.search_callback.is_some() {
             return Some(Vec::new());
         }
         let unshown: Vec<String> = self
@@ -149,9 +150,17 @@ impl<M: 'static> Table<M> {
         Some(labels)
     }
 
-    /// The resource's `#[search(name)]` method that searches the table, if any.
-    pub fn search_method(&self) -> Option<&'static str> {
-        self.search_method
+    /// Whether the table searches through the closure that [`search_with`](Self::search_with)
+    /// gives it, rather than in its searchable columns.
+    pub fn has_search_callback(&self) -> bool {
+        self.search_callback.is_some()
+    }
+
+    /// The closure that [`search_with`](Self::search_with) gives the table, with `search` bound,
+    /// which a list applies to its model's query for its user.
+    pub fn search_callback(&self, search: &str) -> Option<QueryCallback> {
+        let closure = self.search_callback.as_ref()?;
+        Some(closure.bind("search", Argument::Search(search.to_owned())))
     }
 
     /// The searches of the columns searched on their own that `query` asks for, each with the
@@ -223,7 +232,7 @@ impl<M: 'static> Table<M> {
             .filter(|column| column.is_sortable())
             .map(Column::name)
             .collect();
-        for level in self.shown_default_sort().filter(|level| !level.method) {
+        for level in self.shown_default_sort().filter(|level| !level.named) {
             if !columns.contains(&level.name) {
                 columns.push(level.name);
             }
@@ -231,12 +240,12 @@ impl<M: 'static> Table<M> {
         columns
     }
 
-    /// The `#[sort(name)]` methods that the table may be sorted by, which its
+    /// The names of the named sorts that the table may be sorted by, which its
     /// [`default_sort_by`](Self::default_sort_by) names.
-    pub fn sort_methods(&self) -> Vec<&'static str> {
+    pub fn named_sorts(&self) -> Vec<&'static str> {
         self.default_sort
             .iter()
-            .filter(|level| level.method)
+            .filter(|level| level.named)
             .map(|level| level.name)
             .collect()
     }
@@ -249,22 +258,23 @@ impl<M: 'static> Table<M> {
             Some(column) => Some(column.sort_columns()),
             None => self
                 .shown_default_sort()
-                .find(|level| !level.method && level.name == sort)
+                .find(|level| !level.named && level.name == sort)
                 .map(|level| vec![level.name]),
         }
     }
 
     /// What a sort by `sort` orders the records by: the columns of
-    /// [`sort_columns`](Self::sort_columns), or one of the [`sort_methods`](Self::sort_methods).
-    /// None when the table can't be sorted by `sort`.
+    /// [`sort_columns`](Self::sort_columns), or the closure of one of the
+    /// [`named_sorts`](Self::named_sorts). None when the table can't be sorted by `sort`.
     pub fn sort_target(&self, sort: &str) -> Option<SortTarget> {
         match self.sort_columns(sort) {
             Some(columns) => Some(SortTarget::Columns(columns)),
             None => self
-                .sort_methods()
-                .into_iter()
-                .find(|&method| method == sort)
-                .map(SortTarget::Method),
+                .default_sort
+                .iter()
+                .find(|level| level.named && level.name == sort)
+                .and_then(|level| level.order.clone())
+                .map(SortTarget::Query),
         }
     }
 
@@ -430,21 +440,19 @@ impl<M: 'static> Table<M> {
         }
     }
 
-    /// The constraints that the `filter[..]` values of a query string ask for, and those of the tab
-    /// that its [`TAB`] value names, or else of the first tab. Unknown filters, tabs and values are
-    /// ignored.
+    /// The constraints that the `filter[..]` values of a query string ask for, and those of `tab`,
+    /// the tab that its `tab` names, or else of the default or the first tab. Unknown filters, tabs
+    /// and values are ignored.
     pub fn constraints<K: AsRef<str>, V: Borrow<FilterValue>>(
         &self,
+        tab: Option<&str>,
         values: impl IntoIterator<Item = (K, V)>,
     ) -> Vec<Constraint> {
-        let mut tab = self.open_tab();
         let mut constraints = Vec::new();
         let mut set: Vec<&str> = Vec::new();
         for (name, value) in values {
             let (name, value) = (name.as_ref(), value.borrow());
-            if name == TAB {
-                tab = self.tab_named(value).or(tab);
-            } else if let Some(filter) = self.filter_named(name) {
+            if let Some(filter) = self.filter_named(name) {
                 set.push(filter.filter().name());
                 constraints.extend(filter.constraint(value).or_else(|| filter.blank_constraint()));
             }
@@ -454,7 +462,8 @@ impl<M: 'static> Table<M> {
                 constraints.extend(filter.blank_constraint());
             }
         }
-        constraints.extend(tab.into_iter().flat_map(|tab| tab.constraints().iter().cloned()));
+        let tab = tab.and_then(|name| self.tab_named(name)).or_else(|| self.open_tab());
+        constraints.extend(tab.into_iter().flat_map(Tab::constraints));
         constraints
     }
 
@@ -466,37 +475,74 @@ impl<M: 'static> Table<M> {
             .or(self.tabs.first())
     }
 
-    fn tab_named(&self, value: &FilterValue) -> Option<&Tab<M>> {
-        let name = value.as_str()?;
+    fn tab_named(&self, name: &str) -> Option<&Tab<M>> {
         self.tabs.iter().find(|tab| tab.name() == name)
     }
 
-    /// The names of the table's [`QueryFilter`]s, each of which the resource's `#[filter(name)]`
-    /// method applies.
+    /// The names of the table's filters that keep the records through their `query_with` alone: its
+    /// [`QueryFilter`]s, [`TernaryFilter::query`]s and custom filters.
     ///
     /// [`QueryFilter`]: super::QueryFilter
+    /// [`TernaryFilter::query`]: super::TernaryFilter::query
     pub fn query_filters(&self) -> Vec<&'static str> {
         self.filters
             .iter()
-            .filter(|filter| filter.filter().is_query() && filter.ternary_method().is_none())
+            .filter(|filter| filter.filter().is_query())
             .map(|filter| filter.filter().name())
             .collect()
     }
 
-    /// The resource's `#[ternary(name)]` methods that the table's [`TernaryFilter::query`] filters
-    /// run.
-    ///
-    /// [`TernaryFilter::query`]: super::TernaryFilter::query
-    pub fn ternary_methods(&self) -> Vec<&'static str> {
-        self.filters
-            .iter()
-            .filter_map(|filter| filter.ternary_method())
-            .collect()
+    /// Whether a filter or a tab of the table narrows a model's query through its `query_with`.
+    pub fn has_query_callbacks(&self) -> bool {
+        self.filters.iter().any(|filter| filter.filter().closure().is_some())
+            || self.tabs.iter().any(|tab| tab.closure().is_some())
     }
 
-    /// The resource's `#[tab(name)]` methods that the table's [`Tab::query`] tabs run.
-    pub fn tab_methods(&self) -> Vec<&'static str> {
-        self.tabs.iter().flat_map(Tab::methods).collect()
+    /// Why the table's closures can't run, for `owner`'s boot check: a filter that keeps the
+    /// records through its `query_with` alone but has none, and a named sort without one, each of
+    /// which would keep or order nothing.
+    pub(super) fn closure_problems(&self, owner: &str) -> Vec<String> {
+        let mut problems: Vec<String> = self
+            .filters
+            .iter()
+            .map(|filter| filter.filter())
+            .filter(|filter| filter.is_query() && filter.closure().is_none())
+            .map(|filter| {
+                format!(
+                    "{owner}'s `{}` filter keeps every record: give it its query with `query_with`",
+                    filter.name()
+                )
+            })
+            .collect();
+        for level in self
+            .default_sort
+            .iter()
+            .filter(|level| level.named && level.order.is_none())
+        {
+            problems.push(format!(
+                "{owner}'s `{}` sort orders nothing: give `Sort::named({:?}, ..)` its order with `query_with`",
+                level.name, level.name
+            ));
+        }
+        problems
+    }
+
+    /// Why the table's closures can't run for the panel's user `U`, for `owner`'s boot check: a
+    /// filter's, a tab's or the search's closure that takes a user of another type.
+    pub fn callback_problems<U: 'static>(&self, owner: &str) -> Vec<String> {
+        let filters = self.filters.iter().filter_map(|filter| {
+            let closure = filter.filter().closure()?;
+            closure.user_problem::<U>(&format!("{owner}'s `{}` filter's `query_with`", filter.filter().name()))
+        });
+        let tabs = self.tabs.iter().filter_map(|tab| {
+            tab.closure()?
+                .user_problem::<U>(&format!("{owner}'s `{}` tab's `query_with`", tab.name()))
+        });
+        let search = self
+            .search_callback
+            .as_ref()
+            .and_then(|closure| closure.user_problem::<U>(&format!("{owner}'s `search_with`")));
+        filters.chain(tabs).chain(search).collect()
     }
 
     /// `filters`, a query's filters' values, without the custom filters' values that their forms'
@@ -676,15 +722,14 @@ impl TableQuery {
             .as_ref()
             .and_then(|name| table.tabs.iter().find(|tab| tab.name == *name))
             .or(table.tabs.first());
-        if let Some(default_tab) = default_tab {
-            let named = self.filters.get(TAB).and_then(FilterValue::as_str);
-            if !table.tabs.iter().any(|tab| Some(tab.name.as_str()) == named) {
-                self.filters.insert(TAB.into(), default_tab.name.as_str().into());
+        match default_tab {
+            Some(default_tab) if !table.tabs.iter().any(|tab| Some(&tab.name) == self.tab.as_ref()) => {
+                self.tab = Some(default_tab.name.clone());
             }
+            Some(_) => {}
+            None => self.tab = None,
         }
-        let sets_filters = keys
-            .iter()
-            .any(|key| key.starts_with("filter[") && key != "filter[tab]");
+        let sets_filters = keys.iter().any(|key| key.starts_with("filter["));
         if !sets_filters {
             for filter in &table.filters {
                 let default = match filter.props.get("default") {

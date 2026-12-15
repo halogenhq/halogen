@@ -3,8 +3,9 @@ use std::marker::PhantomData;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::callback::{Argument, QueryClosure};
 use crate::i18n::Label;
-use crate::model_column::{ModelColumn, label_for};
+use crate::model_column::{HasQuery, ModelColumn, label_for};
 use crate::schema::{self, Color, Icon};
 use crate::table::Constraint;
 
@@ -24,6 +25,7 @@ pub struct Tab<M> {
     label: Option<Label>,
     icon: Option<Icon>,
     constraints: Vec<Constraint>,
+    closure: Option<QueryClosure>,
     badge_count: bool,
     badge_color: Option<Color>,
     model: PhantomData<fn() -> M>,
@@ -66,6 +68,7 @@ impl<M> Tab<M> {
             label: None,
             icon: None,
             constraints: Vec::new(),
+            closure: None,
             badge_count: false,
             badge_color: None,
             model: PhantomData,
@@ -135,20 +138,6 @@ impl<M> Tab<M> {
         self
     }
 
-    /// Keeps the records that the resource's `#[tab(name)]` method keeps, for a condition that no
-    /// column holds, such as one on the time of the request.
-    ///
-    /// ```ignore
-    /// #[tab("scheduled")]
-    /// fn scheduled(query: Builder<Post>, user: &User) -> Builder<Post> {
-    ///     query.filter(Post::published_at.gt(Timestamp::now()))
-    /// }
-    /// ```
-    pub fn query(mut self, name: &'static str) -> Self {
-        self.constraints.push(Constraint::TabQuery(name));
-        self
-    }
-
     /// Shows how many records the tab keeps beside its label: a deferred count query per counted tab,
     /// however the table pages.
     pub fn badge_count(mut self) -> Self {
@@ -162,21 +151,23 @@ impl<M> Tab<M> {
         self
     }
 
-    /// The resource's `#[tab(name)]` methods that the tab runs.
-    pub(super) fn methods(&self) -> impl Iterator<Item = &'static str> + '_ {
-        self.constraints.iter().filter_map(|constraint| match constraint {
-            Constraint::TabQuery(name) => Some(*name),
-            _ => None,
-        })
-    }
-
     /// The tab's value in the `tab` query string.
     pub fn name(&self) -> &'static str {
         self.name
     }
 
-    pub(super) fn constraints(&self) -> &[Constraint] {
-        &self.constraints
+    /// What the tab asks of the list query: its columns' constraints, then its closure's.
+    pub(super) fn constraints(&self) -> Vec<Constraint> {
+        let mut constraints = self.constraints.clone();
+        if let Some(closure) = &self.closure {
+            constraints.push(Constraint::Query(closure.bind(self.name, Argument::None)));
+        }
+        constraints
+    }
+
+    /// The closure that the tab's `query_with` gives it.
+    pub(super) fn closure(&self) -> Option<&QueryClosure> {
+        self.closure.as_ref()
     }
 
     pub(super) fn to_schema(&self) -> schema::TableTab {
@@ -190,6 +181,28 @@ impl<M> Tab<M> {
     }
 }
 
+impl<M: HasQuery> Tab<M> {
+    /// Keeps the records that `query` keeps of the model's query for the panel's user, beside the
+    /// tab's columns' constraints, for a condition that no column holds, such as one on the time of
+    /// the request, as Filament's `modifyQueryUsing` does.
+    ///
+    /// ```ignore
+    /// Tab::new("scheduled").query_with(|query, _user: &User| query.filter(Post::published_at.gt(Timestamp::now())))
+    /// ```
+    ///
+    /// A guest's list runs none: the tab keeps no record for a guest.
+    pub fn query_with<U, F>(mut self, query: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: Fn(M::Query, &U) -> M::Query + Send + Sync + 'static,
+    {
+        self.closure = Some(QueryClosure::new(move |builder: M::Query, user: &U, _: &Argument| {
+            query(builder, user)
+        }));
+        self
+    }
+}
+
 impl<M> Clone for Tab<M> {
     fn clone(&self) -> Self {
         Self {
@@ -197,6 +210,7 @@ impl<M> Clone for Tab<M> {
             label: self.label.clone(),
             icon: self.icon,
             constraints: self.constraints.clone(),
+            closure: self.closure.clone(),
             badge_count: self.badge_count,
             badge_color: self.badge_color,
             model: PhantomData,
@@ -234,12 +248,11 @@ mod tests {
     }
 
     #[test]
-    fn a_tab_constrains_its_columns_and_runs_its_methods() {
+    fn a_tab_constrains_its_columns() {
         let tab = Tab::<Post>::new("review")
             .constraint(Post::PUBLISHED_AT, Is::Null)
             .constraint(Post::VIEWS, Is::AtLeast(10))
             .constraint(Post::TITLE, Is::OneOf(vec!["a".to_owned(), "b".to_owned()]))
-            .query("needs_review")
             .badge_color(Color::Warning);
         assert_eq!(
             tab.constraints(),
@@ -247,10 +260,30 @@ mod tests {
                 Constraint::IsNull("published_at"),
                 Constraint::Gte("views", json!(10)),
                 Constraint::In("title", vec![json!("a"), json!("b")]),
-                Constraint::TabQuery("needs_review"),
             ]
         );
-        assert_eq!(tab.methods().collect::<Vec<_>>(), ["needs_review"]);
         assert_eq!(tab.to_schema().badge_color, Some(Color::Warning));
+    }
+
+    #[test]
+    fn a_tab_queries_through_its_closure() {
+        let tab =
+            Tab::<Post>::new("scheduled")
+                .filter(Post::PUBLISHED, false)
+                .query_with(|mut query, user: &String| {
+                    query.push(format!("scheduled for {user}"));
+                    query
+                });
+        let constraints = tab.constraints();
+        let [columns, Constraint::Query(callback)] = &constraints[..] else {
+            panic!("the tab's closure comes after its columns");
+        };
+        assert_eq!(*columns, Constraint::Equals("published", json!(false)));
+        assert_eq!(callback.owner(), "scheduled");
+        assert_eq!(
+            callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
+            ["scheduled for ann"]
+        );
+        assert!(tab.closure().is_some() && Tab::<Post>::new("all").closure().is_none());
     }
 }

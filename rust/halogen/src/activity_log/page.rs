@@ -258,7 +258,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             ..ActivityQuery::default()
         };
         let table = table(&self.panel, &*self.store, user).await?;
-        for constraint in table.constraints(&asked.filters) {
+        for constraint in table.constraints(None, &asked.filters) {
             narrow(&mut query, constraint);
         }
         if query.record_key.is_some() {

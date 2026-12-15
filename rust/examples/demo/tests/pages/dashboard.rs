@@ -322,7 +322,7 @@ async fn the_pending_comments_page_under_their_own_name(app: Application) -> lar
         "widget:pending-comments.query.sort",
         json!([{ "name": "created_at", "descending": true }]),
     )
-    .equals("widget:pending-comments.query.filters.tab", "pending")
+    .equals("widget:pending-comments.query.tab", "pending")
     .equals("widget:pending-comments.records.per_page", 10)
     .equals("widget:pending-comments.records.prev_cursor", Value::Null)
     .has_count("widget:pending-comments.records.data", 10)
@@ -369,7 +369,7 @@ async fn the_pending_comments_open_the_tab_the_moderator_picks(app: Application)
     tab("")
         .await
         .assert_halogen_partial_reload()
-        .equals("widget:pending-comments.query.filters.tab", "pending");
+        .equals("widget:pending-comments.query.tab", "pending");
     for (query, name, author) in [
         ("pending-comments[tab]=approved", "approved", "Approved"),
         (
@@ -382,7 +382,7 @@ async fn the_pending_comments_open_the_tab_the_moderator_picks(app: Application)
         tab(query)
             .await
             .assert_halogen_partial_reload()
-            .equals("widget:pending-comments.query.filters.tab", name)
+            .equals("widget:pending-comments.query.tab", name)
             .has_count("widget:pending-comments.records.data", 1)
             .equals("widget:pending-comments.records.data.0.author_name", author);
     }
@@ -390,7 +390,7 @@ async fn the_pending_comments_open_the_tab_the_moderator_picks(app: Application)
     tab("pending-comments[tab]=spam&pending-comments[filter][trashed]=0")
         .await
         .assert_halogen_partial_reload()
-        .equals("widget:pending-comments.query.filters.tab", "spam");
+        .equals("widget:pending-comments.query.tab", "spam");
     Ok(())
 }
 
@@ -631,7 +631,7 @@ async fn the_overview_counts_the_readers_comments_and_meetups_ahead(app: Applica
         .equals("widget:audience-overview.stats.1.value", 1)
         .equals(
             "widget:audience-overview.stats.1.url",
-            "http://localhost/admin/forge/comments?filter%5Btab%5D=pending",
+            "http://localhost/admin/forge/comments?tab=pending",
         )
         .equals("widget:audience-overview.stats.2.value", 1);
     Ok(())

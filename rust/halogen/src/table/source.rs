@@ -132,7 +132,7 @@ impl SourceQuery {
         if sort.is_empty() {
             sort = table
                 .shown_default_sort()
-                .filter(|level| !level.method)
+                .filter(|level| !level.named)
                 .map(|level| (level.name, level.direction))
                 .collect();
         }

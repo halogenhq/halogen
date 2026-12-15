@@ -33,7 +33,6 @@ pub(crate) mod labels;
 mod lifecycle;
 mod links;
 mod list;
-mod methods;
 pub(crate) mod mode;
 pub(crate) mod navigation;
 mod nesting;
@@ -73,7 +72,6 @@ use self::labels::resource_labels;
 use self::lifecycle::{AfterSave, Lifecycle};
 use self::links::links;
 use self::list::{rows, sorting};
-use self::methods::Marks;
 use self::mode::resource_mode;
 use self::navigation::{Navigation, simple_and_cluster};
 use self::page_methods::{page_methods, record_titles};
@@ -246,7 +244,7 @@ impl<'a> Declaration<'a> {
 
 /// Expands a resource, or with `manager`, a relation manager: a resource of the records related to an
 /// owner record, which `#[halogen::relation_manager]` declares.
-pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> syn::Result<TokenStream> {
+pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) -> syn::Result<TokenStream> {
     let (attribute, hooks, example) = match manager {
         Some(_) => (
             "#[halogen::relation_manager]",
@@ -264,7 +262,6 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         Some(parameter) => &parameter.declared,
         None => &user.segments.last().expect("a path has a segment").ident,
     };
-    let marks = Marks::take(&mut block.items, model_name, user_name)?;
     let declaration = &Declaration {
         args: &args,
         resource,
@@ -282,7 +279,6 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
     let table = declaration.required("table", "Table")?;
     let infolist = Infolist::of(declaration)?;
     let exchange = Exchange::of(declaration)?;
-    marks.check_query_filters(table)?;
     let (rules, rule_columns) = validation::rules(declaration);
     let narrow = query::narrow(declaration)?;
     let action_lists = actions::action_lists(declaration, &exchange)?;
@@ -477,7 +473,6 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
     } = projection;
     let constructor = constructor(Constructor {
         declaration,
-        marks: &marks,
         mode: &mode,
         tenancy: &tenancy,
         version: &version,
@@ -543,7 +538,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
             &title_column,
         ),
         write_helpers(&columns),
-        queries(declaration, &marks),
+        queries(declaration),
         sorting(&index_names, &index_row_of, &relations.sort_values, resource, user),
         rows(resource, &mode.row_states, user),
         record_writes,
@@ -583,7 +578,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
     let fields = quote!(#action_fields #attributes_fields #configuration_field);
     let mut emitted = block.clone();
     emitted.items.extend(associated_types(&args, manager.as_ref()));
-    expansion(declaration, &emitted, &marks.methods, &fields, &items)
+    expansion(declaration, &emitted, &fields, &items)
 }
 
 /// The associated types of the hooks' trait, which the attribute declares from its arguments, each
@@ -633,7 +628,6 @@ fn associated_types(args: &Args, manager: Option<&Manager>) -> Vec<ImplItem> {
 fn expansion(
     declaration: &Declaration,
     block: &ItemImpl,
-    marked: &[ImplItem],
     fields: &TokenStream,
     items: &[TokenStream],
 ) -> syn::Result<TokenStream> {
@@ -686,21 +680,10 @@ fn expansion(
             <<#model as ::laravel::model::Model>::Create as ::core::future::IntoFuture>::Output as CreateOutput
         >::Model;
     );
-    let marked = (!marked.is_empty()).then(|| {
-        let (generics, self_ty) = (&block.generics, &block.self_ty);
-        let where_clause = &generics.where_clause;
-        quote! {
-            impl #generics #self_ty #where_clause {
-                #(#marked)*
-            }
-        }
-    });
     Ok(quote! {
         #is_model
 
         #block
-
-        #marked
 
         #declared
 
@@ -803,12 +786,9 @@ mod tests {
                     }
 
                     fn table(table: Table<Post>) -> Table<Post> {
-                        table.filters((QueryFilter::new("mine"),))
-                    }
-
-                    #[filter("mine")]
-                    fn mine(query: Builder<Post>, user: &User, _: &FilterValue) -> Builder<Post> {
-                        query
+                        table.filters((
+                            QueryFilter::new("mine").query_with(|query: Builder<Post>, user: &User| query),
+                        ))
                     }
                 }
             ),
@@ -820,7 +800,6 @@ mod tests {
             "type Input = PostInput ;",
             "type Configuration = () ;",
             "type Parent = () ;",
-            "impl PostResource { fn mine",
             "< Self as :: halogen :: ResourceHooks > :: form",
         ] {
             assert!(tokens.contains(expected), "{expected} in {tokens}");

@@ -39,7 +39,7 @@ pub trait FilterColumns {
 }
 
 /// The condition of a filter's `constraint` on `columns`, or `None` for a value that its column
-/// can't take, and for a `QueryFilter`'s, which its method applies. A query builder's group of rules
+/// can't take, and for a closure's, which the list applies itself. A query builder's group of rules
 /// is `None` when one of its rules is.
 pub fn condition(columns: &impl FilterColumns, constraint: Constraint) -> Option<Condition> {
     let literal = |name, value| columns.literal(name, value);
@@ -72,9 +72,7 @@ pub fn condition(columns: &impl FilterColumns, constraint: Constraint) -> Option
         Constraint::All(constraints) => db::all(all(constraints)?),
         Constraint::Any(constraints) => db::any(all(constraints)?),
         Constraint::Not(constraint) => !condition(columns, *constraint)?,
-        Constraint::Query(..) | Constraint::TabQuery(..) | Constraint::TernaryQuery(..) | Constraint::Trashed(..) => {
-            return None;
-        }
+        Constraint::Query(..) | Constraint::Trashed(..) => return None,
     })
 }
 
@@ -134,7 +132,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::table::FilterValue;
+    use crate::model_column::fixtures::Post;
+    use crate::table::{QueryFilter, TableFilter};
 
     struct Columns;
 
@@ -190,9 +189,10 @@ mod tests {
     }
 
     #[test]
-    fn a_query_filter_is_left_to_its_method() {
-        assert!(condition(&Columns, Constraint::Query("popular", FilterValue::One("1".into()))).is_none());
-        assert!(condition(&Columns, Constraint::TabQuery("drafts")).is_none());
+    fn a_closures_constraint_is_left_to_the_list() {
+        let popular = QueryFilter::<Post>::new("popular").query_with(|query, _: &String| query);
+        let constraint = popular.constraint(&"1".into()).expect("the filter is on");
+        assert!(condition(&Columns, constraint).is_none());
     }
 
     #[test]

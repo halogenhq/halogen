@@ -1,12 +1,11 @@
 //! The records that the resource's queries reach: the user's scope, which the resource's `query`
-//! narrows, and the records that a table's search, filters, sorts and tabs match, through the
-//! table's columns or the resource's marked methods.
+//! narrows, and the records that a table's search, filters and tabs match, through the table's
+//! columns or their `query_with` closures.
 
 use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::Declaration;
-use super::methods::{MarkedCalls, Marks};
 
 /// The resource's `query`, which narrows its model's queries to the user's scope, called on `query`
 /// with `user`, a guest's `None` included, and `configuration`, the registration's, which the
@@ -31,17 +30,11 @@ pub(super) fn narrow(declaration: &Declaration) -> syn::Result<TokenStream> {
     )
 }
 
-/// The records that a table's search, filters and tabs match, which call the resource's methods
-/// that `marks` marks.
-pub(super) fn queries(declaration: &Declaration, marks: &Marks) -> TokenStream {
+/// The records that a table's search, filters and tabs match, through the table's columns and the
+/// closures that their `query_with` gives them, which a guest's list runs none of: a guest reaches
+/// no record through one.
+pub(super) fn queries(declaration: &Declaration) -> TokenStream {
     let user = declaration.user;
-    let MarkedCalls {
-        filter: filter_calls,
-        search: search_calls,
-        sort: sort_calls,
-        tab: tab_calls,
-        ternary: ternary_calls,
-    } = marks.calls(declaration.resource);
     quote! {
         /// The records of the user's scope that a table's search and filters match, as the
         /// table's search mode matches them, and whether a search engine found more records than
@@ -59,9 +52,12 @@ pub(super) fn queries(declaration: &Declaration, marks: &Marks) -> TokenStream {
             let mut capped = false;
             if let ::core::option::Option::Some(search) = &query.search {
                 let searchable = table.searchable_columns();
-                builder = match (table.search_method(), ::halogen::macro_support::search_mode(&table)) {
-                    (::core::option::Option::Some(method), _) => {
-                        let builder = search_method(builder, method, user, search);
+                builder = match (table.search_callback(search), ::halogen::macro_support::search_mode(&table)) {
+                    (::core::option::Option::Some(callback), _) => {
+                        let builder = match user {
+                            ::core::option::Option::Some(user) => callback.apply(builder, user)?,
+                            ::core::option::Option::None => reaches_nothing(builder),
+                        };
                         searched(builder, table, &searchable, search, SearchMode::Contains).await?
                     }
                     (::core::option::Option::None, SearchMode::Engine) => {
@@ -85,13 +81,12 @@ pub(super) fn queries(declaration: &Declaration, marks: &Marks) -> TokenStream {
                 builder = searched(builder, table, &columns, search, mode).await?;
             }
             let mut trashed = ::core::option::Option::None;
-            for constraint in table.constraints(&query.filters) {
+            for constraint in table.constraints(query.tab.as_deref(), &query.filters) {
                 builder = match constraint {
-                    ::halogen::table::Constraint::Query(name, value) => query_filter(builder, name, &value, user),
-                    ::halogen::table::Constraint::TabQuery(name) => tab_method(builder, name, user),
-                    ::halogen::table::Constraint::TernaryQuery(name, value) => {
-                        ternary_method(builder, name, user, value)
-                    }
+                    ::halogen::table::Constraint::Query(callback) => match user {
+                        ::core::option::Option::Some(user) => callback.apply(builder, user)?,
+                        ::core::option::Option::None => reaches_nothing(builder),
+                    },
                     ::halogen::table::Constraint::Trashed(which) => {
                         trashed = ::core::option::Option::Some(which);
                         builder
@@ -266,84 +261,6 @@ pub(super) fn queries(declaration: &Declaration, marks: &Marks) -> TokenStream {
         const RANKED: &str = "halogen_ranked";
         const RANKED_KEY: &str = "halogen_ranked_key";
         const RANKED_SCORE: &str = "halogen_ranked_score";
-
-        /// Searches through the resource's `#[search(name)]` method.
-        fn search_method(
-            builder: ::laravel::db::Builder<ResourceModel>,
-            name: &str,
-            user: ::core::option::Option<&#user>,
-            search: &str,
-        ) -> ::laravel::db::Builder<ResourceModel> {
-            match name {
-                #(#search_calls)*
-                _ => {
-                    let _ = (user, search);
-                    builder
-                }
-            }
-        }
-
-        /// Orders through the resource's `#[sort(name)]` method.
-        fn sort_method(
-            builder: ::laravel::db::Builder<ResourceModel>,
-            name: &str,
-            direction: ::laravel::db::Direction,
-        ) -> ::laravel::db::Builder<ResourceModel> {
-            match name {
-                #(#sort_calls)*
-                _ => {
-                    let _ = direction;
-                    builder
-                }
-            }
-        }
-
-        /// Keeps the records of a tab through the resource's `#[tab(name)]` method.
-        fn tab_method(
-            builder: ::laravel::db::Builder<ResourceModel>,
-            name: &str,
-            user: ::core::option::Option<&#user>,
-        ) -> ::laravel::db::Builder<ResourceModel> {
-            match name {
-                #(#tab_calls)*
-                _ => {
-                    let _ = user;
-                    builder
-                }
-            }
-        }
-
-        /// Applies a `TernaryFilter::query` through the resource's `#[ternary(name)]` method.
-        fn ternary_method(
-            builder: ::laravel::db::Builder<ResourceModel>,
-            name: &str,
-            user: ::core::option::Option<&#user>,
-            value: ::core::option::Option<bool>,
-        ) -> ::laravel::db::Builder<ResourceModel> {
-            match name {
-                #(#ternary_calls)*
-                _ => {
-                    let _ = (user, value);
-                    builder
-                }
-            }
-        }
-
-        /// Applies the `QueryFilter` named `name` through the resource's `#[filter(name)]` method.
-        fn query_filter(
-            builder: ::laravel::db::Builder<ResourceModel>,
-            name: &str,
-            value: &::halogen::table::FilterValue,
-            user: ::core::option::Option<&#user>,
-        ) -> ::laravel::db::Builder<ResourceModel> {
-            match name {
-                #(#filter_calls)*
-                _ => {
-                    let _ = (value, user);
-                    builder
-                }
-            }
-        }
     }
 }
 

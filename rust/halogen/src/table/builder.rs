@@ -7,12 +7,13 @@ use std::time::Duration;
 use laravel::broadcast::Broadcast;
 use serde_json::{Map, Value};
 
+use super::callback::{Argument, QueryClosure};
 use super::filter::IntoFiltersFormParts;
 use super::group::{Group, IntoGroups};
 use super::layout::{ColumnGroup, IntoLayoutComponents};
 use super::sort::{Sort, SortDirection};
 use super::tab::Tab;
-use super::{IntoColumns, IntoFilters, ReadOnly, RecordUrl, RowLink, TAB, Table, TableColumn};
+use super::{IntoColumns, IntoFilters, ReadOnly, RecordUrl, RowLink, Table, TableColumn};
 use crate::ModelColumn;
 use crate::action::ActionName;
 use crate::broadcast::LiveEvent;
@@ -268,19 +269,8 @@ impl<M: 'static> Table<M> {
 
     /// Adds filters after the ones the table already has. Pass a tuple of up to 32 to mix filter
     /// types, or an array or `Vec` of one type.
-    ///
-    /// # Panics
-    ///
-    /// When a filter is named `tab`, which the query string keeps for the list's [`Tab`]s.
-    #[track_caller]
     pub fn filters(mut self, filters: impl IntoFilters<M>) -> Self {
-        for filter in filters.into_filters() {
-            assert!(
-                filter.filter().name() != TAB,
-                "a table filter can't be named `{TAB}`: the query string names the list's tab with it"
-            );
-            self.filters.push(Arc::from(filter));
-        }
+        self.filters.extend(filters.into_filters().into_iter().map(Arc::from));
         self
     }
 
@@ -591,23 +581,10 @@ impl<M: 'static> Table<M> {
     /// Sorts the list by `levels` in turn while its query asks for no sort, each of which orders the
     /// records that the ones before it order alike, as in
     /// `default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])`. The table may
-    /// then be sorted by each level's column, and by each `Sort::named` method, which a query asks
+    /// then be sorted by each level's column, and by each [`Sort::named`] sort, which a query asks
     /// for by its name.
     pub fn default_sort_by(mut self, levels: impl IntoIterator<Item = Sort<M>>) -> Self {
         self.default_sort = levels.into_iter().map(|level| level.level()).collect();
-        self
-    }
-
-    /// Searches the list through the resource's `#[search(name)]` method, which receives the query
-    /// and the search, rather than in the searchable columns: a search that no column's text holds,
-    /// such as a full-text index. The table shows its search input without a searchable column.
-    ///
-    /// ```ignore
-    /// #[search("full_text")]
-    /// fn full_text(query: Builder<Post>, user: &User, search: &str) -> Builder<Post> { .. }
-    /// ```
-    pub fn search_by(mut self, name: &'static str) -> Self {
-        self.search_method = Some(name);
         self
     }
 
@@ -743,6 +720,32 @@ impl<M: 'static> Table<M> {
     /// Leaves "Create & create another" off the create page.
     pub fn without_create_another(mut self) -> Self {
         self.create_another = false;
+        self
+    }
+}
+
+impl<M: crate::model_column::HasQuery> Table<M> {
+    /// Searches the list through `search`, which takes the model's query, the panel's user and the
+    /// search, rather than in the searchable columns, as Filament's `searchUsing` does: a search
+    /// that no column's text holds, such as a full-text index. The table shows its search input
+    /// without a searchable column.
+    ///
+    /// ```ignore
+    /// table.search_with(|query, _user: &User, search: &str| query.filter(Order::number.eq(search)))
+    /// ```
+    ///
+    /// A guest's search runs none: it finds no record for a guest.
+    pub fn search_with<U, F>(mut self, search: F) -> Self
+    where
+        U: Send + Sync + 'static,
+        F: Fn(M::Query, &U, &str) -> M::Query + Send + Sync + 'static,
+    {
+        self.search_callback = Some(QueryClosure::new(
+            move |query: M::Query, user: &U, argument: &Argument| match argument {
+                Argument::Search(text) => search(query, user, text),
+                _ => query,
+            },
+        ));
         self
     }
 }

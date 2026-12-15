@@ -284,16 +284,16 @@ impl<R: StoreResource> StoreParts<R> {
                 "cursor pagination, which reads a model's query after a cursor",
             ),
             (
-                !table.query_filters().is_empty() || !table.ternary_methods().is_empty(),
-                "a filter that a `#[filter]` method applies to a model's query",
+                !table.query_filters().is_empty() || table.has_query_callbacks(),
+                "a filter whose `query_with` narrows a model's query",
             ),
             (
-                table.search_method().is_some(),
-                "a `#[search]` method of a model's query",
+                table.has_search_callback(),
+                "a `search_with` that narrows a model's query",
             ),
             (
-                !table.sort_methods().is_empty(),
-                "a `#[sort]` method of a model's query",
+                !table.named_sorts().is_empty(),
+                "a named sort, whose `query_with` orders a model's query",
             ),
         ];
         for (_, what) in model_only.into_iter().filter(|(has, _)| *has) {

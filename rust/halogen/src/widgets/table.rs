@@ -14,7 +14,7 @@ use crate::relation_manager::ModelQuery;
 use crate::resource::{IndexRecords, Narrowing, TableQuery};
 use crate::schema::props::SortLevel;
 use crate::schema::{self, ColumnSpan, Responsive};
-use crate::table::{FilterValue, SortDirection, TAB};
+use crate::table::{FilterValue, SortDirection};
 
 /// A widget of the records of the resource `R`, in `R`'s own table: its columns, search, sort,
 /// filters and pagination, and its records those of `R`'s query scope for the user, whom `R`'s policy
@@ -61,6 +61,7 @@ pub(crate) struct TableDefaults {
     sort: Option<(&'static str, SortDirection)>,
     per_page: Option<u64>,
     filters: BTreeMap<String, FilterValue>,
+    tab: Option<String>,
     columns: Option<Vec<&'static str>>,
     query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>,
     limit: Option<u64>,
@@ -84,6 +85,7 @@ impl<R: ModelResource> TableWidget<R> {
                 sort: None,
                 per_page: None,
                 filters: BTreeMap::new(),
+                tab: None,
                 columns: None,
                 query: None,
                 limit: None,
@@ -157,10 +159,16 @@ impl<R: ModelResource> TableWidget<R> {
     }
 
     /// Sets the table's filter named `name` to `value`, such as from the dashboard's filters, unless
-    /// the query string sets the table's filters. Under [`TAB`](crate::table::TAB), it opens the tab
-    /// that `value` names, unless the query string names one, as the user's click on a tab does.
+    /// the query string sets the table's filters.
     pub fn filter(mut self, name: &str, value: impl Into<FilterValue>) -> Self {
         self.defaults.filters.insert(name.to_owned(), value.into());
+        self
+    }
+
+    /// Opens the table's tab named `name`, unless the query string names one, as the user's click
+    /// on a tab does. A name that isn't one of the table's tabs opens its default tab.
+    pub fn tab(mut self, name: impl Into<String>) -> Self {
+        self.defaults.tab = Some(name.into());
         self
     }
 }
@@ -258,7 +266,10 @@ pub(crate) async fn page<U: PanelUser>(
             })
             .collect();
     }
-    let asked = TableQuery::parse(query_string);
+    let mut asked = TableQuery::parse(query_string);
+    if asked.tab.is_none() {
+        asked.tab = defaults.tab;
+    }
     let (asks_sort, asks_per_page) = (!asked.sort.is_empty(), asked.per_page.is_some());
     let mut query = asked.apply_defaults(&schema.table, query_string);
     if let (false, Some((column, direction))) = (asks_sort, defaults.sort) {
@@ -306,18 +317,13 @@ pub(crate) async fn page<U: PanelUser>(
     })
 }
 
-/// The widget's `filters` that `query_string`, its own query string, leaves to them: its tab, unless the query string
-/// names one, as the table's tabs do, and its other filters, unless it sets any of the table's filters.
-fn unasked_filters(mut filters: BTreeMap<String, FilterValue>, query_string: &str) -> BTreeMap<String, FilterValue> {
-    let tab_filter = format!("filter[{TAB}]");
-    for (key, _) in form_urlencoded::parse(query_string.as_bytes()) {
-        if key == TAB || key == tab_filter {
-            filters.remove(TAB);
-        } else if key.starts_with("filter[") {
-            filters.retain(|name, _| name == TAB);
-        }
+/// The widget's `filters` that `query_string`, its own query string, leaves to them: all of them,
+/// unless it sets any of the table's filters.
+fn unasked_filters(filters: BTreeMap<String, FilterValue>, query_string: &str) -> BTreeMap<String, FilterValue> {
+    match form_urlencoded::parse(query_string.as_bytes()).any(|(key, _)| key.starts_with("filter[")) {
+        true => BTreeMap::new(),
+        false => filters,
     }
-    filters
 }
 
 /// Panics unless `options`, the page sizes of the table of the resource `slug`, offer `per_page`, a
@@ -333,6 +339,13 @@ fn check_per_page(per_page: u64, options: &[u64], slug: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_widgets_filters_hold_until_the_query_string_sets_one() {
+        let filters = BTreeMap::from([("status".to_owned(), FilterValue::from("pending"))]);
+        assert_eq!(unasked_filters(filters.clone(), "tab=spam&page=2"), filters);
+        assert!(unasked_filters(filters, "filter[featured]=1").is_empty());
+    }
 
     #[test]
     fn a_widgets_page_size_is_one_its_table_offers() {

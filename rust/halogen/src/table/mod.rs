@@ -1,6 +1,7 @@
 //! The list page of a resource, built from columns and filters bound to typed model columns.
 
 mod builder;
+mod callback;
 mod cards;
 mod column;
 pub(crate) mod columns;
@@ -22,6 +23,7 @@ mod tab;
 mod tests;
 mod to_schema;
 
+pub use callback::{QueryCallback, SortCallback};
 pub(crate) use column::column;
 pub use column::{Collation, Column, Nulls};
 pub use columns::checkbox_column::CheckboxColumn;
@@ -66,13 +68,6 @@ pub use crate::schema::{
     Alignment, CardRole, ColumnManagerLayout, Columns, ContainerSize, DateStyle, FiltersLayout, FontFamily, FontWeight,
     IconSize, RecordActionsPosition, RecordClick, Responsive, TableDensity, TextSize, VerticalAlignment, Width,
 };
-
-/// The query-string key that names a list's open [`Tab`], as in `?tab=published`. A
-/// [`TableQuery`] holds it among its filters, so that a table's constraints read it as they read
-/// the filters' values.
-///
-/// [`TableQuery`]: crate::resource::TableQuery
-pub const TAB: &str = "tab";
 
 /// The columns that a table's filters take unless it sets them: as many of four as keep 14rem each in
 /// the filters' container, so one in a popover, a sheet or an aside, and four above a wide table.
@@ -174,13 +169,8 @@ pub trait TableFilter<M>: Send + Sync + 'static {
     fn constraint(&self, value: &FilterValue) -> Option<Constraint>;
 
     /// What the filter asks of the list query while the query string sets no value of it: nothing,
-    /// unless its method also runs on either choice.
+    /// unless its `query_with` also runs on either choice, as a ternary filter's does.
     fn blank_constraint(&self) -> Option<Constraint> {
-        None
-    }
-
-    /// The resource's `#[ternary(name)]` method that applies the filter, if any.
-    fn ternary_method(&self) -> Option<&'static str> {
         None
     }
 
@@ -271,10 +261,6 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
         (**self).blank_constraint()
     }
 
-    fn ternary_method(&self) -> Option<&'static str> {
-        (**self).ternary_method()
-    }
-
     fn form(&self) -> Option<&dyn FilterForm> {
         (**self).form()
     }
@@ -326,7 +312,7 @@ pub struct Table<M> {
     /// The text columns that a full-text index covers, which `#[halogen::resource]` reads at boot.
     full_text_index: Vec<&'static str>,
     pub(crate) split_search_terms: bool,
-    search_method: Option<&'static str>,
+    search_callback: Option<callback::QueryClosure>,
     pub(crate) search_mode: SearchMode,
     search_language: Option<&'static str>,
     search_placeholder: Option<Label>,
@@ -386,7 +372,7 @@ impl<M> std::fmt::Debug for Table<M> {
             .debug_struct("Table")
             .field("visibility_checked", &self.visibility_checked)
             .field("split_search_terms", &self.split_search_terms)
-            .field("search_method", &self.search_method)
+            .field("search_callback", &self.search_callback)
             .field("search_language", &self.search_language)
             .field("search_on_blur", &self.search_on_blur)
             .field("default_tab", &self.default_tab)
@@ -504,7 +490,7 @@ impl<M: 'static> Table<M> {
             searched_columns: Vec::new(),
             full_text_index: Vec::new(),
             split_search_terms: true,
-            search_method: None,
+            search_callback: None,
             search_mode: SearchMode::Contains,
             search_language: None,
             search_placeholder: None,
@@ -568,7 +554,7 @@ impl<M> Clone for Table<M> {
             searched_columns: self.searched_columns.clone(),
             full_text_index: self.full_text_index.clone(),
             split_search_terms: self.split_search_terms,
-            search_method: self.search_method,
+            search_callback: self.search_callback.clone(),
             search_mode: self.search_mode,
             search_language: self.search_language,
             search_placeholder: self.search_placeholder.clone(),

@@ -241,6 +241,7 @@ fn objects<'a>(value: &'a Value, found: &mut Vec<&'a Map<String, Value>>) {
 fn the_current_corpus_holds_the_schema_and_covers_every_built_in() {
     let components = tags("BuiltinComponent");
     let columns = tags("BuiltinColumn");
+    let filters = tags("BuiltinFilter");
     let mut covered = BTreeSet::new();
     let mut actions = BTreeSet::new();
     for (name, case) in cases(VERSION) {
@@ -275,12 +276,16 @@ fn the_current_corpus_holds_the_schema_and_covers_every_built_in() {
                 serde_json::from_value::<BuiltinComponent>(object).unwrap_or_else(|error| panic!("{name}: {error}"));
             } else if columns.contains(component) {
                 serde_json::from_value::<BuiltinColumn>(object).unwrap_or_else(|error| panic!("{name}: {error}"));
+            } else if filters.contains(component) && object.get("name").is_some() {
+                serde_json::from_value::<BuiltinFilter>(object).unwrap_or_else(|error| panic!("{name}: {error}"));
             }
             covered.insert(component.clone());
         }
     }
     let missing: Vec<_> = components
-        .union(&columns)
+        .iter()
+        .chain(&columns)
+        .chain(&filters)
         .filter(|name| !covered.contains(*name))
         .collect();
     assert!(
