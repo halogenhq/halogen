@@ -1,5 +1,5 @@
 use halogen::action::UserMenuAction;
-use halogen::{Action, ActionDefinition, ActionResult, Color, HasTenants, Icon};
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 use laravel::process::Process;
 use laravel::rate_limit::Limit;
@@ -28,7 +28,9 @@ impl UserMenuAction<User> for ResetDemo {
             .icon(Icon::RotateCcw)
             .color(Color::Danger)
             .requires_confirmation()
-            .modal_description("Every visitor's changes and uploads are deleted, and the sample data comes back.")
+            .modal_description(
+                "Every visitor's changes and uploads are deleted, the sample data comes back, and everyone signs in again.",
+            )
             .rate_limit(Limit::per_minute(1))
     }
 
@@ -36,7 +38,7 @@ impl UserMenuAction<User> for ResetDemo {
         Ok(Access::allow())
     }
 
-    async fn handle(user: &User, _input: ()) -> laravel::Result<ActionResult> {
+    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
         let command = Self::command().ok_or_else(|| laravel::abort(404))?;
         // A task of its own, which runs to its end when the visitor leaves the page meanwhile.
         task::spawn(async move {
@@ -48,11 +50,7 @@ impl UserMenuAction<User> for ResetDemo {
             Ok::<_, laravel::Error>(())
         })
         .await??;
-        // The page that the visitor was on may show a record that is gone.
-        let home = match user.default_tenant().await? {
-            Some(publication) => halogen::tenancy::url(&publication)?,
-            None => "/admin".to_owned(),
-        };
-        Ok(ActionResult::success("The demo is back to its sample data.").redirect(home))
+        // The page that the visitor was on may show a record that is gone, so their next login opens the panel's home.
+        Ok(ActionResult::none().redirect("/admin"))
     }
 }
