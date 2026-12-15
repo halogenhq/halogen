@@ -11,8 +11,7 @@ use crate::ai::Scope;
 use crate::mcp::Tool;
 use crate::{PanelUser, Resource};
 
-/// The protocol version that the client speaks: the newest that the server's SDK knows, which
-/// carries it in each request's headers and `_meta`.
+// The newest that the server's SDK knows.
 const PROTOCOL_VERSION: &str = "2026-07-28";
 
 /// A client of the panel's MCP server for a test, which calls it as `user` would from an AI client,
@@ -35,11 +34,8 @@ const PROTOCOL_VERSION: &str = "2026-07-28";
 #[must_use = "a client calls the server only through its methods"]
 pub struct TestMcp<'a, U, T> {
     panel: TestPanel<'a, U, T>,
-    /// The personal access token that the first request creates.
     pending: Mutex<Option<TestAccessToken<'a, U, T>>>,
-    /// The token's plain text, once created or handed in.
     token: Mutex<Option<String>>,
-    /// The client's capabilities, which each request declares in its `_meta`.
     capabilities: Value,
 }
 
@@ -370,7 +366,6 @@ impl McpTools {
 #[derive(Debug)]
 pub struct McpToolResult {
     response: McpResponse,
-    /// The call's params, which a retry sends again.
     params: Value,
 }
 

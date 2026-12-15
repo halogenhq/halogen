@@ -52,8 +52,6 @@ impl Authenticatable for FixtureUser {
     }
 }
 
-/// The session guard's provider of the fixture users, which finds none: a test sends each request
-/// `acting_as` its user, and a plugin's tests sign in no one by a password.
 struct FixtureUsers;
 
 impl UserProvider for FixtureUsers {

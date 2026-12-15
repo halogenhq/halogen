@@ -87,7 +87,6 @@ where
     super::plugin_props::assert_plugin_props(P::ID, P::MANIFEST_DIR, &panel);
 }
 
-/// Asserts that `schema` serializes to JSON that deserializes as `T` and serializes back unchanged.
 #[track_caller]
 fn reads_back<T: Serialize + serde::de::DeserializeOwned>(plugin: &str, owner: &str, schema: &impl Serialize) {
     let json = serde_json::to_value(schema)
@@ -117,14 +116,12 @@ mod tests {
     use crate::testing::FixtureUser;
     use crate::{HasTenants, Page, PanelPage, Tenant};
 
-    /// The contributors' panel.
     struct Write;
 
     impl PanelId for Write {
         const ID: &'static str = "write";
     }
 
-    /// A publication, the portal's tenant.
     #[derive(Clone, Debug, Serialize)]
     struct Publication {
         id: i64,
@@ -170,7 +167,6 @@ mod tests {
         }
     }
 
-    /// A plugin's page, which it registers in any panel of any user.
     struct Masthead<U>(PhantomData<fn() -> U>);
 
     impl<U: PanelUser> PanelPage for Masthead<U> {
@@ -194,8 +190,6 @@ mod tests {
         }
     }
 
-    /// A plugin of any panel, generic over the host's page that it adds beside its own, as a plugin
-    /// generic over a host's resource is.
     struct Mastheads<H>(PhantomData<fn() -> H>);
 
     impl<H> Default for Mastheads<H> {
@@ -219,7 +213,6 @@ mod tests {
         }
     }
 
-    /// The host's page, which the plugin takes as its parameter.
     struct Colophon;
 
     impl PanelPage for Colophon {

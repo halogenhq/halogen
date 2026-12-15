@@ -10,12 +10,10 @@ use crate::form::FormData;
 use crate::store::{Capability, RecordStore, Stored, record_key};
 use crate::table::{Row, SortDirection, SourceQuery};
 
-/// How many records each page of [`assert_store_conforms`]'s lists holds, few enough that the
-/// fixtures' records span several pages.
+// Few enough that the fixtures' records span several pages.
 const PER_PAGE: u64 = 2;
 
-/// How many pages [`assert_store_conforms`] reads at most, which a store whose pages never end
-/// reaches.
+// A store whose pages never end reaches it.
 const MAX_PAGES: u64 = 1_000;
 
 /// What [`assert_store_conforms`] runs a store through, as `user` sees it: the keys of every record
@@ -279,15 +277,12 @@ where
     Ok(())
 }
 
-/// The store under test and the user it serves.
 struct Check<'a, S, U> {
     store: &'a S,
     user: &'a U,
 }
 
 impl<S: RecordStore<U>, U: Sync> Check<'_, S, U> {
-    /// Every record that the store lists for the search and the sort, page by page, checking that
-    /// the pages repeat none of them and that each page's total counts them all.
     async fn list(
         &self,
         search: Option<String>,
@@ -335,8 +330,6 @@ impl<S: RecordStore<U>, U: Sync> Check<'_, S, U> {
         Ok(records)
     }
 
-    /// Checks that the store finds `expected` under `key`, or nothing when there is none, after it
-    /// did what `after` says.
     async fn finds(&self, key: &str, expected: Option<&S::Row>, after: &str) -> laravel::Result<()> {
         let name = std::any::type_name::<S>();
         let found = self.store.find(key, self.user).await?;
@@ -354,7 +347,6 @@ impl<S: RecordStore<U>, U: Sync> Check<'_, S, U> {
         Ok(())
     }
 
-    /// Checks that the store's list holds `key`, or doesn't, after it did what `after` says.
     async fn lists(&self, key: &str, held: bool, after: &str) -> laravel::Result<()> {
         let sort = vec![(<S::Row as Row>::KEY, SortDirection::Asc)];
         let keys = keys_of(&self.list(None, sort).await?)?;
@@ -368,17 +360,14 @@ impl<S: RecordStore<U>, U: Sync> Check<'_, S, U> {
     }
 }
 
-/// The keys of `records`, in their order.
 fn keys_of<R: Row>(records: &[R]) -> laravel::Result<Vec<String>> {
     records.iter().map(record_key).collect()
 }
 
-/// The fields of `record`, as the resource's pages read them.
 fn json<R: Row>(record: &R) -> laravel::Result<Value> {
     Ok(serde_json::to_value(record)?)
 }
 
-/// Asserts that the store `name` `did` the records whose keys are `expected`, in any order.
 #[track_caller]
 fn assert_same_keys(name: &str, did: &str, keys: &[String], expected: &[String]) {
     let (mut keys, mut expected) = (keys.to_vec(), expected.to_vec());
@@ -390,9 +379,6 @@ fn assert_same_keys(name: &str, did: &str, keys: &[String], expected: &[String])
     );
 }
 
-/// Asserts that `sorted`, the records listed by `field` in `direction` and then by their key, hold
-/// the records whose keys `by_key` lists in the store's order of keys: ordered by the field, and by
-/// that order of keys where the field's values tie, of which the fixtures must have one.
 fn assert_sorted<R: Row>(
     name: &str,
     field: &str,
@@ -445,8 +431,7 @@ fn assert_sorted<R: Row>(
     Ok(())
 }
 
-/// The order of two values of a field when it doesn't depend on a collation: numbers by their value,
-/// and moments by their RFC 3339 text. Other text is left to the store.
+// Only when it doesn't depend on a collation.
 fn compare(first: &Value, second: &Value) -> Option<Ordering> {
     match (first, second) {
         (Value::Number(first), Value::Number(second)) => first.as_f64()?.partial_cmp(&second.as_f64()?),
@@ -491,9 +476,6 @@ mod tests {
         const KEY: &'static str = "id";
     }
 
-    /// A notebook in memory, whose user sees the notes of ids under 100. An `unstable` one sorts by
-    /// no key and holds its notes in another order on every read, as an API or a database does
-    /// without a sort that tells the records apart.
     struct Notebook {
         notes: Mutex<Vec<Note>>,
         unstable: bool,

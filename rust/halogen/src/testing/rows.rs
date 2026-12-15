@@ -81,7 +81,6 @@ pub struct FakeExportFormat {
     files: Arc<Mutex<Vec<WrittenFile>>>,
 }
 
-/// A file that a [`FakeExportFormat`] wrote: its columns' names and how many rows it holds.
 #[derive(Debug, Clone)]
 struct WrittenFile {
     columns: Vec<String>,
@@ -223,7 +222,6 @@ impl ExportChoice {
         self
     }
 
-    /// The fields of the export's request body.
     pub(super) fn into_body(self) -> Map<String, Value> {
         let mut body = Map::new();
         if let Some(columns) = self.columns {

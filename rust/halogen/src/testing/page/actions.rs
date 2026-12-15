@@ -1,6 +1,3 @@
-//! The assertions on a page's actions: the records' abilities, and the record, bulk, header and
-//! page actions with their states, labels, colors and URLs.
-
 use std::fmt::Display;
 
 use serde_json::Value;
@@ -258,7 +255,6 @@ impl<R> AssertableHalogenPage<R> {
     }
 }
 
-/// The actions of a list of action items, those of their groups included.
 pub(super) fn flatten_actions<'a>(items: &'a Value, actions: &mut Vec<&'a Value>) {
     for item in items.as_array().into_iter().flatten() {
         match item.get("group") {
@@ -268,7 +264,6 @@ pub(super) fn flatten_actions<'a>(items: &'a Value, actions: &mut Vec<&'a Value>
     }
 }
 
-/// The names of the actions of a list of action items, those of their groups included.
 pub(super) fn action_names(items: &Value) -> Vec<&str> {
     let mut actions = Vec::new();
     flatten_actions(items, &mut actions);

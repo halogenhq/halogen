@@ -1,5 +1,3 @@
-//! The assertions on a view page's infolist: its entries and their states.
-
 use serde::Serialize;
 use serde_json::Value;
 
@@ -65,15 +63,12 @@ impl<R: ModelResource> AssertableHalogenPage<R> {
     }
 }
 
-/// Whether `component` is an entry, which shows a value and writes nothing.
 fn is_entry(component: &Value) -> bool {
     component["component"]
         .as_str()
         .is_some_and(|name| name.ends_with("Entry"))
 }
 
-/// The entry `name` among `components`, or among the children of a layout component, with the key
-/// of the innermost lazy section around it, starting from `lazy`.
 pub(super) fn find_entry<'a>(
     components: &'a Value,
     name: &str,

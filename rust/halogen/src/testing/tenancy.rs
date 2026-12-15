@@ -1,6 +1,3 @@
-//! The requests of a panel with tenants under one of its tenants, and the kit that holds a tenant's
-//! requests to its own records: [`assert_tenant_isolation`] and [`assert_tenant_owns`].
-
 use std::any::TypeId;
 use std::sync::Arc;
 
@@ -38,9 +35,6 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
     }
 }
 
-/// Where the requests under `tenant` go in the panel at `path`, a path that may start with its
-/// domain's origin, as the route of the tenant's home in `app` writes it: `{path}/{tenant}`,
-/// `{path}/{tenant:slug}` or `{path}/{prefix}/{tenant}`, or the panel's path on the tenant's host.
 fn tenant_base<M: Tenant>(app: &Application, path: &str, tenant: &M) -> String {
     let panel = match path.split_once("://") {
         Some((_, rest)) => rest.find('/').map_or("", |slash| &rest[slash..]),
@@ -75,8 +69,6 @@ fn tenant_base<M: Tenant>(app: &Application, path: &str, tenant: &M) -> String {
     format!("{path}{}", tenancy::tenant_path(prefix, &segment))
 }
 
-/// The route prefix and the slug attribute of the route of a tenant's home whose path under the panel's
-/// is `rest`, as `/publication/{tenant:slug}`, or none for another route.
 fn tenant_route(rest: &str) -> Option<(Option<&str>, Option<&str>)> {
     let rest = rest.trim_end_matches('/');
     let (prefix, parameter) = match rest.strip_prefix('/')?.split_once('/') {
@@ -255,7 +247,6 @@ where
     Ok(())
 }
 
-/// The requests of the isolation kit, as `user` under their `own_tenant`, in the panel registering `R`.
 struct Kit<'a, R: ModelResource, T> {
     app: &'a Application,
     user: &'a R::User,
@@ -264,14 +255,11 @@ struct Kit<'a, R: ModelResource, T> {
     resource: R,
 }
 
-/// The record of another tenant, by its route key, its primary key and its title, as it was stored
-/// before the requests.
 struct Other {
     key: String,
     primary: Value,
     title: String,
     stored: Option<Value>,
-    /// What an update that reached the record would write: its values, each text one changed.
     forged: Value,
 }
 
@@ -317,13 +305,11 @@ impl Other {
         })
     }
 
-    /// Whether `value`, an option's or a link's key, is the record's.
     fn is(&self, value: Option<&Value>) -> bool {
         text(value).is_some_and(|value| value == self.key || Some(&value) == text(Some(&self.primary)).as_ref())
     }
 }
 
-/// `value` as text, when it is a string or a number.
 fn text(value: Option<&Value>) -> Option<String> {
     match value? {
         Value::String(text) => Some(text.clone()),
@@ -361,24 +347,20 @@ where
         self.resource.identity().slug()
     }
 
-    /// The requests of the panel registering `R`, under the user's own tenant.
     fn panel(&self) -> TestPanel<'a, R::User> {
         TestPanel::at(self.app, self.any.id.name, &self.any.path, self.any.domain.as_deref()).tenant(self.own_tenant)
     }
 
-    /// The absolute URL of `path` under the tenant, as `/posts/fields/category_id/options`.
     fn url(&self, path: &str) -> String {
         let index = self.panel().index_url::<R>();
         let base = index.strip_suffix(&format!("/{}", self.slug())).unwrap_or(&index);
         format!("{base}{path}")
     }
 
-    /// Sends `request` as the user, past their multi-factor challenge.
     async fn send(&self, request: TestRequest) -> TestResponse {
         request.acting_as_past_challenge(self.user).await
     }
 
-    /// Sends `request`, and asserts that its status is one that `expected` accepts.
     async fn expect(&self, request: TestRequest, step: &str, expected: impl Fn(StatusCode) -> bool) -> TestResponse {
         let response = self.send(request).await;
         assert!(
@@ -390,9 +372,7 @@ where
         response
     }
 
-    /// How many records the list under the tenant counts on each of its tabs, or on the list when it
-    /// has none, with its filters cleared, as an empty `filter[]` clears them, so that its default
-    /// filters leave nothing out.
+    // Cleared with an empty `filter[]`, so that the default filters leave nothing out.
     async fn listed(&self) -> Vec<u64> {
         let response = self
             .expect(self.panel().index::<R>(), "list", |status| status == StatusCode::OK)
@@ -433,7 +413,6 @@ where
         counts
     }
 
-    /// The list, and the list searched for the record's title, leave it out.
     async fn lists(&self, other: &Other) {
         for (request, step) in [
             (self.panel().index::<R>(), "list"),
@@ -451,7 +430,6 @@ where
         }
     }
 
-    /// Its View and edit pages are a `404`.
     async fn pages(&self, other: &Other) {
         let panel = self.panel();
         for (url, step) in [
@@ -462,8 +440,6 @@ where
         }
     }
 
-    /// Its update, a Precognition request of it, `DeleteAction` and `DeleteBulkAction` on it write
-    /// nothing, and answer no success: a `404`, or as the panel goes back from a write it refuses.
     async fn writes(&self, other: &Other) -> laravel::Result<()>
     where
         R::Model: StoredRecords,
@@ -489,7 +465,6 @@ where
         Ok(())
     }
 
-    /// Asserts that the record is as it was stored before the requests, after `step`.
     async fn unchanged(&self, other: &Other, step: &str) -> laravel::Result<()>
     where
         R::Model: StoredRecords,
@@ -505,8 +480,6 @@ where
         Ok(())
     }
 
-    /// The options of every relationship field and filter of the panel's resources that relate to
-    /// `R`'s model leave it out.
     async fn options(&self, other: &Other) {
         let model = TypeId::of::<R::Model>();
         let search = form_urlencoded::Serializer::new(String::new())
@@ -548,7 +521,6 @@ where
         }
     }
 
-    /// A create of each of `R`'s relation managers under it is a `404`.
     async fn relation_managers(&self, other: &Other) {
         let panel = self.panel();
         for manager in self.resource.schema().relation_managers() {
@@ -559,7 +531,6 @@ where
         }
     }
 
-    /// An upload to `R`'s first file field for its edit page is refused.
     async fn upload(&self, other: &Other) {
         let Some(field) = self
             .resource
@@ -583,7 +554,7 @@ where
         self.expect(request, "upload", |status| status.is_client_error()).await;
     }
 
-    /// An export of its key alone exports no row.
+    // An export of its key alone exports no row.
     async fn export(&self, other: &Other) {
         let export = self.panel().export_with::<R>(ExportChoice::new().keys([&other.key]));
         let response = self.expect(export, "export", |status| !status.is_server_error()).await;
@@ -599,7 +570,6 @@ where
         }
     }
 
-    /// The global search finds no link to it.
     async fn global_search(&self, other: &Other) {
         let response = self.send(self.panel().global_search(&other.title)).await;
         if response.status() != StatusCode::OK {
@@ -620,13 +590,10 @@ where
     }
 }
 
-/// Whether `status` is a `404`.
 fn not_found(status: StatusCode) -> bool {
     status == StatusCode::NOT_FOUND
 }
 
-/// Whether `response` refused a form's write with validation errors: a `422`, or a redirect back with
-/// the error bag in the session.
 fn has_errors(response: &TestResponse) -> bool {
     let in_session = response
         .session("errors")
@@ -639,7 +606,6 @@ fn has_errors(response: &TestResponse) -> bool {
     response.status() == StatusCode::UNPROCESSABLE_ENTITY || (response.status().is_redirection() && in_session)
 }
 
-/// The `url` strings anywhere in `value`.
 fn collect_urls(value: &Value, urls: &mut Vec<String>) {
     match value {
         Value::Object(object) => {
@@ -655,7 +621,6 @@ fn collect_urls(value: &Value, urls: &mut Vec<String>) {
     }
 }
 
-/// `response`'s status, with where it redirects to.
 fn describe(response: &TestResponse) -> String {
     match response.header("location") {
         Some(location) => format!("{} to {location}", response.status()),

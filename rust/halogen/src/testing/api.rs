@@ -30,9 +30,7 @@ use crate::{PanelUser, Resource};
 #[must_use = "a client calls the API only through its methods"]
 pub struct TestApi<'a, U, T> {
     panel: TestPanel<'a, U, T>,
-    /// The personal access token that the first request creates.
     pending: Mutex<Option<TestAccessToken<'a, U, T>>>,
-    /// The token's plain text, once created or handed in.
     token: Mutex<Option<String>>,
 }
 
@@ -165,7 +163,6 @@ impl<'a, U: PanelUser, T> TestApi<'a, U, T> {
         Ok(token)
     }
 
-    /// The URL of `path` under the API, under the panel's tenant when it has one.
     async fn url(&self, path: &Path) -> laravel::Result<String> {
         let panel = self.panel.registered().await?;
         let path = match path {
@@ -204,13 +201,9 @@ fn slug<U, R: Resource<U> + Default>() -> String {
     R::default().identity().slug().to_owned()
 }
 
-/// Where an [`ApiRequest`] goes.
 enum Path {
-    /// A path under the API.
     Api(String),
-    /// The action of this name, wherever the API serves it.
     Action(&'static str),
-    /// An absolute URL, such as a `202`'s `Location`.
     Absolute(String),
 }
 
@@ -359,7 +352,6 @@ impl AssertsApi for TestResponse {
     }
 }
 
-/// The problem that `response` answers with `status`.
 #[track_caller]
 fn problem(response: &TestResponse, status: u16) -> Value {
     let body = response.text();

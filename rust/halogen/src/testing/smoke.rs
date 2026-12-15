@@ -14,10 +14,9 @@ use crate::resource::pages::visible_schema;
 use crate::schema::{Filter, Operation};
 use crate::{Admin, ModelResource, NestedResource, PanelUser, RecordAbility, Resource, tenancy};
 
-/// The password that a create's password fields take, longer than any panel's minimum.
+// Longer than any panel's minimum.
 const PASSWORD: &str = "smoke-Test-password-2026";
 
-/// The range that a date filter applies in the smoke test, which holds any record's dates.
 const DATES: &str = "1970-01-01..2999-12-31";
 
 /// Asserts that the resource `R` works end to end for `user`, whom its policy allows every ability,
@@ -141,7 +140,6 @@ where
     R::User: PanelUser,
     R::Model: Serialize,
 {
-    /// The smoke test, as [`assert_resource_smoke`] describes it.
     async fn run<'u>(
         &self,
         user: &R::User,
@@ -236,8 +234,6 @@ where
     }
 }
 
-/// The requests to the panel [`Admin`](crate::Admin) of `user`, under their default tenant in a panel
-/// with tenants.
 async fn home<'a, U: PanelUser>(app: &'a Application, user: &U) -> laravel::Result<TestPanel<'a, U>> {
     let panel = app.halogen::<U>();
     let admin = laravel::resolve::<Panels>()
@@ -264,7 +260,6 @@ async fn home<'a, U: PanelUser>(app: &'a Application, user: &U) -> laravel::Resu
     }))
 }
 
-/// The smoke test of the resource `R`.
 struct Smoke<'a, R: ModelResource> {
     panel: TestPanel<'a, R::User>,
     resource: R,
@@ -284,8 +279,6 @@ where
         self.panel.clone()
     }
 
-    /// The component of the resource's page `name`, `Create` or `Edit`, or of its list, whose modal
-    /// creates and edits a simple resource's records.
     fn page(&self, name: &str) -> &'static str {
         match (self.resource.identity().is_simple(), name) {
             (true, _) => "Halogen/Resources/Index",
@@ -294,7 +287,6 @@ where
         }
     }
 
-    /// The abilities that the policy denies `user`, on `record` for those of a record.
     async fn denied_abilities(&self, user: &R::User, record: &R::Model) -> laravel::Result<Vec<&'static str>> {
         let mut denied = Vec::new();
         if !self.resource.authorization().can_view_any(Some(user)).await? {
@@ -311,7 +303,6 @@ where
         Ok(denied)
     }
 
-    /// The route key of `record`, as its URLs spell it.
     fn route_key(&self, record: &R::Model) -> laravel::Result<String> {
         let name = self.resource.schema().declared().record_route_key_name;
         let key = match serde_json::to_value(record)?.get(&name) {
@@ -322,7 +313,6 @@ where
         Ok(key)
     }
 
-    /// Visits the list, sorted by each sortable column, with each filter applied and on each tab.
     async fn lists(&self, user: &R::User) -> laravel::Result<()> {
         let index = "Halogen/Resources/Index";
         self.visit(self.panel().index::<R>(), user, index, "the list").await;
@@ -354,7 +344,6 @@ where
         Ok(())
     }
 
-    /// The query string pairs that apply `filter`, by its kind.
     async fn filter_values(&self, filter: &Filter, user: &R::User) -> Vec<(String, String)> {
         let name = &filter.name;
         let one = |value: &str| vec![(format!("filter[{name}]"), value.to_owned())];
@@ -389,8 +378,6 @@ where
         }
     }
 
-    /// Refuses `denied` each ability that the policy denies them on `record`, which `user`'s edit
-    /// page gives the input of its writes.
     async fn refuses(&self, user: &R::User, denied: &R::User, record: &R::Model) -> laravel::Result<()> {
         let abilities = self.denied_abilities(denied, record).await?;
         let key = self.route_key(record)?;
@@ -454,8 +441,6 @@ where
         Ok(())
     }
 
-    /// Sends `request`, a write that the user is denied, which answers `403` or `404`, or goes back to
-    /// `back`, the page it was sent from, with the panel's error toast.
     async fn refused_write(&self, request: TestRequest, step: &str, back: &str) {
         let response = request.await;
         let status = response.status();
@@ -465,8 +450,6 @@ where
         self.saved(&response, step, |to| to == back);
     }
 
-    /// Sends `request` as `user`, and asserts that it answers the Halogen page `component` of the
-    /// resource.
     async fn visit(&self, request: TestRequest, user: &R::User, component: &str, step: &str) -> AssertableHalogenPage {
         let response = request.acting_as_past_challenge(user).await;
         self.expect(&response, step, |status| status == StatusCode::OK);
@@ -475,7 +458,6 @@ where
         page
     }
 
-    /// Asserts that `response` redirects to a URL that `to` accepts, by its path and query string.
     fn saved(&self, response: &TestResponse, step: &str, to: impl Fn(&str) -> bool) {
         let location = response.header("location").map(path_and_query);
         if response.status().is_redirection()
@@ -487,7 +469,6 @@ where
         self.fail(response, step);
     }
 
-    /// Asserts that `response`'s status is one that `expected` accepts.
     fn expect(&self, response: &TestResponse, step: &str, expected: impl Fn(StatusCode) -> bool) {
         if !expected(response.status()) {
             self.fail(response, step);
@@ -508,8 +489,6 @@ where
     }
 }
 
-/// The record of `page`, an edit page, as the create page's form submits it: with each password
-/// field filled in, and no upload, as a create has none of the record's files.
 fn create_input(page: &AssertableHalogenPage) -> Map<String, Value> {
     let mut input = page.submitted_form(Operation::Create);
     if let Some(components) = page.prop("resource.form.components") {
@@ -518,8 +497,6 @@ fn create_input(page: &AssertableHalogenPage) -> Map<String, Value> {
     input
 }
 
-/// Fills in each password of the fields of `components` in `input`, and removes each upload, in the
-/// items of a list too.
 fn fill_passwords_and_leave_out_files(components: &Value, input: &mut Map<String, Value>) {
     for component in components.as_array().into_iter().flatten() {
         let name = component["name"].as_str().unwrap_or_default();
@@ -552,12 +529,10 @@ fn fill_passwords_and_leave_out_files(components: &Value, input: &mut Map<String
     }
 }
 
-/// The items of the list `name` in `input`.
 fn items_of<'a>(input: &'a mut Map<String, Value>, name: &str) -> impl Iterator<Item = &'a mut Value> {
     input.get_mut(name).and_then(Value::as_array_mut).into_iter().flatten()
 }
 
-/// The path and query string of `url`, without its scheme and host.
 fn path_and_query(url: &str) -> &str {
     match url.split_once("://") {
         Some((_, rest)) => rest.find('/').map_or("/", |at| &rest[at..]),

@@ -7,7 +7,6 @@ use crate::events::{FieldChange, Origin};
 use crate::panel::Panels;
 use crate::{PanelUser, Resource};
 
-/// How many entries an assertion reads from the store at a time.
 const CHUNK: u64 = 100;
 
 impl<U: PanelUser, T> TestPanel<'_, U, T> {
@@ -141,8 +140,6 @@ impl ActivityEvent {
     }
 }
 
-/// The record that `key` names, and every entry of it in the log of the panel of `U` whose ID type's
-/// path is `panel`, newest first.
 async fn logged<U: PanelUser, R: Resource<U> + Default>(
     panel: &str,
     key: impl Serialize,

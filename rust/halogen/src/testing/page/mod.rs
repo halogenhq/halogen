@@ -1,7 +1,3 @@
-//! [`AssertableHalogenPage`]: a page that Halogen rendered, as a test reads it, with the assertions
-//! that every page shares and what they read of its props. The assertions of each kind of page are
-//! in this module's files.
-
 mod actions;
 mod entries;
 mod form;
@@ -39,12 +35,8 @@ use crate::schema::props::{
 use crate::schema::{self, Operation, PageComponent};
 use crate::{ModelResource, Page, RecordAbility, Resource};
 
-/// The props that a failed assertion leaves out of the page it prints: the translation catalog, the
-/// panel's config and the document's head, which every page shares.
 const REDACTED_PROPS: [&str; 3] = ["translations", "panel", "head"];
 
-/// The props that the framework adds to every page, besides Halogen's: the validation errors and
-/// the document's head, under the head's default prop.
 const FRAMEWORK_PROPS: [&str; 2] = ["errors", "head"];
 
 /// A page that Halogen rendered, such as a resource's list or edit page. Each assertion panics when
@@ -68,7 +60,6 @@ const FRAMEWORK_PROPS: [&str; 2] = ["errors", "head"];
 pub struct AssertableHalogenPage<R = ()> {
     page: AssertablePage,
     status: StatusCode,
-    /// Whether the page is the response to a partial reload, which carries the props it asked for.
     is_partial: bool,
     resource: PhantomData<fn() -> R>,
 }
@@ -85,8 +76,6 @@ impl<P> fmt::Debug for PageOf<P> {
 }
 
 impl AssertableHalogenPage {
-    /// Reads `page`, the response to a full visit or, when `is_partial`, to a partial reload,
-    /// asserting that a page of Halogen's has its [`PageComponent`]'s props.
     #[track_caller]
     pub(super) fn new(page: AssertablePage, status: StatusCode, is_partial: bool) -> Self {
         let page = Self {
@@ -257,7 +246,6 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
-    /// The names of the fields that the page's `errors` prop has a validation error on.
     fn form_errors(&self) -> Vec<&str> {
         match self.page.prop("errors").and_then(Value::as_object) {
             Some(errors) => errors.keys().map(String::as_str).collect(),
@@ -265,8 +253,6 @@ impl<R> AssertableHalogenPage<R> {
         }
     }
 
-    /// The record's route key, the ability's name and what the user may do to the record, from
-    /// the list's `can` prop.
     #[track_caller]
     fn record_abilities(&self, ability: RecordAbility, key: impl Display) -> (String, &'static str, Vec<&str>) {
         let key = key.to_string();
@@ -293,8 +279,6 @@ impl<R> AssertableHalogenPage<R> {
         (key, ability, abilities)
     }
 
-    /// The states of the actions that the record whose route key is `key` shows, by name: a row's
-    /// on a list page, or the record's on an edit or View page.
     #[track_caller]
     fn record_actions(&self, key: &str) -> &Map<String, Value> {
         if let Some(rows) = self.page.prop("recordActions").and_then(Value::as_object) {
@@ -320,7 +304,6 @@ impl<R> AssertableHalogenPage<R> {
         actions
     }
 
-    /// The state of the action `A` on the record whose route key is `key`, which must show it.
     #[track_caller]
     fn record_action_state<A: ActionName>(&self, key: &str) -> &Value {
         let actions = self.record_actions(key);
@@ -334,8 +317,6 @@ impl<R> AssertableHalogenPage<R> {
         }
     }
 
-    /// Whether the table's toolbar holds the bulk action `A`, and whether a record of the page
-    /// allows it.
     #[track_caller]
     fn bulk_action<A: ActionName>(&self) -> (bool, bool) {
         let listed = action_names(self.expect("resource.table.toolbarActions")).contains(&A::NAME);
@@ -349,8 +330,6 @@ impl<R> AssertableHalogenPage<R> {
         (listed, allowed)
     }
 
-    /// The names of the actions that the header of an edit or View page shows: those that have a
-    /// state on the record.
     #[track_caller]
     fn header_actions(&self) -> Vec<&str> {
         let states = self.expect("actionStates");
@@ -360,8 +339,6 @@ impl<R> AssertableHalogenPage<R> {
             .collect()
     }
 
-    /// The names of the actions that the header of a schema page or a custom page shows, which
-    /// leaves them out when the user may run none.
     #[track_caller]
     fn page_actions(&self) -> Vec<&str> {
         let component = Value::String(self.page.page().component.clone());
@@ -376,7 +353,6 @@ impl<R> AssertableHalogenPage<R> {
         self.page.prop(list).map(action_names).unwrap_or_default()
     }
 
-    /// What the action `A` of a page's header is for the user, from the page's `actionStates`.
     #[track_caller]
     fn page_action_state<A: ActionName>(&self) -> &Value {
         let shown = self.page_actions();
@@ -395,7 +371,6 @@ impl<R> AssertableHalogenPage<R> {
         }
     }
 
-    /// The action `A` as the page's table or header lists it.
     #[track_caller]
     fn action<A: ActionName>(&self) -> &Value {
         let lists = [
@@ -423,8 +398,6 @@ impl<R> AssertableHalogenPage<R> {
         }
     }
 
-    /// The names of the widgets that the page shows: the dashboard's, or a resource page's header
-    /// and footer widgets.
     #[track_caller]
     fn widget_names(&self) -> Vec<&str> {
         let lists = ["dashboard.widgets", "headerWidgets", "footerWidgets"].map(|list| self.page.prop(list));
@@ -434,7 +407,6 @@ impl<R> AssertableHalogenPage<R> {
         lists.into_iter().flatten().flat_map(component_names).collect()
     }
 
-    /// The components of the page that hold its entries: a View page's infolist, or else the form.
     #[track_caller]
     fn entry_components(&self) -> &Value {
         match self.page.prop("resource.infolist.components") {
@@ -443,7 +415,6 @@ impl<R> AssertableHalogenPage<R> {
         }
     }
 
-    /// The entry `name`, and the key of the lazy section that loads its state, if any.
     #[track_caller]
     fn entry(&self, name: &str) -> (&Value, Option<&str>) {
         let components = self.entry_components();
@@ -459,7 +430,6 @@ impl<R> AssertableHalogenPage<R> {
         }
     }
 
-    /// Whether the page hides the entry `name`.
     #[track_caller]
     fn is_entry_hidden(&self, name: &str) -> bool {
         let mut shown = Vec::new();
@@ -467,15 +437,11 @@ impl<R> AssertableHalogenPage<R> {
         !shown.iter().any(|component| component["name"] == name)
     }
 
-    /// What the page's form would submit on `operation`'s page started with the page's record, once
-    /// its fields' expressions settle: the record's values that the fields of that page write.
     #[track_caller]
     pub(super) fn submitted_form(&self, operation: Operation) -> Map<String, Value> {
         FormState::new(self.expect("resource.form.components"), operation, self.form_record()).submitted
     }
 
-    /// The record that the page's form starts from: the record page's, or the one that a simple
-    /// resource's list opens its modal on.
     pub(super) fn form_record(&self) -> Option<&Map<String, Value>> {
         self.page
             .prop("record")
@@ -483,8 +449,6 @@ impl<R> AssertableHalogenPage<R> {
             .and_then(Value::as_object)
     }
 
-    /// The operation of the page: the list carries the form as the create page shows it, or as a
-    /// simple resource's edit modal shows it on the record it opens on.
     #[track_caller]
     fn operation(&self) -> Operation {
         match self.page.page().component.as_str() {
@@ -498,7 +462,6 @@ impl<R> AssertableHalogenPage<R> {
         }
     }
 
-    /// The page's form as the page starts it, for the assertions on its fields' states.
     #[track_caller]
     fn form_state(&self) -> FormState<'_> {
         FormState::new(
@@ -508,7 +471,6 @@ impl<R> AssertableHalogenPage<R> {
         )
     }
 
-    /// The route keys of the records the table shows.
     #[track_caller]
     fn table_record_keys(&self) -> Vec<String> {
         let key_name = self.expect("resource.recordRouteKeyName").as_str().unwrap_or("id");
@@ -540,10 +502,7 @@ impl<R> AssertableHalogenPage<R> {
             .unwrap_or_else(|error| self.fail(format!("the expected value doesn't serialize: {error}")))
     }
 
-    /// Asserts that the page is what Halogen's contract describes, with the `contract-checks`
-    /// feature: its component and props, its flash and its validation errors. A reload's props are
-    /// checked over the props of the page that it reloads, `before`, as a full page's unless that
-    /// page was itself a partial reload's.
+    // A reload's props are checked over those of the page that it reloads.
     #[track_caller]
     fn assert_contract(&self, before: Option<Map<String, Value>>) {
         let page = self.page.page();
@@ -580,8 +539,6 @@ impl<R> AssertableHalogenPage<R> {
         assert_contract(Wire::Flash, &format!("the flash of {what}"), &flash);
     }
 
-    /// Asserts that the props of a page of Halogen's are those that its [`PageComponent`]'s props
-    /// type names, besides the framework's. A host's own page has props of its own.
     #[track_caller]
     fn assert_props(&self) {
         let page = self.page.page();
@@ -622,7 +579,6 @@ impl<R> AssertableHalogenPage<R> {
         }
     }
 
-    /// Fails with `message` unless `holds`, on the page, which chains on.
     #[track_caller]
     fn check(&self, holds: bool, message: impl FnOnce() -> String) -> &Self {
         if !holds {
@@ -631,7 +587,6 @@ impl<R> AssertableHalogenPage<R> {
         self
     }
 
-    /// Fails with `message`, after what the response was, and before the page's props.
     #[track_caller]
     fn fail(&self, message: String) -> ! {
         panic!("{}\n\n{message}\n\n{}", Summary(self), Props(self))
@@ -666,8 +621,6 @@ impl<R> Deref for AssertableHalogenPage<R> {
     }
 }
 
-/// What a failed assertion says of the response first: its status, the error's or the toast's
-/// message, and the page's component and URL.
 struct Summary<'a, R>(&'a AssertableHalogenPage<R>);
 
 impl<R> Display for Summary<'_, R> {
@@ -686,7 +639,6 @@ impl<R> Display for Summary<'_, R> {
     }
 }
 
-/// The page's props as a failed assertion prints them, without those that every page shares.
 struct Props<'a, R>(&'a AssertableHalogenPage<R>);
 
 impl<R> Display for Props<'_, R> {
@@ -709,7 +661,6 @@ impl<R> Display for Props<'_, R> {
     }
 }
 
-/// The names of a table's columns or filters.
 fn component_names(components: &Value) -> Vec<&str> {
     components
         .as_array()
@@ -719,7 +670,6 @@ fn component_names(components: &Value) -> Vec<&str> {
         .collect()
 }
 
-/// Reads a page's `props` as their type `P`, or says why they aren't.
 fn read_props<P: DeserializeOwned>(props: Value) -> Result<(), String> {
     serde_json::from_value::<P>(props).map(drop).map_err(|error| {
         let name = type_name::<P>().rsplit("::").next().unwrap_or_default();
@@ -727,8 +677,6 @@ fn read_props<P: DeserializeOwned>(props: Value) -> Result<(), String> {
     })
 }
 
-/// Whether `actual`, a page's `resource.slug`, is the resource whose own slug is `slug`, under any
-/// parent record for a nested resource.
 fn is_slug_of(actual: &str, slug: &str, is_nested: bool) -> bool {
     if is_nested {
         parse_record_page_path(actual).is_some_and(|(_, _, nested)| nested == slug)

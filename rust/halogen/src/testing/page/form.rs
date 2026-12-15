@@ -1,6 +1,3 @@
-//! The assertions on a form page: its fields, their states and its errors, and the form's state as
-//! the browser starts it.
-
 use std::collections::HashSet;
 
 use serde_json::{Map, Value};
@@ -153,7 +150,6 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
-    /// The form's field `name`, or a failure that names the fields there are.
     #[track_caller]
     fn field_named(&self, name: &str) -> &Value {
         let components = self.expect("resource.form.components");
@@ -169,7 +165,6 @@ impl<R> AssertableHalogenPage<R> {
         }
     }
 
-    /// What the page's form submits as [`submitted`](AssertableHalogenPage::submitted) reads it.
     #[track_caller]
     pub(in crate::testing) fn submitted_values(&self) -> Map<String, Value> {
         let mut values = self.submitted_form(self.operation());
@@ -204,21 +199,13 @@ impl<R> AssertableHalogenPage<R> {
     }
 }
 
-/// A form as its page starts it: the components it shows on the page's operation, and the values
-/// that its fields submit once their expressions settle, as the browser resolves them
-/// (`packages/core/src/expr.ts`).
 pub(super) struct FormState<'a> {
     operation: Operation,
     components: &'a Value,
-    /// The values that the form starts with, whether it submits them or not.
     values: Map<String, Value>,
-    /// The fields that the page shows, inside layouts or not, whose values the form submits.
     pub(super) fields: Vec<&'a Value>,
-    /// The shown fields that `disabled` or `disabled_on` disable on the page.
     disabled: HashSet<&'a str>,
-    /// What the form submits once the fields' expressions settle.
     pub(super) submitted: Map<String, Value>,
-    /// The fields whose expressions never settle, which the browser disables.
     pub(super) unsettled: HashSet<&'a str>,
 }
 
@@ -243,10 +230,7 @@ impl<'a> FormState<'a> {
         form
     }
 
-    /// Evaluates the fields' expressions until no field's state changes: a hidden or disabled field
-    /// submits nothing, nor does a read-only one, which can change the others' expressions. When a
-    /// round per field, and one more, leave some field's state still changing, those fields are
-    /// unsettled.
+    // When a round per field, and one more, leave a field's state still changing, it is unsettled.
     fn settle(&mut self) {
         let read_only: HashSet<&str> = self
             .fields
@@ -283,7 +267,6 @@ impl<'a> FormState<'a> {
         self.unsettled = changed;
     }
 
-    /// Whether the page hides the component at `path`.
     pub(super) fn is_hidden(&self, path: &str) -> bool {
         let (name, path) = split_path(path);
         let mut shown = Vec::new();
@@ -295,7 +278,6 @@ impl<'a> FormState<'a> {
             || path.is_some_and(|path| self.is_every_item(component, path, Self::is_hidden))
     }
 
-    /// Whether the page shows the field at `path` disabled.
     pub(super) fn is_disabled(&self, path: &str) -> bool {
         let (name, path) = split_path(path);
         let Some(field) = named_field(self.components, name) else {
@@ -307,9 +289,6 @@ impl<'a> FormState<'a> {
             || path.is_some_and(|path| self.is_every_item(field, path, Self::is_disabled))
     }
 
-    /// Whether `holds` of the field at `path` under `list` in each item of the list that has it, or in
-    /// the one that the user would add when none does. An item is a form of its own: its fields'
-    /// expressions read its values.
     fn is_every_item(&self, list: &'a Value, path: &str, holds: fn(&Self, &str) -> bool) -> bool {
         let Some((block, children, path)) = item_form(list, path) else {
             return false;
@@ -332,7 +311,6 @@ impl<'a> FormState<'a> {
     }
 }
 
-/// Whether `component`'s expressions hide it, and whether they disable it, over `values`.
 fn expressions(component: &Value, values: &Map<String, Value>) -> (bool, bool) {
     let holds = |prop: &str| {
         component
@@ -348,27 +326,22 @@ fn expressions(component: &Value, values: &Map<String, Value>) -> (bool, bool) {
     )
 }
 
-/// Whether `disabled` or `disabled_on` disables `field` on `operation`'s page.
 fn is_disabled_on(field: &Value, operation: Operation) -> bool {
     field["disabled"] == true || includes(&field["disabledOn"], operation)
 }
 
-/// Whether `operations`, a `hiddenOn` or `disabledOn` prop, includes `operation`.
 fn includes(operations: &Value, operation: Operation) -> bool {
     operations
         .as_array()
         .is_some_and(|operations| operations.iter().any(|item| item == operation.as_str()))
 }
 
-/// The components inside `component`, a layout or an entry. A repeater's children are its items' own.
 pub(super) fn nested(component: &Value) -> Option<&Value> {
     component
         .get("children")
         .filter(|_| component["component"] != "Repeater")
 }
 
-/// The components that `operation`'s page shows, inside the layouts it shows or not, or those that
-/// every page does without an operation.
 pub(super) fn shown_components<'a>(components: &'a Value, operation: Option<Operation>, shown: &mut Vec<&'a Value>) {
     for component in components.as_array().into_iter().flatten() {
         if operation.is_some_and(|operation| includes(&component["hiddenOn"], operation)) {
@@ -381,8 +354,6 @@ pub(super) fn shown_components<'a>(components: &'a Value, operation: Option<Oper
     }
 }
 
-/// The fields among the [`shown_components`]: those with a name, other than layouts and entries,
-/// which submit nothing.
 fn shown_fields(components: &Value, operation: Option<Operation>) -> Vec<&Value> {
     let mut shown = Vec::new();
     shown_components(components, operation, &mut shown);
@@ -396,8 +367,6 @@ fn shown_fields(components: &Value, operation: Option<Operation>) -> Vec<&Value>
     shown
 }
 
-/// The values that `fields` start with, `record`'s or, without one, their defaults, as the browser's
-/// form store gives them (`initialValues` in `packages/core/src/form-values.ts`).
 fn initial_values(fields: &[&Value], record: Option<&Map<String, Value>>) -> Map<String, Value> {
     fields
         .iter()
@@ -412,8 +381,6 @@ fn initial_values(fields: &[&Value], record: Option<&Map<String, Value>>) -> Map
         .collect()
 }
 
-/// The value `field` starts with on a form without a record: its default, or as many blank items as
-/// a repeater's `default_items` or `min_items` asks for.
 fn start_value(field: &Value) -> Option<Value> {
     let count = |prop: &str| field[prop].as_u64().unwrap_or(0);
     match field["component"].as_str() {
@@ -430,7 +397,6 @@ fn start_value(field: &Value) -> Option<Value> {
     }
 }
 
-/// `item`, the values of one item of a list whose form is `children`, as the list starts with it.
 fn initial_item(item: &Value, children: &Value) -> Value {
     let Some(values) = item.as_object() else {
         return item.clone();
@@ -440,7 +406,6 @@ fn initial_item(item: &Value, children: &Value) -> Value {
     Value::Object(item)
 }
 
-/// `item`, a block of the list `builder`, as the list starts with it.
 fn initial_block(item: &Value, builder: &Value) -> Value {
     let Some(block) = item["type"].as_str().and_then(|name| block_named(builder, name)) else {
         return item.clone();
@@ -452,10 +417,6 @@ fn initial_block(item: &Value, builder: &Value) -> Value {
     item
 }
 
-/// The value a field starts with from `value`, as the browser's form store gives it (`initialValue`
-/// in `packages/core/src/form-values.ts`): a switch is a boolean, a number input a number, a list a
-/// list, whose items start as their own fields do, a text a string, and no value `null`. A `Hidden`
-/// field without a value has none, as it submits nothing.
 fn initial_value(field: &Value, value: Option<&Value>) -> Option<Value> {
     let json = value.cloned().unwrap_or_default();
     let text = || match &json {
@@ -509,7 +470,7 @@ fn initial_value(field: &Value, value: Option<&Value>) -> Option<Value> {
     })
 }
 
-/// A text's value: `null` for an empty text of a nullable column, so that clearing it stores no value.
+// Clearing a nullable column's text stores no value.
 fn text_value(field: &Value, text: String) -> Value {
     if field["nullable"] == true && text.is_empty() {
         Value::Null
@@ -518,8 +479,6 @@ fn text_value(field: &Value, text: String) -> Value {
     }
 }
 
-/// A slider's value: its number, or its range's two ends, which start at its bounds unless the column
-/// is nullable.
 fn slider_value(field: &Value, json: &Value) -> Value {
     let number = |value: &Value| match value {
         Value::Number(_) => Some(value.clone()),
@@ -539,8 +498,7 @@ fn slider_value(field: &Value, json: &Value) -> Value {
     value.unwrap_or_else(|| if field["nullable"] == true { Value::Null } else { start })
 }
 
-/// A number input's value from its text: a number, or `null` when it is empty. Text that isn't a
-/// number, or an integer that a double can't hold exactly, stays as typed.
+// Text that isn't a number, or an integer that a double can't hold exactly, stays as typed.
 pub(super) fn number_value(text: &str) -> Value {
     const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
     let trimmed = text.trim();
@@ -556,7 +514,6 @@ pub(super) fn number_value(text: &str) -> Value {
     }
 }
 
-/// A route key as the URL spells it.
 pub(super) fn key_string(value: &Value) -> Option<String> {
     match value {
         Value::String(key) => Some(key.clone()),
@@ -565,9 +522,6 @@ pub(super) fn key_string(value: &Value) -> Option<String> {
     }
 }
 
-/// The field at `path` among `components`, inside a layout component or not: a field's name, an item's
-/// field's under its repeater, as `speakers.headshot`, or a block's under its builder, as
-/// `sections.sponsor.logo`.
 pub(super) fn find_field<'a>(components: &'a Value, path: &str) -> Option<&'a Value> {
     let (name, path) = split_path(path);
     let field = named_field(components, name)?;
@@ -577,7 +531,6 @@ pub(super) fn find_field<'a>(components: &'a Value, path: &str) -> Option<&'a Va
     }
 }
 
-/// The field `name` among `components`, or among the children of a layout component.
 fn named_field<'a>(components: &'a Value, name: &str) -> Option<&'a Value> {
     components.as_array()?.iter().find_map(|component| {
         if component["name"] == name {
@@ -588,8 +541,6 @@ fn named_field<'a>(components: &'a Value, name: &str) -> Option<&'a Value> {
     })
 }
 
-/// A field's path as the name of a field of its form, and the path under it for a field of that
-/// list's items.
 fn split_path(path: &str) -> (&str, Option<&str>) {
     match path.split_once('.') {
         Some((name, path)) => (name, Some(path)),
@@ -597,8 +548,6 @@ fn split_path(path: &str) -> (&str, Option<&str>) {
     }
 }
 
-/// The form of the items of `list` that `path`, a path under the list, names a field of: a builder's
-/// block's name, the form's components and the field's path there.
 fn item_form<'a, 'p>(list: &'a Value, path: &'p str) -> Option<(Option<&'p str>, &'a Value, &'p str)> {
     match list["component"].as_str() {
         Some("Repeater") => Some((None, &list["children"], path)),
@@ -610,12 +559,10 @@ fn item_form<'a, 'p>(list: &'a Value, path: &'p str) -> Option<(Option<&'p str>,
     }
 }
 
-/// The block `name` of the list `builder`.
 fn block_named<'a>(builder: &'a Value, name: &str) -> Option<&'a Value> {
     builder["blocks"].as_array()?.iter().find(|block| block["name"] == name)
 }
 
-/// The paths of the fields among `components`, under `prefix`, as [`find_field`] takes them.
 pub(super) fn field_paths(components: &Value, prefix: &str, paths: &mut Vec<String>) {
     for component in components.as_array().into_iter().flatten() {
         if let Some(name) = component["name"].as_str() {

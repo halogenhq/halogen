@@ -1,5 +1,3 @@
-//! The assertions on a list page: its records, filters, columns and saved views.
-
 use std::fmt::Display;
 
 use serde_json::Value;

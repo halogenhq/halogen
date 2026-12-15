@@ -44,7 +44,6 @@ impl SavedViewChoice {
         self
     }
 
-    /// The request's body, with the list's `query` string.
     pub(super) fn into_body(self, query: &str) -> Value {
         json!({
             "name": self.name,
@@ -56,7 +55,6 @@ impl SavedViewChoice {
     }
 }
 
-/// The body of a change of a view, as the Views menu sends it: each field that `changes` sets.
 pub(super) fn changes_body(changes: SavedViewChanges) -> Value {
     let mut body = Map::new();
     if let Some(name) = changes.name {

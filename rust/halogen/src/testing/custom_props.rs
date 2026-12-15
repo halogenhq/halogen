@@ -51,7 +51,6 @@ pub fn assert_custom_props<U: PanelUser, P: PanelId>(panel: &Panel<U, P>, compon
     );
 }
 
-/// The validator of `schema`, the JSON Schema of `component`'s props.
 #[track_caller]
 pub(super) fn validator(component: &str, schema: &str) -> jsonschema::Validator {
     let schema: Value = serde_json::from_str(schema)
@@ -64,8 +63,6 @@ pub(super) fn validator(component: &str, schema: &str) -> jsonschema::Validator 
         .unwrap_or_else(|error| panic!("the schema of `{component}`'s props isn't a JSON Schema: {error}"))
 }
 
-/// What `validator` refuses of the `props` that `owner` gives, each as a line with its JSON pointer
-/// and the schema's rule.
 pub(super) fn violations<'a>(
     validator: &'a jsonschema::Validator,
     owner: &'a str,
@@ -111,7 +108,6 @@ mod tests {
         }
     }
 
-    /// A banner's props, whose Rust field `status_code` [`SCHEMA`] calls `status`.
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
     struct BannerProps {
