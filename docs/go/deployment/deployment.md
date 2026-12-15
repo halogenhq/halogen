@@ -77,7 +77,7 @@ A request without a session cookie takes no lock, nor does any request under the
 
 ## Hold the panels in maintenance
 
-Laravel for Go has no maintenance mode: its [upgrade guide](https://laravel.com/go/docs/0.x/upgrade) leaves a deploy's downtime to the load balancer or the hosting platform. Hold traffic there while the migrations run: drain the old instances, or answer the panels' paths with the platform's maintenance page, and admit the new release once its checks pass. A readiness probe that the load balancer reads, the panel's `ReadinessRoute`, keeps a release out of rotation until its database and storage pass the doctor's checks.
+Laravel for Go has no maintenance mode: its [upgrade guide](https://github.com/laravel/go-framework/blob/0.x/docs/upgrade.md#maintenance-mode-has-been-removed) leaves a deploy's downtime to the load balancer or the hosting platform. Hold traffic there while the migrations run: drain the old instances, or answer the panels' paths with the platform's maintenance page, and admit the new release once its checks pass. A readiness probe that the load balancer reads, the panel's `ReadinessRoute`, keeps a release out of rotation until its database and storage pass the doctor's checks.
 
 ## Deploy a release
 

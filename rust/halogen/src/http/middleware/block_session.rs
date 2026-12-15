@@ -1,7 +1,8 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use laravel::cache::{self, LockTimeout};
 use laravel::config::session::Driver;
+use laravel::db::{DatabaseError, ErrorKind};
 use laravel::http::header::RETRY_AFTER;
 use laravel::http::{Middleware, Next, StatusCode};
 use laravel::prelude::*;
@@ -50,17 +51,40 @@ impl Middleware for BlockSession {
             return Ok(next.run(request).await);
         };
         let lock = cache::lock(&key(&id), self.lock)?.between_attempts(BETWEEN_ATTEMPTS);
-        match lock.block(self.wait).get(async || Ok(next.run(request).await)).await {
-            // A response rather than the error, which the framework would report and draw as its debug page.
-            Err(error) if error.is::<LockTimeout>() => Ok((
-                StatusCode::LOCKED,
-                [(RETRY_AFTER, RETRY_AFTER_SECONDS)],
-                error.to_string(),
-            )
-                .into_response()),
-            result => result,
+        let deadline = Instant::now() + self.wait;
+        let mut pending = Some((request, next));
+        loop {
+            let result = lock
+                .block(deadline.saturating_duration_since(Instant::now()))
+                .get(async || {
+                    let (request, next) = pending.take().expect("the request runs once");
+                    Ok(next.run(request).await)
+                })
+                .await;
+            match result {
+                // A response rather than the error, which the framework would report and draw as its debug page.
+                Err(error) if error.is::<LockTimeout>() => {
+                    return Ok((
+                        StatusCode::LOCKED,
+                        [(RETRY_AFTER, RETRY_AFTER_SECONDS)],
+                        error.to_string(),
+                    )
+                        .into_response());
+                }
+                // MySQL can refuse the lock's insert with a deadlock while another request of the session releases
+                // it, before the request ran: the lock isn't taken yet, so the wait goes on (U67).
+                Err(error) if pending.is_some() && deadlocked(&error) && Instant::now() < deadline => {}
+                result => return result,
+            }
         }
     }
+}
+
+fn deadlocked(error: &laravel::Error) -> bool {
+    error
+        .downcast_ref::<DatabaseError>()
+        .and_then(DatabaseError::as_server_error)
+        .is_some_and(|server| server.kind == ErrorKind::Deadlock)
 }
 
 /// The lock of the session `id`, which the panels share as they share the session. The ID is hashed, so

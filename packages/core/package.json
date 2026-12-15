@@ -1,6 +1,6 @@
 {
     "name": "@halogenhq/core",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Framework-free frontend code for Halogen, open-source admin panels for Laravel Rust and Laravel Go.",
     "keywords": [
         "admin-panel",

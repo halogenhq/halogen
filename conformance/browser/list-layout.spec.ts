@@ -125,6 +125,8 @@ test("the import's selects line up", async ({ page }) => {
         mimeType: 'text/csv',
         buffer: Buffer.from('title,slug,published_at\nHello,hello,2026-12-01\n'),
     });
+    // The columns' selects show once the file is read.
+    await dialog.getByRole('combobox').first().waitFor();
     const lefts = await dialog
         .getByRole('combobox')
         .evaluateAll((selects) => selects.map((select) => Math.round(select.getBoundingClientRect().left)));

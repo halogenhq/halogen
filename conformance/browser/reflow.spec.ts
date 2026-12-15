@@ -188,17 +188,29 @@ function layout(page: Page) {
             }
         }
 
-        // A tab that its list squeezes below its label's width lets the label run over the next tab.
+        // A tab that its list squeezes below its label's width lets the label run over the next tab. The label is the
+        // tab's elements and text but those for screen readers alone, such as a badge's tooltip, whose box of a pixel
+        // shows none of the text that a range still measures past it.
         for (const tab of document.querySelectorAll('[role="tab"]')) {
             if (!shown(tab)) continue;
-            const range = document.createRange();
-            range.selectNodeContents(tab);
-            const [label, box] = [range.getBoundingClientRect(), tab.getBoundingClientRect()];
-            const spills =
-                label.left < box.left - 1 ||
-                label.right > box.right + 1 ||
-                label.top < box.top - 1 ||
-                label.bottom > box.bottom + 1;
+            const parts = [...tab.querySelectorAll('*')]
+                .filter((element) => !visuallyHidden(element))
+                .map((element) => element.getBoundingClientRect());
+            const texts = document.createTreeWalker(tab, NodeFilter.SHOW_TEXT);
+            for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+                if (!text.textContent?.trim() || visuallyHidden(text.parentElement!)) continue;
+                const range = document.createRange();
+                range.selectNodeContents(text);
+                parts.push(range.getBoundingClientRect());
+            }
+            const box = tab.getBoundingClientRect();
+            const spills = parts.some(
+                (part) =>
+                    part.left < box.left - 1 ||
+                    part.right > box.right + 1 ||
+                    part.top < box.top - 1 ||
+                    part.bottom > box.bottom + 1,
+            );
             if (spills) findings.push(`${name(tab)} doesn't hold its label`);
         }
 
@@ -739,8 +751,17 @@ test.describe("the panel's details hold (P72)", () => {
             await expect(pages).toHaveAttribute('data-orientation', 'horizontal');
             const content = page.getByRole('group', { name: 'Content', exact: true });
             const [row, form] = [(await pages.boundingBox())!, (await content.boundingBox())!];
+            // The row pulls back by its padding and the first tab's, so the first label starts at the content's edge.
+            const label = await pages
+                .getByRole('tab')
+                .first()
+                .evaluate((tab) => {
+                    const style = getComputedStyle(tab);
+                    const inset = parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+                    return tab.getBoundingClientRect().left + inset;
+                });
             expect(row.y + row.height, 'the tabs sit above the form').toBeLessThanOrEqual(form.y);
-            expect(Math.abs(form.x - row.x), 'and the form starts at their left edge').toBeLessThanOrEqual(1);
+            expect(Math.abs(form.x - label), "and the form starts at the first tab's label").toBeLessThanOrEqual(1);
 
             // Audit 10: the description is plain text, and the header's controls share one height and one row.
             const notice = redirectsNotice(page);
@@ -857,6 +878,8 @@ test.describe("the panel's details hold (P72)", () => {
             await page.waitForLoadState('networkidle');
             const dates = page.getByRole('group', { name: 'Dates, words and comments', exact: true });
             await dates.scrollIntoViewIfNeeded();
+            // The section is lazy: its entries load once it shows.
+            await dates.getByRole('group', { name: 'Comments', exact: true }).waitFor();
             expect(
                 await dates.evaluate((section) =>
                     [...section.querySelectorAll('*')]

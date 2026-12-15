@@ -1,14 +1,17 @@
 package panel
 
 import (
+	"context"
 	"encoding/json/v2"
 	"net/http"
+	"slices"
 	"testing"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/schema"
 
+	"demo/database/migrations"
 	"demo/tests"
 )
 
@@ -61,6 +64,12 @@ func TestAWritersPostsWithoutAnIndexAreFlagged(t *testing.T) {
 	// read. MySQL keeps a foreign key's index, so the key goes too, but
 	// SQLite changes a key only by rebuilding the table.
 	ctx := client.Context()
+	restoreAfter(t, client, func(ctx context.Context) error {
+		return schema.Alter(ctx, "posts", func(table *schema.Blueprint) {
+			table.Index("user_id", "published")
+			table.Foreign("user_id").References("users").CascadeOnDelete()
+		})
+	})
 	err := schema.Alter(ctx, "posts", func(table *schema.Blueprint) {
 		if db.From(ctx).Dialect() != db.SQLite {
 			table.DropForeign("posts_user_id_foreign")
@@ -79,6 +88,7 @@ func TestAWritersPostsWithoutAnIndexAreFlagged(t *testing.T) {
 
 func TestAMissingTableOfNotificationsIsFlagged(t *testing.T) {
 	client := tests.New(t)
+	restoreAfter(t, client, migrate("0001_01_01_000016_create_notifications_table"))
 	if err := schema.Drop(client.Context(), "notifications"); err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +105,8 @@ func TestTheImportsTablesAreFlaggedWhenTheDatabaseLacksThem(t *testing.T) {
 	client.Command("halogen:doctor --strict").AssertSuccessful()
 
 	ctx := client.Context()
-	for _, table := range []string{"imported_rows", "workflow_waits"} {
+	restoreAfter(t, client, migrate("0001_01_01_000021_create_workflow_tables", "0001_01_01_000022_create_imported_rows_table"))
+	for _, table := range []string{"imported_rows", "workflow_runs", "workflow_steps", "workflow_waits", "workflow_resumes", "workflow_attributes"} {
 		if err := schema.Drop(ctx, table); err != nil {
 			t.Fatal(err)
 		}
@@ -104,4 +115,37 @@ func TestTheImportsTablesAreFlaggedWhenTheDatabaseLacksThem(t *testing.T) {
 		AssertExitCode(1).
 		AssertErrorOutputContains("The database has no imported_rows table, which the `posts` import records its written rows in: run `halogen:install --imports` and migrate.").
 		AssertErrorOutputContains("The database has no `workflow_waits` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.")
+}
+
+// restoreAfter runs restore once the test ends on MySQL and MariaDB, where a
+// schema change commits the test's transaction, so that what the test drops
+// doesn't outlive it in the package's copy of the database.
+func restoreAfter(t *testing.T, client *laraveltest.Client, restore func(context.Context) error) {
+	t.Helper()
+	ctx := client.Context()
+	if dialect := db.From(ctx).Dialect(); dialect != db.MySQL && dialect != db.MariaDB {
+		return
+	}
+	t.Cleanup(func() {
+		if err := restore(context.WithoutCancel(ctx)); err != nil {
+			t.Errorf("restoring the schema: %v", err)
+		}
+	})
+}
+
+// migrate returns a restore that runs The Forge's migrations of the names
+// again.
+func migrate(names ...string) func(context.Context) error {
+	return func(ctx context.Context) error {
+		for _, migration := range migrations.All {
+			if !slices.Contains(names, migration.Name) {
+				continue
+			}
+			if err := migration.Run(ctx); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	}
 }

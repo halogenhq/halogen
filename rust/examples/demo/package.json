@@ -10,7 +10,7 @@
         "types:halogen": "json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions --style.singleQuote --style.tabWidth 4 --style.printWidth 120"
     },
     "devDependencies": {
-        "@halogenhq/react": "0.2.0",
+        "@halogenhq/react": "0.3.0",
         "@tailwindcss/cli": "^4.3.5",
         "@tiptap/core": "^3.35.2",
         "@tiptap/extension-collaboration": "^3.35.2",

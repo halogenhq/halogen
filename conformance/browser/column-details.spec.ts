@@ -3,11 +3,10 @@
 // tooltip, which a tap opens on a touch screen. It changes nothing.
 import type { Locator } from '@playwright/test';
 
-import { columnHeaders, expect, logIn, records, test } from './support';
+import { columnIndex, expect, logIn, records, test } from './support';
 
-/** The cells of `table`'s rows in the column headed `header`, since the selection column comes and goes. */
 async function cells(table: Locator, header: string) {
-    const index = (await columnHeaders(table).allInnerTexts()).findIndex((text) => text.trim() === header);
+    const index = await columnIndex(table, header);
     expect(index, `the table has a column headed ${header}`).toBeGreaterThanOrEqual(0);
     return (await records(table).all()).map((row) => row.getByRole('cell').nth(index));
 }

@@ -60,7 +60,7 @@ test("a host page whose module is missing is the panel's error page", { tag: '@r
         'the error page, in the layout',
     ).toBeVisible();
     await expect(
-        page.getByText(/^Calendar can't show, since the asset module \/build\/halogen-extensions\.js/),
+        page.getByText(/^Calendar can't show, since the asset module \/build\/halogen-extensions\/extensions\.js/),
         'which names the page and the module',
     ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Go to Dashboard' })).toBeVisible();

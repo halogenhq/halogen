@@ -32,7 +32,7 @@ A working resource doesn't establish that all your application's workflows fit i
 
 ## Filament's vocabulary and ecosystem
 
-Filament's [documentation](https://filamentphp.com/docs/6.x/introduction/overview) is the reference for familiar concepts such as Panel, Resource, Field, Column and Action. Halogen retains those words while expressing declarations through Rust types and Laravel for Rust services.
+Filament's [documentation](https://filamentphp.com/docs) is the reference for familiar concepts such as Panel, Resource, Field, Column and Action. Halogen retains those words while expressing declarations through Rust types and Laravel for Rust services.
 
 For a PHP application, Filament avoids changing the application's language and framework. Its [plugin directory](https://filamentphp.com/plugins) is also a place to check for an existing integration before writing your own. Evaluate the exact plugin's supported versions, maintenance and fit.
 

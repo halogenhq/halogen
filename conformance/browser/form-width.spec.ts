@@ -1,5 +1,5 @@
-// The width of the Post form: the post's record tabs sit above it, so the form starts at their left edge and takes the
-// page's width (P72, audit 9); its `Flex::new().from(ContainerSize::Xl3)` row puts the Content section beside the
+// The width of the Post form: the post's record tabs sit above it, so the form starts at their first label and takes
+// the page's width (P72, audit 9); its `Flex::new().from(ContainerSize::Xl3)` row puts the Content section beside the
 // Publishing and Search engines sections, which keep an aside's 320 px, once the form's own region is 48 rem (768 px)
 // wide, as it is beside the docked sidebar on a 1440 px window. On a 1024 px window the region is narrower and the
 // sections stack, whatever the window's breakpoint. A staff member's Posts and Reviews tabs, under their form, share
@@ -43,11 +43,21 @@ test('the post form lays its sections out in two columns on a wide screen', asyn
             return publishing.y - content.y;
         }, 'the aside starts level with the main column')
         .toBe(0);
-    const tabs = await box(page.getByRole('navigation', { name: 'Pages' }).getByRole('tablist'));
+    const tablist = page.getByRole('navigation', { name: 'Pages' }).getByRole('tablist');
+    const tabs = await box(tablist);
+    // The row pulls back by its padding and the first tab's, so the first label starts at the content's edge.
+    const label = await tablist
+        .getByRole('tab')
+        .first()
+        .evaluate((tab) => {
+            const style = getComputedStyle(tab);
+            const inset = parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+            return tab.getBoundingClientRect().left + inset;
+        });
     const content = await box(section(page, 'Content'));
     const publishing = await box(section(page, 'Publishing'));
     expect(tabs.y + tabs.height, "the post's record tabs sit above the form").toBeLessThanOrEqual(content.y);
-    expect(Math.abs(content.x - tabs.x), "the form starts at the tabs' left edge").toBeLessThanOrEqual(1);
+    expect(Math.abs(content.x - label), "the form starts at the first tab's label").toBeLessThanOrEqual(1);
     expect(publishing.x, 'the aside sits beside the main column').toBeGreaterThanOrEqual(content.x + content.width);
     expect(publishing.width, 'the aside keeps its fixed width').toBe(320);
     expect(content.width, 'the main column takes the room that is left').toBeGreaterThan(publishing.width);
