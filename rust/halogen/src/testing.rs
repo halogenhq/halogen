@@ -72,9 +72,9 @@ mod database_notifications;
 mod discussions;
 mod email_change;
 mod events;
-#[cfg(all(feature = "testing", feature = "passkeys"))]
+#[cfg(all(any(test, feature = "testing"), feature = "passkeys"))]
 mod fake_authenticator;
-#[cfg(feature = "testing")]
+#[cfg(any(test, feature = "testing"))]
 mod fake_identity_provider;
 mod field_path;
 mod form_action;
@@ -124,9 +124,9 @@ pub use self::discussions::{
 };
 pub use self::email_change::ReadsEmailChangeLinks;
 pub use self::events::{assert_security_event, assert_write_event};
-#[cfg(all(feature = "testing", feature = "passkeys"))]
+#[cfg(all(any(test, feature = "testing"), feature = "passkeys"))]
 pub use self::fake_authenticator::FakeAuthenticator;
-#[cfg(feature = "testing")]
+#[cfg(any(test, feature = "testing"))]
 pub use self::fake_identity_provider::FakeIdentityProvider;
 pub use self::field_path::{EntryName, FieldPath, IntoEntryName, IntoFieldPath};
 pub use self::form_action::TestFormAction;

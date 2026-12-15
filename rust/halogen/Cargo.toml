@@ -130,8 +130,10 @@ laravel-rust = { workspace = true, features = ["database-postgres"] }
 trybuild = "1"
 # Checks the JSON Schemas of fields, filters and inputs against the 2020-12 meta-schema, and values against them.
 jsonschema.workspace = true
-# The ES256 keys that sign the ID-JAGs of enterprise-managed authorization's tests.
+# The ES256 keys that sign the ID-JAGs of enterprise-managed authorization's tests, and with serde_cbor_2 the test
+# kit's fakes, whose own tests need no `testing` feature.
 p256 = { version = "0.14.0", features = ["pkcs8"] }
+serde_cbor_2 = "0.13.0"
 # The timebox's tests, on a paused clock, and the warning it logs.
 tokio = { version = "1.54.1", features = ["macros", "rt", "test-util"] }
 tracing-subscriber = "0.3.23"
