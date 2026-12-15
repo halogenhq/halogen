@@ -475,7 +475,7 @@ async fn change_author_opens_on_the_posts_current_author(app: Application) -> la
         .assert_forbidden();
     // A URL action opens no modal: the typed helper takes none, so the modal's read is written out.
     app.get(format!(
-        "/admin/forge/posts/action-modal?action=open-original&record={}",
+        "/admin/forge/posts/{}/action-modal?action=open-original",
         post.id
     ))
     .acting_as_past_challenge(&editor)

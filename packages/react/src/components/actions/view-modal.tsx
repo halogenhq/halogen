@@ -11,7 +11,7 @@ import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
 
 export type ViewModalProps = {
-    // The URL of the record's resource, whose `record-view` endpoint answers what the modal shows.
+    // The URL of the record's resource, under which the record's `record-view` answers what the modal shows.
     resourceUrl: string;
     recordKey: string;
     open: boolean;
@@ -23,15 +23,16 @@ export type ViewModalProps = {
 };
 
 // The record's View page in a modal, for a `ViewAction` that opens in one or a row that previews its record: the
-// resource's `record-view` endpoint answers its infolist with every lazy section's entries, or its form read-only,
+// record's `record-view` endpoint answers its infolist with every lazy section's entries, or its form read-only,
 // under the policy's `view`, in a dialog from `sm` up and a bottom sheet below it. When it doesn't answer, the user
 // goes to the page instead.
 export function ViewModal({ resourceUrl, recordKey, open, onOpenChange, finalFocus, onClosed }: ViewModalProps) {
     const t = useTranslator();
-    const { data: view, error } = useJson<View>(`${resourceUrl}/record-view`, { params: { record: recordKey } });
+    const url = `${resourceUrl}/${encodeURIComponent(recordKey)}`;
+    const { data: view, error } = useJson<View>(`${url}/record-view`);
 
     useEffect(() => {
-        if (error !== undefined) router.visit(`${resourceUrl}/${encodeURIComponent(recordKey)}`);
+        if (error !== undefined) router.visit(url);
     }, [error]);
 
     return (

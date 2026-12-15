@@ -6,8 +6,8 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/staff/3/relations/posts/action-modal",
-                "query": { "action": "publish", "record": "5" },
+                "path": "/admin/forge/staff/3/relations/posts/5/action-modal",
+                "query": { "action": "publish" },
                 "headers": { "Accept": "application/json" }
             },
             "response": {
@@ -19,8 +19,8 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/staff/1/relations/posts/action-modal",
-                "query": { "action": "publish", "record": "5" },
+                "path": "/admin/forge/staff/1/relations/posts/5/action-modal",
+                "query": { "action": "publish" },
                 "headers": { "Accept": "application/json" }
             },
             "response": { "status": 403, "json": { "message": "Only admins edit another admin." } }

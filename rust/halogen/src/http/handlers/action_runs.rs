@@ -163,33 +163,30 @@ pub(super) fn sent_version(request: &Request) -> Option<String> {
         .map(|(_, version)| version.into_owned())
 }
 
-/// The query string of a record action's modal: the action's name, the route key of the record that
-/// it runs on and, for a footer action, its parent's input as JSON.
+/// The query string of a record action's modal: the action's name and, for a footer action, its
+/// parent's input as JSON.
 #[laravel::query]
 pub(crate) struct ModalQuery {
     action: Option<String>,
-    record: Option<String>,
     input: Option<String>,
 }
 
 impl ModalQuery {
-    /// The action's name and the record's route key, a `404` without either, and the parent's input,
-    /// a `400` when it isn't a JSON object.
-    pub(super) fn into_parts(self) -> laravel::Result<(String, String, Option<Map<String, Value>>)> {
-        let (Some(action), Some(key)) = (self.action, self.record) else {
-            return Err(laravel::abort(404));
-        };
+    /// The action's name, a `404` without one, and the parent's input, a `400` when it isn't a JSON
+    /// object.
+    pub(super) fn into_parts(self) -> laravel::Result<(String, Option<Map<String, Value>>)> {
+        let action = self.action.ok_or_else(|| laravel::abort(404))?;
         let input = self
             .input
             .map(|input| serde_json::from_str::<Map<String, Value>>(&input))
             .transpose()
             .map_err(|_| laravel::abort(400))?;
-        Ok((action, key, input))
+        Ok((action, input))
     }
 }
 
 /// What the modal of a record action shows of its record, `GET
-/// {panel}/{resource}/action-modal?action={name}&record={key}`, as a
+/// {panel}/{resource}/{key}/action-modal?action={name}`, as a
 /// [`schema::ActionModal`](crate::schema::ActionModal) in JSON (see
 /// [`ResourceActions::action_modal`](crate::ResourceActions::action_modal)), which the modal reads as it
 /// opens, under the run's authorization: a refusal is a `403` with its message, and an unknown action
@@ -199,10 +196,10 @@ impl ModalQuery {
 pub(crate) async fn modal<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(Segments(slug)): Params<Segments<String>>,
+    Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     Query(query): Query<ModalQuery>,
 ) -> laravel::Result<Response> {
-    let (action, key, input) = query.into_parts()?;
+    let (action, input) = query.into_parts()?;
     let resource = panel.resource_at(&user, &slug).await?;
     let related = panel.related_resources(&*resource);
     let modal = resource
@@ -302,38 +299,27 @@ mod tests {
 
     use super::*;
 
-    fn query(action: Option<&str>, record: Option<&str>, input: Option<&str>) -> ModalQuery {
+    fn query(action: Option<&str>, input: Option<&str>) -> ModalQuery {
         ModalQuery {
             action: action.map(str::to_owned),
-            record: record.map(str::to_owned),
             input: input.map(str::to_owned),
         }
     }
 
     #[test]
-    fn a_modal_reads_its_action_its_record_and_a_footers_parent_input() {
-        let (action, key, input) = query(Some("publish.schedule-post"), Some("5"), Some(r#"{"note":"Soon"}"#))
+    fn a_modal_reads_its_action_and_a_footers_parent_input() {
+        let (action, input) = query(Some("publish.schedule-post"), Some(r#"{"note":"Soon"}"#))
             .into_parts()
             .unwrap();
-        assert_eq!((action.as_str(), key.as_str()), ("publish.schedule-post", "5"));
+        assert_eq!(action, "publish.schedule-post");
         assert_eq!(input.unwrap()["note"], json!("Soon"));
-        assert!(
-            query(Some("publish"), Some("5"), None)
-                .into_parts()
-                .unwrap()
-                .2
-                .is_none()
-        );
+        assert!(query(Some("publish"), None).into_parts().unwrap().1.is_none());
     }
 
     #[test]
-    fn a_modal_without_its_action_or_record_is_missing_and_one_with_malformed_input_is_bad() {
+    fn a_modal_without_its_action_is_missing_and_one_with_malformed_input_is_bad() {
         let status = |query: ModalQuery| query.into_parts().unwrap_err().status();
-        assert_eq!(status(query(None, Some("5"), None)), StatusCode::NOT_FOUND);
-        assert_eq!(status(query(Some("publish"), None, None)), StatusCode::NOT_FOUND);
-        assert_eq!(
-            status(query(Some("publish"), Some("5"), Some("[1]"))),
-            StatusCode::BAD_REQUEST
-        );
+        assert_eq!(status(query(None, None)), StatusCode::NOT_FOUND);
+        assert_eq!(status(query(Some("publish"), Some("[1]"))), StatusCode::BAD_REQUEST);
     }
 }

@@ -6,8 +6,7 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/categories/record-view",
-                "query": { "record": "news" },
+                "path": "/admin/forge/categories/news/record-view",
                 "headers": { "Accept": "application/json" }
             },
             "response": {
@@ -23,8 +22,7 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/categories/record-view",
-                "query": { "record": "firmware" },
+                "path": "/admin/forge/categories/firmware/record-view",
                 "headers": { "Accept": "application/json" }
             },
             "response": { "status": 404 }

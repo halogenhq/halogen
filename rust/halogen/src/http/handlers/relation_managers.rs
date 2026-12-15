@@ -152,17 +152,17 @@ async fn badges<U: PanelUser>(
 }
 
 /// What the modal of a manager's row action shows of the related record, `GET
-/// {panel}/{resource}/{key}/relations/{relation}/action-modal?action={name}&record={related}`, as
+/// {panel}/{resource}/{key}/relations/{relation}/{related}/action-modal?action={name}`, as
 /// [`action_runs::modal`](super::action_runs::modal) answers it of a resource's own records. The
 /// manager is bound to its owner, and the related record found and authorized, as for a run of the
 /// action.
 pub(crate) async fn modal<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
+    Params(Segments((slug, key, relation, record))): Params<Segments<(String, String, String, String)>>,
     Query(query): Query<ModalQuery>,
 ) -> laravel::Result<Response> {
-    let (action, record, input) = query.into_parts()?;
+    let (action, input) = query.into_parts()?;
     let manager = bind(&panel, &user, &slug, &key, &relation).await?;
     let related = panel.related_resources(&*manager);
     let modal = manager

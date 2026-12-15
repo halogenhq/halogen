@@ -48,7 +48,7 @@ afterEach(() => {
 const options = { loads: true, resourceUrl, key: '12', open: true, onFailed: () => {} };
 
 describe("a record's modal", () => {
-    it("reads the resource's action modal for the action and the record, each time the modal opens", async () => {
+    it("reads the record's action modal for the action, each time the modal opens", async () => {
         const request = client(async () => ({ status: 200, data: '{"heading":"Publish “Hello”?"}', headers: {} }));
         const { result, rerender } = renderHook(
             (open: boolean) => useRecordModal({ ...options, action: 'publish', open }),
@@ -61,8 +61,8 @@ describe("a record's modal", () => {
         expect(request).toHaveBeenCalledWith(
             expect.objectContaining({
                 method: 'get',
-                url: '/admin/posts/action-modal',
-                params: { action: 'publish', record: '12' },
+                url: '/admin/posts/12/action-modal',
+                params: { action: 'publish' },
                 headers: expect.objectContaining({ Accept: 'application/json' }),
             }),
         );
@@ -100,7 +100,6 @@ describe("a footer action's modal", () => {
         expect(toast).not.toHaveBeenCalled();
         expect(request.mock.calls[0][0].params).toEqual({
             action: 'publish.schedule-post',
-            record: '12',
             input: JSON.stringify({ published_at: 'someday' }),
         });
     });

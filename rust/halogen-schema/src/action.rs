@@ -101,8 +101,8 @@ pub struct Action {
     /// The entries that the modal shows of the record, above its fields, with their states in the
     /// record's [`ActionModal`].
     pub modal_content: Option<Infolist>,
-    /// Whether the modal opens with what `GET {resource}/action-modal` answers for its record: the
-    /// input it starts from, its heading and description, or its content's entries.
+    /// Whether the modal opens with what `GET {resource}/{key}/action-modal` answers for its record:
+    /// the input it starts from, its heading and description, or its content's entries.
     #[serde(default, skip_serializing_if = "is_false")]
     pub record_modal: bool,
     /// The actions beside the modal's submit button, each of which opens its own modal over this one,
@@ -177,7 +177,7 @@ pub enum SlideOverPosition {
 }
 
 /// What an action's modal shows of one record, which the modal reads as it opens, under the run's
-/// authorization: `GET {resource}/action-modal?action={name}&record={key}`.
+/// authorization: `GET {resource}/{key}/action-modal?action={name}`.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

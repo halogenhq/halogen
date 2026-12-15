@@ -6,8 +6,8 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/posts/action-modal",
-                "query": { "action": "publish", "record": "5" },
+                "path": "/admin/forge/posts/5/action-modal",
+                "query": { "action": "publish" },
                 "headers": { "Accept": "application/json" }
             },
             "response": {
@@ -23,9 +23,9 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/posts/action-modal",
+                "path": "/admin/forge/posts/2/action-modal",
                 "persona": "contributor",
-                "query": { "action": "publish", "record": "2" },
+                "query": { "action": "publish" },
                 "headers": { "Accept": "application/json" }
             },
             "response": { "status": 403, "json": { "message": "An editor publishes your posts." } }
@@ -33,8 +33,8 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/posts/action-modal",
-                "query": { "action": "publish.schedule-post", "record": "5", "input": "{\"published_at\":\"someday\"}" },
+                "path": "/admin/forge/posts/5/action-modal",
+                "query": { "action": "publish.schedule-post", "input": "{\"published_at\":\"someday\"}" },
                 "headers": { "Accept": "application/json" }
             },
             "response": {
@@ -48,8 +48,8 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/posts/action-modal",
-                "query": { "action": "retire", "record": "5" },
+                "path": "/admin/forge/posts/5/action-modal",
+                "query": { "action": "retire" },
                 "headers": { "Accept": "application/json" }
             },
             "response": { "status": 404 }

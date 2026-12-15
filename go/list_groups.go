@@ -50,7 +50,7 @@ func (r *Resource[M, U]) recordGroups(ctx context.Context, query schema.TableQue
 // whose route key is key expands to, as the user on ctx may see them, or a
 // 404 for a table whose rows don't expand.
 func (r *Resource[M, U]) expansion(ctx context.Context, key string) (schema.EntryStates, error) {
-	if r.list.Expansion == nil || key == "" {
+	if r.list.Expansion == nil {
 		return schema.EntryStates{}, web.Errorf(http.StatusNotFound, "")
 	}
 	record, err := r.find(ctx, key)
@@ -65,9 +65,9 @@ func (r *Resource[M, U]) expansion(ctx context.Context, key string) (schema.Entr
 	return *states, nil
 }
 
-// expansion answers GET {resource}/expansion?record={key} with the states of
-// the entries that the row of the record whose route key is record expands
-// to, as the row reads them while it expands, for a user or a guest whom the
+// expansion answers GET {resource}/{key}/expansion with the states of the
+// entries that the row of the record whose route key is key expands to, as
+// the row reads them while it expands, for a user or a guest whom the
 // list lets in: a 404 for a table whose rows don't expand, or a record
 // outside the list's reach. The answer is never cached.
 func (pg *resourcePages[U]) expansion(r *web.Request) *web.Response {
@@ -78,7 +78,7 @@ func (pg *resourcePages[U]) expansion(r *web.Request) *web.Response {
 	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
-	states, err := reads.expansion(r, r.URL.Query().Get("record"))
+	states, err := reads.expansion(r, r.PathValue("record"))
 	if err != nil {
 		return web.Fail(err)
 	}

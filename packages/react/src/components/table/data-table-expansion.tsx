@@ -11,16 +11,16 @@ import { useTranslator } from '@/lib/i18n';
 type ExpansionProps = {
     id: string;
     infolist: Infolist;
-    // The list's resource, whose `expansion` endpoint answers the row's entries.
+    // The list's resource, under which the record's `expansion` answers the row's entries.
     url: string;
     recordKey: string;
     title: string;
 };
 
-// The entries' states load from the resource's `expansion` endpoint as the row expands, which leaves the page as it is.
+// The entries' states load from the record's `expansion` endpoint as the row expands, which leaves the page as it is.
 export function RowExpansion({ id, infolist, url, recordKey, title }: ExpansionProps) {
     const t = useTranslator();
-    const { data: states, error } = useJson<EntryStates>(`${url}/expansion`, { params: { record: recordKey } });
+    const { data: states, error } = useJson<EntryStates>(`${url}/${encodeURIComponent(recordKey)}/expansion`);
 
     return (
         <div id={id} className="px-3 py-4 whitespace-normal">

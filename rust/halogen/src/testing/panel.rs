@@ -812,7 +812,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     }
 
     /// Reads what the modal of the record action `A` shows of the record whose route key is `key`, as
-    /// the modal does while it opens, `GET /posts/action-modal?action=publish&record=5`, which
+    /// the modal does while it opens, `GET /posts/5/action-modal?action=publish`, which
     /// [`assert_action_modal`](super::AssertsHalogenJson::assert_action_modal) reads. The modal is the
     /// run's: a user whom `A`'s `authorize` denies gets its `403`.
     #[track_caller]
@@ -1162,11 +1162,16 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     fn modal_read<R: Resource<U> + Default>(&self, name: &str, key: impl Display, input: Option<&str>) -> TestRequest {
         let mut query = form_urlencoded::Serializer::new(self.query.clone());
         query.append_pair("action", name);
-        query.append_pair("record", &key.to_string());
         if let Some(input) = input {
             query.append_pair("input", input);
         }
-        let url = format!("{}/{}/action-modal?{}", self.path, self.slug::<R>(), query.finish());
+        let key = key_segment(&key.to_string());
+        let url = format!(
+            "{}/{}/{key}/action-modal?{}",
+            self.path,
+            self.slug::<R>(),
+            query.finish()
+        );
         self.app.get(url).header("accept", "application/json")
     }
 

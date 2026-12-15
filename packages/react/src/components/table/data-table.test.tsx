@@ -444,7 +444,7 @@ describe('table options', () => {
         }
     });
 
-    it('expands a row to its expansion, whose entries load from the resource as it expands', async () => {
+    it('expands a row to its expansion, whose entries load from the record as it expands', async () => {
         const request = vi.fn().mockResolvedValue({
             data: JSON.stringify({ values: { body: 'The whole comment' }, urls: {} }),
         });
@@ -458,9 +458,7 @@ describe('table options', () => {
         });
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
         expect(await screen.findByText('The whole comment')).not.toBeNull();
-        expect(request).toHaveBeenCalledWith(
-            expect.objectContaining({ url: '/admin/posts/expansion', params: { record: '1' } }),
-        );
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts/1/expansion' }));
     });
 
     it('selects a row on a click, for a table whose rows select', () => {

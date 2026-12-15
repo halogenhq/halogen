@@ -67,7 +67,7 @@ func TestPublishsModalNamesTheHeadlineThatReadersWillSee(t *testing.T) {
 
 	// The modal shows a record that offers the action alone.
 	contributor := tests.As(t, client, models.RoleContributor)
-	contributor.Get("/admin/forge/posts/action-modal?action=publish&record=2").AssertForbidden()
+	contributor.Get("/admin/forge/posts/2/action-modal?action=publish").AssertForbidden()
 }
 
 // headerAction returns the action named name of the header of a record's

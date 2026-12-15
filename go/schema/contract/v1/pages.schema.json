@@ -2128,7 +2128,7 @@
         },
         "RecordView": {
             "additionalProperties": false,
-            "description": "What a record's View page shows of it in a modal, `GET {resource}/record-view?record={key}`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.",
+            "description": "What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.",
             "properties": {
                 "entryUrls": {
                     "additionalProperties": {

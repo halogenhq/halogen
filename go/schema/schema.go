@@ -15,8 +15,8 @@ type Action struct {
 	// ExtraFooterActions is the actions beside the modal's submit button, each of which opens its own
 	// modal over this one, starting from this modal's validated input, and runs instead of it.
 	ExtraFooterActions []Action `json:"extraFooterActions,omitzero"`
-	// RecordModal is whether the modal opens with what `GET {resource}/action-modal` answers for its
-	// record: the input it starts from, its heading and description, or its content's entries.
+	// RecordModal is whether the modal opens with what `GET {resource}/{key}/action-modal` answers for
+	// its record: the input it starts from, its heading and description, or its content's entries.
 	RecordModal *bool `json:"recordModal,omitzero"`
 	// Icon is the trigger's icon.
 	Icon Icon `json:"icon,omitzero"`
@@ -168,8 +168,8 @@ type ActionGroup struct {
 }
 
 // ActionModal is what an action's modal shows of one record, which the modal reads as it opens,
-// under the run's authorization: `GET {resource}/action-modal?action={name}&record={key}`, or a
-// relation manager's `GET {resource}/{key}/relations/{relation}/action-modal`.
+// under the run's authorization: `GET {resource}/{key}/action-modal?action={name}`, or a relation
+// manager's `GET {resource}/{key}/relations/{relation}/{related}/action-modal`.
 type ActionModal struct {
 	// Content is the states of the entries of the action's `modalContent`.
 	Content *EntryStates `json:"content,omitzero"`

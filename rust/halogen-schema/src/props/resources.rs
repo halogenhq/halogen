@@ -798,8 +798,8 @@ pub struct RecordModal {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileUrls(pub BTreeMap<String, BTreeMap<String, String>>);
 
-/// What a record's View page shows of it in a modal, `GET {resource}/record-view?record={key}`, under
-/// the policy's `view`: the record's infolist with every lazy section's entries, or else its form
+/// What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, under the
+/// policy's `view`: the record's infolist with every lazy section's entries, or else its form
 /// read-only with the labels and URLs that the form shows.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

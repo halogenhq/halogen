@@ -66,12 +66,18 @@ func CallResourceAction(browser *webtest.Client, resource, name string, input an
 // relation manager at /admin/staff/3/relations/posts.
 func ActionModal(t testing.TB, browser *webtest.Client, resource, name string, key any) schema.ActionModal {
 	t.Helper()
-	query := url.Values{"action": {name}, "record": {keyText(key)}}
-	response := browser.WithHeader("Accept", "application/json").Get(resource + "/action-modal?" + query.Encode()).AssertOK()
+	response := getActionModal(browser, resource, key, url.Values{"action": {name}}).AssertOK()
 	var modal schema.ActionModal
 	readDefinition(t, response, DefinitionActionModal, &modal)
 
 	return modal
+}
+
+// getActionModal reads the action's modal that query names on the record
+// whose route key is key, of the resource or relation manager at resource.
+func getActionModal(browser *webtest.Client, resource string, key any, query url.Values) *webtest.Response {
+	return browser.WithHeader("Accept", "application/json").
+		Get(resource + "/" + url.PathEscape(keyText(key)) + "/action-modal?" + query.Encode())
 }
 
 // CallBulkAction runs the toolbar action named name of the resource whose

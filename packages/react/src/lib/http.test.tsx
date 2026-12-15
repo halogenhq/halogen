@@ -57,7 +57,8 @@ describe('useJson', () => {
             return Promise.resolve({ status: 200, data: JSON.stringify({ record: params?.record }), headers: {} });
         });
         const { result, rerender } = renderHook(
-            (record: string) => useJson<{ record: string }>('/admin/comments/expansion', { params: { record } }),
+            (record: string) =>
+                useJson<{ record: string }>('/admin/categories/fields/parent_id/options', { params: { record } }),
             { initialProps: '1' },
         );
         expect(result.current.loading).toBe(true);
@@ -75,7 +76,7 @@ describe('useJson', () => {
             if (!online) throw new Error('offline');
             return { status: 200, data: '{"ok":true}', headers: {} };
         });
-        const { result } = renderHook(() => useJson<{ ok: boolean }>('/admin/categories/record-view'));
+        const { result } = renderHook(() => useJson<{ ok: boolean }>('/admin/categories/news/record-view'));
         await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
         online = true;
         result.current.reload();

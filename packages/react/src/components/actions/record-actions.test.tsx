@@ -475,7 +475,7 @@ describe('RecordActions', () => {
         });
         expect(await screen.findByText('View Hello')).not.toBeNull();
         expect(request).toHaveBeenCalledWith(
-            expect.objectContaining({ method: 'get', url: '/admin/posts/record-view', params: { record: '1' } }),
+            expect.objectContaining({ method: 'get', url: '/admin/posts/1/record-view' }),
         );
     });
 
@@ -1157,8 +1157,8 @@ describe('Deep links', () => {
         expect(await screen.findByRole('alertdialog')).not.toBeNull();
         expect(request).toHaveBeenCalledWith(
             expect.objectContaining({
-                url: '/admin/posts/action-modal',
-                params: { action: 'publish', record: '12' },
+                url: '/admin/posts/12/action-modal',
+                params: { action: 'publish' },
             }),
         );
     });
@@ -1224,7 +1224,7 @@ describe("A table widget's runs", () => {
         });
         const dialog = await screen.findByRole('alertdialog', { name: 'Publish “Hello”' });
         expect(request).toHaveBeenCalledWith(
-            expect.objectContaining({ url: '/admin/posts/action-modal', params: { action: 'publish', record: '1' } }),
+            expect.objectContaining({ url: '/admin/posts/1/action-modal', params: { action: 'publish' } }),
         );
         fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
         expect(post).toHaveBeenCalledWith(

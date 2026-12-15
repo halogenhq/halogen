@@ -22,9 +22,9 @@ func FooterActionModal(t testing.TB, browser *webtest.Client, resource, name, fo
 	if err != nil {
 		t.Fatalf("the input of the %s action doesn't encode: %v", name, err)
 	}
-	query := url.Values{"action": {name + "." + footer}, "record": {keyText(key)}, "input": {string(input)}}
+	query := url.Values{"action": {name + "." + footer}, "input": {string(input)}}
 
-	return browser.WithHeader("Accept", "application/json").Get(resource + "/action-modal?" + query.Encode())
+	return getActionModal(browser, resource, key, query)
 }
 
 // CallFooterAction runs the footer action named footer in the modal of the

@@ -92,7 +92,7 @@ func TestAPanelKeepsItsOwnSegments(t *testing.T) {
 			t.Errorf("IsReserved(%q) = %v", segment, got)
 		}
 	}
-	if !IsRecordSegment("edit") || IsRecordSegment("comments") {
-		t.Error("a record's own segments are edit and its siblings, not a relation's")
+	if !IsRecordSegment("edit") || !IsRecordSegment("expansion") || IsRecordSegment("comments") {
+		t.Error("a record's own segments are edit, its reads and their siblings, not a relation's")
 	}
 }

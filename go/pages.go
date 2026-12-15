@@ -328,16 +328,21 @@ func isForbidden(err error) bool {
 	return errors.As(err, &status) && status.StatusCode() == http.StatusForbidden
 }
 
-// modal answers GET {resource}/action-modal?action={name}&record={key} with
-// what the modal of the record action that action names shows of the
-// record whose route key is record, as the modal reads it while it opens,
-// under the run's authorization: a refusal is a 403 with its message and an
-// unknown action or record a 404. A footer action's name follows its
-// parent's, as publish.schedule-post, and its modal starts from the parent's
-// input that input sends as JSON, which the parent's rules validate. The
-// answer is never cached.
+// modal answers GET {resource}/{key}/action-modal?action={name} with what the
+// modal of the record action that action names shows of the record whose
+// route key is key, as the modal reads it while it opens, under the run's
+// authorization: a refusal is a 403 with its message and an unknown action or
+// record a 404. A footer action's name follows its parent's, as
+// publish.schedule-post, and its modal starts from the parent's input that
+// input sends as JSON, which the parent's rules validate. The answer is never
+// cached.
 func (pg *resourcePages[U]) modal(r *web.Request) *web.Response {
-	modal, err := pg.modalOf(r)
+	return pg.modalOn(r, r.PathValue("record"))
+}
+
+// modalOn answers modal for the record whose route key is key.
+func (pg *resourcePages[U]) modalOn(r *web.Request, key string) *web.Response {
+	modal, err := pg.modalOf(r, key)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -345,24 +350,22 @@ func (pg *resourcePages[U]) modal(r *web.Request) *web.Response {
 	return web.JSON(modal).WithHeader("Cache-Control", "no-store")
 }
 
-// relationModal answers GET {record}/relations/{relation}/action-modal as
-// modal does, for a row action of the manager of relation, bound to the
-// record as its run binds it, on the related record that record names.
+// relationModal answers GET {record}/relations/{relation}/{key}/action-modal
+// as modal does, for a row action of the manager of relation, bound to the
+// record as its run binds it, on the related record whose route key is key.
 func (pg *resourcePages[U]) relationModal(r *web.Request) *web.Response {
 	mp, err := pg.bindManager(r, recordEdit)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return mp.modal(r)
+	return mp.modalOn(r, r.PathValue("related"))
 }
 
-// modalOf returns what modal answers.
-func (pg *resourcePages[U]) modalOf(r *web.Request) (schema.ActionModal, error) {
-	query := r.URL.Query()
-	name, key := query.Get("action"), query.Get("record")
-	action, ok := pg.recordAction(name)
-	if !ok || key == "" {
+// modalOf returns what modal answers of the record whose route key is key.
+func (pg *resourcePages[U]) modalOf(r *web.Request, key string) (schema.ActionModal, error) {
+	action, ok := pg.recordAction(r.URL.Query().Get("action"))
+	if !ok {
 		return schema.ActionModal{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	record, err := pg.resource.find(r, key)

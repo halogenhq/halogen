@@ -6,7 +6,6 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
-	"net/http"
 	"reflect"
 	"slices"
 
@@ -504,21 +503,16 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, page *pages.
 	return nil
 }
 
-// recordView answers GET {resource}/record-view?record={key} with what the
-// record's View page shows of it in a modal, which a ViewAction that opens in
-// one and a row that previews its record read, under the policy's view, for
-// a user or a guest whom the panel lets in: its infolist with every lazy
-// section's entries, or else its form read-only with the labels of its
-// relationship selects' records and its files' URLs. A request without a
-// record, or for one outside the user's reach, is a 404. The answer is never
-// cached.
+// recordView answers GET {resource}/{key}/record-view with what the record's
+// View page shows of it in a modal, which a ViewAction that opens in one and
+// a row that previews its record read, under the policy's view, for a user or
+// a guest whom the panel lets in: its infolist with every lazy section's
+// entries, or else its form read-only with the labels of its relationship
+// selects' records and its files' URLs. A request for a record outside the
+// user's reach is a 404. The answer is never cached.
 func (pg *resourcePages[U]) recordView(r *web.Request) *web.Response {
-	key := r.URL.Query().Get("record")
-	if key == "" {
-		return web.Abort(http.StatusNotFound)
-	}
 	trace := newTrace(pg.resource, "view")
-	record, err := trace.query(r, func(r *web.Request) (any, error) { return pg.resource.find(r, key) })
+	record, err := trace.query(r, func(r *web.Request) (any, error) { return pg.resource.find(r, r.PathValue("record")) })
 	if err != nil {
 		return web.Fail(err)
 	}

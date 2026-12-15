@@ -448,32 +448,16 @@ fn lazy_states_prop<U: PanelUser>(
     .merge()
 }
 
-/// The query string of a read of one of the resource's records: its route key.
-#[laravel::query]
-pub(crate) struct RecordQuery {
-    record: Option<String>,
-}
-
-impl RecordQuery {
-    /// The record's route key, a `404` without one.
-    fn key(self) -> laravel::Result<String> {
-        self.record.ok_or_else(|| laravel::abort(404))
-    }
-}
-
 /// The states of the table's expansion's entries on one record, `GET
-/// {panel}/{resource}/expansion?record={key}`, as [`schema::EntryStates`] in JSON, which a row asks
-/// for as it expands. The record is found within the list's query, under the policy's `view_any`, for
-/// a guest too on a panel with [`guest_access`](Panel::guest_access). A request without a record, for
-/// a record outside the query, or for a table that doesn't expand, is a `404`. The answer is never
-/// cached.
+/// {panel}/{resource}/{key}/expansion`, as [`schema::EntryStates`] in JSON, which a row asks for as it
+/// expands. The record is found within the list's query, under the policy's `view_any`, for a guest
+/// too on a panel with [`guest_access`](Panel::guest_access). A request for a record outside the
+/// query, or for a table that doesn't expand, is a `404`. The answer is never cached.
 pub(crate) async fn expansion<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
-    Params(Segments(slug)): Params<Segments<String>>,
-    Query(query): Query<RecordQuery>,
+    Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let key = query.key()?;
     let user = request.user::<U>().await?;
     let resource = match &user {
         Some(user) => panel.resource_at(user, &slug).await?,
@@ -805,20 +789,18 @@ async fn guest_record_page<U: PanelUser>(
         .into_response())
 }
 
-/// What the record's View page shows of it in a modal, `GET {panel}/{resource}/record-view?record={key}`,
+/// What the record's View page shows of it in a modal, `GET {panel}/{resource}/{key}/record-view`,
 /// as a [`RecordView`](schema::props::RecordView) in JSON, which a `ViewAction` that opens in one and
 /// a row that previews its record read: its infolist with every lazy section's entries, or else its
 /// form read-only with the labels of its relationship selects' records and its files' URLs, under the
 /// policy's `view`, as the View page shows them, and as a guest may see them on a panel with
-/// [`guest_access`](Panel::guest_access). A request without a record, or for one outside the user's
-/// query scope, is a `404`. The answer is never cached.
+/// [`guest_access`](Panel::guest_access). A request for a record outside the user's query scope is a
+/// `404`. The answer is never cached.
 pub(crate) async fn record_view<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
-    Params(Segments(slug)): Params<Segments<String>>,
-    Query(query): Query<RecordQuery>,
+    Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let key = query.key()?;
     let view = match request.user::<U>().await? {
         Some(user) => member_record_view(&panel, &user, &panel.resource_at(&user, &slug).await?, &key).await?,
         None if panel.auth.guest_access => guest_record_view(&panel, panel.find(&slug)?, &key).await?,

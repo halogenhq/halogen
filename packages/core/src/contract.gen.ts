@@ -4650,7 +4650,7 @@ export interface OauthClientInfo {
     name: string;
 }
 /**
- * What a record's View page shows of it in a modal, `GET {resource}/record-view?record={key}`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.
+ * What a record's View page shows of it in a modal, `GET {resource}/{key}/record-view`, which a `ViewAction` that opens in one and a row that previews its record read, under the policy's `view`: the record's infolist with every lazy section's entries, or else its form read-only with the labels and URLs that the form shows.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
  * via the `definition` "RecordView".
@@ -9516,7 +9516,7 @@ export interface Action {
      */
     queued?: boolean;
     /**
-     * Whether the modal opens with what `GET {resource}/action-modal` answers for its record: the input
+     * Whether the modal opens with what `GET {resource}/{key}/action-modal` answers for its record: the input
      * it starts from, its heading and description, or its content's entries.
      */
     recordModal?: boolean;
@@ -10739,8 +10739,8 @@ export interface ActionGroup {
 }
 /**
  * What an action's modal shows of one record, which the modal reads as it opens, under the run's
- * authorization: `GET {resource}/action-modal?action={name}&record={key}`, or a relation manager's
- * `GET {resource}/{key}/relations/{relation}/action-modal`, with a footer action's parent input as
+ * authorization: `GET {resource}/{key}/action-modal?action={name}`, or a relation manager's `GET
+ * {resource}/{key}/relations/{relation}/{related}/action-modal`, with a footer action's parent input as
  * JSON in `input`. A refusal is a `403` with an `ErrorResponse`, a footer action's invalid parent
  * input a `422` with a `ValidationErrorResponse`, and an unknown action or record a `404`.
  *

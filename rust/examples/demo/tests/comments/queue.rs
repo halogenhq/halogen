@@ -432,7 +432,7 @@ async fn a_row_selects_on_a_click_and_expands_to_the_whole_comment(app: Applicat
 
     // The row reads its entries as it expands.
     let expanded = app
-        .get(format!("/admin/forge/comments/expansion?record={}", comment.id))
+        .get(format!("/admin/forge/comments/{}/expansion", comment.id))
         .acting_as_past_challenge(&moderator)
         .await;
     expanded.assert_ok();

@@ -1,13 +1,12 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A row of the comments queue expands to the whole comment, which it reads as JSON as it expands: a moderator expands the first comment and reads its body, and an expansion that names no record is missing. No cache keeps the answer.",
+    "description": "A row of the comments queue expands to the whole comment, which it reads as JSON as it expands: a moderator expands the first comment and reads its body, and a comment that doesn't exist has no expansion. No cache keeps the answer.",
     "persona": "moderator",
     "steps": [
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/comments/expansion",
-                "query": { "record": "1" },
+                "path": "/admin/forge/comments/1/expansion",
                 "headers": { "Accept": "application/json" }
             },
             "response": {
@@ -25,7 +24,7 @@
         {
             "request": {
                 "method": "GET",
-                "path": "/admin/forge/comments/expansion",
+                "path": "/admin/forge/comments/0/expansion",
                 "headers": { "Accept": "application/json" }
             },
             "response": { "status": 404 }

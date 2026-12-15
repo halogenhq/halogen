@@ -165,7 +165,10 @@ func IsReserved(segment string) bool {
 
 // recordSegments are the second segments of a record's own paths, which a
 // nested resource's or a record page's slug would answer in their place.
-var recordSegments = []string{"create", "edit", "columns", "fields", "actions", "action-downloads", "relations", "discussion", "access-tokens", "ai-clients"}
+var recordSegments = []string{
+	"create", "edit", "action-modal", "expansion", "record-view", "columns", "fields", "actions", "action-downloads",
+	"relations", "discussion", "access-tokens", "ai-clients",
+}
 
 // IsRecordSegment reports whether segment is the second segment of one of a
 // record's own paths.

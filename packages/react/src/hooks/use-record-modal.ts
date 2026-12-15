@@ -19,7 +19,7 @@ export type Loaded = { loading: boolean; modal?: ActionModal };
 type Options = {
     // Whether the modal depends on its record, or else shows nothing of it.
     loads: boolean;
-    // The resource's URL, or a relation manager's, whose `action-modal` endpoint answers the modal.
+    // The resource's URL, or a relation manager's, under which the record's `action-modal` answers the modal.
     resourceUrl: string;
     // The action's name, a footer action's after its parent's, as `publish.schedule-post`.
     action: string;
@@ -34,10 +34,10 @@ type Options = {
     onInvalid?: (errors: Record<string, string>) => void;
 };
 
-// The record's modal of `action` on the record `key`, when the modal `loads` it, from `GET {resourceUrl}/action-modal`,
-// each time the modal opens, as the record may have changed since. The server authorizes it as the run, so a refusal
-// shows its message as a toast, and a footer action's invalid parent input shows its fields' errors in the parent's
-// modal through `onInvalid`.
+// The record's modal of `action` on the record `key`, when the modal `loads` it, from
+// `GET {resourceUrl}/{key}/action-modal`, each time the modal opens, as the record may have changed since. The server
+// authorizes it as the run, so a refusal shows its message as a toast, and a footer action's invalid parent input shows
+// its fields' errors in the parent's modal through `onInvalid`.
 export function useRecordModal({
     loads,
     resourceUrl,
@@ -55,8 +55,9 @@ export function useRecordModal({
         if (!loads || !open || key === undefined) return;
         setLoaded({ loading: true });
         const controller = new AbortController();
-        const params = { action, record: key, ...(parentInput && { input: JSON.stringify(parentInput) }) };
-        getJson<ActionModal>(`${resourceUrl}/action-modal`, { params, signal: controller.signal })
+        const url = `${resourceUrl}/${encodeURIComponent(key)}/action-modal`;
+        const params = { action, ...(parentInput && { input: JSON.stringify(parentInput) }) };
+        getJson<ActionModal>(url, { params, signal: controller.signal })
             .then((modal) => setLoaded({ loading: false, modal }))
             .catch((failure: unknown) => {
                 if (controller.signal.aborted) return;

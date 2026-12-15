@@ -706,7 +706,7 @@ type RelationManagerTable struct {
 }
 
 // RecordView is what a record's View page shows of it in a modal, `GET
-// {resource}/record-view?record={key}`, under the policy's `view`: the record's infolist with every
+// {resource}/{key}/record-view`, under the policy's `view`: the record's infolist with every
 // lazy section's entries, or else its form read-only with the labels and URLs that the form shows.
 type RecordView struct {
 	// EntryURLs is the URLs that the record's entries link to, by name.

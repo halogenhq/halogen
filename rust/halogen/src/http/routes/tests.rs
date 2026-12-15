@@ -358,18 +358,22 @@ async fn the_reserved_segments_are_those_of_the_registered_routes(app: Applicati
 }
 
 #[laravel::test(app = application)]
-async fn a_resource_answers_its_json_reads_beside_its_pages_and_under_its_parent_records(app: Application) {
+async fn a_records_json_reads_answer_under_the_record_where_no_key_is_their_name(app: Application) {
     let uris: BTreeSet<String> = app.routes().iter().map(|route| route.uri.clone()).collect();
-    for path in [
-        "/{resource}/action-modal",
-        "/{resource}/expansion",
-        "/{resource}/record-view",
-        "/{resource}/{key}/relations/{relation}/action-modal",
-        "/{parent}/{parent_key}/{resource}/action-modal",
-        "/{parent}/{parent_key}/{resource}/expansion",
-        "/{parent}/{parent_key}/{resource}/record-view",
-    ] {
-        let uri = format!("/admin/{{tenant}}{path}");
-        assert!(uris.contains(&uri), "{uri} in {uris:#?}");
+    for read in ["action-modal", "expansion", "record-view"] {
+        for (path, answers) in [
+            ("/{resource}/{key}", true),
+            ("/{parent}/{parent_key}/{resource}/{key}", true),
+            (
+                "/{resource}/{key}/relations/{relation}/{related}",
+                read == "action-modal",
+            ),
+            ("/{resource}", false),
+            ("/{parent}/{parent_key}/{resource}", false),
+            ("/{resource}/{key}/relations/{relation}", false),
+        ] {
+            let uri = format!("/admin/{{tenant}}{path}/{read}");
+            assert_eq!(uris.contains(&uri), answers, "{uri} in {uris:#?}");
+        }
     }
 }
