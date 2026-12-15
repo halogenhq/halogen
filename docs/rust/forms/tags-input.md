@@ -45,21 +45,21 @@ error[E0277]: a tags input can't write a column of type `String`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Suggested tags](#suggestions) | `suggestions` | texts | Offer matching text. |
-| [Tag commit keys](#split_keys) | `split_keys` | `SplitKey`s | Add keys that finish a tag. |
-| [Text before a tag](#tag_prefix) | `tag_prefix` | `impl Into<String>` | Prefix each chip. |
-| [Text after a tag](#tag_suffix) | `tag_suffix` | `impl Into<String>` | Append text to each chip. |
-| [Chip color](#color) | `color` | `Color` | Colour the chips. |
-| [Minimum count](#min_items) | `min_items` | `u32` | Set a minimum count. |
-| [Maximum count](#max_items) | `max_items` | `u32` | Limit additions. |
-| [Rules for each tag](#tag_rules) | `tag_rules` | `Rule`s | Check each tag. |
-| [Stored order](#reorderable) | `reorderable` | None | Limit processing work. |
-| [Movement buttons](#reorderable_with_buttons) | `reorderable_with_buttons` | None | Remove the processing cap. |
-| [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Allow dragging. |
-| [Unbounded processing](#without_max_items_for_processing) | `without_max_items_for_processing` | None | Offer movement buttons. |
-| [Whitespace removal](#trim) | `trim` |  | Trim each submitted tag. |
-| [Preserved whitespace](#without_trim) | `without_trim` | None | Keep submitted spaces. |
-| [Character removal](#strip_characters) | `strip_characters` | characters | Remove listed characters. |
+| [Suggested tags](#suggestions) | `suggestions` | texts | Offers matching text. |
+| [Tag commit keys](#split_keys) | `split_keys` | `SplitKey`s | Adds keys that finish a tag. |
+| [Text before a tag](#tag_prefix) | `tag_prefix` | `impl Into<Label>` | Shows text before each chip's value. |
+| [Text after a tag](#tag_suffix) | `tag_suffix` | `impl Into<Label>` | Shows text after each chip's value. |
+| [Chip color](#color) | `color` | `Color` | Colors the chips. |
+| [Minimum count](#min_items) | `min_items` | `u32` | Sets the fewest tags of a list. |
+| [Maximum count](#max_items) | `max_items` | `u32` | Sets the most tags of a list. |
+| [Rules for each tag](#tag_rules) | `tag_rules` | `Rule`s | Checks each tag. |
+| [Stored order](#reorderable) | `reorderable` | None | Lets the user drag tags into order. |
+| [Movement buttons](#reorderable_with_buttons) | `reorderable_with_buttons` | None | Adds buttons that move a tag. |
+| [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Caps the tags a request may send. |
+| [Unbounded processing](#without_max_items_for_processing) | `without_max_items_for_processing` | None | Removes that cap. |
+| [Whitespace removal](#trim) | `trim` | None | Trims each submitted tag. |
+| [Preserved whitespace](#without_trim) | `without_trim` | None | Keeps submitted spaces. |
+| [Character removal](#strip_characters) | `strip_characters` | characters | Removes the listed characters. |
 
 [Field basics](field-basics.md) covers shared options. See [Validation rules](validation-rules.md) for list errors.
 
@@ -91,7 +91,7 @@ This customer field accepts comma and space alongside `Enter`. With `SplitKey::T
 
 ## Look
 
-Change chip presentation without changing the stored text.
+These options change how the chips look and leave the stored tags alone. The text around a tag takes words or a [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Text before a tag [#tag_prefix]
 
@@ -111,7 +111,7 @@ Append a space and `customer` to show `vip customer` for the same tag.
 
 ### Chip color [#color]
 
-Import `halogen::Color` to replace the neutral chip colour. This form combines `Color::Info` with the hash prefix.
+Import `halogen::Color` to replace the neutral chip color. This form combines `Color::Info` with the hash prefix.
 
 ::include[../../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/7]{meta='preview="A Tags input with blue wholesale and vip chips, each with a # before the tag."'}
 
@@ -167,7 +167,7 @@ The order the user chooses becomes the stored sequence.
 
 ### Movement buttons [#reorderable_with_buttons]
 
-`reorderable_with_buttons` adds up and down buttons alongside the handles.
+`reorderable_with_buttons` adds backward and forward buttons alongside the handles.
 
 ::include[../../../rust/examples/shop/docs/forms-rich-fields/src/tags_input.rs#forms/tags-input/10]{meta='preview="Wholesale and vip tags with drag handles and backward and forward movement controls."'}
 
