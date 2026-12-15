@@ -1,0 +1,82 @@
+# P74: Performance
+
+- **Status:** todo
+- **Effort:** 21 tasks in five waves: seven large, ten medium and four small.
+- **Source:** the maintainer's request of 2026-12-16 to measure Halogen against similar panels and make it as light and fast as it can be, with any depth of change allowed (D74). Two analyses of `main` at `fe96eb6b8` hold the evidence: the [browser](../research/performance-browser-2026-12-16.md) and the [server and the build](../research/performance-server-and-build-2026-12-16.md).
+- **Milestone:** M6, waves E1 to E5, released as 0.5.0
+- **Depends on:** P73 merged and 0.4.0 released. Y4 waits for it. It takes P38 T38.12 and T38.13, and finishes P73 T73.1.
+- **Upstream:** U61 and its Go counterpart (a session that a request leaves unchanged), U65 (a stored `tsvector`), U22 and LG8 (nulls order). None of them blocks the phase.
+- **Priority:** must-v1
+- **Goal:** a panel loads what its page shows and nothing else, renders what changed and nothing else, reads lists from indexes, and compiles its engine once. The look, the behaviour, accessibility, plugins and the way a resource is declared stay.
+
+## Rules
+
+- **Measure, change, measure.** Each task names its number. It is read before the change and after it, in the same harness, and both go into the task's outcome. A task whose first number shows no cost is closed with that number.
+- **Counts and bytes are gates, milliseconds are reports.** Hosted runners are too noisy to fail a build on time.
+- **Standard over custom.** Each design is the documented one of the tool it uses: React's context guidance, TanStack Table's atoms, Rolldown's `codeSplitting`, Inertia's layouts and once props, each database's own index and null order rules.
+- **No compiler flags, caches or limits in place of a fix.**
+- **Both editions move together,** with an HTTP case or a parity case where the wire or the behaviour is shared.
+- **Each step ships alone.** No branch holds a rewrite for longer than its wave.
+- **The contract is the wire** (D31). T74.8 and T74.9 change it, with the corpus and both copies in the same commit.
+
+## Tasks
+
+| Task | Scope | Size | Wave | Status |
+|---|---|---|---|---|
+| T74.1 | **A trace in the browser suite.** Request depth, requests, bytes, long tasks, event durations and React commits on The Forge's dashboard, posts list and post edit, cold and repeated. `size-limit` per page over the manifest's static closure, layout included (T38.13) | M | E1 | todo |
+| T74.2 | **Plans and gaps in the benches.** MySQL's plans, for its 166 s filter and 93.6 s dashboard. Go's deep page, last page, edit, save and dashboard. A CPU and allocation profile of the list and the bell in both editions | M | E1 | todo |
+| T74.3 | **Work that the response names starts at once.** The layout is a static import of its page, `resolve` starts the controls and charts that the props name, a modal's chunk and its data load together | M | E1 | todo |
+| T74.4 | **Stable contexts.** The locale and the panel in their own contexts, a row's selection read from the table's atoms, the shell in memoized parts, and a lint that keeps `usePage()` out of cells | M | E1 | todo |
+| T74.5 | **The draft and autosave timers in core's form session.** A draft is remembered when typing pauses, before a visit and when the page is hidden | S | E1 | todo |
+| T74.6 | **The bundle cut by page family.** Rolldown groups, the table, relation managers, dashboard filters, wizard and conflict dialog lazy, files compressed once at build, one `cn` engine, the text font preloaded if the trace supports it | M | E1 | todo |
+| T74.7 | **Requests that only read the session.** See the notes | L | E2 | todo |
+| T74.8 | **Icons as data.** The props that carry an icon's name carry its drawing, and the shell paints it (D13) | M | E2 | todo |
+| T74.9 | **The catalog as an asset.** One hashed module per locale in place of the `translations` prop | M | E2 | todo |
+| T74.10 | **Navigation asks once.** A key for the navigation that every process agrees on, and links that carry the list's remembered query | S | E2 | todo |
+| T74.11 | **Fields bind to their own state.** The session publishes per field and per item; a keystroke renders its field and what depends on it | L | E3 | todo |
+| T74.12 | **One tooltip, menu and shortcut registry per table** | M | E3 | todo |
+| T74.13 | **Server rendering as an opt-in.** See the notes | L | E3 | todo |
+| T74.14 | **A search is a union of key sets,** one per index, ranking only the full-text matches (T38.12). The stored vector follows U65 | M | E4 | todo |
+| T74.15 | **Each engine's own nulls order,** by the analysis's table (R2), with the indexes that serve The Forge's lists and a `doctor` check of a list's whole default order | M | E4 | todo |
+| T74.16 | **Counts and pages in Go as in Rust:** the contract's `total` reused, the count beside the page, the far half read from its end. Tab badges in one query in both editions. Counts stay exact (D74) | S | E4 | todo |
+| T74.17 | **Summaries:** one query for a page's groups, and the summary of all matches as a deferred prop | S | E4 | todo |
+| T74.18 | **One answer per request to what a user may see.** The schema's key hashes that and a boot revision, so the schema is built only when the browser lacks it (T47.1) | L | E4 | todo |
+| T74.19 | **A row encodes the columns it shows,** its version read from its column, its abilities resolved once, related sorts in Go as a join, global search ordered | L | E4 | todo |
+| T74.20 | **Go's engine compiled once.** See the notes | L | E5 | todo |
+| T74.21 | **Rust's engine compiled once,** with the rest of P73 T73.1. See the notes | L | E5 | todo |
+
+## Notes
+
+**T74.7, requests that only read the session.** A session's requests run one at a time, since both frameworks write the whole session back after each one. A deferred prop, a partial reload that only reads, a poll and a JSON read load the session, and neither age its flash, save it nor lock it.
+- Both editions publish the store's interface (`SessionStore`, `session.Store`), so the lane first checks whether a store that skips a reading request's write is enough. If it isn't, the panel's stack carries a middleware of its own (D38). No internals.
+- What counts as reading is decided by the route and the method, never by what the handler happened to do. A handler that flashes is a writer, and a test proves that a reading request can't write.
+- The session then expires on time under a live table, a poll or the bell. The renderer sends the user to the login as it does for any expired session.
+- The client's own queue goes (`packages/core/src/writes.ts`): no background request can take a save's toast.
+- Each widget keeps its deferred group, so a slow one holds back none. Badges and counts share one.
+- **Done when:** the dashboard's last widget arrives in about the time of the slowest, two overlapping writes still keep both, and an idle session with a live table ends at its lifetime.
+
+**T74.13, server rendering as an opt-in.** Off by default: a panel stays one binary with no Node process. `Panel::ssr()` in Rust and `Panel.SSR()` in Go turn on the edition's documented Inertia SSR.
+- Every component renders without a DOM. A plugin's component or a custom element that can't is drawn in the browser.
+- The painted shell stays for a panel without it, and for a page whose render fails.
+- The trace reports first rows and first usable input, with it and without it, and the docs state both.
+
+**T74.20, Go's engine compiled once.** Every package that names a panel compiles Halogen's generic code again: `go build ./...` of Go Shop takes 11m44s on a hosted runner, and its tests take 50 s of their own. The engine becomes one non-generic type under thin typed setters of `Panel[U]` and `Resource[M, U]`, which stay generic so that a resource of another user type doesn't compile.
+1. Samples return `laravel.Package` where the caller only registers the panel, once one caller's numbers show that it helps.
+2. The pilot: `resourcePages` without type parameters. Its numbers decide the order of the rest.
+3. The panel's engine, the model's operations and the read path, the write path, then transfers, relations, stores and search, one pull request each.
+- E4 writes T74.14 to T74.19 in Go as functions without type parameters, so nothing is written twice.
+- **Done when:** the root package's generic code is the typed surface alone, and Go Shop's build time is recorded before and after each step.
+
+**T74.21, Rust's engine compiled once.** T73.1's target stands, with one rule added: a function generic over `R: ModelResource` is a shim whose body calls a function that isn't. Otherwise each body still compiles once per resource in the host.
+- It needs a lane that may compile, on a hosted runner.
+- **Done when:** T73.1's own criteria hold, `cargo llvm-lines` on The Forge shows no engine body per resource, and the cost of one more resource in a crate is recorded before and after.
+
+## Order
+
+1. **E1:** T74.1 and T74.2 first, since every other task reads its numbers there. Then T74.3 ‖ T74.4 ‖ T74.5 ‖ T74.6.
+2. **E2:** T74.7 ‖ T74.8 ‖ T74.9 ‖ T74.10. T74.8 and T74.9 share the contract and one lane.
+3. **E3:** T74.11 ─▶ T74.12, beside T74.13.
+4. **E4:** T74.14 ‖ T74.15 ‖ T74.16, T74.17 ‖ T74.18 ─▶ T74.19.
+5. **E5:** T74.20 ‖ T74.21.
+
+After E5 the traces and benches run again on the same machine, and `docs/*/concepts/performance.md` is rewritten from them.

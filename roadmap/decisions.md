@@ -699,6 +699,26 @@ Why: the previous workflows ran 53 legs and about 1,921 job-minutes on every pus
 Amends:
 - **D8:** the release branch's CI is ci.yml with the full matrix, and `craft publish` waits for its `ci` and `pack` checks alone.
 
+### D74: Performance is measured, then rebuilt where it is slow
+
+On 2026-12-16 the maintainer asked for Halogen to be measured against similar panels and made as light and fast as it can be, and allowed any depth of change, a rewrite or a new architecture included, for the correct design: no hacks, no custom machinery, no quick wins. P74 carries it out, the browser first, then the server on large tables, then build time, after 0.4.0 and for 0.5.0.
+
+The maintainer chose:
+- **Counts stay exact by default.** `count_limit` remains a table's opt-in, so every list has its total and its last page.
+- **Server rendering is an opt-in.** A panel never needs Node; one that wants its rows in the first paint turns it on.
+- **A session ends on time.** A request that only reads the session doesn't extend it, so a live table left open logs out when its session expires.
+- **The comparison is published after the work,** measured again, with its method and what Halogen loses. Its first results and its kit stay outside the repository until then.
+
+Settled on the evidence of the two analyses:
+- **No framework is replaced.** Inertia, React, TanStack Table, UI SDK, the contract and the HTTP layer stay.
+- **An icon travels as its drawing,** read from the data that Lucide publishes. This amends D13, whose names stay in the builders and the contract.
+- **The catalog is a hashed asset** rather than a page prop. This amends D17's transport, not its keys.
+- **Lists sort the same on every engine,** so an ascending sort keeps nulls last on MariaDB too, which can't index it.
+- **Go checks a panel's user type when it compiles:** `Panel[U]` stays generic over an engine that isn't.
+- **Not built:** a bulk delete that skips a model's hooks, and lists whose policies see part of a record.
+
+Why: each slow path has one root cause in how Halogen declares its data, cuts its bundle or places its generic code, and the analyses found none in the frameworks under it.
+
 ### D34: Open-core boundary
 
 Core ships complete contracts and the features users reach for daily, free: write events (D25) and the activity log built on them (P53), `Resource<U>`, per-viewer table layout and saved views, private or shared through the server (D22), the plugin platform (P65), and Halogen's AI, in v1: the MCP server, AI access, generative UI, the in-panel assistant and dev-time MCP (D46–D53, D60). The official plugins are free and in v1 too (P66, D61).
