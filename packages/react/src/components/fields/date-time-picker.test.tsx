@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { FieldBase } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { checkPattern } from '@ui-sdk/core/testing';
@@ -193,9 +191,6 @@ describe('DateTimePickerField, designed', () => {
     });
 });
 
-// The design tokens, which the tests read beside the package, as its own stylesheet does.
-const tokens = readFileSync(join(process.cwd(), '../core/css/tokens.css'), 'utf8');
-
 const startPicker: FieldBase & { inputWidth: string } = {
     name: 'starts_at',
     label: 'Starts at',
@@ -219,14 +214,12 @@ function DatePicker({ component, error }: { component: typeof startPicker; error
 }
 
 describe("the calendar's month (UX-002)", () => {
-    it('sizes its cells from a control height that the tokens define', async () => {
+    it("sizes its cells by the density's small control height", async () => {
         render(<DatePicker component={{ ...startPicker, withoutTime: true } as typeof startPicker} />);
         fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Starts at' }));
         const grid = await screen.findByRole('grid');
         const calendar = grid.closest<HTMLElement>('[data-slot="calendar"]')!;
-        const [, token] = /^var\((--[\w-]+)\)$/.exec(calendar.style.getPropertyValue('--cell-size')) ?? [];
-        expect(token).toBeTruthy();
-        expect(tokens).toMatch(new RegExp(`${token}:`));
+        expect(calendar.style.getPropertyValue('--cell-size')).toBe('var(--control-h-sm)');
     });
 });
 
