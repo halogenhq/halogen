@@ -450,7 +450,7 @@ pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) 
         (QueuedKind::Bulk, _) => {
             outcome.titles.success = run.success_title.clone().map(Label::from);
             outcome.titles.failure = run.failure_title.clone().map(Label::from);
-            crate::http::handlers::bulk_action_runs::summary(&panel, &run.action, &run.label, &outcome)
+            crate::http::bulk_summary(&panel, &run.action, &run.label, &outcome)
         }
     };
     Ok(notification)

@@ -92,13 +92,15 @@ pub(crate) const TENANT_ROOT_SEGMENTS: [&str; 6] = [
     "manifest.webmanifest",
 ];
 
-// The routes of the features that the panel's builder turns on, which it keeps until the panel routes.
+// The routes of the features that the panel's builder turns on, which it keeps until the panel routes,
+// and the pages that a module outside `http` links to.
+pub(crate) use crate::http::handlers::activity::index as activity_page;
 pub(crate) use crate::http::handlers::auth::routes as login;
 pub(crate) use crate::http::handlers::email_changes::{
     links as email_change_links, revert_routes as email_change_revert, verify_routes as email_change_verify,
 };
 pub(crate) use crate::http::handlers::impersonations::{
-    start_routes as impersonation_start, stop_routes as impersonation_stop,
+    link as impersonation_link, start_routes as impersonation_start, stop_routes as impersonation_stop,
 };
 pub(crate) use crate::http::handlers::password_resets::routes as password_reset;
 pub(crate) use crate::http::handlers::registrations::routes as registration;

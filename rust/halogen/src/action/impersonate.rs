@@ -1,17 +1,11 @@
 //! The action that acts as another user, on the records of a resource of the panel's users.
 
 use laravel::auth::Access;
-use laravel::prelude::*;
-use laravel::url;
 
 use super::{Action, ActionDefinition, ActionName, ActionResult};
+use crate::Icon;
 use crate::auth::{HasImpersonation, user_param};
-use crate::http::handlers::impersonations;
 use crate::resource::ModelResource;
-use crate::{Icon, PanelId};
-
-/// How long the link that the run leads to works: the run itself sends the browser there.
-const LINK_SECONDS: i64 = 60;
 
 /// Acts as the record's user, as Filament's impersonation plugins do: the panel then shows what that
 /// user sees, with a banner that offers to stop, until the impersonator stops. It runs on the records
@@ -70,9 +64,4 @@ where
             .ok_or_else(|| laravel::Error::msg("`ImpersonateAction` needs the panel's `impersonation()`"))?;
         Ok(ActionResult::none().redirect_external((routes.link)(user_param(record)?)?))
     }
-}
-
-/// The signed link that starts impersonating the user `user` in the panel `I`, which the run leads to.
-pub(crate) fn link<U: HasImpersonation, I: PanelId>(user: String) -> laravel::Result<String> {
-    url::temporary_signed_route(impersonations::store::<U, I>, LINK_SECONDS.seconds(), user)
 }

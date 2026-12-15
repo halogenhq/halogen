@@ -281,7 +281,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self.auth.impersonation = Some(ImpersonationRoutes {
             start: routes::impersonation_start::<U, I>,
             stop: routes::impersonation_stop::<U, I>,
-            link: crate::action::impersonate::link::<U, I>,
+            link: routes::impersonation_link::<U, I>,
         });
         self.bind("its impersonation");
         self

@@ -8,6 +8,7 @@ use laravel::auth::Authenticatable;
 use laravel::rate_limit::{self, Limit};
 use serde::Serialize;
 
+pub(crate) use self::handlers::bulk_action_runs::summary as bulk_summary;
 pub(crate) use self::handlers::dashboard::show as home;
 use crate::panel::AnyPanel;
 use crate::{Notification, PanelId, Status};
