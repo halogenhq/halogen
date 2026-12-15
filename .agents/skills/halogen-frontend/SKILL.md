@@ -201,7 +201,7 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 |---|---|---|
 | The JavaScript that a page loads before it shows, for the entry, the login, the dashboard, a list, Create, Edit and View | `packages/react/.size-limit.js`, in kB of Brotli at level 11 | `npm run size --workspace @halogenhq/react` on a build, in the `frontend` job |
 | The round trips, requests and bytes of a page of The Forge, cold and repeated | `conformance/browser/trace-budgets.ts` | The trace (`testing-halogen`) |
-| React's commits for a letter, a selection and a badge response | `packages/react/src/commits.test.tsx` | `npm test`, whose counts the `frontend` job prints as notices |
+| What a letter, a selection, a poll and a badge response render | `resource-form.test.tsx`, `data-table-renders.test.tsx` and `app-layout-renders.test.tsx` | `npm test` |
 
 - A page's size counts the static closure of the entry, the page and its layout in the bundle's Vite manifest, each shared file once. It names no chunk, so a split or a renamed file needs no change there. A page joins with its component.
 - A limit goes down with the work that lowers its number. A raised one comes with its measurement and its reason in the commit.

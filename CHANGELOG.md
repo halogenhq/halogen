@@ -4,6 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `@halogenhq/core` exports `keepSame`, which keeps the identity of the values that a response brings unchanged.
+
+### Changed
+
+- A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
+- A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
+- The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, options that `useFormStore` takes too. `FormStore.autosave` is the last autosave's status, where it was a function.
+
+### Fixed
+
+- A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
+
 ## [0.4.0] - 2026-12-16
 
 [Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).
@@ -19,7 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Table::search_engine(Post::search)` searches a `#[model(searchable)]` model's search engine, behind the `search` feature.
 - `halogen::store` exports every store trait: `DatabaseNotificationStore`, `ActivityLogStore`, `DiscussionStore`, `CollaborationDraftStore`, `SavedViewStore`, `AccessTokenStore`, `OauthStore` and `EnterpriseIdentityStore`, beside `RecordStore`.
 - The contract's request bodies `BulkActionRun`, `BulkSelection`, `SavedViewWrite` and `DiscussionMessageWrite`, `UploadTarget` and `RecordView`, with their Rust and Go types.
-- `@halogenhq/core` exports `requestJson`, `errorMessage`, `fieldErrors` and `keepSame`.
+- `@halogenhq/core` exports `requestJson`, `errorMessage` and `fieldErrors`.
 - `@halogenhq/react` exports `FilterButton`, `FilterChips`, `ActionButtonProps` and `SectionProps`.
 - `@halogenhq/core`'s `rich-content` utility styles a rich editor's HTML and rendered Markdown, and `.color-{name}` binds a built-in color's `--tone` variables.
 - `halogen::testing::FieldPath` names a field in a repeater's items (`FieldPath::item`), a builder's blocks (`FieldPath::block`) or a relationship select (`FieldPath::relationship`), and `EntryName` a relationship's or a computed entry (`EntryName::relationship`, `EntryName::computed`).
@@ -44,10 +58,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Panel::oauth` names the OAuth server's tables.
 - `check_current_password` lives in `halogen::auth`.
 - `@halogenhq/core/form-session`'s `createFormSession` runs a form on Inertia's core router, its `http` client and Precognition, with `subscribe` and `getSnapshot` for any renderer.
-- `useFormStore` binds the form session and takes one options object: `useFormStore({ components, operation, record, endpoint, live, actions, draft, draftKey, autosave })`.
-- The form session keeps the draft under `draftKey` and autosaves after `autosave.delay`, and `FormStore.autosave` is the last autosave's status.
-- A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
-- A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
+- `useFormStore` binds the form session and takes one options object: `useFormStore({ components, operation, record, endpoint, live, actions, draft })`.
 - `FormStoreValues` is `FormValues`, the one type of a form's values.
 - `@halogenhq/core` depends on `laravel-precognition`.
 - `halogen::testing::HttpCases` runs each HTTP case as a test of its own from a target with `harness = false`, with the case's `env`, and `only`, `except`, `known_missing` and `acting_as_first` replace `case`, `HttpCase` and `assert_passes`.
@@ -156,7 +167,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A cached widget's key no longer depends on the toolchain that built the application.
 - The dates of access tokens, connected AI clients and passkeys follow the panel's formatting locale, not the browser's.
 - The table of contents marks a section whose heading holds a line break.
-- A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 
 ## [0.3.0] - 2026-12-15
 
