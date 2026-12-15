@@ -18,7 +18,7 @@ export default defineConfig({
             tsconfigPath: './tsconfig.json',
             entryRoot: 'src',
             include: ['src'],
-            exclude: ['src/**/*.test.*', 'src/test/**', 'src/app.tsx'],
+            exclude: ['src/**/*.test.*', 'src/**/*.test-d.*', 'src/test/**', 'src/app.tsx'],
         }),
     ],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },

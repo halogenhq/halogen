@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [0.3.0] - 2026-12-15
 
-[Upgrade to 0.3](docs/rust/upgrade/0-3.md).
+[Upgrade to 0.3](https://halogenhq.dev/rust/docs/0.x/upgrade/0-3).
 
 ### Added
 
@@ -220,7 +220,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `make:halogen-resource` stops generating `columns!` declarations; applications remove their existing invocations.
 - `halogen::table` stops exporting `limited_total` and `reversed_window`.
 - `Export::into_queued` becomes private and `Resource::forget_imported_rows` leaves the public API. `halogen:prune` cleans up import receipts.
-- Core exports helpers by name. The [upgrade guide](docs/rust/upgrade/0-3.md#removed-exports) lists the exports removed from `@halogenhq/core` and `@halogenhq/core/table`.
+- Core exports helpers by name. The [upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade/0-3#removed-exports) lists the exports removed from `@halogenhq/core` and `@halogenhq/core/table`.
 
 ### Fixed
 
@@ -285,7 +285,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [0.2.0] - 2026-12-10
 
-[Upgrade to 0.2](docs/rust/upgrade/0-2.md).
+[Upgrade to 0.2](https://halogenhq.dev/rust/docs/0.x/upgrade/0-2).
 
 ### Added
 

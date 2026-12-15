@@ -1,10 +1,10 @@
 # @halogenhq/core
 
-[![npm](https://img.shields.io/npm/v/@halogenhq/core)](https://www.npmjs.com/package/@halogenhq/core) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/main/shared/javascript-core)
+[![npm](https://img.shields.io/npm/v/@halogenhq/core)](https://www.npmjs.com/package/@halogenhq/core) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/0.x/shared/javascript-core)
 
 Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-This package supplies schema types, form and table logic, the component registry, design tokens and translations. It has no UI framework dependency. Use it when building a renderer, plugin or custom component.
+This package supplies the schema types, the form and table logic, the component registry, the design tokens and the translations. It has no UI framework dependency. Use it to build a renderer, a plugin or a custom component.
 
 ## Install
 
@@ -16,7 +16,7 @@ Keep it on the same Halogen release as your backend and renderer.
 
 ## Example
 
-Format a price with the panel's formatting locale:
+Format a price in the panel's formatting locale:
 
 ```ts
 import { formatNumber } from '@halogenhq/core';
@@ -24,7 +24,7 @@ import { formatNumber } from '@halogenhq/core';
 const price = formatNumber(125050, { currency: 'USD', divideBy: 100 }, 'en-US');
 ```
 
-Read the [core reference](https://halogenhq.dev/docs/main/shared/javascript-core) for exports and the [custom component guide](https://halogenhq.dev/docs/main/shared/custom-components) for integration.
+The [core reference](https://halogenhq.dev/docs/0.x/shared/javascript-core) lists the exports, and the [custom component guide](https://halogenhq.dev/docs/0.x/shared/custom-components) shows how a component joins the panel.
 
 ## License
 
