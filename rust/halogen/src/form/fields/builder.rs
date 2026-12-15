@@ -179,7 +179,7 @@ impl<M, E: Blocks> Builder<M, E> {
             name: block.name.into(),
             label: String::new(),
             icon: block.icon,
-            group: block.group.map(Into::into),
+            group: None,
             max_items: block.max_items,
             columns: schema.columns,
             children: schema.components,
@@ -187,6 +187,7 @@ impl<M, E: Blocks> Builder<M, E> {
         self.blocks.push(BlockForm {
             name: block.name,
             label,
+            group: block.group,
             max_items: block.max_items,
             form: Arc::new(form),
         });
@@ -366,6 +367,7 @@ impl<M, E> Builder<M, E> {
                 .zip(&self.blocks)
                 .map(|(schema, block)| schema::BuilderBlock {
                     label: block.label.text(),
+                    group: block.group.as_ref().map(Label::text),
                     ..schema.clone()
                 })
                 .collect(),
@@ -404,7 +406,7 @@ pub struct Block<E, B> {
     label: &'static str,
     custom_label: Option<Label>,
     icon: Option<Icon>,
-    group: Option<&'static str>,
+    group: Option<Label>,
     max_items: Option<u32>,
     types: PhantomData<fn() -> (E, B)>,
 }
@@ -451,10 +453,11 @@ impl<E, B> Block<E, B> {
         self
     }
 
-    /// Offers the block under the heading `group` in the picker, after the blocks of no group,
-    /// with the other blocks of that group, in the order the groups are first named.
-    pub fn group(mut self, group: &'static str) -> Self {
-        self.group = Some(group);
+    /// Offers the block under the heading `group`, words or a catalog's key, in the picker, after
+    /// the blocks of no group, with the other blocks of that group, in the order the groups are
+    /// first named.
+    pub fn group(mut self, group: impl Into<Label>) -> Self {
+        self.group = Some(group.into());
         self
     }
 
@@ -509,6 +512,7 @@ impl<E: Blocks> BlockList for Option<Json<Vec<E>>> {
 struct BlockForm {
     name: &'static str,
     label: Label,
+    group: Option<Label>,
     max_items: Option<u32>,
     form: Arc<dyn AnyForm>,
 }
@@ -863,13 +867,16 @@ mod tests {
     }
 
     #[test]
-    fn a_blocks_label_may_be_a_catalogs_key() {
+    fn a_blocks_label_and_group_may_be_a_catalogs_keys() {
         let builder = Builder::<Post, ContentBlock>::new(Content).block(
-            ContentBlock::HEADING.label(crate::i18n::TestCatalog::Calendar),
+            ContentBlock::HEADING
+                .label(crate::i18n::TestCatalog::Calendar)
+                .group(crate::i18n::TestCatalog::Calendar),
             |block| block,
         );
         let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&builder)).unwrap();
         assert_eq!(schema["blocks"][0]["label"], json!("Calendar"));
+        assert_eq!(schema["blocks"][0]["group"], json!("Calendar"));
     }
 
     #[test]

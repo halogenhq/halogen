@@ -13,9 +13,10 @@ use super::{AnyPanel, Panel};
 use crate::database_notifications::DatabaseNotificationStore;
 use crate::database_notifications::store::{self, UserNotifications};
 use crate::errors::ErrorNotifications;
+use crate::i18n::Label;
 use crate::panel_id::PanelId;
 use crate::resource::Resource;
-use crate::schema::{self, DatabaseNotificationsPosition, NotificationsPosition};
+use crate::schema::{DatabaseNotificationsPosition, NotificationsPosition};
 
 /// How often the bell reloads the unread count, as Filament's `DatabaseNotifications::$pollingInterval`.
 const DATABASE_POLLING_INTERVAL: Duration = Duration::from_secs(30);
@@ -65,7 +66,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 
     /// Words the toast of a request that fails with `status`, in place of Halogen's own, as
-    /// Filament's `registerErrorNotification` does:
+    /// Filament's `registerErrorNotification` does, with words or a catalog's keys:
     ///
     /// ```ignore
     /// Panel::new(AdminPolicy::view_panel).error_notification(
@@ -82,20 +83,17 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///
     /// The panel fails to boot when `status` isn't an error, or is `422`, whose fields show their own
     /// errors.
-    pub fn error_notification(mut self, status: StatusCode, title: &str, body: &str) -> Self {
+    pub fn error_notification(mut self, status: StatusCode, title: impl Into<Label>, body: impl Into<Label>) -> Self {
         if !(status.is_client_error() || status.is_server_error()) || status == StatusCode::UNPROCESSABLE_ENTITY {
             self.checks.problem(format!(
                 "`error_notification({status}, ..)` words no toast: a toast tells of a failed request, other \
                  than `422`, whose fields show their errors"
             ));
         }
-        self.notifications.errors.statuses.insert(
-            status.as_u16(),
-            schema::ErrorNotification {
-                title: title.to_owned(),
-                body: Some(body.to_owned()),
-            },
-        );
+        self.notifications
+            .errors
+            .statuses
+            .insert(status.as_u16(), (title.into(), body.into()));
         self
     }
 

@@ -276,17 +276,21 @@ macro_rules! field {
                 self
             }
 
-            /// Names the field `attribute` in its validation messages, rather than by its label, as
-            /// in "The post title field is required."
-            pub fn validation_attribute(mut self, attribute: impl Into<String>) -> Self {
+            /// Names the field `attribute`, words or a catalog's key, in its validation messages, rather
+            /// than by its label, as in "The post title field is required."
+            pub fn validation_attribute(mut self, attribute: impl Into<$crate::i18n::Label>) -> Self {
                 self.field.rules_mut().set_attribute(attribute.into());
                 self
             }
 
-            /// Replaces the message of the field's rules of the kind `kind`, which may name the field
-            /// as `:attribute`, as in
+            /// Replaces the message of the field's rules of the kind `kind`, words or a catalog's key,
+            /// which may name the field as `:attribute`, as in
             /// `validation_message(RuleKind::Unique, "Another post already has this :attribute.")`.
-            pub fn validation_message(mut self, kind: $crate::form::RuleKind, message: impl Into<String>) -> Self {
+            pub fn validation_message(
+                mut self,
+                kind: $crate::form::RuleKind,
+                message: impl Into<$crate::i18n::Label>,
+            ) -> Self {
                 self.field.rules_mut().set_message(kind, message.into());
                 self
             }
