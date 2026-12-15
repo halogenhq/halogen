@@ -1,4 +1,4 @@
-import { isWriting } from '@halogenhq/core';
+import { isWriting, yieldToWrites } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useIsWriting } from '@/lib/writes';
@@ -6,8 +6,8 @@ import { useIsWriting } from '@/lib/writes';
 type WhenShownProps = { prop: string; eager?: boolean; wait?: boolean; fallback: ReactNode; children: ReactNode };
 
 // Shows `children` once the page has `prop`, or once its load failed and the page rescued it. Inertia's `<WhenVisible>`
-// asks even while a save is in flight, whose flashed toast the two requests then race for (see `isWriting`), and asks
-// again for a prop that the page rescued for as long as it shows; this waits for the save to finish, and asks once.
+// asks even during a write, whose page replaces what it loads, and asks again for a prop that the page rescued for as
+// long as it shows; this asks once, after the write.
 export function WhenShown({ prop, eager = false, wait = false, fallback, children }: WhenShownProps) {
     const page = usePage();
     // The server leaves `rescuedProps` out when it rescued none.
@@ -27,7 +27,9 @@ export function WhenShown({ prop, eager = false, wait = false, fallback, childre
     useEffect(() => {
         if (loaded || wait || !(shown || eager) || writing || isWriting() || fetching.current) return;
         fetching.current = true;
-        router.reload({ only: [prop], preserveErrors: true, onFinish: () => (fetching.current = false) });
+        router.reload(
+            yieldToWrites({ only: [prop], preserveErrors: true, onFinish: () => (fetching.current = false) }),
+        );
     }, [loaded, wait, shown, eager, writing, prop]);
 
     return loaded ? children : <div ref={ref}>{fallback}</div>;

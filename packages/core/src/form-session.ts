@@ -24,7 +24,7 @@ import {
 import type { Translator } from './i18n';
 import { sameJson } from './json';
 import { rememberDraft, restoreDraft } from './remember';
-import { errorMessage, failed, isRequesting, isWriting, requestJson, subscribeToRequests } from './writes';
+import { errorMessage, failed, isVisiting, isWriting, requestJson, subscribeToVisits } from './writes';
 import type {
     Component,
     Conflict,
@@ -62,7 +62,7 @@ export type FormStore = {
     // Sends the form's state for the live field `name`'s state hook, at once, once its value has stopped
     // changing for `wait` milliseconds, or with `Infinity`, once `flushState` sends it. Only the answer to the latest
     // request applies, and never to a field the user edited since. A save sends the waiting change first and waits for
-    // the answers, and a change waits for a save, as the two requests would race for the session.
+    // the answers, and a change waits for a save, whose record replaces the values that it would send.
     updateState?: (name: string, wait?: number) => void;
     flushState?: (name: string) => void;
     // The item at each index `i` of the list field `list` is the one that was at `from[i]`, or a new one at `-1`, as a
@@ -222,7 +222,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     // request sent before names the items by where they were.
     let moves: { edit: number; list: string; from: number[] }[] = [];
     let following = followers(shown.fields, values);
-    // A save that waits for the save it merged, or for the live changes, validations, actions and requests before it.
+    // A save that waits for the save it merged, or for the live changes, validations, actions and visits before it.
     let resubmit: Submission | null = null;
     let last: Submission | null = null;
     let defaultsSet = false;
@@ -255,7 +255,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             asking === 0 &&
             !validating &&
             runningAction === null &&
-            !isRequesting()
+            !isVisiting()
         ) {
             const submission = resubmit;
             resubmit = null;
@@ -484,7 +484,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
             });
             return;
         }
-        // A save that runs would race the action for the session, as a live change would.
+        // The record that a running save lands with would replace the values that the action sets.
         if (!actions || runningAction || isWriting() || processing) return;
         const state = actions.states[action.name];
         if (!state || state.disabled) return;
@@ -561,10 +561,9 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const send = (submission: Submission) => {
         const { method, url, options: visit, wrap, only } = submission;
         if (uploads > 0) return;
-        // A live change that waits or waits for its answer goes first, and so does a validation and any other request
-        // in flight, such as the badges that the page reloads as a save lands on it (see `isRequesting`). A form
-        // action's request counts as answered before its patch applies, so the save waits for the action itself.
-        if (flush() || changed !== null || asking > 0 || validating || runningAction !== null || isRequesting()) {
+        // A live change that waits or waits for its answer goes first, as the save sends the values it sets, and so do a
+        // validation, whose errors would land over the save's, a form action, and a visit in flight (`isVisiting`).
+        if (flush() || changed !== null || asking > 0 || validating || runningAction !== null || isVisiting()) {
             resubmit = submission;
             return;
         }
@@ -809,7 +808,7 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
     const subscribe = (listener: () => void) => {
         listeners.add(listener);
         if (listeners.size === 1) {
-            const stops = [subscribeToRequests(pump)];
+            const stops = [subscribeToVisits(pump)];
             if (options.draftKey !== undefined) stops.push(followPage());
             stopFollowing = () => {
                 for (const stop of stops) stop();

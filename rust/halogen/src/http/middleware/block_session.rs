@@ -12,13 +12,12 @@ use crate::hash::sha256_hex;
 // As Laravel's `Route::block()`.
 pub(crate) const DEFAULT_SECONDS: u64 = 10;
 
-// The renderer waits it once before it sends the request again.
 const RETRY_AFTER_SECONDS: &str = "1";
 
 // As Laravel's `StartSession`.
 const BETWEEN_ATTEMPTS: Duration = Duration::from_millis(50);
 
-// `StartSession` reads the session before the request and writes the whole of it back afterwards, so a request that
+// `StartSession` reads the session before the request and writes the whole of it back afterwards, so a write that
 // overlapped another would write back a stale one.
 #[derive(Clone, Copy)]
 pub(crate) struct BlockSession {

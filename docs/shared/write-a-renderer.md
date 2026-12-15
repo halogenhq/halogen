@@ -25,6 +25,8 @@ Keep framework-specific controls, page resolution and rendering in the renderer'
 
 Create a typed map for every generated `PageComponent`. Each page takes its generated core props type. Honor Inertia's retained, deferred, optional and partial props as [Page components](pages.md) describes.
 
+Call core's `trackVisits` and `followPage` before the first visit, pass its [`visitOptions`](javascript-core.md#the-visits-that-save-the-session) to `createInertiaApp`, and keep the order that [the server expects of requests](renderer-contract.md#requests).
+
 Load `panel.assetModules` before the first page resolves. For an application's page, read `registeredPage` or the custom-element registration and keep the panel's persistent layout. Provide the title, breadcrumbs, width and authorized header actions.
 
 ## Draw the schema

@@ -57,9 +57,16 @@ func (p *Panel[U]) discussionRoutes(route *routing.Router, pages *resourcePages[
 			return handle(r, func() (*discussionContext, error) { return p.recordContext(r, pages.resource) })
 		}
 	}
+	route = reading(route)
 	route.Get("/{record}/"+discussionSegment, in(p.thread)).Name("discussion.index")
 	route.Patch("/{record}/"+discussionSegment+"/{message}", in(p.editMessage)).Name("discussion.update")
 	route.Delete("/{record}/"+discussionSegment+"/{message}", in(p.deleteMessage)).Name("discussion.destroy")
+}
+
+// A record's discussion shares its post and its mention picker with the routes of the nested resources' pages, and
+// writes nothing to the session.
+func isDiscussion(r *web.Request) bool {
+	return r.PathValue("child") == discussionSegment || r.PathValue("downloads") == discussionSegment
 }
 
 func (p *Panel[U]) hasRecordDiscussions(resource anyResource) bool {
@@ -102,6 +109,7 @@ func (p *Panel[U]) pageDiscussionRoutes(route *routing.Router, page discussedPag
 			})
 		}
 	}
+	route = reading(route)
 	path, name := "/"+page.pageSlug()+"/"+discussionSegment, dotted(page.pageSlug())+".discussion."
 	route.Get(path, in(p.thread)).Name(name + "index")
 	route.Post(path, in(p.postMessage)).Name(name + "store")

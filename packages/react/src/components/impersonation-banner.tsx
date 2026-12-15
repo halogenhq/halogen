@@ -1,4 +1,4 @@
-import { afterRequests } from '@halogenhq/core';
+import { afterVisits } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { memo, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
@@ -28,11 +28,10 @@ export const ImpersonationBanner = memo(function ImpersonationBanner() {
                     className={cn('h-control-sm', controlSurface)}
                     disabled={stopping}
                     onClick={() => {
-                        // The stop logs the impersonator back in, which a request still in flight with the
-                        // impersonated user's session would undo as it writes that session back, so it waits for
-                        // them, as every write does.
+                        // The stop logs the impersonator back in, which a write or a visit still in flight would
+                        // undo in a session that the cookie holds, as its answer carries the impersonated user's.
                         setStopping(true);
-                        void afterRequests().then(() =>
+                        void afterVisits().then(() =>
                             router.delete(impersonation.stopUrl, {
                                 onFinish: () => setStopping(false),
                                 onSuccess: () => router.flushAll(),

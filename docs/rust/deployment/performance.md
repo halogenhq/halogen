@@ -61,7 +61,7 @@ In `ShopDashboard::widgets`, load `ShopOverview` eagerly, cache `RevenuePerWeek`
 
 ::include[../../../rust/examples/shop/docs/deployment/src/performance.rs#deployment/performance/2]{meta='title="src/admin/dashboard.rs"'}
 
-Widgets defer data by default. Charts wait until visible. The revenue value stays fresh for ten minutes. Until it reaches one hour old, the panel can show it while recomputing in the background.
+Widgets defer data by default. Charts wait until visible. Each widget loads in a request of its own, beside the others, so a dashboard can use as many database connections as it shows widgets. The revenue value stays fresh for ten minutes. Until it reaches one hour old, the panel can show it while recomputing in the background.
 
 The cache key accounts for widget type, filters, user, location, table query and tenant ownership scope. Compare query count and latency on a cold load and a repeat visit.
 

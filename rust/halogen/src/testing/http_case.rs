@@ -1,4 +1,4 @@
-// A step sends the cookies of its persona's step before it, so a login or a flash carries over.
+// A step sends the cookies that its persona's steps before it set, so a login or a flash carries over.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -369,17 +369,18 @@ impl HttpCase {
 
     // Each persona has a browser of its own.
     async fn check(&self, app: &Application, login: Option<&Login>) -> Result<(), String> {
-        let mut previous: BTreeMap<Option<&str>, TestResponse> = BTreeMap::new();
+        let mut previous: BTreeMap<Option<&str>, Vec<TestResponse>> = BTreeMap::new();
         let mut last = LastPage::default();
         let mut renderer: Option<String> = None;
         for (index, step) in self.case.steps.iter().enumerate() {
             let at = format!("the case {}, step {}", self.name, index + 1);
             let persona = step.request.persona.as_deref().or(self.case.persona.as_deref());
+            let before = previous.entry(persona).or_default();
             let path = step
                 .request
                 .path(renderer.as_deref())
                 .map_err(|problem| format!("{at} {problem}"))?;
-            let mut request = step.request.build(app, path, previous.get(&persona), &last, &at);
+            let mut request = step.request.build(app, path, before, &last, &at);
             if let Some(persona) = persona {
                 let login = login.ok_or_else(|| {
                     format!("{at} acts as {persona}: name the users that personas stand for with `acting_as_first`")
@@ -397,7 +398,7 @@ impl HttpCase {
             }
             last = page.unwrap_or(last);
             renderer = renderer_of(&response.text()).map(str::to_owned).or(renderer);
-            previous.insert(persona, response);
+            before.push(response);
         }
         Ok(())
     }
@@ -496,7 +497,7 @@ impl Request {
         &self,
         app: &Application,
         mut path: String,
-        previous: Option<&TestResponse>,
+        previous: &[TestResponse],
         last: &LastPage,
         at: &str,
     ) -> TestRequest {
@@ -518,8 +519,8 @@ impl Request {
             "DELETE" => app.delete(&path),
             method => panic!("{at} sends {method}, which the runner doesn't"),
         };
-        if let Some(previous) = previous {
-            request = request.with_cookies_from(previous);
+        for response in previous {
+            request = request.with_cookies_from(response);
         }
         if let Some(from) = &self.from {
             request = request.from(from);

@@ -124,7 +124,7 @@ A case is `conformance/http/<area>/<name>.json`, in the format of `conformance/h
 - **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`. `"$any"` matches any value, `"$absent"` a key that isn't there, `"$etc": true` allows more keys, a `null` header is absent, and everything else matches exactly.
 - **A difference on purpose** is the response's `rust` or `go`, with `replace` and a `note`.
 
-The runners keep each persona's cookies, send the asset version of the last page, and validate every page against the contract. An Inertia `GET` therefore comes after a full visit.
+The runners keep each persona's cookies, send the asset version of the last page, and validate every page against the contract. An Inertia `GET` therefore comes after a full visit. A request that only reads the session asserts `"headers": { "set-cookie": null }`, one that saves it `"$any"` there, and a page that leaves a toast for another `"flash": {}`.
 
 | Runner | How |
 |---|---|

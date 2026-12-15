@@ -7,8 +7,7 @@ import { usePanel } from '@/lib/panel-context';
 // The server's throttle refuses a search as `throttled`.
 export type GlobalSearchState = 'idle' | 'loading' | 'found' | 'throttled' | 'failed';
 
-// Each search asks `GET {panel}/global-search` as JSON, so the page's URL, history and props stay as they are, at once
-// rather than after a save in flight, as the user waits for it.
+// Each search asks `GET {panel}/global-search` as JSON, so the page's URL, history and props stay as they are.
 export function useGlobalSearch() {
     const panel = usePanel();
     const options = panel.globalSearch;
@@ -17,7 +16,6 @@ export function useGlobalSearch() {
             getJson<GlobalSearchResultGroup[]>(`${panel.path}/global-search`, {
                 params: { search: query },
                 signal,
-                background: false,
             }),
         { debounce: options?.debounce ?? 0, minLength: 1 },
     );

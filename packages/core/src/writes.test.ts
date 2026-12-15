@@ -1,27 +1,37 @@
 // @vitest-environment jsdom
-import { http, HttpNetworkError, HttpResponseError, type HttpRequestConfig, type HttpResponse } from '@inertiajs/core';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-    afterRequests,
+    config,
+    http,
+    HttpResponseError,
+    router,
+    type ActiveVisit,
+    type ReloadOptions,
+    type VisitOptions,
+} from '@inertiajs/core';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+    afterVisits,
     afterWrites,
     errorMessage,
     fieldErrors,
-    isRequesting,
+    isVisiting,
     isWriting,
     requestJson,
-    retryingLockedSession,
-    trackRequests,
+    trackVisits,
+    visitOptions,
     withRecordOrder,
     withRecordPatch,
     withRecordsPatch,
+    yieldToWrites,
 } from './writes';
 
 beforeAll(() => {
-    trackRequests();
+    trackVisits();
 });
 
-function fire(name: 'start' | 'finish', method: string) {
-    document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
+// Inertia's reloads, deferred props and polls are async, as an optimistic write is.
+function fire(name: 'start' | 'finish', method: string, async = false) {
+    document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method, async } } }));
 }
 
 describe('isWriting', () => {
@@ -30,29 +40,28 @@ describe('isWriting', () => {
         fire('start', 'get');
         expect(isWriting()).toBe(false);
         fire('start', 'patch');
-        fire('start', 'post');
+        fire('start', 'post', true);
         fire('finish', 'patch');
         expect(isWriting()).toBe(true);
-        fire('finish', 'post');
+        fire('finish', 'post', true);
         fire('finish', 'get');
         expect(isWriting()).toBe(false);
     });
 });
 
-describe('isRequesting', () => {
-    it('holds while any visit or request of the http client is in flight', async () => {
-        expect(isRequesting()).toBe(false);
+describe('isVisiting', () => {
+    it("holds while a write or a visit to a page is in flight, and ignores the page's reloads", () => {
+        fire('start', 'get', true);
+        expect(isVisiting(), 'a reload').toBe(false);
         fire('start', 'get');
-        expect(isRequesting(), 'a visit counts as it starts, before its request goes out').toBe(true);
-        await http.processRequest({ method: 'get', url: '/admin' });
+        expect(isVisiting(), 'a visit to a page').toBe(true);
         fire('finish', 'get');
-        expect(isRequesting(), 'its request still runs').toBe(true);
-        await http.processResponse({ status: 200, data: '{}', headers: {} });
-        expect(isRequesting()).toBe(false);
-        await http.processRequest({ method: 'post', url: '/admin/posts/form-state' });
-        expect(isRequesting()).toBe(true);
-        await http.processError(new HttpNetworkError('Network error', '/admin/posts/form-state'));
-        expect(isRequesting()).toBe(false);
+        expect(isVisiting()).toBe(false);
+        fire('start', 'patch', true);
+        expect(isVisiting(), 'an optimistic write').toBe(true);
+        fire('finish', 'patch', true);
+        fire('finish', 'get', true);
+        expect(isVisiting()).toBe(false);
     });
 });
 
@@ -72,32 +81,34 @@ describe('afterWrites', () => {
     });
 });
 
-// By the next task, the turn that `afterRequests` gave has ended unless its write started a request.
+// By the next task, the turn that `afterVisits` gave has ended unless its write started a visit.
 function nextTask() {
     return new Promise((resolve) => setTimeout(resolve));
 }
 
-describe('afterRequests', () => {
-    it('resolves at once without a request, and otherwise once the last request finishes', async () => {
-        await expect(afterRequests()).resolves.toBeUndefined();
+describe('afterVisits', () => {
+    it("resolves at once beside the page's reloads, and otherwise once the last visit finishes", async () => {
+        fire('start', 'get', true);
+        await expect(afterVisits()).resolves.toBeUndefined();
         await nextTask();
         fire('start', 'get');
         let resolved = false;
-        const waiting = afterRequests().then(() => (resolved = true));
+        const waiting = afterVisits().then(() => (resolved = true));
         await Promise.resolve();
         expect(resolved).toBe(false);
         fire('finish', 'get');
         await waiting;
         expect(resolved).toBe(true);
+        fire('finish', 'get', true);
         await nextTask();
-        expect(isRequesting()).toBe(false);
+        expect(isVisiting()).toBe(false);
     });
 
-    it('lets the writes that waited for the same request go one at a time', async () => {
+    it('lets the writes that waited for the same visit go one at a time', async () => {
         fire('start', 'get');
         const sent: string[] = [];
         const write = (name: string) =>
-            afterRequests().then(() => {
+            afterVisits().then(() => {
                 sent.push(name);
                 fire('start', 'patch');
             });
@@ -112,13 +123,13 @@ describe('afterRequests', () => {
         expect(sent).toEqual(['first', 'second']);
         fire('finish', 'patch');
         await nextTask();
-        expect(isRequesting()).toBe(false);
+        expect(isVisiting()).toBe(false);
     });
 
     it('keeps two writes that start together apart, and lets the next go when one sends nothing', async () => {
         const sent: string[] = [];
-        const first = afterRequests().then(() => sent.push('first'));
-        const second = afterRequests().then(() => {
+        const first = afterVisits().then(() => sent.push('first'));
+        const second = afterVisits().then(() => {
             sent.push('second');
             fire('start', 'post');
         });
@@ -128,11 +139,44 @@ describe('afterRequests', () => {
         expect(sent, 'the first sent nothing, so the second goes a task later').toEqual(['first', 'second']);
         fire('finish', 'post');
         await nextTask();
-        expect(isRequesting()).toBe(false);
+        expect(isVisiting()).toBe(false);
     });
 });
 
-describe('trackRequests', () => {
+describe('yieldToWrites', () => {
+    // As Inertia's router runs a reload's callbacks.
+    function reload(options: ReloadOptions) {
+        const cancel = vi.fn();
+        const { onCancelToken, onFinish } = yieldToWrites(options);
+        onCancelToken?.({ cancel });
+        return { cancel, finish: () => onFinish?.({} as ActiveVisit) };
+    }
+
+    it('cancels a reload that a write overtakes, and lets one beside another page visit go on', () => {
+        const onCancelToken = vi.fn();
+        const { cancel, finish } = reload({ only: ['records'], onCancelToken });
+        expect(onCancelToken).toHaveBeenCalledWith({ cancel });
+        fire('start', 'get');
+        fire('finish', 'get');
+        expect(cancel).not.toHaveBeenCalled();
+        fire('start', 'patch');
+        expect(cancel).toHaveBeenCalled();
+        finish();
+        fire('finish', 'patch');
+    });
+
+    it('leaves a reload that has landed alone', () => {
+        const onFinish = vi.fn();
+        const { cancel, finish } = reload({ only: ['records'], onFinish });
+        finish();
+        expect(onFinish).toHaveBeenCalledOnce();
+        fire('start', 'patch');
+        expect(cancel).not.toHaveBeenCalled();
+        fire('finish', 'patch');
+    });
+});
+
+describe('trackVisits', () => {
     function visit(name: 'start' | 'finish', of: { method: string }) {
         document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: of } }));
     }
@@ -142,45 +186,27 @@ describe('trackRequests', () => {
         visit('start', saving);
         let resolved = false;
         const waiting = afterWrites().then(() => (resolved = true));
-        trackRequests()();
+        trackVisits()();
         await waiting;
         expect(resolved, 'the stop lets the waiting write go').toBe(true);
         expect(isWriting()).toBe(false);
 
-        trackRequests();
+        trackVisits();
         const next = { method: 'post' };
         visit('start', next);
         visit('finish', saving);
         expect(isWriting(), 'the cut-off visit finishing leaves the next one counted').toBe(true);
         visit('finish', next);
         expect(isWriting()).toBe(false);
-        expect(isRequesting()).toBe(false);
-    });
-
-    it('clears a request that its stop cut off, and keeps the restarted count from going below zero', async () => {
-        await http.processRequest({ method: 'get', url: '/admin/posts/options' });
-        expect(isRequesting()).toBe(true);
-        const waiting = afterRequests();
-        trackRequests()();
-        await waiting;
-        await nextTask();
-        expect(isRequesting()).toBe(false);
-
-        trackRequests();
-        await http.processResponse({ status: 200, data: '{}', headers: {} });
-        expect(isRequesting()).toBe(false);
-        await http.processRequest({ method: 'get', url: '/admin/posts/options' });
-        expect(isRequesting(), 'a request after the restart counts').toBe(true);
-        await http.processResponse({ status: 200, data: '{}', headers: {} });
-        expect(isRequesting()).toBe(false);
+        expect(isVisiting()).toBe(false);
     });
 
     it('ignores an earlier stop once tracking restarted', () => {
-        const stop = trackRequests();
+        const stop = trackVisits();
         stop();
-        const restarted = trackRequests();
+        const restarted = trackVisits();
         stop();
-        expect(trackRequests(), 'the restarted tracking keeps running').toBe(restarted);
+        expect(trackVisits(), 'the restarted tracking keeps running').toBe(restarted);
         const saving = { method: 'post' };
         visit('start', saving);
         expect(isWriting()).toBe(true);
@@ -189,47 +215,36 @@ describe('trackRequests', () => {
     });
 });
 
-describe('retryingLockedSession', () => {
-    const ok: HttpResponse = { status: 200, data: '{}', headers: {} };
-    const locked = (headers: Record<string, string>) =>
-        new HttpResponseError('Locked', { status: 423, data: '', headers }, '/admin/posts/1');
-    const config: HttpRequestConfig = { method: 'patch', url: '/admin/posts/1', data: { title: 'Rust 2027' } };
+describe('visitOptions', () => {
+    beforeAll(() => config.set('visitOptions', visitOptions));
+    afterAll(() => config.set('visitOptions', undefined));
 
-    it('sends a request once more after the Retry-After of a 423, and gives up after that', async () => {
-        vi.useFakeTimers();
-        const request = vi
-            .fn<(config: HttpRequestConfig) => Promise<HttpResponse>>()
-            .mockRejectedValueOnce(locked({ 'retry-after': '1' }))
-            .mockResolvedValueOnce(ok);
-        const response = retryingLockedSession({ request }).request(config);
-        await vi.advanceTimersByTimeAsync(999);
-        expect(request).toHaveBeenCalledTimes(1);
-        await vi.advanceTimersByTimeAsync(1);
-        await expect(response).resolves.toBe(ok);
-        expect(request).toHaveBeenNthCalledWith(2, config);
+    // The headers of the visit that `start` gives Inertia's router, which goes no further.
+    const headersOf = (start: () => void) => {
+        let headers: Record<string, string> = {};
+        const stop = router.on('before', ({ detail: { visit } }) => {
+            headers = visit.headers;
+            return false;
+        });
+        start();
+        stop();
+        return headers;
+    };
+    const sent = (options: VisitOptions) => headersOf(() => router.visit('/admin/posts', options));
+    const saves = { 'X-Halogen-Save-Session': 'true' };
 
-        request.mockRejectedValue(locked({ 'retry-after': '1' }));
-        const again = retryingLockedSession({ request }).request(config);
-        const failed = expect(again).rejects.toBeInstanceOf(HttpResponseError);
-        await vi.advanceTimersByTimeAsync(1000);
-        await failed;
-        expect(request, 'one retry, then the 423 stands').toHaveBeenCalledTimes(4);
-        vi.useRealTimers();
+    it('saves the session with a write and with a visit that the user starts on the page', () => {
+        expect(sent({ method: 'patch' })).toEqual(saves);
+        expect(sent({ method: 'post', async: true }), 'an optimistic write').toEqual(saves);
+        expect(sent({ only: ['records'] }), 'a filter').toEqual(saves);
+        expect(sent({ except: ['navigation'] })).toEqual(saves);
+        expect(sent({ only: ['records'], headers: { 'X-Tab': '2' } })).toEqual({ ...saves, 'X-Tab': '2' });
     });
 
-    it('leaves a 423 without Retry-After, another error and a cancelled request as they are', async () => {
-        const password = locked({});
-        const request = vi.fn<(config: HttpRequestConfig) => Promise<HttpResponse>>().mockRejectedValue(password);
-        await expect(retryingLockedSession({ request }).request(config)).rejects.toBe(password);
-        request.mockRejectedValue(new HttpResponseError('Server Error', { status: 500, data: '', headers: {} }));
-        await expect(retryingLockedSession({ request }).request(config)).rejects.toBeInstanceOf(HttpResponseError);
-        const controller = new AbortController();
-        controller.abort();
-        request.mockRejectedValue(locked({ 'retry-after': '1' }));
-        await expect(
-            retryingLockedSession({ request }).request({ ...config, signal: controller.signal }),
-        ).rejects.toBeInstanceOf(HttpResponseError);
-        expect(request).toHaveBeenCalledTimes(3);
+    it('leaves the reloads that the page sends by itself, and a whole page as its prefetch', () => {
+        expect(sent({ only: ['records'], async: true }), 'a poll').toEqual({});
+        expect(sent({}), 'a whole page').toEqual({});
+        expect(headersOf(() => router.prefetch('/admin/posts'))).toEqual({ Purpose: 'prefetch' });
     });
 });
 
@@ -324,26 +339,6 @@ describe('requestJson', () => {
     it('reads an empty answer as nothing', async () => {
         answering('');
         await expect(requestJson({ method: 'delete', url: '/admin/comments/undo/01J' })).resolves.toBeUndefined();
-    });
-
-    it('waits for a write in flight in the background, and sends nothing once its signal aborts', async () => {
-        const request = answering('[]');
-        fire('start', 'post');
-        const waiting = requestJson({ method: 'get', url: '/admin/posts/fields/tags/options' }, { background: true });
-        await Promise.resolve();
-        expect(request, 'the write goes first').not.toHaveBeenCalled();
-        const controller = new AbortController();
-        const aborted = requestJson(
-            { method: 'get', url: '/admin/global-search', signal: controller.signal },
-            {
-                background: true,
-            },
-        );
-        controller.abort();
-        fire('finish', 'post');
-        await expect(waiting).resolves.toEqual([]);
-        await expect(aborted).rejects.toMatchObject({ name: 'AbortError' });
-        expect(request).toHaveBeenCalledTimes(1);
     });
 });
 

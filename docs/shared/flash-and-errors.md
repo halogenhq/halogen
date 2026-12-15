@@ -9,7 +9,7 @@ related:
   - shared/catalog
 ---
 
-A write reports its result through redirect flash or a JSON response. The page's validation errors and the API's problem details are separate representations.
+A write reports its result through redirect flash or a JSON response. The flash goes to the page that the write leads to, and a [request that only reads the session](renderer-contract.md#requests), such as a poll, leaves it there. The page's validation errors and the API's problem details are separate representations.
 
 ## Flash keys
 

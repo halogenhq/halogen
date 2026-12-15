@@ -394,7 +394,7 @@ func (p *Panel[U]) recordPageRoutes(route *routing.Router, pages *resourcePages[
 		return bound.recordPage(r, r.PathValue("exports"), r.PathValue("file"), false)
 	}).Name(exportsRoute + ".show")
 	// Keep relation export downloads more specific than a page's field options.
-	route.Get("/{record}/{page}/{fields}/{field}/{options}", pages.recordOptions).Where("fields", routing.In("fields")).Where("options", routing.In("options"))
+	reading(route).Get("/{record}/{page}/{fields}/{field}/{options}", pages.recordOptions).Where("fields", routing.In("fields")).Where("options", routing.In("options"))
 	route.Patch("/{record}/{page}", func(r *web.Request) *web.Response {
 		bound, err := pages.resolve(r)
 		if err != nil {

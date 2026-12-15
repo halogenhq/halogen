@@ -10,8 +10,7 @@ export function undoUrl(notification: Pick<Notification, 'actions'>): string | u
 }
 
 // Forgets the undo at `url` on the server, for a toast that closed without the user picking its Undo, so that nothing
-// undoes a run once no toast offers to. A background request, which waits for the writes in flight; the undo expires on
-// its own when the request fails.
+// undoes a run once no toast offers to. The undo expires on its own when the request fails.
 export async function forgetUndo(url: string): Promise<void> {
-    await requestJson<undefined>({ method: 'delete', url }, { background: true }).catch(() => undefined);
+    await requestJson<undefined>({ method: 'delete', url }).catch(() => undefined);
 }

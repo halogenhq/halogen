@@ -166,8 +166,8 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             without_revealable_passwords: !self.0.auth.revealable_passwords,
             tenant: None,
         };
-        // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
-        // prop's request would race for the save's flashed toast.
+        // The sidebar asks for the badges once it shows. A deferred prop would load them for a page without a sidebar
+        // too, and run a failed page's handler again to load them for its error page.
         let badges = match member.clone().filter(|_| has_badges) {
             Some(user) => Some(navigation::badges_prop(self.0.erased(), user, tenant_segment).await?),
             None => None,

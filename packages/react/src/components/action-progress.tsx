@@ -1,12 +1,12 @@
 import type { QueuedRun } from '@halogenhq/core';
-import { router, usePage, usePoll } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { Button } from '@/components/ui/button';
+import { usePolling } from '@/hooks/use-polling';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
-import { useIsWriting } from '@/lib/writes';
 
 // How often the runs reload in a panel that doesn't broadcast, in milliseconds.
 const POLLING_INTERVAL = 3000;
@@ -14,20 +14,14 @@ const POLLING_INTERVAL = 3000;
 const PROP = 'queuedRuns';
 
 // The runs stay until a run's notification sums them up. In a panel that broadcasts, the prop is live and each chunk's
-// job refreshes it; otherwise the runs reload alone while one of them goes on, never while a write is in flight.
+// job refreshes it; otherwise the runs reload alone while one of them goes on.
 export function ActionProgress() {
     const t = useTranslator();
     const panel = usePanel();
     const { queuedRuns } = usePage().props;
     const runs = queuedRuns ?? [];
     const going = runs.some((run) => !run.isFinished && !run.isCancelled);
-    const polls = going && !panel.broadcasting;
-    const { start, stop } = usePoll(POLLING_INTERVAL, { only: [PROP] }, { autoStart: polls });
-    const writing = useIsWriting();
-    useEffect(() => {
-        if (polls && !writing) start();
-        else stop();
-    }, [polls, writing, start, stop]);
+    usePolling(POLLING_INTERVAL, () => ({ only: [PROP] }), going && !panel.broadcasting);
 
     if (!runs.length) return null;
     return (

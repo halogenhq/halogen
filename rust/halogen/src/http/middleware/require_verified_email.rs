@@ -1,6 +1,7 @@
-use laravel::http::{Method, Middleware, Next};
+use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
+use super::{detour, is_session_read_only};
 use crate::http::handlers::verification::SEND_LINK;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
@@ -17,7 +18,7 @@ impl<U: PanelUser, P: PanelId> Middleware for RequireVerifiedEmail<U, P> {
         if user.as_ref().is_none_or(verification.is_verified) {
             // A profile's save that kept the address verified needs no link.
             let session = request.session()?;
-            if session.has(SEND_LINK) {
+            if session.has(SEND_LINK) && !is_session_read_only(&request) {
                 session.forget(SEND_LINK);
             }
             return Ok(next.run(request).await);
@@ -28,9 +29,6 @@ impl<U: PanelUser, P: PanelId> Middleware for RequireVerifiedEmail<U, P> {
                 self.0.trans("auth.email_verification.unverified", &[]),
             ));
         }
-        if *request.method() == Method::GET && !request.prefetch() {
-            request.session()?.put("url.intended", request.full_url());
-        }
-        Ok(Redirect::to(self.0.url("/verify-email")).into_response())
+        detour(&request, Redirect::to(self.0.url("/verify-email")).into_response())
     }
 }

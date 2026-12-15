@@ -273,7 +273,7 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
             .await
             .assert_redirect_to("/admin/verify-email");
     }
-    // A forced partial reload of the list, and a request that expects JSON.
+    // A forced partial reload of the list, which loads the page whole, and a request that expects JSON.
     app.get("/admin/forge/posts")
         .acting_as_past_challenge(&uma)
         .header("x-inertia", "true")
@@ -281,7 +281,8 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
         .header("x-inertia-partial-component", "Halogen/Resources/Index")
         .header("x-inertia-partial-data", "records")
         .await
-        .assert_redirect_to("/admin/verify-email");
+        .assert_status(409)
+        .assert_header("x-inertia-location", "http://localhost/admin/forge/posts");
     app.get("/admin/forge/posts")
         .acting_as_past_challenge(&uma)
         .header("accept", "application/json")

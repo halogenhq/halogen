@@ -226,7 +226,7 @@ func (c *HTTPCase) Env() map[string]string {
 // that persona's own that client opens and actAs logs in, and fails t at the first step whose
 // response differs from the one the step expects, naming the case, the step and each difference. A
 // step goes to the host of the application's URL, APP_URL, which a page's absolute URLs name, with
-// the cookies of its persona's step before it, and every page's props, flash and errors are checked
+// the cookies of its persona's steps before it, and every page's props, flash and errors are checked
 // against the contract on the way.
 func (c *HTTPCase) Run(t testing.TB, client *laraveltest.Client, actAs ActAs) {
 	t.Helper()

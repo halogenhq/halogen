@@ -6,14 +6,14 @@ import {
     isMember,
     isSafeUrl,
     refusalToast,
-    retryingLockedSession,
     subscribeToToasts,
-    trackRequests,
+    trackVisits,
     translator,
+    visitOptions,
     type SharedProps,
 } from '@halogenhq/core';
 import { defineHalogenElement, loadAssetModules, registeredElement } from '@halogenhq/core/registry';
-import { xhrHttpClient, type Page, type SharedPageProps } from '@inertiajs/core';
+import type { Page, SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { useSyncExternalStore, type ComponentType } from 'react';
 import { Suspense } from '@/components/suspense';
@@ -52,7 +52,7 @@ function followLocale({ detail: { page } }: { detail: { page: Page<SharedPagePro
     document.documentElement.dir = translations?.['layout.direction'] ?? 'ltr';
 }
 initializeAppearance();
-trackRequests();
+trackVisits();
 followPage();
 router.on('navigate', followLocale);
 router.on('success', followLocale);
@@ -119,8 +119,8 @@ void createInertiaApp({
     },
     layout: (name, page) => (layoutOf(name, page as Page<SharedPageProps>) ? errorLayout : null),
     title: (title) => title,
-    http: retryingLockedSession(xhrHttpClient),
     strictMode: true,
+    defaults: { visitOptions },
     progress: { color: 'var(--primary)' },
     // The progress bar's and the error dialog's `<style>` elements, which the strict `style-src-elem` refuses without it.
     nonce: cspNonce,

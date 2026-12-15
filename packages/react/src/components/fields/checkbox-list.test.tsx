@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { http } from '@inertiajs/react';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CheckboxListField } from '@/components/fields/checkbox-list';
 import { base, controlled, options } from '@/test/fields';
@@ -75,21 +75,6 @@ describe('CheckboxListField', () => {
         ));
         fireEvent.click(await screen.findByRole('checkbox', { name: 'Published' }));
         expect(onChange).toHaveBeenLastCalledWith(['published']);
-        expect(request).toHaveBeenCalledTimes(1);
-    });
-
-    it("loads a relationship's records only once the save in flight has finished", async () => {
-        const visit = (name: 'start' | 'finish') =>
-            document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method: 'post' } } }));
-        const request = vi.fn(async () => ({ data: JSON.stringify(options) }));
-        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        const related = { ...base, name: 'tags', relationship: { titleAttribute: 'name' } };
-        visit('start');
-        controlled([], (props) => <CheckboxListField component={related} optionsUrl="/admin/posts" {...props} />);
-        await act(() => Promise.resolve());
-        expect(request).not.toHaveBeenCalled();
-        visit('finish');
-        expect(await screen.findByRole('checkbox', { name: 'Published' })).toBeTruthy();
         expect(request).toHaveBeenCalledTimes(1);
     });
 });

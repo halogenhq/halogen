@@ -395,7 +395,7 @@ func (p *Panel[U]) paletteOptions() *schema.GlobalSearch {
 
 func (p *Panel[U]) searchRoute(route *routing.Router) {
 	if p.paletteOptions() != nil {
-		route.Get("/global-search", p.globalSearch).Name("global-search").Middleware(middleware.ThrottlePerMinute(60).WithBucket("halogen.global-search"))
+		reading(route).Get("/global-search", p.globalSearch).Name("global-search").Middleware(middleware.ThrottlePerMinute(60).WithBucket("halogen.global-search"))
 	}
 }
 

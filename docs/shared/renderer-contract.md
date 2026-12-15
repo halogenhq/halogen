@@ -110,6 +110,27 @@ Resolving a page receives the page's props, so start the code that they name the
 
 Preserve omission on partial visits. Support once schemas, optional modal props, deferred records, badges and widget data, and live updates. If `table.lazyLoaded` is true, show placeholders inside the table frame until `records`, `can` and `query` arrive. Keep a registered custom page inside the panel layout and honor its title, width and authorized header actions.
 
+## Requests
+
+The server saves the session for a write and for a visit to a whole page, which extends it and takes its toasts and errors. Any other request only reads it: a partial reload, a Precognition request, an upload and a read that answers JSON. Those run side by side, leave the toasts for the next page and let an idle session end on time.
+
+Send `X-Halogen-Save-Session: true` with a partial reload that saves the session too. Core's [`visitOptions`](javascript-core.md#the-visits-that-save-the-session) decides it for every visit.
+
+| Visit | Sends the header |
+|---|---|
+| A write | Yes. The browser repeats the header on the request that follows the redirect, which carries the write's toasts and errors even when the renderer asks for part of that page. |
+| A synchronous visit with `only`, `except` or `reset`, such as a search, a filter or a tab | Yes, as the user starts it |
+| An async reload, such as a poll's, a deferred prop's or a live update's | No |
+| A whole page | No. The server saves the session without it, and a click whose headers differ from its prefetch's fetches the page again. |
+
+| Request | When it goes |
+|---|---|
+| A write visit | Once no other write and no visit to another page is in flight. Inertia interrupts a visit when the next one starts, and a session that the browser's cookie holds has no lock on the server. |
+| A reload of the page's props | Once no write is in flight. A write that starts cancels a poll, a badge's reload or a lazy prop's, which is asked for again afterwards. |
+| JSON, uploads and channel authorizations | At once |
+
+A poll that finds its session ended gets a `409` with the page's URL in `X-Inertia-Location`, which Inertia loads in full, and the server sends that visit to the login page.
+
 ## The registry
 
 Load `panel.assetModules` through `loadAssetModules` before resolving the first page. Then use the registered component, page, element, icon and editor-extension loaders. Feature code loads on first use; keep its loading placeholder within the component's region.
