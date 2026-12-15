@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Go's `schema` package has a `schema.Icon` constant for each Lucide icon of the contract, such as `schema.IconEye`, which `go generate` writes from `icons.schema.json`.
+
 ### Changed
 
 - `@halogenhq/core`'s `createFormSession` runs a form on Inertia's core router, its `http` client and Precognition, with `subscribe` and `getSnapshot` for any renderer.
