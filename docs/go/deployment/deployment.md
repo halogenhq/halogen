@@ -82,7 +82,7 @@ A request without a session cookie takes no lock, and neither does any request u
 
 The requests that the page sends by itself, such as a poll's or a deferred widget's, only read the session. They take no lock, run beside each other and beside a write, and save nothing, so the toast of a save waits for the page that the save leads to.
 
-The session ends `SESSION_LIFETIME` minutes after the last request that saved it. It lasts while someone works in the panel, and ends on time in a tab that only polls, whose next request leads to the login page.
+The session ends `SESSION_LIFETIME` minutes after the last request that saved it. It lasts while someone works in the panel, and ends on time in a tab that only polls.
 
 | Request | Extends the session |
 |---|---|
@@ -92,7 +92,17 @@ The session ends `SESSION_LIFETIME` minutes after the last request that saved it
 | Validation as someone types, an upload | No |
 | A read that answers JSON, a discussion's messages, a broadcast channel's authorization | No |
 
-When the session ends, an open form keeps its values only until its next save or its page's next poll, such as the bell's. Both lead to the login page, and the save writes nothing. Choose a `SESSION_LIFETIME` longer than your longest form takes to fill in, or [autosave](../forms/drafts-and-autosave.md#autosave-the-edit-page) the edit page. A user who logged in with **Remember me** is logged in again instead and goes on.
+Once the session has ended, the server refuses each of the page's requests, and a form that isn't saved keeps what the user typed.
+
+| After the session ended | A page without an unsaved form | A page with one |
+|---|---|---|
+| A poll, or another request that the page sends by itself | Goes to the login page | Stays, with a toast that says that nothing is being saved |
+| A save, an action, the validation of a field | Goes to the login page | Stays with what the user typed, under the same toast |
+| A page, a search or a filter that the user picks | Goes to the login page | Goes to the login page |
+
+The login leads back to the page. **Log in** on the toast opens it in another tab, and the form saves once the user is logged in there. A save takes only [the uploads of its own session](../forms/file-upload.md), so they choose the form's files again.
+
+[Autosave](../forms/drafts-and-autosave.md#autosave-the-edit-page) extends the session while someone types on the edit page. A user who logged in with **Remember me** is logged in again and goes on.
 
 ## Hold the panels in maintenance
 

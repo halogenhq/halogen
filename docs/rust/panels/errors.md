@@ -33,7 +33,9 @@ A policy denial or `abort_with` can supply a message for the user. Production hi
 
 ## Preserve input after a failure
 
-Validation leaves the input in place and marks the fields that need attention. Other failed saves show a danger toast. An Inertia form whose CSRF token expired stays open with **The page expired, so nothing was saved. Try again.** A save in an [ended session](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) leads to the login page. A general `403` override leaves that message intact.
+Validation leaves the input in place and marks the fields that need attention. Other failed saves show a danger toast. An Inertia form whose CSRF token expired stays open with **The page expired, so nothing was saved. Try again.** A general `403` override leaves that message intact.
+
+A save in an [ended session](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) writes nothing and leaves the form as it is. The toast's **Log in** opens the login in another tab, and the form saves once the user is logged in there.
 
 JSON and Precognition requests retain the framework's `403` response and `X-CSRF-Error: token-mismatch` header. For recovery after a network interruption, configure [drafts and autosave](../forms/drafts-and-autosave.md).
 
@@ -49,7 +51,7 @@ The description applies when the denial supplies no message. The [catalog refere
 
 ## Delegate error handling
 
-Call `Panel::without_error_notifications` when your frontend supplies its own feedback. Failed writes can then render error pages, and failures before the handler can open Inertia's error dialog. CSRF failures retain the framework response.
+Call `Panel::without_error_notifications` when your frontend supplies its own feedback. Failed writes can then render error pages, and failures before the handler can open Inertia's error dialog. CSRF failures retain the framework response. The toast of an ended session stays, since the form's next save depends on it.
 
 Configure [breadcrumbs](breadcrumbs.md) separately to change the trail on error pages.
 

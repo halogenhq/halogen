@@ -47,7 +47,7 @@ Saving sends `PATCH /admin/orders/10263`. It repeats access and record checks be
 
 A partial reload asks for named props. Reloading notification state can leave the orders query unevaluated. Tab counts can arrive after the list, and widgets can wait until visible. The reloads that a page sends by itself only read the session, so its widgets load side by side while [the writes of a session take turns](../deployment/deployment.md#run-one-write-of-a-session-at-a-time). A search or a filter that the user picks saves it, as a visit to a page does. Reusing a schema through an Inertia `once` prop saves transfer work while request authorization still runs.
 
-An ordinary Inertia submission whose CSRF token has expired returns to its form with **The page expired, so nothing was saved. Try again.** JSON and Precognition requests retain their error response. History encryption protects cached page data in a secure browser context, and logout clears its key.
+An ordinary Inertia submission whose CSRF token has expired returns to its form with **The page expired, so nothing was saved. Try again.** JSON and Precognition requests retain their error response. A submission in an [ended session](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) gets a `401`, and its form waits for the user to log in again. History encryption protects cached page data in a secure browser context, and logout clears its key.
 
 ## Why it works this way
 
