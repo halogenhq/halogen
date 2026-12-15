@@ -5,6 +5,7 @@ import {
     HttpResponseError,
     router,
     type ActiveVisit,
+    type HttpRequestConfig,
     type ReloadOptions,
     type VisitOptions,
 } from '@inertiajs/core';
