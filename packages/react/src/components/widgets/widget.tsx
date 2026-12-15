@@ -145,17 +145,15 @@ function WidgetCard({ widget }: { widget: Widget }) {
     );
 }
 
-/**
- * Reloads the widget's data every `interval` milliseconds, and nothing else of the page. It pauses while a save is in
- * flight, which would otherwise race it for the save's toast (see `isWriting`), and skips a tick that a save beat.
- */
+// Pauses while a save is in flight, which would otherwise race it for the save's toast (see `isWriting`), and skips a
+// tick that a save beat.
 function Poll({ prop, interval }: { prop: string; interval: number }) {
-    const poll = usePoll(interval, { only: [prop], onBefore: () => !isWriting() }, { autoStart: false });
+    const { start, stop } = usePoll(interval, { only: [prop], onBefore: () => !isWriting() }, { autoStart: false });
     const writing = useIsWriting();
     useEffect(() => {
-        if (writing) poll.stop();
-        else poll.start();
-    }, [writing]);
+        if (writing) stop();
+        else start();
+    }, [writing, start, stop]);
     return null;
 }
 

@@ -39,6 +39,8 @@ const DataTablePolling = lazyExport(() => import('@/components/table/data-table-
 // How often a live list polls in a panel that no Reverb server reaches, in milliseconds.
 const LIVE_POLLING = 15_000;
 
+const LIST_PROPS = [...RECORD_PROPS, 'tabCounts'];
+
 type Props = {
     resource: Resource;
     base: string;
@@ -121,11 +123,12 @@ export function ListToolbar({
     // searches as an input loses the focus. `onSearch` skips the searches that the list already shows.
     const onBlur = resource.table.searchOnBlur === true;
     const debounce = searchDebounce(resource.table);
+    const search = useEffectEvent(onSearch);
     useEffect(() => {
         if (onBlur) return;
-        const timer = setTimeout(() => onSearch(drafts), debounce);
+        const timer = setTimeout(() => search(drafts), debounce);
         return () => clearTimeout(timer);
-    }, [drafts]);
+    }, [drafts, onBlur, debounce]);
     const input = (name: string) => ({
         value: drafts[name] ?? '',
         onValueChange: (value: string) => setDrafts((current) => ({ ...current, [name]: value })),
@@ -218,7 +221,7 @@ export function ListToolbar({
                             <DataTableLive
                                 resource={resource.slug}
                                 auto={!!live.auto}
-                                only={[...RECORD_PROPS, 'tabCounts']}
+                                only={LIST_PROPS}
                                 reset={infinite ? RECORD_PROPS : undefined}
                             />
                         </Suspense>
@@ -227,7 +230,7 @@ export function ListToolbar({
                         <Suspense>
                             <DataTablePolling
                                 interval={polling}
-                                only={embedded ? [embedded.prop] : [...RECORD_PROPS, 'tabCounts']}
+                                only={embedded ? [embedded.prop] : LIST_PROPS}
                                 reset={infinite ? RECORD_PROPS : undefined}
                                 toggle={!!resource.table.pollingToggle}
                                 storageKey={userStorageKey('polling', { auth, panel }, base)}

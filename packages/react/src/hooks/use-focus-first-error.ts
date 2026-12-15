@@ -23,5 +23,5 @@ export function useFocusFirstError(container: RefObject<HTMLElement | null>, pen
             control.focus();
             if (document.activeElement === control) return;
         }
-    }, [pending, failed]);
+    }, [container, pending, failed]);
 }

@@ -10,7 +10,7 @@ import type {
 import { filterParams } from '@halogenhq/core/filters';
 import { isOfferedOnPage, recordsTotal, selectionCount } from '@halogenhq/core/table';
 import { usePage } from '@inertiajs/react';
-import { Fragment, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
@@ -96,7 +96,9 @@ export function DataTableBulkBar({
     const selected = table.getSelectedRowIds();
     // The versions of the rows of each page the selection went through, which a selection on another page keeps.
     const seen = useRef<RecordVersions>({});
-    Object.assign(seen.current, versions);
+    useEffect(() => {
+        Object.assign(seen.current, versions);
+    }, [versions]);
     const total = recordsTotal(records, resource.table.countLimit);
     const count = selectionCount(selection.selection, total, selected.length);
     // The model's labels are its singular and its plural, so a locale's other plural forms take the plural.

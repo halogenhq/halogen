@@ -127,6 +127,7 @@ function labelled(icon: (hidden: boolean) => ReactNode, named: string | undefine
     if (iconOnly) {
         return (
             <Tooltip>
+                {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the focus shows the tooltip */}
                 <TooltipTrigger render={<span tabIndex={0} />} className="inline-flex cursor-default rounded-sm">
                     {icon(false)}
                 </TooltipTrigger>

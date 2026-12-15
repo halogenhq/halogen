@@ -21,7 +21,7 @@ import {
     type Rule,
 } from '@halogenhq/core/query-builder';
 import { XIcon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { CheckboxMark, CHECKBOX_ITEM, type FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -113,17 +113,20 @@ export function QueryBuilderFilter({
     const t = useTranslator();
     const [group, setGroup] = useState(() => readGroup(value));
     // What the builder last sent, so that the value coming back from the list keeps the rules still being written.
-    const sent = useRef(value);
+    const [sent, setSent] = useState(value);
     const [seen, setSeen] = useState(value);
     if (!sameJson(value, seen)) {
         setSeen(value);
-        if (!sameJson(value, sent.current)) setGroup(readGroup(value));
+        if (!sameJson(value, sent)) {
+            setSent(value);
+            setGroup(readGroup(value));
+        }
     }
     const update = (next: Group) => {
         setGroup(next);
         const written = writeGroup(completeRules(next, builder.constraints));
-        if (sameJson(written, sent.current)) return;
-        sent.current = written;
+        if (sameJson(written, sent)) return;
+        setSent(written);
         onChange(written);
     };
 

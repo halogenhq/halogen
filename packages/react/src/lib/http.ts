@@ -42,7 +42,7 @@ export function useJson<T>(url: string | null, { params, background = true }: Js
                 if (!controller.signal.aborted) setState({ error, loading: false });
             });
         return () => controller.abort();
-    }, [url, query, reads]);
+    }, [url, query, reads, background]);
 
     const reload = useCallback(() => setReads((count) => count + 1), []);
     return { data: state.data, error: state.error, loading: state.loading, reload };

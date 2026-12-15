@@ -242,7 +242,7 @@ function CutText({ className, children }: { className?: string; children: ReactN
     useLayoutEffect(() => {
         const element = line.current!;
         setCut(element.scrollWidth > element.clientWidth);
-    });
+    }, [children, className]);
     useLayoutEffect(() => {
         const element = line.current!;
         const observer = new ResizeObserver(() => setCut(element.scrollWidth > element.clientWidth));

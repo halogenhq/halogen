@@ -41,7 +41,7 @@ function useRememberedFilters(dashboard: DashboardProps['dashboard'], errors: Da
     const { url, props } = usePage();
     const restored = useRef(false);
     const key = dashboard && userStorageKey('dashboard', props, dashboard.url);
-    useEffect(() => {
+    const remember = useEffectEvent(() => {
         if (!dashboard || !key) return;
         if (!dashboard.persistFilters) return removeStorage(key);
         const current = filtersQuery(window.location.search);
@@ -59,7 +59,8 @@ function useRememberedFilters(dashboard: DashboardProps['dashboard'], errors: Da
         }
         if (current === '') removeStorage(key);
         else if (Object.keys(errors ?? {}).length === 0) writeJson(key, current, 'text');
-    }, [url]);
+    });
+    useEffect(() => remember(), [url]);
 }
 
 function filtersQuery(search: string) {

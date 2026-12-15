@@ -54,7 +54,7 @@ export function listsTableOrder(query: TableQuery, table: Pick<Table, 'defaultSo
 }
 
 /** The searches as a list's inputs hold them: the list's, under `LIST_SEARCH`, and each column's that searches alone. */
-export function querySearches(query: TableQuery): Record<string, string> {
+export function querySearches(query: Pick<TableQuery, 'search' | 'searchColumns'>): Record<string, string> {
     return { ...query.searchColumns, [LIST_SEARCH]: query.search ?? '' };
 }
 

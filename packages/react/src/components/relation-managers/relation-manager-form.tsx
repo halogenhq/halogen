@@ -174,7 +174,7 @@ function ManagerForm({
         endpoint: readOnly ? undefined : endpoint,
         live: readOnly ? undefined : live,
     });
-    useEffect(() => onBusy(store.processing), [store.processing]);
+    useEffect(() => onBusy(store.processing), [store.processing, onBusy]);
     const another = !record && !readOnly && resource.table.createAnother === true;
 
     const buttons = readOnly ? (

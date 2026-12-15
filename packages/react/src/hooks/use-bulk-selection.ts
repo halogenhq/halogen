@@ -1,7 +1,7 @@
 import type { TableQuery } from '@halogenhq/core';
 import { exceptAfter, rangeKeys, type TableSelection } from '@halogenhq/core/table';
 import { functionalUpdate, type RowSelectionState, type Updater } from '@tanstack/react-table';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 export type BulkSelection = ReturnType<typeof useBulkSelection>;
 
@@ -29,9 +29,11 @@ export function useBulkSelection(query: TableQuery, keys: string[]) {
 
     // With every matching record selected, each page's rows show selected, but those left out.
     const page = keys.join('\n');
+    const showPage = useEffectEvent(() =>
+        setRowSelection((current) => selectedOnly({ ...current, ...states(keys, (key) => !except.includes(key)) })),
+    );
     useEffect(() => {
-        if (!allMatching) return;
-        setRowSelection((current) => selectedOnly({ ...current, ...states(keys, (key) => !except.includes(key)) }));
+        if (allMatching) showPage();
     }, [allMatching, page]);
 
     const select = (next: Selected) => {

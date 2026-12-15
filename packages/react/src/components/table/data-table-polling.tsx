@@ -27,11 +27,11 @@ export function DataTablePolling({ interval, only, reset, toggle, storageKey, he
     const t = useTranslator();
     const [paused, setPaused] = useState(() => toggle && readJson(storageKey, 'text') === 'paused');
     const writing = useIsWriting();
-    const poll = usePoll(interval, { only, reset }, { autoStart: !paused && !held });
+    const { start, stop } = usePoll(interval, { only, reset }, { autoStart: !paused && !held });
     useEffect(() => {
-        if (writing || paused || held) poll.stop();
-        else poll.start();
-    }, [writing, paused, held]);
+        if (writing || paused || held) stop();
+        else start();
+    }, [writing, paused, held, start, stop]);
 
     if (!toggle) return null;
     const flip = () => {

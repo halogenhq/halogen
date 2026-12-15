@@ -1,7 +1,7 @@
 import type { Translator } from '@halogenhq/core';
 import { ROW_KEYS } from '@halogenhq/core/rows';
 import { shortcuts, useShortcutHint } from '@ui-sdk/react/shortcuts';
-import { useId, useMemo } from 'react';
+import { useId, useState } from 'react';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
@@ -86,12 +86,21 @@ function rowKeys(t: Translator): Listed[] {
     ];
 }
 
-/**
- * The sheet that `?` opens: the shortcuts that can run as it opens, which UI SDK's `shortcuts.list()` names, the
- * panel's apart from the page's and those of the focused table row marked so, the keys that move along a table's rows
- * when the page shows one, and the switch that turns single-key shortcuts off (WCAG 2.1.4). The rows' keys run only
- * while a row has the focus, so the switch leaves them on.
- */
+// The bindings that UI SDK would run at this moment, with the keys that the single-key setting leaves them.
+function runnable(bindings: RegisteredKeyBinding[]): RegisteredKeyBinding[] {
+    const running = shortcuts.list();
+    return bindings.flatMap((binding) => {
+        const keys = availableKeys(binding.keys);
+        const runs = running.some(
+            (shortcut) =>
+                shortcut.description === binding.label && shortcut.keys === keys && !!shortcut.scope === !!binding.row,
+        );
+        return runs ? [{ ...binding, keys }] : [];
+    });
+}
+
+// The rows' keys run only while a row has the focus, so the switch that turns single-key shortcuts off (WCAG 2.1.4)
+// leaves them on.
 export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const t = useTranslator();
     const bindings = useRegisteredKeyBindings();
@@ -100,20 +109,12 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     const hasRows = useHasRowNavigation();
     // The shortcuts as the sheet opens, before its own layer pauses the page's, which turning single keys off in it
     // leaves listed.
-    const listed = useMemo(() => {
-        if (!open) return [];
-        const runnable = shortcuts.list();
-        return bindings.flatMap((binding) => {
-            const keys = availableKeys(binding.keys);
-            const runs = runnable.some(
-                (shortcut) =>
-                    shortcut.description === binding.label &&
-                    shortcut.keys === keys &&
-                    !!shortcut.scope === !!binding.row,
-            );
-            return runs ? [{ ...binding, keys }] : [];
-        });
-    }, [open]);
+    const [listed, setListed] = useState<RegisteredKeyBinding[]>([]);
+    const [wasOpen, setWasOpen] = useState(false);
+    if (open !== wasOpen) {
+        setWasOpen(open);
+        if (open) setListed(runnable(bindings));
+    }
     const page = pageKeyBindings(listed);
     return (
         <ResponsiveDialog open={open} onOpenChange={onOpenChange}>

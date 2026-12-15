@@ -8,7 +8,7 @@ import {
     storageOwnerKey,
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 
 /** A record that the user opened: its resource, its key and its title, and none of its values. */
 export type RecentRecord = {
@@ -46,7 +46,7 @@ export function recentRecordUrl(path: string, record: RecentRecord) {
 export function useRecentRecordTracking() {
     const page = usePage<{ resource?: Resource; record?: ResourceRecord }>();
     const { component, url } = page;
-    useEffect(() => {
+    const remember = useEffectEvent(() => {
         const { resource, record } = page.props;
         const edit = component === 'Halogen/Resources/Edit';
         const owner = storageOwnerKey(page.props);
@@ -60,6 +60,6 @@ export function useRecentRecordTracking() {
         };
         const others = recentRecords(owner).filter((other) => other.slug !== opened.slug || other.key !== opened.key);
         writeJson(STORAGE, { owner, records: [opened, ...others].slice(0, LIMIT) } satisfies Stored);
-        // Once per page that the user opens, with the props it opened with.
-    }, [component, url]);
+    });
+    useEffect(() => remember(), [component, url]);
 }

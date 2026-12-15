@@ -104,7 +104,6 @@ export function AiAccess({ state }: { state: AiAccessState }) {
     );
 }
 
-/** A date of the list in the panel's time zone. */
 function useDate() {
     const { panel } = usePage().props;
     return (text: string) => formatDate('date', text, { timeZone: panel.timezone })?.text ?? text;

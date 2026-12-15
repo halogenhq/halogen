@@ -60,20 +60,21 @@ function BlockView({ node, extension, getPos, deleteNode, editor }: ReactNodeVie
     const { url, blocks, edit } = extension.options as Options;
     const id = node.attrs.id as string;
     const config = node.attrs.config as Record<string, unknown>;
+    const stored = JSON.stringify(config);
     const block = blocks.find((candidate) => candidate.id === id) ?? { id, label: id };
     const [preview, setPreview] = useState<{ html?: string; failed?: boolean }>({});
 
     useEffect(() => {
         let current = true;
         setPreview({});
-        storedBlockPreview(url, id, config).then(
+        storedBlockPreview(url, id, JSON.parse(stored) as Record<string, unknown>).then(
             (html) => current && setPreview({ html }),
             () => current && setPreview({ failed: true }),
         );
         return () => {
             current = false;
         };
-    }, [url, id, JSON.stringify(config)]);
+    }, [url, id, stored]);
 
     return (
         <NodeViewWrapper

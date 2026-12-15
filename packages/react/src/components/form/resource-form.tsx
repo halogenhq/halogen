@@ -21,7 +21,7 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { ConflictDialog } from '@/components/form/conflict-dialog';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormActionsBar, type AutosaveStatus } from '@/components/form/form-actions-bar';
@@ -152,7 +152,7 @@ function DraftedForm({
     const [offline, setOffline] = useState(false);
     const form = useRef<HTMLFormElement>(null);
     // The button that sent the last save, which a retry presses again.
-    const submitter = useRef<HTMLElement | null>(null);
+    const [submitter, setSubmitter] = useState<HTMLElement | null>(null);
     const save = useRef<HTMLButtonElement>(null);
     const wizard = hasWizard(resource.form.components);
     const [autosave, setAutosave] = useState<AutosaveStatus | null>(null);
@@ -165,13 +165,8 @@ function DraftedForm({
     useEffect(() => {
         if (!unsaved && !restoreDraft(key, record?.version)) return;
         rememberDraft(key, store.fields, unsaved ? store.values : null, record?.version);
-    }, [unsaved, store.values, page]);
+    }, [unsaved, store.fields, store.values, key, record?.version, page]);
 
-    // The store as it is when the autosave's delay ends, rather than when the change that started it was made.
-    const latest = useRef(store);
-    useEffect(() => {
-        latest.current = store;
-    });
     const delay = record && !locked ? (resource.autosave ?? undefined) : undefined;
     // The fields whose value is a shared document's, as a collaborative editor's is in a live form of a panel that
     // broadcasts, and the changes of the others, which each start the autosave's delay again.
@@ -197,17 +192,19 @@ function DraftedForm({
         if ([...names].some((name) => !shared.has(name) && before[name] !== store.values[name])) {
             setChanges((count) => count + 1);
         }
-    }, [store.values]);
+    }, [store.values, shared]);
+    // Reads the store as it is when the delay ends, rather than when the change that started it was made.
+    const saveOnItsOwn = useEffectEvent(() => {
+        if (!store.autosave || !store.isDirty || store.processing || store.uploading) return;
+        if (store.conflicts.length > 0) return;
+        setAutosave('saving');
+        store.autosave((saved) => setAutosave(saved ? 'saved' : 'failed'));
+    });
     // Only a change on the page starts the delay: neither the form as it opens, a draft that it restored among them,
     // nor a shared document's edits, which would otherwise reach the record once the delay since the form opened ends.
     useEffect(() => {
         if (delay === undefined || changes === 0) return;
-        const timer = setTimeout(() => {
-            const now = latest.current;
-            if (!now.autosave || !now.isDirty || now.processing || now.uploading || now.conflicts.length > 0) return;
-            setAutosave('saving');
-            now.autosave((saved) => setAutosave(saved ? 'saved' : 'failed'));
-        }, delay);
+        const timer = setTimeout(() => saveOnItsOwn(), delay);
         return () => clearTimeout(timer);
     }, [delay, changes]);
 
@@ -225,16 +222,18 @@ function DraftedForm({
               ],
     );
 
-    const retry = () => form.current?.requestSubmit(submitter.current);
+    const retry = () => form.current?.requestSubmit(submitter);
+    const onOnline = useEffectEvent(retry);
     useEffect(() => {
         if (!offline) return;
-        window.addEventListener('online', retry, { once: true });
-        return () => window.removeEventListener('online', retry);
+        const again = () => onOnline();
+        window.addEventListener('online', again, { once: true });
+        return () => window.removeEventListener('online', again);
     }, [offline]);
 
     // A save that the user sent, rather than the autosave, shows on the button that sent it.
     const sending = store.processing && autosave !== 'saving';
-    const another = sending && submitter.current?.getAttribute('name') === ANOTHER;
+    const another = sending && submitter?.getAttribute('name') === ANOTHER;
     // A wizard may name the save button itself.
     const submit = (label?: string) =>
         !locked && (
@@ -261,13 +260,16 @@ function DraftedForm({
     );
 
     return (
+        // The handlers follow the focus inside the form, and take no key or click.
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
         <form
             ref={form}
             noValidate
             onSubmit={(event) => {
                 event.preventDefault();
                 if (locked) return;
-                submitter.current = (event.nativeEvent as SubmitEvent).submitter;
+                const button = (event.nativeEvent as SubmitEvent).submitter;
+                setSubmitter(button);
                 setOffline(false);
                 setAutosave(null);
                 // The form keeps its values, unsaved, rather than Inertia's rejecting the visit.
@@ -280,7 +282,7 @@ function DraftedForm({
                         invalidateCacheTags,
                         onNetworkError,
                     });
-                } else if (submitter.current?.getAttribute('name') === ANOTHER) {
+                } else if (button?.getAttribute('name') === ANOTHER) {
                     // The server returns to this page, whose form then starts over blank unless the save failed.
                     store.submit('post', `${base}?_another=1`, {
                         invalidateCacheTags,

@@ -18,12 +18,15 @@ export type Replacements = Record<string, string | number>;
 
 export type Translator = (key: MessageKey, replacements?: Replacements) => string;
 
-/**
- * The `t()` of a page's shared props: a message of the catalog that the server shares for the page's locale, with
- * its placeholders replaced. A plural message takes the form of `count`'s CLDR plural category in the locale, such as
- * `key.one`, or else `key.other`.
- */
-export function translator({ panel, translations }: Partial<Pick<SharedProps, 'panel' | 'translations'>>): Translator {
+// The part of a page's shared props that its `t()` reads.
+type Localized = {
+    panel?: Pick<SharedProps['panel'], 'locale'>;
+    translations?: SharedProps['translations'];
+};
+
+// A plural message takes the form of `count`'s CLDR plural category in the locale, such as `key.one`, or else
+// `key.other`.
+export function translator({ panel, translations }: Localized): Translator {
     const rules = new Intl.PluralRules(panel?.locale ?? 'en');
     const messages = translations ?? {};
     return (key, replacements = {}) => {

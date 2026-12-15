@@ -6,9 +6,6 @@ import { Plugin } from '@tiptap/pm/state';
 import { ReplaceStep } from '@tiptap/pm/transform';
 import type { EditorChange, TextEditorAdapter, TriggerDefinition } from '@ui-sdk/react/trigger-menu';
 
-/** Whether the editor's Trigger Menu is open, which its extension reads to leave the menu's keys to it. */
-export type TriggerMenuState = { open: boolean };
-
 /** U+FFFC, which a Trigger Menu reads an inline node, such as a mention, as: one offset, as the node is one position. */
 const TOKEN = '￼';
 
@@ -16,19 +13,16 @@ const TOKEN = '￼';
 const isMenuKey = (key: string) =>
     key === 'ArrowDown' || key === 'ArrowUp' || key === 'Enter' || key === 'Tab' || key === 'Escape';
 
-/**
- * Leaves the keys of the open Trigger Menu to it, which hears them on the editor's element after ProseMirror: without
- * it, Enter would split the paragraph before the menu chose its item. The menu itself takes the key, so ProseMirror
- * only stands aside, and cancels nothing.
- */
-export function triggerMenuKeys(menu: TriggerMenuState) {
+// The open Trigger Menu hears its keys on the editor's element after ProseMirror, which would split the paragraph on
+// Enter before the menu chose its item. ProseMirror only stands aside and cancels nothing, as the menu takes the key.
+export function triggerMenuKeys(isOpen: () => boolean) {
     return Extension.create({
         name: 'triggerMenuKeys',
         addProseMirrorPlugins() {
             return [
                 new Plugin({
                     props: {
-                        handleDOMEvents: { keydown: (_view, event) => menu.open && isMenuKey(event.key) },
+                        handleDOMEvents: { keydown: (_view, event) => isOpen() && isMenuKey(event.key) },
                     },
                 }),
             ];

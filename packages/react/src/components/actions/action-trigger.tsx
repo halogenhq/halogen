@@ -302,8 +302,9 @@ export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: 
     );
 }
 
-// A URL that could run script links nowhere, and one in a new tab gets no access to the panel's window.
+// A link in a new tab gets no access to the panel's window.
 function link(url: string, action: Action, panelPath: string) {
+    // oxlint-disable-next-line jsx-a11y/anchor-is-valid -- a URL that could run script links nowhere
     if (!isSafeUrl(url)) return <a />;
     if (action.openUrlInNewTab) return <a href={url} target="_blank" rel="noopener noreferrer" />;
     // A built-in action's page is the panel's, at the path of the URL that the application's own URL builds.

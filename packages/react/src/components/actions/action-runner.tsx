@@ -107,7 +107,7 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
     const [open, setOpen] = useState(false);
     const [running, setRunning] = useState<string | null>(null);
 
-    useEffect(() => {
+    const openLinked = useEffectEvent(() => {
         if (!deepLinks) return;
         const url = new URL(window.location.href);
         const [name, key] = [url.searchParams.get('action'), url.searchParams.get('record')];
@@ -120,7 +120,8 @@ export function useActionRunner({ slug, resourceUrl, deepLinks, uploads, default
         const endpoint = `${resourceUrl}/${encodeURIComponent(key)}/actions/${encodeURIComponent(action.name)}`;
         setOpened({ action, url: endpoint, trigger: null, scope: null, index: -1, options: { authorize: true, key } });
         setOpen(true);
-    }, []);
+    });
+    useEffect(() => openLinked(), []);
 
     // The props of either modal: the URL it opens or runs, and where the focus goes once it closes.
     const shared = (opened: Opened) => ({

@@ -31,6 +31,7 @@ export function HostComponent<P extends object>({ name, props, fallback = null }
     if (!Component) return <UnknownComponent name={name} />;
     return (
         <Suspense fallback={fallback}>
+            {/* oxlint-disable-next-line react/static-components -- the registry keeps one component per name */}
             <Component {...props} />
         </Suspense>
     );

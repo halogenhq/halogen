@@ -66,10 +66,10 @@ export default function AppLayout({
     useRouteFocus(heading, pageTitle, slowVisit);
     useRecentRecordTracking();
     // A panel that broadcasts connects once its first page has painted, and its live props refresh from then on.
+    const { broadcasting } = panel;
     useEffect(() => {
-        const { broadcasting } = panel;
         if (broadcasting) void import('@/lib/realtime').then(({ connectRealtime }) => connectRealtime(broadcasting));
-    }, [panel.broadcasting]);
+    }, [broadcasting]);
     // UI SDK's live regions, which `announce` and the toasts write to, exist before the first announcement, as some
     // screen readers need.
     useEffect(() => prepareAnnouncements(document), []);

@@ -2,7 +2,7 @@ import { errorId, type FieldProps, type OptionLabels, type Select, type SelectOp
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { SelectClear } from '@ui-sdk/react/select';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import {
     Affixes,
@@ -233,30 +233,28 @@ function useDependentOptions(
     const initial = useRef(parent);
     const changed = useRef(false);
     const [loaded, setLoaded] = useState(false);
-    const latest = useRef({ value, onChange });
-    useEffect(() => {
-        latest.current = { value, onChange };
-    });
-    const { setQuery } = found;
+    const { items, status, setQuery } = found;
     useEffect(() => {
         if (url === null || (parent === initial.current && !changed.current)) return;
         changed.current = true;
         setQuery(parent);
-    }, [url, parent]);
+    }, [url, parent, setQuery]);
+    const dropOthers = useEffectEvent(() => {
+        const kept = offered(value, items);
+        if (kept !== value) onChange(kept);
+    });
     // The options of the parents that the form holds have come, or failed to.
-    const settled = found.status !== 'loading' && found.query === parent;
+    const settled = status !== 'loading' && found.query === parent;
     useEffect(() => {
         if (!settled) return;
         setLoaded(true);
-        if (!changed.current || found.status === 'error') return;
-        const kept = offered(latest.current.value, found.items);
-        if (kept !== latest.current.value) latest.current.onChange(kept);
-    }, [settled, found.items]);
+        if (changed.current && status !== 'error') dropOthers();
+    }, [settled, status, items]);
 
     if (url === null) return null;
-    const failed = found.status === 'error';
+    const failed = status === 'error';
     // A failed load keeps the items of the parents before, which these don't offer.
-    return { options: failed ? [] : found.items, loading: found.status === 'loading', loaded, failed };
+    return { options: failed ? [] : items, loading: status === 'loading', loaded, failed };
 }
 
 /** The choices of `value` among `options`: the value itself when it chooses none other, or else without the others. */

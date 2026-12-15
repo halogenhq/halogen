@@ -39,14 +39,7 @@ import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { CustomBlock, type BlockEdit } from './custom-block';
 import { AttachedImage, Grid, GridColumn, Lead, Small, TextColorMark } from './extensions';
-import {
-    editorTriggers,
-    MentionNode,
-    mergeTagNode,
-    tiptapAdapter,
-    triggerMenuKeys,
-    type TriggerMenuState,
-} from './mentions';
+import { editorTriggers, MentionNode, mergeTagNode, tiptapAdapter, triggerMenuKeys } from './mentions';
 import { FloatingToolbars, RichEditorToolbar, toolsOf } from './toolbar';
 import { ToolsProvider } from './tools-context';
 import { documentKey, useCollaboration, type CollaborationTarget } from './use-collaboration';
@@ -159,12 +152,15 @@ function EditorField({
     const [picker] = useState(createFileInputController);
     const box = useRef<HTMLDivElement>(null);
     const [blockEdit, setBlockEdit] = useState<BlockEdit | null>(null);
-    // Whether the Trigger Menu is open, which its keys' extension reads for the editor's life.
-    const [menu] = useState<TriggerMenuState>(() => ({ open: false }));
+    // The extension of the Trigger Menu's keys reads this for the editor's life.
+    const menuOpen = useRef(false);
+    const [isMenuOpen] = useState(() => () => menuOpen.current);
 
     // The URLs that show the attached images, by path or token: the record's, and this page's previews of uploads.
     const sources = useRef(urls);
-    sources.current = urls;
+    useLayoutEffect(() => {
+        sources.current = urls;
+    }, [urls]);
     const [source] = useState(() => (id: string) => sources.current?.[id] ?? previews.get(id));
 
     // The document that the server refused to let the user join, whose field they then edit alone.
@@ -197,8 +193,8 @@ function EditorField({
         collaborative: !!shared,
     } satisfies Settings);
     const ownExtensions = useMemo(
-        () => editorExtensions(JSON.parse(settings) as Settings, plugins, menu, setBlockEdit, source),
-        [settings, plugins, menu, source],
+        () => editorExtensions(JSON.parse(settings) as Settings, plugins, isMenuOpen, setBlockEdit, source),
+        [settings, plugins, isMenuOpen, source],
     );
     const collaborating = useCollaboration(shared, ownExtensions, auth.user);
     const refusal = collaborating?.refused && shared ? documentKey(shared) : undefined;
@@ -272,12 +268,13 @@ function EditorField({
     // document that started from the saved value leaves the form as it was.
     const seeded = !!collaborating?.seeded;
     const synced = !!collaborating && !waiting;
-    useEffect(() => {
-        if (!editor || !synced) return;
+    const takeDocument = useEffectEvent((editor: Editor) => {
         const next = toValue(editor, !!json, !!nullable);
         written.current = next;
         if (!seeded && !sameJson(next, value)) onChange(next);
-        // Once per load of the document.
+    });
+    useEffect(() => {
+        if (editor && synced) takeDocument(editor);
     }, [editor, synced]);
 
     // Without the update that TipTap emits by default, which would write the editor's reading of the value back as an
@@ -369,7 +366,7 @@ function EditorField({
                         editor={adapter}
                         triggers={triggers}
                         onOpenChange={(open) => {
-                            menu.open = open;
+                            menuOpen.current = open;
                         }}
                     >
                         <MentionList
@@ -463,7 +460,7 @@ type Settings = {
 function editorExtensions(
     settings: Settings,
     plugins: AnyExtension[],
-    menu: TriggerMenuState,
+    isMenuOpen: () => boolean,
     edit: (edit: BlockEdit) => void,
     source: (id: string) => string | undefined,
 ): AnyExtension[] {
@@ -474,7 +471,7 @@ function editorExtensions(
     const mentions = !!settings.url && settings.mentions;
     if (mentions) declared.push(MentionNode);
     if (settings.mergeTags.length > 0) declared.push(mergeTagNode(settings.mergeTags));
-    if (mentions || settings.mergeTags.length > 0) declared.push(triggerMenuKeys(menu));
+    if (mentions || settings.mergeTags.length > 0) declared.push(triggerMenuKeys(isMenuOpen));
     return [
         StarterKit.configure({
             heading: { levels: [1, 2, 3, 4, 5, 6] },

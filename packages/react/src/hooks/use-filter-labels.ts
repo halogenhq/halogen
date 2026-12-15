@@ -34,7 +34,7 @@ export function useFilterLabels(filters: Filter[], values: Record<string, Filter
 
     useEffect(() => {
         const controller = new AbortController();
-        for (const [name, keys] of Object.entries(missing)) {
+        for (const [name, keys] of Object.entries(JSON.parse(wanted) as typeof missing)) {
             getJson<FilterOption[]>(`${optionsUrl}/filters/${encodeURIComponent(name)}/options`, {
                 params: { values: keys },
                 signal: controller.signal,

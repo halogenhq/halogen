@@ -53,7 +53,7 @@ export function useStickyHeader(box: HTMLDivElement | null, head: RefObject<HTML
             const top = bar ? bar.getBoundingClientRect().bottom : 0;
             const bounds = box.getBoundingClientRect();
             const offset = Math.max(0, Math.min(top - bounds.top, bounds.height - header.offsetHeight));
-            header.style.transform = offset > 0 ? `translateY(${offset}px)` : '';
+            header.style.setProperty('transform', offset > 0 ? `translateY(${offset}px)` : '');
         };
         const schedule = () => {
             frame ||= requestAnimationFrame(update);
@@ -70,7 +70,7 @@ export function useStickyHeader(box: HTMLDivElement | null, head: RefObject<HTML
             window.removeEventListener('scroll', schedule, { capture: true });
             window.removeEventListener('resize', schedule);
         };
-    }, [box]);
+    }, [box, head]);
 }
 
 /**
@@ -97,5 +97,5 @@ export function useScrollEdges(frame: RefObject<HTMLDivElement | null>, box: HTM
             observer.disconnect();
             box.removeEventListener('scroll', update);
         };
-    }, [box]);
+    }, [box, frame]);
 }

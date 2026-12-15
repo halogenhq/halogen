@@ -52,7 +52,7 @@ function useSectionInView(headings: string[]) {
     const [current, setCurrent] = useState<string | undefined>(headings[0]);
     const key = headings.join('\n');
     useEffect(() => {
-        const sections = headings.flatMap((heading) => {
+        const sections = key.split('\n').flatMap((heading) => {
             const element = document.getElementById(sectionId(heading));
             return element ? [{ heading, element }] : [];
         });

@@ -18,9 +18,7 @@ export type CustomPage<P = unknown> = ComponentType<CustomPageProps<P>> & {
  */
 type HostComponentEntry = {
     loading: Promise<void>;
-    // oxlint-disable-next-line typescript/no-explicit-any
     loaded?: ComponentType<any> | null;
-    // oxlint-disable-next-line typescript/no-explicit-any
     component?: ComponentType<any>;
 };
 const hostComponents = new Map<string, HostComponentEntry>();

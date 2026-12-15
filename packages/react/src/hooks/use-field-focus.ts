@@ -10,7 +10,7 @@ import {
     type PresenceMember,
 } from '@halogenhq/core';
 import type { PresenceChannel } from 'pusher-js';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { connectRealtime } from '@/lib/realtime';
 
 /** How long a focus shows without word from its user, who tells it again while they stay in the field. */
@@ -53,8 +53,11 @@ export function useFieldFocus(
     const sent = useRef<string | null>(null);
     const expiries = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
+    // Each visit brings the settings anew, which leave the channel joined while they name the same server.
+    const server = broadcasting?.key;
+    const connect = useEffectEvent(() => connectRealtime(broadcasting!));
     useEffect(() => {
-        if (!broadcasting || !channel) return;
+        if (!server || !channel) return;
         let left = false;
         const name = `presence-${channel}`;
         const unfocus = (id: string) =>
@@ -66,7 +69,7 @@ export function useFieldFocus(
             });
         const timers = expiries.current;
         let cleanup = () => {};
-        void connectRealtime(broadcasting).then((client) => {
+        void connect().then((client) => {
             if (left) return;
             const presence = client.subscribe(name) as PresenceChannel;
             subscription.current = presence;
@@ -124,7 +127,7 @@ export function useFieldFocus(
             setMembers([]);
             setFocused(new Map());
         };
-    }, [broadcasting?.key, channel]);
+    }, [server, channel]);
 
     const tell = (payload: FieldFocus) => {
         if (!allowed.current || !subscription.current?.subscribed) return;

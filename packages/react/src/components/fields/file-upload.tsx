@@ -86,7 +86,9 @@ export function FileUploadField(props: Props) {
     const values = toValues(value);
     // The latest value, which an upload that ends after another writes on.
     const latest = useRef(values);
-    latest.current = values;
+    useLayoutEffect(() => {
+        latest.current = values;
+    });
     const locked = disabled || !!readOnly || !target;
     const removable = !locked && !component.withoutDeleting;
     const previews = !!image && !component.withoutPreviews;

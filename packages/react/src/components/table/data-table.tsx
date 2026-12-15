@@ -125,9 +125,12 @@ export function DataTable(props: Props) {
 
 let clientTable: Promise<ClientTable> | undefined;
 
+function loadClientTable() {
+    return (clientTable ??= import('@/lib/client-table-features').then((module) => module.clientTable));
+}
+
 function ClientDataTable(props: Props) {
-    clientTable ??= import('@/lib/client-table-features').then((module) => module.clientTable);
-    return <ListTable {...props} client={use(clientTable)} />;
+    return <ListTable {...props} client={use(loadClientTable())} />;
 }
 
 export function DataTableLoading({ resource }: { resource: Resource }) {

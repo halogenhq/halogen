@@ -3,18 +3,14 @@ import { json } from '@codemirror/lang-json';
 import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, lineNumbers } from '@codemirror/view';
 import { minimalSetup } from 'codemirror';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
 import { cn } from '@/lib/cn';
 import { codeHighlighting } from '@/lib/code-highlight';
 
-/**
- * An editor of code on CodeMirror, which numbers its lines and highlights its `language`, and writes the text as it is
- * typed, or `null` when a nullable column's editor is empty. On a JSON column, the server shows the column's JSON as
- * indented text and parses the text back. The form renderer loads it in a chunk of its own on first use.
- */
+// The server shows a JSON column's value as indented text, and parses the text back.
 export function CodeEditorField(props: FieldProps<CodeEditor>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { label, language, nullable } = component;
@@ -24,46 +20,41 @@ export function CodeEditorField(props: FieldProps<CodeEditor>) {
     const view = useRef<EditorView | null>(null);
     const access = useRef(new Compartment());
     const attributes = useRef(new Compartment());
-    const latest = useRef({ onChange, onBlur, nullable });
-    latest.current = { onChange, onBlur, nullable };
-    const contentAttributes = (): Extension =>
-        EditorView.contentAttributes.of({
-            id,
-            'aria-label': label,
-            ...(ariaDescribedBy && { 'aria-describedby': ariaDescribedBy }),
-            ...(error && { 'aria-invalid': 'true' }),
-        });
+    const write = useEffectEvent((code: string) => onChange(code === '' && nullable ? null : code));
+    const blur = useEffectEvent(() => onBlur?.());
 
-    useEffect(() => {
-        const editor = new EditorView({
-            parent: host.current!,
-            state: EditorState.create({
-                doc: text,
-                extensions: [
-                    minimalSetup,
-                    lineNumbers(),
-                    language === 'json' ? json() : [],
-                    EditorView.lineWrapping,
-                    EditorView.cspNonce.of(cspNonce ?? ''),
-                    attributes.current.of(contentAttributes()),
-                    access.current.of(editable(readOnly)),
-                    EditorView.updateListener.of((update) => {
-                        if (!update.docChanged) return;
-                        const code = update.state.doc.toString();
-                        latest.current.onChange(code === '' && latest.current.nullable ? null : code);
-                    }),
-                    EditorView.domEventHandlers({ blur: () => latest.current.onBlur?.() }),
-                    theme,
-                    codeHighlighting,
-                ],
+    // The editor is built once, and the effects below follow the props that change.
+    const build = useEffectEvent(
+        () =>
+            new EditorView({
+                parent: host.current!,
+                state: EditorState.create({
+                    doc: text,
+                    extensions: [
+                        minimalSetup,
+                        lineNumbers(),
+                        language === 'json' ? json() : [],
+                        EditorView.lineWrapping,
+                        EditorView.cspNonce.of(cspNonce ?? ''),
+                        attributes.current.of(contentAttributes({ id, label, ariaDescribedBy, error })),
+                        access.current.of(editable(readOnly)),
+                        EditorView.updateListener.of((update) => {
+                            if (update.docChanged) write(update.state.doc.toString());
+                        }),
+                        EditorView.domEventHandlers({ blur: () => blur() }),
+                        theme,
+                        codeHighlighting,
+                    ],
+                }),
             }),
-        });
+    );
+    useEffect(() => {
+        const editor = build();
         view.current = editor;
         return () => {
             editor.destroy();
             view.current = null;
         };
-        // The editor is built once, and the effects below follow the props that change.
     }, []);
 
     // A value that the editor didn't write, such as a reset one, replaces its text.
@@ -78,7 +69,7 @@ export function CodeEditorField(props: FieldProps<CodeEditor>) {
         view.current?.dispatch({
             effects: [
                 access.current.reconfigure(editable(readOnly)),
-                attributes.current.reconfigure(contentAttributes()),
+                attributes.current.reconfigure(contentAttributes({ id, label, ariaDescribedBy, error })),
             ],
         });
     }, [readOnly, id, label, ariaDescribedBy, error]);
@@ -104,7 +95,17 @@ function editable(readOnly: boolean): Extension {
     return [EditorView.editable.of(!readOnly), EditorState.readOnly.of(readOnly)];
 }
 
-/** The design tokens' type and colors for the editor, in light and dark alike. */
+type Named = Pick<FieldProps<CodeEditor>, 'id' | 'ariaDescribedBy' | 'error'> & { label: string };
+
+function contentAttributes({ id, label, ariaDescribedBy, error }: Named): Extension {
+    return EditorView.contentAttributes.of({
+        id,
+        'aria-label': label,
+        ...(ariaDescribedBy && { 'aria-describedby': ariaDescribedBy }),
+        ...(error && { 'aria-invalid': 'true' }),
+    });
+}
+
 const theme = EditorView.theme({
     '&': { backgroundColor: 'transparent', color: 'var(--color-foreground)' },
     '&.cm-focused': { outline: 'none' },

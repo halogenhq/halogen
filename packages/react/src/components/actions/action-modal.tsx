@@ -12,7 +12,7 @@ import {
 } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { alignmentOf, ModalIcon, modalText } from '@/components/actions/action-modal-header';
 import {
     body,
@@ -103,7 +103,8 @@ export function ActionModal(props: ActionModalProps) {
         onInvalid,
     });
     // A download action's run sends the browser to its file, which it saves while the page stays: the run is done.
-    useEffect(() => (open ? router.on('location', () => succeeded(props)) : undefined), [open]);
+    const downloaded = useEffectEvent(() => succeeded(props));
+    useEffect(() => (open ? router.on('location', () => downloaded()) : undefined), [open]);
     const shown = { ...props, open: open && !(options.authorize && loaded.loading), loaded };
     const form = Boolean(action.schema?.length || action.modalContent || action.extraFooterActions?.length);
     return form ? <FormModal {...shown} /> : <ConfirmationModal {...shown} />;
@@ -171,7 +172,7 @@ function FormModal(props: ModalProps) {
     const t = useTranslator();
     const alerts = usePage().props.panel.unsavedChangesAlerts ?? false;
     const narrow = useIsBelow('sm');
-    const dirty = useRef(false);
+    const [dirty, setDirty] = useState(false);
     const [asking, setAsking] = useState(false);
     const text = modalText(action, options, t, loaded.modal);
     const alignment = alignmentOf(action);
@@ -189,7 +190,7 @@ function FormModal(props: ModalProps) {
         if (confirms && document.activeElement === heading.current) submitButton.current?.focus();
     };
     const close = (next: boolean) => {
-        if (!next && alerts && dirty.current) {
+        if (!next && alerts && dirty) {
             setAsking(true);
         } else {
             onOpenChange(next);
@@ -227,7 +228,7 @@ function FormModal(props: ModalProps) {
                 footer={footer}
                 stacks={stacks}
                 close={close}
-                dirty={dirty}
+                onDirtyChange={setDirty}
             />
         );
 
@@ -318,7 +319,7 @@ type ActionFormProps = ModalProps & {
     // As a bottom sheet's footer stacks them, rather than in one row.
     stacks: boolean;
     close: (open: boolean) => void;
-    dirty: RefObject<boolean>;
+    onDirtyChange: (dirty: boolean) => void;
 };
 
 type Stacked = { action: Action; input: FormValues; trigger: HTMLElement };
@@ -343,12 +344,12 @@ function ActionForm(props: ActionFormProps) {
         footer,
         stacks,
         close,
-        dirty,
+        onDirtyChange,
     } = props;
     const t = useTranslator();
     const components: Component[] = action.schema ?? [];
     const fill = loaded.modal?.fill;
-    const record = useMemo(() => (fill ? filled(components, fill) : undefined), [components, fill]);
+    const record = useMemo(() => (fill ? filled(action.schema ?? [], fill) : undefined), [action.schema, fill]);
     const store = useFormStore({
         components,
         operation: 'create',
@@ -368,10 +369,9 @@ function ActionForm(props: ActionFormProps) {
     const busy = store.processing || store.validating;
     const target = uploads && uploadTarget(uploads, name, options.key);
     useUnsavedChanges(store.isDirty);
-    useEffect(() => {
-        dirty.current = store.isDirty;
-    }, [store.isDirty]);
-    useEffect(onShown, []);
+    useEffect(() => onDirtyChange(store.isDirty), [store.isDirty, onDirtyChange]);
+    const shown = useEffectEvent(onShown);
+    useEffect(() => shown(), []);
 
     const openFooter = (footerAction: Action, trigger: HTMLElement) => {
         const denial = loaded.modal?.footerActions?.[footerAction.name]?.authorizationNotification;

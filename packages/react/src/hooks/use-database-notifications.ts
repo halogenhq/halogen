@@ -17,28 +17,23 @@ const COUNT = 'unreadDatabaseNotificationsCount';
 export function useUnreadDatabaseNotificationsCount(pollingInterval: number | null | undefined): number {
     const t = useTranslator();
     const count = usePage().props.unreadDatabaseNotificationsCount ?? 0;
-    const current = useRef(count);
-    current.current = count;
-    const poll = usePoll(
+    const { start, stop } = usePoll(
         pollingInterval ?? 0,
-        () => {
-            const before = current.current;
-            return {
-                only: [COUNT],
-                onSuccess: (page) => {
-                    const after = page.props.unreadDatabaseNotificationsCount ?? 0;
-                    if (after > before) announce(t('notifications.unread', { count: after }));
-                },
-            };
-        },
+        () => ({
+            only: [COUNT],
+            onSuccess: (page) => {
+                const after = page.props.unreadDatabaseNotificationsCount ?? 0;
+                if (after > count) announce(t('notifications.unread', { count: after }));
+            },
+        }),
         { autoStart: !!pollingInterval },
     );
     const writing = useIsWriting();
     useEffect(() => {
         if (!pollingInterval) return;
-        if (writing) poll.stop();
-        else poll.start();
-    }, [pollingInterval, writing]);
+        if (writing) stop();
+        else start();
+    }, [pollingInterval, writing, start, stop]);
     return count;
 }
 

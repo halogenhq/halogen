@@ -62,9 +62,7 @@ function useBadges(): Record<string, NavigationBadge> {
     const writing = useIsWriting();
     const [last, setLast] = useState(loaded);
     const fetching = useRef(false);
-    useEffect(() => {
-        if (loaded) setLast(loaded);
-    }, [loaded]);
+    if (loaded && loaded !== last) setLast(loaded);
     useEffect(() => {
         if (!wanted || loaded || writing || isWriting() || fetching.current) return;
         fetching.current = true;

@@ -1,6 +1,7 @@
 import type { Broadcasting, PanelUser } from '@halogenhq/core';
 import type { AnyExtension, JSONContent } from '@tiptap/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
+import type { collaborate } from './collaboration';
 
 /** Where a collaborative editor's document lives. */
 export type CollaborationTarget = {
@@ -37,20 +38,21 @@ export function useCollaboration(
 ): Collaborating | null {
     const [collaborating, setCollaborating] = useState(LOADING);
     const key = target ? documentKey(target) : null;
+    // The content, the extensions and the user are read when the document starts.
+    const start = useEffectEvent((run: typeof collaborate) => run(target!, extensions, user, setCollaborating));
 
     useEffect(() => {
-        if (!target) return;
+        if (key === null) return;
         let left = false;
         let stop = () => {};
-        void import('./collaboration').then(({ collaborate }) => {
-            if (!left) stop = collaborate(target, extensions, user, setCollaborating);
+        void import('./collaboration').then((module) => {
+            if (!left) stop = start(module.collaborate);
         });
         return () => {
             left = true;
             stop();
             setCollaborating(LOADING);
         };
-        // The content, the extensions and the user are read when the document starts.
     }, [key, user?.id]);
 
     return target ? collaborating : null;

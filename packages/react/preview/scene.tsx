@@ -24,7 +24,7 @@ import {
     type Scene,
 } from '@halogenhq/conformance/scene';
 import { usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ComponentType } from 'react';
 import { Loading, Suspense } from '@/components/suspense';
 import translations from '@halogenhq/core/lang/en.json';
 import { withLazyStates } from '@halogenhq/core/table';
@@ -344,10 +344,11 @@ function ActionPage({ scene: { actions, open, resource, record } }: { scene: Act
         ).run;
     const run = recordRun ?? resourceActions.run;
     const [height, setHeight] = useState(0);
-    useEffect(() => {
+    const openModal = useEffectEvent(() => {
         const action = actionsOf(actions).find((action) => action.name === open);
         if (action) run(action, null);
-    }, []);
+    });
+    useEffect(() => openModal(), []);
     useEffect(() => {
         const observer = new MutationObserver(() => {
             const modal = document.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]');
@@ -452,10 +453,11 @@ function Toasts({ scene: { toasts } }: { scene: NotificationScene }) {
     const box = useRef<HTMLDivElement>(null);
     const [height, setHeight] = useState(0);
     const [added, setAdded] = useState(false);
+    const addToasts = useEffectEvent(() =>
+        Promise.all(toasts.map((notification) => toast({ ...notification, duration: 'persistent' }))),
+    );
     useEffect(() => {
-        void Promise.all(toasts.map((notification) => toast({ ...notification, duration: 'persistent' }))).then(() =>
-            setAdded(true),
-        );
+        void addToasts().then(() => setAdded(true));
         return () => toaster.dismiss();
     }, []);
     useEffect(() => {
