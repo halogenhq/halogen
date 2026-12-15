@@ -145,7 +145,7 @@ One check, `ci`, is required, and a pull request merges by auto-merge once it pa
 
 - A page's Inertia name is the contract's (`Halogen/Resources/Index`), and its file is PascalCase (`pages/Resources/Index.tsx`) with a default export, as a layout's. Every other file is kebab-case with named exports.
 - Wire types are generated from the contract into core. A host's component is typed from the `<name>.schema.json` that the generators write beside it.
-- Every text that a renderer shows is a key of core's `lang/en.json` (D17), which core's string lint checks.
+- Every text that a renderer shows is a key of core's `lang/en.json` (D17), which oxlint checks: `i18next/no-literal-string` in core and the renderer, and `react/jsx-no-literals` in the renderer.
 - Toasts travel together, as the flash's `toasts` array.
 
 ### Docs and skills
