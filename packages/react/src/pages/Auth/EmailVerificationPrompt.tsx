@@ -2,8 +2,9 @@ import { translator, type SharedProps, type AuthEmailVerificationPromptProps } f
 import { Form, router, usePage } from '@inertiajs/react';
 import { AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
+import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = AuthEmailVerificationPromptProps;
 
@@ -30,10 +31,13 @@ export default function EmailVerificationPrompt() {
     );
 }
 
-EmailVerificationPrompt.layout = (props: Props & SharedProps): LayoutProps => {
+EmailVerificationPrompt.layout = (props: Props & SharedProps): PageLayout => {
     const t = translator(props);
-    return {
-        title: t('auth.email_verification.title'),
-        description: t('auth.email_verification.description', { email: props.email }),
-    };
+    return [
+        AuthLayout,
+        {
+            title: t('auth.email_verification.title'),
+            description: t('auth.email_verification.description', { email: props.email }),
+        },
+    ];
 };

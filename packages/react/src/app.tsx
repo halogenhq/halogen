@@ -15,15 +15,16 @@ import {
 import { defineHalogenElement, loadAssetModules, registeredElement } from '@halogenhq/core/registry';
 import { xhrHttpClient, type Page, type SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
-import { useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { useSyncExternalStore, type ComponentType } from 'react';
 import { Suspense } from '@/components/suspense';
 import { needsHeadingProps, renderHooksOn } from '@/components/render-hook';
 import { initializeAppearance } from '@/hooks/use-appearance';
 import { lazyExport } from '@/lib/lazy';
+import { startChunks } from '@/lib/page-chunks';
 import { loadHostComponent } from '@/lib/registry';
 import { isHalogenPage, pages } from '@/lib/pages';
 import { toast } from '@/lib/toast';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 // `name` is such as `Halogen/Resources/Index`.
 async function halogenPage(name: string): Promise<ComponentType> {
@@ -31,18 +32,14 @@ async function halogenPage(name: string): Promise<ComponentType> {
     return (await pages[name]()).default as ComponentType;
 }
 
-const layouts = {
-    app: () => import('@/layouts/app-layout'),
-    auth: () => import('@/layouts/auth-layout'),
-};
-const loadedLayouts: Partial<Record<keyof typeof layouts, ComponentType<LayoutProps & { children: ReactNode }>>> = {};
-
-// Stays mounted across visits between pages that share it. A member's error page renders in the panel's layout, and
-// anyone else's on its own.
-function layoutOf(name: string, page?: Page<SharedPageProps>): keyof typeof layouts | null {
+// The layout that the page renders in, which stays mounted across visits between pages that share it. Each page imports
+// its own, but the error page: a member's renders in the panel's layout, and anyone else's on its own.
+function layoutOf(name: string, page?: Page<SharedPageProps>): 'app' | 'auth' | null {
     if (name === 'Halogen/Error') return page && isMember(page.props) ? 'app' : null;
     return name.startsWith('Halogen/Auth/') || name.startsWith('Halogen/OAuth/') ? 'auth' : 'app';
 }
+
+let errorLayout: PageLayout[0] | undefined;
 
 // Words a failed visit's toast.
 let current: Partial<SharedProps> = {};
@@ -90,6 +87,7 @@ function Toasts() {
 
 void createInertiaApp({
     resolve: async (name, page) => {
+        if (page) startChunks(page);
         const layout = layoutOf(name, page);
         // The host's components and pages render in the panel's layout, whose pages wait for its asset modules, and in
         // the login pages' only through the render hooks that guests get.
@@ -108,22 +106,18 @@ void createInertiaApp({
                   ),
               )
             : Promise.resolve();
-        // Loaded with the page, so that `layout` can return the component synchronously.
         const [component] = await Promise.all([
             name.startsWith('Halogen/')
                 ? halogenPage(name)
                 : Promise.all([modules, import('@/lib/host-page')]).then(([, host]) => host.hostPage(name)),
-            layout && !loadedLayouts[layout]
-                ? layouts[layout]().then((module) => (loadedLayouts[layout] = module.default))
+            name === 'Halogen/Error' && layout
+                ? import('@/layouts/app-layout').then((module) => (errorLayout = module.default))
                 : null,
             modules,
         ]);
         return component;
     },
-    layout: (name, page) => {
-        const layout = layoutOf(name, page as Page<SharedPageProps>);
-        return layout ? loadedLayouts[layout] : null;
-    },
+    layout: (name, page) => (layoutOf(name, page as Page<SharedPageProps>) ? errorLayout : null),
     title: (title) => title,
     http: retryingLockedSession(xhrHttpClient),
     strictMode: true,

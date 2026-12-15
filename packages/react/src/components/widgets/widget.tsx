@@ -20,14 +20,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
 import { WhenShown } from '@/components/when-shown';
-import { TableWidget } from '@/components/widgets/table';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
 import { useIsWriting } from '@/lib/writes';
 
-// Loaded on first use, since Recharts brings its weight to its chunk.
-const ChartWidget = lazyExport(() => import('@/components/widgets/chart'), 'ChartWidget');
+const ChartWidget = lazyExport(chunks.chart, 'ChartWidget');
+const TableWidget = lazyExport(chunks.tableWidget, 'TableWidget');
 
 export function widgetProp(name: string) {
     return `widget:${name}`;
@@ -208,13 +208,15 @@ function Content({ widget, prop }: { widget: Widget; prop: string }): ReactNode 
             );
         case 'TableWidget':
             return (
-                <TableWidget
-                    data={data as TableWidgetData}
-                    name={widget.name}
-                    prop={prop}
-                    heading={widget.heading}
-                    description={widget.description}
-                />
+                <Suspense fallback={<Loading widget={widget} />}>
+                    <TableWidget
+                        data={data as TableWidgetData}
+                        name={widget.name}
+                        prop={prop}
+                        heading={widget.heading}
+                        description={widget.description}
+                    />
+                </Suspense>
             );
         default:
             return (

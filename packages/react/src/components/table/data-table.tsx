@@ -22,6 +22,7 @@ import { memo, use, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
+import { ViewModal } from '@/components/actions/view-modal';
 import { RecordsContext } from '@/components/columns/text-column';
 import { DataTableGrid, SKELETON_ROWS } from '@/components/table/data-table-grid';
 import { DataTablePagination } from '@/components/table/data-table-pagination';
@@ -48,8 +49,6 @@ import type { ClientTable } from '@/lib/table-features';
 
 // A list's filters beside it, above, below or in a sidebar, load with the first list that has them.
 const FiltersPanel = lazyExport(() => import('@/components/filters/table-filters'), 'FiltersPanel');
-// The modal of a table whose rows preview their record, which loads as a row first opens it.
-const ViewModal = lazyExport(() => import('@/components/actions/view-modal'), 'ViewModal');
 // The empty state and the filters' chips show only on some visits, so the list's first load leaves their code out.
 const DataTableEmpty = lazyExport(() => import('@/components/table/data-table-empty'), 'DataTableEmpty');
 const FilterIndicators = lazyExport(() => import('@/components/filters/filter-indicators'), 'FilterIndicators');
@@ -473,16 +472,14 @@ function ListTable({
                 <>
                     {!embedded && listRunner.modal}
                     {preview && (
-                        <Suspense>
-                            <ViewModal
-                                resourceUrl={base}
-                                recordKey={preview.key}
-                                open={preview.open}
-                                onOpenChange={(open) => setPreview({ ...preview, open })}
-                                finalFocus={() => null}
-                                onClosed={() => setPreview(null)}
-                            />
-                        </Suspense>
+                        <ViewModal
+                            resourceUrl={base}
+                            recordKey={preview.key}
+                            open={preview.open}
+                            onOpenChange={(open) => setPreview({ ...preview, open })}
+                            finalFocus={() => null}
+                            onClosed={() => setPreview(null)}
+                        />
                     )}
                 </>
             }

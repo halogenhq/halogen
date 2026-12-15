@@ -2,8 +2,6 @@ import {
     formDraftKey,
     failed,
     isBuiltin,
-    isLayout,
-    MAX_WIDTHS,
     recordKey,
     recordUrl,
     rememberDraft,
@@ -13,7 +11,6 @@ import {
     type ActionsEndpoint,
     type Component,
     type FileUrls,
-    type Form,
     type FormEndpoint,
     type LiveEndpoint,
     type OptionLabels,
@@ -23,16 +20,16 @@ import {
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { ConflictDialog } from '@/components/form/conflict-dialog';
 import { controlSurface } from '@/components/fields/control-state';
 import { FormActionsBar } from '@/components/form/form-actions-bar';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { Banner } from '@/components/patterns/banner';
-import { WizardActions } from '@/components/layouts/wizard';
+import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
 import { LiveFieldsContext, RecordPresence, type LiveFields } from '@/components/presence-avatars';
 import { RecordChangedBanner } from '@/components/record-changed-banner';
 import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
+import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { fieldOf, useFieldFocus } from '@/hooks/use-field-focus';
 import { useFormStore } from '@/hooks/use-form-store';
@@ -40,8 +37,13 @@ import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useLiveRecord } from '@/hooks/use-live-record';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/cn';
+import { formWidth } from '@/lib/form-width';
 import { useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
+
+// Loaded with the first save that another overtook.
+const ConflictDialog = lazyExport(() => import('@/components/form/conflict-dialog'), 'ConflictDialog');
 
 type Props = {
     resource: Resource;
@@ -321,46 +323,32 @@ function DraftedForm({
                     </FormActionsBar>
                 )}
             </div>
-            {store.conflicts.length > 0 && (
-                <ConflictDialog
-                    conflicts={store.conflicts}
-                    onResolve={store.resolveConflicts}
-                    onDismiss={store.dismissConflicts}
-                />
-            )}
-            {reviewing && store.recordConflicts.length > 0 && (
-                <ConflictDialog
-                    conflicts={store.recordConflicts}
-                    saves={false}
-                    onResolve={(theirs) => {
-                        store.resolveRecordConflicts(theirs);
-                        setReviewing(false);
-                    }}
-                    onDismiss={() => setReviewing(false)}
-                />
-            )}
+            <Suspense>
+                {store.conflicts.length > 0 && (
+                    <ConflictDialog
+                        conflicts={store.conflicts}
+                        onResolve={store.resolveConflicts}
+                        onDismiss={store.dismissConflicts}
+                    />
+                )}
+                {reviewing && store.recordConflicts.length > 0 && (
+                    <ConflictDialog
+                        conflicts={store.recordConflicts}
+                        saves={false}
+                        onResolve={(theirs) => {
+                            store.resolveRecordConflicts(theirs);
+                            setReviewing(false);
+                        }}
+                        onDismiss={() => setReviewing(false)}
+                    />
+                )}
+            </Suspense>
         </form>
     );
-}
-
-// The page's content width, which the form shares with the relation managers under it, or the narrower `maxWidth` that
-// the form sets.
-export function formWidth(form: Form) {
-    return cn('w-full min-w-0', form.maxWidth && MAX_WIDTHS[form.maxWidth]);
 }
 
 function collaborativeFields(components: Component[]): string[] {
     return shownFields(components, 'edit').flatMap((field) =>
         isBuiltin(field) && field.component === 'RichEditor' && field.collaborative ? [field.name] : [],
-    );
-}
-
-// The wizard shows the form's buttons, inside layouts or not.
-export function hasWizard(components: Component[]): boolean {
-    return components.some(
-        (component) =>
-            isBuiltin(component) &&
-            isLayout(component) &&
-            (component.component === 'Wizard' || hasWizard(component.children)),
     );
 }

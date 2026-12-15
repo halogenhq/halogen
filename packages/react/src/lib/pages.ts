@@ -1,11 +1,15 @@
 import type { PageComponent } from '@halogenhq/core';
 import type { ComponentType } from 'react';
+import type { LayoutProps, PageLayout } from '@/types';
 
-// The page's props are its `PageComponent`'s props type.
-type PageLoader = () => Promise<{ default: ComponentType<never> }>;
+// The page's props are its `PageComponent`'s props type. Its `layout` names the layout that it imports, so that the root
+// view preloads both, but the error page's, which depends on who sees it.
+type Page<Layout> = { default: ComponentType<never> & { layout: (props: never) => Layout } };
 
 // A page that `PageComponent` names and the map lacks fails `tsc`.
-export type PageMap = Record<PageComponent, PageLoader>;
+export type PageMap = {
+    [Name in PageComponent]: () => Promise<Page<Name extends 'Halogen/Error' ? LayoutProps : PageLayout>>;
+};
 
 // By the name that the server renders each page under, each a chunk of its own.
 export const pages = {

@@ -1,7 +1,8 @@
 // Package bundle reads a renderer's built bundle as a panel serves it: the
 // files that every bundle builds, its content hash, and Vite's manifest of
-// its chunks, from which the root view preloads the first page. Its
-// Manifest is the one that the asset modules and the test kit read too.
+// its chunks, from which the root view preloads the first page and
+// prefetches the others. Its Manifest is the one that the asset modules and
+// the test kit read too.
 package bundle
 
 import (
@@ -10,7 +11,9 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"halogenhq.dev/halogen/schema"
@@ -47,6 +50,38 @@ func HasFile(files fs.FS, name string) bool {
 	info, err := fs.Stat(files, name)
 
 	return err == nil && !info.IsDir()
+}
+
+// Brotli returns the copy of the file name that the bundle's build compressed
+// with Brotli, name + ".br" in files, for a request whose header accepts it,
+// and false when the request doesn't or the bundle ships no copy.
+func Brotli(files fs.FS, name string, header http.Header) ([]byte, bool) {
+	if !acceptsBrotli(header) {
+		return nil, false
+	}
+	content, err := fs.ReadFile(files, name+".br")
+
+	return content, err == nil
+}
+
+// A weight of zero refuses the coding (RFC 9110, section 12.4.2).
+func acceptsBrotli(header http.Header) bool {
+	for coding := range strings.SplitSeq(strings.Join(header.Values("Accept-Encoding"), ","), ",") {
+		name, weight, weighted := strings.Cut(coding, ";")
+		if !strings.EqualFold(strings.TrimSpace(name), "br") {
+			continue
+		}
+		if !weighted {
+			return true
+		}
+		_, value, _ := strings.Cut(weight, "=")
+		q, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		if err == nil && q > 0 {
+			return true
+		}
+	}
+
+	return false
 }
 
 // ContentHash returns the first 16 hex digits of content's SHA-256.
@@ -183,19 +218,44 @@ func (b *Bundle) Hash() string {
 func (b *Bundle) Preloads(component string) []string {
 	var files []string
 	b.manifest.Imported(b.entry, false, &files)
-	if component == string(schema.PageComponentError) {
-		return files
+	if component != string(schema.PageComponentError) {
+		b.page(component, &files)
 	}
-	key, ok := PageEntry(b.pages, b.extension, component)
-	if !ok {
-		return files
-	}
-	page, ok := b.manifest[key]
-	if !ok || slices.Contains(files, page.File) {
-		return files
-	}
-	files = append(files, page.File)
-	b.manifest.Imported(page, false, &files)
 
 	return files
+}
+
+// Prefetches returns the files of the bundle that a visit to another of the
+// panel's pages loads beyond those that Preloads returns for component, each
+// once, for the browser to fetch once it is idle. A visit opens none of the
+// pages of a guest, of an OAuth client or of a failure, so it has none of
+// theirs.
+func (b *Bundle) Prefetches(component string) []string {
+	files := b.Preloads(component)
+	preloaded := len(files)
+	for _, other := range schema.PageComponents() {
+		name := string(other)
+		if other == schema.PageComponentError || strings.HasPrefix(name, "Halogen/Auth/") ||
+			strings.HasPrefix(name, "Halogen/OAuth/") {
+			continue
+		}
+		b.page(name, &files)
+	}
+
+	return files[preloaded:]
+}
+
+// page appends the chunk of the page component and the chunks it imports to
+// files, each once.
+func (b *Bundle) page(component string, files *[]string) {
+	key, ok := PageEntry(b.pages, b.extension, component)
+	if !ok {
+		return
+	}
+	page, ok := b.manifest[key]
+	if !ok || slices.Contains(*files, page.File) {
+		return
+	}
+	*files = append(*files, page.File)
+	b.manifest.Imported(page, false, files)
 }

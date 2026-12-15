@@ -4,7 +4,8 @@ import { usePage } from '@inertiajs/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
-import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
+import { managerProp } from '@/components/relation-managers/manager-prop';
+import { RelationManagerTable } from '@/components/relation-managers/relation-manager-table';
 
 afterEach(() => {
     cleanup();

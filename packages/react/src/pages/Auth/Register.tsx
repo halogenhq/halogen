@@ -5,8 +5,9 @@ import { AUTH_LINK } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { FieldGroup } from '@/components/ui/field';
 import { useFormStore } from '@/hooks/use-form-store';
+import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = AuthRegisterProps;
 
@@ -41,7 +42,7 @@ export default function Register({ form, url, loginUrl }: Props) {
     );
 }
 
-Register.layout = (props: SharedProps): LayoutProps => {
+Register.layout = (props: SharedProps): PageLayout => {
     const t = translator(props);
-    return { title: t('auth.registration.title'), description: t('auth.registration.description') };
+    return [AuthLayout, { title: t('auth.registration.title'), description: t('auth.registration.description') }];
 };

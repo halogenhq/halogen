@@ -10,9 +10,10 @@ import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup, FieldSeparator } from '@/components/ui/field';
 import { useFormStore } from '@/hooks/use-form-store';
+import AuthLayout from '@/layouts/auth-layout';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 
 type Props = AuthLoginProps;
 
@@ -90,10 +91,13 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
     );
 }
 
-Login.layout = (props: SharedProps): LayoutProps => {
+Login.layout = (props: SharedProps): PageLayout => {
     const t = translator(props);
-    return {
-        title: t('auth.login.title'),
-        description: t('auth.login.description', { login: loginLabel(props.panel.loginField, t).toLowerCase() }),
-    };
+    return [
+        AuthLayout,
+        {
+            title: t('auth.login.title'),
+            description: t('auth.login.description', { login: loginLabel(props.panel.loginField, t).toLowerCase() }),
+        },
+    ];
 };

@@ -7,7 +7,9 @@
 The framework's asset route marks a file immutable only at the `?id=<hash>` of `vendor_asset` (U27), but the bundle's chunks import each other by hashed names without it. The panel therefore serves `/vendor/halogen-{id}/{*path}` itself (`http/handlers/assets.rs`):
 
 - A file under `assets/` is immutable at any URL, any other file at its `?id=` alone.
-- Every response is compressed.
+- A browser that accepts Brotli gets the copy that the renderer's build wrote beside the file, `app.js.br`, with the file's own content type. The middleware compresses any other file on the request.
+- Each response has `Vary: Accept-Encoding` and a weak `ETag` of the file's hash, the same in every encoding. `If-None-Match` is answered with a 304.
+- What both editions answer is in `conformance/http/assets/`.
 - `routing().assets(..)` still registers the namespace, for `vendor_asset`. The panel's route answers first.
 
 ## Stylesheets and themes

@@ -8,10 +8,11 @@ import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import AuthLayout from '@/layouts/auth-layout';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import type { LayoutProps } from '@/types';
+import type { PageLayout } from '@/types';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 
 type Props = AuthConfirmPasswordProps;
@@ -148,7 +149,7 @@ function PasskeyConfirmation({ url, provider, options }: { url: string; provider
     );
 }
 
-ConfirmPassword.layout = (props: Props & SharedProps): LayoutProps => {
+ConfirmPassword.layout = (props: Props & SharedProps): PageLayout => {
     const t = translator(props);
     const provider = props.provider;
     const description =
@@ -157,5 +158,5 @@ ConfirmPassword.layout = (props: Props & SharedProps): LayoutProps => {
             : Object.hasOwn(DESCRIPTIONS, provider)
               ? DESCRIPTIONS[provider]
               : 'auth.multi_factor.challenge.code';
-    return { title: t('auth.password_confirmation.title'), description: t(description) };
+    return [AuthLayout, { title: t('auth.password_confirmation.title'), description: t(description) }];
 };

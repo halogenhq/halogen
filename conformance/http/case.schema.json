@@ -42,7 +42,7 @@
             "additionalProperties": false,
             "properties": {
                 "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
-                "path": { "type": "string", "pattern": "^/", "description": "The path, without a query string." },
+                "path": { "type": "string", "pattern": "^/", "description": "The path, without a query string. {renderer} stands for the ID of the renderer that draws the case's last page, read from the script that the page loads, /vendor/halogen-{renderer}/app.js." },
                 "persona": {
                     "$ref": "#/$defs/persona",
                     "description": "Who sends this request instead of the case's persona, such as a reader who may see what the persona wrote."

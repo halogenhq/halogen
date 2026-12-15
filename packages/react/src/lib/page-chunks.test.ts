@@ -1,0 +1,90 @@
+import type { Component } from '@halogenhq/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chunks as controls } from '@/components/form/form-chunks';
+import { chunks as parts, startChunks } from '@/lib/page-chunks';
+
+// The chunks that a call starts, by their maps' names.
+let started: string[];
+
+beforeEach(() => {
+    started = [];
+    for (const map of [parts, controls] as Record<string, () => Promise<unknown>>[]) {
+        for (const name of Object.keys(map)) {
+            vi.spyOn(map, name).mockImplementation(async () => started.push(name));
+        }
+    }
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+const field = (component: string, extra: object = {}) => ({ component, name: component, ...extra }) as Component;
+const form = (...components: Component[]) => ({ components });
+const frame = { headerWidgets: [], footerWidgets: [] };
+
+function start(component: string, props: object) {
+    started.length = 0;
+    startChunks({ component, props });
+    return [...started].sort();
+}
+
+describe("a page's chunks", () => {
+    it("start with a form's controls, nested ones included, and leave out those that its schema doesn't draw", () => {
+        const schema = form(field('TextInput'), field('Tabs', { children: [field('Select')] }));
+        expect(start('Halogen/Resources/Create', { resource: { form: schema } })).toEqual(['Select', 'Tabs']);
+    });
+
+    it("start with an auth page's controls", () => {
+        expect(start('Halogen/Auth/Register', { form: form(field('Select')) })).toEqual(['Select']);
+    });
+
+    it("start with a dashboard's charts, tables, filters and header actions", () => {
+        const dashboard = {
+            widgets: [{ component: 'StatsOverviewWidget' }, { component: 'ChartWidget' }, { component: 'TableWidget' }],
+            filters: form(field('DateTimePicker')),
+            headerActions: [{ name: 'export' }],
+        };
+        expect(start('Halogen/Dashboard', { dashboard })).toEqual([
+            'DateTimePicker',
+            'chart',
+            'dashboardFilters',
+            'headerActions',
+            'tableWidget',
+        ]);
+    });
+
+    it('start nothing for a dashboard of figures alone', () => {
+        const dashboard = { widgets: [{ component: 'StatsOverviewWidget' }], headerActions: [] };
+        expect(start('Halogen/Dashboard', { dashboard })).toEqual([]);
+        expect(start('Halogen/Dashboard', {})).toEqual([]);
+    });
+
+    it("start with a schema page's table, and the widgets around a page", () => {
+        const page = { form: form(), submit: true };
+        expect(start('Halogen/Pages/Show', { ...frame, page, table: {} })).toEqual(['tableWidget']);
+        expect(start('Halogen/Pages/Show', { ...frame, page, footerWidgets: [{ component: 'ChartWidget' }] })).toEqual([
+            'chart',
+        ]);
+    });
+
+    it("start with a record page's managers, only when it has some", () => {
+        const resource = { form: form(field('Select')) };
+        const props = { ...frame, resource, relationManagers: [{ name: 'posts' }] };
+        expect(start('Halogen/Resources/Edit', props)).toEqual(['Select', 'relationManager']);
+        expect(start('Halogen/Resources/Edit', { ...props, relationManagers: [] })).toEqual(['Select']);
+    });
+
+    it("start with a simple list's modal, once its URL opens it", () => {
+        const resource = { form: form(field('Select')) };
+        expect(start('Halogen/Resources/Index', { ...frame, resource })).toEqual([]);
+        expect(start('Halogen/Resources/Index', { ...frame, resource, recordModal: {} })).toEqual([
+            'Select',
+            'recordModal',
+        ]);
+    });
+
+    it("start nothing for a host's page", () => {
+        expect(start('CalendarPage', { form: form(field('Select')) })).toEqual([]);
+    });
+});

@@ -39,6 +39,8 @@ type RendererBundle struct {
 	// manifest.json, version.json with the schema version that
 	// @halogenhq/core built it for, such as {"schema": 1}, and an entry of
 	// each shared module, Halogen's and its own, beside the chunks they load.
+	// A file may have the copy that the build compressed with Brotli beside
+	// it, app.js.br beside app.js, for the renderer's own route to serve.
 	Assets fs.FS
 	// SharedModules are its framework's bare specifiers that a host's asset
 	// module imports, beside HalogenModules, and the bundle's entry that the
@@ -50,7 +52,7 @@ type RendererBundle struct {
 	// Pages is the directory of its pages' sources as its Vite manifest keys
 	// them, such as src/pages: the page Halogen/Resources/Index is the
 	// manifest's entry src/pages/Resources/Index.js, which the root view
-	// preloads with the first page.
+	// preloads when the panel opens on it, and prefetches otherwise.
 	Pages string
 	// Stubs are its generator stubs, by the names of StubNames.
 	Stubs map[string]string

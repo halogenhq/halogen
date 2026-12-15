@@ -3,5 +3,5 @@
     "printWidth": 120,
     "tabWidth": 4,
     "singleQuote": true,
-    "ignorePatterns": ["src/components/ui/**", "src/hooks/use-mobile.ts"]
+    "ignorePatterns": ["src/components/ui/**", "src/hooks/use-mobile.ts", "src/lib/cn-tables.gen.ts"]
 }

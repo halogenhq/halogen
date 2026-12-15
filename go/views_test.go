@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,21 +37,44 @@ func TestTheRootViewPaintsTheLoginsShellBeforeTheBundleRuns(t *testing.T) {
 	}
 }
 
+// linked returns the files of the fixture's bundle that body links with the
+// attributes kind, in order.
+func linked(body, kind string) []string {
+	var files []string
+	for _, tag := range strings.Split(body, `<link `+kind+` href="`)[1:] {
+		href, _, _ := strings.Cut(tag, `"`)
+		_, file, _ := strings.Cut(href, "/vendor/halogen-fixture/")
+		files = append(files, file)
+	}
+
+	return files
+}
+
 func TestTheFirstPagePreloadsTheChunksOfTheEntryAndOfItsPage(t *testing.T) {
 	body := guestClient(t).Get("/admin/login").AssertOK().Body
-	var preloads []string
-	for _, tag := range strings.Split(body, `<link rel="modulepreload" href="`)[1:] {
-		href, _, _ := strings.Cut(tag, `"`)
-		preloads = append(preloads, href)
-	}
 	want := []string{"assets/shell.js", "assets/Auth-Login.js", "assets/form.js"}
-	if len(preloads) != len(want) {
-		t.Fatalf("the login page preloads %v, not %v", preloads, want)
+	if got := linked(body, `rel="modulepreload"`); !slices.Equal(got, want) {
+		t.Errorf("the login page preloads %v, not %v with no ?id=", got, want)
 	}
-	for i, file := range want {
-		if !strings.HasSuffix(preloads[i], "/vendor/halogen-fixture/"+file) {
-			t.Errorf("the login page's preload %d is %s, not %s with no ?id=", i, preloads[i], file)
-		}
+}
+
+// A guest's next page is one of the panel's: the login page has the chunk of
+// each, but no guest page's, nor the error page's, nor the shared chunk, which
+// it preloads.
+func TestTheFirstPagePrefetchesThePanelsOtherPages(t *testing.T) {
+	body := guestClient(t).Get("/admin/login").AssertOK().Body
+	want := []string{
+		"assets/Dashboard.js",
+		"assets/Pages-Show.js",
+		"assets/Resources-Index.js",
+		"assets/Resources-Create.js",
+		"assets/Resources-Edit.js",
+		"assets/Resources-View.js",
+		"assets/Resources-Related.js",
+		"assets/Activity-Index.js",
+	}
+	if got := linked(body, `rel="prefetch" as="script"`); !slices.Equal(got, want) {
+		t.Errorf("the login page prefetches %v, not %v", got, want)
 	}
 }
 
