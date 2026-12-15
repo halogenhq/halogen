@@ -1,9 +1,5 @@
-//! The relationship selects of action modals. A modal's select, such as
-//! `Select::relationship(ChangeAuthorInput::user_id, User::name)`, chooses among the records that
-//! the resource's form offers on the column of the same name and title: it searches them through the
-//! form's options, and the run checks its value as a save checks the form's, so that the related
-//! resource's query scope and policy bound both alike. An action's input isn't a model, so the
-//! related model is the one of the form's relationship on that column.
+// An action's input isn't a model, so the related model is the one of the form's relationship on the column of the same
+// name.
 
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
@@ -12,15 +8,12 @@ use crate::Resource;
 use crate::form::{UploadTarget, attribute};
 use crate::schema::{self, ActionItem, Component};
 
-/// A relationship select of a form or a modal.
 struct RelationshipSelect<'a> {
     name: &'a str,
     title: &'a str,
     label: &'a str,
 }
 
-/// The relationship selects of `schema`'s action modals that its form has no relationship select of
-/// the same column and title for, such as "the action `change-author`'s `user_id`".
 pub(crate) fn unrelated_selects(schema: &schema::Resource) -> Vec<String> {
     let form = relationship_selects(&schema.form.components);
     actions(&schema.table.record_actions)
@@ -73,8 +66,6 @@ impl<'a, U: 'static> Relationships<'a, U> {
         self
     }
 
-    /// The relationships of the run of the action named `action` in the header of the page whose slug
-    /// is `page`, which has no resource.
     pub(crate) fn for_page_action(page: &str, action: &str) -> Self {
         Self {
             uploads: Some(UploadTarget::PageAction(page.to_owned(), action.to_owned())),
@@ -82,13 +73,10 @@ impl<'a, U: 'static> Relationships<'a, U> {
         }
     }
 
-    /// What the modal's file fields uploaded for, when the run takes uploads.
     pub(crate) fn upload_target(&self) -> Option<&UploadTarget> {
         self.uploads.as_ref()
     }
 
-    /// No resource to check against, for the actions of a page, and of unit tests, whose modals have
-    /// no relationship select.
     pub(crate) fn none() -> Self {
         Self {
             resource: None,
@@ -97,11 +85,7 @@ impl<'a, U: 'static> Relationships<'a, U> {
         }
     }
 
-    /// Checks that each relationship select of `modal` chooses, in `values`, a record that the
-    /// form's select on its column may choose: one of the related resource's query scope for `user`.
-    /// `values` is the input that the action receives, after its fields' defaults and
-    /// `dehydrate_state`, so that neither can choose another record. Any other value is a `422`
-    /// with the `exists` rule's message.
+    // Reads the input after its fields' defaults and `dehydrate_state`, so that neither can choose another record.
     pub(crate) async fn check(
         &self,
         user: &U,
@@ -137,9 +121,6 @@ impl<'a, U: 'static> Relationships<'a, U> {
 }
 
 impl<U: 'static> Relationships<'_, U> {
-    /// The labels of the records that the relationship selects of `modal` choose in `values`, by
-    /// field, as its relationship's options word them for `user`: a modal that opens filled shows
-    /// them before any search. A select whose records the user may not choose has none.
     pub(crate) async fn labels(
         &self,
         user: &U,
@@ -179,7 +160,6 @@ impl<U: 'static> Relationships<'_, U> {
     }
 }
 
-/// The actions of `items`, in groups or not, with the footer actions that their modals offer.
 fn actions(items: &[ActionItem]) -> impl Iterator<Item = &schema::Action> {
     fn with_footers<'a>(action: &'a schema::Action, all: &mut Vec<&'a schema::Action>) {
         all.push(action);
@@ -194,7 +174,6 @@ fn actions(items: &[ActionItem]) -> impl Iterator<Item = &schema::Action> {
     all.into_iter()
 }
 
-/// The relationship selects of `components`, inside layouts or not.
 fn relationship_selects(components: &[Component]) -> Vec<RelationshipSelect<'_>> {
     let mut selects = Vec::new();
     for component in components {

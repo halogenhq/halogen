@@ -1,6 +1,3 @@
-//! Actions in forms (ACT-02): beside a field's hint, before or after its input, or in a row of
-//! [`FormActions`](crate::form::FormActions) among the form's components.
-
 use std::any::{Any, TypeId, type_name};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -185,16 +182,12 @@ type HandleFn =
 #[derive(Clone)]
 pub struct FormActionEntry {
     schema: schema::FormAction,
-    /// The action's words, which each request words in its locale.
     words: Words,
-    /// The field that shows the action, when one does.
     field: Option<&'static str>,
-    /// The pages that leave the action out, as its row's layouts do.
     hidden_on: Vec<Operation>,
     server: Option<Arc<Server>>,
 }
 
-/// What a [`FormAction`] runs on the server with.
 struct Server {
     visible: Option<Box<RecordFn<()>>>,
     disabled: Option<Box<RecordFn<()>>>,
@@ -207,12 +200,6 @@ struct Server {
 }
 
 impl FormActionEntry {
-    /// The action `A` in a form of `M`, shown on the field `field` when it is given.
-    ///
-    /// # Panics
-    ///
-    /// When `A` takes the name of a built-in action, or its definition has what only a record action's
-    /// modal has: fields, a fill or footer actions, or key bindings.
     pub(crate) fn server<A, M>(field: Option<&'static str>) -> Self
     where
         A: FormAction<M>,
@@ -272,7 +259,6 @@ impl FormActionEntry {
         }
     }
 
-    /// The client action `action`.
     pub(crate) fn client<M>(action: &ClientAction<M>) -> Self {
         Self {
             schema: action.to_schema(),
@@ -288,7 +274,6 @@ impl FormActionEntry {
         &self.schema.action.name
     }
 
-    /// The action's schema, with its label in the request's locale.
     pub(crate) fn to_schema(&self) -> schema::FormAction {
         schema::FormAction {
             action: definition::localized(self.schema.action.clone(), &self.words),
@@ -296,20 +281,16 @@ impl FormActionEntry {
         }
     }
 
-    /// Leaves the action out on `operation`'s page, as the layout that holds its row does.
     pub(crate) fn hide_on(&mut self, operation: Operation) {
         if !self.hidden_on.contains(&operation) {
             self.hidden_on.push(operation);
         }
     }
 
-    /// Whether the action runs on the server.
     pub(crate) fn runs_on_server(&self) -> bool {
         self.server.is_some()
     }
 
-    /// Whether the page that `reach` describes shows the action: a create or edit page that shows its
-    /// field, when it has one, and doesn't leave its row out.
     fn is_reached(&self, reach: &Reach<'_>) -> bool {
         let operation = reach.operation();
         operation != Operation::View
@@ -317,9 +298,6 @@ impl FormActionEntry {
             && self.field.is_none_or(|field| reach.is_shown(field))
     }
 
-    /// What the action is for `user` on the form of `record`, as the page receives it: `None` when it
-    /// is hidden, as when `authorize` denies it, unless the action shows the denial as a tooltip or a
-    /// notification and the denial has a message.
     async fn state(
         &self,
         server: &Server,
@@ -363,8 +341,6 @@ impl fmt::Debug for FormActionEntry {
     }
 }
 
-/// `user` as the user that `A` takes. A user of another type is a server error, which the panel's
-/// boot check rules out.
 fn user_of<A: FormAction<M>, M>(user: &(dyn Any + Send + Sync)) -> laravel::Result<&A::User> {
     user.downcast_ref::<A::User>().ok_or_else(|| {
         laravel::abort_with(
@@ -378,16 +354,12 @@ fn user_of<A: FormAction<M>, M>(user: &(dyn Any + Send + Sync)) -> laravel::Resu
     })
 }
 
-/// The actions of one form, on one page, for one user: those of `actions` that its page shows them,
-/// with the fields that `fields` and `access` let them reach.
 pub(crate) struct FormActionRunner<'a> {
     actions: Vec<&'a FormActionEntry>,
     reach: Reach<'a>,
 }
 
 impl<'a> FormActionRunner<'a> {
-    /// The actions of `actions` on `operation`'s page of the form of `fields`, for the user whose
-    /// `access` it is.
     pub(crate) fn new(
         actions: Vec<&'a FormActionEntry>,
         fields: &'a [&'a Field],
@@ -400,8 +372,6 @@ impl<'a> FormActionRunner<'a> {
         }
     }
 
-    /// What each action that runs on the server is for `user` on the form of `record`, by name, as
-    /// the page receives it beside the form: the actions that it hides are left out.
     pub(crate) async fn states(
         &self,
         user: &(dyn Any + Send + Sync),
@@ -419,12 +389,6 @@ impl<'a> FormActionRunner<'a> {
         Ok(states)
     }
 
-    /// Runs the action named `name` for `user` on `input`, the form's state as the browser sent it,
-    /// on the form of `record`, once it checks that the page offers it to `user`: an action that the
-    /// form hasn't, or that the page leaves out, is a `404`, and one that is hidden, disabled or
-    /// denied a `403`. A run over the action's rate limit, counted under `scope`, is a `429`. It
-    /// answers with what the action changed among the fields that the user may change, and its
-    /// toast and redirect.
     pub(crate) async fn run<U: PanelUser>(
         &self,
         user: &U,
@@ -460,9 +424,6 @@ impl<'a> FormActionRunner<'a> {
     }
 }
 
-/// What keeps the actions of a form, `owner`'s, such as "PostResource's form", from booting: two
-/// that run on the server under one name, which their endpoint can't tell apart, and one that takes
-/// another user than the panel's, `U`.
 pub(crate) fn problems<U: 'static>(owner: &str, actions: &[&FormActionEntry]) -> Vec<String> {
     let mut problems = Vec::new();
     let server: Vec<_> = actions.iter().filter(|action| action.runs_on_server()).collect();

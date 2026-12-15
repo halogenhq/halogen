@@ -1,5 +1,3 @@
-//! The tests of the actions that a resource registers, their states, modals and runs.
-
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
@@ -14,7 +12,6 @@ use crate::resource::RecordAbility;
 use crate::schema::{self, BuiltinActionName};
 use crate::{Badge, Color, Icon, ResourcePage};
 
-/// Runs a future that never waits, as these actions and their validation don't.
 fn ready<F: Future>(future: F) -> F::Output {
     match pin!(future).as_mut().poll(&mut Context::from_waker(Waker::noop())) {
         Poll::Ready(output) => output,
@@ -1147,7 +1144,6 @@ fn a_button_group_shows_its_actions_in_a_row() {
     assert_eq!(schema[0]["buttonGroup"], json!(true));
 }
 
-/// An action of another type whose ID is `publish`'s.
 struct Republish;
 
 impl ActionName for Republish {
@@ -1170,7 +1166,6 @@ impl Action<Notes> for Republish {
     }
 }
 
-/// A bulk action of another type whose ID is `rename-selected`'s.
 struct RenameEach;
 
 impl ActionName for RenameEach {

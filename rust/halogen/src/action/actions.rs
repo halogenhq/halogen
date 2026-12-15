@@ -1,6 +1,3 @@
-//! [`Actions`]: the actions of a resource in one place, such as its rows or a page's header, and
-//! which of them show in the panel that serves the request.
-
 use std::any::type_name;
 use std::collections::BTreeMap;
 
@@ -38,8 +35,6 @@ pub(super) enum Entry<R: ModelResource> {
 }
 
 impl<R: ModelResource> Entry<R> {
-    /// The entry's actions that run on a record: itself, or every action of the group, in its
-    /// sections or not.
     pub(super) fn actions(&self) -> Vec<&RecordAction<R>> {
         match self {
             Self::Action(action) => vec![action],
@@ -48,8 +43,6 @@ impl<R: ModelResource> Entry<R> {
         }
     }
 
-    /// The ID of each of the entry's actions, with its source: its type, or the call that built a URL
-    /// action from its label.
     pub(super) fn ids(&self) -> Vec<(&str, &str)> {
         match self {
             Self::RecordLess(action) => vec![(action.name(), action.source())],
@@ -154,7 +147,6 @@ impl<R: ModelResource> Actions<R> {
         self
     }
 
-    /// The IDs and sources of the actions that show in `panel` too, or of every action without one.
     fn ids_in(&self, panel: Option<PanelKey>) -> impl Iterator<Item = (&str, &str)> {
         self.entries
             .iter()
@@ -162,7 +154,6 @@ impl<R: ModelResource> Actions<R> {
             .flat_map(|(_, entry)| entry.ids())
     }
 
-    /// The entries that the panel serving the request shows, or every entry outside a panel's request.
     fn shown(&self) -> impl Iterator<Item = &Entry<R>> {
         self.entries
             .iter()
@@ -390,8 +381,6 @@ impl<R: ModelResource> Actions<R> {
         self.record_less().map(RecordLessAction::name).collect()
     }
 
-    /// Whether the place shows [`ImpersonateAction`](super::ImpersonateAction), in a group or not,
-    /// whose run needs the panel's impersonation.
     pub(crate) fn offers_impersonation(&self) -> bool {
         self.actions().any(RecordAction::impersonates)
     }
@@ -403,12 +392,10 @@ impl<R: ModelResource> Actions<R> {
             .any(|(action, _)| action == name.as_str())
     }
 
-    /// Every action that runs on a record, in groups or not.
     fn actions(&self) -> impl Iterator<Item = &RecordAction<R>> {
         self.shown().flat_map(Entry::actions)
     }
 
-    /// Every action that runs on no record.
     fn record_less(&self) -> impl Iterator<Item = &RecordLessAction<R::User>> {
         self.shown().filter_map(|entry| match entry {
             Entry::RecordLess(action) => Some(&**action),
@@ -417,9 +404,6 @@ impl<R: ModelResource> Actions<R> {
     }
 }
 
-/// Asserts that no action of `added`, each an ID and its source, has the ID of the `kind` of action
-/// `id` from `source`, so that each ID finds one action: an action is added once, and of two whose
-/// IDs are one, one takes another. The panic names both sources, as a widget's does.
 #[track_caller]
 pub(super) fn assert_new<'a>(
     kind: &str,
@@ -438,9 +422,6 @@ pub(super) fn assert_new<'a>(
     panic!("the {kind}s `{other}` and `{source}` share the ID `{id}`: {advice}");
 }
 
-/// Whether an entry of a place that shows in `panel`, or in every panel without one, shows in the
-/// panel that serves the request, or served the request that dispatched the current job. Outside a
-/// panel's request every entry shows, as the panel's boot checks each.
 pub(crate) fn shows_in(panel: Option<PanelKey>) -> bool {
     let Some(panel) = panel else {
         return true;
@@ -448,14 +429,10 @@ pub(crate) fn shows_in(panel: Option<PanelKey>) -> bool {
     crate::panel::current_id().is_none_or(|current| current == panel.name)
 }
 
-/// Whether two entries of a place, each shown in one panel or in every panel, show in one panel
-/// together, where their names must differ.
 pub(crate) fn overlaps(first: Option<PanelKey>, second: Option<PanelKey>) -> bool {
     first.is_none() || second.is_none() || first == second
 }
 
-/// Asserts that an entry that `in_panel::<P>` adds, which a nested `in_panel` may have given the
-/// panel `inner`, shows in `panel`.
 pub(crate) fn assert_same_panel(inner: Option<PanelKey>, panel: PanelKey) {
     if let Some(inner) = inner.filter(|inner| *inner != panel) {
         panic!(
@@ -465,8 +442,6 @@ pub(crate) fn assert_same_panel(inner: Option<PanelKey>, panel: PanelKey) {
     }
 }
 
-/// The states of `actions`, which run on no record, for `user`, by name: those that the user may not
-/// run are left out.
 pub(super) async fn record_less_states<'a, U: Send + Sync + 'static>(
     actions: impl Iterator<Item = &'a RecordLessAction<U>>,
     user: &U,
@@ -480,7 +455,6 @@ pub(super) async fn record_less_states<'a, U: Send + Sync + 'static>(
     Ok(states)
 }
 
-/// The action of `actions` named `name` that runs on the server, or a `404`.
 pub(super) fn find_record_less<'a, U: Send + Sync + 'static>(
     mut actions: impl Iterator<Item = &'a RecordLessAction<U>>,
     name: &str,

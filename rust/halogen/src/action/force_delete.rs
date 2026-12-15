@@ -1,6 +1,3 @@
-//! The actions that delete for good the records in the trash of a resource that
-//! [soft-deletes](SoftDeletes) its records.
-
 use laravel::auth::Access;
 
 use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};

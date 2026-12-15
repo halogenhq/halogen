@@ -1,6 +1,3 @@
-//! [`RecordAction`]: an action that a resource registered, with its type erased, and its state,
-//! schema and run on a record.
-
 use std::any::{TypeId, type_name};
 use std::borrow::Cow;
 use std::marker::PhantomData;
@@ -30,10 +27,7 @@ use crate::{NotificationAction, PanelUser, schema};
 /// [`Actions::add_url`]: super::Actions::add_url
 pub struct RecordAction<R: ModelResource> {
     pub(super) schema: schema::Action,
-    /// The action's type, or the call that built a URL action from its label, which a duplicate
-    /// ID's panic names.
     source: Cow<'static, str>,
-    /// The action's words, which each request words in its locale.
     words: Words,
     visible: Option<Box<RecordFn<R::Model>>>,
     disabled: Option<Box<RecordFn<R::Model>>>,
@@ -42,25 +36,15 @@ pub struct RecordAction<R: ModelResource> {
     rate_limit: Option<RateLimit>,
     fill: Option<Box<FillFn<R>>>,
     record_modal: RecordModal<R::Model>,
-    /// The field of the action's input that receives the selected records' route keys.
     selected_records: Option<&'static str>,
     pub(super) kind: Kind<R>,
-    /// Whether the action answers with a file (see [`ActionDefinition::downloads`]).
     downloads: bool,
-    /// What the built-in [`ReplicateAction`]'s copy leaves out and changes, which only it has.
     replica: Option<Replica<R::Model>>,
-    /// Whether a run carries the record's version (see [`ActionDefinition::requires_version`]).
     pub(super) requires_version: bool,
-    /// Whether the run's toast offers to undo it (see [`ActionDefinition::undoable`]).
     undoable: bool,
-    /// Whether the action runs on the queue (see [`ActionDefinition::queued`]).
     queued: bool,
-    /// Whether the action destroys or unlinks its record (see [`ActionDefinition::destructive`]).
     destructive: bool,
-    /// The write that [`EditAction::save_with`] or [`DeleteAction::delete_with`] puts in place of the model's.
     write: Option<super::builtin::ReplacedWrite<R>>,
-    /// Whether the action is [`ImpersonateAction`], which the panel's boot checks against its
-    /// impersonation.
     impersonates: bool,
 }
 
@@ -78,11 +62,8 @@ impl<R: ModelResource> std::fmt::Debug for RecordAction<R> {
     }
 }
 
-/// The input, as JSON, that a record action's modal opens with on a record, for a user.
 pub(super) type FillFn<R> = dyn Fn(&Model<R>, &User<R>) -> laravel::Result<Value> + Send + Sync;
 
-/// What an action does: run on the server, or open a URL, for the users whom its ability allows. A
-/// built-in action that runs, such as `EditAction`, may open its page for a record instead.
 pub(super) enum Kind<R: ModelResource> {
     Run(Box<dyn Runner<R>>, Option<Box<UrlFn<R::Model>>>),
     Url(Box<UrlFn<R::Model>>, Option<UrlAbility>),
@@ -193,13 +174,6 @@ impl<R: ModelResource> RecordAction<R> {
         }
     }
 
-    /// The URL action `action`, whose [`visible_for`](UrlAction::visible_for) ability, if any, checks
-    /// the resource's user.
-    ///
-    /// # Panics
-    ///
-    /// When `action` takes the name of a built-in action, has no URL, or its ability checks another
-    /// user than the resource's.
     pub(super) fn from_url(action: UrlAction<R::Model>) -> Self {
         assert_not_builtin::<UrlAction<R::Model>>(&action.name);
         let schema = action.to_schema();
@@ -244,8 +218,6 @@ impl<R: ModelResource> RecordAction<R> {
         &self.schema.name
     }
 
-    /// The action's wire name and its source: its type, or the call that built a URL action from its
-    /// label.
     pub(super) fn id(&self) -> (&str, &str) {
         (&self.schema.name, &self.source)
     }
@@ -258,12 +230,10 @@ impl<R: ModelResource> RecordAction<R> {
         self.selected_records
     }
 
-    /// The action's schema as every record shows it, with its label in the request's locale.
     pub(crate) fn localized_schema(&self) -> schema::Action {
         super::definition::localized(self.schema.clone(), &self.words)
     }
 
-    /// The action's label in the request's locale.
     fn label_text(&self) -> String {
         self.words
             .label
@@ -271,7 +241,6 @@ impl<R: ModelResource> RecordAction<R> {
             .map_or_else(|| self.schema.label.clone(), Label::text)
     }
 
-    /// The action's schema, with its modal and its footer actions' as `user` may see them.
     pub(super) fn schema_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, schema::Action> {
         Box::pin(async move {
             let mut schema = self.localized_schema();
@@ -285,7 +254,6 @@ impl<R: ModelResource> RecordAction<R> {
         })
     }
 
-    /// The footer action named `name` that the action's modal offers. Any other name is a `404`.
     pub(super) fn footer(&self, name: &str) -> laravel::Result<&Self> {
         match &self.kind {
             Kind::Run(runner, _) => runner.footers().into_iter().find(|footer| footer.name() == name),
@@ -294,8 +262,6 @@ impl<R: ModelResource> RecordAction<R> {
         .ok_or_else(|| laravel::abort(404))
     }
 
-    /// The input, as JSON, that the footer action named `name` opens with on `record`, from `input`,
-    /// this action's input, once it is valid.
     pub(super) async fn footer_fill(
         &self,
         name: &str,
@@ -310,11 +276,6 @@ impl<R: ModelResource> RecordAction<R> {
         }
     }
 
-    /// What the action's modal shows of `record` to `user`, starting from `fill` when it is given, or
-    /// else from the action's own [`fill`](ActionDefinition::fill_with) (see [`Actions::modal`]). The
-    /// fill's values are those its fields show, without the fields that `user` may not see, and its
-    /// footer actions' states are those that `record` offers `user`: a footer action without one is
-    /// hidden.
     pub(super) async fn modal(
         &self,
         user: &R::User,
@@ -568,7 +529,6 @@ impl<R: ModelResource> RecordAction<R> {
         }
     }
 
-    /// Whether the action is [`ImpersonateAction`], whose run needs the panel's impersonation.
     pub(super) fn impersonates(&self) -> bool {
         self.impersonates
     }
@@ -622,8 +582,6 @@ impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
     }
 }
 
-/// A record's version token (D24) as a run sends it back: an integer as its digits, and a time as
-/// its text.
 pub(crate) fn version_text(version: &Value) -> String {
     match version {
         Value::String(text) => text.clone(),

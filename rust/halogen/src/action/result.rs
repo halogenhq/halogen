@@ -1,6 +1,3 @@
-//! What a run of an action leads to: [`ActionResult`], with its toast, its redirect or its download,
-//! and the steps of a run that did part of its work.
-
 use laravel::http::Download;
 use serde_json::{Map, Value};
 
@@ -35,20 +32,13 @@ pub struct ActionResult {
     pub(crate) notification: Option<Notification>,
     pub(super) redirect: Option<Redirect>,
     download: Option<Download>,
-    /// The input of a download action's run, once it is valid, which the download's link runs with.
     pending_download: Option<Map<String, Value>>,
-    /// The input of a queued action's run, once it is valid, which its job runs with, and the
-    /// action's label.
     pending_queue: Option<(Map<String, Value>, String)>,
-    /// The steps that a run finished and those it didn't, for a run that did part of its work.
     partial: Option<Partial>,
-    /// The action's application data, as JSON, or the error that serializing it gave.
     data: Option<Result<Value, String>>,
-    /// The name of the record action that undoes the run, which its toast offers.
     undo: Option<&'static str>,
 }
 
-/// The steps of a run that did part of its work (see [`ActionResult::partial`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Partial {
     completed: Vec<ActionStep>,
@@ -82,7 +72,6 @@ impl ActionStep {
         self
     }
 
-    /// The step as the toast lists it: its label, with its reason after it.
     fn text(&self, panel: &dyn Translate) -> String {
         match &self.reason {
             Some(reason) => panel.trans(
@@ -106,14 +95,10 @@ impl From<String> for ActionStep {
     }
 }
 
-/// Where a run of an action goes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Redirect {
-    /// A visit to a page, such as one of the panel's.
     Visit(String),
-    /// A full page load of a URL, such as another site's, through `inertia::location`.
     External(String),
-    /// A URL that opens in a new tab, while the page stays.
     NewTab(String),
 }
 
@@ -210,14 +195,11 @@ impl ActionResult {
         }
     }
 
-    /// The result with `notification`'s toast when it shows none of its own.
     pub(crate) fn or_notify(mut self, notification: impl FnOnce() -> Notification) -> Self {
         self.notification.get_or_insert_with(notification);
         self
     }
 
-    /// The result with `action` under its toast, which the panel's "Done." titles when the run
-    /// shows none of its own.
     pub(crate) fn with_toast_action(mut self, action: NotificationAction, panel: &dyn Translate) -> Self {
         let toast = self
             .notification
@@ -227,9 +209,7 @@ impl ActionResult {
         self
     }
 
-    /// The result with `action` under its toast, as [`with_toast_action`](Self::with_toast_action)
-    /// puts it, and the toast staying until the user closes it, so that the user has the time to undo
-    /// the run.
+    // It stays until the user closes it, which gives the time to undo.
     pub(crate) fn with_undo_action(self, action: NotificationAction, panel: &dyn Translate) -> Self {
         let mut result = self.with_toast_action(action, panel);
         result.notification = result.notification.map(Notification::persistent);
@@ -261,7 +241,6 @@ impl ActionResult {
         self
     }
 
-    /// Takes the name of the record action that undoes the run (see [`undo`](Self::undo)).
     pub(crate) fn take_undo(&mut self) -> Option<&'static str> {
         self.undo.take()
     }
@@ -289,8 +268,6 @@ impl ActionResult {
         self
     }
 
-    /// The result of a download action's first request, which checked the run with `input`: the
-    /// page then downloads its file from a one-time link, where the action runs.
     pub(super) fn pending_download(input: Map<String, Value>) -> Self {
         Self {
             pending_download: Some(input),
@@ -304,13 +281,10 @@ impl ActionResult {
         self.pending_download.is_some()
     }
 
-    /// Takes the input of a download action's checked run, which waits for its download's link.
     pub(crate) fn take_pending_download(&mut self) -> Option<Map<String, Value>> {
         self.pending_download.take()
     }
 
-    /// The result of a queued action's request, which checked the run with `input`: its job runs
-    /// the action labelled `label`.
     pub(super) fn pending_queue(input: Map<String, Value>, label: String) -> Self {
         Self {
             pending_queue: Some((input, label)),
@@ -324,20 +298,14 @@ impl ActionResult {
         self.pending_queue.is_some()
     }
 
-    /// Takes the input of a queued action's checked run, which its job runs with, and the action's
-    /// label.
     pub(crate) fn take_pending_queue(&mut self) -> Option<(Map<String, Value>, String)> {
         self.pending_queue.take()
     }
 
-    /// Takes the file that the action answered with.
     pub(crate) fn take_download(&mut self) -> Option<Download> {
         self.download.take()
     }
 
-    /// The run's toast and the page it visits, for a run that the browser answers itself, such as a
-    /// form action's. A full page load, a new tab and a file aren't one, which fails the run with a
-    /// `500`.
     pub(crate) fn into_visit(self, panel: &dyn Translate) -> laravel::Result<(Option<Notification>, Option<String>)> {
         self.data_value()?;
         let notification = self.toast(panel);
@@ -350,10 +318,6 @@ impl ActionResult {
         }
     }
 
-    /// The answer to the run: its toast, then the page it goes to, which keeps `referer`'s query
-    /// string when it is that page (see [`keep_list_query`]), or back. A URL whose scheme the panel
-    /// refuses, and a file, which only a download action's link answers with, fail the run with a
-    /// `500`.
     pub(crate) fn respond(
         self,
         panel: &dyn Translate,
@@ -389,8 +353,6 @@ impl ActionResult {
 }
 
 impl ActionResult {
-    /// The run's toast: its own, or for a run that did part of its work, a warning whose body lists the
-    /// steps that finished and those that didn't, titled by the panel or by a bulk run's summary.
     pub(super) fn toast(&self, panel: &dyn Translate) -> Option<Notification> {
         let Some(partial) = &self.partial else {
             return self.notification.clone();
@@ -418,9 +380,7 @@ impl ActionResult {
     }
 }
 
-/// The panel's messages in the request's locale, which a run's toast takes its words from.
 pub(crate) trait Translate {
-    /// The message of `key`, with its `:name` placeholders replaced.
     fn trans(&self, key: &str, replacements: &[(&str, &dyn std::fmt::Display)]) -> String;
 }
 
@@ -436,8 +396,6 @@ impl<U: PanelUser, I: PanelId> Translate for Panel<U, I> {
     }
 }
 
-/// `url`, when a run of an action may lead to it: relative, or with one of the schemes that the
-/// panel links to. Any other, such as `javascript:`, is a `500`.
 fn allowed_url(url: String) -> laravel::Result<String> {
     if crate::url::is_safe_url(&url) {
         Ok(url)
@@ -448,10 +406,7 @@ fn allowed_url(url: String) -> laravel::Result<String> {
     }
 }
 
-/// `to`, with the query string of `referer` when both are the same page, such as the list, ignoring
-/// the origin, which the application's URL may not share with the request's. The redirect keeps
-/// `to`'s own path, so a forged `Referer` can't lead elsewhere. It leaves out the `create` and `edit`
-/// that open a simple resource's modals, which the run closed, as a delete does its record's.
+// The redirect keeps `to`'s own path, so a forged `Referer` can't lead elsewhere.
 fn keep_list_query(to: String, referer: Option<&str>) -> String {
     let Some((path, query)) = referer.and_then(|referer| path_and_query(referer).split_once('?')) else {
         return to;
@@ -472,7 +427,6 @@ fn keep_list_query(to: String, referer: Option<&str>) -> String {
     if query.is_empty() { to } else { format!("{to}?{query}") }
 }
 
-/// A URL's path and query, without its scheme, host and fragment.
 fn path_and_query(url: &str) -> &str {
     let url = url.split_once('#').map_or(url, |(url, _)| url);
     match url.split_once("://") {
@@ -481,16 +435,12 @@ fn path_and_query(url: &str) -> &str {
     }
 }
 
-/// The hidden context value that marks the request of a download action's link, whose run answers
-/// with the file rather than checking the input for it.
 const DOWNLOADING: &str = "halogen.download";
 
-/// Marks the current request as a download action's link, whose run answers with the file.
 pub(crate) fn start_download() {
     laravel::context::add_hidden(DOWNLOADING, true);
 }
 
-/// Whether the current request is a download action's link.
 pub(super) fn is_downloading() -> bool {
     laravel::context::Context::current().is_some() && laravel::context::get_hidden::<bool>(DOWNLOADING) == Some(true)
 }
@@ -502,7 +452,6 @@ mod tests {
 
     use super::*;
 
-    /// The panel's English messages that a run's toast takes, with their placeholders replaced.
     struct Keys;
 
     impl Translate for Keys {

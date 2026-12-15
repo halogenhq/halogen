@@ -1,9 +1,3 @@
-//! Halogen's built-in actions, which every resource can add as it adds its own: they are types that
-//! implement the same traits, typed by the resource, so a test runs them as
-//! `call_action::<PostResource, DeleteAction>(post.id, ())`. A relation manager's rows and toolbar
-//! take them too, with its own [`DetachAction`], [`DissociateAction`], [`DetachBulkAction`] and
-//! [`DissociateBulkAction`], which unlink records from the owner that only the manager knows.
-
 use std::any::{Any, TypeId, type_name};
 use std::sync::Arc;
 
@@ -78,7 +72,6 @@ impl<M> std::fmt::Debug for Replica<M> {
     }
 }
 
-/// A copy's change to its values, from `mutate_record_data_with`.
 type BoxMutation<M> = Box<dyn Fn(&mut FormData<M>, &M) + Send + Sync>;
 
 impl<M> Default for Replica<M> {
@@ -91,7 +84,6 @@ impl<M> Default for Replica<M> {
 }
 
 impl<M> Replica<M> {
-    /// Whether the replica leaves out or changes anything, which only a `ReplicateAction` may.
     pub(super) fn is_set(&self) -> bool {
         !self.excluded.is_empty() || self.mutate.is_some()
     }
@@ -199,19 +191,12 @@ impl DeleteAction {
     }
 }
 
-/// The write that a record action's `save_with` or `delete_with` puts in place of the model's, typed by its resource.
 pub(super) enum ReplacedWrite<R: ModelResource> {
     Save(ReplacedSave<R::Model, R::User>),
     Delete(ReplacedDelete<R::Model, R::User>),
 }
 
 impl<R: ModelResource> ReplacedWrite<R> {
-    /// The write that the definition of the action `A` holds.
-    ///
-    /// # Panics
-    ///
-    /// When `A` is neither `EditAction` nor `DeleteAction`, or the write takes another model or user
-    /// than the resource's.
     pub(super) fn new<A: 'static>(write: Box<dyn Any + Send + Sync>) -> Self {
         let action = type_name::<A>();
         let wrong_types = format!(
@@ -376,8 +361,6 @@ impl<R: ModelResource> BulkAction<R> for DeleteBulkAction {
     }
 }
 
-/// The error of a run of an action that unlinks a record from its owner outside the relation manager
-/// that knows the owner.
 fn unlinks_through_its_manager() -> laravel::Error {
     laravel::Error::msg("an action that unlinks a record runs through its relation manager, which knows the owner")
 }
@@ -436,12 +419,7 @@ unlink_actions! {
     DissociateAction, DissociateBulkAction;
 }
 
-/// Asserts that an action named `name`, of the type `A`, doesn't take the name of a built-in action
-/// that it isn't, which the renderer would show as the built-in.
-///
-/// # Panics
-///
-/// When it does.
+// The renderer would show it as the built-in.
 pub(super) fn assert_not_builtin<A: 'static>(name: &str) {
     let builtins = [
         TypeId::of::<EditAction>(),

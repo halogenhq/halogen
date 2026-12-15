@@ -140,7 +140,6 @@ impl<R: ModelResource> ActionGroup<R> {
         self
     }
 
-    /// Every action of the group, in its sections or not, in order.
     pub(super) fn actions(&self) -> Vec<&RecordAction<R>> {
         self.entries.iter().flat_map(Entry::actions).collect()
     }

@@ -1,13 +1,8 @@
-//! Keyboard shortcuts that run actions, typed as [`KeyBinding`]s, and the boot's check that no two
-//! actions of one page share one.
-
 use super::definition::ActionDefinition;
 use crate::resource::PageHeaders;
 use crate::schema::{self, ActionItem};
 use crate::{Key, KeyBinding};
 
-/// The panel's own shortcuts, which no action may take: the command palette's and the sheet that
-/// lists the page's shortcuts, `?`, Shift with `/` on a US keyboard.
 const PANEL_KEY_BINDINGS: [(KeyBinding, &str); 2] = [
     (KeyBinding::primary(Key::K), "opens the command palette"),
     (
@@ -16,7 +11,6 @@ const PANEL_KEY_BINDINGS: [(KeyBinding, &str); 2] = [
     ),
 ];
 
-/// The shortcut of the create and edit pages' save, which no action of theirs may take.
 const SAVE_KEY_BINDING: (KeyBinding, &str) = (KeyBinding::primary(Key::S), "saves the form");
 
 impl<M, I: 'static> ActionDefinition<M, I> {
@@ -39,10 +33,7 @@ impl<M, I: 'static> ActionDefinition<M, I> {
     }
 }
 
-/// What is wrong with the key bindings of a resource's pages, which `name` defines: the bindings of
-/// the list's record and header actions that clash, those of its bulk actions, which no shortcut
-/// runs, since they run on a selection, and those of each other page's header actions that clash,
-/// the create and edit pages' taking their form's save among them.
+// No shortcut runs a bulk action, which needs a selection.
 pub(crate) fn resource_problems(name: &str, table: &schema::Table, headers: &PageHeaders) -> Vec<String> {
     let list = [&table.record_actions[..], &table.header_actions[..], &headers.index[..]];
     let mut problems = clashes(name, list, &[]);
@@ -63,15 +54,11 @@ pub(crate) fn resource_problems(name: &str, table: &schema::Table, headers: &Pag
     problems
 }
 
-/// What is wrong with the key bindings of the actions of one page, which `name` defines: two actions
-/// that share one, one that the panel takes, and Enter without ⌘, Ctrl or Alt, which would also press
-/// the focused button.
+// Enter without ⌘, Ctrl or Alt would also press the focused button.
 pub(crate) fn page_problems<'a>(name: &str, lists: impl IntoIterator<Item = &'a [ActionItem]>) -> Vec<String> {
     clashes(name, lists, &[])
 }
 
-/// What [`page_problems`] finds, where the page also takes the bindings of `taken`, with what each
-/// does.
 fn clashes<'a>(
     name: &str,
     lists: impl IntoIterator<Item = &'a [ActionItem]>,
@@ -110,7 +97,6 @@ fn clashes<'a>(
     problems
 }
 
-/// The actions of `items`, those of its groups included.
 fn actions(items: &[ActionItem]) -> impl Iterator<Item = &schema::Action> {
     items.iter().flat_map(ActionItem::actions)
 }

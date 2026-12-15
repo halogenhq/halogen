@@ -1,6 +1,3 @@
-//! Actions that run on no record: a resource's own, such as pulling a partner's feed into its list,
-//! the built-in `export` and `import` of its list, and a schema page's header actions.
-
 use std::any::type_name;
 use std::borrow::Cow;
 use std::future::Future;
@@ -80,24 +77,16 @@ pub trait ResourceAction<R: ModelResource>: ActionName + Send + Sync + 'static {
 /// that opens a page.
 pub struct RecordLessAction<U> {
     pub(super) schema: schema::Action,
-    /// The action's type, a built-in action's name, or the call that built a URL action from its
-    /// label, which a duplicate ID's panic names.
     source: Cow<'static, str>,
-    /// The action's words, which each request words in its locale.
     words: Words,
     visible: Option<Box<RecordFn<()>>>,
     disabled: Option<Box<RecordFn<()>>>,
     authorization: Authorization,
     rate_limit: Option<RateLimit>,
-    /// The badge that each request reads for its user (see [`ActionDefinition::count_badge_with`]).
     count_badge: Option<Box<UserBadgeFn<U>>>,
-    /// `None` for `export` and `import`, which run at the list's own endpoints, and for a URL action.
     runner: Option<Box<dyn Runner<U>>>,
-    /// The page that a URL action opens for the user.
     url: Option<Box<UserUrlFn<U>>>,
-    /// The ability that lets a user see a URL action, which has no `authorize` of its own.
     ability: Option<BoxAbility<U>>,
-    /// Whether the action destroys or unlinks what it runs on (see [`ActionDefinition::destructive`]).
     destructive: bool,
 }
 
@@ -108,7 +97,6 @@ impl<U> std::fmt::Debug for RecordLessAction<U> {
 }
 
 impl<U: Send + Sync + 'static> RecordLessAction<U> {
-    /// The resource action `A` of the resource `R`, whose user is `U`.
     pub(super) fn resource<A, R>() -> Self
     where
         A: ResourceAction<R>,
@@ -124,24 +112,16 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         action
     }
 
-    /// The built-in `export` or `import` of a resource's list, which the renderer runs at the list's
-    /// export and import endpoints, under their own checks.
     pub(super) fn builtin(name: BuiltinActionName) -> Self {
         let mut action = Self::defined::<()>(name.as_str(), name.as_str(), ActionDefinition::new()).0;
         action.schema.resource_action = true;
         action
     }
 
-    /// The schema of the built-in `export` or `import`, as a relation manager's header shows it.
     pub(crate) fn builtin_schema(name: BuiltinActionName) -> schema::Action {
         Self::builtin(name).localized_schema()
     }
 
-    /// The URL action `action` of the resource `R`, which opens a page rather than running.
-    ///
-    /// # Panics
-    ///
-    /// When `action` takes the name of a built-in action, or has no URL.
     pub(super) fn url<R: ModelResource<User = U>>(action: ResourceUrlAction<R>) -> Self {
         assert_not_builtin::<ResourceUrlAction<R>>(&action.name);
         let source = Cow::Owned(action.source());
@@ -168,14 +148,6 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         }
     }
 
-    /// The action named `name` as `definition` shows it, without a runner yet, and the fields of its
-    /// modal. `source` is its type, or a built-in action's name.
-    ///
-    /// # Panics
-    ///
-    /// When the modal can't be submitted (see [`check_modal`]), or the definition requires a record's
-    /// version, shows its outcome at once, is undoable or queued, which an action on no record has no
-    /// record for.
     pub(super) fn defined<I: Input>(
         name: &str,
         source: &'static str,
@@ -216,7 +188,6 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         (action, definition.form)
     }
 
-    /// The action of a schema page, which `runner` runs.
     pub(super) fn with_runner(mut self, runner: Box<dyn Runner<U>>) -> Self {
         self.runner = Some(runner);
         self
@@ -247,24 +218,19 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         }
     }
 
-    /// The action's type, a built-in action's name, or the call that built a URL action.
     pub(super) fn source(&self) -> &str {
         &self.source
     }
 
-    /// Whether the action runs at its resource's or its page's endpoint: not the list's `export` and
-    /// `import`, which the renderer runs at endpoints of their own, nor a URL action, which opens a
-    /// page.
+    // The renderer runs `export` and `import` at endpoints of their own, and a URL action opens a page.
     pub(super) fn runs_here(&self) -> bool {
         self.runner.is_some()
     }
 
-    /// The action's schema with its label in the request's locale.
     pub(crate) fn localized_schema(&self) -> schema::Action {
         definition::localized(self.schema.clone(), &self.words)
     }
 
-    /// The action's schema, with its modal's fields as `user` may see them.
     pub(super) async fn schema_for(&self, user: &U) -> laravel::Result<schema::Action> {
         let mut schema = self.localized_schema();
         if let Some(runner) = &self.runner {
@@ -273,10 +239,6 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         Ok(schema)
     }
 
-    /// Whether the page offers the action to `user`: hidden when its `visible` closure says so, or
-    /// when `authorize` denies, or a URL action's `visible_for`, unless the action shows the denial as
-    /// a tooltip or a notification and the denial has a message; disabled when its `disabled` closure
-    /// says so.
     pub(super) async fn state(&self, user: &U) -> laravel::Result<ActionState> {
         if !self.is_visible() {
             return Ok(ActionState::Hidden);
@@ -289,9 +251,6 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         Ok(self.state_with(access))
     }
 
-    /// Whether the page offers the action once `access` says whether the user may run it, as
-    /// [`state`](Self::state) tells it, for an action whose authorization runs beside it, as one that
-    /// [`Panel::resources_with`](crate::Panel::resources_with) adds to every resource does.
     pub(super) fn state_with(&self, access: Access) -> ActionState {
         if !self.is_visible() {
             return ActionState::Hidden;
@@ -310,9 +269,6 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         }
     }
 
-    /// What the action is for `user`, as the page receives it, with the badge that it reads for them
-    /// and the page that a URL action opens: `None` when the page hides it, as a URL action whose URL
-    /// has a scheme that the panel doesn't link to.
     pub(super) async fn page_state(&self, user: &U) -> laravel::Result<Option<schema::RecordActionState>> {
         let Some(mut state) = page_state_of(self.state(user).await?) else {
             return Ok(None);
@@ -329,9 +285,6 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         Ok(Some(state))
     }
 
-    /// Checks that the page offers the action once `access` says whether the user may run it, as
-    /// [`authorize`](Self::authorize) does: a `403` for an action that the page hides or disables, with
-    /// the message of `access`'s denial.
     pub(super) fn authorize_with(&self, access: Access) -> laravel::Result<()> {
         if !self.is_visible() || self.is_disabled() {
             return Err(laravel::abort(403));
@@ -380,7 +333,6 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 }
 
-/// What an action is for a user as the page receives it: `None` when the page hides it.
 pub(super) fn page_state_of(state: ActionState) -> Option<schema::RecordActionState> {
     match state {
         ActionState::Hidden => None,
@@ -408,13 +360,11 @@ impl<U: PanelUser> RecordLessAction<U> {
     }
 }
 
-/// The typed half of a [`RecordLessAction`]: the action's own `authorize` and `handle`.
 pub(super) trait Runner<U>: Send + Sync {
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
 
     fn modal_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Option<Vec<schema::Component>>>;
 
-    /// The JSON Schema of the input that a run by `user` takes.
     fn input_json_schema<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Schema>;
 
     fn run<'a>(
@@ -424,7 +374,6 @@ pub(super) trait Runner<U>: Send + Sync {
         relationships: &'a Relationships<'a, U>,
     ) -> BoxFuture<'a, ActionResult>;
 
-    /// The rules of the modal's file field at `path`, for which `user` uploads a file.
     fn upload_rules<'a>(&'a self, user: &'a U, path: &'a str) -> BoxFuture<'a, FileRules>;
 }
 
