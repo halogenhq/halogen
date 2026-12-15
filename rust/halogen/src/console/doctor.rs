@@ -20,14 +20,13 @@ use laravel::prelude::*;
 use serde::Serialize;
 
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
-use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::panel::Panels;
 use crate::plugin::{PluginSection, Target};
 use crate::resource::{BoxFuture, Resource};
 use crate::schema;
 use crate::table::PaginationMode;
-use crate::{Panel, PanelId};
+use crate::{Panel, PanelId, PanelUser};
 
 /// How many rows a table holds before its list should page without counting them.
 pub(crate) const LARGE_TABLE: u64 = 100_000;
