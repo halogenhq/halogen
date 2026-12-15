@@ -45,8 +45,8 @@ import { TenantMenu } from '@/components/shell/tenant-menu';
 import { Toaster, toaster } from '@/components/toaster';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { Widgets } from '@/components/widgets/widget';
+import { useFormStore } from '@/hooks/use-form-store';
 import AppLayout from '@/layouts/app-layout';
-import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import DashboardPage from '@/pages/Dashboard';
@@ -181,14 +181,13 @@ function FormPage({ scene }: { scene: FormScene }) {
         action: 'create',
         states: scene.props?.formActions ?? {},
     };
-    const store = useFormStore(
-        form.components,
+    const store = useFormStore({
+        components: form.components,
         operation,
-        operation === 'create' ? undefined : record,
-        undefined,
-        scene.props?.live,
+        record: operation === 'create' ? undefined : record,
+        live: scene.props?.live,
         actions,
-    );
+    });
     const errors = scene.props?.errors;
     return (
         <FormRenderer

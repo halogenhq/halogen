@@ -12,7 +12,7 @@ pub mod run_hook_field_changes {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 TextInput::new(Order::number)

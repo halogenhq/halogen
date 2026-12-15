@@ -1,13 +1,10 @@
-error: `before_safe` isn't a function that the resource reads: did you mean `before_save`?
-  --> tests/compile_fail/concepts/type_safety/compiler_catches_2.rs:22:8
+error[E0407]: method `before_safe` is not a member of trait `halogen::ResourceHooks`
+  --> tests/compile_fail/concepts/type_safety/compiler_catches_2.rs:22:5
    |
-22 |     fn before_safe(_order: &Order, _user: &User) -> laravel::Result<()> {
-   |        ^^^^^^^^^^^
-
-warning: unused import: `OrderPolicy`
- --> tests/compile_fail/concepts/type_safety/compiler_catches_2.rs:6:28
-  |
-6 | use crate::models::{Order, OrderPolicy, User};
-  |                            ^^^^^^^^^^^
-  |
-  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+22 |       async fn before_safe(_order: &Order, _input: &(), _user: &User) -> laravel::Result<()> {
+   |       ^        ----------- help: there is an associated function with a similar name: `before_save`
+   |  _____|
+   | |
+23 | |         Ok(())
+24 | |     }
+   | |_____^ not a member of trait `halogen::ResourceHooks`

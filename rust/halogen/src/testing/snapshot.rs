@@ -7,7 +7,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::http::PanelUser;
-use crate::http::handlers::resources::visible_schema;
+use crate::resource::pages::visible_schema;
 use crate::{ModelResource, Resource};
 
 /// What a redacted value reads in a snapshot.

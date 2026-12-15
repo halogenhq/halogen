@@ -79,9 +79,9 @@ func (p *Panel[U]) Check() error {
 	if p.renderer != nil {
 		problems = append(problems, p.rendererProblems()...)
 	}
-	booted := map[AnyResource]bool{}
+	booted := map[anyResource]bool{}
 	for _, resource := range p.resources {
-		booted[resource] = resource.Boot() == nil
+		booted[resource] = resource.boot() == nil
 	}
 	problems = append(problems, p.moduleProblems(booted)...)
 	problems = append(problems, p.schemaProblems(booted)...)

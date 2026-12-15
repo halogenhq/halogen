@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 
 	"shop/database/factories"
@@ -31,7 +32,5 @@ func TestTheCategoriesEditInTheirListsModal(t *testing.T) {
 }
 
 func TestTheVariantsBoot(t *testing.T) {
-	if err := simple.Categories().Table(single.CategoriesTable).Boot(); err != nil {
-		t.Fatal(err)
-	}
+	halogentest.AssertResourceBoots(t, simple.Categories().Table(single.CategoriesTable))
 }

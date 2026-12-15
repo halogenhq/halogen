@@ -5,16 +5,16 @@
 //
 // The cases of conformance/http are requests that a panel answers the same in every language,
 // each a JSON file in the format of case.schema.json. [ReadHTTPCases] reads them, and
-// [HTTPCase.Run] sends a case's steps to an application through its [laraveltest.Client], to the
-// host of its URL, APP_URL, as laravel-rust's test client sends them.
+// [HTTPCases.RunEach] runs each as a subtest, sending its steps to an application through the
+// [laraveltest.Client] that the host opens for it with the case's environment, to the host of its
+// URL, APP_URL, as laravel-rust's test client sends them.
 //
-//	cases := halogentest.ReadHTTPCases(t, "../../../conformance/http/smoke")
-//	for _, name := range cases.Names() {
-//		t.Run(name, func(t *testing.T) {
-//			client := newApp(t) // a laraveltest.Client on the app's seed, in a database of its own
-//			cases.Case(t, name).Run(t, client, actAs(client))
-//		})
-//	}
+//	cases := halogentest.ReadHTTPCases(t, "../../../conformance/http")
+//	smoke := slices.DeleteFunc(cases.Names(), func(name string) bool { return !strings.HasPrefix(name, "smoke/") })
+//	cases.RunEach(t, smoke, nil, func(t *testing.T, env map[string]string) (*laraveltest.Client, halogentest.ActAs) {
+//		client := newApp(t, laraveltest.Env(env)) // on the app's seed, in a database of its own
+//		return client, halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+//	})
 //
 // Each persona has a browser of its own, which [HTTPCase.Run] opens with [webtest.Client.NewBrowser]
 // and hands to the host's [ActAs], which logs in the seeded staff member who first took the
@@ -25,16 +25,16 @@
 //
 // # Builder parity
 //
-// Each case of conformance/parity/cases.json names a declaration, which every language builds with
-// its own builders, and a frozen corpus file whose cases the declaration must build exactly. Go's
-// declarations live in go/halogentest/parity as a [Declarations] map, by declaration ID, of the
-// function that builds the file's cases:
+// Each file of the schema corpus that Go builds has a declaration, which builds the builder's part
+// of each of its cases with Go's builders: the form, infolist, resource, dashboard and widget data
+// that the case holds, as [Parts]. Go's declarations live in go/halogentest/parity as a
+// [Declarations] map, by the file's path under conformance/corpus:
 //
 //	var declarations = halogentest.Declarations{
-//		"forms/text-input": func(t testing.TB) []any { ... },
+//		"v1/text-input.json": func(t testing.TB) []halogentest.Parts { ... },
 //	}
 //
-//	func TestEveryCaseIsBuiltOrKnownMissing(t *testing.T) {
+//	func TestEveryFileOfTheCorpusIsBuiltOrKnownMissing(t *testing.T) {
 //		halogentest.ReadParity(t, "../../../conformance").AssertCoverage(t, declarations)
 //	}
 //
@@ -42,10 +42,12 @@
 //		halogentest.ReadParity(t, "../../../conformance").AssertBuilds(t, declarations)
 //	}
 //
-// [Parity.AssertCoverage] fails on a case that Go neither builds nor lists in known-missing.json
-// with the phase that will build it. [Parity.AssertBuilds] compares what each declaration builds
-// with its frozen file, with the values of the case's "go" override in place, and validates each
-// part of each case it builds, as [CorpusParts] lists them, against the contract.
+// [Parity.AssertCoverage] fails on a file that Go neither builds nor lists in
+// conformance/parity/known-missing.json with the phase that will build it. [Parity.AssertBuilds]
+// compares the builder's part of each case that a declaration builds with its frozen file, with
+// Go's accepted differences of conformance/parity/accepted.json in place, and validates each part
+// against the contract, as [CorpusParts] lists them. Both lists name a file as every language's
+// runner does, without its version directory and .json, such as "text-input".
 //
 // # Lists
 //

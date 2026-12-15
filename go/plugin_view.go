@@ -36,9 +36,9 @@ type PanelInfo struct {
 	// TenantModel is the type of the panel's tenants' model, nil in a panel
 	// without tenants.
 	TenantModel reflect.Type
-	// Resources are the panel's resources, its plugins' among them, in the
-	// order they were added.
-	Resources []AnyResource
+	// Resources are the slugs and labels of the panel's resources, its
+	// plugins' among them, in the order they were added.
+	Resources []Labels
 	// Plugins are the IDs of the panel's plugins, in the order they were
 	// added.
 	Plugins []string
@@ -51,7 +51,7 @@ func (info PanelInfo) HasTenancy() bool {
 
 // HasResource reports whether the panel has a resource whose slug is slug.
 func (info PanelInfo) HasResource(slug string) bool {
-	return slices.ContainsFunc(info.Resources, func(resource AnyResource) bool { return resource.Labels().Slug == slug })
+	return slices.ContainsFunc(info.Resources, func(labels Labels) bool { return labels.Slug == slug })
 }
 
 // HasPlugin reports whether the panel added the plugin whose ID is id.
@@ -69,8 +69,11 @@ func (p *Panel[U]) Info() PanelInfo {
 		BrandName: p.brandName,
 		Renderer:  p.renderer,
 		Locale:    p.languages.panelLocale,
-		Resources: slices.Clone(p.resources),
+		Resources: make([]Labels, len(p.resources)),
 		Plugins:   p.PluginIDs(),
+	}
+	for i, resource := range p.resources {
+		info.Resources[i] = resource.Labels()
 	}
 	if p.languages.translator != nil {
 		info.Locales = p.languages.translator.Locales()
@@ -100,11 +103,7 @@ func (p *Panel[U]) Info() PanelInfo {
 // request's panel, or without one every panel of the application, has no
 // plugin of type P.
 func PluginOf[P any](ctx context.Context) (P, error) {
-	if panel, ok := ctx.Value(panelKey{}).(interface {
-		requestPanel
-		pluginValues() []any
-		panelID() string
-	}); ok {
+	if panel, ok := ctx.Value(panelKey{}).(requestPanel); ok {
 		if plugin, ok := pluginIn[P](panel.pluginValues()); ok {
 			return plugin, nil
 		}

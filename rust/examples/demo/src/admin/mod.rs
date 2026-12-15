@@ -185,7 +185,7 @@ pub fn panel() -> Panel<User> {
         // the consent page, and revoke a client from their account. A client that predates metadata documents
         // registers itself. An admin's agent purges the page cache from Settings, once the admin confirms it.
         .mcp(Mcp::new().oauth().dynamic_client_registration().action::<PurgeCache>())
-        .oauth_store::<OauthClient>()
+        .oauth::<OauthClient>()
         // The newsroom's scripts, the weekly digest and the moderators' hourly sweep, call `/admin/{title}/api` with a
         // staff member's personal access token.
         .api(Api::new())

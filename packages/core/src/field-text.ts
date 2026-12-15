@@ -25,3 +25,20 @@ export function characterCount(value: FormDataConvertible | undefined): number {
 export function validatesOnBlur(component: Pick<FieldBase, 'liveValidation'>, operation: 'create' | 'edit' | 'view') {
     return !!component.liveValidation && operation !== 'view';
 }
+
+// A repeater's field has an error when one of its items does, as `name.0.title`.
+export function hasError(errors: Record<string, string>, name: string) {
+    return !!errors[name] || Object.keys(errors).some((key) => key.startsWith(`${name}.`));
+}
+
+export function descriptionId(id: string) {
+    return `${id}-description`;
+}
+
+export function hintId(id: string) {
+    return `${id}-hint`;
+}
+
+export function errorId(id: string) {
+    return `${id}-error`;
+}

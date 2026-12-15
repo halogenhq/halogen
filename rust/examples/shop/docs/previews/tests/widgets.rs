@@ -2,15 +2,15 @@
 
 mod common;
 
-use common::{check, widget_scene};
-use serde_json::Value;
+use std::process::ExitCode;
 
-#[test]
-fn the_widgets_previews_are_what_their_samples_produce() {
-    check(|region| region.starts_with("widgets/"), scenes());
+use common::{Scene, run, widget_scene};
+
+fn main() -> ExitCode {
+    run(|region| region.starts_with("widgets/"), scenes())
 }
 
-fn scenes() -> Vec<(&'static str, Value)> {
+fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         (
             "widgets/charts/2",

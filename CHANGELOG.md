@@ -4,6 +4,43 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Go's `schema` package has a `schema.Icon` constant for each Lucide icon of the contract, such as `schema.IconEye`, which `go generate` writes from `icons.schema.json`.
+- `@halogenhq/core/table` exports `rowTarget`, `isEditableColumn` and `isCustomColumn`.
+- `halogen::reaches_nothing` keeps a resource's `query` from reaching any record, for a guest it doesn't admit.
+
+### Changed
+
+- Resource, relation manager, store and page hooks are trait methods of `ResourceHooks`, `RelationManagerHooks`, `StoreHooks`, `Page` and `RecordPage`, so a misspelt hook or a wrong signature fails to compile.
+- Each hook has one signature: a hook that does I/O is an `async fn`, the create and save hooks take the form's extra input before the user, and `query` takes the user as an `Option` and the resource's configuration.
+- `#[halogen::page]` goes on an `impl halogen::Page` or `impl halogen::RecordPage` block.
+- A resource's `record_heading` words its edit and View pages with their record, where `page_heading` words the list and the create page alone.
+- Custom pages run their handlers and actions in the panel's transaction.
+- The MCP server and the HTTP API count calls through one limiter, keyed by an OAuth client rather than its token.
+- `Panel::oauth` names the OAuth server's tables.
+- `check_current_password` lives in `halogen::auth`.
+- `@halogenhq/core`'s `createFormSession` runs a form on Inertia's core router, its `http` client and Precognition, with `subscribe` and `getSnapshot` for any renderer.
+- `useFormStore` binds the form session and takes one options object: `useFormStore({ components, operation, record, endpoint, live, actions, draft })`.
+- `FormStoreValues` is `FormValues`, the one type of a form's values.
+- `@halogenhq/core` depends on `laravel-precognition`.
+- `halogen::testing::HttpCases` runs each HTTP case as a test of its own from a target with `harness = false`, with the case's `env`, and `only`, `except`, `known_missing` and `acting_as_first` replace `case`, `HttpCase` and `assert_passes`.
+- Go's panels take resources as `halogen.PanelResource[U]`: `Panel.Resources`, `ResourcesFunc`, `RenderHook.Resources`, `SubNavigation.Resource` and `NavigationParentItem`. `NewStoreResource` returns a `*halogen.StoreResource[R, U]`, which has no model-only setters.
+- Go's `Resource` keeps its builder methods, URL helpers, `ScopedQuery`, `Under` and `Clone`; tests reach its boot and schema through `halogentest.AssertResourceBoots` and `halogentest.ResourceSchema`.
+- Go's `PanelInfo.Resources` holds `[]halogen.Labels`, and `ActivityPanel.Resources` holds `[]halogen.ActivityResource`, which `ActivityLog.Timeline` takes.
+- Go: a store resource's policy needs `ViewAny` and the abilities that its pages and Delete action call. An ability that it leaves out is one nobody has, which `Panel.Abilities` leaves out.
+- Go: a `TableSource` without a `Total` returns up to `query.Limit()` rows, and a page of exactly `PerPage` rows offers no next page.
+
+### Removed
+
+- The pages' `transaction` methods, and the `record` argument of `#[halogen::page]`.
+- `mergeConflict`, `mergeSaved`, `keepEdits`, `keepLater`, `withStateValue`, `movedPaths`, `stepPatch` and `mergePatches` leave `@halogenhq/core`'s entry; the form session runs them.
+- Go's `AnyResource`, `Listing`, `OptionsQuery`, `NavigationPlace`, the `SoftDeletes` interface and the `Resource*` capability interfaces, and `Resource`'s runtime methods, such as `Boot`, `Find` and `Authorize`.
+
+### Fixed
+
+- Go: a simple page of a table source or of the Activity page links its next and previous pages with the list's search, sort and filters.
+
 ## [0.3.0] - 2026-12-15
 
 [Upgrade to 0.3](https://halogenhq.dev/rust/docs/0.x/upgrade/0-3).

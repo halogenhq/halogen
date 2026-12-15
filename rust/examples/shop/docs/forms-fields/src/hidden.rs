@@ -12,7 +12,7 @@ pub mod usage {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 // Whoever enters an order by phone took it.

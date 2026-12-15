@@ -489,19 +489,8 @@ describe("the shell's first paint", () => {
     });
 });
 
-/** A window `px` wide, as `matchMedia` answers the theme's `(width < …rem)` queries and the registry reads its width. */
 function windowWidth(px: number) {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(px);
-    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
-        const rem = /^\(width < ([\d.]+)rem\)$/.exec(query);
-        const maxPx = /^\(max-width: (\d+)px\)$/.exec(query);
-        return {
-            matches: rem ? px < Number(rem[1]) * 16 : maxPx ? px <= Number(maxPx[1]) : false,
-            media: query,
-            addEventListener: () => {},
-            removeEventListener: () => {},
-        } as unknown as MediaQueryList;
-    });
 }
 
 describe("the sidebar's breakpoint", () => {

@@ -2,16 +2,16 @@
 
 mod common;
 
-use common::{Sample, check, form_scene};
-use halogen::form::Form;
-use serde_json::Value;
+use std::process::ExitCode;
 
-#[test]
-fn the_forms_previews_are_what_their_samples_produce() {
-    check(|region| region.starts_with("forms/"), scenes());
+use common::{Scene, form_scene, run};
+use halogen::form::Form;
+
+fn main() -> ExitCode {
+    run(|region| region.starts_with("forms/"), scenes())
 }
 
-fn scenes() -> Vec<(&'static str, Value)> {
+fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         (
             "forms/builder/1",
@@ -685,10 +685,3 @@ fn scenes() -> Vec<(&'static str, Value)> {
         ),
     ]
 }
-
-impl Sample for forms::field_basics::placeholder::ContactInput {}
-impl Sample for forms_fields::one_time_code_input::length::ConfirmPhoneInput {}
-impl Sample for forms_fields::one_time_code_input::usage::ConfirmPhoneInput {}
-impl Sample for forms_rich_fields::rich_editor::custom_block_2::ProductCard {}
-impl Sample for forms_rich_fields::rich_editor::merge_tags::OrderEmail {}
-impl Sample for forms_fields::text_input::revealable::TeamMember {}

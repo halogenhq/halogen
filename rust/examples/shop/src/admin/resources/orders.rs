@@ -32,7 +32,7 @@ use crate::models::{Customer, Order, OrderPolicy, OrderStatus, ShippingMethod, U
     navigation_sort = 1,
     record_title_attribute = Order::number
 )]
-impl OrderResource {
+impl halogen::ResourceHooks for OrderResource {
     /// The order beside an aside that keeps where it is on its way in view.
     fn form(form: Form<Order>) -> Form<Order> {
         form.components((Flex::new().from(ContainerSize::Xl3).schema((

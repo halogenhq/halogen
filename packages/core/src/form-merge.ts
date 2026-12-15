@@ -1,0 +1,127 @@
+import type { FormDataConvertible } from '@inertiajs/core';
+import type { FormField } from './components';
+import { initialValue, type FormValues } from './form-values';
+import { sameJson } from './json';
+
+// A field that both this form and a save that overtook it changed: its value here, and theirs.
+export type FieldConflict = {
+    field: FormField;
+    mine: FormDataConvertible;
+    theirs: FormDataConvertible;
+};
+
+// The three-way merge of a form whose save another save overtook: `base` holds the values the form started from,
+// `mine` the form's values, and `theirs` the record as the other save left it. A field that both changed to different
+// values is a conflict, which keeps this form's value until the user chooses. Their values become the new `base`. A
+// field that their record doesn't carry, such as a password, keeps this form's value.
+export function mergeConflict({
+    fields,
+    base,
+    mine,
+    theirs,
+}: {
+    fields: FormField[];
+    base: FormValues;
+    mine: FormValues;
+    theirs: Record<string, unknown>;
+}): { base: FormValues; values: FormValues; conflicts: FieldConflict[] } {
+    const merged = { base: { ...base }, values: { ...mine }, conflicts: [] as FieldConflict[] };
+    for (const field of fields) {
+        if (!(field.name in theirs)) continue;
+        const their = initialValue(field, theirs[field.name]);
+        if (their === undefined) continue;
+        merged.base[field.name] = their;
+        const [was, own] = [base[field.name], mine[field.name]];
+        if (sameJson(their, was) || sameJson(their, own)) continue;
+        if (sameJson(own, was)) {
+            merged.values[field.name] = their;
+        } else {
+            merged.conflicts.push({ field, mine: own, theirs: their });
+        }
+    }
+    return merged;
+}
+
+// The merge of a form whose record another user saved while it was open (D55): `snapshot` holds the form's values when
+// the page began to reload the record and `latest` its values now. A field that the user changed, before the reload or
+// while it ran, keeps their value and is a conflict unless it is the saved value. A conflict keeps the field's old
+// `base`, so that the user's change still shows and a save over the old version still conflicts.
+export function mergeSaved({
+    fields,
+    base,
+    snapshot,
+    latest,
+    theirs,
+}: {
+    fields: FormField[];
+    base: FormValues;
+    snapshot: FormValues;
+    latest: FormValues;
+    theirs: Record<string, unknown>;
+}): { base: FormValues; values: FormValues; conflicts: FieldConflict[] } {
+    const merged = { base: { ...base }, values: { ...latest }, conflicts: [] as FieldConflict[] };
+    for (const field of fields) {
+        if (!(field.name in theirs)) continue;
+        const their = initialValue(field, theirs[field.name]);
+        if (their === undefined) continue;
+        const [was, then, now] = [base[field.name], snapshot[field.name], latest[field.name]];
+        if (sameJson(their, was)) continue;
+        if (sameJson(then, was) && sameJson(now, then)) {
+            merged.base[field.name] = their;
+            merged.values[field.name] = their;
+        } else if (sameJson(now, their)) {
+            merged.base[field.name] = their;
+        } else {
+            merged.conflicts.push({ field, mine: now, theirs: their });
+        }
+    }
+    return merged;
+}
+
+// The values a form starts from once its save of the fields `only` alone, sent as `mine`, lands as `saved`, whose
+// values are `values`: the saved fields as saved, a password's blank again, and the others merged as a save that
+// overtook the form would be, so that the user's changes to them stay, as does what they typed (`latest`) while the
+// save ran.
+export function keepEdits({
+    fields,
+    base,
+    mine,
+    latest,
+    saved,
+    values,
+    only,
+}: {
+    fields: FormField[];
+    base: FormValues;
+    mine: FormValues;
+    latest: FormValues;
+    saved: Record<string, unknown>;
+    values: FormValues;
+    only: string[];
+}): FormValues {
+    const merged = mergeConflict({ fields, base, mine: latest, theirs: saved }).values;
+    for (const name of only) {
+        if (name in values && sameJson(latest[name], mine[name])) merged[name] = values[name];
+    }
+    return merged;
+}
+
+// The record as saved, but for the fields whose value the user changed from `mine` while the save ran, which keep
+// their `latest` values, unsaved.
+export function keepLater({
+    fields,
+    mine,
+    latest,
+    saved,
+}: {
+    fields: FormField[];
+    mine: FormValues;
+    latest: FormValues;
+    saved: FormValues;
+}): FormValues {
+    const kept = { ...saved };
+    for (const { name } of fields) {
+        if (name in latest && !sameJson(latest[name], mine[name])) kept[name] = latest[name];
+    }
+    return kept;
+}

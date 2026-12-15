@@ -225,7 +225,7 @@ impl<U, P: PanelId> DerefMut for Panel<U, P> {
 const LOGIN_PAGE: &str = "its login page";
 /// The URL of the panel `P`'s own path, from its home route, which names its domain.
 fn root<U: Authenticatable + Serialize, P: PanelId>() -> laravel::Result<String> {
-    laravel::url::route(crate::http::handlers::dashboard::show::<U, P>, ())
+    crate::http::home_url::<U, P>()
 }
 /// A panel access rule that lets in every logged-in user, for development only.
 ///

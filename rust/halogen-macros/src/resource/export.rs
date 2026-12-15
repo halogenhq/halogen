@@ -4,42 +4,28 @@
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::Ident;
 
 use super::Declaration;
 use crate::columns::{RelationColumn, shown_columns};
 
-/// The resource's `export` and `import` hooks.
+/// The resource's `export` and `import` hooks, each by its call through the hooks' trait.
 pub(super) struct Exchange {
-    pub(super) export: Option<Ident>,
-    pub(super) import: Option<Ident>,
+    pub(super) export: Option<TokenStream>,
+    pub(super) import: Option<TokenStream>,
     /// The relation columns that the export adds, which its `columns` names as the table's do.
     pub(super) export_relations: Vec<RelationColumn>,
 }
 
 impl Exchange {
     pub(super) fn of(declaration: &Declaration) -> syn::Result<Self> {
-        let model_name = declaration.model_name;
-        let list_action = |name: &str, action: &str| match declaration.function(name) {
-            Some(function) if function.sig.asyncness.is_some() => Err(syn::Error::new_spanned(
-                function.sig.asyncness,
-                format!(
-                    "`{name}` configures the {name} rather than running it, so it isn't `async`: \
-                     `fn {name}(action: {action}<{model_name}>) -> {action}<{model_name}>`"
-                ),
-            )),
-            Some(function) => Ok(Some(function.sig.ident.clone())),
-            None => Ok(None),
+        let call = |name: &str| declaration.function(name).map(|function| declaration.call(function));
+        let export_relations = match declaration.function("export") {
+            Some(export) => shown_columns(declaration.model, export).relations,
+            None => Vec::new(),
         };
-        let export = list_action("export", "ExportAction")?;
-        let export_relations = match (&export, declaration.function("export")) {
-            (Some(_), Some(export)) => shown_columns(declaration.model, export).relations,
-            _ => Vec::new(),
-        };
-        let import = list_action("import", "ImportAction")?;
         Ok(Self {
-            export,
-            import,
+            export: call("export"),
+            import: call("import"),
             export_relations,
         })
     }
@@ -48,7 +34,7 @@ impl Exchange {
     /// builds it.
     pub(super) fn export_action(&self, relation_keys: &[TokenStream]) -> TokenStream {
         match &self.export {
-            Some(name) => quote!(::core::option::Option::Some(Self::#name(
+            Some(call) => quote!(::core::option::Option::Some(#call(
                 ::halogen::export::ExportAction::with_relation_keys([#(#relation_keys),*])
             ))),
             None => quote!(::core::option::Option::None),
@@ -58,7 +44,7 @@ impl Exchange {
     /// The import's action, as the constructor builds it.
     pub(super) fn import_action(&self) -> TokenStream {
         match &self.import {
-            Some(name) => quote!(::core::option::Option::Some(Self::#name(::halogen::import::ImportAction::new()))),
+            Some(call) => quote!(::core::option::Option::Some(#call(::halogen::import::ImportAction::new()))),
             None => quote!(::core::option::Option::None),
         }
     }

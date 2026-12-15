@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -47,7 +48,5 @@ func TestPastAndFutureOrderPages(t *testing.T) {
 }
 
 func TestSimpleOrders(t *testing.T) {
-	if err := admin.Orders().Table(pagination.SimpleOrders).Boot(); err != nil {
-		t.Fatal(err)
-	}
+	halogentest.AssertResourceBoots(t, admin.Orders().Table(pagination.SimpleOrders))
 }

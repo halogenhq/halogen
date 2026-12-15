@@ -6,6 +6,7 @@ import {
     type CustomColumnProps,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { isCustomColumn } from '@halogenhq/core/table';
 import { lazy, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import type { CellEdit, CellWrite } from '@/components/columns/cell-write';
@@ -24,17 +25,6 @@ const EditableCell = lazy(() =>
 
 // A cell that the user may not change has no `write`.
 export type ColumnCellProps<C> = { column: C; value: unknown; record: ResourceRecord; write?: CellWrite | null };
-
-const editables = new Set<string>(['ToggleColumn', 'CheckboxColumn', 'SelectColumn', 'TextInputColumn']);
-
-// An editable cell holds no link and takes its own clicks.
-export function isEditableColumn(column: Column) {
-    return editables.has(column.component);
-}
-
-function isCustomColumn(column: Column): column is CustomColumn {
-    return !isBuiltinColumn(column) && column.custom === 'column';
-}
 
 export type RowLinkWrapper = (content: ReactNode) => ReactNode;
 

@@ -348,11 +348,11 @@ func TestATranslatedModelLabelNeedsItsPluralAndItsNavigationLabel(t *testing.T) 
 		{lister("articles", anyone).ModelLabel(words.Label("article")), "its model label from a catalog derives no plural: give PluralModelLabel too"},
 		{lister("articles", anyone).PluralModelLabel(words.Label("articles")), "its plural model label from a catalog derives no navigation label: give NavigationLabel too"},
 	} {
-		if err := test.resource.Boot(); err == nil || !strings.Contains(err.Error(), test.want) {
+		if err := hooks(test.resource).Boot(); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Errorf("the boot error doesn't say %q:\n%v", test.want, err)
 		}
 	}
-	if err := lister("articles", anyone).ModelLabel(words.Label("article")).PluralModelLabel("articles").Boot(); err != nil {
+	if err := hooks(lister("articles", anyone).ModelLabel(words.Label("article")).PluralModelLabel("articles")).Boot(); err != nil {
 		t.Errorf("a plural in words boots with %v", err)
 	}
 }

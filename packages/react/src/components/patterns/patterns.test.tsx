@@ -22,17 +22,8 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-// A window narrower than the theme's `width`, as `matchMedia` answers the theme's queries.
-function windowBelow(width: string) {
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-        (query) =>
-            ({
-                matches: query === `(width < ${width})`,
-                media: query,
-                addEventListener: () => {},
-                removeEventListener: () => {},
-            }) as unknown as MediaQueryList,
-    );
+function windowWidth(px: number) {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(px);
 }
 
 const items: ToolbarItem[] = ['Publish', 'Schedule', 'Archive'].map((label) => ({
@@ -43,9 +34,9 @@ const items: ToolbarItem[] = ['Publish', 'Schedule', 'Archive'].map((label) => (
 
 describe('useIsBelow', () => {
     it("matches the window against the theme's breakpoint", () => {
-        windowBelow('40rem');
-        expect(renderHook(() => useIsBelow('sm')).result.current).toBe(true);
-        expect(renderHook(() => useIsBelow('md')).result.current).toBe(false);
+        windowWidth(700);
+        expect(renderHook(() => useIsBelow('sm')).result.current).toBe(false);
+        expect(renderHook(() => useIsBelow('md')).result.current).toBe(true);
     });
 });
 
@@ -226,7 +217,7 @@ describe('ResponsiveDialog', () => {
         );
         cleanup();
 
-        windowBelow('40rem');
+        windowWidth(390);
         render(
             <ResponsiveDialog open>
                 <ResponsiveDialogContent>

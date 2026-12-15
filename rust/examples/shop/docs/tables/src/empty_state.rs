@@ -13,7 +13,7 @@ pub mod word_list {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((TextInput::new(Product::name).required(),))
         }
@@ -44,7 +44,7 @@ pub mod offer_action_fills_list {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((TextInput::new(Product::name).required(),))
         }

@@ -495,7 +495,7 @@ func (b builtinItem) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 
 // unbound returns the records' resource that the manager booted with
 // related, before it is bound to an owner record, or nil.
-func (m *RelationManager[O, R, U]) unbound(related AnyResource) AnyResource {
+func (m *RelationManager[O, R, U]) unbound(related anyResource) anyResource {
 	resource, ok := related.(*Resource[R, U])
 	if !ok {
 		return nil
@@ -603,7 +603,7 @@ func (m *RelationManager[O, R, U]) picker(picked *bind.Picker) (bind.Records, er
 // boot binds the manager to related, the panel's resource of R, whose
 // policy and scope bound the manager's records: a resource of R that the
 // manager copies them from, with the manager's own form, table and actions.
-func (m *RelationManager[O, R, U]) boot(related AnyResource) error {
+func (m *RelationManager[O, R, U]) boot(related anyResource) error {
 	if err := m.resolve(); err != nil {
 		return err
 	}
@@ -631,7 +631,7 @@ func (m *RelationManager[O, R, U]) boot(related AnyResource) error {
 	inner.owner, inner.shared = resource.owner, resource.shared
 	inner.version, inner.withoutVersionCheck = resource.version, resource.withoutVersionCheck
 	inner.booted, inner.bootErr, inner.managed = false, nil, true
-	if err := inner.Boot(); err != nil {
+	if err := inner.boot(); err != nil {
 		return err
 	}
 	problems := []error{inner.managedProblems(), inner.managedLazyProblem()}
@@ -651,7 +651,7 @@ func (m *RelationManager[O, R, U]) boot(related AnyResource) error {
 
 // bind returns the resource of the owner's related records, within
 // related's scope, which the manager booted with.
-func (m *RelationManager[O, R, U]) bind(related AnyResource, owner any) (AnyResource, error) {
+func (m *RelationManager[O, R, U]) bind(related anyResource, owner any) (anyResource, error) {
 	inner, ok := m.bound[related.(*Resource[R, U])]
 	if !ok {
 		return nil, fmt.Errorf("halogen: the %s relation manager isn't booted with the %s resource", m.resolved.Name, related.Labels().Slug)
@@ -781,11 +781,12 @@ type relationManaging interface {
 	badgeFor(ctx context.Context, owner any) (*schema.NavigationBadge, error)
 	headerActions() []bind.ActionItem
 	resolve() error
-	boot(related AnyResource) error
-	unbound(related AnyResource) AnyResource
-	bind(related AnyResource, owner any) (AnyResource, error)
+	boot(related anyResource) error
+	unbound(related anyResource) anyResource
+	bind(related anyResource, owner any) (anyResource, error)
 	hasTransfers() bool
 	transferDisks() [][2]string
+	importsRecords() bool
 }
 
 // RelationManagers sets the relation managers under the resource's edit and

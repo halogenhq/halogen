@@ -12,7 +12,7 @@ pub mod load_options_another_fields {
         policy = CustomerPolicy,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form.columns(2).components((
                 TextInput::new(Customer::name).required().max_length(255),

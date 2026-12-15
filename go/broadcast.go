@@ -308,15 +308,6 @@ func live(prop *inertia.Prop, listeners []liveListener) *inertia.Prop {
 	return prop.Throttle(recordsThrottle)
 }
 
-// liveEventsOf returns the host's events that resource's list follows.
-func liveEventsOf(resource AnyResource) []bind.LiveEvent {
-	if followed, ok := resource.(interface{ liveEvents() []bind.LiveEvent }); ok {
-		return followed.liveEvents()
-	}
-
-	return nil
-}
-
 // liveEvents returns the host's events that the resource's list follows,
 // which its table's LiveOnChannel adds.
 func (r *Resource[M, U]) liveEvents() []bind.LiveEvent {
@@ -328,20 +319,20 @@ func (r *Resource[M, U]) liveEvents() []bind.LiveEvent {
 // the browser is connected to: the resource's channel, on which the panel's
 // writes of its records arrive, and the channels of the host's events that
 // its list follows.
-func (p *Panel[U]) resourceListeners(ctx context.Context, resource AnyResource) []liveListener {
+func (p *Panel[U]) resourceListeners(ctx context.Context, resource anyResource) []liveListener {
 	return p.listenersAt(ctx, resource, resource.Labels().Slug)
 }
 
 // listenersAt returns resourceListeners' listeners of resource at slug,
 // such as a nested resource's under one parent record, whose writes there
 // arrive on its channel at that slug.
-func (p *Panel[U]) listenersAt(ctx context.Context, resource AnyResource, slug string) []liveListener {
+func (p *Panel[U]) listenersAt(ctx context.Context, resource anyResource, slug string) []liveListener {
 	if !p.broadcasting.isConnected() {
 		return nil
 	}
 	tenant, _ := tenantOf(ctx)
 	listeners := []liveListener{{broadcast.Private(resourceChannel(p.channelPath(), tenant.Segment, slug)), RecordsChanged{}}}
-	for _, followed := range liveEventsOf(resource) {
+	for _, followed := range resource.liveEvents() {
 		channel := strings.ReplaceAll(followed.Channel, channelTenant, tenant.Segment)
 		listeners = append(listeners, liveListener{broadcast.Private(channel), followed.Event})
 	}
@@ -351,7 +342,7 @@ func (p *Panel[U]) listenersAt(ctx context.Context, resource AnyResource, slug s
 
 // liveList makes the props of resource's list that its records give live,
 // throttled, in a panel that the browser is connected to.
-func (p *Panel[U]) liveList(ctx context.Context, resource AnyResource, page *pages.ResourcesIndex, infinite bool) {
+func (p *Panel[U]) liveList(ctx context.Context, resource anyResource, page *pages.ResourcesIndex, infinite bool) {
 	listeners := p.resourceListeners(ctx, resource)
 	if len(listeners) == 0 {
 		return
@@ -376,11 +367,11 @@ func (p *Panel[U]) liveList(ctx context.Context, resource AnyResource, page *pag
 // route key of the page's URL, which a save may change. The form reloads the
 // record itself on each write that another browser makes, so the prop has
 // no throttle.
-func (p *Panel[U]) liveRecord(ctx context.Context, resource AnyResource, record any, attributes schema.ResourceRecord) (*inertia.Prop, string, error) {
+func (p *Panel[U]) liveRecord(ctx context.Context, resource anyResource, record any, attributes schema.ResourceRecord) (*inertia.Prop, string, error) {
 	if !p.broadcasting.isConnected() {
 		return nil, "", nil
 	}
-	key, err := resource.RecordKey(record)
+	key, err := resource.recordKeyOf(record)
 	if err != nil {
 		return nil, "", err
 	}
@@ -403,11 +394,10 @@ func (p *Panel[U]) liveBadges(ctx context.Context, prop *inertia.Prop) (*inertia
 	}
 	var listeners []liveListener
 	for _, resource := range p.resources {
-		badged, ok := resource.(ResourceNavigationBadge)
-		if !ok || !badged.HasNavigationBadge() || placeOf(resource).Without || parentOf(resource) != nil {
+		if !resource.hasNavigationBadge() || resource.navigationPlace().Without || resource.isNested() {
 			continue
 		}
-		allowed, err := isAllowed(resource.AuthorizeViewAny(ctx))
+		allowed, err := isAllowed(resource.authorizeViewAny(ctx))
 		if err != nil {
 			return nil, err
 		}
@@ -433,10 +423,10 @@ func (p *Panel[U]) widgetListeners(ctx context.Context, widget bind.Widget) ([]l
 	var listeners []liveListener
 	for _, model := range append([]reflect.Type{widget.Model}, widget.Live...) {
 		resource, ok := p.resourceOf(model)
-		if model == nil || !ok || parentOf(resource) != nil {
+		if model == nil || !ok || resource.isNested() {
 			continue
 		}
-		allowed, err := isAllowed(resource.AuthorizeViewAny(ctx))
+		allowed, err := isAllowed(resource.authorizeViewAny(ctx))
 		if err != nil {
 			return nil, err
 		}
@@ -450,9 +440,9 @@ func (p *Panel[U]) widgetListeners(ctx context.Context, widget bind.Widget) ([]l
 
 // liveChannelProblems returns the channels of the host's events that
 // resource's list follows and that the panel can't listen on.
-func (p *Panel[U]) liveChannelProblems(resource AnyResource, owner string) []error {
+func (p *Panel[U]) liveChannelProblems(resource anyResource, owner string) []error {
 	var problems []error
-	for _, followed := range liveEventsOf(resource) {
+	for _, followed := range resource.liveEvents() {
 		if problem := liveChannelProblem(followed.Channel, p.tenancy != nil); problem != "" {
 			problems = append(problems, fmt.Errorf("halogen: %s's list follows the channel `%s`, %s", owner, followed.Channel, problem))
 		}
@@ -522,7 +512,7 @@ func (p *Panel[U]) channels() *routing.Channels {
 		if resource == nil {
 			return p.mayFollowPageDiscussion(r, r.PathValue("resource"))
 		}
-		return isAllowed(resource.AuthorizeViewAny(r))
+		return isAllowed(resource.authorizeViewAny(r))
 	})
 	channels.Private[U](prefix+".{resource}.{key}", func(r *web.Request, _ *U) (bool, error) {
 		return p.mayOpen(r)
@@ -567,9 +557,9 @@ func isCurrentTenant(r *web.Request) bool {
 // name is segment, or nil. A nested resource's segment names its parent
 // record, as meetups;6;agenda-items, which binds it under that record, a
 // 404 when the user can't view the record.
-func (p *Panel[U]) channelResource(r *web.Request, segment string) (AnyResource, error) {
+func (p *Panel[U]) channelResource(r *web.Request, segment string) (resourceFor[U], error) {
 	for _, resource := range p.resources {
-		if parentOf(resource) != nil {
+		if resource.isNested() {
 			continue
 		}
 		parent := channelSegment(resource.Labels().Slug)
@@ -581,7 +571,7 @@ func (p *Panel[U]) channelResource(r *web.Request, segment string) (AnyResource,
 			continue
 		}
 		key, child, ok := strings.Cut(rest, ";")
-		if under, isNested := p.nestedChild(resource, child).(nestedResource); ok && isNested {
+		if under := p.nestedChild(resource, child); ok && under != nil {
 			return under.nestUnder(r, p.base(r), key)
 		}
 	}
@@ -600,21 +590,18 @@ func (p *Panel[U]) mayOpen(r *web.Request) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	finds, ok := resource.(interface {
-		findByKey(ctx context.Context, key string) (any, error)
-	})
-	if !ok {
+	if resource == nil {
 		return false, nil
 	}
-	record, err := finds.findByKey(r, r.PathValue("key"))
+	record, err := resource.findByKey(r, r.PathValue("key"))
 	if err != nil {
 		return false, err
 	}
-	if allowed, err := isAllowed(resource.Authorize(r, schema.RecordAbilityView, record)); allowed || err != nil {
+	if allowed, err := isAllowed(resource.authorize(r, schema.RecordAbilityView, record)); allowed || err != nil {
 		return allowed, err
 	}
 
-	return isAllowed(resource.Authorize(r, schema.RecordAbilityUpdate, record))
+	return isAllowed(resource.authorize(r, schema.RecordAbilityUpdate, record))
 }
 
 // findByKey reads the record whose primary key is key within the
@@ -633,7 +620,7 @@ func (r *Resource[M, U]) findByKey(ctx context.Context, key string) (any, error)
 func (p *Panel[U]) followedChannels() []string {
 	var channels []string
 	for _, resource := range p.resources {
-		for _, followed := range liveEventsOf(resource) {
+		for _, followed := range resource.liveEvents() {
 			if !slices.Contains(channels, followed.Channel) {
 				channels = append(channels, followed.Channel)
 			}
@@ -651,10 +638,10 @@ func (p *Panel[U]) mayFollow(r *web.Request, channel string) (bool, error) {
 		return false, nil
 	}
 	for _, resource := range p.resources {
-		if !slices.ContainsFunc(liveEventsOf(resource), func(followed bind.LiveEvent) bool { return followed.Channel == channel }) {
+		if !slices.ContainsFunc(resource.liveEvents(), func(followed bind.LiveEvent) bool { return followed.Channel == channel }) {
 			continue
 		}
-		if allowed, err := isAllowed(resource.AuthorizeViewAny(r)); allowed || err != nil {
+		if allowed, err := isAllowed(resource.authorizeViewAny(r)); allowed || err != nil {
 			return allowed, err
 		}
 	}

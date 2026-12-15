@@ -11,59 +11,59 @@ prerequisites:
   - concepts/writes
 ---
 
-Implement the write itself when an order needs a store-assigned number or deletion must retain a customer row. Halogen still runs the surrounding [write checks](../concepts/writes.md). For work before or after the operation, use [hooks](lifecycle-hooks.md).
+Write the record yourself when an order needs a number that the store assigns, or a delete must keep the customer's row. Halogen still runs the [write's checks](../concepts/writes.md) around it. For work before or after the operation, use [hooks](lifecycle-hooks.md).
 
 ## Replace creation
 
-`OrderResource::create_record` consumes validated `FormData<Order>` and returns the order saved by `create!`. The form collects the customer, total, destination and placement time. The helper supplies the number.
+`OrderResource::create_record` takes the validated `FormData<Order>` and returns the order that `create!` saved. The form collects the customer, the total, the destination and the placement time, and the helper supplies the number.
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/replacing_writes.rs#resources/replacing-writes/1]{meta='title="src/admin/resources/orders.rs"'}
 
-Your function must supply every required column. The boot check leaves that responsibility to `create_record`.
+Your function supplies every column that the model requires, and the boot check leaves that to `create_record`.
 
-The helper adds one to the last order's number. Two concurrent requests can read the same number. Use a database sequence or another atomic allocator for concurrent orders.
+The helper adds one to the last order's number, so two requests at once can read the same number. Take a database sequence or another atomic allocator for orders that arrive together.
 
 ## Replace saving or deletion
 
-Implement only the operations you need. Each function can be async.
+Each replacement is a hook of `ResourceHooks`, an `async fn` that you write only for the operations you replace.
 
-| Function | Arguments in order | Return type for a model `M` |
+| Hook | Arguments in order | Return type for a model `M` |
 |---|---|---|
 | `create_record` | Form data, user | `laravel::Result<M>` |
 | `save_record` | Stored record, form data, user | `laravel::Result<M>` |
 | `delete_record` | Record, user | `laravel::Result<()>` |
 
-This `delete_record` uses `update!` to replace the name and email and clear the phone. The row remains available to orders that reference it.
+This `delete_record` replaces the name and the email with `update!` and clears the phone. The row stays for the orders that reference it.
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/replacing_writes.rs#resources/replacing-writes/2]{meta='title="src/admin/resources/customers.rs"'}
 
-Other columns, including addresses, remain intact. Review every stored field before using this pattern for personal data removal.
+The other columns, the addresses among them, stay as they are. Review every stored field before you take this pattern to erase personal data.
 
-Resource replacements apply to pages, modals and built-in actions. Imports use the create and save replacements. With `delete_record`, you decide whether to remove the row or move it to trash.
+A resource's replacements apply to its pages, its modals and its built-in actions. Imports take the create and save replacements. With `delete_record`, you decide whether the row goes or moves to the trash.
 
 ## Retain the surrounding guarantees
 
-Halogen checks access, locks and versions before calling your function. Validation, mutations and before hooks still run where applicable. A stale save never reaches your function.
+Halogen checks the access, the form's lock and the version before it calls your function. Validation, the mutation hooks and the before hooks still run, and a stale save never reaches your function.
 
-After success, Halogen synchronizes relationships, advances an explicit version counter, dispatches events and runs after hooks. Required transactions cover your code too. Defer external effects until commit if they depend on success.
+After it succeeds, Halogen syncs relationships, advances an explicit version counter, dispatches the events and runs the after hooks. A transaction that the write needs covers your code too, so defer the external effects that depend on success until commit.
 
-For column-owned records, the data includes the current tenant key. Returning another tenant's record produces `403`.
+For records that a column ties to a tenant, the data holds the current tenant's key, and a record of another tenant returned is a `403`.
 
 ## Replace one action's write
 
-To change only the row menu's **Delete** operation, pass `Self::erase` to `DeleteAction::delete_with`. This version keeps the standard **Edit** action.
+To change the row menu's **Delete** alone, pass `Self::erase` to `DeleteAction::delete_with`. `erase` is a function of the resource in an `impl CustomerResource` of its own. This version keeps the standard **Edit** action.
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/replacing_writes.rs#resources/replacing-writes/3]{meta='title="src/admin/resources/customers.rs"'}
 
-The callbacks take the same arguments as their resource counterparts. Other placements and import rows keep their resource behavior.
+The callbacks take the same arguments as the resource's replacements. The other places and the import rows keep the resource's write.
 
-Use `create_with` for manager creation and attach the returned record to its owner. Use `save_with` for manager or simple edit modals. An Edit action that opens a page rejects it at boot. Managers can also define replacements for the whole manager.
+`create_with` replaces a relation manager's create, which attaches the returned record to its owner. `save_with` replaces the save of a manager's or a simple resource's edit modal, and the boot check refuses it on an Edit action that opens a page. A manager replaces its own writes with the same hooks of `RelationManagerHooks`.
 
 ## Respect other resource kinds
 
-[Nested resources](nested-resources.md) supply the parent key and reject `create_record`. A [record store](record-stores.md) handles writes itself and rejects model write replacements.
+A [nested resource](nested-resources.md) supplies the parent's key and refuses `create_record`. A [record store](record-stores.md) writes through its store, and `StoreHooks` has no replacement.
 
-Test a successful replacement and one that returns an error. Check the stored data after rollback.
+Test a replacement that succeeds and one that returns an error, and check the stored data after the rollback.
 
 ## See also
 

@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/testhook"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -70,11 +71,11 @@ const smokeDates = "1970-01-01..2999-12-31"
 func AssertResourceSmoke[M any, U auth.Authenticatable](t testing.TB, client *laraveltest.Client, panel string, resource *halogen.Resource[M, U], user *U, create func(ctx context.Context) (*M, error), denied ...*U) {
 	t.Helper()
 	s := newSmoke(t, client, resource)
-	if parent := resource.Parent(); parent != nil {
-		t.Fatalf("the %s resource nests under a record of the %s resource, whose route key its smoke test takes: halogentest.AssertNestedResourceSmoke(t, client, %q, resource, user, parentKey, create, denied...)", s.slug, parent.Labels().Slug, panel)
+	if parent, ok := s.hook.Parent(); ok {
+		t.Fatalf("the %s resource nests under a record of the %s resource, whose route key its smoke test takes: halogentest.AssertNestedResourceSmoke(t, client, %q, resource, user, parentKey, create, denied...)", s.slug, parent, panel)
 	}
 	browser := s.browser(user)
-	s.urls = newResourceURLs(t, client.Context(), browser, panel, s.slug, resource.IsSimple())
+	s.urls = newResourceURLs(t, client.Context(), browser, panel, s.slug, s.hook.IsSimple())
 	s.run(browser, user, create, denied)
 }
 
@@ -91,31 +92,32 @@ func AssertResourceSmoke[M any, U auth.Authenticatable](t testing.TB, client *la
 func AssertNestedResourceSmoke[M any, U auth.Authenticatable](t testing.TB, client *laraveltest.Client, panel string, resource *halogen.Resource[M, U], user *U, parent string, create func(ctx context.Context) (*M, error), denied ...*U) {
 	t.Helper()
 	s := newSmoke(t, client, resource)
-	owner := resource.Parent()
-	if owner == nil {
+	owner, ok := s.hook.Parent()
+	if !ok {
 		t.Fatalf("the %s resource nests under no resource: smoke-test it with halogentest.AssertResourceSmoke", s.slug)
 	}
-	s.shown = owner.Labels().Slug + "/" + parent + "/" + s.slug
+	s.shown = owner + "/" + parent + "/" + s.slug
 	browser := s.browser(user)
-	s.urls = newResourceURLs(t, client.Context(), browser, panel, owner.Labels().Slug+"."+s.slug, false).under(parent)
+	s.urls = newResourceURLs(t, client.Context(), browser, panel, owner+"."+s.slug, false).under(parent)
 	s.run(browser, user, create, denied)
 }
 
 // newSmoke returns the smoke test of resource, booted.
 func newSmoke[M any, U auth.Authenticatable](t testing.TB, client *laraveltest.Client, resource *halogen.Resource[M, U]) *smoke[M, U] {
 	t.Helper()
-	if err := resource.Boot(); err != nil {
+	hook := hooked(t, resource)
+	if err := hook.Boot(); err != nil {
 		t.Fatalf("the smoke test's resource doesn't boot: %v", err)
 	}
 
 	slug := resource.Labels().Slug
 
-	return &smoke[M, U]{t: t, client: client, resource: resource, slug: slug, shown: slug}
+	return &smoke[M, U]{t: t, client: client, hook: hook, slug: slug, shown: slug}
 }
 
 // run walks the resource as user, through browser, and then refuses it to each of denied.
 func (s *smoke[M, U]) run(browser *webtest.Client, user *U, create func(ctx context.Context) (*M, error), denied []*U) {
-	t, resource := s.t, s.resource
+	t := s.t
 	t.Helper()
 	record := s.create(create)
 	if abilities := s.denied(user, record); len(abilities) > 0 {
@@ -139,7 +141,7 @@ func (s *smoke[M, U]) run(browser *webtest.Client, user *U, create func(ctx cont
 
 	stored := browser.From(creating).WithoutRedirects().PostJSON(s.urls.route("store"), form.input(true))
 	s.saved(stored, "a create of the deleted record's values", func(to string) bool {
-		if resource.IsSimple() {
+		if s.hook.IsSimple() {
 			return to == creating
 		}
 		return (to == index || strings.HasPrefix(to, index+"/")) && to != creating
@@ -159,10 +161,11 @@ const (
 
 // smoke is the smoke test of a resource.
 type smoke[M any, U auth.Authenticatable] struct {
-	t        testing.TB
-	client   *laraveltest.Client
-	resource *halogen.Resource[M, U]
-	slug     string
+	t      testing.TB
+	client *laraveltest.Client
+	// hook is what the test reads of the resource beyond its public API.
+	hook testhook.Resource
+	slug string
 	// shown is the slug that the resource's pages show, a nested resource's under its parent
 	// record's path, as meetups/6/agenda-items.
 	shown string
@@ -190,7 +193,7 @@ func (s *smoke[M, U]) create(create func(ctx context.Context) (*M, error)) *M {
 // component returns the component of the page name, or of the list, whose modals create and edit
 // a simple resource's records.
 func (s *smoke[M, U]) component(name string) string {
-	if s.resource.IsSimple() {
+	if s.hook.IsSimple() {
 		return pageIndex
 	}
 
@@ -207,10 +210,10 @@ func (s *smoke[M, U]) denied(user *U, record *M) []string {
 		ability string
 		err     error
 	}{
-		{"ViewAny", s.resource.AuthorizeViewAny(ctx)},
-		{"Create", s.resource.AuthorizeCreate(ctx)},
-		{"Update", s.resource.Authorize(ctx, schema.RecordAbilityUpdate, record)},
-		{"Delete", s.resource.Authorize(ctx, schema.RecordAbilityDelete, record)},
+		{"ViewAny", s.hook.AuthorizeViewAny(ctx)},
+		{"Create", s.hook.AuthorizeCreate(ctx)},
+		{"Update", s.hook.Authorize(ctx, schema.RecordAbilityUpdate, record)},
+		{"Delete", s.hook.Authorize(ctx, schema.RecordAbilityDelete, record)},
 	} {
 		if _, ok := errors.AsType[*auth.Denial](check.err); ok {
 			denied = append(denied, check.ability)
@@ -225,7 +228,7 @@ func (s *smoke[M, U]) denied(user *U, record *M) []string {
 // routeKey returns record's route key, as its URLs spell it.
 func (s *smoke[M, U]) routeKey(record *M) string {
 	s.t.Helper()
-	key, err := s.resource.RouteKey(record)
+	key, err := s.hook.RouteKey(record)
 	if err != nil {
 		s.t.Fatalf("the %s smoke test's record has no route key: %v", s.slug, err)
 	}
@@ -489,7 +492,7 @@ func (s *smoke[M, U]) form(p *page) smokeForm {
 		s.t.Fatalf("the %s smoke test's edit page: %v", s.slug, err)
 	}
 	form := smokeForm{record: props.Record}
-	if s.resource.IsSimple() {
+	if s.hook.IsSimple() {
 		form.record = props.RecordModal.Record
 	}
 	form.fields = fieldsOf(props.Resource.Form.Components)

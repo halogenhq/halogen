@@ -188,7 +188,7 @@ type subNavigationItem struct {
 	badge func(ctx context.Context) (*schema.NavigationBadge, error)
 	// resource is the resource whose badge the item shows, whose writes
 	// reload it in a panel that broadcasts.
-	resource AnyResource
+	resource anyResource
 }
 
 // subNavigation returns the items of c's sub-navigation that the user on
@@ -203,18 +203,18 @@ func (p *Panel[U]) subNavigation(ctx context.Context, c *Cluster, base, active s
 			continue
 		}
 		var entry navigationEntry
-		var badged AnyResource
+		var badged anyResource
 		var ok bool
 		var err error
 		switch member := member.(type) {
-		case AnyResource:
-			if placeOf(member).Without {
+		case anyResource:
+			if member.navigationPlace().Without {
 				continue
 			}
-			if ok, err = isAllowed(member.AuthorizeViewAny(ctx)); ok {
-				entry.item = member.NavigationItem(ctx, base)
-				if counted, has := member.(ResourceNavigationBadge); has && counted.HasNavigationBadge() {
-					entry.badge, badged = counted.NavigationBadge, member
+			if ok, err = isAllowed(member.authorizeViewAny(ctx)); ok {
+				entry.item = member.navigationItem(ctx, base)
+				if member.hasNavigationBadge() {
+					entry.badge, badged = member.navigationBadge, member
 				}
 			}
 		case *CustomPage[U]:
@@ -365,7 +365,7 @@ func (p *Panel[U]) clusterProblems() []error {
 		}
 	}
 	for _, resource := range p.resources {
-		if c := clusterOf(resource); c != nil && parentOf(resource) != nil {
+		if c := clusterOf(resource); c != nil && resource.isNested() {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource is nested under a parent's records and joins the cluster %q: its pages live under its parent record, so let its parent join the cluster instead", p.id, resource.Labels().Slug, c.title))
 		}
 	}

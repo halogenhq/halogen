@@ -15,7 +15,7 @@ use crate::models::{Comment, CommentStatus, Post};
     record_title_attribute = Comment::author_name,
     icon = Icon::MessageSquare
 )]
-impl CommentsRelationManager {
+impl halogen::RelationManagerHooks for CommentsRelationManager {
     fn form(form: Form<Comment>) -> Form<Comment> {
         form.components((
             TextInput::new(Comment::author_name)

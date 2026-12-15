@@ -32,6 +32,15 @@ pub(crate) fn stop_routes<U: HasImpersonation, I: PanelId>(route: &mut Router) {
     route.delete("/impersonation", destroy::<U, I>);
 }
 
+/// How long the link that an impersonation's run leads to works: the run itself sends the browser there.
+const LINK_SECONDS: i64 = 60;
+
+/// The signed link that starts impersonating the user `user` in the panel `I`, which the run of an
+/// [`ImpersonateAction`](crate::action::ImpersonateAction) leads to.
+pub(crate) fn link<U: HasImpersonation, I: PanelId>(user: String) -> laravel::Result<String> {
+    laravel::url::temporary_signed_route(store::<U, I>, LINK_SECONDS.seconds(), user)
+}
+
 /// Acts as the user `user` names, `GET {panel}/impersonation/{user}`, which the action's signed link of
 /// a minute opens for the user who ran it, throttled by the address and the impersonator. The checks of
 /// the action run again: the impersonator may impersonate, isn't impersonating already, and the user

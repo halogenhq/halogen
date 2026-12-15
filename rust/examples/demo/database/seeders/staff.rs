@@ -1,4 +1,5 @@
 use halogen::ai::{Grant, Scope};
+use halogen::auth::AppAuthentication;
 use laravel::db::{Json, seeder};
 use laravel::model::create;
 use laravel::storage;
@@ -13,7 +14,7 @@ const FORGOTTEN_TOKEN_HASH: &str = "792817c2ec3a4359de8f47ce781aa6d992369476f0cd
 /// A staff member of the seed: one per role, who all log in with the password `password`, and an
 /// invitee who hasn't verified their email yet. The admin and the editor, of whom the panel requires a
 /// second factor, set their authenticator apps up with the fixed demo secrets below, from which the
-/// E2E's login computes their codes.
+/// E2E's login computes their codes, and the admin kept one recovery code.
 struct Member {
     name: &'static str,
     email: &'static str,
@@ -26,6 +27,8 @@ struct Member {
     verified: bool,
     /// The secret of their authenticator app, in base32, when they set one up.
     app_authentication_secret: Option<&'static str>,
+    /// The recovery code that they kept when they set their authenticator app up.
+    recovery_code: Option<&'static str>,
 }
 
 const STAFF: [Member; 7] = [
@@ -39,6 +42,7 @@ const STAFF: [Member; 7] = [
         avatar: Some(("avatars/linh-tran.png", include_bytes!("media/avatars/linh-tran.png"))),
         verified: true,
         app_authentication_secret: Some("KRUGKICGN5ZGOZJ2EBGGS3TIEBKHEYLO"),
+        recovery_code: Some("forgeadmin-singlecode"),
     },
     Member {
         name: "Minh Nguyen",
@@ -53,6 +57,7 @@ const STAFF: [Member; 7] = [
         )),
         verified: true,
         app_authentication_secret: Some("KRUGKICGN5ZGOZJ2EBGWS3TIEBHGO6LO"),
+        recovery_code: None,
     },
     Member {
         name: "An Pham",
@@ -64,6 +69,7 @@ const STAFF: [Member; 7] = [
         avatar: Some(("avatars/an-pham.png", include_bytes!("media/avatars/an-pham.png"))),
         verified: true,
         app_authentication_secret: None,
+        recovery_code: None,
     },
     Member {
         name: "Bao Le",
@@ -75,6 +81,7 @@ const STAFF: [Member; 7] = [
         avatar: Some(("avatars/bao-le.png", include_bytes!("media/avatars/bao-le.png"))),
         verified: true,
         app_authentication_secret: None,
+        recovery_code: None,
     },
     Member {
         name: "Chi Vo",
@@ -86,6 +93,7 @@ const STAFF: [Member; 7] = [
         avatar: Some(("avatars/chi-vo.png", include_bytes!("media/avatars/chi-vo.png"))),
         verified: true,
         app_authentication_secret: None,
+        recovery_code: None,
     },
     Member {
         name: "Dung Hoang",
@@ -98,6 +106,7 @@ const STAFF: [Member; 7] = [
         avatar: Some(("avatars/dung-hoang.png", include_bytes!("media/avatars/dung-hoang.png"))),
         verified: true,
         app_authentication_secret: None,
+        recovery_code: None,
     },
     Member {
         name: "Hai Do",
@@ -109,6 +118,7 @@ const STAFF: [Member; 7] = [
         avatar: None,
         verified: false,
         app_authentication_secret: None,
+        recovery_code: None,
     },
 ];
 
@@ -121,7 +131,7 @@ pub async fn staff() -> laravel::Result<()> {
             public.put(path, bytes).await?;
         }
         let joined = at(-720 + index * 30, 9, 0)?;
-        create!(User {
+        let mut user = create!(User {
             name: member.name,
             email: member.email,
             email_verified_at: member.verified.then_some(joined),
@@ -135,6 +145,12 @@ pub async fn staff() -> laravel::Result<()> {
             created_at: joined,
         })
         .await?;
+        if let Some(code) = member.recovery_code {
+            AppAuthentication::new()
+                .recoverable()
+                .save_recovery_codes(&mut user, &[code.to_owned()])
+                .await?;
+        }
     }
     forgotten_token().await?;
 

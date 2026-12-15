@@ -10,7 +10,7 @@ import { atRest } from '../preview/rest';
 import { scenePage, SceneView, type ScenePage } from '../preview/scene';
 
 // The scenes of the docs' live previews, which `rust/examples/shop/docs/previews` writes from the pages' samples.
-const scenes = import.meta.glob<DocsPreview>('../../../rust/examples/shop/previews/**/*.json', {
+const scenes = import.meta.glob<DocsPreview>('../../../conformance/previews/**/*.json', {
     eager: true,
     import: 'default',
 });
@@ -82,7 +82,7 @@ it.each(Object.entries(scenes))('draws %s with no unknown component and no error
 });
 
 it('opens the restock preview with the footer action its record allows', async () => {
-    const scene = scenes['../../../rust/examples/shop/previews/actions/modals/6.json'];
+    const scene = scenes['../../../conformance/previews/actions/modals/6.json'];
     Object.assign(page, scenePage(scene));
     vi.spyOn(http, 'getClient').mockReturnValue(previewClient(scene));
     const { unmount } = render(<SceneView scene={scene} />);

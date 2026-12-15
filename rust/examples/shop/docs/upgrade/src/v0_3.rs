@@ -84,7 +84,7 @@ pub mod replaced_write_named_record_2 {
         policy = CustomerPolicy,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {
             actions.group(
                 ActionGroup::new()
@@ -93,6 +93,16 @@ pub mod replaced_write_named_record_2 {
             )
         }
 
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form.components((TextInput::new(Customer::name).required().max_length(255),))
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((TextColumn::new(Customer::name).sortable().searchable(),))
+        }
+    }
+
+    impl CustomerResource {
         async fn erase(mut customer: Customer, _user: &User) -> laravel::Result<()> {
             let email = format!("erased-{}@shop.invalid", customer.id);
             update!(customer {
@@ -101,14 +111,6 @@ pub mod replaced_write_named_record_2 {
                 phone: None
             })
             .await
-        }
-
-        fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required().max_length(255),))
-        }
-
-        fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).sortable().searchable(),))
         }
     }
     //#endregion upgrade/0-3/15

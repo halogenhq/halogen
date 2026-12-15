@@ -5,8 +5,8 @@ import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
+import { useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
-import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
@@ -33,7 +33,11 @@ function Expired({ url }: { url: string }) {
 function NewPassword({ form, url, token, login }: Props) {
     const { panel } = usePage().props;
     const t = useTranslator();
-    const store = useFormStore(form.components, 'create', { [panel.loginField]: login });
+    const store = useFormStore({
+        components: form.components,
+        operation: 'create',
+        record: { [panel.loginField]: login },
+    });
 
     return (
         <>

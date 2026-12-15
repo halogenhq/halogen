@@ -8,7 +8,7 @@ use support::{Post, PostPolicy};
 use support::Post as Café;
 
 #[halogen::resource(model = Post, policy = PostPolicy, slug = "Blog_Posts")]
-impl PostResource {
+impl halogen::ResourceHooks for PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -19,7 +19,7 @@ impl PostResource {
 }
 
 #[halogen::resource(model = Café, policy = PostPolicy)]
-impl CafeResource {
+impl halogen::ResourceHooks for CafeResource {
     fn form(form: Form<Café>) -> Form<Café> {
         form
     }

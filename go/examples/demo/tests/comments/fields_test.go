@@ -52,7 +52,7 @@ func open[M any]() halogen.Policy[M, models.User] {
 // fixture starts The Forge on its seed with a panel at /fixture that lists
 // resources, and returns it with the browser of the first member of each
 // role.
-func fixture(t *testing.T, resources ...halogen.AnyResource) (*laraveltest.Client, func(role string) *webtest.Client) {
+func fixture(t *testing.T, resources ...halogen.PanelResource[models.User]) (*laraveltest.Client, func(role string) *webtest.Client) {
 	t.Helper()
 
 	return serve(t, halogen.NewPanel("fixture", everyone()).Resources(resources...))
@@ -129,10 +129,10 @@ func TestTheHooksAroundAReorderSeeTheSectionsInTheirNewOrder(t *testing.T) {
 }
 
 func TestAReorderHookNeedsAReorderableTable(t *testing.T) {
-	err := forgeSections(halogen.NewResource[models.Category, models.User]()).
+	sections := forgeSections(halogen.NewResource[models.Category, models.User]()).
 		Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }).
-		AfterReorder(func(context.Context, []*models.Category) error { return nil }).
-		Boot()
+		AfterReorder(func(context.Context, []*models.Category) error { return nil })
+	err := halogen.NewPanel("fixture", everyone()).Resources(sections).Check()
 	if err == nil || !strings.Contains(err.Error(), "it has a reorder hook, but its table isn't reorderable") {
 		t.Errorf("the boot error is %v", err)
 	}

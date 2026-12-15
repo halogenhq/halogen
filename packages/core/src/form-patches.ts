@@ -1,0 +1,147 @@
+import type { FormDataConvertible } from '@inertiajs/core';
+import { isBuiltin, shownFields, type FormField } from './components';
+import { resolveFields } from './expr';
+import { initialValue, isLocked, type FormValues } from './form-values';
+import { isObject } from './json';
+import type { Component, FieldPatch, FormStatePatch, Operation } from './contract.gen';
+
+// A field that is locked on the page, or that conditions or the live fields' `patches` hide or disable, submits
+// nothing, as the server ignores it, and neither does an item's field that a patch hides or disables by its path, as
+// `speakers.1.role`. A patch hides, requires or disables a field on top of what its conditions make of it.
+export function resolveForm(
+    fields: FormField[],
+    values: FormValues,
+    operation: Operation,
+    patches: Record<string, FieldPatch> = {},
+) {
+    const locked = fields
+        .filter((field) => isLocked(field, operation) || patches[field.name]?.hidden || patches[field.name]?.disabled)
+        .map(({ name }) => name);
+    const shown = withoutPatchedItemFields(fields, values, operation, patches);
+    const resolved = resolveFields(fields, (excluded) => {
+        const submitted = { ...shown };
+        for (const name of [...locked, ...excluded]) delete submitted[name];
+        return submitted;
+    });
+    for (const [name, patch] of Object.entries(patches)) {
+        const state = resolved.states.get(name);
+        if (!state) continue;
+        resolved.states.set(name, {
+            hidden: state.hidden || patch.hidden === true,
+            required: state.required || patch.required === true,
+            disabled: state.disabled || patch.disabled === true,
+        });
+    }
+    return resolved;
+}
+
+// `path` is a field's name, or the path of a field of a list's item, as `speakers.1.role` or a block's
+// `sections.2.data.title`, deeper for a list in the items. The field takes the value as it would start with it, and a
+// path that names no field gives `undefined`.
+export function withStateValue(
+    fields: FormField[],
+    values: FormValues,
+    path: string,
+    value: unknown,
+): FormValues | undefined {
+    const [name, ...rest] = path.split('.');
+    const field = fields.find((candidate) => candidate.name === name);
+    if (!field) return undefined;
+    if (rest.length === 0) {
+        const shown = initialValue(field, value);
+        return shown === undefined ? undefined : { ...values, [name]: shown };
+    }
+    const [index, ...within] = rest;
+    const list = values[name];
+    const position = Number(index);
+    const item = Array.isArray(list) && Number.isInteger(position) ? list[position] : undefined;
+    if (!isBuiltin(field) || !isObject(item)) return undefined;
+    let next: FormDataConvertible | undefined;
+    if (field.component === 'Repeater') {
+        next = withStateValue(shownFields(field.children), item, within.join('.'), value);
+    } else if (field.component === 'Builder' && within[0] === 'data') {
+        const block = field.blocks.find(({ name }) => name === item.type);
+        const data = isObject(item.data) ? item.data : {};
+        const set = block && withStateValue(shownFields(block.children), data, within.slice(1).join('.'), value);
+        next = set && { ...item, data: set };
+    }
+    if (next === undefined || !Array.isArray(list)) return undefined;
+    return { ...values, [name]: list.map((current, at) => (at === position ? next : current)) };
+}
+
+// The patches under the item at `path`, as `speakers.1` or `sections.2.data`, by the fields' names within the item.
+export function itemPatches(patches: Record<string, FieldPatch>, path: string): Record<string, FieldPatch> {
+    const prefix = `${path}.`;
+    return Object.fromEntries(
+        Object.entries(patches).flatMap(([key, patch]) =>
+            key.startsWith(prefix) ? [[key.slice(prefix.length), patch]] : [],
+        ),
+    );
+}
+
+function withoutPatchedItemFields(
+    fields: FormField[],
+    values: FormValues,
+    operation: Operation,
+    patches: Record<string, FieldPatch>,
+): FormValues {
+    if (!Object.keys(patches).some((path) => path.includes('.'))) return values;
+    const shown = { ...values };
+    for (const field of fields) {
+        const list = values[field.name];
+        if (!isBuiltin(field) || !Array.isArray(list)) continue;
+        const without = (children: Component[], item: FormValues, path: string) => {
+            const own = itemPatches(patches, path);
+            const kept = withoutPatchedItemFields(shownFields(children, operation), item, operation, own);
+            return Object.fromEntries(
+                Object.entries(kept).filter(([name]) => !own[name]?.hidden && !own[name]?.disabled),
+            ) as FormValues;
+        };
+        if (field.component === 'Repeater') {
+            shown[field.name] = list.map((item, index) =>
+                isObject(item) ? without(field.children, item, `${field.name}.${index}`) : item,
+            );
+        } else if (field.component === 'Builder') {
+            shown[field.name] = list.map((item, index) => {
+                if (!isObject(item) || !isObject(item.data)) return item;
+                const block = field.blocks.find(({ name }) => name === item.type);
+                return block
+                    ? { ...item, data: without(block.children, item.data, `${field.name}.${index}.data`) }
+                    : item;
+            });
+        }
+    }
+    return shown;
+}
+
+// The item at each index `i` of the list at `list`, as `speakers` or `sections.2.data.speakers`, is the one that was
+// at `from[i]`, or a new one at `-1`. The entries under an item follow it, and those of an item that is gone go.
+export function movedPaths<T>(entries: Record<string, T>, list: string, from: number[]): Record<string, T> {
+    const prefix = `${list}.`;
+    const to = new Map(from.flatMap((old, index) => (old < 0 ? [] : [[old, index] as const])));
+    return Object.fromEntries(
+        Object.entries(entries).flatMap(([path, entry]): [string, T][] => {
+            if (!path.startsWith(prefix)) return [[path, entry]];
+            const [index, ...rest] = path.slice(prefix.length).split('.');
+            const moved = to.get(Number(index));
+            return moved === undefined ? [] : [[[`${list}.${moved}`, ...rest].join('.'), entry]];
+        }),
+    );
+}
+
+// A Precognition `204` has no body, so what a wizard step's `after_validation` changed comes percent-encoded in
+// `Halogen-Form-State`.
+export function stepPatch(headers: Record<string, string>): FormStatePatch | undefined {
+    const header = headers['halogen-form-state'];
+    return header ? (JSON.parse(decodeURIComponent(header)) as FormStatePatch) : undefined;
+}
+
+// Each field's keys that a later answer sets replace its earlier ones.
+export function mergePatches(
+    current: Record<string, FieldPatch>,
+    next: Record<string, FieldPatch>,
+): Record<string, FieldPatch> {
+    const merged = { ...current };
+    for (const [name, patch] of Object.entries(next)) merged[name] = { ...merged[name], ...patch };
+    return merged;
+}

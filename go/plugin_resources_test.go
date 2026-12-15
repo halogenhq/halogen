@@ -64,7 +64,7 @@ func TestAPanelAddsActionsAndColumnsToEveryResourceUnderItsPolicy(t *testing.T) 
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
 		Resources(clippingResource(store).Policy(policy).WithoutViewPage().WithoutCreatePage().RecordActions(action.NewEditAction()).ToolbarActions().EditHeaderActions()).
-		ResourcesFunc(func(_ halogen.ResourceIdentity, additions *halogen.ResourceAdditions[staffer]) *halogen.ResourceAdditions[staffer] {
+		ResourcesFunc(func(_ halogen.PanelResource[staffer], additions *halogen.ResourceAdditions[staffer]) *halogen.ResourceAdditions[staffer] {
 			return additions.
 				AddRecordAction(action.NewPanelRecordAction[staffer](pinClipping{&ran})).
 				AddHeaderAction(action.NewPanelResourceAction[staffer](syncClippings{&ran})).
@@ -107,7 +107,7 @@ func TestAPanelRefusesAdditionsThatTakeAResourcesOwnNames(t *testing.T) {
 	var ran []string
 	err := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).
 		Resources(clippingResource(editableClippings{versions: map[string]string{}}).WithoutViewPage().WithoutCreatePage().RecordActions(action.NewEditAction()).ToolbarActions().EditHeaderActions()).
-		ResourcesFunc(func(_ halogen.ResourceIdentity, additions *halogen.ResourceAdditions[staffer]) *halogen.ResourceAdditions[staffer] {
+		ResourcesFunc(func(_ halogen.PanelResource[staffer], additions *halogen.ResourceAdditions[staffer]) *halogen.ResourceAdditions[staffer] {
 			return additions.AddRecordAction(action.NewPanelRecordAction[staffer](pinClipping{&ran}).Ability(schema.RecordAbilityView)).
 				AddRecordAction(action.NewRecordAction(star{})).
 				AddColumn(halogen.NewPanelColumn("name", func(context.Context, string, []string, *staffer) (map[string]any, error) { return nil, nil }))
@@ -144,7 +144,7 @@ func TestAPanelRefusesAPanelWideActionThatReadsARecordOrARequestForItsTrigger(t 
 	var ran []string
 	err := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).
 		Resources(clippingResource(editableClippings{versions: map[string]string{}}).WithoutViewPage().WithoutCreatePage().RecordActions(action.NewEditAction()).ToolbarActions().EditHeaderActions()).
-		ResourcesFunc(func(_ halogen.ResourceIdentity, additions *halogen.ResourceAdditions[staffer]) *halogen.ResourceAdditions[staffer] {
+		ResourcesFunc(func(_ halogen.PanelResource[staffer], additions *halogen.ResourceAdditions[staffer]) *halogen.ResourceAdditions[staffer] {
 			return additions.AddRecordAction(action.NewPanelRecordAction[staffer](featureClipping{pinClipping{&ran}})).
 				AddHeaderAction(action.NewPanelResourceAction[staffer](countedSync{syncClippings{&ran}}))
 		}).Check()

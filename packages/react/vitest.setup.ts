@@ -28,8 +28,9 @@ vi.mock('@inertiajs/react', async (original) => ({
 
 // jsdom has no top layer, animations, layout, scrolling or media queries. These are the stubs of UI SDK's testing guide
 // (`@ui-sdk/core`'s `skills/ui-sdk/references/testing.md`) that the renderer's popups and focus need, assigned rather
-// than defaulted, since jsdom has some of them without the parts that matter; a desktop's width keeps the dialogs
-// dialogs. A test may stub `matchMedia`.
+// than defaulted, since jsdom has some of them without the parts that matter. A media query's list answers the
+// window's width as it is when read, as `useIsBelow` keeps one list per breakpoint, so a test sets the width with
+// `vi.spyOn(window, 'innerWidth', 'get')`; jsdom's 1024px keeps the dialogs dialogs.
 if (typeof window !== 'undefined') {
     HTMLElement.prototype.showPopover = function () {};
     HTMLElement.prototype.hidePopover = function () {};
@@ -53,9 +54,11 @@ if (typeof window !== 'undefined') {
             return [];
         }
     } as unknown as typeof IntersectionObserver;
-    window.matchMedia ??= (query: string) =>
+    window.matchMedia = (query: string) =>
         ({
-            matches: false,
+            get matches() {
+                return matchesWidth(query, window.innerWidth);
+            },
             media: query,
             addEventListener: () => {},
             removeEventListener: () => {},
@@ -77,4 +80,12 @@ if (typeof window !== 'undefined') {
     afterEach(() => {
         for (const region of document.querySelectorAll('[data-ui-sdk-announcer]')) region.remove();
     });
+}
+
+// The theme's `(width < 40rem)` and the registry's `(max-width: 767px)`; any other query matches nothing.
+function matchesWidth(query: string, width: number) {
+    const below = /^\(width < ([\d.]+)(rem|px)\)$/.exec(query);
+    if (below) return width < Number(below[1]) * (below[2] === 'rem' ? 16 : 1);
+    const max = /^\(max-width: ([\d.]+)px\)$/.exec(query);
+    return max ? width <= Number(max[1]) : false;
 }

@@ -1,6 +1,6 @@
 ---
 title: Resource definition
-description: Look up resource macro arguments, recognized functions, generated helpers and configuration errors.
+description: Look up the resource macro's arguments, the hooks of ResourceHooks, the generated helpers and the configuration errors.
 type: reference
 related:
   - resources/create-a-resource
@@ -14,11 +14,11 @@ filament: Resource
 roadmap: [P55, P59]
 ---
 
-`#[halogen::resource]` declares a [resource](index.md): it implements the traits through which the panel builds its pages, authorizes each request and reads and writes its records.
+`#[halogen::resource]` declares a [resource](index.md) on its `impl halogen::ResourceHooks`. It implements the traits through which the panel builds the resource's pages, authorizes each request and reads and writes its records, and the compiler checks each hook of the `impl` against the trait.
 
 ## Usage
 
-The attribute goes on `impl OrderResource`. This declaration finds orders by number or customer name, versions each edit with `Order::lock_version` and puts orders first in Sales. Its form edits the number and the customer, and its list sorts and searches by number.
+The attribute goes on `impl halogen::ResourceHooks for OrderResource`. This declaration finds orders by number or customer name, versions each edit with `Order::lock_version` and puts orders first in Sales. Its form edits the number and the customer, and its list sorts and searches by number.
 
 ::include[../../../rust/examples/shop/docs/resources/src/definition.rs#resources/definition/1]{meta='title="src/admin/resources/orders.rs" preview="An Orders list that spans the whole width of the page, with a New order button, a search field and a sortable Number column."'}
 
@@ -26,12 +26,10 @@ The macro declares the struct too. `Panel::resource::<OrderResource>()` register
 
 **Binds to** a Laravel for Rust model's columns and relations, or a record store's `Row`.
 
-**Compiles only on** that model or row, with columns that meet each component's bounds and a policy that has the methods its pages need.
-
-The macro checks the names of the functions it reads as well. A misspelled validation hook gives:
+**Compiles only on** that model or row, with columns that meet each component's bounds, a policy that has the methods its pages need, and hooks with the trait's names and signatures. A misspelt hook gives:
 
 ```text
-`rule` isn't a function that the resource reads: did you mean `rules`?
+error[E0407]: method `rule` is not a member of trait `halogen::ResourceHooks`
 ```
 
 ## Arguments
@@ -45,7 +43,7 @@ The macro checks the names of the functions it reads as well. A misspelled valid
 | [Pages](#page-shape) | `simple`, `view`, `max_content_width`, `without_sticky_form_actions` | Full pages, shared Update check, panel width, sticky actions |
 | [Identity](#record-identity) | `record_title_attribute`, `version`, `without_version_check` | Route key and timestamp or hash |
 | [Registrations](#registrations) | `configuration` | One registration |
-| [Writes](#write-behaviour) | `database_transactions`, `autosave`, `input`, `soft_deletes` | Panel transaction setting, no autosave, extra input or trash |
+| [Writes](#write-behaviour) | `database_transactions`, `autosave`, `input`, `soft_deletes` | Panel transaction setting, no autosave, no extra input, no trash |
 | [Exposure](#data-exposure) | `without_projection`, `without_activity_log`, `discussions` | Selected fields, panel logging, no discussions |
 | [Search](#search) | `globally_searchable_attributes`, `global_search_results_limit`, `global_search_sort`, `split_global_search_terms` | Off until configured, ten results, position zero, table term splitting |
 | [Hierarchy](#hierarchy-and-tenancy) | `cluster`, `parent`, `parent_relationship`, `tenant`, `tenant_ownership_relationship`, `without_tenant_scope`, `requires_tenant_subscription` | No parent or cluster, subscription follows panel |
@@ -54,7 +52,7 @@ A flag such as `simple` stands alone, and a boolean argument such as `view = tru
 
 ### Record source
 
-A `#[model]` brings its typed columns. For data that no model holds, `store` names a [record store](record-stores.md), which the container resolves.
+A `#[model]` brings its typed columns. For data that no model holds, `store` names a [record store](record-stores.md), which the container resolves, and the attribute goes on `impl halogen::StoreHooks`.
 
 ### Policy and user
 
@@ -76,15 +74,15 @@ Icons and groups are typed. A parent item names another resource. The active ico
 
 ### Record identity
 
-`record_title_attribute` names the column that titles a record and that pickers search. A [record title function](labels-and-urls.md#name-individual-records) composes the title it shows. `version` names an integer counter that guards [concurrent edits](stale-saves.md), and it can't be combined with `without_version_check`.
+`record_title_attribute` names the column that titles a record and that pickers search. The [`record_title` hook](labels-and-urls.md#name-individual-records) composes the title it shows. `version` names an integer counter that guards [concurrent edits](stale-saves.md), and it can't be combined with `without_version_check`.
 
 ### Registrations
 
-A configuration type implements `ResourceConfiguration` and `Default`, and each value may change the slug, the labels and whether records can be created. `Panel::resource` registers the default, and `Panel::configured_resource` [each other value](labels-and-urls.md#register-a-configured-resource). Nested resources and store resources take no configuration.
+A configuration type implements `ResourceConfiguration` and `Default`, and each value may change the slug, the labels and whether records can be created. `Panel::resource` registers the default, and `Panel::configured_resource` [each other value](labels-and-urls.md#register-a-configured-resource). The hooks that take the configuration, `query`, `page_heading` and `record_heading`, receive the registration's value. Nested resources and store resources take no configuration.
 
 ### Write behaviour
 
-`database_transactions` overrides the panel's choice of whether writes run in a transaction; a check that has to be atomic runs in one either way. `autosave` takes the idle `Duration` after which a form saves itself. `input` names a typed value that the create and save hooks take beside the form's data. [Soft deletes](soft-deletes.md) need a nullable timestamp column and the abilities to restore and to delete for good.
+`database_transactions` overrides the panel's choice of whether writes run in a transaction. A check that has to be atomic runs in one either way. `autosave` takes the idle `Duration` after which a form saves itself. `input` names a typed value that the create and save hooks take beside the form's data. [Soft deletes](soft-deletes.md) need a nullable timestamp column and the abilities to restore and to delete for good.
 
 ### Data exposure
 
@@ -92,7 +90,7 @@ A configuration type implements `ResourceConfiguration` and `Default`, and each 
 
 ### Search
 
-Searchable attributes are columns, or pairs of a belongs-to relation and a column of the related model. [Global search](global-search.md) needs its attributes before any other search argument, and a result limit above zero. Its hooks are synchronous: they build queries or read data already loaded.
+Searchable attributes are columns, or pairs of a belongs-to relation and a column of the related model. [Global search](global-search.md) needs its attributes before any other search argument or its hooks, and a result limit above zero.
 
 ### Hierarchy and tenancy
 
@@ -100,9 +98,11 @@ A [cluster](../panels/clusters.md) adds its prefix and its sub-navigation. A [ne
 
 `tenant` and the ownership relationship go together. `without_tenant_scope` shares the records between every tenant. [Billing](../tenancy/billing.md) covers the subscription check.
 
-## Functions
+## Hooks
 
-The macro reads the functions below by name. `form` and `table` are synchronous. In the signatures, `M` is the model or row and `U` the user, and only a configured resource's functions may take `&C` third.
+Each hook is a method of `ResourceHooks` with a default. The attribute declares the trait's associated types from its arguments: `Input` from `input`, `Configuration` from `configuration` and `Parent`, the parent resource's model, from `parent`, each `()` without it. In the signatures, `M` is the model and `U` the user.
+
+`form` and `table` are required. The attribute reads `form`, `table`, `infolist`, `export` and `rules` for the columns and relations they name, and it moves the methods marked `#[filter]`, `#[ternary]`, `#[tab]`, `#[search]` and `#[sort]`, which name the [table's queries](../tables/index.md), into an inherent `impl` of the resource. Any other function of the resource goes in an `impl` of its own.
 
 ### Page content and access
 
@@ -111,35 +111,38 @@ The macro reads the functions below by name. `form` and `table` are synchronous.
 | `form` | `Form<M> -> Form<M>` for Create and Edit |
 | `table` | `Table<M> -> Table<M>` for List |
 | `infolist` | `Infolist<M> -> Infolist<M>` for View |
-| `query` | `Builder<M>, &U` and optional `&C` return the scoped builder |
+| `query` | `Builder<M>`, `Option<&U>` and `&Self::Configuration` return the scoped builder |
 | `rules` | `&U, Option<&M> -> Rules<M>` |
-| `form_locked` | `&M, &U -> Option<String>` with the refusal reason |
+| `form_locked` | `async`, `&M, &U -> Option<String>` with the refusal reason |
 | `relation_managers` | Takes and returns `RelationManagers<Self>` |
 | `record_sub_navigation` | Takes and returns `SubNavigation<Self>` |
 | `header_widgets`, `footer_widgets` | Take and return `Widgets<U>` |
-| `navigation_badge` | User and, for nested resources, parent. Returns an optional badge. |
+| `navigation_badge` | `async`, `&U, &Self::Parent -> laravel::Result<Option<Badge>>` |
 | `record_title` | `&M -> String` |
-| `page_heading` | `ResourcePage<'_, M>`, user and optional configuration return `laravel::Result<PageHeading>` |
+| `page_heading` | `async`, `RecordLessPage`, user and configuration return `laravel::Result<PageHeading>` |
+| `record_heading` | `async`, `ResourcePage<'_, M>`, user and configuration return `laravel::Result<PageHeading>` |
 
-The badge, the heading and the form lock may be async. `#[filter]`, `#[ternary]`, `#[tab]`, `#[search]` and `#[sort]` name the [table's queries](../tables/index.md).
+`query` receives `None` for a guest, and a resource that no guest reaches returns `halogen::reaches_nothing(query)` for one. `page_heading` words the list and the create page without reading a record. `record_heading` words every page, the edit and View pages with their record, so a resource writes one of the two.
 
 ### Writes and feedback
 
 | Methods | Arguments in order | Success value |
 |---|---|---|
-| `before_create` | User | `()` |
-| `after_create` | Created record, user | `()` |
-| `before_save`, `after_save` | Stored or saved record, user | `()` |
+| `before_create` | Extra input, user | `()` |
+| `after_create` | Created record, extra input, user | `()` |
+| `before_save`, `after_save` | Stored or saved record, extra input, user | `()` |
 | `before_delete`, `after_delete` | Record, user | `()` |
-| `mutate_before_create` | Mutable form data, user | `()` |
-| `mutate_before_save`, `mutate_before_fill` | Mutable form data, record, user | `()` |
+| `before_reorder`, `after_reorder` | Records in their order, user | `()` |
+| `mutate_before_create` | Mutable form data, extra input, user | `()` |
+| `mutate_before_save` | Mutable form data, record, extra input, user | `()` |
+| `mutate_before_fill` | Mutable form data, record, user | `()` |
 | `create_record` | Validated data, user | Created record |
 | `save_record` | Stored record, validated data, user | Saved record |
 | `delete_record` | Record, user | `()` |
 | `create_page_redirect`, `edit_page_redirect` | Saved record | `ResourcePage` |
 | `created_notification`, `saved_notification` | Saved record | `Option<Notification>` |
 
-[Hooks](lifecycle-hooks.md) and [replacement writes](replacing-writes.md) return `laravel::Result` and may be async. Redirects and notifications return their value as it is. A create or save hook may take the declared extra input right before the user.
+[Hooks](lifecycle-hooks.md) and [replacement writes](replacing-writes.md) are `async` and return `laravel::Result`. The extra input is `&Self::Input`, `&()` without `input`. Redirects and notifications return their value as it is.
 
 ### Action placement
 
@@ -168,7 +171,7 @@ Each method takes and returns the builder it names, and a placement you write re
 | `lenses`, `#[lens]` | Alternate tables and their queries |
 | `mcp`, `api` | Client access declarations |
 
-Client access takes `halogen::mcp::McpAccess`, `halogen::api::ApiAccess` and `crate::admin::actions::MarkAsShipped`. Both methods go in the resource's attributed implementation, which registers the action.
+The global search's hooks build a query or read the record already loaded, so they aren't `async`. Client access takes `halogen::mcp::McpAccess`, `halogen::api::ApiAccess` and `crate::admin::actions::MarkAsShipped`. Both methods go in the resource's hooks, which register the action.
 
 ::include[../../../rust/examples/shop/samples/roadmap/resources/definition.rs#resources/definition/3]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -180,9 +183,25 @@ Both clients read orders without their notes, and only the [MCP client](../integ
 
 The macro generates [typed links](linking.md): `url`, `url_in::<P>`, `create_url_with` and `action_url::<A>`. A configured resource adds `with_configuration`, `configured_url` and `configured_url_in::<P>`. An application's own queries start from `scoped_query`.
 
-`ModelResource` exposes the typed create, update and export checks. Import workflows and their jobs live in your application's crate. A store resource takes a form, a table, an infolist, rules, actions and page opt-outs, and the boot check makes sure its store offers every operation its pages expose.
+`ModelResource` exposes the typed create, update and export checks. Import workflows and their jobs live in your application's crate. A store resource's [`StoreHooks`](record-stores.md) take a form, a table, an infolist, rules and actions, and the boot check makes sure its store offers every operation its pages expose.
 
 ## Compile errors
+
+### Hooks on an inherent impl
+
+```text
+`#[halogen::resource]` goes on an `impl` of `halogen::ResourceHooks`, as `impl halogen::ResourceHooks for PostResource`
+```
+
+Write the hooks as an `impl halogen::ResourceHooks for OrderResource`.
+
+### Misspelt hook
+
+```text
+error[E0407]: method `rule` is not a member of trait `halogen::ResourceHooks`
+```
+
+Use the hook's name, which the compiler suggests, or move your own function into an `impl OrderResource` of its own.
 
 ### Missing source
 
@@ -248,13 +267,13 @@ a simple resource creates and edits its records in its list's modals, which have
 
 Put the actions on the rows to keep the modals, or remove `simple` for full pages.
 
-### Third argument without a configuration
+### Two headings
 
 ```text
-`query` takes the resource's configuration third, which needs `#[halogen::resource(.., configuration = Shelf)]`: `fn query(query: Builder<Order>, user: &User, shelf: &Shelf) -> Builder<Order>`
+`record_heading` words every page of the resource, the list and the create page too: remove `page_heading`
 ```
 
-Give the third parameter the declared configuration's type, or leave it out. `page_heading` follows the same rule.
+Keep `page_heading` to word the list and the create page without a record, or `record_heading` to word every page.
 
 ### Conflicting version settings
 

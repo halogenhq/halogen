@@ -26,12 +26,10 @@ func (p *Panel[U]) installedPlugins() []testhook.InstalledPlugin {
 		for i := plugin.resources[0]; i < plugin.resources[1]; i++ {
 			resource := p.resources[i]
 			info.Resources = append(info.Resources, resource.Labels().Slug)
-			if declared, ok := resource.(interface{ declaredSchema() any }); ok {
-				if encoded, err := json.Marshal(declared.declaredSchema()); err == nil {
-					info.ResourceSchemas = append(info.ResourceSchemas, encoded)
-				}
-				info.Props = append(info.Props, componentProps(resource.Labels().Slug+" resource", declared.declaredSchema())...)
+			if encoded, err := json.Marshal(resource.declaredSchema()); err == nil {
+				info.ResourceSchemas = append(info.ResourceSchemas, encoded)
 			}
+			info.Props = append(info.Props, componentProps(resource.Labels().Slug+" resource", resource.declaredSchema())...)
 		}
 		for i := plugin.hooks[0]; i < plugin.hooks[1]; i++ {
 			hook := p.renderHooks[i].item

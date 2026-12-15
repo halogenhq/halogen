@@ -16,6 +16,7 @@
 
 mod access;
 pub(crate) mod account;
+pub(crate) mod admission;
 pub mod oauth;
 pub mod resource_server;
 mod scope;
@@ -121,7 +122,7 @@ impl Mcp {
     /// Turns on the panel's OAuth 2.1 authorization server, with which MCP hosts such as Claude and
     /// ChatGPT connect as a user after the user allows them on the panel's consent page. Its tables
     /// are the host's, which `#[halogen::oauth_store]` declares and
-    /// [`Panel::oauth_store`](crate::Panel::oauth_store) names. Without it, a client connects with a
+    /// [`Panel::oauth`](crate::Panel::oauth) names. Without it, a client connects with a
     /// personal access token alone.
     pub fn oauth(mut self) -> Self {
         self.has_oauth = true;

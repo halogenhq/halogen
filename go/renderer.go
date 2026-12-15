@@ -168,9 +168,14 @@ func (p *Panel[U]) rendererProblems() []error {
 
 // unjoin returns the errors that errors.Join joined into err, or err alone.
 func unjoin(err error) []error {
-	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+	if joined, ok := err.(joinedError); ok {
 		return joined.Unwrap()
 	}
 
 	return []error{err}
+}
+
+// joinedError is an error that errors.Join joined of others.
+type joinedError interface {
+	Unwrap() []error
 }

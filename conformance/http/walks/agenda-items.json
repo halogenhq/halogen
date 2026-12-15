@@ -1,0 +1,183 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor, who sets a meetup's programme, walks its agenda through the list under the meetup, the create page and a slot's edit page, reschedules the panel from its edit page, which the list's search then finds, deletes the open drinks slot, whose edit page is then gone, and adds it again, which leads to the new slot's edit page; a moderator, who reads it, is refused the create page and a slot's delete.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items/create"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Create",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items/18/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/meetups/6/agenda-items/20",
+                "inertia": true,
+                "from": "/admin/forge/meetups/6/agenda-items/20/edit",
+                "json": {
+                    "title": "Panel: WebAssembly in production",
+                    "starts_at": "19:30:00",
+                    "minutes": 45,
+                    "confirmed": false
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/meetups/6/agenda-items/20/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items",
+                "query": {
+                    "search": "production"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "data": [
+                            {
+                                "id": 20,
+                                "title": "Panel: WebAssembly in production",
+                                "minutes": 45,
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/6/agenda-items/21/actions/delete",
+                "inertia": true,
+                "from": "/admin/forge/meetups/6/agenda-items/21/edit"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/meetups/6/agenda-items"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items/21/edit"
+            },
+            "response": {
+                "status": 404
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/6/agenda-items",
+                "inertia": true,
+                "from": "/admin/forge/meetups/6/agenda-items/create",
+                "json": {
+                    "title": "Drinks",
+                    "starts_at": "20:00:00",
+                    "minutes": 60,
+                    "confirmed": false
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/meetups/6/agenda-items/28/edit"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items/28/edit"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": {
+                        "id": 28,
+                        "title": "Drinks",
+                        "minutes": 60,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items",
+                "persona": "moderator"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/meetups/6/agenda-items/create",
+                "persona": "moderator"
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/meetups/6/agenda-items/18/actions/delete",
+                "persona": "moderator"
+            },
+            "response": {
+                "status": 403
+            }
+        }
+    ]
+}

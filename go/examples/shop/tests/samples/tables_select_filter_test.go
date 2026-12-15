@@ -23,7 +23,7 @@ import (
 )
 
 func TestTheFiltersBoot(t *testing.T) {
-	for name, r := range map[string]halogen.AnyResource{
+	for name, r := range map[string]halogen.PanelResource[models.User]{
 		"stage": shop.Orders().Table(func(o *models.Order) *table.Table {
 			return table.New(table.NewTextColumn(&o.Number)).Filters(selectfilter.StageFilter(o))
 		}),
@@ -40,9 +40,7 @@ func TestTheFiltersBoot(t *testing.T) {
 			return table.New(table.NewTextColumn(&o.Number)).Filters(selectfilter.LabelledCustomerFilter(o))
 		}),
 	} {
-		if err := r.Boot(); err != nil {
-			t.Errorf("%s: %v", name, err)
-		}
+		halogentest.AssertResourceBoots(t, r)
 	}
 }
 

@@ -19,7 +19,6 @@ use super::ActivityReach;
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, SECURITY, WRITES};
 use crate::http::PanelUser;
-use crate::http::handlers::activity;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
 use crate::schema;
@@ -217,7 +216,7 @@ impl<U: PanelUser> ActivityUrl<U> {
     ///
     /// Fails when the panel `W` has no Activity page.
     pub fn url_in<W: PanelId>(self) -> laravel::Result<String> {
-        let page = laravel::url::route(activity::index::<U, W>, route_params_in::<W>())?;
+        let page = laravel::url::route(crate::http::routes::activity_page::<U, W>, route_params_in::<W>())?;
         let query = self.query()?;
         Ok(match query.is_empty() {
             true => page,

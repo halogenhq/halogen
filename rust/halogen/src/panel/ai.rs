@@ -94,8 +94,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// the tokens, and the links between an organization's identity provider's users and the panel's,
     /// which its grant finds a user through. `halogen:prune` deletes the codes and tokens that expired
     /// or were revoked more than a day ago.
-    pub fn oauth_store<S: OauthStore<U> + EnterpriseIdentityStore<U>>(mut self) -> Self {
-        self.checks.sets("oauth_store");
+    pub fn oauth<S: OauthStore<U> + EnterpriseIdentityStore<U>>(mut self) -> Self {
+        self.checks.sets("oauth");
         self.ai.oauth = Some(Oauth::of::<S>());
         self
     }
@@ -140,7 +140,7 @@ fn mcp_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     }
     if has_oauth && panel.ai.oauth.is_none() {
         problems.push(
-            "its MCP server turns OAuth on without the server's tables: name them with `.oauth_store::<S>()`, \
+            "its MCP server turns OAuth on without the server's tables: name them with `.oauth::<S>()`, \
              which `halogen:install --ai` writes"
                 .to_owned(),
         );

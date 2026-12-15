@@ -20,7 +20,7 @@ pub mod write_settings_page {
     }
 
     #[halogen::page(policy = AdminPolicy::view_panel, navigation_icon = Icon::Settings)]
-    impl SettingsPage {
+    impl halogen::Page for SettingsPage {
         fn components(form: Form<StoreSettings>) -> Form<StoreSettings> {
             form.components((
                 Section::new("Store").aside().schema((
@@ -41,21 +41,21 @@ pub mod write_settings_page {
             ))
         }
 
-        async fn mount(_user: &User) -> laravel::Result<StoreSettings> {
+        async fn mount(_user: &User) -> laravel::Result<Option<StoreSettings>> {
             let setting = Setting::current().await?;
-            Ok(StoreSettings {
+            Ok(Some(StoreSettings {
                 store_name: setting.store_name,
                 support_email: setting.support_email,
                 free_shipping_threshold: setting.free_shipping_threshold,
-            })
+            }))
         }
 
         /// The whole team reads the settings, and an admin changes them.
-        fn authorize_submit(user: &User) -> Access {
-            match user.is_admin() {
+        async fn authorize_submit(user: &User) -> laravel::Result<Access> {
+            Ok(match user.is_admin() {
                 true => Access::allow(),
                 false => Access::deny("Only an admin changes the store's settings."),
-            }
+            })
         }
 
         async fn submit(
@@ -96,7 +96,7 @@ pub mod choose_related_records_check {
     }
 
     #[halogen::page(policy = ProductPolicy::create, navigation_icon = Icon::PackagePlus)]
-    impl ReceiveStockPage {
+    impl halogen::Page for ReceiveStockPage {
         fn components(form: Form<Arrival>) -> Form<Arrival> {
             form.components((
                 TextInput::new(Arrival::name).required().max_length(255),
@@ -144,18 +144,18 @@ pub mod show_table_under_form {
         navigation_icon = Icon::PackageMinus,
         navigation_group = Department::Catalog
     )]
-    impl LowStockPage {
+    impl halogen::Page for LowStockPage {
         fn components(form: Form<()>) -> Form<()> {
             form
         }
 
-        fn table() -> PageTable<User> {
-            PageTable::resource(
+        fn table() -> Option<PageTable<User>> {
+            Some(PageTable::resource(
                 TableWidget::<ProductResource>::new()
                     .columns((Product::name, Product::sku, Product::stock))
                     .query_with(|query| query.filter(Product::stock.lt(10)))
                     .default_sort(Product::stock, SortDirection::Asc),
-            )
+            ))
         }
     }
     //#endregion pages/schema-pages/4
@@ -182,7 +182,7 @@ pub mod add_actions_widgets_header {
     }
 
     #[halogen::page(policy = AdminPolicy::view_panel, navigation_icon = Icon::Settings)]
-    impl SettingsPage {
+    impl halogen::Page for SettingsPage {
         fn components(form: Form<StoreSettings>) -> Form<StoreSettings> {
             form.components((Section::new("Store")
                 .schema((TextInput::new(StoreSettings::store_name).required(),)),))
@@ -239,19 +239,19 @@ pub mod word_heading_button_user {
     }
 
     #[halogen::page(policy = AdminPolicy::view_panel, navigation_icon = Icon::Settings)]
-    impl SettingsPage {
+    impl halogen::Page for SettingsPage {
         fn components(form: Form<StoreSettings>) -> Form<StoreSettings> {
             form.components((Section::new("Store")
                 .schema((TextInput::new(StoreSettings::store_name).required(),)),))
         }
 
-        async fn mount(_user: &User) -> laravel::Result<StoreSettings> {
+        async fn mount(_user: &User) -> laravel::Result<Option<StoreSettings>> {
             let setting = Setting::current().await?;
-            Ok(StoreSettings {
+            Ok(Some(StoreSettings {
                 store_name: setting.store_name,
                 support_email: setting.support_email,
                 free_shipping_threshold: setting.free_shipping_threshold,
-            })
+            }))
         }
 
         //#region pages/schema-pages/7

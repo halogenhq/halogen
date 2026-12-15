@@ -10,7 +10,7 @@ pub mod infolist_presents_order {
     use crate::models::{Customer, Order, OrderPolicy, OrderStatus};
 
     #[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required(),))
         }
@@ -125,7 +125,7 @@ pub mod record_page_includes_lines_2 {
     use crate::models::{Order, OrderPolicy};
 
     #[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((TextInput::new(Order::number).required(),))
         }

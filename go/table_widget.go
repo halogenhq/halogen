@@ -20,7 +20,7 @@ import (
 // narrowedIndex is a resource whose list reads a narrowed query and a
 // first page of a size of its own, as a table widget reads it.
 type narrowedIndex interface {
-	indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query any) any, limit int) (Listing, error)
+	indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query any) any, limit int) (recordList, error)
 }
 
 // tableData returns the table of the records of model's resource in the
@@ -37,10 +37,10 @@ func (p *Panel[U]) tableData(r *web.Request, model reflect.Type, defaults bind.T
 	if !ok {
 		return schema.TableWidgetData{}, &web.Error{Status: http.StatusNotFound}
 	}
-	if err := resource.AuthorizeViewAny(r); err != nil {
+	if err := resource.authorizeViewAny(r); err != nil {
 		return schema.TableWidgetData{}, err
 	}
-	declared, err := resource.Declared(r)
+	declared, err := resource.declaredFor(r)
 	if err != nil {
 		return schema.TableWidgetData{}, err
 	}
@@ -53,7 +53,7 @@ func (p *Panel[U]) tableData(r *web.Request, model reflect.Type, defaults bind.T
 		declared.Table.Columns = keepColumns(declared.Table.Columns, defaults.Columns)
 	}
 	asked, _ := url.ParseQuery(r.URL.RawQuery)
-	query := resource.Query(r)
+	query := resource.tableQuery(r)
 	if defaults.Sort != nil && asked.Get("sort") == "" {
 		query.Sort = []schema.SortLevel{*defaults.Sort}
 	}
@@ -73,19 +73,20 @@ func (p *Panel[U]) tableData(r *web.Request, model reflect.Type, defaults bind.T
 			limit = int(*query.PerPage)
 		}
 	}
-	var listing Listing
+	var listing recordList
 	switch narrowed, ok := resource.(narrowedIndex); {
 	case ok:
 		listing, err = narrowed.indexNarrowed(r, query, defaults.Narrow, limit)
 	case defaults.Narrow == nil && limit == 0:
-		listing, err = resource.Index(r, query)
+		listing, err = resource.listRecords(r, query)
 	default:
 		err = fmt.Errorf("halogen: the %s resource's list reads no narrowed query or limit, which its table widget sets", resource.Labels().Slug)
 	}
 	if err != nil {
 		return schema.TableWidgetData{}, err
 	}
-	pg := &resourcePages[U]{panel: p, resource: resource}
+	// The related resource is the panel's, of its users.
+	pg := &resourcePages[U]{panel: p, resource: resource.(resourceFor[U])}
 	data := schema.TableWidgetData{
 		Resource:      declared,
 		Records:       listing.Records,
@@ -95,7 +96,7 @@ func (p *Panel[U]) tableData(r *web.Request, model reflect.Type, defaults bind.T
 		Paginated:     !defaults.WithoutPagination,
 	}
 	for _, row := range listing.Rows {
-		key, err := resource.RouteKey(row)
+		key, err := resource.routeKeyOf(row)
 		if err != nil {
 			return schema.TableWidgetData{}, err
 		}
@@ -169,12 +170,12 @@ func unaskedFilters(filters map[string]schema.FilterValue, rawQuery string) map[
 // does, among those that narrow keeps, a func over a *model.Builder[M], or
 // every one for nil. With a limit, it returns the first limit records
 // alone, as a page without a pager.
-func (r *Resource[M, U]) indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query any) any, limit int) (Listing, error) {
+func (r *Resource[M, U]) indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query any) any, limit int) (recordList, error) {
 	scoped := r.scoped(req)
 	if narrow != nil {
 		narrowed, ok := narrow(scoped).(*model.Builder[M])
 		if !ok {
-			return Listing{}, fmt.Errorf("halogen: the %s resource's table was narrowed to another model's query", r.labels.Slug)
+			return recordList{}, fmt.Errorf("halogen: the %s resource's table was narrowed to another model's query", r.labels.Slug)
 		}
 		scoped = narrowed
 	}

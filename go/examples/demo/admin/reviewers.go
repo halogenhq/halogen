@@ -14,16 +14,11 @@ import (
 	"demo/models"
 )
 
-// Listeners returns the listeners of the newsroom's writes in panel, the
-// admin panel: the staff member whom a post names as its reviewer hears of
-// it once the post is saved, with a link that opens Publish on it.
-func Listeners(panel *halogen.Panel[models.User]) []laravel.Listener {
-	var posts *halogen.Resource[models.Post, models.User]
-	for _, resource := range panel.Info().Resources {
-		if found, ok := resource.(*halogen.Resource[models.Post, models.User]); ok && found.Labels().Slug == "posts" {
-			posts = found
-		}
-	}
+// Listeners returns the listeners of the newsroom's writes in the admin
+// panel: the staff member whom a post names as its reviewer hears of it
+// once the post is saved, with a link that opens Publish on it.
+func Listeners() []laravel.Listener {
+	posts := Posts()
 
 	return []laravel.Listener{
 		laravel.Listen(func(ctx context.Context, e halogen.RecordCreated) error {

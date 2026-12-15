@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -86,7 +87,7 @@ func clippingPolicy() halogen.Policy[clipping, staffer] {
 	return halogen.Policy[clipping, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}
 }
 
-func clippingResource(store halogen.TableSource[clipping, staffer]) *halogen.Resource[clipping, staffer] {
+func clippingResource(store halogen.TableSource[clipping, staffer]) *halogen.StoreResource[clipping, staffer] {
 	return halogen.NewStoreResource(store, func(c *clipping) *string { return &c.Name }).
 		Policy(clippingPolicy()).
 		Form(func(c *clipping) *form.Form { return form.New(form.NewTextInput(&c.Note)) }).
@@ -145,11 +146,10 @@ func (archiveClippings) Handle(context.Context, *clipping, *staffer, struct{}) e
 
 func TestAStoreResourceRefusesAnUndoableActionAndAnAtomicBulkAction(t *testing.T) {
 	store := editableClippings{clippings: clippings{}, versions: map[string]string{}}
-	err := clippingResource(store).WithoutViewPage().WithoutCreatePage().
+	err := hooks(clippingResource(store).WithoutViewPage().WithoutCreatePage().
 		RecordActions(action.NewRecordAction(star{}), action.NewRecordAction(unstar{}), action.NewEditAction()).
 		ToolbarActions(action.NewBulkAction(archiveClippings{})).
-		EditHeaderActions().
-		Boot()
+		EditHeaderActions()).Boot()
 	if err == nil {
 		t.Fatal("the resource booted")
 	}
@@ -479,7 +479,7 @@ func TestAStoreResourceWithoutAnEditPageShowsItsRecordsAlone(t *testing.T) {
 	editor.Get("/admin/clippings/hanoi.png/edit").AssertNotFound()
 	editor.PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm"}).AssertNotFound()
 
-	err := clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions(action.NewEditAction()).Boot()
+	err := hooks(clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions(action.NewEditAction())).Boot()
 	if want := "its record actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
@@ -512,5 +512,85 @@ func TestAGuestSeesTheFormReadOnlyOfAResourceWithoutAnInfolist(t *testing.T) {
 		AssertProp("headerActions", []any{})
 	if actions := page.Prop[[]any]("resource.table.recordActions"); len(actions) != 0 {
 		t.Errorf("a guest's View page offers %v", actions)
+	}
+}
+
+// A store resource is a resource that a panel lists.
+var _ halogen.PanelResource[staffer] = (*halogen.StoreResource[clipping, staffer])(nil)
+
+func TestAStoreResourcesPolicyNeedsTheAbilitiesOfItsPagesAndActionsAlone(t *testing.T) {
+	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png"}}}}
+	allowed := func(context.Context, *staffer) error { return nil }
+	all := func() auth.Ability[staffer] { return allowed }
+	each := func(*clipping) auth.Ability[staffer] { return allowed }
+	listing := func(policy halogen.Policy[clipping, staffer]) *halogen.StoreResource[clipping, staffer] {
+		return halogen.NewStoreResource(store, func(c *clipping) *string { return &c.Name }).
+			Policy(policy).
+			WithoutCreatePage().WithoutEditPage().
+			Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Sortable()) })
+	}
+
+	// A list of records that opens on their View page needs View, and no
+	// ability of a page it doesn't have.
+	if err := hooks(listing(halogen.Policy[clipping, staffer]{ViewAny: all, View: each}).RecordActions(action.NewViewAction())).Boot(); err != nil {
+		t.Errorf("a store resource without a create or an edit page refuses a policy without Create and Update: %v", err)
+	}
+	err := hooks(listing(halogen.Policy[clipping, staffer]{ViewAny: all})).Boot()
+	if want := "its policy leaves out Update and Delete"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a View page without View and a Delete action without Delete boot: %v", err)
+	}
+}
+
+func TestAViewOnlyStoreResourceOffersNothingThatItsPolicyLeavesOut(t *testing.T) {
+	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}}
+	allowed := func(context.Context, *staffer) error { return nil }
+	var ran []string
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", allowed).Renderer(renderer).
+		Resources(halogen.NewStoreResource(store, func(c *clipping) *string { return &c.Name }).
+			Policy(halogen.Policy[clipping, staffer]{
+				ViewAny: func() auth.Ability[staffer] { return allowed },
+				View:    func(*clipping) auth.Ability[staffer] { return allowed },
+			}).
+			WithoutCreatePage().WithoutEditPage().
+			RecordActions(action.NewViewAction()).
+			Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Sortable()) })).
+		ResourcesFunc(func(_ halogen.PanelResource[staffer], additions *halogen.ResourceAdditions[staffer]) *halogen.ResourceAdditions[staffer] {
+			return additions.
+				AddRecordAction(action.NewPanelRecordAction[staffer](pinClipping{&ran})).
+				AddBulkAction(action.NewPanelBulkAction[staffer](archiveClipping{&ran}))
+		})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.ActingAs(&staffer{ID: 1})
+
+	page := editor.Get("/admin/clippings").AssertOK()
+	if can := page.Prop[schema.RecordAbilities]("can"); !slices.Equal(can["hanoi.png"], []schema.RecordAbility{schema.RecordAbilityView}) {
+		t.Errorf("the list offers %v on hanoi.png, not view alone", can["hanoi.png"])
+	}
+	// The panel's actions need Update, which the policy leaves out.
+	if _, ok := page.Prop[map[string]map[string]any]("recordActions")["hanoi.png"]["pin"]; ok {
+		t.Error("hanoi.png's row offers the panel's pin action")
+	}
+	if bulk := page.Prop[schema.BulkActionNames]("bulkActions"); slices.Contains(bulk["hanoi.png"], "archive") {
+		t.Errorf("hanoi.png's bulk actions are %v", bulk["hanoi.png"])
+	}
+	halogentest.CallAction(editor.Client, "/admin/clippings/hanoi.png", "pin", nil).AssertNotFound()
+	halogentest.CallBulkAction(editor.Client, "/admin/clippings", "archive", []string{"hanoi.png"}, nil).AssertOK()
+	if len(ran) != 0 {
+		t.Errorf("the panel's actions ran %v", ran)
+	}
+
+	var listed []string
+	for _, ability := range panel.Abilities() {
+		if ability.Subject == "clippings" {
+			listed = append(listed, ability.Name)
+		}
+	}
+	if want := []string{"clippingPolicy::view_any", "clippingPolicy::view"}; !slices.Equal(listed, want) {
+		t.Errorf("the inventory lists %v, want %v", listed, want)
+	}
+	list := halogen.PanelAbility{Subject: "clippings", PolicyAbility: halogen.PolicyAbility{Name: "clippingPolicy::view_any"}}
+	if allows, err := panel.Allows(t.Context(), &staffer{ID: 1}, list); err != nil || allows == nil || !*allows {
+		t.Errorf("Allows answers %v, %v for the list", allows, err)
 	}
 }

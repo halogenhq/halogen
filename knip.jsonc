@@ -13,8 +13,9 @@
         "packages/conformance/src/case.gen.ts": ["types"]
     },
     "workspaces": {
-        // The root holds no code of its own: `lucide-static` is the icon list that `halogen-schema`'s tests read, and
-        // `json-schema-to-typescript` generates the demo's and Shop's props types (`props:types`).
+        // The root holds no code of its own: `lucide-static` is the icon list that the conformance package's contract
+        // test reads from the root's `node_modules`, and `json-schema-to-typescript` generates the demo's and Shop's
+        // props types (`props:types`).
         ".": { "entry": [], "project": [], "ignoreDependencies": ["lucide-static"] },
         // Core is published, so each export of its entries is one that the renderer, the conformance suites or a host
         // reads.

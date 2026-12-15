@@ -112,7 +112,7 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
 
         #[allow(dead_code)]
         fn reaches_nothing(builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
-            ::halogen::macro_support::reaches_nothing(builder)
+            ::halogen::reaches_nothing(builder)
         }
 
         use ::halogen::macro_support::finds_every_key;

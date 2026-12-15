@@ -14,7 +14,7 @@ pub mod replace_creation {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         /// An order entered by the team takes the next number, as the store's own orders
         /// do.
         async fn create_record(
@@ -74,7 +74,7 @@ pub mod replace_saving_deletion {
         policy = CustomerPolicy,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         /// Erases the customer's personal data and keeps the row that their orders point
         /// to.
         async fn delete_record(
@@ -115,7 +115,7 @@ pub mod replace_one_actions_write {
         policy = CustomerPolicy,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn record_actions(actions: Actions<Self>) -> Actions<Self> {
             actions.group(
                 ActionGroup::new()
@@ -124,6 +124,16 @@ pub mod replace_one_actions_write {
             )
         }
 
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form.components((TextInput::new(Customer::name).required().max_length(255),))
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((TextColumn::new(Customer::name).sortable().searchable(),))
+        }
+    }
+
+    impl CustomerResource {
         async fn erase(mut customer: Customer, _user: &User) -> laravel::Result<()> {
             let email = format!("erased-{}@shop.invalid", customer.id);
             update!(customer {
@@ -132,14 +142,6 @@ pub mod replace_one_actions_write {
                 phone: None
             })
             .await
-        }
-
-        fn form(form: Form<Customer>) -> Form<Customer> {
-            form.components((TextInput::new(Customer::name).required().max_length(255),))
-        }
-
-        fn table(table: Table<Customer>) -> Table<Customer> {
-            table.columns((TextColumn::new(Customer::name).sortable().searchable(),))
         }
     }
     //#endregion resources/replacing-writes/3

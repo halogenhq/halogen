@@ -23,7 +23,7 @@ pub mod add_input_resources_form {
         input = OrderInput,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 TextInput::new(Order::number)
@@ -86,7 +86,7 @@ pub mod confirm_value_typed_twice {
         input = CustomerInput,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form.components((
                 TextInput::new(Customer::name).required().max_length(255),

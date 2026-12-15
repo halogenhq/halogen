@@ -450,16 +450,16 @@ func (r *Resource[M, U]) writeImported(ctx context.Context, p *Panel[U], input m
 		request.Header.Set("Accept", "application/json")
 		req := builtRequest(request)
 		if record == nil {
-			if err := r.AuthorizeCreate(req); err != nil {
+			if err := r.authorizeCreate(req); err != nil {
 				return err
 			}
-			_, err := r.Store(req)
+			_, err := r.store(req)
 			return err
 		}
-		if err := r.Authorize(req, schema.RecordAbilityUpdate, record); err != nil {
+		if err := r.authorize(req, schema.RecordAbilityUpdate, record); err != nil {
 			return err
 		}
-		return r.Update(req, record)
+		return r.update(req, record)
 	}
 	switch {
 	case row != nil:

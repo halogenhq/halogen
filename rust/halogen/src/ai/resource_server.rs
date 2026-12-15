@@ -36,6 +36,24 @@ pub struct AiCaller<U> {
     pub credential: Credential,
 }
 
+impl<U> AiCaller<U> {
+    /// The credential by its kind and ID, which its rate limits count by: a personal access token's,
+    /// or an OAuth client's, whose tokens change as it refreshes them.
+    pub(crate) fn credential_key(&self) -> String {
+        match &self.credential {
+            Credential::AccessToken { id, .. } => format!("token:{id}"),
+            Credential::Oauth { client, .. } => format!("oauth:{client}"),
+        }
+    }
+}
+
+impl<U: PanelUser> AiCaller<U> {
+    /// The user by their key, which the rate limits of all their credentials count by together.
+    pub(crate) fn user_key(&self) -> laravel::Result<String> {
+        Ok(format!("user:{}", serde_json::to_string(&self.user.auth_id())?))
+    }
+}
+
 impl<U> std::fmt::Debug for AiCaller<U> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AiCaller")

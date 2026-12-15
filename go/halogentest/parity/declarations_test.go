@@ -11,15 +11,14 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
-// declarations are Go's implementations of the declarations of
-// conformance/parity/cases.json, by their IDs: each builds the cases of its
-// corpus file with Go's builders.
+// declarations are Go's declarations of the files of the schema corpus, by
+// their paths under conformance/corpus: each builds the builder's part of the
+// cases of its file with Go's builders.
 var declarations = halogentest.Declarations{
-	"resources/resource-names": resourceNames,
+	"v1/resource-names.json": resourceNames,
 }
 
 // The models of the declarations, with the fields their builders name.
@@ -88,7 +87,7 @@ func allowAll[M any]() halogen.Policy[M, staff] {
 
 // resourceNames is a resource whose slug and labels derive from its model's
 // name by the contract's naming rule, with no actions.
-func resourceNames(t testing.TB) []any {
+func resourceNames(t testing.TB) []halogentest.Parts {
 	resource := halogen.NewResource[HTTPLogEntry, staff]().
 		Policy(allowAll[HTTPLogEntry]()).
 		Table(func(p *HTTPLogEntry) *table.Table {
@@ -97,29 +96,8 @@ func resourceNames(t testing.TB) []any {
 		RecordActions().
 		ToolbarActions().
 		WithoutStickyFormActions()
-	if err := resource.Boot(); err != nil {
-		t.Fatal(err)
+
+	return []halogentest.Parts{
+		{Resource: new(halogentest.ResourceSchema(t, t.Context(), resource))},
 	}
-
-	return []any{map[string]any{
-		"name":     "the empty list of a resource named by the contract's rule",
-		"resource": declared(t, resource),
-		"records":  []any{},
-		"expect": []any{map[string]any{"text": map[string]any{
-			"message": "table.empty_state.heading",
-			"replace": map[string]any{"label": "http log entries"},
-		}}},
-	}}
-}
-
-// declared returns resource's schema, as a user with no field hidden from
-// them sees it.
-func declared(t testing.TB, resource halogen.ResourceSchema) schema.Resource {
-	t.Helper()
-	declared, err := resource.Declared(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return declared
 }

@@ -5,14 +5,14 @@ import {
     shownFields,
     type Action,
     type Component,
-    type FormStoreValues,
+    type FormValues,
     type OptionLabels,
     type Translator,
 } from '@halogenhq/core';
 import { actionUploadTarget } from '@halogenhq/core/upload';
 import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { alignmentOf, ModalIcon, modalText } from '@/components/actions/action-modal-header';
 import { body, runAction, runOptimistic, runUrl, type RunOptions } from '@/components/actions/action-runner';
 import { DisabledTrigger } from '@/components/actions/action-trigger';
@@ -44,9 +44,9 @@ import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { type Loaded, useRecordModal } from '@/hooks/use-record-modal';
 import { useIsBelow } from '@/hooks/use-breakpoint';
+import { useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { cn } from '@/lib/cn';
-import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
 import { toast } from '@/lib/toast';
@@ -66,7 +66,7 @@ export type ActionModalProps = {
     finalFocus: () => HTMLElement | null;
     onClosed: () => void;
     // A footer action's: the validated input of the modal that it opened from, which its own modal's fill reads.
-    parentInput?: FormStoreValues;
+    parentInput?: FormValues;
     // A footer action's: shows the server's errors in `parentInput` in the modal that it opened from.
     onInvalid?: (errors: Record<string, string>) => void;
 };
@@ -306,7 +306,7 @@ type ActionFormProps = ModalProps & {
     dirty: RefObject<boolean>;
 };
 
-type Stacked = { action: Action; input: FormStoreValues; trigger: HTMLElement };
+type Stacked = { action: Action; input: FormValues; trigger: HTMLElement };
 
 // A footer action opens its modal over this one from this modal's input, which Precognition validates first, and runs
 // in its place: once it has run, both close.
@@ -332,19 +332,20 @@ function ActionForm(props: ActionFormProps) {
     const t = useTranslator();
     const components: Component[] = action.schema ?? [];
     const fill = loaded.modal?.fill;
-    const store = useFormStore(
+    const record = useMemo(() => (fill ? filled(components, fill) : undefined), [components, fill]);
+    const store = useFormStore({
         components,
-        'create',
-        fill ? filled(components, fill) : undefined,
-        {
+        operation: 'create',
+        record,
+        endpoint: {
             method: 'post',
             url,
             ...((options.selection || options.input) && {
                 wrap: (input) => body(options.selection, { ...input, ...options.input }),
             }),
         },
-        { url: `${url}/form-state` },
-    );
+        live: { url: `${url}/form-state` },
+    });
     const [stacked, setStacked] = useState<Stacked | null>(null);
     const [stackedOpen, setStackedOpen] = useState(false);
     const content = loaded.modal?.content;

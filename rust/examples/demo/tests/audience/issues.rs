@@ -689,7 +689,7 @@ async fn the_issues_that_no_one_scheduled_come_first_either_way(app: Application
 // The save reads the issue again, locked, inside its transaction, and checks the lock again there.
 
 #[halogen::resource(model = Issue, policy = IssuePolicy, without_tenant_scope, user = User, slug = "contested-issues")]
-impl ContestedIssueResource {
+impl halogen::ResourceHooks for ContestedIssueResource {
     fn form(form: Form<Issue>) -> Form<Issue> {
         form.components((TextInput::new(Issue::subject).required(),))
     }

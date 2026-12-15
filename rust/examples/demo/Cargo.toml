@@ -56,6 +56,12 @@ tracing-subscriber = "0.3.23"
 # Yjs's updates of the post's collaborative draft, as the browsers write them (`tests/posts/collaboration.rs`).
 yrs = "0.28.2"
 
+# The HTTP cases of `conformance/http`, each a test of its own on `halogen::testing::HttpCases`' harness.
+[[test]]
+name = "conformance"
+path = "tests/conformance.rs"
+harness = false
+
 # The panel's benchmark, which `cargo bench --bench panel` runs against the database that `DATABASE_URL` names
 # (`benches/panel/main.rs`).
 [[bench]]

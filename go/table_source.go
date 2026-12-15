@@ -49,7 +49,15 @@ func (q SourceQuery) Offset() int {
 	return (q.Page - 1) * q.PerPage
 }
 
-// SourcePage holds the rows in order. Without a total a full page offers a next page.
+// Limit returns how many rows a source without a total returns at most: the
+// page's and the one after it, which tells that another page follows.
+func (q SourceQuery) Limit() int {
+	return q.PerPage + 1
+}
+
+// SourcePage holds the rows in order. With a total it holds the page's rows,
+// and without one up to the query's Limit: a row past the page offers a next
+// page.
 type SourcePage[R any] struct {
 	Rows  []R
 	Total *int
@@ -169,55 +177,46 @@ func (t *SourceTable[R, U]) query(list *bind.Table, hidden []string, q schema.Ta
 	return asked
 }
 
-func (t *SourceTable[R, U]) read(r *web.Request, query schema.TableQuery, name string) (Listing, error) {
+func (t *SourceTable[R, U]) read(r *web.Request, query schema.TableQuery, name string) (recordList, error) {
 	list, hidden, err := t.list.For(r)
 	if err != nil {
-		return Listing{}, err
+		return recordList{}, err
 	}
 	asked := t.query(list, hidden, query)
-	page, err := t.source.Records(r, asked, auth.User[U](r))
+	read, err := t.source.Records(r, asked, auth.User[U](r))
 	if err != nil {
-		return Listing{}, err
+		return recordList{}, err
 	}
 	columns := indexColumns(t.key, "", list.Withhold(list.Schema, hidden))
-	rows := make([]schema.ResourceRecord, len(page.Rows))
-	listing := Listing{Rows: make([]any, len(rows)), FilterIndicators: map[string][]schema.FilterIndicator{}}
-	for i := range page.Rows {
-		row := &page.Rows[i]
+	rows := make([]schema.ResourceRecord, len(read.Rows))
+	listed := recordList{Rows: make([]any, len(rows)), FilterIndicators: map[string][]schema.FilterIndicator{}}
+	for i := range read.Rows {
+		row := &read.Rows[i]
 		attrs, err := wireRecord(row)
 		if err != nil {
-			return Listing{}, err
+			return recordList{}, err
 		}
 		rows[i] = list.Row(row, attrs, columns)
 		if t.title != nil {
 			if rows[i][schema.RecordTitle], err = json.Marshal(t.title(row)); err != nil {
-				return Listing{}, err
+				return recordList{}, err
 			}
 		}
-		listing.Rows[i] = row
+		listed.Rows[i] = row
 	}
-	if page.Total != nil {
-		paginator := pagination.New(rows, *page.Total, pagination.Page{Number: asked.Page, Size: asked.PerPage, Name: name, URL: r.URL}).WithQueryString()
-		encoded, err := json.Marshal(paginator)
-		if err != nil {
-			return Listing{}, err
-		}
-		listing.Records.Paginator = &schema.Paginator{}
-		return listing, json.Unmarshal(encoded, listing.Records.Paginator)
+	page := r.PageNamed(name, asked.PerPage)
+	page.Number = asked.Page
+	var paginator json.Marshaler = pagination.NewSimple(rows, page).WithQueryString()
+	if read.Total != nil {
+		paginator = pagination.New(rows[:min(len(rows), asked.PerPage)], *read.Total, page).WithQueryString()
 	}
-	simple := &schema.SimplePaginator{CurrentPage: int64(asked.Page), PerPage: int64(asked.PerPage), Data: rows}
-	if len(rows) > 0 {
-		simple.From = new(int64(asked.Offset() + 1))
-		simple.To = new(int64(asked.Offset() + len(rows)))
+	var data []schema.ResourceRecord
+	if listed.Records, data, err = bind.PageRecords(paginator); err != nil {
+		return recordList{}, err
 	}
-	if len(rows) >= asked.PerPage {
-		simple.NextPageURL = new(fmt.Sprintf("?%s=%d", name, asked.Page+1))
-	}
-	if asked.Page > 1 {
-		simple.PrevPageURL = new(fmt.Sprintf("?%s=%d", name, asked.Page-1))
-	}
-	listing.Records.Simple = simple
-	return listing, nil
+	listed.Rows = listed.Rows[:len(data)]
+
+	return listed, nil
 }
 
 // Table places a source table below the page's form. Its query lives under table.

@@ -22,9 +22,9 @@ use crate::action::{
 use crate::form::input::save_alone;
 use crate::form::{Form, Operation};
 use crate::http::PanelUser;
-use crate::http::handlers::resources;
 use crate::http::precognition;
 use crate::panel::AnyPanel;
+use crate::resource::pages::{self, Run};
 use crate::schema::RECORD_TITLE;
 use crate::table::{FilterValue, PaginationMode, TAB, Table};
 use crate::{ModelResource, Resource, ResourcePage};
@@ -904,7 +904,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     /// read-only for the user and no record page offers the delete, and a `409` for a record that a
     /// save changed since `version`.
     pub(crate) async fn delete(&self, key: &str, version: Option<&str>) -> laravel::Result<()> {
-        resources::refuse_read_only(self.resource, self.user, DeleteAction::NAME, resources::Run::Record).await?;
+        pages::refuse_read_only(self.resource, self.user, DeleteAction::NAME, Run::Record).await?;
         let related = self.panel.related_resources(self.resource);
         self.resource
             .actions()
@@ -1143,11 +1143,11 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             ));
         }
         let run = match action.target {
-            ActionTarget::Record => resources::Run::Record,
-            ActionTarget::Resource => resources::Run::NoRecord,
-            ActionTarget::Records => resources::Run::Selection,
+            ActionTarget::Record => Run::Record,
+            ActionTarget::Resource => Run::NoRecord,
+            ActionTarget::Records => Run::Selection,
         };
-        resources::refuse_read_only(self.resource, self.user, &action.name, run).await
+        pages::refuse_read_only(self.resource, self.user, &action.name, run).await
     }
 
     /// Refuses with a `409` a bulk run of records whose `versions`, as a client read them, a save

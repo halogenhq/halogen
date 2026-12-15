@@ -99,7 +99,7 @@ func (pg *resourcePages[U]) updateColumn(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	var writes ResourceWrites
+	var writes anyResource
 	err = trace.authorize(r, func(r *web.Request) (err error) {
 		writes, err = pg.writes(r, record, schema.RecordAbilityUpdate)
 		return err
@@ -124,7 +124,7 @@ func (pg *resourcePages[U]) updateColumn(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	err = trace.write(written, func(w *web.Request) error {
-		return pg.transaction(w, func(w *web.Request) error { return writes.Update(w, record) })
+		return pg.transaction(w, func(w *web.Request) error { return writes.update(w, record) })
 	})
 	labels := pg.resource.Labels().In(r)
 	var toast *Notification

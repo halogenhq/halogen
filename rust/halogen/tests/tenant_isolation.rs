@@ -171,7 +171,7 @@ impl PitchPolicy {
 }
 
 #[halogen::resource(store = Pitches, policy = PitchPolicy, user = User, slug = "pitches", without_create_page)]
-impl PitchResource {
+impl halogen::StoreHooks for PitchResource {
     fn form(form: Form<Pitch>) -> Form<Pitch> {
         form.components((TextInput::new(Pitch::title).required(),))
     }

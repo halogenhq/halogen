@@ -12,7 +12,7 @@ use crate::models::{Post, Publication, Tag, User};
 /// the magazine has already is that tag, which the post takes, where the Tags list refuses it as
 /// taken.
 #[halogen::relation_manager(relationship = Post::tags, record_title_attribute = Tag::name, icon = Icon::Tags)]
-impl TagsRelationManager {
+impl halogen::RelationManagerHooks for TagsRelationManager {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
             TextInput::new(Tag::name).required().max_length(255),
@@ -34,6 +34,16 @@ impl TagsRelationManager {
             .add_with::<AttachAction>(|attach| attach.preload().search_columns([Tag::handle, Tag::name]))
     }
 
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<EditAction>().add::<DetachAction>()
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add::<DetachBulkAction>()
+    }
+}
+
+impl TagsRelationManager {
     /// An editor retagging a post types the tag they mean: one that the post's title has by that handle, or
     /// else by that name, is the tag they get, rather than a second one.
     async fn reuse_tag(data: FormData<Tag>, _user: &User) -> laravel::Result<Tag> {
@@ -53,13 +63,5 @@ impl TagsRelationManager {
             handle
         })
         .await
-    }
-
-    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<EditAction>().add::<DetachAction>()
-    }
-
-    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.add::<DetachBulkAction>()
     }
 }

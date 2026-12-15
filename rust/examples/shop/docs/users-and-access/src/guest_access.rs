@@ -43,9 +43,13 @@ pub mod declare_guest_readable_policies {
         view = true,
         record_title_attribute = Product::name
     )]
-    impl CatalogResource {
+    impl halogen::ResourceHooks for CatalogResource {
         /// Guests and the staff read the active products; admins see every product.
-        fn query(query: Builder<Product>, user: Option<&User>) -> Builder<Product> {
+        fn query(
+            query: Builder<Product>,
+            user: Option<&User>,
+            _: &(),
+        ) -> Builder<Product> {
             query.when(!user.is_some_and(User::is_admin), |query| {
                 query.filter(Product::status.eq(ProductStatus::Active))
             })

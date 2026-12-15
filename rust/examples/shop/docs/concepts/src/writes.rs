@@ -12,7 +12,7 @@ pub mod hooks_write_events {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         /// An order that left the warehouse stays on the books: cancel it instead.
         async fn before_delete(order: &Order, _user: &User) -> laravel::Result<()> {
             if !order.status.is_open() {

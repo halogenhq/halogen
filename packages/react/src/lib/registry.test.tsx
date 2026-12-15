@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { HostComponent } from '@/components/host-component';
 import { Icon } from '@/components/icon';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore } from '@/hooks/use-form-store';
 import { loadHostComponent } from '@/lib/registry';
 
 afterEach(() => {
@@ -43,7 +43,7 @@ const picker = {
 function renderForm(schema: Component[], record?: ResourceRecord) {
     const store: { current?: FormStore } = {};
     function Form() {
-        store.current = useFormStore(schema, record ? 'edit' : 'create', record);
+        store.current = useFormStore({ components: schema, operation: record ? 'edit' : 'create', record });
         return <FormRenderer store={store.current} resourceUrl="/admin/meetups" />;
     }
     render(<Form />);

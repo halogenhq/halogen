@@ -136,13 +136,13 @@ func (c *PanelColumn[U]) schema(ctx context.Context) (schema.Column, error) {
 // and columns of the panel's own. It runs once for each resource as the
 // panel checks its configuration:
 //
-//	panel.ResourcesFunc(func(resource halogen.ResourceIdentity, additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
+//	panel.ResourcesFunc(func(resource halogen.PanelResource[models.User], additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
 //		return additions.AddRecordAction(action.NewPanelRecordAction(Pin{})).AddColumn(pinned)
 //	})
 //
 // The panel fails to boot when an added action or column takes a name that
 // the resource's own actions or columns use.
-func (p *Panel[U]) ResourcesFunc(add func(resource ResourceIdentity, additions *ResourceAdditions[U]) *ResourceAdditions[U]) *Panel[U] {
+func (p *Panel[U]) ResourcesFunc(add func(resource PanelResource[U], additions *ResourceAdditions[U]) *ResourceAdditions[U]) *Panel[U] {
 	p.resourcesFuncs = append(p.resourcesFuncs, add)
 
 	return p
@@ -158,19 +158,19 @@ type boundAdditions[U auth.Authenticatable] struct {
 // bindAdditions runs the panel's ResourcesFunc for each resource that
 // booted and binds what it adds over the resource, with the problems of a
 // name that the resource's own actions or columns take.
-func (p *Panel[U]) bindAdditions(booted map[AnyResource]bool) []error {
-	p.additions = map[AnyResource]*boundAdditions[U]{}
+func (p *Panel[U]) bindAdditions(booted map[anyResource]bool) []error {
+	p.additions = map[anyResource]*boundAdditions[U]{}
 	if len(p.resourcesFuncs) == 0 {
 		return nil
 	}
 	var problems []error
-	for _, resource := range p.resources {
-		if !booted[resource] || parentOf(resource) != nil {
+	for i, resource := range p.resources {
+		if !booted[resource] || resource.isNested() {
 			continue
 		}
 		additions := &ResourceAdditions[U]{}
 		for _, add := range p.resourcesFuncs {
-			additions = add(resource, additions)
+			additions = add(p.registered[i], additions)
 		}
 		bound, err := p.bindAddition(resource, additions)
 		if err != nil {
@@ -184,8 +184,8 @@ func (p *Panel[U]) bindAdditions(booted map[AnyResource]bool) []error {
 }
 
 // bindAddition binds additions over resource.
-func (p *Panel[U]) bindAddition(resource AnyResource, additions *ResourceAdditions[U]) (*boundAdditions[U], error) {
-	target := bind.ActionTarget{User: reflect.TypeFor[U](), Resource: &bind.PanelResource{Slug: resource.Labels().Slug, RouteKey: resource.RouteKey}}
+func (p *Panel[U]) bindAddition(resource anyResource, additions *ResourceAdditions[U]) (*boundAdditions[U], error) {
+	target := bind.ActionTarget{User: reflect.TypeFor[U](), Resource: &bind.PanelResource{Slug: resource.Labels().Slug, RouteKey: resource.routeKeyOf}}
 	ownActions, ownColumns := ownNames(resource)
 	bound := &boundAdditions[U]{columns: additions.columns}
 	var problems []error
@@ -224,7 +224,7 @@ func (p *Panel[U]) bindAddition(resource AnyResource, additions *ResourceAdditio
 
 // ownNames returns the names of resource's own actions, in every place,
 // and of its table's columns.
-func ownNames(resource AnyResource) (actions, columns []string) {
+func ownNames(resource anyResource) (actions, columns []string) {
 	if lists, ok := resource.(actionLists); ok {
 		for place := range places {
 			for _, action := range bind.Actions(lists.boundActions(place)) {
@@ -232,11 +232,8 @@ func ownNames(resource AnyResource) (actions, columns []string) {
 			}
 		}
 	}
-	if listed, ok := resource.(interface{ columnNames() []string }); ok {
-		columns = listed.columnNames()
-	}
 
-	return actions, columns
+	return actions, resource.columnNames()
 }
 
 // columnNames returns the names of the resource's table's columns.
@@ -254,7 +251,7 @@ func (r *Resource[M, U]) columnNames() []string {
 
 // authorizeAddition makes bound, which a panel adds to resource, ask the
 // resource's policy for its ability before its own Authorize.
-func authorizeAddition(resource AnyResource, bound *bind.Action) {
+func authorizeAddition(resource anyResource, bound *bind.Action) {
 	own, ability := bound.Authorize, bound.Ability
 	bound.Authorize = func(ctx context.Context, record any) error {
 		var err error
@@ -262,7 +259,7 @@ func authorizeAddition(resource AnyResource, bound *bind.Action) {
 		case bind.ActionPage:
 			err = authorizeResource(ctx, resource, action.ResourceAbility(ability))
 		default:
-			err = resource.Authorize(ctx, schema.RecordAbility(ability), record)
+			err = resource.authorize(ctx, schema.RecordAbility(ability), record)
 		}
 		if err != nil || own == nil {
 			return err
@@ -274,33 +271,29 @@ func authorizeAddition(resource AnyResource, bound *bind.Action) {
 
 // authorizeResource returns nil when the user on ctx may do ability with
 // resource's records.
-func authorizeResource(ctx context.Context, resource AnyResource, ability action.ResourceAbility) error {
+func authorizeResource(ctx context.Context, resource anyResource, ability action.ResourceAbility) error {
 	switch ability {
 	case action.ResourceAbilityViewAny:
-		return resource.AuthorizeViewAny(ctx)
+		return resource.authorizeViewAny(ctx)
 	case action.ResourceAbilityCreate:
-		return resource.AuthorizeCreate(ctx)
+		return resource.authorizeCreate(ctx)
 	case action.ResourceAbilityExport:
-		if moves, ok := resource.(interface{ authorizeExport(context.Context) error }); ok {
-			return moves.authorizeExport(ctx)
-		}
+		return resource.authorizeExport(ctx)
 	case action.ResourceAbilityImport:
-		if moves, ok := resource.(interface{ authorizeImport(context.Context) error }); ok {
-			return moves.authorizeImport(ctx)
-		}
+		return resource.authorizeImport(ctx)
 	}
 
 	return auth.DenyAsNotFound()
 }
 
 // addedTo returns what the panel added to resource, nil for nothing.
-func (p *Panel[U]) addedTo(resource AnyResource) *boundAdditions[U] {
+func (p *Panel[U]) addedTo(resource anyResource) *boundAdditions[U] {
 	return p.additions[resource]
 }
 
 // additionsOf returns what the panel of ctx's request added to resource,
 // as a resource's schema reads it.
-func additionsOf[U auth.Authenticatable](ctx context.Context, resource AnyResource) *boundAdditions[U] {
+func additionsOf[U auth.Authenticatable](ctx context.Context, resource anyResource) *boundAdditions[U] {
 	if panel, ok := ctx.Value(panelKey{}).(*Panel[U]); ok {
 		return panel.addedTo(resource)
 	}

@@ -19,7 +19,7 @@ pub mod assign_members {
         navigation_sort = 1,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form.components((TextInput::new(Product::name).required(),))
         }
@@ -39,7 +39,7 @@ pub mod assign_members {
         navigation_sort = 2,
         record_title_attribute = Category::name
     )]
-    impl CategoryResource {
+    impl halogen::ResourceHooks for CategoryResource {
         fn form(form: Form<Category>) -> Form<Category> {
             form.components((TextInput::new(Category::name).required(),))
         }

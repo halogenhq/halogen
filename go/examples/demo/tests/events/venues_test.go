@@ -1,7 +1,6 @@
 package events
 
 import (
-	"context"
 	"encoding/json/jsontext"
 	"maps"
 	"net/url"
@@ -16,7 +15,6 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
@@ -196,14 +194,6 @@ func TestTheViewPageShowsTheLogisticsAndKeepsTheDetailsWithTheCommunityTeam(t *t
 	viewer.Get(show).AssertOK().
 		AssertPropMissing("record.details").
 		AssertProp("record.city", "Hanoi")
-}
-
-func TestTheCommunityTeamBooksTheVenuesThatTheNewsroomReads(t *testing.T) {
-	client := tests.New(t)
-	halogentest.AssertResourceSmoke(t, client, "admin", admin.Venues(), staff(t, client, models.RoleModerator), func(ctx context.Context) (*models.Venue, error) {
-		place := models.Venue{Name: "Smoke Hall", Address: "1 Trang Tien", City: "Hanoi", CountryCode: "VN", Capacity: 40}
-		return &place, model.Create(ctx, &place)
-	}, staff(t, client, models.RoleViewer), staff(t, client, models.RoleAuthor))
 }
 
 func TestTheVenuesShowAsCardsThatTheBrowserSortsAndSearches(t *testing.T) {

@@ -72,7 +72,7 @@ The model-column and relation traits cover every model of the framework, with no
 | Group | Items |
 |---|---|
 | Panels | `Panel`, `PanelId`, `Admin`, `is_panel`, `any_user`, `HalogenServiceProvider` |
-| Resources | `ModelResource`, `ResourceConfiguration`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RecordLessPage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite` |
+| Resources | `ResourceHooks`, `RelationManagerHooks`, `StoreHooks`, `ModelResource`, `ResourceConfiguration`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RecordLessPage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite`, `reaches_nothing` |
 | Resource capabilities | `Resource`, `ResourceIdentity`, `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization`, `ResourceActions`, `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog`, `ResourceDiscussions`, `ErasedRecord` |
 | Pages | `Page`, `PanelPage`, `RecordPage`, `NestedResource`, `PageOptions`, `PageTable`, `SubNavigation`, `SubNavigationPage`, `Dashboard`, `Cluster` |
 | Actions | `Action`, `ActionDefinition`, `ActionResult`, `BulkAction`, `BulkCollectionAction`, `Input`, `RowPatch`, `Skip`, `Fail` |
@@ -86,7 +86,7 @@ The model-column and relation traits cover every model of the framework, with no
 | Extending | `Plugin`, `AssetModule`, `ModuleTarget`, `RenderHook`, `HookComponent`, `HookRegistration`, `Renderer`, `CustomElements` |
 | Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `IntoModelColumns` |
 
-`ResourceConfiguration` configures one registration of a resource that a panel registers more than once. `ResourcePage` names one page of a resource, with the record of an Edit or View page: a typed link leads to one, and a resource's `page_heading` words one. A `page_heading` that takes a `RecordLessPage` words the List and Create pages alone. [Labels, URLs and navigation](../resources/labels-and-urls.md) shows both.
+`ResourceHooks`, `RelationManagerHooks` and `StoreHooks` are the hooks of a resource, a relation manager and a resource over a store, each a trait whose `impl` the attribute goes on. `ResourceConfiguration` configures one registration of a resource that a panel registers more than once. `ResourcePage` names one page of a resource, with the record of an Edit or View page: a typed link leads to one, and a resource's `record_heading` words one. `page_heading` takes a `RecordLessPage` and words the List and Create pages alone. [Labels, URLs and navigation](../resources/labels-and-urls.md) shows both. `reaches_nothing` narrows a query to no record, as a resource's `query` answers a guest it doesn't admit.
 
 ## The macros
 
@@ -94,10 +94,10 @@ An application invokes every macro through `halogen`. The resource and page macr
 
 | Macro | Goes on |
 |---|---|
-| `#[halogen::resource(..)]` | The `impl` block of a resource. See [`#[halogen::resource]`](../resources/definition.md). |
-| `#[halogen::page(..)]` | The `impl` block of a schema page or a record page |
+| `#[halogen::resource(..)]` | A resource's `impl ResourceHooks`, or over a store its `impl StoreHooks`. See [`#[halogen::resource]`](../resources/definition.md). |
+| `#[halogen::page(..)]` | A schema page's `impl Page` or a record page's `impl RecordPage` |
 | `#[halogen::cluster(..)]` | A cluster's unit struct |
-| `#[halogen::relation_manager(..)]` | The `impl` block of a relation manager |
+| `#[halogen::relation_manager(..)]` | A relation manager's `impl RelationManagerHooks` |
 | `#[derive(halogen::Action)]` | An action's struct, which gives it its wire name |
 | `#[derive(halogen::Input)]` | The input struct of an action, a filter's form, a dashboard's filters or a repeater's item |
 | `#[derive(halogen::Row)]` | A row of a `TableSource` |

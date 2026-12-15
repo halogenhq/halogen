@@ -97,12 +97,12 @@ mod board {
     }
 
     #[halogen::resource(model = Board, policy = BoardPolicy, record_title_attribute = Board::name)]
-    impl<U: BoardUser> BoardResource<U> {
-        fn query(query: Builder<Board>, _user: &U) -> Builder<Board> {
+    impl<U: BoardUser> halogen::ResourceHooks for BoardResource<U> {
+        fn query(query: Builder<Board>, _user: Option<&U>, _: &()) -> Builder<Board> {
             query
         }
 
-        async fn after_create(_board: &Board, _user: &U) -> laravel::Result<()> {
+        async fn after_create(_board: &Board, _input: &(), _user: &U) -> laravel::Result<()> {
             Ok(())
         }
 
@@ -124,7 +124,7 @@ mod board {
     }
 
     #[halogen::resource(model = Notice, policy = NoticePolicy)]
-    impl<U: BoardUser> NoticeResource<U> {
+    impl<U: BoardUser> halogen::ResourceHooks for NoticeResource<U> {
         fn form(form: Form<Notice>) -> Form<Notice> {
             form.components((TextInput::new(Notice::title).required(),))
         }
@@ -135,7 +135,7 @@ mod board {
     }
 
     #[halogen::relation_manager(relationship = Board::notices, title = "On this board", record_title_attribute = Notice::title)]
-    impl<U: BoardUser> NoticesRelationManager<U> {
+    impl<U: BoardUser> halogen::RelationManagerHooks for NoticesRelationManager<U> {
         fn is_visible(_owner: &Board) -> bool {
             true
         }
@@ -162,19 +162,19 @@ mod board {
     }
 
     #[halogen::page(policy = BoardPolicy::view_settings, slug = "board-settings")]
-    impl<U: BoardUser> BoardSettingsPage<U> {
+    impl<U: BoardUser> halogen::Page for BoardSettingsPage<U> {
         fn components(form: Form<BoardSettings>) -> Form<BoardSettings> {
             form.components((TextInput::new(BoardSettings::heading).required(),))
         }
 
-        async fn mount(_user: &U) -> laravel::Result<BoardSettings> {
-            Ok(BoardSettings::default())
+        async fn mount(_user: &U) -> laravel::Result<Option<BoardSettings>> {
+            Ok(Some(BoardSettings::default()))
         }
     }
 
     /// A page of each board, under its record.
-    #[halogen::page(resource = BoardResource<U>, record, policy = BoardPolicy::update)]
-    impl<U: BoardUser> BoardHeadingPage<U> {
+    #[halogen::page(resource = BoardResource<U>, policy = BoardPolicy::update)]
+    impl<U: BoardUser> halogen::RecordPage for BoardHeadingPage<U> {
         fn components(form: Form<BoardSettings>) -> Form<BoardSettings> {
             form.components((TextInput::new(BoardSettings::heading),))
         }

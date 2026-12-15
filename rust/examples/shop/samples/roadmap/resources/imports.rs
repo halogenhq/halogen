@@ -5,7 +5,7 @@
     relationship = Customer::orders,
     record_title_attribute = Order::number
 )]
-impl OrdersRelationManager {
+impl halogen::RelationManagerHooks for OrdersRelationManager {
     fn import(action: ImportAction<Order>) -> ImportAction<Order> {
         action.columns([
             ImportColumn::new(Order::number).required_mapping(),

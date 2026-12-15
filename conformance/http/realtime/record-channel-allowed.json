@@ -2,6 +2,15 @@
     "$schema": "../case.schema.json",
     "description": "An editor, whom the post's policy lets open it, subscribes to the private channel of the author's post 5 under The Forge, its primary key's, at the tenant's broadcasting endpoint, which answers Reverb's grant signed with the app's key and secret.",
     "persona": "editor",
+    "env": {
+        "BROADCAST_CONNECTION": "reverb",
+        "REVERB_APP_ID": "forge",
+        "REVERB_APP_KEY": "forge-key",
+        "REVERB_APP_SECRET": "forge-secret",
+        "REVERB_HOST": "ws.theforge.test",
+        "REVERB_PORT": "443",
+        "REVERB_SCHEME": "https"
+    },
     "steps": [
         {
             "request": {

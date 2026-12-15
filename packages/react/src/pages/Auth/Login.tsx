@@ -9,8 +9,8 @@ import { AUTH_LINK, AuthLink } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup, FieldSeparator } from '@/components/ui/field';
+import { useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
-import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
@@ -43,7 +43,7 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
     const t = useTranslator();
     const { panel } = usePage().props;
     const [frame] = useState(() => readFrame(panel.loginField));
-    const store = useFormStore(form.components, 'create', undefined, undefined, undefined, undefined, frame?.draft);
+    const store = useFormStore({ components: form.components, operation: 'create', draft: frame?.draft });
 
     useLayoutEffect(() => {
         document.querySelector(FRAME)?.closest('[data-halogen-shell]')?.remove();

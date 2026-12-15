@@ -1,7 +1,6 @@
 package audience
 
 import (
-	"context"
 	"maps"
 	"net/url"
 	"slices"
@@ -14,7 +13,6 @@ import (
 
 	"halogenhq.dev/halogen/halogentest"
 
-	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
@@ -96,28 +94,6 @@ func TestEachBlockIsValidatedByItsOwnFormUnderItsData(t *testing.T) {
 	if count, err := model.Query[models.Issue]().WhereEq("number", 999).Count(ctx); err != nil || count != 0 {
 		t.Errorf("an invalid issue was written (%d, %v)", count, err)
 	}
-}
-
-func TestTheEditorsWriteTheNewsletterThatTheStaffRead(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	staff := func(role models.Role) *models.User {
-		user, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return &user
-	}
-	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	number := int32(900)
-	halogentest.AssertResourceSmoke(t, client, "admin", admin.Issues(), staff(models.RoleEditor), func(ctx context.Context) (*models.Issue, error) {
-		number++
-		issue := models.Issue{PublicationID: forge.ID, Number: number, Subject: "Smoke"}
-		return &issue, model.Create(ctx, &issue)
-	}, staff(models.RoleModerator), staff(models.RoleViewer))
 }
 
 func TestAnIssueCarriesOneSponsorAtMostWithItsLogo(t *testing.T) {

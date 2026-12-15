@@ -36,10 +36,10 @@ func TestAnEntryShowsTheActionOfItsTypeWhateverItsName(t *testing.T) {
 			Infolist(shown)
 	}
 
-	if err := resource().RecordActions(action.NewRecordAction(shelve{})).Boot(); err != nil {
+	if err := hooks(resource().RecordActions(action.NewRecordAction(shelve{}))).Boot(); err != nil {
 		t.Fatal(err)
 	}
-	err := resource().RecordActions(action.NewRecordAction(archive{})).Boot()
+	err := hooks(resource().RecordActions(action.NewRecordAction(archive{}))).Boot()
 	if want := "its infolist's title entry shows the halogen_test.shelve action, which isn't one of its record actions"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
@@ -98,24 +98,22 @@ func TestASectionsHeaderShowsTheRecordActionsThatTheRecordOffers(t *testing.T) {
 }
 
 func TestASectionsHeaderRefusesARecordActionThatTheResourceDoesntOffer(t *testing.T) {
-	err := halogen.NewResource[entry, user]().
+	err := hooks(halogen.NewResource[entry, user]().
 		Policy(open[entry]()).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 		Infolist(func(e *entry) *infolist.Infolist {
 			return infolist.New(form.NewSection("Shelf").HeaderActions(infolist.HeaderAction[shelve]()).Schema(infolist.NewTextEntry(&e.Title)))
 		}).
-		RecordActions(action.NewRecordAction(archive{})).
-		Boot()
+		RecordActions(action.NewRecordAction(archive{}))).Boot()
 	if want := "its infolist's section shows the halogen_test.shelve action in its header, which isn't one of its record actions"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
-	err = halogen.NewResource[entry, user]().
+	err = hooks(halogen.NewResource[entry, user]().
 		Policy(open[entry]()).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 		Form(func(e *entry) *form.Form {
 			return form.New(form.NewSection("Shelf").HeaderActions(infolist.HeaderAction[archive]()).Schema(form.NewTextInput(&e.Title)))
-		}).
-		Boot()
+		})).Boot()
 	if want := "header action 1 is a record action, which only an infolist's section shows"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}

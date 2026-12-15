@@ -12,7 +12,7 @@ use laravel::auth::Access;
 use support::{Category, CategoryPolicy, Post, PostPolicy, User};
 
 #[halogen::resource(model = Post, policy = PostPolicy)]
-impl PostResource {
+impl halogen::ResourceHooks for PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -23,7 +23,7 @@ impl PostResource {
 }
 
 #[halogen::resource(model = Category, policy = CategoryPolicy)]
-impl CategoryResource {
+impl halogen::ResourceHooks for CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form
     }

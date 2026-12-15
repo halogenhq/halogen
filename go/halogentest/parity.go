@@ -10,59 +10,115 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"halogenhq.dev/halogen/schema"
 )
 
-// Declarations is Go's half of builder parity: each declaration of conformance/parity/cases.json
-// that Go builds, by its ID, such as "forms/text-input", with the function that builds its corpus
-// file's cases with the real builders. A function returns the cases as values that encode to the
-// file's JSON, in order.
-type Declarations map[string]func(t testing.TB) []any
+// Declarations is Go's half of builder parity: each file of the schema corpus that Go builds, by
+// its path under conformance/corpus, such as "v1/text-input.json", with the function that builds
+// the builder's part of each of its cases with the real builders, in the file's order.
+type Declarations map[string]func(t testing.TB) []Parts
 
-// Parity is builder parity's data: the cases of conformance/parity/cases.json, Go's entries of
-// known-missing.json, and the frozen corpus that each case's declaration must build.
+// Parts is the builder's part of a case of the schema corpus: the form, infolist, resource,
+// dashboard and widget data that the case holds, which builder parity compares. What a page or a
+// test gives the case, such as its name, its records and what it expects to see, stays out.
+type Parts struct {
+	Form      *schema.Form      `json:"form,omitzero"`
+	Infolist  *schema.Infolist  `json:"infolist,omitzero"`
+	Resource  *schema.Resource  `json:"resource,omitzero"`
+	Dashboard *schema.Dashboard `json:"dashboard,omitzero"`
+	// Data is each widget's data, by the widget's name.
+	Data map[string]any `json:"data,omitzero"`
+}
+
+// builderParts are the members of a corpus case that a declaration builds.
+var builderParts = []string{"form", "infolist", "resource", "dashboard", "data"}
+
+// pageFilled are the members of a dashboard that the page that serves it fills in.
+var pageFilled = []string{"url", "widgets"}
+
+// Parity is builder parity's data: the files of the frozen corpus, and Go's entries of
+// conformance/parity's known-missing.json and accepted.json.
 type Parity struct {
 	conformance string
-	cases       []parityCase
+	files       []string
 	missing     []missing
+	accepted    []accepted
 }
 
-type parityCase struct {
-	Declaration string `json:"declaration"`
-	Corpus      string `json:"corpus"`
-	// Overrides holds each language's accepted difference, under the language's name.
-	Overrides map[string]jsontext.Value `json:",embed"`
-}
-
-// override is a language's accepted difference from a frozen file: the values it builds at JSON
-// pointers into the file's cases, and why.
-type override struct {
-	Replace map[string]jsontext.Value `json:"replace"`
-	Note    string                    `json:"note"`
-}
-
+// missing is a corpus file that a language doesn't build yet, named without its version
+// directory and .json, with the phase that will.
 type missing struct {
-	Language    string `json:"language"`
-	Declaration string `json:"declaration"`
-	Phase       string `json:"phase"`
+	Language string `json:"language"`
+	File     string `json:"file"`
+	Phase    string `json:"phase"`
+	Corpus   string `json:"-"`
 }
 
-// ReadParity reads builder parity's cases and Go's known-missing entries from conformance, the
-// repository's conformance directory, and fails t when they can't be read.
+// accepted is a language's accepted difference from a corpus file, named as missing names it:
+// the values that it builds at JSON pointers into the file's cases, and why.
+type accepted struct {
+	Language string                    `json:"language"`
+	File     string                    `json:"file"`
+	Replace  map[string]jsontext.Value `json:"replace"`
+	Note     string                    `json:"note"`
+	Corpus   string                    `json:"-"`
+}
+
+// corpusPath is the path under conformance/corpus, as Declarations keys it, of the file that
+// known-missing.json and accepted.json name, in the schema version that the builders write.
+func corpusPath(file string) string {
+	return fmt.Sprintf("v%d/%s.json", schema.VersionNumber, file)
+}
+
+// ReadParity reads the files of the corpus and Go's entries of known-missing.json and
+// accepted.json from conformance, the repository's conformance directory, and fails t when they
+// can't be read or an accepted difference doesn't say why.
 func ReadParity(t testing.TB, conformance string) *Parity {
 	t.Helper()
-	var cases struct {
-		Cases []parityCase `json:"cases"`
+	parity := &Parity{conformance: conformance}
+	corpus := filepath.Join(conformance, "corpus")
+	versions, err := os.ReadDir(corpus)
+	if err != nil {
+		t.Fatal(err)
 	}
-	readJSON(t, filepath.Join(conformance, "parity", "cases.json"), &cases)
+	for _, version := range versions {
+		if !version.IsDir() {
+			continue
+		}
+		files, err := os.ReadDir(filepath.Join(corpus, version.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range files {
+			if strings.HasSuffix(file.Name(), ".json") {
+				parity.files = append(parity.files, version.Name()+"/"+file.Name())
+			}
+		}
+	}
 	var known struct {
 		Missing []missing `json:"missing"`
 	}
 	readJSON(t, filepath.Join(conformance, "parity", "known-missing.json"), &known)
-	parity := &Parity{conformance: conformance, cases: cases.Cases}
 	for _, entry := range known.Missing {
 		if entry.Language == language {
+			entry.Corpus = corpusPath(entry.File)
 			parity.missing = append(parity.missing, entry)
 		}
+	}
+	var differences struct {
+		Accepted []accepted `json:"accepted"`
+	}
+	readJSON(t, filepath.Join(conformance, "parity", "accepted.json"), &differences)
+	for _, entry := range differences.Accepted {
+		if entry.Language != language {
+			continue
+		}
+		if strings.TrimSpace(entry.Note) == "" {
+			t.Fatalf("accepted.json's go difference of %s has no note: an accepted difference says why", entry.File)
+		}
+		entry.Corpus = corpusPath(entry.File)
+		parity.accepted = append(parity.accepted, entry)
 	}
 
 	return parity
@@ -79,79 +135,41 @@ func readJSON(t testing.TB, path string, into any) {
 	}
 }
 
-// overrides returns each language's accepted difference of c, which must say why it differs.
-func (c parityCase) overrides() (map[string]override, error) {
-	out := map[string]override{}
-	for name, value := range c.Overrides {
-		var accepted override
-		if err := json.Unmarshal(value, &accepted, json.RejectUnknownMembers(true)); err != nil {
-			return nil, fmt.Errorf("%s's %s override isn't { replace, note }: %w", c.Declaration, name, err)
-		}
-		if strings.TrimSpace(accepted.Note) == "" {
-			return nil, fmt.Errorf("%s's %s override has no note: an accepted difference says why", c.Declaration, name)
-		}
-		out[name] = accepted
-	}
-
-	return out, nil
-}
-
-// AssertCoverage fails t unless every case is built in built or listed for Go in known-missing.json,
-// with the phase that will build it, no case is both, every declaration built is a case, and every
-// file of the corpus is a case.
+// AssertCoverage fails t unless every file of the corpus is built in built or listed for Go in
+// known-missing.json, with the phase that will build it, and not both, every declaration and
+// every known-missing entry names a file of the corpus, and every accepted difference is of a
+// file that Go builds.
 func (p *Parity) AssertCoverage(t testing.TB, built Declarations) {
 	t.Helper()
 	var problems []string
-	named := map[string]bool{}
-	for _, c := range p.cases {
-		named[c.Declaration] = true
-		listed := slices.ContainsFunc(p.missing, func(entry missing) bool { return entry.Declaration == c.Declaration })
-		_, isBuilt := built[c.Declaration]
+	listed := func(file string) bool {
+		return slices.ContainsFunc(p.missing, func(entry missing) bool { return entry.Corpus == file })
+	}
+	for _, file := range p.files {
+		_, isBuilt := built[file]
 		switch {
-		case !isBuilt && !listed:
-			problems = append(problems, c.Declaration+" has no implementation and no known-missing entry")
-		case isBuilt && listed:
-			problems = append(problems, c.Declaration+" is built, so it leaves known-missing.json")
-		}
-		if _, err := c.overrides(); err != nil {
-			problems = append(problems, err.Error())
+		case !isBuilt && !listed(file):
+			problems = append(problems, file+" has no declaration and no known-missing entry")
+		case isBuilt && listed(file):
+			problems = append(problems, file+" is built, so it leaves known-missing.json")
 		}
 	}
-	for _, id := range slices.Sorted(maps.Keys(built)) {
-		if !named[id] {
-			problems = append(problems, id+" is built but is no case of parity/cases.json")
+	for _, file := range slices.Sorted(maps.Keys(built)) {
+		if !slices.Contains(p.files, file) {
+			problems = append(problems, file+" is declared but is no file of the corpus")
 		}
 	}
 	for _, entry := range p.missing {
-		if !named[entry.Declaration] {
-			problems = append(problems, "known-missing.json lists "+entry.Declaration+", which is no case")
+		if !slices.Contains(p.files, entry.Corpus) {
+			problems = append(problems, "known-missing.json lists "+entry.Corpus+", which is no file of the corpus")
 		}
 		if strings.TrimSpace(entry.Phase) == "" {
-			problems = append(problems, "known-missing.json names no phase for "+entry.Declaration)
+			problems = append(problems, "known-missing.json names no phase for "+entry.Corpus)
 		}
 	}
-	mapped := map[string]bool{}
-	for _, c := range p.cases {
-		mapped[c.Corpus] = true
-	}
-	corpus := filepath.Join(p.conformance, "corpus")
-	versions, err := os.ReadDir(corpus)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, version := range versions {
-		if !version.IsDir() {
-			continue
-		}
-		files, err := os.ReadDir(filepath.Join(corpus, version.Name()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, file := range files {
-			name := version.Name() + "/" + file.Name()
-			if !mapped[name] {
-				problems = append(problems, "the corpus file "+name+" is no case of parity/cases.json")
-			}
+	for _, entry := range p.accepted {
+		if _, ok := built[entry.Corpus]; !ok {
+			problems = append(problems, "accepted.json accepts a difference of "+entry.Corpus+", which Go doesn't build")
 		}
 	}
 	if len(problems) > 0 {
@@ -159,82 +177,26 @@ func (p *Parity) AssertCoverage(t testing.TB, built Declarations) {
 	}
 }
 
-// AssertBuilds fails t unless each declaration in built builds its corpus file's cases exactly, with
-// the values of Go's accepted difference in place of the file's, and each part of each case that it
-// builds is what the contract describes. The expected values are the frozen file's, which come from
-// the contract and its rules, never from one language's output.
+// AssertBuilds fails t unless each declaration in built builds the builder's part of each case of
+// its corpus file exactly, with the values of Go's accepted differences in place of the file's,
+// and each part that it builds is what the contract describes. The expected values are the frozen
+// file's, which come from the contract and its rules, never from one language's output.
 func (p *Parity) AssertBuilds(t testing.TB, built Declarations) {
 	t.Helper()
 	var failures []string
-	for _, c := range p.cases {
-		build, ok := built[c.Declaration]
-		if !ok {
+	for _, file := range slices.Sorted(maps.Keys(built)) {
+		expected, err := p.cases(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cases := built[file](t)
+		if len(cases) != len(expected) {
+			failures = append(failures, fmt.Sprintf("%s: the declaration builds %d cases, and the file holds %d", file, len(cases), len(expected)))
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(p.conformance, "corpus", filepath.FromSlash(c.Corpus)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		file, err := decode(data)
-		if err != nil {
-			t.Fatalf("%s: %v", c.Corpus, err)
-		}
-		expected := dig(file, "cases")
-		overrides, err := c.overrides()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if accepted, ok := overrides[language]; ok {
-			for _, at := range slices.Sorted(maps.Keys(accepted.Replace)) {
-				value, err := decode(accepted.Replace[at])
-				if err != nil {
-					t.Fatalf("%s's go override at %s: %v", c.Corpus, at, err)
-				}
-				if _, ok := pointer(expected, at); !ok {
-					t.Fatalf("%s's go override replaces %s, which isn't there", c.Corpus, at)
-				}
-				if err := replace(expected, at, value); err != nil {
-					t.Fatalf("%s's go override: %v", c.Corpus, err)
-				}
-			}
-		}
-		cases := build(t)
-		encoded, err := json.Marshal(cases)
-		if err != nil {
-			failures = append(failures, fmt.Sprintf("%s (%s): the cases don't encode: %v", c.Corpus, c.Declaration, err))
-			continue
-		}
-		actual, err := decode(encoded)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if at, differs := difference(expected, actual, ""); differs {
-			name := ""
-			if index := strings.Split(at, "/"); len(index) > 1 {
-				if n, ok := pointer(expected, "/"+index[1]+"/name"); ok {
-					name = fmt.Sprintf(", in the case %v", n)
-				}
-			}
-			want, _ := pointer(expected, at)
-			got, _ := pointer(actual, at)
-			failures = append(failures, fmt.Sprintf("%s (%s): the builders differ at %s%s: expected %s, built %s",
-				c.Corpus, c.Declaration, at, name, encode(want), encode(got)))
-			continue
-		}
-		var built []jsontext.Value
-		if err := json.Unmarshal(encoded, &built); err != nil {
-			t.Fatal(err)
-		}
-		for i, value := range built {
-			parts, err := CorpusParts(value)
-			if err != nil {
-				failures = append(failures, fmt.Sprintf("%s (%s), case %d: %v", c.Corpus, c.Declaration, i, err))
-				continue
-			}
-			for _, part := range parts {
-				if err := Validate(part.Definition, part.Value); err != nil {
-					failures = append(failures, fmt.Sprintf("%s (%s), case %d, %s: %v", c.Corpus, c.Declaration, i, part.Name, err))
-				}
+		for i, parts := range cases {
+			if failure := compareCase(file, i, expected[i], parts); failure != "" {
+				failures = append(failures, failure)
 			}
 		}
 	}
@@ -242,4 +204,116 @@ func (p *Parity) AssertBuilds(t testing.TB, built Declarations) {
 		t.Fatalf("the builders no longer build the frozen corpus, whose files never change:\n  %s",
 			strings.Join(failures, "\n  "))
 	}
+}
+
+// cases returns the cases of the corpus file, each as JSON values by member, with Go's accepted
+// differences in place of the file's values.
+func (p *Parity) cases(file string) ([]map[string]any, error) {
+	data, err := os.ReadFile(filepath.Join(p.conformance, "corpus", filepath.FromSlash(file)))
+	if err != nil {
+		return nil, err
+	}
+	decoded, err := decode(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	expected := dig(decoded, "cases")
+	for _, entry := range p.accepted {
+		if entry.Corpus != file {
+			continue
+		}
+		for _, at := range slices.Sorted(maps.Keys(entry.Replace)) {
+			value, err := decode(entry.Replace[at])
+			if err != nil {
+				return nil, fmt.Errorf("%s's go difference at %s: %w", file, at, err)
+			}
+			if _, ok := pointer(expected, at); !ok {
+				return nil, fmt.Errorf("%s's go difference replaces %s, which isn't there", file, at)
+			}
+			if err := replace(expected, at, value); err != nil {
+				return nil, fmt.Errorf("%s's go difference: %w", file, err)
+			}
+		}
+	}
+	list, ok := expected.([]any)
+	if !ok {
+		return nil, fmt.Errorf("%s holds no list of cases", file)
+	}
+	cases := make([]map[string]any, len(list))
+	for i, item := range list {
+		if cases[i], ok = item.(map[string]any); !ok {
+			return nil, fmt.Errorf("%s's case %d isn't an object", file, i)
+		}
+	}
+
+	return cases, nil
+}
+
+// compareCase returns why parts, the builder's part that a declaration built for the case at
+// index of file, isn't the case's, or "" when it is, and the contract describes each part.
+func compareCase(file string, index int, expected map[string]any, parts Parts) string {
+	at := fmt.Sprintf("%s, case %d (%v)", file, index, expected["name"])
+	encoded, err := json.Marshal(parts)
+	if err != nil {
+		return fmt.Sprintf("%s: the parts don't encode: %v", at, err)
+	}
+	decoded, err := decode(encoded)
+	if err != nil {
+		return fmt.Sprintf("%s: %v", at, err)
+	}
+	got, _ := decoded.(map[string]any)
+	want := map[string]any{}
+	for _, member := range builderParts {
+		if value, ok := expected[member]; ok {
+			want[member] = value
+		}
+	}
+	if wanted, made := slices.Sorted(maps.Keys(want)), slices.Sorted(maps.Keys(got)); !slices.Equal(wanted, made) {
+		return fmt.Sprintf("%s: the declaration builds %v, and the case holds %v", at, made, wanted)
+	}
+	// The page that serves a dashboard fills in its URL and the widgets that it shows, which the
+	// contract's check takes from the case.
+	served := map[string]any{}
+	if dashboard, ok := want["dashboard"].(map[string]any); ok {
+		declared := maps.Clone(dashboard)
+		for _, key := range pageFilled {
+			if value, ok := declared[key]; ok {
+				served[key] = value
+				delete(declared, key)
+			}
+		}
+		want["dashboard"] = declared
+	}
+	builtDashboard, _ := got["dashboard"].(map[string]any)
+	for _, key := range pageFilled {
+		delete(builtDashboard, key)
+	}
+	if path, differs := difference(want, got, ""); differs {
+		holds, _ := pointer(want, path)
+		builds, _ := pointer(got, path)
+		return fmt.Sprintf("%s: the builders differ at %s: expected %s, built %s", at, path, encode(holds), encode(builds))
+	}
+	if builtDashboard != nil {
+		maps.Copy(builtDashboard, served)
+	}
+	// The case's widgets say which component each widget's data is for.
+	if widgets, ok := expected["widgets"]; ok {
+		got["widgets"] = widgets
+	}
+	checked, err := json.Marshal(got)
+	if err != nil {
+		return fmt.Sprintf("%s: %v", at, err)
+	}
+	contracted, err := CorpusParts(checked)
+	if err != nil {
+		return fmt.Sprintf("%s: %v", at, err)
+	}
+	var problems []string
+	for _, part := range contracted {
+		if err := Validate(part.Definition, part.Value); err != nil {
+			problems = append(problems, fmt.Sprintf("%s, %s: %v", at, part.Name, err))
+		}
+	}
+
+	return strings.Join(problems, "\n  ")
 }

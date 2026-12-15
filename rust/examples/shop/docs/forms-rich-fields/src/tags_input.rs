@@ -13,7 +13,7 @@ pub mod usage {
         policy = CustomerPolicy,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form.components((
                 TextInput::new(Customer::name).required().max_length(255),
@@ -33,7 +33,7 @@ pub mod usage {
     //#endregion forms/tags-input/1
 
     pub fn form(form: halogen::form::Form<Customer>) -> halogen::form::Form<Customer> {
-        CustomerResource::form(form)
+        <CustomerResource as halogen::ResourceHooks>::form(form)
     }
 }
 

@@ -13,7 +13,7 @@ use crate::models::{Category, Post, PostPolicy, Stage, Tag, User};
 /// A moderator or a viewer writes nothing, so their record has no Posts tab. An admin exports one
 /// writer's posts, with the fee of each, for their fee review.
 #[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title, icon = Icon::Newspaper)]
-impl PostsRelationManager {
+impl halogen::RelationManagerHooks for PostsRelationManager {
     async fn badge(owner: &User) -> laravel::Result<Option<Badge>> {
         let posts = owner.posts().count().await?;
         Ok((posts > 0).then(|| Badge::new(posts)))

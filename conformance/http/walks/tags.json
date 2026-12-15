@@ -1,0 +1,66 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor, who curates the tags, lists them and deletes one from the list; a contributor is refused the list, and a viewer, who reads it, is refused a tag's delete.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags",
+                "persona": "contributor"
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/tags",
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/tags/1/actions/delete",
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 403
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/tags/1/actions/delete",
+                "inertia": true,
+                "from": "/admin/forge/tags"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/tags"
+            }
+        }
+    ]
+}

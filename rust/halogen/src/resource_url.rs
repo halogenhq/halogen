@@ -3,13 +3,12 @@
 use std::fmt;
 
 use laravel::auth::Authenticatable;
-use laravel::url::{self, RouteParam};
+use laravel::url::RouteParam;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::PanelId;
 use crate::form::Operation;
-use crate::http::handlers::dashboard;
 use crate::panel::CURRENT_URL;
 use crate::resource::key_segment;
 use crate::tenancy;
@@ -146,7 +145,7 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
     pub fn url<U: Authenticatable + Serialize, P: PanelId>(&self, slug: &str) -> laravel::Result<String> {
         let panel = match tenancy::current_url_in::<P>() {
             Some(tenant) => tenant,
-            None => url::route(dashboard::show::<U, P>, ())?,
+            None => crate::http::home_url::<U, P>()?,
         };
         Ok(self.under(&panel, slug))
     }

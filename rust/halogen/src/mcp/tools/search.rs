@@ -38,7 +38,7 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments)
             resources.push(resource);
         }
     }
-    let found = exposed::search(&call.caller.user, &resources, Interface::Mcp, &query).await?;
+    let found = exposed::search(&call.caller.ai.user, &resources, Interface::Mcp, &query).await?;
     let results: Vec<Hit> = found
         .into_iter()
         .flat_map(|found| {

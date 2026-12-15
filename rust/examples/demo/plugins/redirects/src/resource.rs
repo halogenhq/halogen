@@ -36,7 +36,7 @@ impl ResourceConfiguration for Placement {
     record_title_attribute = Redirect::from_path,
     configuration = Placement
 )]
-impl<U: RedirectsUser> RedirectResource<U> {
+impl<U: RedirectsUser> halogen::ResourceHooks for RedirectResource<U> {
     fn form(form: Form<Redirect>) -> Form<Redirect> {
         form.components((
             // Kept as Check a link reads a link, so that a reader's link finds it with its host, its

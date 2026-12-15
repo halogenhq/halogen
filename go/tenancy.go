@@ -21,14 +21,6 @@ import (
 	"halogenhq.dev/halogen/tenancy"
 )
 
-// ResourceTenancy is how a resource's records belong to the tenants of a
-// panel with tenants, which every resource of such a panel declares.
-type ResourceTenancy interface {
-	// HasTenantOwnership reports whether the resource declares what holds
-	// its records' tenant, or that its records belong to none.
-	HasTenantOwnership() bool
-}
-
 // tenantOf returns the tenant of ctx's request, once the panel identified
 // it, or of the request that dispatched ctx's job.
 func tenantOf(ctx context.Context) (tenant.Current, bool) {
@@ -215,7 +207,7 @@ func (t *tenants[U, T]) boot(attribute string) error {
 		return fmt.Errorf("its tenants, %s: %w", tenants.Name(), err)
 	}
 	t.keyColumn, t.segmentColumn = key, key
-	if named, ok := any(new(T)).(interface{ RouteKeyName() string }); ok {
+	if named, ok := any(new(T)).(routeKeyNamer); ok {
 		t.segmentColumn = named.RouteKeyName()
 	}
 	if attribute != "" {

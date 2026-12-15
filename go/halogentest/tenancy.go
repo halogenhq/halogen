@@ -45,7 +45,7 @@ import (
 //	halogentest.AssertTenantIsolation(t, client, "admin", admin.Posts(), editor, forge, &anvilPost)
 func AssertTenantIsolation[M any, U auth.Authenticatable, T any](t testing.TB, client *laraveltest.Client, panel string, resource *halogen.Resource[M, U], user *U, ownTenant *T, other *M) {
 	t.Helper()
-	assertIsolation(newTenantKit(t, client, panel, resource, user, ownTenant), other)
+	assertIsolation(newTenantKit[M](t, client, panel, resource, user, ownTenant), other)
 }
 
 // StoredRecords reads the records that a record store keeps, past every
@@ -63,9 +63,9 @@ type StoredRecords[M any] interface {
 // model's table.
 //
 //	halogentest.AssertStoreTenantIsolation(t, client, "desk", pitches, stored, editor, forge, &anvilPitch)
-func AssertStoreTenantIsolation[M any, U auth.Authenticatable, T any](t testing.TB, client *laraveltest.Client, panel string, resource *halogen.Resource[M, U], stored StoredRecords[M], user *U, ownTenant *T, other *M) {
+func AssertStoreTenantIsolation[M any, U auth.Authenticatable, T any](t testing.TB, client *laraveltest.Client, panel string, resource *halogen.StoreResource[M, U], stored StoredRecords[M], user *U, ownTenant *T, other *M) {
 	t.Helper()
-	kit := newTenantKit(t, client, panel, resource, user, ownTenant)
+	kit := newTenantKit[M](t, client, panel, resource, user, ownTenant)
 	kit.store = stored
 	assertIsolation(kit, other)
 }
@@ -106,9 +106,9 @@ func assertIsolation[M any, U auth.Authenticatable, T any](kit *tenantKit[M, U, 
 //     map[string]any{"name": "Ours", "handle": "ours", "publication_id": anvil.ID})
 func AssertTenantOwns[M any, U auth.Authenticatable, T any](t testing.TB, client *laraveltest.Client, panel string, resource *halogen.Resource[M, U], user *U, ownTenant *T, forged map[string]any, foreign ...map[string]any) {
 	t.Helper()
-	kit := newTenantKit(t, client, panel, resource, user, ownTenant)
+	kit := newTenantKit[M](t, client, panel, resource, user, ownTenant)
 	creating := kit.route("create")
-	if resource.IsSimple() {
+	if kit.hook.IsSimple() {
 		creating = kit.route("index") + "?create=1"
 	}
 
@@ -144,10 +144,13 @@ func AssertTenantOwns[M any, U auth.Authenticatable, T any](t testing.TB, client
 // tenantKit is the requests of the tenancy assertions, as a user under their own tenant, in the
 // panel that registers a resource.
 type tenantKit[M any, U auth.Authenticatable, T any] struct {
-	t        testing.TB
-	client   *laraveltest.Client
-	panel    string
-	resource *halogen.Resource[M, U]
+	t      testing.TB
+	client *laraveltest.Client
+	panel  string
+	// resource is the value that NewResource or NewStoreResource returned,
+	// and hook what the kit reads of it beyond its public API.
+	resource halogen.PanelResource[U]
+	hook     testhook.Resource
 	slug     string
 	tenant   *T
 	user     *U
@@ -157,16 +160,17 @@ type tenantKit[M any, U auth.Authenticatable, T any] struct {
 	store StoredRecords[M]
 }
 
-func newTenantKit[M any, U auth.Authenticatable, T any](t testing.TB, client *laraveltest.Client, panel string, resource *halogen.Resource[M, U], user *U, ownTenant *T) *tenantKit[M, U, T] {
+func newTenantKit[M any, U auth.Authenticatable, T any](t testing.TB, client *laraveltest.Client, panel string, resource halogen.PanelResource[U], user *U, ownTenant *T) *tenantKit[M, U, T] {
 	t.Helper()
-	if err := resource.Boot(); err != nil {
+	hook := hooked(t, resource)
+	if err := hook.Boot(); err != nil {
 		t.Fatalf("the tenancy assertions' resource doesn't boot: %v", err)
 	}
 	browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
 		return WithMultiFactorChallengePassed(ctx, user)
 	})
 
-	return &tenantKit[M, U, T]{t: t, client: client, panel: panel, resource: resource, slug: resource.Labels().Slug, tenant: ownTenant, user: user, browser: browser}
+	return &tenantKit[M, U, T]{t: t, client: client, panel: panel, resource: resource, hook: hook, slug: resource.Labels().Slug, tenant: ownTenant, user: user, browser: browser}
 }
 
 // url returns the absolute URL of the panel's route name, under the tenant, with params: on the
@@ -224,11 +228,11 @@ type otherRecord struct {
 // other returns record as the assertions read it.
 func (k *tenantKit[M, U, T]) other(record *M) otherRecord {
 	k.t.Helper()
-	key, err := k.resource.RouteKey(record)
+	key, err := k.hook.RouteKey(record)
 	if err != nil {
 		k.t.Fatalf("the %s record has no route key: %v", k.slug, err)
 	}
-	primary, err := k.resource.RecordKey(record)
+	primary, err := k.hook.RecordKey(record)
 	if err != nil {
 		k.t.Fatalf("the %s record has no key: %v", k.slug, err)
 	}
@@ -241,7 +245,7 @@ func (k *tenantKit[M, U, T]) other(record *M) otherRecord {
 		k.t.Fatal(err)
 	}
 	title := key
-	declared, err := k.resource.Declared(auth.WithUser(k.client.Context(), k.user))
+	declared, err := k.hook.Declared(auth.WithUser(k.client.Context(), k.user))
 	if err == nil && declared.RecordTitleAttribute != nil {
 		if text, ok := values[*declared.RecordTitleAttribute].(string); ok && text != "" {
 			title = text
@@ -395,7 +399,7 @@ func (k *tenantKit[M, U, T]) lists(record otherRecord) {
 // pages asserts that its View and edit pages are a 404.
 func (k *tenantKit[M, U, T]) pages(record otherRecord) {
 	k.t.Helper()
-	if !k.resource.IsSimple() {
+	if !k.hook.IsSimple() {
 		k.expect(k.browser.Get(k.route("show", "record", record.key)), "View page", isNotFound)
 		k.expect(k.browser.Get(k.route("edit", "record", record.key)), "edit page", isNotFound)
 	}

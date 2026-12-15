@@ -5,7 +5,7 @@ use halogen::table::{Table, TextColumn};
 use support::{Post, PostPolicy, User};
 
 #[halogen::resource(model = Post, policy = PostPolicy, user = User)]
-impl PostResource {
+impl halogen::ResourceHooks for PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::titel).required(), Toggle::new(Post::published)))
     }

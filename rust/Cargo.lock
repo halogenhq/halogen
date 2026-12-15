@@ -1592,6 +1592,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "escape8259"
+version = "0.5.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9f1f0d310082fd5de539d4f41601182241147498444a7695c520288a0cdbead6"
+
+[[package]]
 name = "event-listener"
 version = "5.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1960,6 +1966,7 @@ dependencies = [
  "jsonschema",
  "jsonwebtoken",
  "laravel-rust",
+ "libtest-mimic",
  "mime_guess",
  "p256",
  "palette",
@@ -2236,6 +2243,7 @@ name = "halogen-shop-docs-previews"
 version = "0.3.0"
 dependencies = [
  "halogen",
+ "halogen-react",
  "halogen-shop",
  "halogen-shop-docs-actions",
  "halogen-shop-docs-forms",
@@ -2252,9 +2260,10 @@ dependencies = [
  "halogen-shop-docs-tables-filters",
  "halogen-shop-docs-widgets",
  "laravel-rust",
+ "libtest-mimic",
  "pulldown-cmark",
- "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -3854,6 +3863,18 @@ dependencies = [
  "cc",
  "pkg-config",
  "vcpkg",
+]
+
+[[package]]
+name = "libtest-mimic"
+version = "0.8.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "14e6ba06f0ade6e504aff834d7c34298e5155c6baca353cc6a4aaff2f9fd7f33"
+dependencies = [
+ "anstream",
+ "anstyle",
+ "clap",
+ "escape8259",
 ]
 
 [[package]]

@@ -37,3 +37,9 @@ pulldown-cmark = { version = "0.13.6", default-features = false }
 serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
 # The samples the compiler rejects, `tests/compile_fail`.
 trybuild = "1"
+
+# Shop's smoke cases, `conformance/http/smoke`, each a test of its own on `halogen::testing::HttpCases`' harness.
+[[test]]
+name = "smoke"
+path = "tests/smoke.rs"
+harness = false

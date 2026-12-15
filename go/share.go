@@ -152,13 +152,13 @@ type navigationEntry struct {
 // under base, for the command palette's create items: the create page, or a
 // simple resource's list with its create modal open. A nested resource
 // creates its records under a parent record, so it has none.
-func creatable(r *web.Request, base string, resources []AnyResource) ([]schema.CreatableResource, error) {
+func creatable[U auth.Authenticatable](r *web.Request, base string, resources []resourceFor[U]) ([]schema.CreatableResource, error) {
 	found := []schema.CreatableResource{}
 	for _, resource := range resources {
-		if parentOf(resource) != nil {
+		if resource.isNested() {
 			continue
 		}
-		creates, err := isAllowed(resource.AuthorizeCreate(r))
+		creates, err := isAllowed(resource.authorizeCreate(r))
 		if err != nil {
 			return nil, err
 		}
@@ -167,7 +167,7 @@ func creatable(r *web.Request, base string, resources []AnyResource) ([]schema.C
 		}
 		labels := resource.Labels().In(r)
 		url := base + "/" + labels.Slug + "/create"
-		if resource.IsSimple() {
+		if resource.isSimple() {
 			url = base + "/" + labels.Slug + "?create=1"
 		}
 		found = append(found, schema.CreatableResource{ModelLabel: labels.ModelLabel, URL: url})
@@ -192,9 +192,9 @@ func (s *panelShell[U]) navigation(r *web.Request, targets []navigationTarget) (
 // resource or a custom page that counts something.
 func (s *panelShell[U]) hasBadges(user *U, targets []navigationTarget) bool {
 	badged := func(target any) bool {
-		switch target := target.(type) {
-		case ResourceNavigationBadge:
-			return target.HasNavigationBadge()
+		switch target := targetOf[U](target).(type) {
+		case anyResource:
+			return target.hasNavigationBadge()
 		case *CustomPage[U]:
 			return target.badge != nil
 		case badgedPage:
@@ -343,15 +343,6 @@ func (s *panelShell[U]) badges(ctx context.Context, targets []navigationTarget) 
 	}
 
 	return badges, nil
-}
-
-// placeOf returns where the sidebar shows resource's item.
-func placeOf(resource AnyResource) NavigationPlace {
-	if placed, ok := resource.(ResourceNavigationPlace); ok {
-		return placed.NavigationPlace()
-	}
-
-	return NavigationPlace{}
 }
 
 // panel returns the panel's configuration as the user sees it, and the

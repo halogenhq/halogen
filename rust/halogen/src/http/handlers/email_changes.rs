@@ -10,7 +10,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
 use crate::PanelId;
-use crate::auth::email_change::{block, is_blocked};
+use crate::auth::email_change::{Link, REVERT_HOURS, VERIFICATION_MINUTES, block, is_blocked};
 use crate::auth::{HasEmailChangeVerification, user_param};
 use crate::events::{EmailChangeReverted, EmailChanged, dispatch_security};
 use crate::http::handlers::dashboard;
@@ -41,6 +41,19 @@ where
     route
         .get("/email-change/revert", revert::<U, I>)
         .middleware(ValidateSignature);
+}
+
+/// The signed links of a change in the panel `I`: `verify`'s for the new address, which works for 60
+/// minutes, and `revert`'s for the old one, which works for a day.
+pub(crate) fn links<U, I: PanelId>(verify_link: Link, revert_link: Link) -> laravel::Result<(String, String)>
+where
+    U: PanelUser + HasEmailChangeVerification,
+    for<'a> &'a U: Into<Address>,
+{
+    Ok((
+        laravel::url::temporary_signed_route(verify::<U, I>, VERIFICATION_MINUTES.minutes(), verify_link)?,
+        laravel::url::temporary_signed_route(revert::<U, I>, REVERT_HOURS.hours(), revert_link)?,
+    ))
 }
 
 /// What a link names: the user, the address it makes theirs, and the one that it replaces.

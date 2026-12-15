@@ -2,7 +2,7 @@ import {
     isObject,
     describeError,
     type ActionModal as RecordModal,
-    type FormStoreValues,
+    type FormValues,
     type Notification,
     type Translator,
 } from '@halogenhq/core';
@@ -30,7 +30,7 @@ export function useRecordModal(
     url: string,
     modalFrom: string | undefined,
     open: boolean,
-    parentInput: FormStoreValues | undefined,
+    parentInput: FormValues | undefined,
     onFailed: () => void,
     onInvalid?: (errors: Record<string, string>) => void,
 ): Loaded {

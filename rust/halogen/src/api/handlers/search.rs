@@ -7,8 +7,8 @@ use laravel::rate_limit::{self, Limit};
 
 use crate::ai::{self, Operation};
 use crate::api::auth;
+use crate::global_search;
 use crate::http::PanelUser;
-use crate::http::handlers::global_search;
 use crate::{Panel, PanelId};
 
 /// The searches that one user makes a minute through the API, as the palette's.
@@ -36,7 +36,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         LIMIT,
     )
     .await??;
-    let search = global_search::search(request.uri().query().unwrap_or_default());
+    let search = global_search::search_term(request.uri().query().unwrap_or_default());
     if search.is_empty() {
         return Ok(([(header::CACHE_CONTROL, "no-store")], Json(Vec::<()>::new())).into_response());
     }

@@ -7,7 +7,7 @@ use support::{Post, PostPolicy, User};
 // A post has one author, whom `Select::relationship(Post::user_id, User::name)` chooses: only a
 // `#[belongs_to_many]` relation links several records.
 #[halogen::resource(model = Post, policy = PostPolicy, user = User)]
-impl PostResource {
+impl halogen::ResourceHooks for PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((Select::belongs_to_many(Post::user, User::name),))
     }

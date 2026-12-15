@@ -23,7 +23,7 @@ pub mod usage {
         policy = CustomerPolicy,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form.components((TextInput::new(Customer::name).required(),))
         }
@@ -62,7 +62,7 @@ pub mod label {
     use crate::models::*;
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form
         }
@@ -98,7 +98,7 @@ pub mod wrap_header {
     use crate::models::*;
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form
         }
@@ -217,7 +217,7 @@ pub mod alignment {
     use crate::models::*;
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form
         }

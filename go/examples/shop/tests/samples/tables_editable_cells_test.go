@@ -3,6 +3,7 @@ package samples
 import (
 	"testing"
 
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
 
 	"shop/admin"
@@ -11,10 +12,6 @@ import (
 )
 
 func TestCellOptionsBindToTheirForms(t *testing.T) {
-	if err := admin.Products().Form(editable.ProductForm).Table(func(p *models.Product) *table.Table { return table.New(editable.SavedStatus(p)) }).Boot(); err != nil {
-		t.Fatal(err)
-	}
-	if err := admin.Orders().Table(func(o *models.Order) *table.Table { return table.New(editable.OrderStatus(o)) }).Boot(); err != nil {
-		t.Fatal(err)
-	}
+	halogentest.AssertResourceBoots(t, admin.Products().Form(editable.ProductForm).Table(func(p *models.Product) *table.Table { return table.New(editable.SavedStatus(p)) }))
+	halogentest.AssertResourceBoots(t, admin.Orders().Table(func(o *models.Order) *table.Table { return table.New(editable.OrderStatus(o)) }))
 }

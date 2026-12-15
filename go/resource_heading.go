@@ -60,21 +60,11 @@ func heading(value schema.PageHeading, err error) (*schema.PageHeading, error) {
 }
 
 func (pg *resourcePages[U]) heading(ctx context.Context, page RecordLessPage) (*schema.PageHeading, error) {
-	if source, ok := pg.resource.(interface {
-		pageHeading(context.Context, RecordLessPage) (*schema.PageHeading, error)
-	}); ok {
-		return source.pageHeading(ctx, page)
-	}
-	return nil, nil
+	return pg.resource.pageHeading(ctx, page)
 }
 
 // recordHeading returns the heading of record's page of operation, edit or
 // View, as the resource's RecordHeadingFunc words it.
 func (pg *resourcePages[U]) recordHeading(ctx context.Context, operation schema.Operation, record any) (*schema.PageHeading, error) {
-	if source, ok := pg.resource.(interface {
-		recordPageHeading(context.Context, schema.Operation, any) (*schema.PageHeading, error)
-	}); ok {
-		return source.recordPageHeading(ctx, operation, record)
-	}
-	return nil, nil
+	return pg.resource.recordPageHeading(ctx, operation, record)
 }

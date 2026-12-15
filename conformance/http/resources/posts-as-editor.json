@@ -1,0 +1,691 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "What an editor sees of the posts on their list, by name: the table's columns, filters, groups and actions, the form's fields and the infolist's entries, without the writer's fee, which only admins see.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "slug": "posts",
+                        "recordRouteKeyName": "id",
+                        "recordTitleAttribute": "title",
+                        "form": {
+                            "components": [
+                                {
+                                    "component": "Flex",
+                                    "children": [
+                                        {
+                                            "component": "Section",
+                                            "children": [
+                                                {
+                                                    "name": "user_id",
+                                                    "component": "Select",
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "title",
+                                                    "component": "TextInput",
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "component": "Grid",
+                                                    "children": [
+                                                        {
+                                                            "name": "stage",
+                                                            "component": "ToggleButtons",
+                                                            "$etc": true
+                                                        },
+                                                        {
+                                                            "name": "tags",
+                                                            "component": "Select",
+                                                            "$etc": true
+                                                        }
+                                                    ],
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "component": "Grid",
+                                                    "children": [
+                                                        {
+                                                            "name": "category_id",
+                                                            "component": "Select",
+                                                            "$etc": true
+                                                        },
+                                                        {
+                                                            "name": "subcategory_id",
+                                                            "component": "Select",
+                                                            "$etc": true
+                                                        }
+                                                    ],
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "reviewer_id",
+                                                    "component": "Select",
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "excerpt",
+                                                    "component": "Textarea",
+                                                    "belowContent": [
+                                                        {
+                                                            "type": "characterCount",
+                                                            "$etc": true
+                                                        }
+                                                    ],
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "content",
+                                                    "component": "RichEditor",
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "cover",
+                                                    "component": "FileUpload",
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "cover_licensed",
+                                                    "component": "Checkbox",
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "reading_time",
+                                                    "component": "TextInput",
+                                                    "type": "number",
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "created_at",
+                                                    "component": "TextEntry",
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "word_count",
+                                                    "component": "TextEntry",
+                                                    "$etc": true
+                                                }
+                                            ],
+                                            "$etc": true
+                                        },
+                                        {
+                                            "component": "Group",
+                                            "children": [
+                                                {
+                                                    "component": "Section",
+                                                    "children": [
+                                                        {
+                                                            "name": "published",
+                                                            "component": "Toggle",
+                                                            "$etc": true
+                                                        },
+                                                        {
+                                                            "name": "published_at",
+                                                            "component": "DateTimePicker",
+                                                            "$etc": true
+                                                        },
+                                                        {
+                                                            "name": "expires_on",
+                                                            "component": "DateTimePicker",
+                                                            "$etc": true
+                                                        },
+                                                        {
+                                                            "name": "visibility",
+                                                            "component": "Radio",
+                                                            "$etc": true
+                                                        },
+                                                        {
+                                                            "name": "comments_enabled",
+                                                            "component": "Radio",
+                                                            "$etc": true
+                                                        },
+                                                        {
+                                                            "name": "featured",
+                                                            "component": "Checkbox",
+                                                            "$etc": true
+                                                        }
+                                                    ],
+                                                    "headerActions": [
+                                                        {
+                                                            "name": "publish-now",
+                                                            "$etc": true
+                                                        }
+                                                    ],
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "component": "Section",
+                                                    "children": [
+                                                        {
+                                                            "name": "seo_title",
+                                                            "component": "TextInput",
+                                                            "$etc": true
+                                                        },
+                                                        {
+                                                            "name": "canonical_url",
+                                                            "component": "TextInput",
+                                                            "$etc": true
+                                                        }
+                                                    ],
+                                                    "$etc": true
+                                                }
+                                            ],
+                                            "$etc": true
+                                        }
+                                    ],
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "table": {
+                            "columns": [
+                                {
+                                    "name": "id",
+                                    "component": "TextColumn",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "title",
+                                    "component": "TextColumn",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "slug",
+                                    "component": "TextColumn",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "stage",
+                                    "component": "TextColumn",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "user__name",
+                                    "component": "TextColumn",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "category_id",
+                                    "component": "SelectColumn",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "published",
+                                    "component": "IconColumn",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "published_at",
+                                    "component": "TextColumn",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "expires_on",
+                                    "component": "TextColumn",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "featured",
+                                    "component": "ToggleColumn",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "reading_time",
+                                    "component": "TextInputColumn",
+                                    "type": "number",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "comments_count",
+                                    "component": "TextColumn",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "comments_enabled",
+                                    "component": "CheckboxColumn",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "cover",
+                                    "component": "ImageColumn",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "created_at",
+                                    "component": "TextColumn",
+                                    "$etc": true
+                                }
+                            ],
+                            "filters": [
+                                {
+                                    "name": "published",
+                                    "component": "TernaryFilter",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "cover",
+                                    "component": "TernaryFilter",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "stage",
+                                    "component": "SelectFilter",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "user",
+                                    "component": "SelectFilter",
+                                    "relationship": {
+                                        "name": "user",
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "category",
+                                    "component": "SelectFilter",
+                                    "relationship": {
+                                        "name": "category",
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "mine",
+                                    "component": "QueryFilter",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "has_comments",
+                                    "component": "TernaryFilter",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "reading_time",
+                                    "component": "QueryFilter",
+                                    "$etc": true
+                                }
+                            ],
+                            "recordActions": [
+                                {
+                                    "name": "publish",
+                                    "schema": [
+                                        {
+                                            "name": "published_at",
+                                            "component": "DateTimePicker",
+                                            "$etc": true
+                                        }
+                                    ],
+                                    "extraFooterActions": [
+                                        {
+                                            "name": "schedule-post",
+                                            "schema": [
+                                                {
+                                                    "name": "publish_on",
+                                                    "component": "DateTimePicker",
+                                                    "$etc": true
+                                                }
+                                            ],
+                                            "$etc": true
+                                        }
+                                    ],
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "submit-for-review",
+                                    "$etc": true
+                                },
+                                {
+                                    "group": [
+                                        {
+                                            "group": [
+                                                {
+                                                    "name": "feature",
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "change-author",
+                                                    "schema": [
+                                                        {
+                                                            "name": "user_id",
+                                                            "component": "Select",
+                                                            "$etc": true
+                                                        }
+                                                    ],
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "copy-category-to-selected",
+                                                    "$etc": true
+                                                }
+                                            ],
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "open-original",
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "edit",
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "delete",
+                                            "$etc": true
+                                        }
+                                    ],
+                                    "$etc": true
+                                }
+                            ],
+                            "toolbarActions": [
+                                {
+                                    "name": "export",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "publish-selected",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "delete",
+                                    "$etc": true
+                                }
+                            ],
+                            "groups": [
+                                {
+                                    "name": "stage",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "category__name",
+                                    "$etc": true
+                                }
+                            ],
+                            "tabs": [
+                                {
+                                    "name": "all",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "needs_review",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "scheduled",
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "infolist": {
+                            "components": [
+                                {
+                                    "name": "title",
+                                    "component": "TextEntry",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "user__name",
+                                    "component": "TextEntry",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "stage",
+                                    "component": "TextEntry",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "tags__handle",
+                                    "component": "TextEntry",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "published",
+                                    "component": "IconEntry",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "visibility",
+                                    "component": "IconEntry",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "excerpt",
+                                    "component": "TextEntry",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "content",
+                                    "component": "TextEntry",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "cover",
+                                    "component": "ImageEntry",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "seo_title",
+                                    "component": "TextEntry",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "slug",
+                                    "component": "TextEntry",
+                                    "$etc": true
+                                },
+                                {
+                                    "name": "canonical_url",
+                                    "component": "TextEntry",
+                                    "$etc": true
+                                },
+                                {
+                                    "component": "Section",
+                                    "children": [
+                                        {
+                                            "name": "published_at",
+                                            "component": "TextEntry",
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "expires_on",
+                                            "component": "TextEntry",
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "reading_time",
+                                            "component": "TextEntry",
+                                            "$etc": true
+                                        }
+                                    ],
+                                    "$etc": true
+                                },
+                                {
+                                    "component": "Section",
+                                    "children": [
+                                        {
+                                            "name": "created_at",
+                                            "component": "TextEntry",
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "updated_at",
+                                            "component": "TextEntry",
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "word_count",
+                                            "component": "TextEntry",
+                                            "$etc": true
+                                        },
+                                        {
+                                            "name": "comments",
+                                            "component": "RepeatableEntry",
+                                            "children": [
+                                                {
+                                                    "name": "body",
+                                                    "component": "TextEntry",
+                                                    "$etc": true
+                                                },
+                                                {
+                                                    "name": "created_at",
+                                                    "component": "TextEntry",
+                                                    "$etc": true
+                                                }
+                                            ],
+                                            "$etc": true
+                                        }
+                                    ],
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                },
+                "go": {
+                    "replace": {
+                        "/props/resource/infolist/components": [
+                            {
+                                "name": "title",
+                                "component": "TextEntry",
+                                "$etc": true
+                            },
+                            {
+                                "name": "user__name",
+                                "component": "TextEntry",
+                                "$etc": true
+                            },
+                            {
+                                "name": "stage",
+                                "component": "TextEntry",
+                                "$etc": true
+                            },
+                            {
+                                "name": "tags__handle",
+                                "component": "TextEntry",
+                                "$etc": true
+                            },
+                            {
+                                "name": "published",
+                                "component": "IconEntry",
+                                "$etc": true
+                            },
+                            {
+                                "name": "visibility",
+                                "component": "IconEntry",
+                                "$etc": true
+                            },
+                            {
+                                "name": "excerpt",
+                                "component": "TextEntry",
+                                "$etc": true
+                            },
+                            {
+                                "name": "content",
+                                "component": "TextEntry",
+                                "$etc": true
+                            },
+                            {
+                                "name": "cover",
+                                "component": "ImageEntry",
+                                "$etc": true
+                            },
+                            {
+                                "name": "seo_title",
+                                "component": "TextEntry",
+                                "$etc": true
+                            },
+                            {
+                                "name": "slug",
+                                "component": "TextEntry",
+                                "$etc": true
+                            },
+                            {
+                                "name": "canonical_url",
+                                "component": "TextEntry",
+                                "$etc": true
+                            },
+                            {
+                                "name": "fee",
+                                "component": "TextEntry",
+                                "$etc": true
+                            },
+                            {
+                                "component": "Section",
+                                "children": [
+                                    {
+                                        "name": "published_at",
+                                        "component": "TextEntry",
+                                        "$etc": true
+                                    },
+                                    {
+                                        "name": "expires_on",
+                                        "component": "TextEntry",
+                                        "$etc": true
+                                    },
+                                    {
+                                        "name": "reading_time",
+                                        "component": "TextEntry",
+                                        "$etc": true
+                                    }
+                                ],
+                                "$etc": true
+                            },
+                            {
+                                "component": "Section",
+                                "children": [
+                                    {
+                                        "name": "created_at",
+                                        "component": "TextEntry",
+                                        "$etc": true
+                                    },
+                                    {
+                                        "name": "updated_at",
+                                        "component": "TextEntry",
+                                        "$etc": true
+                                    },
+                                    {
+                                        "name": "word_count",
+                                        "component": "TextEntry",
+                                        "$etc": true
+                                    },
+                                    {
+                                        "name": "comments",
+                                        "component": "RepeatableEntry",
+                                        "children": [
+                                            {
+                                                "name": "body",
+                                                "component": "TextEntry",
+                                                "$etc": true
+                                            },
+                                            {
+                                                "name": "created_at",
+                                                "component": "TextEntry",
+                                                "$etc": true
+                                            }
+                                        ],
+                                        "$etc": true
+                                    }
+                                ],
+                                "$etc": true
+                            }
+                        ]
+                    },
+                    "note": "Go's posts infolist holds the writer's fee entry for every role, where only admins have it; T70.42 keeps it to the admins as Rust does."
+                }
+            }
+        }
+    ]
+}

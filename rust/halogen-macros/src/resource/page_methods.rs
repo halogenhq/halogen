@@ -10,36 +10,17 @@ use super::Declaration;
 
 /// `own_title`, the title that the resource's `record_title` gives a record, which none gives
 /// without one, and `record_states`, what a list's row carries beside the record's attributes: the
-/// values of the table's computed columns, and the record's own title under `RECORD_TITLE`. The hook
-/// reads the record as it is, so it is neither `async` nor a relation manager's, whose records are the
-/// related model's resource's.
+/// values of the table's computed columns, and the record's own title under `RECORD_TITLE`. A
+/// relation manager's records take theirs from the related model's resource, and its trait has no
+/// `record_title`.
 pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStream> {
-    let Declaration {
-        resource,
-        model_name,
-        manager,
-        ..
-    } = *declaration;
-    let own_title = match declaration.function("record_title") {
-        Some(hook) if manager.is_some() => {
-            return Err(syn::Error::new_spanned(
-                &hook.sig.ident,
-                "a relation manager's records take their titles from the related model's resource: declare \
-                 `record_title` there",
-            ));
-        }
-        Some(hook) if hook.sig.asyncness.is_some() => {
-            return Err(syn::Error::new_spanned(
-                hook.sig.asyncness,
-                format!(
-                    "`record_title` names the record from what it holds, so it isn't `async`: \
-                     `fn record_title(record: &{model_name}) -> String`"
-                ),
-            ));
-        }
+    let own_title = match declaration
+        .function("record_title")
+        .filter(|_| declaration.manager.is_none())
+    {
         Some(hook) => {
-            let name = &hook.sig.ident;
-            quote!(::core::option::Option::Some(#resource::#name(record)))
+            let call = declaration.call(hook);
+            quote!(::core::option::Option::Some(#call(record)))
         }
         None => quote!({
             let _ = record;
@@ -68,102 +49,72 @@ pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStrea
     })
 }
 
-/// The `page_heading` and `has_record_headings` of a resource with a `page_heading` hook, which takes
-/// the page, with the record of the edit and View pages, and the user, and the registration's
-/// configuration third when the resource has one. The hook may be `async`, to query the database.
-/// A hook that takes a `RecordLessPage` words the list and the create page alone, so the edit and
-/// View pages keep their default heading and load no record for it.
+/// The `page_heading` and `has_record_headings` of a resource with a `page_heading` or a
+/// `record_heading` hook, which take the page and the user, and the registration's configuration, or
+/// `()` without one. `page_heading` words the list and the create page alone, so the edit and View
+/// pages keep their default heading and load no record for it; `record_heading` words each page,
+/// the edit and View pages with their record.
 fn page_heading(declaration: &Declaration) -> syn::Result<TokenStream> {
-    let Declaration {
-        args,
-        resource,
-        model_name,
-        manager,
-        ..
-    } = *declaration;
-    let Some(hook) = declaration.function("page_heading") else {
+    if declaration.manager.is_some() {
         return Ok(TokenStream::new());
-    };
-    if manager.is_some() {
-        return Err(syn::Error::new_spanned(
-            &hook.sig.ident,
-            "a relation manager has no pages of its own, so it has no `page_heading`: declare it in the related \
-             model's resource",
-        ));
     }
-    let configuration = match (hook.sig.inputs.len(), &args.configuration) {
-        (3, Some(_)) => quote!(, &self.configuration),
-        (3, None) => {
-            return Err(syn::Error::new_spanned(
-                &hook.sig.inputs,
-                format!(
-                    "`page_heading` takes the resource's configuration third, which needs \
-                     `#[halogen::resource(.., configuration = Shelf)]`: \
-                     `fn page_heading(page: ResourcePage<'_, {model_name}>, user: &User, shelf: &Shelf) -> \
-                     laravel::Result<PageHeading>`"
-                ),
-            ));
-        }
-        _ => TokenStream::new(),
-    };
-    let name = &hook.sig.ident;
-    let call = quote!(#resource::#name(page, user #configuration));
-    let call = match hook.sig.asyncness {
-        Some(_) => quote!(#call.await),
-        None => call,
+    let configuration = match &declaration.args.configuration {
+        Some(_) => quote!(&self.configuration),
+        None => quote!(&()),
     };
     let user = declaration.user;
-    if takes_record_less_page(hook) {
-        return Ok(quote! {
-            fn page_heading<'a>(
-                &'a self,
-                user: &'a #user,
-                page: ::halogen::ResourcePage<'a, ::halogen::ErasedRecord<'a>>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::PageHeading> {
-                ::std::boxed::Box::pin(async move {
-                    let page = match page {
-                        ::halogen::ResourcePage::Index => ::halogen::RecordLessPage::Index,
-                        ::halogen::ResourcePage::Create => ::halogen::RecordLessPage::Create,
-                        ::halogen::ResourcePage::Edit(_) | ::halogen::ResourcePage::View(_) => {
-                            return ::core::result::Result::Ok(::core::default::Default::default());
-                        }
-                    };
-                    #call
-                })
-            }
-        });
-    }
-    Ok(quote! {
-        fn page_heading<'a>(
-            &'a self,
-            user: &'a #user,
-            page: ::halogen::ResourcePage<'a, ::halogen::ErasedRecord<'a>>,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::PageHeading> {
-            ::std::boxed::Box::pin(async move {
-                let page: ::halogen::ResourcePage<'a, ResourceModel> =
-                    page.try_map(::halogen::ErasedRecord::downcast_ref::<ResourceModel>)?;
-                #call
+    let (page_heading, record_heading) = (
+        declaration.function("page_heading"),
+        declaration.function("record_heading"),
+    );
+    match (page_heading, record_heading) {
+        (Some(_), Some(hook)) => Err(syn::Error::new_spanned(
+            &hook.sig.ident,
+            "`record_heading` words every page of the resource, the list and the create page too: remove \
+             `page_heading`",
+        )),
+        (None, None) => Ok(TokenStream::new()),
+        (Some(hook), None) => {
+            let call = declaration.call(hook);
+            Ok(quote! {
+                fn page_heading<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    page: ::halogen::ResourcePage<'a, ::halogen::ErasedRecord<'a>>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::PageHeading> {
+                    ::std::boxed::Box::pin(async move {
+                        let page = match page {
+                            ::halogen::ResourcePage::Index => ::halogen::RecordLessPage::Index,
+                            ::halogen::ResourcePage::Create => ::halogen::RecordLessPage::Create,
+                            ::halogen::ResourcePage::Edit(_) | ::halogen::ResourcePage::View(_) => {
+                                return ::core::result::Result::Ok(::core::default::Default::default());
+                            }
+                        };
+                        #call(page, user, #configuration).await
+                    })
+                }
             })
         }
+        (None, Some(hook)) => {
+            let call = declaration.call(hook);
+            Ok(quote! {
+                fn page_heading<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    page: ::halogen::ResourcePage<'a, ::halogen::ErasedRecord<'a>>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::PageHeading> {
+                    ::std::boxed::Box::pin(async move {
+                        let page: ::halogen::ResourcePage<'a, ResourceModel> =
+                            page.try_map(::halogen::ErasedRecord::downcast_ref::<ResourceModel>)?;
+                        #call(page, user, #configuration).await
+                    })
+                }
 
-        fn has_record_headings(&self) -> bool {
-            true
+                fn has_record_headings(&self) -> bool {
+                    true
+                }
+            })
         }
-    })
-}
-
-/// Whether `hook`'s first argument is a `RecordLessPage`, the list or the create page alone.
-fn takes_record_less_page(hook: &syn::ImplItemFn) -> bool {
-    let Some(syn::FnArg::Typed(page)) = hook.sig.inputs.first() else {
-        return false;
-    };
-    match &*page.ty {
-        syn::Type::Path(path) => path
-            .path
-            .segments
-            .last()
-            .is_some_and(|segment| segment.ident == "RecordLessPage"),
-        _ => false,
     }
 }
 
@@ -364,37 +315,44 @@ mod tests {
     use crate::resource::declared;
 
     #[test]
-    fn a_record_title_hook_is_not_async() {
-        let hook = quote!(
-            impl CommentResource {
-                async fn record_title(comment: &Comment) -> String {
-                    comment.author_name.clone()
+    fn a_resource_words_its_pages_with_one_heading_hook() {
+        let hooks = quote!(
+            impl halogen::ResourceHooks for PostResource {
+                async fn page_heading(page: RecordLessPage, user: &User, _: &()) -> laravel::Result<PageHeading> {
+                    Ok(PageHeading::default())
                 }
-            }
-        );
-        declared(quote!(model = Comment, policy = CommentPolicy), hook, |declaration| {
-            let error = record_titles(declaration).unwrap_err().to_string();
-            assert!(
-                error.starts_with("`record_title` names the record from what it holds"),
-                "{error}"
-            );
-        });
-    }
 
-    #[test]
-    fn a_page_heading_takes_a_configuration_only_of_a_configurable_resource() {
-        let hook = quote!(
-            impl PostResource {
-                async fn page_heading(page: ResourcePage<'_, Post>, user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
+                async fn record_heading(
+                    page: ResourcePage<'_, Post>,
+                    user: &User,
+                    _: &(),
+                ) -> laravel::Result<PageHeading> {
                     Ok(PageHeading::default())
                 }
             }
         );
-        declared(quote!(model = Post, policy = PostPolicy), hook, |declaration| {
+        declared(quote!(model = Post, policy = PostPolicy), hooks, |declaration| {
             let error = page_methods(declaration, &quote!(None)).unwrap_err().to_string();
+            assert!(error.starts_with("`record_heading` words every page"), "{error}");
+        });
+        let record = quote!(
+            impl halogen::ResourceHooks for PostResource {
+                async fn record_heading(
+                    page: ResourcePage<'_, Post>,
+                    user: &User,
+                    _: &(),
+                ) -> laravel::Result<PageHeading> {
+                    Ok(PageHeading::default())
+                }
+            }
+        );
+        declared(quote!(model = Post, policy = PostPolicy), record, |declaration| {
+            let tokens = page_methods(declaration, &quote!(None)).unwrap().to_string();
+            assert!(tokens.contains("fn has_record_headings"), "{tokens}");
             assert!(
-                error.starts_with("`page_heading` takes the resource's configuration third"),
-                "{error}"
+                tokens
+                    .contains("< PostResource as :: halogen :: ResourceHooks > :: record_heading (page , user , & ())"),
+                "{tokens}"
             );
         });
     }

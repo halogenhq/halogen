@@ -164,11 +164,12 @@ func ReadKnownMissing(t testing.TB, path string) KnownMissing {
 }
 
 // RunEach runs each case of names as a subtest of t, through the client and the [ActAs] that open
-// returns for it, a client of the application on its seed in a database of its own. A case
-// that missing lists is skipped with its phase while it fails, and fails its subtest once it
-// passes, so that the list shrinks as the backend catches up; every other case runs as
-// [HTTPCase.Run] does. RunEach fails t when missing lists a case that names doesn't hold.
-func (c *HTTPCases) RunEach(t *testing.T, names []string, missing KnownMissing, open func(t *testing.T) (*laraveltest.Client, ActAs)) {
+// returns for it, a client of the application on its seed in a database of its own with the
+// environment that the case names, env, over the client's own, which the host passes as
+// [laraveltest.Env]. A case that missing lists is skipped with its phase while it fails, and fails
+// its subtest once it passes, so that the list shrinks as the backend catches up; every other case
+// runs as [HTTPCase.Run] does. RunEach fails t when missing lists a case that names doesn't hold.
+func (c *HTTPCases) RunEach(t *testing.T, names []string, missing KnownMissing, open func(t *testing.T, env map[string]string) (*laraveltest.Client, ActAs)) {
 	t.Helper()
 	for _, name := range slices.Sorted(maps.Keys(missing)) {
 		if !slices.Contains(names, name) {
@@ -177,8 +178,9 @@ func (c *HTTPCases) RunEach(t *testing.T, names []string, missing KnownMissing, 
 	}
 	for _, name := range names {
 		t.Run(name, func(t *testing.T) {
-			client, actAs := open(t)
-			err := c.Case(t, name).Check(client, actAs)
+			httpCase := c.Case(t, name)
+			client, actAs := open(t, httpCase.Env())
+			err := httpCase.Check(client, actAs)
 			phase, listed := missing[name]
 			switch {
 			case listed && err == nil:
@@ -206,6 +208,12 @@ func (c *HTTPCase) Description() string {
 // Persona returns the persona that the case acts as, such as "editor", or "" for a guest.
 func (c *HTTPCase) Persona() string {
 	return c.c.Persona
+}
+
+// Env returns the environment variables that the application runs the case with, over the
+// runner's own, such as the broadcasting connection of a realtime case, or nil.
+func (c *HTTPCase) Env() map[string]string {
+	return c.c.Env
 }
 
 // Run sends each step's request in turn, as the step's persona or the case's, through a browser of
@@ -291,10 +299,11 @@ func cmpOr(values ...string) string {
 }
 
 type httpCase struct {
-	Schema      string `json:"$schema"`
-	Description string `json:"description"`
-	Persona     string `json:"persona"`
-	Steps       []step `json:"steps"`
+	Schema      string            `json:"$schema"`
+	Description string            `json:"description"`
+	Persona     string            `json:"persona"`
+	Env         map[string]string `json:"env"`
+	Steps       []step            `json:"steps"`
 }
 
 type step struct {

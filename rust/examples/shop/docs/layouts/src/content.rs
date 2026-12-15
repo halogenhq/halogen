@@ -13,7 +13,7 @@ pub mod usage {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form.components((
                 Callout::new("Check the shipping address")
@@ -46,7 +46,7 @@ pub mod usage {
     //#endregion layouts/content/1
 
     pub fn form(form: halogen::form::Form<Order>) -> halogen::form::Form<Order> {
-        OrderResource::form(form)
+        <OrderResource as halogen::ResourceHooks>::form(form)
     }
 }
 

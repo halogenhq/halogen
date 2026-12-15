@@ -25,8 +25,8 @@ pub(crate) struct Manager {
     /// `DetachAction`, `AssociateAction` and `DissociateAction`, or their bulk variants, whose code
     /// only a relation of their kind compiles.
     pub uses: Uses,
-    /// The tab's `badge` function, and whether it is `async`.
-    pub badge: Option<(Ident, bool)>,
+    /// The tab's `badge` function.
+    pub badge: Option<Ident>,
     /// The `is_visible` function, which shows the tab for some owners only.
     pub is_visible: Option<Ident>,
     /// The `join_row_form` function, whose fields `AttachAction`'s modal adds to fill each join row.
@@ -53,7 +53,12 @@ const USAGE: &str = "expected `#[halogen::relation_manager(relationship = User::
 
 pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let block: ItemImpl = syn::parse2(item)?;
-    let (manager, _) = resource::generic_self_type(&block, "#[halogen::relation_manager]", "PostsRelationManager")?;
+    let (manager, _) = resource::generic_self_type(
+        &block,
+        "#[halogen::relation_manager]",
+        "RelationManagerHooks",
+        "PostsRelationManager",
+    )?;
     let model = table_model(&block, manager)?;
     let (args, manager) = parse(args, model, &block)?;
     resource::generate(args, block, Some(manager))
@@ -215,18 +220,8 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
             _ => None,
         })
     };
-    let badge = function("badge").map(|badge| (badge.sig.ident.clone(), badge.sig.asyncness.is_some()));
-    let is_visible = match function("is_visible") {
-        Some(visible) if visible.sig.asyncness.is_some() => {
-            return Err(syn::Error::new_spanned(
-                visible.sig.asyncness,
-                "`is_visible` decides from the owner record alone, as its tab is listed, so it isn't `async`: \
-                 `fn is_visible(owner: &User) -> bool`",
-            ));
-        }
-        Some(visible) => Some(visible.sig.ident.clone()),
-        None => None,
-    };
+    let badge = function("badge").map(|badge| badge.sig.ident.clone());
+    let is_visible = function("is_visible").map(|visible| visible.sig.ident.clone());
     let join_row = function("join_row_form").map(join_row_form).transpose()?;
     if let (Some(join_row), None) = (&join_row, uses.attach) {
         return Err(syn::Error::new_spanned(
@@ -586,7 +581,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             quote!(join_row_form: ::halogen::form::Form<#row>,),
             quote! {
                 join_row_form: {
-                    let form = Self::join_row_form(::halogen::form::Form::new());
+                    let form = <Self as ::halogen::RelationManagerHooks>::join_row_form(::halogen::form::Form::new());
                     problems.extend(::halogen::relation_manager::join_row_problems(
                         ::core::stringify!(#resource),
                         ::core::stringify!(#name),
@@ -770,15 +765,16 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
     let has_badge = manager.badge.is_some();
     let badge_call = match &manager.badge {
-        Some((name, true)) => quote!(::std::boxed::Box::pin(#resource::#name(&self.owner))),
-        Some((name, false)) => quote!(::std::boxed::Box::pin(async move { #resource::#name(&self.owner) })),
+        Some(name) => {
+            quote!(::std::boxed::Box::pin(<#resource as ::halogen::RelationManagerHooks>::#name(&self.owner)))
+        }
         None => quote!(::std::boxed::Box::pin(async {
             ::core::result::Result::Ok(::core::option::Option::None)
         })),
     };
     let has_visibility = manager.is_visible.is_some();
     let visible_call = match &manager.is_visible {
-        Some(name) => quote!(#resource::#name(&self.owner)),
+        Some(name) => quote!(<#resource as ::halogen::RelationManagerHooks>::#name(&self.owner)),
         None => quote!(true),
     };
     let owner_checks = quote_spanned!(relation.span()=>
@@ -1525,7 +1521,7 @@ mod tests {
     #[test]
     fn a_manager_queues_a_run_of_its_queued_actions_as_its_own_jobs() {
         let manager = quote!(
-            impl PostsRelationManager {
+            impl halogen::RelationManagerHooks for PostsRelationManager {
                 fn form(form: Form<Post>) -> Form<Post> {
                     form
                 }
@@ -1558,7 +1554,7 @@ mod tests {
     #[test]
     fn an_attach_writes_the_join_row_that_its_form_fills() {
         let manager = quote!(
-            impl BeatsRelationManager {
+            impl halogen::RelationManagerHooks for BeatsRelationManager {
                 fn form(form: Form<Category>) -> Form<Category> {
                     form
                 }
@@ -1603,12 +1599,14 @@ mod tests {
             expanded.contains("join_row_form : :: halogen :: form :: Form < Beat >"),
             "{expanded}"
         );
+        assert!(expanded.contains("type Owner = User ;"), "{expanded}");
+        assert!(expanded.contains("type JoinRow = Beat ;"), "{expanded}");
     }
 
     #[test]
     fn a_join_row_form_needs_an_attach() {
         let manager = quote!(
-            impl BeatsRelationManager {
+            impl halogen::RelationManagerHooks for BeatsRelationManager {
                 fn form(form: Form<Category>) -> Form<Category> {
                     form
                 }

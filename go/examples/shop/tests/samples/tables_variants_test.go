@@ -29,7 +29,7 @@ import (
 )
 
 func TestListDeclarations(t *testing.T) {
-	for name, r := range map[string]halogen.AnyResource{
+	for name, r := range map[string]halogen.PanelResource[models.User]{
 		"text-column/SortCodes":      admin.Products().Table(text.SortCodes),
 		"text-column/MatchCodes":     admin.Products().Table(text.MatchCodes),
 		"text-column/ShortNote":      admin.Orders().Table(text.ShortNote),
@@ -64,9 +64,7 @@ func TestListDeclarations(t *testing.T) {
 		"checkbox-column/draft":     checkbox.Products().Table(func(p *models.Product) *table.Table { return table.New(checkbox.Published(p)) }),
 	} {
 		t.Run(name, func(t *testing.T) {
-			if err := r.Boot(); err != nil {
-				t.Fatal(err)
-			}
+			halogentest.AssertResourceBoots(t, r)
 		})
 	}
 }

@@ -9,7 +9,7 @@ pub struct Draft {
 }
 
 #[halogen::resource(model = Draft, policy = PostPolicy, user = User)]
-impl DraftResource {
+impl halogen::ResourceHooks for DraftResource {
     fn form(form: Form<Draft>) -> Form<Draft> {
         form
     }

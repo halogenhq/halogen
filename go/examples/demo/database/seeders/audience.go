@@ -48,11 +48,35 @@ var anvilIssues = []issue{
 	{"Firmware that updates itself", "Over the air, and back again", "A draft of our second issue."},
 }
 
+// launchYear is when The Forge's first readers joined, in its launch year,
+// 2024, at the edges of the year in Hanoi, which a year's filter in the
+// panel's zone and one in UTC count apart: 14 as the year began, 14 in its
+// last minute and 7 as 2025 began. The rest joined over the last year.
+var launchYear = func() []time.Time {
+	hanoi := time.FixedZone("Asia/Ho_Chi_Minh", 7*60*60)
+	var joined []time.Time
+	for _, group := range []struct {
+		readers int
+		moment  time.Time
+	}{
+		{14, time.Date(2024, time.January, 1, 0, 0, 0, 0, hanoi)},
+		{14, time.Date(2024, time.December, 31, 23, 59, 0, 0, hanoi)},
+		{7, time.Date(2025, time.January, 1, 0, 0, 0, 0, hanoi)},
+	} {
+		for range group.readers {
+			joined = append(joined, group.moment.UTC())
+		}
+	}
+
+	return joined
+}()
+
 // audience seeds the audience desk: The Forge's 500 subscribers across
-// statuses, editions and languages, six issues of its newsletter (four sent,
-// one scheduled, one draft), the editors' thread on the scheduled one, and
-// the publication's settings; then The Anvil's 60 readers, whose addresses
-// also read The Forge, and its two issues, one sent and one draft.
+// statuses, editions and languages, the first of them from its launch year,
+// six issues of its newsletter (four sent, one scheduled, one draft), the
+// editors' thread on the scheduled one, and the publication's settings; then
+// The Anvil's 60 readers, whose addresses also read The Forge, and its two
+// issues, one sent and one draft.
 func audience(ctx context.Context) error {
 	forge, err := title(ctx, "forge")
 	if err != nil {
@@ -63,7 +87,14 @@ func audience(ctx context.Context) error {
 		return err
 	}
 
-	if err := model.InsertMany(ctx, subscribers(ctx, forge.ID, 500)); err != nil {
+	forgeReaders := subscribers(ctx, forge.ID, 500)
+	for index := range launchYear {
+		forgeReaders[index].CreatedAt = launchYear[index]
+		if forgeReaders[index].ConfirmedAt != nil {
+			forgeReaders[index].ConfirmedAt = new(launchYear[index].Add(2 * time.Hour))
+		}
+	}
+	if err := model.InsertMany(ctx, forgeReaders); err != nil {
 		return err
 	}
 	var next *models.Issue

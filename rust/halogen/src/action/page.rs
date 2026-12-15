@@ -50,8 +50,9 @@ use crate::{PanelId, Width};
 /// ```
 ///
 /// The page lists it in `fn header_actions(actions: PageActions<Self>) -> PageActions<Self>`, as
-/// `actions.add::<RegenerateApiToken>()`, or in a [`PageActionGroup`]'s menu there. It runs in the
-/// panel's database transaction, as the page's submit does (see [`PanelPage::transaction`]).
+/// `actions.add::<RegenerateApiToken>()`, or in a [`PageActionGroup`]'s menu there. It runs in a
+/// database transaction when the panel's [`database_transactions`](crate::Panel::database_transactions)
+/// is on, as the page's submit does.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't an action of the page `{P}`",
     label = "no `impl halogen::action::PageAction<{P}>` for this type",

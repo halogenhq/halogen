@@ -43,7 +43,7 @@ func (p *Panel[U]) recordUpload(r *web.Request, path, field string) (bind.Input,
 			r.SetPathValue("parent", parts[n-4])
 		}
 	}
-	if resource == nil || parentOf(resource) != nil && r.PathValue("parent") == "" {
+	if resource == nil || resource.isNested() && r.PathValue("parent") == "" {
 		return bind.Input{}, "", denied
 	}
 	pg := resourcePages[U]{panel: p, resource: resource}
@@ -64,11 +64,11 @@ func (pg *resourcePages[U]) formOnRecord(r *web.Request, key, slug string) (reco
 	if page == nil {
 		return nil, nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	record, err := bound.resource.Find(r, key)
+	record, err := bound.resource.find(r, key)
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := bound.resource.Authorize(r, schema.RecordAbilityView, record); err != nil {
+	if err := bound.resource.authorize(r, schema.RecordAbilityView, record); err != nil {
 		return nil, nil, err
 	}
 	frame := recordFrame{resource: bound.resource}
@@ -97,7 +97,7 @@ func (pg *resourcePages[U]) recordOptions(r *web.Request) *web.Response {
 		if operation == schema.OperationView || !access.isShown(field) || !access.isWritable(field) {
 			return web.Abort(http.StatusForbidden)
 		}
-		query := optionsQuery(r)
+		query := optionsQueryOf(r)
 		if input.Related != nil {
 			query.Related, err = pg.related(r, input.Related)
 			if err != nil {

@@ -32,10 +32,10 @@ func (t timeline) ScrollMetadata() pagination.ScrollMetadata { return t.scroll }
 
 // Timeline loads the most recent twenty changes only when the View page
 // asks for activity. The next cursor belongs to this prop alone.
-func (l *Log[U]) Timeline(r *web.Request, p halogen.ActivityPanel[U], res halogen.ResourceActivityLog, key string) *inertia.Prop {
+func (l *Log[U]) Timeline(r *web.Request, p halogen.ActivityPanel[U], res halogen.ActivityResource, key string) *inertia.Prop {
 	page := r.PageNamed("activity", 20)
 	return inertia.Optional(func(ctx context.Context) (*inertia.Prop, error) {
-		rows, err := l.record(p.Path, res.Labels().Slug, key).CursorPaginate[Entry](ctx, page)
+		rows, err := l.record(p.Path, res.Labels.Slug, key).CursorPaginate[Entry](ctx, page)
 		if err != nil {
 			return nil, err
 		}
@@ -97,12 +97,12 @@ type projection struct {
 	actions map[string]string
 }
 
-func project(ctx context.Context, res halogen.ResourceActivityLog) (*projection, error) {
-	declared, hide, err := res.ActivitySchema(ctx)
+func project(ctx context.Context, res halogen.ActivityResource) (*projection, error) {
+	declared, hide, err := res.Schema(ctx)
 	if err != nil {
 		return nil, err
 	}
-	pr := &projection{label: res.Labels().In(ctx).ModelLabel, hide: hide, actions: map[string]string{}}
+	pr := &projection{label: res.Labels.In(ctx).ModelLabel, hide: hide, actions: map[string]string{}}
 	pr.collect(declared.Form.Components)
 	pr.labels(declared.Table.RecordActions)
 	pr.labels(declared.Table.ToolbarActions)

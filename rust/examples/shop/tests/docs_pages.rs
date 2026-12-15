@@ -1294,9 +1294,9 @@ const PREVIEWED: &[&str] = &[
     "notifications",
 ];
 
-/// A sample's `preview` is the alt text of the scene that the `docs/previews` crate writes
-/// as `previews/<region>.json`, for an app's sample of a form, layout, list, infolist,
-/// action, widget, resource or notification page.
+/// A sample's `preview` is the alt text of its frozen scene,
+/// `conformance/previews/<region>.json`, for an app's sample of a form, layout, list,
+/// infolist, action, widget, resource or notification page.
 #[test]
 fn every_preview_has_its_scene() {
     let mut problems = Vec::new();
@@ -1320,13 +1320,14 @@ fn every_preview_has_its_scene() {
                 libraries().iter().any(|library| file.starts_with(library))
             }) {
                 problems.push(format!("{at}: only a sample of a library has a preview"));
-            } else if !shop_dir()
-                .join("previews")
+            } else if !repository()
+                .join("conformance/previews")
                 .join(format!("{}.json", include.region))
                 .is_file()
             {
                 problems.push(format!(
-                    "{at}: run `cargo test -p halogen-shop-docs-previews`"
+                    "{at}: freeze its scene in conformance/previews/{}.json",
+                    include.region
                 ));
             }
         }

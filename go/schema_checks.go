@@ -25,40 +25,40 @@ type declaredSchema struct {
 // declaredSchemas returns the schemas that the panel declares at boot: the
 // panel's own, each resource's that booted, each of their relation
 // managers' that booted with them, each page's and each dashboard's.
-func (p *Panel[U]) declaredSchemas(booted map[AnyResource]bool) []declaredSchema {
+// schemaDeclarer is a page or a dashboard that declares its schema at boot.
+type schemaDeclarer interface {
+	declaredSchema() any
+}
+
+func (p *Panel[U]) declaredSchemas(booted map[anyResource]bool) []declaredSchema {
 	declared := []declaredSchema{{fmt.Sprintf("the %s panel", p.id), p.shell.brand}}
 	for _, group := range p.shell.groups {
 		declared = append(declared, declaredSchema{fmt.Sprintf("the %s panel's %s navigation group", p.id, group.Label()), group.Schema(context.Background())})
 	}
 	for i, resource := range p.resources {
-		withSchema, ok := resource.(interface{ declaredSchema() any })
-		if !booted[resource] || !ok {
+		if !booted[resource] {
 			continue
 		}
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i)
 		owner := p.owner(resource.Labels().Slug+" resource", plugin)
-		declared = append(declared, declaredSchema{owner, withSchema.declaredSchema()})
-		managed, ok := resource.(interface{ relationManagers() []registeredManager })
-		if !ok {
-			continue
-		}
-		for _, entry := range managed.relationManagers() {
+		declared = append(declared, declaredSchema{owner, resource.declaredSchema()})
+		for _, entry := range resource.relationManagers() {
 			related, ok := p.resourceOf(entry.manager.relatedModel())
 			if !ok || !booted[related] {
 				continue
 			}
-			if inner, ok := entry.manager.unbound(related).(interface{ declaredSchema() any }); ok {
+			if inner := entry.manager.unbound(related); inner != nil {
 				declared = append(declared, declaredSchema{owner + "'s " + entry.manager.name() + " relation manager", inner.declaredSchema()})
 			}
 		}
 	}
 	for _, page := range p.pages {
-		if withSchema, ok := page.(interface{ declaredSchema() any }); ok {
+		if withSchema, ok := page.(schemaDeclarer); ok {
 			declared = append(declared, declaredSchema{p.owner(page.pageSlug()+" page", ""), withSchema.declaredSchema()})
 		}
 	}
 	for _, dashboard := range p.dashboards {
-		if withSchema, ok := dashboard.(interface{ declaredSchema() any }); ok {
+		if withSchema, ok := dashboard.(schemaDeclarer); ok {
 			declared = append(declared, declaredSchema{p.owner(dashboardName(dashboard), ""), withSchema.declaredSchema()})
 		}
 	}
@@ -99,7 +99,7 @@ func (d *Dashboard[U, F]) declaredSchema() any {
 // and that it can't draw: a color whose name isn't in kebab case or that
 // its colors don't register, and an icon that is neither one of Lucide's
 // that the contract lists nor a custom icon with a kebab-case name.
-func (p *Panel[U]) schemaProblems(booted map[AnyResource]bool) []error {
+func (p *Panel[U]) schemaProblems(booted map[anyResource]bool) []error {
 	var registered []string
 	if p.look.colors != nil {
 		for _, name := range p.look.colors.names {
@@ -112,6 +112,10 @@ func (p *Panel[U]) schemaProblems(booted map[AnyResource]bool) []error {
 	if err != nil {
 		return []error{fmt.Errorf("halogen: the contract's icons: %w", err)}
 	}
+	iconProps, err := iconProperties()
+	if err != nil {
+		return []error{fmt.Errorf("halogen: the contract's icon properties: %w", err)}
+	}
 	var problems []error
 	for _, declared := range p.declaredSchemas(booted) {
 		encoded, err := json.Marshal(declared.value)
@@ -123,7 +127,7 @@ func (p *Panel[U]) schemaProblems(booted map[AnyResource]bool) []error {
 			continue
 		}
 		colors, icons := map[string]bool{}, map[string]bool{}
-		walkLooks(decoded, colors, icons)
+		walkLooks(decoded, iconProps, colors, icons)
 		for _, color := range slices.Sorted(maps.Keys(colors)) {
 			name, custom := strings.CutPrefix(color, "custom:")
 			switch {
@@ -148,18 +152,11 @@ func (p *Panel[U]) schemaProblems(booted map[AnyResource]bool) []error {
 	return problems
 }
 
-// iconKeys are the schema's properties that hold an icon, or a list or a
-// map of icons.
-var iconKeys = []string{
-	"activeIcon", "completedIcon", "descriptionIcon", "emptyStateIcon", "falseIcon", "hintIcon", "icon",
-	"icons", "modalIcon", "offIcon", "onIcon", "prefixIcon", "suffixIcon", "trueIcon",
-}
-
 // walkLooks adds to colors the colors that value, a decoded schema, names
 // under a color property, color or one that ends in Color, or in a list or
-// a map under colors, and to icons the icons that it names under an icon
-// property.
-func walkLooks(value any, colors, icons map[string]bool) {
+// a map under colors, and to icons the icons that it names under one of
+// iconProps.
+func walkLooks(value any, iconProps, colors, icons map[string]bool) {
 	switch value := value.(type) {
 	case map[string]any:
 		for key, nested := range value {
@@ -171,16 +168,16 @@ func walkLooks(value any, colors, icons map[string]bool) {
 				}
 			case key == "colors":
 				addTexts(nested, colors)
-			case slices.Contains(iconKeys, key):
+			case iconProps[key]:
 				if addTexts(nested, icons) {
 					continue
 				}
 			}
-			walkLooks(nested, colors, icons)
+			walkLooks(nested, iconProps, colors, icons)
 		}
 	case []any:
 		for _, nested := range value {
-			walkLooks(nested, colors, icons)
+			walkLooks(nested, iconProps, colors, icons)
 		}
 	}
 }
@@ -231,6 +228,74 @@ var lucideIcons = sync.OnceValues(func() ([]string, error) {
 	return icons.Defs.LucideIcon.Enum, nil
 })
 
+// iconProperties returns the properties of the contract's schemas that hold
+// an icon, or a list or a map of icons, read once from its files: those
+// whose schema refers to the Icon of icons.schema.json.
+var iconProperties = sync.OnceValues(func() (map[string]bool, error) {
+	files, err := fs.Glob(schema.Contract(), "*.schema.json")
+	if err != nil {
+		return nil, err
+	}
+	found := map[string]bool{}
+	for _, name := range files {
+		file, err := fs.ReadFile(schema.Contract(), name)
+		if err != nil {
+			return nil, err
+		}
+		var decoded any
+		if err := json.Unmarshal(file, &decoded); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		addIconProperties(decoded, found)
+	}
+
+	return found, nil
+})
+
+// addIconProperties adds to found each property under value, a decoded
+// schema, whose own schema holds an icon.
+func addIconProperties(value any, found map[string]bool) {
+	switch value := value.(type) {
+	case map[string]any:
+		if properties, ok := value["properties"].(map[string]any); ok {
+			for name, property := range properties {
+				if holdsIcon(property) {
+					found[name] = true
+				}
+			}
+		}
+		for _, nested := range value {
+			addIconProperties(nested, found)
+		}
+	case []any:
+		for _, nested := range value {
+			addIconProperties(nested, found)
+		}
+	}
+}
+
+// holdsIcon reports whether node refers to the contract's Icon, itself, as
+// the items or the values that it holds, or among its alternatives.
+func holdsIcon(node any) bool {
+	object, ok := node.(map[string]any)
+	if !ok {
+		return false
+	}
+	if ref, ok := object["$ref"].(string); ok && strings.HasSuffix(ref, "icons.schema.json#/$defs/Icon") {
+		return true
+	}
+	if holdsIcon(object["items"]) || holdsIcon(object["additionalProperties"]) {
+		return true
+	}
+	for _, key := range []string{"anyOf", "oneOf", "allOf"} {
+		if alternatives, ok := object[key].([]any); ok && slices.ContainsFunc(alternatives, holdsIcon) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // labeledParts is what holds actions and relationship selects that the
 // panel checks at boot: a resource's, a page's or a dashboard's.
 type labeledParts struct {
@@ -241,17 +306,17 @@ type labeledParts struct {
 
 // partsOf returns the actions and form fields of the panel's resources that
 // booted, their relation managers, its pages, custom pages and dashboards.
-func (p *Panel[U]) partsOf(booted map[AnyResource]bool) []labeledParts {
+func (p *Panel[U]) partsOf(booted map[anyResource]bool) []labeledParts {
 	var parts []labeledParts
-	add := func(owner string, resource any) {
-		part := labeledParts{owner: owner}
+	add := func(owner string, resource anyResource) {
+		if resource == nil {
+			return
+		}
+		part := labeledParts{owner: owner, inputs: resource.formInputs()}
 		if lists, ok := resource.(actionLists); ok {
 			for place := range places {
 				part.actions = append(part.actions, lists.boundActions(actionPlace(place))...)
 			}
-		}
-		if form, ok := resource.(interface{ formInputs() []bind.Input }); ok {
-			part.inputs = form.formInputs()
 		}
 		parts = append(parts, part)
 	}
@@ -262,19 +327,14 @@ func (p *Panel[U]) partsOf(booted map[AnyResource]bool) []labeledParts {
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i)
 		owner := p.owner(resource.Labels().Slug+" resource", plugin)
 		add(owner, resource)
-		if managed, ok := resource.(interface{ relationManagers() []registeredManager }); ok {
-			for _, entry := range managed.relationManagers() {
-				if related, ok := p.resourceOf(entry.manager.relatedModel()); ok && booted[related] {
-					add(owner+"'s "+entry.manager.name()+" relation manager", entry.manager.unbound(related))
-				}
+		for _, entry := range resource.relationManagers() {
+			if related, ok := p.resourceOf(entry.manager.relatedModel()); ok && booted[related] {
+				add(owner+"'s "+entry.manager.name()+" relation manager", entry.manager.unbound(related))
 			}
 		}
 	}
 	for _, page := range p.pages {
-		if schemaPage, ok := page.(interface {
-			boundHeaderActions() []bind.ActionItem
-			formInputs() []bind.Input
-		}); ok {
+		if schemaPage, ok := page.(pageParts); ok {
 			parts = append(parts, labeledParts{p.owner(page.pageSlug()+" page", ""), schemaPage.boundHeaderActions(), schemaPage.formInputs()})
 		}
 	}
@@ -283,15 +343,18 @@ func (p *Panel[U]) partsOf(booted map[AnyResource]bool) []labeledParts {
 		parts = append(parts, labeledParts{owner: p.owner(page.slug+" page", plugin), actions: page.bound})
 	}
 	for _, dashboard := range p.dashboards {
-		if d, ok := dashboard.(interface {
-			boundHeaderActions() []bind.ActionItem
-			formInputs() []bind.Input
-		}); ok {
+		if d, ok := dashboard.(pageParts); ok {
 			parts = append(parts, labeledParts{p.owner(dashboardName(dashboard), ""), d.boundHeaderActions(), d.formInputs()})
 		}
 	}
 
 	return parts
+}
+
+// pageParts is a page or a dashboard with header actions and a form.
+type pageParts interface {
+	boundHeaderActions() []bind.ActionItem
+	formInputs() []bind.Input
 }
 
 // formInputs returns the fields of the page's form.
@@ -309,7 +372,7 @@ func (d *Dashboard[U, F]) boundHeaderActions() []bind.ActionItem { return d.boun
 // partProblems returns the actions with an empty label, and the fields of
 // their modals, and the relationship selects over a model that the panel
 // has no resource of, whose scope and policy would bound what they offer.
-func (p *Panel[U]) partProblems(booted map[AnyResource]bool) []error {
+func (p *Panel[U]) partProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	for _, part := range p.partsOf(booted) {
 		var unlabeled []string

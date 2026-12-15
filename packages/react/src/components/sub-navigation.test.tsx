@@ -26,17 +26,8 @@ vi.mock('@inertiajs/react', async (original) => ({
     }),
 }));
 
-// A window `px` wide, as `matchMedia` answers the theme's `(width < …rem)` queries.
 function windowWidth(px: number) {
-    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
-        const rem = /^\(width < ([\d.]+)rem\)$/.exec(query);
-        return {
-            matches: rem ? px < Number(rem[1]) * 16 : false,
-            media: query,
-            addEventListener: () => {},
-            removeEventListener: () => {},
-        } as unknown as MediaQueryList;
-    });
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(px);
 }
 
 let visit: ReturnType<typeof vi.spyOn>;

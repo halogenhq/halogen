@@ -22,7 +22,7 @@ func TestGlobalSearchReportsEveryInvalidSettingAtBoot(t *testing.T) {
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 		GloballySearchableAttributes(func(*entry) []any { return []any{&other.Title} }).
 		GlobalSearchResultsLimit(0)
-	err := resource.Boot()
+	err := hooks(resource).Boot()
 	if err == nil || !strings.Contains(err.Error(), "GloballySearchableAttributes") || !strings.Contains(err.Error(), "GlobalSearchResultsLimit") {
 		t.Fatalf("expected the foreign pointer and the invalid limit, got %v", err)
 	}

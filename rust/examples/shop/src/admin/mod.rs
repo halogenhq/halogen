@@ -33,7 +33,7 @@ pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
         .access_tokens::<AccessToken>()
-        .oauth_store::<OauthClient>()
+        .oauth::<OauthClient>()
         .mcp(halogen::ai::Mcp::new().oauth())
         .brand_logo("/logo.svg")
         .dark_mode_brand_logo("/logo-dark.svg")

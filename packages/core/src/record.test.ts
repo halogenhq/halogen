@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { RECORD_TITLE, breadcrumbItems, recordTitle } from './record';
+import { RECORD_TITLE, breadcrumbItems, recordTitle, rowTarget } from './record';
 import type { Resource } from './contract.gen';
 
 describe('breadcrumbItems', () => {
@@ -34,5 +35,42 @@ describe('recordTitle', () => {
     it('falls back to the title attribute, then the route key', () => {
         expect(recordTitle(resource, { id: 7, title: 'Hello' })).toBe('Hello');
         expect(recordTitle({ ...resource, recordTitleAttribute: undefined }, { id: 7 })).toBe('7');
+    });
+});
+
+describe('rowTarget', () => {
+    const resource = { slug: 'posts', recordRouteKeyName: 'id', table: {} } as Resource;
+    const record = { id: 7, title: 'Hello' };
+    const target = (options: Partial<Parameters<typeof rowTarget>[0]>) =>
+        rowTarget({ resource, record, base: '/admin/posts', panelPath: '/admin', recordUrls: {}, can: {}, ...options });
+
+    it("leads to the record's edit page, or its View page when the user may only view it", () => {
+        expect(target({ can: { '7': ['view', 'update'] } })).toEqual({
+            url: '/admin/posts/7/edit',
+            cacheTags: ['halogen:posts', 'halogen:posts:7'],
+        });
+        expect(target({ can: { '7': ['view'] } })?.url).toBe('/admin/posts/7');
+        expect(target({})).toBeNull();
+    });
+
+    it("leads where the table's record URL says, unless it is unsafe or none", () => {
+        expect(target({ recordUrls: { '7': '/blog/hello' } })?.url).toBe('/blog/hello');
+        expect(target({ recordUrls: { '7': 'javascript:alert(1)' }, can: { '7': ['update'] } })).toBeNull();
+        expect(target({ recordUrls: { '7': null }, can: { '7': ['update'] } })).toBeNull();
+    });
+
+    it("opens a simple resource's modal through a partial reload", () => {
+        const editInModal = { url: () => '/admin/posts?edit=7', only: ['recordModal'] };
+        expect(target({ can: { '7': ['update'] }, editInModal })).toEqual({
+            url: '/admin/posts?edit=7',
+            cacheTags: [],
+            only: ['recordModal'],
+        });
+    });
+
+    it("leads nowhere from an embedded table's rows or a table whose rows do something else", () => {
+        expect(target({ can: { '7': ['update'] }, embedded: true })).toBeNull();
+        const selecting = { ...resource, table: { recordClick: 'select' } } as Resource;
+        expect(target({ resource: selecting, can: { '7': ['update'] } })).toBeNull();
     });
 });

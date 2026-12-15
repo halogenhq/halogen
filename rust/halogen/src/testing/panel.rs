@@ -21,7 +21,6 @@ use crate::action::{
 use crate::cluster::ClusterInfo;
 use crate::form::relation_name;
 use crate::http::PanelUser;
-use crate::http::handlers::dashboard;
 use crate::page::{record_page_path, relation_slug};
 use crate::panel::{AnyPanel, Panels};
 use crate::relation_manager::{
@@ -176,7 +175,7 @@ impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
 /// domain's origin when it has one, or `/{id}` when it isn't registered, as a panel that fails to
 /// boot.
 fn mounted<U: Authenticatable + Serialize, P: PanelId>(app: &Application) -> String {
-    let Some(route) = app.routes().handled_by(dashboard::show::<U, P>).next() else {
+    let Some(route) = app.routes().handled_by(crate::http::home::<U, P>).next() else {
         return format!("/{}", P::ID);
     };
     let path = route.uri.trim_end_matches('/');

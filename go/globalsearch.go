@@ -54,13 +54,6 @@ type GlobalSearchAction struct {
 	OpenURLInNewTab bool   `json:"openUrlInNewTab,omitzero"`
 }
 
-// ResourceGlobalSearch is the optional capability of a resource that the
-// command palette searches.
-type ResourceGlobalSearch interface {
-	GlobalSearchOrder() (int, bool)
-	Search(ctx context.Context, text string) ([]GlobalSearchResult, error)
-}
-
 type globalSearch[M any] struct {
 	fields  func(*M) []any
 	columns []string
@@ -211,18 +204,18 @@ func (r *Resource[M, U]) bootSearch(probe *bind.Probe, p *M) []error {
 	return problems
 }
 
-// GlobalSearchOrder returns the order of the group and whether the resource participates.
-func (r *Resource[M, U]) GlobalSearchOrder() (int, bool) {
+// globalSearchOrder returns the order of the group and whether the resource participates.
+func (r *Resource[M, U]) globalSearchOrder() (int, bool) {
 	return r.search.order, r.search.fields != nil
 }
 
-// Search finds the records whose pages the user may open, within the same
+// searchGlobally finds the records whose pages the user may open, within the same
 // scope and column visibility as the list.
-func (r *Resource[M, U]) Search(ctx context.Context, text string) ([]GlobalSearchResult, error) {
+func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]GlobalSearchResult, error) {
 	if r.search.fields == nil || strings.TrimSpace(strings.ReplaceAll(text, `"`, "")) == "" {
 		return nil, nil
 	}
-	if ok, err := isAllowed(r.AuthorizeViewAny(ctx)); !ok {
+	if ok, err := isAllowed(r.authorizeViewAny(ctx)); !ok {
 		return nil, err
 	}
 	list, hidden, err := r.list.For(ctx)
@@ -288,7 +281,7 @@ func (r *Resource[M, U]) Search(ctx context.Context, text string) ([]GlobalSearc
 func (r *Resource[M, U]) searchResult(ctx context.Context, record *M) (*GlobalSearchResult, error) {
 	verb := "edit"
 	if r.policy.View != nil && !r.simple {
-		allowed, err := isAllowed(r.Authorize(ctx, schema.RecordAbilityView, record))
+		allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
 		if err != nil {
 			return nil, err
 		}
@@ -300,11 +293,11 @@ func (r *Resource[M, U]) searchResult(ctx context.Context, record *M) (*GlobalSe
 		if r.withoutEdit {
 			return nil, nil
 		}
-		if ok, err := isAllowed(r.Authorize(ctx, schema.RecordAbilityUpdate, record)); !ok {
+		if ok, err := isAllowed(r.authorize(ctx, schema.RecordAbilityUpdate, record)); !ok {
 			return nil, err
 		}
 	}
-	key, err := r.RouteKey(record)
+	key, err := r.routeKeyOf(record)
 	if err != nil {
 		return nil, err
 	}
@@ -390,10 +383,8 @@ func (p *Panel[U]) paletteOptions() *schema.GlobalSearch {
 	}
 	searched := len(p.palette.providers) > 0
 	for _, resource := range p.resources {
-		if search, ok := resource.(ResourceGlobalSearch); ok {
-			if _, enabled := search.GlobalSearchOrder(); enabled {
-				searched = true
-			}
+		if _, enabled := resource.globalSearchOrder(); enabled {
+			searched = true
 		}
 	}
 	if !searched {
@@ -430,16 +421,14 @@ func (p *Panel[U]) globalSearch(r *web.Request) *web.Response {
 
 func (p *Panel[U]) searchGroups(ctx context.Context, text string) ([]GlobalSearchGroup, error) {
 	type target struct {
-		search ResourceGlobalSearch
+		search anyResource
 		order  int
 		labels Labels
 	}
 	var targets []target
 	for _, resource := range p.resources {
-		if search, ok := resource.(ResourceGlobalSearch); ok {
-			if order, enabled := search.GlobalSearchOrder(); enabled {
-				targets = append(targets, target{search, order, resource.Labels()})
-			}
+		if order, enabled := resource.globalSearchOrder(); enabled {
+			targets = append(targets, target{resource, order, resource.Labels()})
 		}
 	}
 	slices.SortStableFunc(targets, func(a, b target) int { return cmp.Compare(a.order, b.order) })
@@ -454,7 +443,7 @@ func (p *Panel[U]) searchGroups(ctx context.Context, text string) ([]GlobalSearc
 		slots <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slots }()
-			results, err := t.search.Search(ctx, text)
+			results, err := t.search.searchGlobally(ctx, text)
 			if ctx.Err() == context.DeadlineExceeded {
 				slog.WarnContext(ctx, "Global search timed out", "resource", t.labels.Slug)
 				return

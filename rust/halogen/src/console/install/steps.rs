@@ -402,12 +402,12 @@ impl Project<'_> {
             notes.push(Note::Done(format!("Exported the OAuth server's models from {MODELS}.")));
         }
         self.migration(OAUTH_MIGRATION, &oauth_migration(&key), notes)?;
-        if !self.read(PANEL).unwrap_or_default().contains(".oauth_store::<") {
+        if !self.read(PANEL).unwrap_or_default().contains(".oauth::<") {
             notes.push(Note::Snippet(
                 format!("Serve the MCP server with OAuth, in {PANEL}"),
                 "use crate::models::{AccessToken, OauthClient};\nuse halogen::ai::Mcp;\n\n\
                  Panel::new(AdminPolicy::view_panel)\n    .mcp(Mcp::new().oauth())\n    \
-                 .access_tokens::<AccessToken>()\n    .oauth_store::<OauthClient>()"
+                 .access_tokens::<AccessToken>()\n    .oauth::<OauthClient>()"
                     .to_owned(),
             ));
         }

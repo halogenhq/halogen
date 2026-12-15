@@ -299,7 +299,7 @@ fn shown_fields<'a>(components: &'a Value, operation: Operation, fields: &mut Ve
 }
 
 /// The value a field starts with, as the browser's form store gives it (`initialValue` in
-/// `packages/core/src/form-store.ts`): a switch is a boolean, a number input a number, a list a
+/// `packages/core/src/form-values.ts`): a switch is a boolean, a number input a number, a list a
 /// list, a text a string, and no value `null`. A `Hidden` field without a value has none, as it
 /// submits nothing.
 fn initial_value(field: &Value, value: Option<&Value>) -> Option<Value> {

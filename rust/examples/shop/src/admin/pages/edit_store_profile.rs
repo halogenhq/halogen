@@ -12,16 +12,16 @@ pub struct StoreProfile {
 }
 
 #[halogen::page(slug = "store", title = "Store profile", policy = StorePolicy::update)]
-impl EditStoreProfilePage {
+impl halogen::Page for EditStoreProfilePage {
     fn components(form: Form<StoreProfile>) -> Form<StoreProfile> {
         form.components((TextInput::new(StoreProfile::name)
             .required()
             .max_length(255),))
     }
 
-    async fn mount(_user: &User) -> laravel::Result<StoreProfile> {
+    async fn mount(_user: &User) -> laravel::Result<Option<StoreProfile>> {
         let store = current().await?;
-        Ok(StoreProfile { name: store.name })
+        Ok(Some(StoreProfile { name: store.name }))
     }
 
     async fn submit(

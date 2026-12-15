@@ -1,6 +1,6 @@
 ---
 title: Server API and package map
-description: Find the Go packages, builders and capability interfaces behind a panel, then inspect their signatures in your application.
+description: Find the Go packages, builders and resource types behind a panel, then inspect their signatures in your application.
 type: reference
 related:
   - reference/optional-features
@@ -19,7 +19,7 @@ The module is `halogenhq.dev/halogen`, and its root package is `halogen`. Each o
 
 | Package | Responsibility |
 |---|---|
-| `halogen` | Panel registration, resource operations, pages and integration with Laravel |
+| `halogen` | Panel registration, resources, pages and integration with Laravel |
 | `react` | The renderer package and its embedded assets. List `react.New()` with the application packages and choose it with `Renderer` on the panel. |
 | `schema` | The versioned document types, shared props, page props, enums such as `Operation`, `Status` and `IconAlias`, and `Nullable[T]` for values that distinguish absence from null |
 | `console` | Application commands grouped by `console.Commands` |
@@ -40,7 +40,7 @@ Each path below is relative to the module. Application code imports these public
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | Export columns, CSV and workbook output |
 | `form` | [Fields](../forms/index.md), layouts, expressions, validation rules, `FileVisibility` and `FormData`, the record and input that the write hooks receive |
-| `halogentest` | [Feature test helpers](../testing/index.md), contract checks, event assertions and `AssertStoreConforms` |
+| `halogentest` | [Feature test helpers](../testing/index.md), contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema` and `AssertStoreConforms` |
 | `i18n` | Catalogs, labels, the request's locale and [time zone](../panels/time-zones.md) |
 | `imports` | Column mapping and validation for imported records |
 | `navigation` | Groups, links, the navigation builder and [menu items](../panels/user-menu.md) |
@@ -57,15 +57,19 @@ Each path below is relative to the module. Application code imports these public
 | Area | Entry points |
 |---|---|
 | Panel and appearance | `Panel`, `Renderer`, `NewColors`, `NewFormDefaults`, `CurrentPanel` |
-| Models and policies | `NewResource`, `Policy`, `NewRelationManager`, `NewHasOneRelationManager` |
-| Resource capabilities | `AnyResource`, `ResourceIdentity`, `ResourceSchema`, `ResourceNavigation`, `ResourceReads`, `ResourceWrites`, `ResourceAuthorization`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceDiscussions` |
+| Models and policies | `NewResource`, `Resource`, `Policy`, `NewRelationManager`, `NewHasOneRelationManager` |
+| The panel's resources | `PanelResource`, which `Panel.Resources`, `Panel.ResourcesFunc`, `RenderHook.Resources` and `NavigationParentItem` take |
 | Pages | `NewPage`, `NewRecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster` |
-| External records | `TableSource`, `NewStoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`, `Stored` |
+| External records | `TableSource`, `NewStoreResource`, `StoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`, `Stored` |
 | Messages and live updates | `NewNotification`, `NewNotificationAction`, [write and broadcast events](events.md) |
 | Stores of optional features | `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore` |
 | Extensions | `Plugin`, `NewRenderHook`, `NewAssetModule`, `NewEmbeddedAssetModule`, `ContentSecurityPolicy` |
 
-A table source lists rows, and a record store implements one interface per operation it offers. `StoreUpdater`, for one, receives the key, the version, the validated form data and the user, and returns a `Stored` that tells a save from a stale edit.
+`PanelResource[U]` is what a panel of users `U` lists. `NewResource` and `NewStoreResource` are the only ways to make one, and the method that carries `U` is unexported, so `Resources` refuses a resource of another user type at compile time. A `PanelResource` offers `Labels`, its slug and labels, which a plugin or a `ResourcesFunc` picks a resource out by.
+
+A `Resource` keeps its builder methods, its URL helpers (`IndexURL`, `CreateURL`, `EditURL`, `ViewURL`, their `In` forms, `ActionURL` and `RunURL`), `ScopedQuery`, `Under` and `Clone`. The panel reads everything else of it, such as its lists, finds, writes and policy checks, through methods of its own. A test reaches a resource's boot and schema through `halogentest.AssertResourceBoots` and `halogentest.ResourceSchema`.
+
+A table source lists rows, and a record store implements one interface per operation it offers. `StoreUpdater`, for one, receives the key, the version, the validated form data and the user, and returns a `Stored` that tells a save from a stale edit. `NewStoreResource` returns a `StoreResource`, whose setters are the ones a store serves: a query scope, soft deletes, global search, relation managers, exports, imports, tenant ownership and the other features that read a model's table aren't among them.
 
 The store of each optional feature is an interface of the root package, which the panel's setter takes: `Discussions`, `CollaborationDrafts`, `DatabaseNotifications` and `SavedViews`. The package of the same name implements it over a database table, as `savedviews.New("saved_views")` does, and an application may pass its own implementation. A `DiscussionStore` of the application's own registers `discussions.NewChannel()` once, in its package or in `laravel.Options.NotificationChannels`, which lets the queue deliver the messages' notifications. A nil store, such as a `*savedviews.Views` that was never set, leaves its feature off.
 
@@ -82,7 +86,7 @@ A page declares its data as a struct, an action implements the methods its const
 ```shell
 go doc halogenhq.dev/halogen
 go doc halogenhq.dev/halogen.Panel.Tenant
-go doc halogenhq.dev/halogen.StoreUpdater
+go doc halogenhq.dev/halogen.StoreResource
 ```
 
 ## See also

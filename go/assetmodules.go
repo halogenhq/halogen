@@ -471,15 +471,14 @@ type renderedComponent struct {
 // renderedComponents returns the host's and the plugins' components that
 // the panel renders, each with what renders it, for the resources that
 // booted.
-func (p *Panel[U]) renderedComponents(booted map[AnyResource]bool) []renderedComponent {
+func (p *Panel[U]) renderedComponents(booted map[anyResource]bool) []renderedComponent {
 	var rendered []renderedComponent
 	for i, resource := range p.resources {
-		withComponents, ok := resource.(interface{ hostComponents() []string })
-		if !booted[resource] || !ok {
+		if !booted[resource] {
 			continue
 		}
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i)
-		for _, component := range withComponents.hostComponents() {
+		for _, component := range resource.hostComponents() {
 			rendered = append(rendered, renderedComponent{p.owner(resource.Labels().Slug+" resource", plugin), component, false, plugin})
 		}
 	}
@@ -498,7 +497,7 @@ func (p *Panel[U]) renderedComponents(booted map[AnyResource]bool) []renderedCom
 		rendered = append(rendered, renderedComponent{p.owner(page.slug+" page", plugin), page.component, true, plugin})
 	}
 	for _, page := range p.pages {
-		if withComponents, ok := page.(interface{ hostComponents() []string }); ok {
+		if withComponents, ok := page.(hostComponentOwner); ok {
 			for _, component := range withComponents.hostComponents() {
 				rendered = append(rendered, renderedComponent{owner: p.owner(page.pageSlug()+" page", ""), component: component})
 			}
@@ -507,6 +506,11 @@ func (p *Panel[U]) renderedComponents(booted map[AnyResource]bool) []renderedCom
 	rendered = append(rendered, p.renderedByManagersAndWidgets(booted)...)
 
 	return rendered
+}
+
+// hostComponentOwner is a page that renders host components.
+type hostComponentOwner interface {
+	hostComponents() []string
 }
 
 // lists reports whether module lists component, as a page or a component.
@@ -523,7 +527,7 @@ func (m *AssetModule) lists(component string, isPage bool) bool {
 // schema version, a name that two modules list, a plugin's module that
 // doesn't say its schema version, and a component that it renders and that
 // no module it loads lists.
-func (p *Panel[U]) moduleProblems(booted map[AnyResource]bool) []error {
+func (p *Panel[U]) moduleProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	for _, module := range p.look.modules {
 		if module.plugin != "" {

@@ -721,7 +721,7 @@ pub struct HandOverInput {
 }
 
 #[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "handed-posts")]
-impl HandedPostResource {
+impl halogen::ResourceHooks for HandedPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((Select::relationship(Post::user_id, User::name).required(),))
     }
@@ -823,7 +823,7 @@ async fn a_modal_select_checks_the_value_its_default_and_dehydration_give(_app: 
 // post stays with its new author.
 
 #[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "contested-posts")]
-impl ContestedPostResource {
+impl halogen::ResourceHooks for ContestedPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required(),))
     }

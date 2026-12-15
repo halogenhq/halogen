@@ -13,11 +13,9 @@ use crate::PanelId;
 use crate::action::form_action::form_actions_problem;
 use crate::action::{Input, PageActions};
 use crate::cluster::ClusterInfo;
+use crate::form::options::{form_option_labels, form_options, related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form};
-use crate::http::handlers::field_options::{form_option_labels, form_options, related_models, related_resources};
-use crate::http::handlers::{dashboard as handlers, page_action_runs};
-use crate::http::precognition::HandlePrecognitiveRequests;
 use crate::navigation::{Badge, NavigationParent};
 use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation, PanelPage};
@@ -483,15 +481,7 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
 impl<D: Dashboard> RegisteredDashboard<D> {
     /// Adds the dashboard's routes, to the handlers of the panel `I`.
     fn add_routes<I: PanelId>(&self, route: &mut Router) {
-        let path = page_path(&self.path);
-        // The panel routes its own path to the home dashboard, which `Redirect::intended` names.
-        if !Self::is_home() {
-            route.get(&path, handlers::page::<D, I>);
-        }
-        route.get(&format!("{path}/fields/{{field}}/options"), handlers::options::<D, I>);
-        route
-            .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<D, I>)
-            .middleware(HandlePrecognitiveRequests);
+        crate::http::routes::dashboard_routes::<D, I>(route, &page_path(&self.path), Self::is_home());
     }
 }
 

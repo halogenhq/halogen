@@ -70,7 +70,7 @@ const _: () = assert!(
     "an OAuth token is shorter than a personal access token"
 );
 
-/// The panel's authorization server, over the store that [`Panel::oauth_store`](crate::Panel::oauth_store)
+/// The panel's authorization server, over the store that [`Panel::oauth`](crate::Panel::oauth)
 /// chose: it resolves clients, keeps the users' consents, issues codes and tokens, and authenticates
 /// the access token that a request to the MCP server carries.
 pub struct Oauth<U> {

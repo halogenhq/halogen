@@ -77,7 +77,7 @@ func (r *Resource[M, U]) canShareViews(ctx context.Context) (bool, error) {
 	if r.policy.ShareViews == nil {
 		return false, nil
 	}
-	if listed, err := isAllowed(r.AuthorizeViewAny(ctx)); !listed || err != nil {
+	if listed, err := isAllowed(r.authorizeViewAny(ctx)); !listed || err != nil {
 		return false, err
 	}
 
@@ -91,7 +91,7 @@ func (r *Resource[M, U]) viewState(ctx context.Context, state schema.TableState)
 	if err != nil {
 		return schema.TableState{}, err
 	}
-	declared, err := r.Declared(ctx)
+	declared, err := r.declaredFor(ctx)
 	if err != nil {
 		return schema.TableState{}, err
 	}
@@ -222,11 +222,11 @@ func (pg *resourcePages[U]) destroyView(r *web.Request) *web.Response {
 // 403 for a user who may not list its records, and a 404 for a list that
 // offers no Views menu.
 func (pg *resourcePages[U]) viewedList(r *web.Request) (viewedList, error) {
-	if err := pg.resource.AuthorizeViewAny(r); err != nil {
+	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return nil, err
 	}
 	list, ok := pg.resource.(viewedList)
-	declared, err := pg.resource.Declared(r)
+	declared, err := pg.resource.declaredFor(r)
 	if err != nil {
 		return nil, err
 	}
@@ -310,12 +310,8 @@ func (pg *resourcePages[U]) defaultView(r *web.Request, table schema.Table) (*we
 }
 
 func (pg *resourcePages[U]) viewSlug() string {
-	if nested, ok := pg.resource.(interface {
-		parentRecord() (AnyResource, any, string, string)
-	}); ok {
-		if parent, _, _, slug := nested.parentRecord(); parent != nil {
-			return parent.Labels().Slug + "/" + slug
-		}
+	if parent, _, _, slug := pg.resource.parentRecord(); parent != nil {
+		return parent.Labels().Slug + "/" + slug
 	}
 	return pg.resource.Labels().Slug
 }

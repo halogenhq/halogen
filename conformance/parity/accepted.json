@@ -1,0 +1,4 @@
+{
+    "description": "The differences from a corpus file that a language's builders keep on purpose, each as { \"language\", \"file\", \"replace\", \"note\" }: the file's name under conformance/corpus/v<version> without .json, the values that replace the file's at JSON pointers into its cases, such as /0/form/components/0/label, and why. A language's parity test refuses an entry without a note, for a file that isn't in the corpus, or at a pointer that the file doesn't have.",
+    "accepted": []
+}

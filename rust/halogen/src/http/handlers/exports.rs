@@ -8,8 +8,8 @@ use serde_json::{Map, Value};
 
 use crate::PanelId;
 use crate::export::{ExportRequest, owner};
-use crate::http::handlers::relation_managers::bind;
 use crate::http::{PanelUser, throttle};
+use crate::relation_manager::bind;
 use crate::relation_manager::{Managed, scoped_query};
 use crate::resource::{ResourceAbility, TableQuery};
 use crate::schema::Status;
@@ -105,7 +105,7 @@ async fn start<U: PanelUser, I: PanelId>(
         return Err(laravel::abort(403));
     }
     let exports = resource.exports().ok_or_else(|| laravel::abort(404))?;
-    super::resources::refuse_read_only(resource, user, "export", super::resources::Run::NoRecord).await?;
+    crate::resource::pages::refuse_read_only(resource, user, "export", crate::resource::pages::Run::NoRecord).await?;
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
     let input: StoreExport = serde_json::from_value(Value::Object(input))
@@ -245,8 +245,8 @@ pub(crate) mod files {
     use crate::export::{file_path, owner, place, workplace_owner};
     use crate::form::disk;
     use crate::http::PanelUser;
-    use crate::http::handlers::relation_managers::bind;
     use crate::relation_manager::Managed;
+    use crate::relation_manager::bind;
     use crate::resource::ResourceAbility;
     use crate::schema::PageComponent;
     use crate::schema::props::PageError;

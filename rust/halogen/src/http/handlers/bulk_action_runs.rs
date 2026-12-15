@@ -104,7 +104,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     input: ValidRequest<BulkActionRun>,
 ) -> laravel::Result<Response> {
     let resource = &panel.resource_at(&user, &slug).await?;
-    super::resources::refuse_read_only(&**resource, &user, &action, super::resources::Run::Selection).await?;
+    crate::resource::pages::refuse_read_only(&**resource, &user, &action, crate::resource::pages::Run::Selection)
+        .await?;
     let table = resource.schema().declared().table;
     let (run, request) = input.into_parts();
     let related = panel.related_resources(&**resource);

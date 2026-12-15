@@ -13,36 +13,18 @@ use serde_json::Value;
 use tracing::Instrument;
 
 use super::context::Round;
+use super::tasks;
 use super::tools::{self, Failure, Tool, ToolError};
-use super::{limits, tasks};
-use crate::ai::{Credential, Grant, ResourceScope};
+use crate::ai::admission::{self, Limits};
+use crate::ai::{AiCaller, ResourceScope};
 use crate::events::{AuthorizationDenied, Origin, dispatch_security};
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 
-/// Who calls the server: the user, what the credential lets the client do, the credential, and the
-/// origin that the calls' writes carry.
+/// Who calls the server: the user, through a credential, and the origin that the calls' writes carry.
 pub(super) struct Caller<U> {
-    pub(super) user: U,
-    pub(super) grant: Grant,
-    pub(super) credential: Credential,
+    pub(super) ai: AiCaller<U>,
     pub(super) origin: Origin,
-}
-
-impl<U: PanelUser> Caller<U> {
-    /// The user's key, as text.
-    pub(super) fn user_key(&self) -> String {
-        serde_json::to_string(&self.user.auth_id()).unwrap_or_default()
-    }
-
-    /// The credential, by its kind and ID: a personal access token, or an OAuth client, whose
-    /// tokens change as it refreshes them.
-    pub(super) fn credential_key(&self) -> String {
-        match &self.credential {
-            Credential::AccessToken { id, .. } => format!("token:{id}"),
-            Credential::Oauth { client, .. } => format!("oauth:{client}"),
-        }
-    }
 }
 
 /// The panel's MCP server for one request: what it tells a client about itself, and its tools.
@@ -109,7 +91,18 @@ impl<U: PanelUser> McpServer<U> {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        if let Some(seconds) = limits::admit(&self.panel, &self.caller, tool).await.map_err(internal)? {
+        let mcp = self.panel.mcp_settings();
+        let limits = Limits {
+            calls: mcp.rate_limit,
+            writes: mcp.write_rate_limit,
+        };
+        let admitted = admission::admit(&self.panel, &self.caller.ai, tool.writes(), limits, "halogen.mcp")
+            .await
+            .map_err(internal)?;
+        if let Err(too_many) = admitted {
+            let seconds = u64::try_from(too_many.retry_after().as_millis().div_ceil(1000))
+                .unwrap_or(u64::MAX)
+                .max(1);
             return Ok(ToolError::new(
                 "rate_limited",
                 format!("Too many calls: try again in {seconds} seconds."),
@@ -161,7 +154,7 @@ impl<U: PanelUser> McpServer<U> {
     async fn denied(&self) {
         dispatch_security(AuthorizationDenied {
             panel: self.panel.path.to_string(),
-            actor: serde_json::to_value(self.caller.user.auth_id()).unwrap_or(Value::Null),
+            actor: serde_json::to_value(self.caller.ai.user.auth_id()).unwrap_or(Value::Null),
             origin: self.caller.origin.clone(),
             method: "POST".to_owned(),
             path: format!("{}/mcp", self.panel.path.trim_end_matches('/')),

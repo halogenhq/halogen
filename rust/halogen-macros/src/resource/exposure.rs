@@ -11,33 +11,19 @@ use super::Declaration;
 /// The interfaces, each by its hook, which is also its module of `halogen`, and the type it returns.
 const INTERFACES: [(&str, &str); 2] = [("mcp", "McpAccess"), ("api", "ApiAccess")];
 
-/// The constructor's code that reads the hooks into `mcp` and `api` and checks them against the
-/// action lists and the relation managers, which it runs after.
+/// The constructor's code that reads the hooks into `mcp` and `api`, whose trait defaults read the
+/// records under the policies and open nothing to the API, and checks them against the action lists
+/// and the relation managers, which it runs after.
 pub(super) fn exposures(declaration: &Declaration) -> syn::Result<TokenStream> {
     let resource = declaration.resource;
     let mut code = TokenStream::new();
     for (hook, kind) in INTERFACES {
         let module = syn::Ident::new(hook, proc_macro2::Span::call_site());
         let kind = syn::Ident::new(kind, proc_macro2::Span::call_site());
-        let access = match declaration.function(hook) {
-            Some(function) if function.sig.asyncness.is_some() || !function.sig.inputs.is_empty() => {
-                return Err(syn::Error::new_spanned(
-                    &function.sig,
-                    format!(
-                        "`{hook}` declares what the resource opens rather than computing it, so it takes nothing and \
-                         isn't `async`: `fn {hook}() -> {kind}<Self>`"
-                    ),
-                ));
-            }
-            Some(function) => {
-                let name = &function.sig.ident;
-                quote!(Self::#name())
-            }
-            None if hook == "mcp" => quote!(::halogen::#module::#kind::read()),
-            None => quote!(::halogen::#module::#kind::none()),
-        };
         code.extend(quote! {
-            let #module = <::halogen::Exposure as ::core::convert::From<::halogen::#module::#kind<Self>>>::from(#access);
+            let #module = <::halogen::Exposure as ::core::convert::From<::halogen::#module::#kind<Self>>>::from(
+                <Self as ::halogen::ResourceHooks>::#module(),
+            );
         });
     }
     code.extend(quote! {
@@ -85,23 +71,6 @@ pub(super) fn exposures(declaration: &Declaration) -> syn::Result<TokenStream> {
         }
     });
     Ok(code)
-}
-
-/// Rejects `fn mcp` and `fn api` on a relation manager, whose records the related model's resource
-/// opens, through its own.
-pub(super) fn check_manager(declaration: &Declaration) -> syn::Result<()> {
-    for (hook, _) in INTERFACES {
-        if let Some(function) = declaration.function(hook) {
-            return Err(syn::Error::new_spanned(
-                &function.sig.ident,
-                format!(
-                    "a relation manager opens nothing to the panel's clients on its own, so it has no `{hook}`: declare \
-                     it in the related model's resource"
-                ),
-            ));
-        }
-    }
-    Ok(())
 }
 
 /// The methods that hand out what the resource opens, and what a client outside the panel's pages

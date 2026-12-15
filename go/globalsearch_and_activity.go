@@ -31,10 +31,7 @@ func (r *Resource[M, U]) scopedKeys(ctx context.Context, column string) any {
 // check their View policy before returning any child.
 func (r *Resource[M, U]) underParents(ctx context.Context, q *model.Builder[M]) *model.Builder[M] {
 	if r.nested != nil {
-		parent := r.nested.parent.(interface {
-			scopedKeys(context.Context, string) any
-		})
-		q = q.WhereIn(r.search.parent.ForeignKey, parent.scopedKeys(ctx, r.search.parent.OwnerKey)).With(r.search.parent.Name)
+		q = q.WhereIn(r.search.parent.ForeignKey, r.nested.parent.scopedKeys(ctx, r.search.parent.OwnerKey)).With(r.search.parent.Name)
 	}
 	return q
 }
@@ -47,10 +44,10 @@ func (r *Resource[M, U]) forParent(ctx context.Context, record *M) (*Resource[M,
 	if owner.IsNil() {
 		return nil, nil
 	}
-	if ok, err := isAllowed(r.nested.parent.Authorize(ctx, schema.RecordAbilityView, owner.Interface())); !ok {
+	if ok, err := isAllowed(r.nested.parent.authorize(ctx, schema.RecordAbilityView, owner.Interface())); !ok {
 		return nil, err
 	}
-	key, err := r.nested.parent.RouteKey(owner.Interface())
+	key, err := r.nested.parent.routeKeyOf(owner.Interface())
 	if err != nil {
 		return nil, err
 	}
@@ -65,14 +62,14 @@ type ActivityLog[U auth.Authenticatable] interface {
 	HasTable(context.Context) (bool, error)
 	Listen(*laravel.Registrar, ActivityPanel[U])
 	Index(*web.Request, ActivityPanel[U]) *web.Response
-	Timeline(*web.Request, ActivityPanel[U], ResourceActivityLog, string) *inertia.Prop
+	Timeline(*web.Request, ActivityPanel[U], ActivityResource, string) *inertia.Prop
 	Prune(context.Context, string, time.Time) error
 }
 
 // ActivityPanel supplies the log with the panel's resources and presentation.
 type ActivityPanel[U auth.Authenticatable] struct {
 	Path      string
-	Resources []AnyResource
+	Resources []ActivityResource
 	IsCurrent func(context.Context) bool
 	User      func(*U) (schema.PanelUser, error)
 	Message   func(context.Context, string, map[string]string) string
@@ -118,8 +115,43 @@ func (r *Resource[M, U]) WithoutActivityLog() *Resource[M, U] {
 	return r
 }
 
+// ActivityResource is a resource of the panel as its activity log reads it.
+type ActivityResource struct {
+	// Labels are the resource's slug, which its entries name, and its
+	// labels.
+	Labels Labels
+	// Logged is whether the log records the resource's writes, which its
+	// WithoutActivityLog turns off.
+	Logged bool
+	// AuthorizeViewAny checks whether the user on ctx may list the
+	// resource's records.
+	AuthorizeViewAny func(ctx context.Context) error
+	// Reach returns, by key, the records of keys that the user on ctx may
+	// view, with their View page's URL, and those that are gone.
+	Reach func(ctx context.Context, keys []string) (map[string]ActivityReach, error)
+	// Schema returns the resource's schema as the user on ctx sees it, and
+	// the function that hides from a record the fields they may not see.
+	Schema func(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error)
+}
+
+// activityResourceOf returns resource as the activity log reads it.
+func activityResourceOf(resource anyResource) ActivityResource {
+	return ActivityResource{
+		Labels:           resource.Labels(),
+		Logged:           resource.hasActivityLog(),
+		AuthorizeViewAny: resource.authorizeViewAny,
+		Reach:            resource.activityReach,
+		Schema:           resource.activitySchema,
+	}
+}
+
 func (p *Panel[U]) activityPanel() ActivityPanel[U] {
-	return ActivityPanel[U]{Path: p.path, Resources: p.resources, User: p.panelUser, Message: p.trans, Choice: p.transChoice,
+	resources := make([]ActivityResource, len(p.resources))
+	for i, resource := range p.resources {
+		resources[i] = activityResourceOf(resource)
+	}
+
+	return ActivityPanel[U]{Path: p.path, Resources: resources, User: p.panelUser, Message: p.trans, Choice: p.transChoice,
 		IsCurrent: func(ctx context.Context) bool { return ctx.Value(panelKey{}) == p }}
 }
 
@@ -187,23 +219,23 @@ func withActors(location string, actors []auth.Authenticatable) string {
 
 func (pg *resourcePages[U]) viewWithActivity(r *web.Request, record any, page pages.ResourcesView, keyed inertia.Props) *web.Response {
 	log := pg.panel.activity
-	res, ok := pg.resource.(ResourceActivityLog)
-	if log.log == nil || !ok || !res.HasActivityLog() {
+	res := pg.resource
+	if log.log == nil || !res.hasActivityLog() {
 		return pages.Render(page, keyed)
 	}
-	allowed, err := isAllowed(res.AuthorizeActivity(r, record))
+	allowed, err := isAllowed(res.authorizeActivity(r, record))
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !allowed {
 		return pages.Render(page, keyed)
 	}
-	key, err := res.RecordKey(record)
+	key, err := res.recordKeyOf(record)
 	if err != nil {
 		return web.Fail(err)
 	}
 	page.HasActivity = new(true)
-	page.Activity = log.log.Timeline(r, pg.panel.activityPanel(), res, fmt.Sprint(key))
+	page.Activity = log.log.Timeline(r, pg.panel.activityPanel(), activityResourceOf(res), fmt.Sprint(key))
 	if log.page != nil {
 		can, err := isAllowed(auth.Authorize(r, log.page))
 		if err != nil {
@@ -226,28 +258,19 @@ func ActivityResourceSlug(slug string) string {
 	return slug[strings.LastIndexByte(slug, '/')+1:]
 }
 
-// ResourceActivityLog supplies the records and fields a reader may see.
-type ResourceActivityLog interface {
-	AnyResource
-	HasActivityLog() bool
-	AuthorizeActivity(context.Context, any) error
-	ActivityReach(context.Context, []string) (map[string]ActivityReach, error)
-	ActivitySchema(context.Context) (schema.Resource, func(schema.ResourceRecord), error)
-}
+// hasActivityLog reports whether this resource participates in the log.
+func (r *Resource[M, U]) hasActivityLog() bool { return !r.withoutActivityLog }
 
-// HasActivityLog reports whether this resource participates in the log.
-func (r *Resource[M, U]) HasActivityLog() bool { return !r.withoutActivityLog }
-
-// AuthorizeActivity checks the optional timeline policy after View has passed.
-func (r *Resource[M, U]) AuthorizeActivity(ctx context.Context, record any) error {
+// authorizeActivity checks the optional timeline policy after View has passed.
+func (r *Resource[M, U]) authorizeActivity(ctx context.Context, record any) error {
 	if r.policy.ViewActivity == nil {
 		return nil
 	}
 	return auth.Authorize(ctx, r.policy.ViewActivity(record.(*M)))
 }
 
-// ActivitySchema returns the viewer's form and the narrowing to apply to both sides of a change.
-func (r *Resource[M, U]) ActivitySchema(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error) {
+// activitySchema returns the viewer's form and the narrowing to apply to both sides of a change.
+func (r *Resource[M, U]) activitySchema(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error) {
 	access, err := r.fieldAccess(ctx)
 	if err != nil {
 		return schema.Resource{}, nil, err
@@ -268,9 +291,9 @@ type ActivityReach struct {
 	Gone bool
 }
 
-// ActivityReach omits live records outside the scope or View policy.
+// activityReach omits live records outside the scope or View policy.
 // Only deleted records fall back to the tenant recorded at write time.
-func (r *Resource[M, U]) ActivityReach(ctx context.Context, keys []string) (map[string]ActivityReach, error) {
+func (r *Resource[M, U]) activityReach(ctx context.Context, keys []string) (map[string]ActivityReach, error) {
 	rows, err := r.underParents(ctx, r.scoped(ctx)).WhereIn(r.keyColumn, keys).Get(ctx)
 	if err != nil {
 		return nil, err
@@ -285,14 +308,14 @@ func (r *Resource[M, U]) ActivityReach(ctx context.Context, keys []string) (map[
 		if parent == nil {
 			continue
 		}
-		allowed, err := isAllowed(r.Authorize(ctx, schema.RecordAbilityView, record))
+		allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
 		if err != nil {
 			return nil, err
 		}
 		if !allowed {
 			continue
 		}
-		id, err := r.RecordKey(record)
+		id, err := r.recordKeyOf(record)
 		if err != nil {
 			return nil, err
 		}
@@ -313,7 +336,7 @@ func (r *Resource[M, U]) ActivityReach(ctx context.Context, keys []string) (map[
 		}
 		existing := map[string]bool{}
 		for i := range live {
-			id, err := r.RecordKey(&live[i])
+			id, err := r.recordKeyOf(&live[i])
 			if err != nil {
 				return nil, err
 			}
@@ -350,11 +373,11 @@ func (r *Resource[M, U]) activityFields() []string {
 	return fields
 }
 
-func snapshotOf(res AnyResource, record any) actionSnapshot {
+func snapshotOf(res anyResource, record any) actionSnapshot {
 	s := actionSnapshot{}
-	s.id, s.err = res.RecordKey(record)
-	if fields, ok := res.(interface{ activityFields() []string }); ok && s.err == nil {
-		s.fields = fields.activityFields()
+	s.id, s.err = res.recordKeyOf(record)
+	if s.err == nil {
+		s.fields = res.activityFields()
 		s.before, s.err = wireRecord(record)
 	}
 	return s
@@ -408,9 +431,9 @@ func (s actionSnapshot) dispatch(ctx context.Context, record any, slug, key, nam
 	return event.Dispatch(ctx, ActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes})
 }
 
-func (pg *resourcePages[U]) deleteWithEvent(ctx context.Context, writes ResourceWrites, record any, name, batch string) error {
+func (pg *resourcePages[U]) deleteWithEvent(ctx context.Context, writes anyResource, record any, name, batch string) error {
 	snapshot := snapshotOf(pg.resource, record)
-	if err := writes.Delete(ctx, record); err != nil {
+	if err := writes.destroy(ctx, record); err != nil {
 		return err
 	}
 	return snapshot.dispatch(ctx, nil, pg.resource.Labels().Slug, "", name, batch)

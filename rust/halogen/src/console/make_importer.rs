@@ -223,7 +223,7 @@ mod tests {
         let project = Scratch::new("make-importer-empty");
         project.write(
             "src/admin/resources/posts.rs",
-            "impl PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n}\n",
+            "impl halogen::ResourceHooks for PostResource {\n    fn form(form: Form<Post>) -> Form<Post> {\n        form\n    }\n}\n",
         );
         assert_eq!(
             make(&project.0, "Post", &Flags::with(false, false)).unwrap_err(),
@@ -236,7 +236,7 @@ mod tests {
     fn finds_the_fields_that_write_a_column_through_the_forms_helpers() {
         let source = r#"
             #[halogen::resource(model = Post, policy = PostPolicy)]
-            impl PostResource {
+            impl halogen::ResourceHooks for PostResource {
                 fn form(form: Form<Post>) -> Form<Post> {
                     form.components((
                         TextInput::new(Post::title_case),

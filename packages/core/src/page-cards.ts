@@ -1,5 +1,4 @@
-import { isBuiltin, isLayout } from './components';
-import { shownComponents } from './form-store';
+import { isBuiltin, isLayout, shownComponents } from './components';
 import type { Component, Operation } from './contract.gen';
 
 /** A run of a page's components: one that draws its own card, or components that share a card of their own. */

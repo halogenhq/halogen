@@ -256,15 +256,7 @@ describe('the table’s chrome', () => {
 
 // Shows the table as a phone does, below `sm`.
 function onPhone() {
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-        (media) =>
-            ({
-                matches: media.includes('width <'),
-                media,
-                addEventListener: () => {},
-                removeEventListener: () => {},
-            }) as unknown as MediaQueryList,
-    );
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
 }
 
 describe('cards', () => {

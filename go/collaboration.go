@@ -102,17 +102,16 @@ func (p *Panel[U]) CollaborationDraftRetention(retention time.Duration) *Panel[U
 
 // collaborationProblems returns the resources of the panel with a
 // collaborative field in a panel without drafts.
-func (p *Panel[U]) collaborationProblems(booted map[AnyResource]bool) []error {
+func (p *Panel[U]) collaborationProblems(booted map[anyResource]bool) []error {
 	if p.collaboration.drafts != nil {
 		return nil
 	}
 	var problems []error
 	for _, resource := range p.resources {
-		collaborative, ok := resource.(interface{ collaborativeFields() []string })
-		if !ok || !booted[resource] {
+		if !booted[resource] {
 			continue
 		}
-		for _, field := range collaborative.collaborativeFields() {
+		for _, field := range resource.collaborativeFields() {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s editor is collaborative, and the panel keeps no drafts: add CollaborationDrafts to the panel", p.id, resource.Labels().Slug, field))
 		}
 	}
@@ -171,11 +170,11 @@ func (r *Resource[M, U]) joinDocument(ctx context.Context, routeKey, field strin
 	if !input.Writes(schema.OperationEdit) {
 		return "", forbidden
 	}
-	record, err := r.Find(ctx, routeKey)
+	record, err := r.find(ctx, routeKey)
 	if err != nil {
 		return "", err
 	}
-	if err := r.Authorize(ctx, schema.RecordAbilityUpdate, record); err != nil {
+	if err := r.authorize(ctx, schema.RecordAbilityUpdate, record); err != nil {
 		return "", err
 	}
 	if locked, err := r.lockedForm(ctx, record); err != nil || locked != nil {
@@ -188,7 +187,7 @@ func (r *Resource[M, U]) joinDocument(ctx context.Context, routeKey, field strin
 	if access.IsHidden(field) || access.IsLocked(field) {
 		return "", forbidden
 	}
-	attributes, err := r.Attributes(ctx, record)
+	attributes, err := r.attributes(ctx, record)
 	if err != nil {
 		return "", err
 	}
@@ -206,7 +205,7 @@ func (r *Resource[M, U]) joinDocument(ctx context.Context, routeKey, field strin
 	if !settled || states.IsExcluded(field) || hidden {
 		return "", forbidden
 	}
-	key, err := r.RecordKey(record)
+	key, err := r.recordKeyOf(record)
 
 	return fmt.Sprint(key), err
 }
@@ -223,14 +222,11 @@ func cmpError(err, fallback error) error {
 // joinDocument returns the document of field of resource's record whose
 // route key is routeKey, when the panel keeps drafts and the user on ctx may
 // join it.
-func (p *Panel[U]) joinDocument(ctx context.Context, resource AnyResource, routeKey, field string) (collaboration.Document, error) {
-	joined, ok := resource.(interface {
-		joinDocument(ctx context.Context, routeKey, field string) (string, error)
-	})
-	if p.collaboration.drafts == nil || !ok {
+func (p *Panel[U]) joinDocument(ctx context.Context, resource anyResource, routeKey, field string) (collaboration.Document, error) {
+	if p.collaboration.drafts == nil {
 		return collaboration.Document{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	key, err := joined.joinDocument(ctx, routeKey, field)
+	key, err := resource.joinDocument(ctx, routeKey, field)
 
 	return collaboration.Document{Panel: p.path, Resource: resource.Labels().Slug, Key: key, Field: field}, err
 }
@@ -240,8 +236,7 @@ func (p *Panel[U]) joinDocument(ctx context.Context, resource AnyResource, route
 // GET {record}/fields/{field}/collaboration, the draft beyond the browser's
 // ?state_vector=, and POST, which merges an update into it.
 func (p *Panel[U]) collaborationRoutes(route *routing.Router, pages *resourcePages[U]) {
-	collaborative, ok := pages.resource.(interface{ collaborativeFields() []string })
-	if p.collaboration.drafts == nil || !ok || len(collaborative.collaborativeFields()) == 0 {
+	if p.collaboration.drafts == nil || len(pages.resource.collaborativeFields()) == 0 {
 		return
 	}
 	in := func(handle func(*web.Request, collaboration.Document) *web.Response) web.Handler {
@@ -365,20 +360,14 @@ func (p *Panel[U]) mayJoinChannel(r *web.Request) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	finds, ok := resource.(interface {
-		findByKey(ctx context.Context, key string) (any, error)
-	})
-	if !ok {
-		return false, nil
-	}
-	record, err := finds.findByKey(r, r.PathValue("key"))
+	record, err := resource.findByKey(r, r.PathValue("key"))
 	if isPermanent(err) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	routeKey, err := resource.RouteKey(record)
+	routeKey, err := resource.routeKeyOf(record)
 	if err != nil {
 		return false, err
 	}

@@ -163,7 +163,7 @@ impl ImagePolicy {
 }
 
 #[halogen::resource(store = Library, policy = ImagePolicy, user = User, slug = "media", without_create_page)]
-impl ImageResource {
+impl halogen::StoreHooks for ImageResource {
     fn form(form: Form<Image>) -> Form<Image> {
         form.components((
             TextInput::new(Image::name).required(),
@@ -308,7 +308,7 @@ impl ReleasePolicy {
     without_create_page,
     without_version_check
 )]
-impl ReleaseResource {
+impl halogen::StoreHooks for ReleaseResource {
     fn form(form: Form<Release>) -> Form<Release> {
         form.components((TextInput::new(Release::version).required(),))
     }
@@ -343,7 +343,7 @@ impl RecordStore<User> for ReadOnlyLibrary {
 }
 
 #[halogen::resource(store = ReadOnlyLibrary, policy = ImagePolicy, user = User, without_create_page)]
-impl ReadOnlyImageResource {
+impl halogen::StoreHooks for ReadOnlyImageResource {
     fn form(form: Form<Image>) -> Form<Image> {
         form.components((TextInput::new(Image::name),))
     }
@@ -403,7 +403,7 @@ impl StaffPolicy {
 }
 
 #[halogen::resource(store = Directory, policy = StaffPolicy, user = User, without_create_page, without_edit_page)]
-impl StaffResource {
+impl halogen::StoreHooks for StaffResource {
     fn form(form: Form<User>) -> Form<User> {
         form
     }
@@ -444,7 +444,7 @@ impl Action<TeamResource> for Impersonate {
 
 /// The staff as a team, whose row greets a member with the host's own `Impersonate`.
 #[halogen::resource(store = Directory, policy = StaffPolicy, user = User, without_create_page, without_edit_page)]
-impl TeamResource {
+impl halogen::StoreHooks for TeamResource {
     fn form(form: Form<User>) -> Form<User> {
         form
     }

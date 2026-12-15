@@ -9,7 +9,7 @@ pub mod usage {
     use crate::models::{Customer, Order, OrderPolicy, OrderStatus};
 
     #[halogen::resource(model = Order, policy = OrderPolicy)]
-    impl OrderResource {
+    impl halogen::ResourceHooks for OrderResource {
         fn form(form: Form<Order>) -> Form<Order> {
             form
         }
@@ -351,7 +351,7 @@ pub mod limit_list {
     use crate::models::*;
 
     #[halogen::resource(model = Customer, policy = CustomerPolicy)]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         fn form(form: Form<Customer>) -> Form<Customer> {
             form
         }
@@ -423,7 +423,7 @@ pub mod textentryrelationship {
     use crate::models::*;
 
     #[halogen::resource(model = Product, policy = ProductPolicy)]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         fn form(form: Form<Product>) -> Form<Product> {
             form
         }

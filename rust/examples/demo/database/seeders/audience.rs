@@ -1,6 +1,6 @@
 use laravel::db::{Json, seeder};
 use laravel::model::{IntoRow, create, row};
-use laravel::time::ToSpan;
+use laravel::time::{Timestamp, ToSpan};
 
 use serde_json::json;
 
@@ -70,17 +70,17 @@ const ANVIL_ISSUES: [(&str, &str, &str); 2] = [
     ),
 ];
 
-/// The audience desk: The Forge's 500 subscribers across statuses, editions and languages, six issues
-/// of its newsletter (four sent, one scheduled, one draft), the editors' thread on the scheduled one,
-/// and the publication's settings; then The Anvil's 60 readers, whose addresses also read The Forge,
-/// and its two issues, one sent and one draft.
+/// The audience desk: The Forge's 500 subscribers across statuses, editions and languages, the first of
+/// them from its launch year, six issues of its newsletter (four sent, one scheduled, one draft), the
+/// editors' thread on the scheduled one, and the publication's settings; then The Anvil's 60 readers,
+/// whose addresses also read The Forge, and its two issues, one sent and one draft.
 #[seeder]
 pub async fn audience() -> laravel::Result<()> {
     super::publications().await?;
     let (forge, anvil) = (title("forge").await?, title("anvil").await?);
 
     let subscribers = (0..500)
-        .map(|index| subscriber(&forge, index))
+        .map(|index| subscriber(&forge, index, forge_joined(index)?))
         .collect::<laravel::Result<Vec<_>>>()?;
     Subscriber::insert(subscribers).await?;
 
@@ -125,7 +125,7 @@ pub async fn audience() -> laravel::Result<()> {
     }
 
     let readers = (0..60)
-        .map(|index| subscriber(&anvil, index))
+        .map(|index| subscriber(&anvil, index, joined(index)?))
         .collect::<laravel::Result<Vec<_>>>()?;
     Subscriber::insert(readers).await?;
     for (number, (subject, preheader, intro)) in (1..).zip(ANVIL_ISSUES) {
@@ -187,9 +187,32 @@ async fn planning_thread(issue: &Issue) -> laravel::Result<()> {
     Ok(())
 }
 
-/// The `index`th subscriber of `publication`: most are subscribed, the rest pending, unsubscribed or
-/// bounced, and they joined over the last year, the newest last.
-fn subscriber(publication: &Publication, index: usize) -> laravel::Result<impl IntoRow<Subscriber>> {
+/// When the `index`th reader of a title joined: over the last year, the newest last.
+fn joined(index: usize) -> laravel::Result<Timestamp> {
+    at(
+        -365 + (index as i64 * 365) / 500,
+        (index % 14) as i8 + 1,
+        (index % 60) as i8,
+    )
+}
+
+/// When The Forge's `index`th reader joined. Its first readers subscribed in its launch year, 2024, at
+/// the edges of the year in Hanoi, which a year's filter in the panel's zone and one in UTC count
+/// apart: 14 as the year began, 14 in its last minute and 7 as 2025 began. The rest joined over the
+/// last year.
+fn forge_joined(index: usize) -> laravel::Result<Timestamp> {
+    let moment = match index {
+        0..14 => "2024-01-01T00:00:00+07:00",
+        14..28 => "2024-12-31T23:59:00+07:00",
+        28..35 => "2025-01-01T00:00:00+07:00",
+        _ => return joined(index),
+    };
+    Ok(moment.parse()?)
+}
+
+/// The `index`th subscriber of `publication`, who joined at `joined`: most are subscribed, the rest
+/// pending, unsubscribed or bounced.
+fn subscriber(publication: &Publication, index: usize, joined: Timestamp) -> laravel::Result<impl IntoRow<Subscriber>> {
     let (first, last) = (FIRST_NAMES[index % 20], LAST_NAMES[index / 20]);
     let status = match index % 10 {
         1 => SubscriberStatus::Unsubscribed,
@@ -204,11 +227,6 @@ fn subscriber(publication: &Publication, index: usize) -> laravel::Result<impl I
         .filter(|(bit, _)| editions & (1 << bit) != 0)
         .map(|(_, (key, _))| key.to_string())
         .collect::<Vec<_>>();
-    let joined = at(
-        -365 + (index as i64 * 365) / 500,
-        (index % 14) as i8 + 1,
-        (index % 60) as i8,
-    )?;
     Ok(row!(Subscriber {
         publication_id: publication.id,
         email: format!("{}.{}@example.net", first.to_lowercase(), last.to_lowercase()),

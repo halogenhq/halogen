@@ -7,7 +7,7 @@ use support::{Post, PostPolicy, User};
 // A tenant-owned resource names both its tenants and what holds a record's tenant, a path of its
 // own model's, and a shared resource names no tenant.
 #[halogen::resource(model = Post, policy = PostPolicy, user = User, tenant = User)]
-impl WithoutOwnership {
+impl halogen::ResourceHooks for WithoutOwnership {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -18,7 +18,7 @@ impl WithoutOwnership {
 }
 
 #[halogen::resource(model = Post, policy = PostPolicy, user = User, tenant_ownership_relationship = Post::user_id)]
-impl WithoutTenant {
+impl halogen::ResourceHooks for WithoutTenant {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -29,7 +29,7 @@ impl WithoutTenant {
 }
 
 #[halogen::resource(model = Post, policy = PostPolicy, user = User, tenant = User, tenant_ownership_relationship = User::id)]
-impl OwnedByAnotherModel {
+impl halogen::ResourceHooks for OwnedByAnotherModel {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -47,7 +47,7 @@ impl OwnedByAnotherModel {
     tenant_ownership_relationship = Post::user_id,
     without_tenant_scope
 )]
-impl OwnedAndShared {
+impl halogen::ResourceHooks for OwnedAndShared {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }

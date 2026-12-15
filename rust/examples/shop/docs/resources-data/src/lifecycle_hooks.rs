@@ -12,7 +12,7 @@ pub mod refuse_validated_write {
         policy = CustomerPolicy,
         record_title_attribute = Customer::name
     )]
-    impl CustomerResource {
+    impl halogen::ResourceHooks for CustomerResource {
         /// A customer whose order hasn't shipped yet stays, so the order keeps its
         /// address.
         async fn before_delete(customer: &Customer, _user: &User) -> laravel::Result<()> {
@@ -59,7 +59,7 @@ pub mod run_follow_up_work {
         policy = ProductPolicy,
         record_title_attribute = Product::name
     )]
-    impl ProductResource {
+    impl halogen::ResourceHooks for ProductResource {
         async fn after_delete(product: &Product, _user: &User) -> laravel::Result<()> {
             let disk = storage::disk("public")?;
             for path in product.images.iter().flat_map(|images| images.iter()) {
@@ -93,18 +93,20 @@ pub mod change_forms_values_theyre {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
-        fn mutate_before_create(
+    impl halogen::ResourceHooks for OrderResource {
+        async fn mutate_before_create(
             data: &mut FormData<Order>,
+            _input: &(),
             _user: &User,
         ) -> laravel::Result<()> {
             stamp_shipment(data);
             Ok(())
         }
 
-        fn mutate_before_save(
+        async fn mutate_before_save(
             data: &mut FormData<Order>,
             _order: &Order,
+            _input: &(),
             _user: &User,
         ) -> laravel::Result<()> {
             stamp_shipment(data);
@@ -147,8 +149,8 @@ pub mod change_form_shows {
         policy = OrderPolicy,
         record_title_attribute = Order::number
     )]
-    impl OrderResource {
-        fn mutate_before_fill(
+    impl halogen::ResourceHooks for OrderResource {
+        async fn mutate_before_fill(
             data: &mut FormData<Order>,
             order: &Order,
             _user: &User,

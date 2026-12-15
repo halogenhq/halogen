@@ -255,6 +255,11 @@ func (c *CustomPage[U]) HeaderActions(items ...action.Item) *CustomPage[U] {
 	return c
 }
 
+// handlerAuthorizer is a custom page's handler that says who may run it.
+type handlerAuthorizer[U auth.Authenticatable] interface {
+	Authorize(ctx context.Context, user *U) error
+}
+
 // Handler adds a typed POST handler of the page, which each panel that
 // registers the page routes at {panel}/{slug}/{name}:
 //
@@ -279,9 +284,7 @@ func (c *CustomPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *CustomP
 		c.problems = append(c.problems, fmt.Errorf("its handler %s's input, of type %s, isn't a struct that validation reads the body into: take struct{} for none", name, input))
 		return c
 	}
-	authorize, _ := any(handler).(interface {
-		Authorize(ctx context.Context, user *U) error
-	})
+	authorize, _ := any(handler).(handlerAuthorizer[U])
 	c.handlers = append(c.handlers, pageHandler[U]{name: name, run: func(r *web.Request, user *U) (any, error) {
 		if authorize != nil {
 			if err := authorize.Authorize(r, user); err != nil {

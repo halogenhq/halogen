@@ -53,7 +53,7 @@ type navigationTarget struct {
 // in the panel's order: the resources, the dashboards, the pages and the
 // custom pages, each cluster's in place of its first member's, and no
 // nested resource's, which its parent record's pages lead to.
-func (s *panelShell[U]) targets(base string, resources []AnyResource, pages []PanelPage[U], customPages []*CustomPage[U]) []navigationTarget {
+func (s *panelShell[U]) targets(base string, resources []resourceFor[U], pages []PanelPage[U], customPages []*CustomPage[U]) []navigationTarget {
 	var targets []navigationTarget
 	var clusters []*Cluster
 	// clustered adds, in place of a member's item, its cluster's, once.
@@ -66,10 +66,10 @@ func (s *panelShell[U]) targets(base string, resources []AnyResource, pages []Pa
 		return c != nil
 	}
 	for _, resource := range resources {
-		if clustered(resource) || parentOf(resource) != nil {
+		if clustered(resource) || resource.isNested() {
 			continue
 		}
-		place := placeOf(resource)
+		place := resource.navigationPlace()
 		var parent any
 		if place.Parent != nil {
 			parent = place.Parent
@@ -81,13 +81,13 @@ func (s *panelShell[U]) targets(base string, resources []AnyResource, pages []Pa
 			parent: parent,
 			own:    !place.Without,
 			entry: func(ctx context.Context) (navigationEntry, bool, error) {
-				allowed, err := isAllowed(resource.AuthorizeViewAny(ctx))
+				allowed, err := isAllowed(resource.authorizeViewAny(ctx))
 				if err != nil || !allowed {
 					return navigationEntry{}, false, err
 				}
-				entry := navigationEntry{group: place.Group, target: resource, parent: parent, item: resource.NavigationItem(ctx, base)}
-				if badged, ok := resource.(ResourceNavigationBadge); ok && badged.HasNavigationBadge() {
-					entry.badge = badged.NavigationBadge
+				entry := navigationEntry{group: place.Group, target: resource, parent: parent, item: resource.navigationItem(ctx, base)}
+				if resource.hasNavigationBadge() {
+					entry.badge = resource.navigationBadge
 				}
 
 				return entry, true, nil
@@ -204,11 +204,12 @@ func (s *panelShell[U]) itemEntry(ctx context.Context, targets []navigationTarge
 	if item.Target() == nil {
 		shown, group, ok, err := item.Resolve(ctx)
 
-		return navigationEntry{group: group, parent: item.Parent(), item: shown, badge: badge}, ok, err
+		return navigationEntry{group: group, parent: targetOf[U](item.Parent()), item: shown, badge: badge}, ok, err
 	}
-	index := slices.IndexFunc(targets, func(target navigationTarget) bool { return sameTarget(target.value, item.Target()) })
+	target := targetOf[U](item.Target())
+	index := slices.IndexFunc(targets, func(known navigationTarget) bool { return sameTarget(known.value, target) })
 	if index < 0 {
-		return navigationEntry{}, false, fmt.Errorf("halogen: a navigation item names %s, which the panel doesn't register: add it to the panel", targetName(item.Target()))
+		return navigationEntry{}, false, fmt.Errorf("halogen: a navigation item names %s, which the panel doesn't register: add it to the panel", targetName(target))
 	}
 	visible, err := item.IsVisible(ctx)
 	if err != nil || !visible {
@@ -219,7 +220,7 @@ func (s *panelShell[U]) itemEntry(ctx context.Context, targets []navigationTarge
 		return navigationEntry{}, false, err
 	}
 	entry.item, entry.group = item.Overlay(entry.item, entry.group)
-	if parent := item.Parent(); parent != nil {
+	if parent := targetOf[U](item.Parent()); parent != nil {
 		entry.parent = parent
 	}
 	if badge != nil {
@@ -231,7 +232,7 @@ func (s *panelShell[U]) itemEntry(ctx context.Context, targets []navigationTarge
 
 // ownItem returns the panel's item that stands for target, or nil.
 func (s *panelShell[U]) ownItem(target any) *navigation.Item[U] {
-	index := slices.IndexFunc(s.items, func(item *navigation.Item[U]) bool { return sameTarget(item.Target(), target) })
+	index := slices.IndexFunc(s.items, func(item *navigation.Item[U]) bool { return sameTarget(targetOf[U](item.Target()), target) })
 	if index < 0 {
 		return nil
 	}
@@ -259,13 +260,13 @@ func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 			continue
 		}
 		what, group := "the "+item.Label()+" navigation item", item.GroupLabel()
-		if target := item.Target(); target != nil {
+		if target := targetOf[U](item.Target()); target != nil {
 			found := slices.IndexFunc(targets, func(known navigationTarget) bool { return sameTarget(known.value, target) })
 			if found < 0 {
 				problems = append(problems, fmt.Errorf("halogen: a navigation item names %s, which the panel doesn't register: add it to the panel", targetName(target)))
 				continue
 			}
-			if slices.ContainsFunc(s.items[:index], func(other *navigation.Item[U]) bool { return sameTarget(other.Target(), target) }) {
+			if slices.ContainsFunc(s.items[:index], func(other *navigation.Item[U]) bool { return sameTarget(targetOf[U](other.Target()), target) }) {
 				problems = append(problems, fmt.Errorf("halogen: two navigation items name %s: keep one", targets[found].name))
 			}
 			what = targets[found].name + "'s item"
@@ -273,8 +274,8 @@ func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 				group = targets[found].group
 			}
 		}
-		if item.Parent() != nil {
-			children = append(children, child{what, item.Target(), group, item.Parent()})
+		if parent := targetOf[U](item.Parent()); parent != nil {
+			children = append(children, child{what, targetOf[U](item.Target()), group, parent})
 		}
 	}
 	for _, target := range targets {
@@ -304,8 +305,8 @@ func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 			if own.GroupLabel() != "" {
 				group = own.GroupLabel()
 			}
-			if own.Parent() != nil {
-				grandparent = own.Parent()
+			if parent := targetOf[U](own.Parent()); parent != nil {
+				grandparent = parent
 			}
 		}
 		switch {
@@ -330,9 +331,19 @@ func sameTarget(a, b any) bool {
 	return kind == reflect.TypeOf(b) && kind.Comparable() && a == b
 }
 
+// targetOf returns target, a resource or a page that a navigation item
+// names, as the panel holds it: a resource as the panel reads it.
+func targetOf[U auth.Authenticatable](target any) any {
+	if resource, ok := target.(PanelResource[U]); ok {
+		return resource.panelResource()
+	}
+
+	return target
+}
+
 // targetName names target, which the panel doesn't register, in a problem.
 func targetName(target any) string {
-	if resource, ok := target.(AnyResource); ok {
+	if resource, ok := target.(anyResource); ok {
 		return "the " + resource.Labels().Slug + " resource"
 	}
 

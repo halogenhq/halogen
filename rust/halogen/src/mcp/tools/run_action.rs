@@ -203,7 +203,7 @@ async fn panel_action<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) ->
     if !call.has_every_action() {
         return Err(Failure::StepUp(ResourceScope::every(Scope::Actions)));
     }
-    let user = &call.caller.user;
+    let user = &call.caller.ai.user;
     let action = (runner.exposed)(call.panel, user, &name).await?;
     if action.input.is_none() {
         return Err(ToolError::new(
@@ -325,7 +325,7 @@ pub(super) async fn reached<U: PanelUser>(
     if allowed.is_empty() {
         return Ok(Vec::new());
     }
-    let schema = Exposed::new(panel, &caller.user, resource, Interface::Mcp)
+    let schema = Exposed::new(panel, &caller.ai.user, resource, Interface::Mcp)
         .schema()
         .await?;
     Ok(schema
@@ -363,7 +363,7 @@ pub(super) async fn panel_actions<U: PanelUser>(
         else {
             continue;
         };
-        match (runner.exposed)(panel, &caller.user, name).await {
+        match (runner.exposed)(panel, &caller.ai.user, name).await {
             Ok(action) => actions.push(action),
             Err(error) if error.status().is_client_error() => {}
             Err(error) => return Err(error),

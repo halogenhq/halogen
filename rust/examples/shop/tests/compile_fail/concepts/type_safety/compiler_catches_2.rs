@@ -10,7 +10,7 @@ use crate::models::{Order, OrderPolicy, User};
     policy = OrderPolicy,
     record_title_attribute = Order::number
 )]
-impl OrderResource {
+impl halogen::ResourceHooks for OrderResource {
     fn form(form: Form<Order>) -> Form<Order> {
         form.components((TextInput::new(Order::number).required(),))
     }
@@ -19,7 +19,7 @@ impl OrderResource {
         table.columns((TextColumn::new(Order::number),))
     }
 
-    fn before_safe(_order: &Order, _user: &User) -> laravel::Result<()> {
+    async fn before_safe(_order: &Order, _input: &(), _user: &User) -> laravel::Result<()> {
         Ok(())
     }
 }

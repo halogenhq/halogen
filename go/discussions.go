@@ -137,7 +137,7 @@ func (d *panelDiscussions[U]) isMailed(reason DiscussionReason) bool {
 // discussionProblems returns what keeps the panel's discussions from
 // working: a store without database notifications, mail without a store, a
 // resource with discussions in a panel without them, or a nested one.
-func (p *Panel[U]) discussionProblems(booted map[AnyResource]bool) []error {
+func (p *Panel[U]) discussionProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	if p.discussions.store != nil && p.notifications.store == nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel's discussions notify through its database notifications: add DatabaseNotifications to the panel", p.id))
@@ -149,18 +149,18 @@ func (p *Panel[U]) discussionProblems(booted map[AnyResource]bool) []error {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, p.discussions.mailProblem))
 	}
 	for _, resource := range p.resources {
-		if !booted[resource] || !hasDiscussions(resource) {
+		if !booted[resource] || !resource.hasDiscussions() {
 			continue
 		}
 		switch {
 		case p.discussions.store == nil:
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource has discussions, which the panel keeps nowhere: add Discussions to the panel", p.id, resource.Labels().Slug))
-		case parentOf(resource) != nil:
+		case resource.isNested():
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource is nested, and a discussion is a top-level resource's: move Discussions to its parent", p.id, resource.Labels().Slug))
 		}
 	}
 	for _, page := range p.pages {
-		if discussed, ok := page.(interface{ hasDiscussions() bool }); ok && discussed.hasDiscussions() && p.discussions.store == nil {
+		if discussed, ok := page.(discussedPage); ok && discussed.hasDiscussions() && p.discussions.store == nil {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s page has a discussion, which the panel keeps nowhere: add Discussions to the panel", p.id, page.pageSlug()))
 		}
 	}
@@ -223,8 +223,7 @@ func (p *Panel[U]) pruneDiscussions(ctx context.Context) error {
 		return nil
 	}
 	for _, resource := range p.resources {
-		discussed, ok := resource.(ResourceDiscussions)
-		if !ok || !discussed.HasDiscussions() {
+		if !resource.hasDiscussions() {
 			continue
 		}
 		slug := resource.Labels().Slug
@@ -233,7 +232,7 @@ func (p *Panel[U]) pruneDiscussions(ctx context.Context) error {
 			return err
 		}
 		for chunk := range slices.Chunk(keys, pruneChunk) {
-			existing, err := discussed.ExistingKeys(ctx, chunk)
+			existing, err := resource.existingKeys(ctx, chunk)
 			if err != nil {
 				return err
 			}
@@ -282,14 +281,18 @@ func deliverDiscussion(ctx context.Context, user string, d discussion.Delivery) 
 	if err != nil {
 		return err
 	}
-	p, ok := found.(interface {
-		deliverDiscussion(ctx context.Context, user string, d discussion.Delivery) error
-	})
+	p, ok := found.(discussionDeliverer)
 	if !ok {
 		return fmt.Errorf("halogen: the %s panel delivers no discussions", d.Panel)
 	}
 
 	return p.deliverDiscussion(ctx, user, d)
+}
+
+// discussionDeliverer is a panel, of any user type, that delivers its
+// discussions' notifications.
+type discussionDeliverer interface {
+	deliverDiscussion(ctx context.Context, user string, d discussion.Delivery) error
 }
 
 func (p *Panel[U]) deliverDiscussion(ctx context.Context, user string, d discussion.Delivery) error {

@@ -2,16 +2,16 @@
 
 mod common;
 
-use common::{Sample, check, form_scene};
-use halogen::form::Form;
-use serde_json::Value;
+use std::process::ExitCode;
 
-#[test]
-fn the_layouts_previews_are_what_their_samples_produce() {
-    check(|region| region.starts_with("layouts/"), scenes());
+use common::{Scene, form_scene, run};
+use halogen::form::Form;
+
+fn main() -> ExitCode {
+    run(|region| region.starts_with("layouts/"), scenes())
 }
 
-fn scenes() -> Vec<(&'static str, Value)> {
+fn scenes() -> Vec<(&'static str, Scene)> {
     vec![
         (
             "layouts/compose/1",
@@ -199,5 +199,3 @@ fn scenes() -> Vec<(&'static str, Value)> {
         ),
     ]
 }
-
-impl Sample for layouts::content::empty_state::CustomerAddressInput {}

@@ -333,18 +333,30 @@ These traits add session states, authentication codes and mail links to framewor
 
 ## HTTP conformance cases
 
-| Type or method | Purpose |
+A test target of the application runs the shared cases of `conformance/http` with [`HttpCases`](https://docs.rs/halogen/latest/halogen/testing/struct.HttpCases.html) as its own harness, and reports each case as a test named by its path without `.json`, such as `lists/search`.
+
+| Method | Does |
 |---|---|
-| [`HttpCases`](https://docs.rs/halogen/latest/halogen/testing/struct.HttpCases.html) | Reads every case beneath a directory; `read`, `names` and `case` select cases by path without `.json`. |
-| [`HttpCase`](https://docs.rs/halogen/latest/halogen/testing/struct.HttpCase.html) | Exposes `description` and `persona`; `assert_passes(&app, act_as).await` executes its steps. |
+| [`HttpCases::read(directory)`](https://docs.rs/halogen/latest/halogen/testing/struct.HttpCases.html#method.read) | Reads every case beneath the directory, and checks the case format when `contract-checks` is enabled |
+| [`only(area)`](https://docs.rs/halogen/latest/halogen/testing/struct.HttpCases.html#method.only), [`except(area)`](https://docs.rs/halogen/latest/halogen/testing/struct.HttpCases.html#method.except) | Keeps, or leaves out, the cases of one directory, such as `smoke` |
+| [`known_missing(path)`](https://docs.rs/halogen/latest/halogen/testing/struct.HttpCases.html#method.known_missing) | Reads the cases the application doesn't pass yet, each with the phase that passes it: a listed case that fails is ignored, and one that passes fails |
+| [`acting_as_first(User::role)`](https://docs.rs/halogen/latest/halogen/testing/struct.HttpCases.html#method.acting_as_first) | Signs a persona in as the user with the lowest key whose column holds it, past the multi-factor challenge |
+| [`run(app)`](https://docs.rs/halogen/latest/halogen/testing/struct.HttpCases.html#method.run) | Runs each case on the application that `app` configures, with the case's `env` over its environment, and returns the exit code that `main` returns |
 
-Import these types explicitly. `HttpCases::read` checks the case format when `contract-checks` is enabled. The application maps each persona to its seeded user through the async request callback. Each persona keeps its own cookies between steps.
+Declare the target without libtest's harness. Its `main` chains these methods and returns `run`'s exit code.
 
-Expected objects match exactly unless `$etc: true` permits additional keys; `$any` matches any value. An accepted language difference requires a note. Failure names the case, step and mismatch. Cases live under `conformance/http`, including Shop's smoke cases; expected values come from the contract and Halogen's rules.
+```toml {title="Cargo.toml"}
+[[test]]
+name = "conformance"
+path = "tests/conformance.rs"
+harness = false
+```
+
+The arguments are libtest's, so `cargo test --test conformance -- lists/` runs the cases under `lists/`. Each persona keeps its own cookies between steps. Expected objects match exactly unless `$etc: true` permits additional keys, and `$any` matches any value. An accepted language difference requires a note. A failure names the case, the step and each mismatch, and the expected values come from the contract and Halogen's rules.
 
 ## The prelude
 
-Import `halogen::testing::prelude::*` beside `laravel::testing::prelude::*`. The prelude includes request, page, JSON, Precognition, form, fake, account and resource assertions, and the plugin and store checks. Import `HttpCases`, `HttpCase`, `assert_renderer_conforms`, `assert_theme_conforms`, `plugin_app` and `FixtureUser` by path.
+Import `halogen::testing::prelude::*` beside `laravel::testing::prelude::*`. The prelude includes request, page, JSON, Precognition, form, fake, account and resource assertions, and the plugin and store checks. Import `HttpCases`, `assert_renderer_conforms`, `assert_theme_conforms`, `plugin_app` and `FixtureUser` by path.
 
 | Trait | Extends | With |
 |---|---|---|

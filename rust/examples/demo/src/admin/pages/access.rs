@@ -19,8 +19,8 @@ pub struct MemberAccess {
 /// that the panel checks, its resources' and its pages', and whether their role gets it, so that an
 /// admin sees what a role change grants before making it. An ability over one record, such as a
 /// post's `update`, depends on the record, as a writer updates only their own posts.
-#[halogen::page(resource = StaffResource, record, title = "Access", navigation_icon = Icon::ShieldCheck)]
-impl AccessPage {
+#[halogen::page(resource = StaffResource, title = "Access", navigation_icon = Icon::ShieldCheck)]
+impl halogen::RecordPage for AccessPage {
     fn components(form: Form<MemberAccess>) -> Form<MemberAccess> {
         form.components((KeyValue::new(MemberAccess::abilities)
             .label("What their role may do")

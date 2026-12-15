@@ -13,7 +13,7 @@ filament: RelationManager
 roadmap: [P9]
 ---
 
-To manage orders on a customer’s Edit page, register [resources](index.md) for customers and orders. The order resource supplies the policy and scope. The manager defines what the team can do from the customer’s page.
+To manage orders on a customer’s Edit page, register [resources](index.md) for customers and orders. The order resource supplies the policy and the scope, and the manager decides what the team does from the customer’s page.
 
 ## Generate a related table
 
@@ -28,17 +28,17 @@ Created src/admin/relation_managers/orders.rs.
 Added OrdersRelationManager to CustomerResource in src/admin/resources/customers.rs.
 ```
 
-The command creates the manager file and adds it to the owner. It supports has-many, has-one and belongs-to-many relations.
+The command writes the manager's file and adds the manager to its owner's hooks. It takes has-many, has-one and belongs-to-many relations.
 
 ## Declare and register the manager
 
-The two declarations below show both sides of registration. `OrdersRelationManager` builds an order form and a table with status badges. `CustomerResource::relation_managers` adds that manager to the customer.
+`#[halogen::relation_manager]` goes on the manager's `impl halogen::RelationManagerHooks`, whose methods the compiler checks against the trait. The two declarations below show both sides of the registration. `OrdersRelationManager` builds an order form and a table with status badges, and `CustomerResource::relation_managers` adds the manager to the customer.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/3]{meta='title="src/admin/relation_managers/orders.rs"'}
 
-If you keep the generated files separate, import the manager in the resource module. Registration checks the owner type. Boot requires a resource for the related model.
+When the generated files stay apart, import the manager in the resource's module. The registration checks the owner's type, and the boot check needs a resource of the related model.
 
-On Edit, users can create, edit and delete orders. The server fills the customer key on creation. Writes require customer update access. View keeps **View** on each row and omits write controls. Both layouts respect the form width.
+On Edit, users create, edit and delete orders. The server fills the customer's key on a create, and each write needs the customer's `update`. View keeps **View** on each row and leaves out the controls that write. Both layouts keep to the form's width.
 
 ## Choose actions
 
@@ -48,82 +48,82 @@ On Edit, users can create, edit and delete orders. The server fills the customer
 | `record_actions` | `Actions<Self>` | Edit and Delete |
 | `toolbar_actions` | `BulkActions<Self>` | Empty |
 
-Use the header to create, attach or associate records. Row actions operate on one related record. Toolbar actions use the selection. **Delete** follows the related resource's [trash settings](soft-deletes.md).
+The header creates, attaches or associates records. A row's actions work on one related record, and the toolbar's on the selection. **Delete** follows the related resource's [trash settings](soft-deletes.md).
 
 ## Attach existing records
 
-For a supplier that delivers many products, store delivery details on the link. `Supplier::products` names `Supply` as the second type of `BelongsToMany`. Its `#[join_row]` names the table and declares the preference and lead time.
+For a supplier that delivers many products, keep the delivery's details on the link. `Supplier::products` names `Supply` as the second type of `BelongsToMany`, and its `#[join_row]` names the table and declares the preference and the lead time.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/4]{meta='title="src/models/supplier.rs"'}
 
-Bring `Supplier`, `Supply` and `SupplierPolicy` into the manager module. The manager preloads **Attach** choices and searches by SKU or name. The supplier resource registers it.
+Bring `Supplier`, `Supply` and `SupplierPolicy` into the manager's module. The manager preloads the choices of **Attach** and searches them by SKU or name, and the supplier resource registers it.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/5]{meta='title="src/admin/relation_managers/products.rs"'}
 
-Attach and detach require a belongs-to-many relation and update access to the related record. Detach removes the link and leaves the product intact. Bulk detach checks each product.
+Attach and detach need a belongs-to-many relation and update access to the related record. Detach removes the link and leaves the product as it is, and a bulk detach checks each product.
 
 | Picker option | Effect |
 |---|---|
-| `preload()` | Fetch choices on open |
+| `preload()` | Fetch the choices on open |
 | `search_columns` | Match typed columns |
-| `query_with` | Restrict the related query further |
-| `allow_duplicates()` | Allow repeated links for the pair |
-| `pick_from_table()` | Use the related table's controls |
-| `slide_over()`, `modal_width` | Set presentation |
+| `query_with` | Narrow the related query further |
+| `allow_duplicates()` | Allow a pair to be linked more than once |
+| `pick_from_table()` | Pick with the related table's controls |
+| `slide_over()`, `modal_width` | Set the presentation |
 
-For filtering and sorting, replace the manager's `header_actions` method with a table picker.
+To filter and sort while picking, put a table picker in the manager's `header_actions`.
 
 ::include[../../../rust/examples/shop/samples/roadmap/resources/relation-managers.rs#resources/relation-managers/6]{meta='title="src/admin/relation_managers/products.rs"'}
 
-Boot rejects picker settings on Create and duplicate-link settings outside Attach.
+The boot check refuses picker settings on Create and duplicate links outside Attach.
 
 ## Show the join row's columns
 
-`IconColumn::join_row` draws the preferred flag. `TextColumn::join_row` adds a days suffix to the lead time. These columns keep the usual formatters. The manager loads each page's join rows with one extra query.
+`IconColumn::join_row` draws the preferred flag, and `TextColumn::join_row` adds a days suffix to the lead time. These columns keep the usual formatters, and the manager loads each page's join rows with one more query.
 
-Use `join_row_form` over `Form<Supply>` to collect link values on attachment. Without it, the link uses column defaults.
+The manager's `join_row_form` over `Form<Supply>` collects the link's values as the user attaches. The attribute reads its join row and makes it the `JoinRow` of the manager's hooks. Without it, the link takes the columns' defaults.
 
-Join columns can't sort or search. Boot rejects a mismatched join type, a name shared with the product or a join column on a resource table.
+Join columns don't sort or search. The boot check refuses a join type that doesn't match, a name that the product has too and a join column in a resource's table.
 
 ## Associate through a foreign key
 
-For a foreign key such as `Order::customer_id`, declare `foreign_key` and use `AssociateAction`. Clearing the link with `DissociateAction` requires an optional key. Both check related update access.
+For a foreign key such as `Order::customer_id`, declare `foreign_key` and use `AssociateAction`. `DissociateAction` clears the link and needs an optional key. Both check update access to the related record.
 
 ## Run application actions
 
-Import `MarkAsShipped` from `crate::admin::actions` and implement `Action<OrdersRelationManager>` for it. This manager puts it beside **Edit** and **Delete**. The handler sets the status and shipment time.
+Import `MarkAsShipped` from `crate::admin::actions` and implement `Action<OrdersRelationManager>` for it. This manager puts it beside **Edit** and **Delete**, and its handler sets the status and the shipment time.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/7]{meta='title="src/admin/relation_managers/orders.rs"'}
 
-The order must belong to the customer. Both `OrderPolicy::ship` and related update access must allow the write. The table refreshes after the run.
+The order must be the customer's, and both `OrderPolicy::ship` and update access to the order must allow the write. The table refreshes after the run.
 
-Bulk actions also use the manager type. A [queued action](../actions/queued-actions.md) resolves the owner and manager again in the job.
+Bulk actions take the manager's type too. A [queued action](../actions/queued-actions.md) finds the owner and the manager again in its job.
 
 ## Undo from the toast
 
-For [undoable actions](../actions/undo.md), **Undo** restores changed fields in the related resource's form for the original user. Its edit version check applies. Soft deletion offers **Restore** when the policy allows recovery.
+For [undoable actions](../actions/undo.md), **Undo** restores the changed fields of the related resource's form for the user who ran them, under its edit page's version check. A soft delete offers **Restore** when the policy allows it.
 
-Both links use the related resource's slug. Nested resources need a parent in the URL, so neither link appears for them. Write events use the related slug and form changes too.
+Both links take the related resource's slug. A nested resource needs a parent in the URL, so neither link shows for one. Write events take the related slug and the form's changes too.
 
 ## Arrange and count managers
 
-One manager appears as a section. Several become tabs selected by the `relation` query parameter. Use `RelationGroup` for a shared tab or `combine_with_form_tabs()` to put the record first. Eager managers load with the page. Others load when shown.
+One manager shows as a section, and several as tabs that the `relation` query parameter selects. `RelationGroup` shares a tab, and `combine_with_form_tabs()` puts the record first. An eager manager loads with the page, and the others when they show.
 
-The async `badge` method counts a customer's orders and omits zero.
+The `async` hook `badge` counts a customer's orders and leaves out zero.
 
 ::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/8]{meta='title="src/admin/relation_managers/orders.rs"'}
 
-Apply any additional scope to the count yourself. Use the separate synchronous `is_visible` hook to hide a tab. Hidden managers return `404`.
+Apply any further scope to the count yourself. `is_visible`, which isn't `async`, hides the tab from an owner, and a hidden manager answers `404`.
 
 ## Choose declarations and placement
 
-Use `title` in `#[halogen::relation_manager]` for the tab text. The title defaults to the relationship name in title case. Use `record_title_attribute` for the column that identifies an individual related record.
+`title` on `#[halogen::relation_manager]` gives the tab's text, the relationship's name in title case by default. `record_title_attribute` names the column that identifies one related record.
 
-Set `Table::model_label` and `Table::plural_model_label` in the manager’s `table` method to change the words used for one record and several records. Supply both when the singular comes from the catalog.
+`Table::model_label` and `Table::plural_model_label` in the manager's `table` change the words for one record and several. Give both when the singular comes from a catalog.
 
-The attribute also takes the relationship, icon, foreign key, user, input, version, projection and transaction settings. The manager can define its own rules, mutations, hooks, locks, notifications and replacement writes.
+The attribute also takes the relationship, the icon, the foreign key, the user, the input, the version, the projection and the transaction settings. The manager's hooks hold its own rules, mutations, write hooks, form lock, toasts and replacement writes, with the signatures of a resource's.
 
-Keep infolists, scopes, navigation and global search on the related resource. A manager has no redirect hooks. Choose a [relation page](record-pages.md) for a dedicated list or a [nested resource](nested-resources.md) for full child pages.
+Keep infolists, scopes, navigation and global search on the related resource: `RelationManagerHooks` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children.
 
 ## See also
 

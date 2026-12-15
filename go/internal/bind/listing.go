@@ -289,3 +289,25 @@ func (t *Table) RenderRow(row schema.ResourceRecord) {
 		}
 	}
 }
+
+// PageRecords returns paginator, a paginator of the pagination package over
+// a list's records, as the list's records prop sends it, with the records of
+// the page that it holds, which the caller fills in place.
+func PageRecords(paginator json.Marshaler) (schema.Records, []schema.ResourceRecord, error) {
+	encoded, err := json.Marshal(paginator)
+	if err != nil {
+		return schema.Records{}, nil, err
+	}
+	var records schema.Records
+	if err := json.Unmarshal(encoded, &records); err != nil {
+		return schema.Records{}, nil, err
+	}
+	switch {
+	case records.Paginator != nil:
+		return records, records.Paginator.Data, nil
+	case records.Simple != nil:
+		return records, records.Simple.Data, nil
+	}
+
+	return records, records.Cursor.Data, nil
+}

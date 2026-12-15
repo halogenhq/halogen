@@ -4,13 +4,13 @@ import {
     type Component,
     type ResponsiveCount,
     type FormStore,
-    type FormStoreValues,
+    type FormValues,
     type ResourceRecord,
 } from '@halogenhq/core';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form/form-renderer';
-import { useFormStore } from '@/lib/form-store';
+import { useFormStore } from '@/hooks/use-form-store';
 
 afterEach(cleanup);
 
@@ -33,19 +33,11 @@ function renderForm(
     record?: ResourceRecord,
     schema: Component[] = components,
     columns?: ResponsiveCount,
-    draft?: FormStoreValues,
+    draft?: FormValues,
 ) {
     const store: { current?: FormStore } = {};
     function Form() {
-        store.current = useFormStore(
-            schema,
-            record ? 'edit' : 'create',
-            record,
-            undefined,
-            undefined,
-            undefined,
-            draft,
-        );
+        store.current = useFormStore({ components: schema, operation: record ? 'edit' : 'create', record, draft });
         return <FormRenderer store={store.current} resourceUrl="/admin/posts" columns={columns} />;
     }
     render(<Form />);
@@ -163,7 +155,7 @@ describe('FormRenderer', () => {
             { component: 'TextInput', name: 'password', label: 'Password', required: false },
         ] as Component[];
         function Form() {
-            const store = useFormStore(schema, 'create');
+            const store = useFormStore({ components: schema, operation: 'create' });
             return <FormRenderer store={store} resourceUrl="/admin/login" autofocus="password" />;
         }
         render(<Form />);
@@ -406,7 +398,7 @@ describe("FormRenderer's page template", () => {
 
     function renderIn(place: 'page' | 'modal', schema: Component[] = sections) {
         function Form() {
-            const store = useFormStore(schema, 'create');
+            const store = useFormStore({ components: schema, operation: 'create' });
             return place === 'page' ? (
                 <FormRenderer store={store} resourceUrl="/admin/posts" fillsPage />
             ) : (
@@ -544,7 +536,7 @@ describe('FormRenderer on the View page', () => {
         ] as Component[];
         function View() {
             const values = { name: 'Bao Le', avatar: null, email_verified_at: null, beats: [] };
-            const store = useFormStore(schema, 'view', values);
+            const store = useFormStore({ components: schema, operation: 'view', record: values });
             return <FormRenderer store={store} resourceUrl="/admin/staff" />;
         }
         const { container } = render(<View />);

@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -182,15 +181,6 @@ func TestTwoSpeakersCanNotShareAGitHubAccount(t *testing.T) {
 	if meetups(t, ctx) != 0 {
 		t.Error("a duplicate account wrote the meetup")
 	}
-}
-
-func TestTheCommunityTeamRunsTheMeetupsThatTheNewsroomReads(t *testing.T) {
-	client := tests.New(t)
-	halogentest.AssertResourceSmoke(t, client, "admin", admin.Meetups(), staff(t, client, models.RoleModerator), func(ctx context.Context) (*models.Meetup, error) {
-		starts := time.Now().Add(72 * time.Hour).Truncate(time.Hour)
-		meetup := models.Meetup{Title: "Smoke", StartsAt: starts, EndsAt: new(starts.Add(2 * time.Hour))}
-		return &meetup, model.Create(ctx, &meetup)
-	}, staff(t, client, models.RoleAuthor), staff(t, client, models.RoleViewer))
 }
 
 func itoa(n int64) string {

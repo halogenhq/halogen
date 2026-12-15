@@ -6,61 +6,29 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::Declaration;
-use super::hooks::{hook_call, takes_guests};
 use super::methods::{MarkedCalls, Marks};
 
 /// The resource's `query`, which narrows its model's queries to the user's scope, called on `query`
-/// with `user`, and with `configuration` when it takes the resource's configuration third. A relation
-/// manager's records are its related resource's, whose `query` narrows them.
+/// with `user`, a guest's `None` included, and `configuration`, the registration's, which the
+/// expansion has in scope for a configurable resource. A relation manager's records are its related
+/// resource's, whose `query` narrows them, and its trait has no `query`.
 pub(super) fn narrow(declaration: &Declaration) -> syn::Result<TokenStream> {
-    let Declaration {
-        args,
-        resource,
-        model_name,
-        manager,
-        ..
-    } = *declaration;
-    Ok(match declaration.function("query") {
-        Some(query) if manager.is_some() => {
-            return Err(syn::Error::new_spanned(
-                &query.sig.ident,
-                "a relation manager's records keep to the query scope of its related model's resource: narrow them \
-                 in that resource's `query`",
-            ));
-        }
-        Some(query) if query.sig.asyncness.is_some() => {
-            return Err(syn::Error::new_spanned(
-                query.sig.asyncness,
-                format!(
-                    "`query` builds the query rather than running it, so it isn't `async`: \
-                     `fn query(query: Builder<{model_name}>, user: &User) -> Builder<{model_name}>`"
-                ),
-            ));
-        }
-        Some(function) if function.sig.inputs.len() == 3 && args.configuration.is_none() => {
-            return Err(syn::Error::new_spanned(
-                &function.sig.inputs,
-                format!(
-                    "`query` takes the resource's configuration third, which needs \
-                     `#[halogen::resource(.., configuration = Shelf)]`: \
-                     `fn query(query: Builder<{model_name}>, user: &User, shelf: &Shelf) -> Builder<{model_name}>`"
-                ),
-            ));
-        }
-        Some(function) => {
-            let name = &function.sig.ident;
-            let configuration = (function.sig.inputs.len() == 3).then(|| quote!(, configuration));
-            hook_call(
-                takes_guests(function),
-                quote!(query),
-                quote!(#resource::#name(query, user #configuration)),
-            )
-        }
-        None => quote!({
-            let _ = user;
-            query
-        }),
-    })
+    Ok(
+        match declaration.function("query").filter(|_| declaration.manager.is_none()) {
+            Some(function) => {
+                let call = declaration.call(function);
+                let configuration = match &declaration.args.configuration {
+                    Some(_) => quote!(configuration),
+                    None => quote!(&()),
+                };
+                quote!(#call(query, user, #configuration))
+            }
+            None => quote!({
+                let _ = user;
+                query
+            }),
+        },
+    )
 }
 
 /// The records that a table's search, filters and tabs match, which call the resource's methods
@@ -385,20 +353,32 @@ mod tests {
     use crate::resource::declared;
 
     #[test]
-    fn a_query_takes_a_configuration_only_of_a_configurable_resource() {
+    fn a_query_takes_the_registrations_configuration_or_unit() {
         let query = quote!(
-            impl PostResource {
-                fn query(query: Builder<Post>, user: &User, shelf: &Shelf) -> Builder<Post> {
+            impl halogen::ResourceHooks for PostResource {
+                fn query(query: Builder<Post>, user: Option<&User>, _: &Self::Configuration) -> Builder<Post> {
                     query
                 }
             }
         );
-        declared(quote!(model = Post, policy = PostPolicy), query, |declaration| {
-            let error = narrow(declaration).unwrap_err().to_string();
-            assert!(
-                error.starts_with("`query` takes the resource's configuration third"),
-                "{error}"
-            );
-        });
+        declared(
+            quote!(model = Post, policy = PostPolicy),
+            query.clone(),
+            |declaration| {
+                let call = narrow(declaration).unwrap().to_string();
+                assert_eq!(
+                    call,
+                    "< PostResource as :: halogen :: ResourceHooks > :: query (query , user , & ())"
+                );
+            },
+        );
+        declared(
+            quote!(model = Post, policy = PostPolicy, configuration = Shelf),
+            query,
+            |declaration| {
+                let call = narrow(declaration).unwrap().to_string();
+                assert!(call.ends_with("query (query , user , configuration)"), "{call}");
+            },
+        );
     }
 }

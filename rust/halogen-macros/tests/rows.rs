@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 
 #[halogen::resource(model = Post, policy = PostPolicy, view = true, record_title_attribute = Post::title)]
-impl PostResource {
+impl halogen::ResourceHooks for PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
             Select::relationship(Post::user_id, User::name).required(),
@@ -39,7 +39,7 @@ impl PostResource {
 }
 
 #[halogen::resource(model = User, policy = UserPolicy)]
-impl UserResource {
+impl halogen::ResourceHooks for UserResource {
     fn form(form: Form<User>) -> Form<User> {
         form.components((
             TextInput::new(User::name).required(),
@@ -54,7 +54,7 @@ impl UserResource {
 
 /// Found by its slug, which the form shows too.
 #[halogen::resource(model = Category, policy = CategoryPolicy)]
-impl CategoryResource {
+impl halogen::ResourceHooks for CategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
             TextInput::new(Category::name).required(),
@@ -68,7 +68,7 @@ impl CategoryResource {
 }
 
 #[halogen::resource(model = Post, policy = PostPolicy)]
-impl IndirectColumnResource {
+impl halogen::ResourceHooks for IndirectColumnResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -83,7 +83,7 @@ impl IndirectColumnResource {
 const SHOWS_BODY: bool = false;
 
 #[halogen::resource(model = Post, policy = PostPolicy)]
-impl ConditionalColumnResource {
+impl halogen::ResourceHooks for ConditionalColumnResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }
@@ -249,7 +249,7 @@ impl ArticlePolicy {
 }
 
 #[halogen::resource(model = Article, policy = ArticlePolicy)]
-impl ArticleResource {
+impl halogen::ResourceHooks for ArticleResource {
     fn form(form: Form<Article>) -> Form<Article> {
         form
     }
@@ -322,7 +322,7 @@ fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
 }
 
 #[halogen::resource(model = Article, policy = ArticlePolicy)]
-impl CursorCountResource {
+impl halogen::ResourceHooks for CursorCountResource {
     fn form(form: Form<Article>) -> Form<Article> {
         form
     }
@@ -346,7 +346,7 @@ fn a_cursor_paginated_table_cant_sort_by_a_count() {
 }
 
 #[halogen::resource(model = Article, policy = ArticlePolicy)]
-impl CursorAuthorResource {
+impl halogen::ResourceHooks for CursorAuthorResource {
     fn form(form: Form<Article>) -> Form<Article> {
         form
     }
@@ -364,7 +364,7 @@ fn a_cursor_paginated_table_sorts_by_a_required_relationships_column() {
 }
 
 #[halogen::resource(model = Article, policy = ArticlePolicy)]
-impl SortedRepliesResource {
+impl halogen::ResourceHooks for SortedRepliesResource {
     fn form(form: Form<Article>) -> Form<Article> {
         form
     }
@@ -386,7 +386,7 @@ fn a_table_sorts_by_a_related_column_only_through_a_belongs_to_relation() {
 }
 
 #[halogen::resource(model = Article, policy = ArticlePolicy)]
-impl GroupedArticleResource {
+impl halogen::ResourceHooks for GroupedArticleResource {
     fn form(form: Form<Article>) -> Form<Article> {
         form
     }
@@ -423,7 +423,7 @@ fn reads_bodies(user: Option<&User>) -> bool {
 
 // A hostile configuration: a full-text index over a body that guests don't see.
 #[halogen::resource(model = Post, policy = PostPolicy)]
-impl FullTextPostResource {
+impl halogen::ResourceHooks for FullTextPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form
     }

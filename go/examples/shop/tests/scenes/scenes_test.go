@@ -1,8 +1,9 @@
-// Package scenes holds the Go samples of the docs to the Rust edition's
-// scenes: what each previewed sample builds with Go's builders, a form, the
-// fields of an input struct, a table, an infolist, a record action, a
-// resource's page, a widget's content or a notification's toast, is that
-// part of the Rust scene of the same ID, which stands for both editions.
+// Package scenes holds the Go samples of the docs to their frozen previews in
+// conformance/previews, which both editions compare with and neither writes:
+// what each previewed sample builds with Go's builders, a form, the fields of
+// an input struct, a table, an infolist, a record action, a resource's page,
+// a widget's content or a notification's toast, is that part of the preview
+// of its region's ID.
 package scenes
 
 import (
@@ -10,10 +11,12 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -24,6 +27,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -96,8 +100,9 @@ import (
 	"shop/tests"
 )
 
-// previews is the directory of Rust Shop's scenes, read where it lives.
-var previews = filepath.Join("..", "..", "..", "..", "..", "rust", "examples", "shop", "previews")
+// previews is the directory of the previewed samples' frozen schemas, by
+// their regions' IDs, read where it lives.
+var previews = filepath.Join("..", "..", "..", "..", "..", "conformance", "previews")
 
 // scenes builds the resource of each previewed Go sample, by its ID: the
 // resource whose form a forms/ or layouts/ sample declares, whose table a
@@ -319,14 +324,14 @@ var inputScenes = map[string]func() resource{
 
 // pageScenes holds each previewed Go sample of a whole page, by its ID.
 var pageScenes = map[string]pageScene{
-	"resources/edit-page/5":        {func() halogen.AnyResource { return editpage.Orders() }, "orders", "number"},
-	"resources/edit-page/7":        {func() halogen.AnyResource { return editpage.SectionedProducts() }, "products", "slug"},
-	"resources/index/2":            {func() halogen.AnyResource { return resources.Customers() }, "customers", ""},
-	"resources/simple-resources/1": {func() halogen.AnyResource { return simpleresources.Categories() }, "categories", ""},
-	"resources/soft-deletes/3":     {func() halogen.AnyResource { return softdeletes.Customers() }, "customers", ""},
-	"resources/view-page/1":        {func() halogen.AnyResource { return viewpage.Orders() }, "orders", "number"},
-	"resources/view-page/3":        {func() halogen.AnyResource { return viewpagereading.Orders() }, "orders", "number"},
-	"resources/view-page/4":        {func() halogen.AnyResource { return viewpageheader.Orders() }, "orders", "number"},
+	"resources/edit-page/5":        {func() resource { return editpage.Orders() }, "orders", "number"},
+	"resources/edit-page/7":        {func() resource { return editpage.SectionedProducts() }, "products", "slug"},
+	"resources/index/2":            {func() resource { return resources.Customers() }, "customers", ""},
+	"resources/simple-resources/1": {func() resource { return simpleresources.Categories() }, "categories", ""},
+	"resources/soft-deletes/3":     {func() resource { return softdeletes.Customers() }, "customers", ""},
+	"resources/view-page/1":        {func() resource { return viewpage.Orders() }, "orders", "number"},
+	"resources/view-page/3":        {func() resource { return viewpagereading.Orders() }, "orders", "number"},
+	"resources/view-page/4":        {func() resource { return viewpageheader.Orders() }, "orders", "number"},
 }
 
 // widgetScenes builds the content of each previewed Go sample of a widget,
@@ -376,28 +381,18 @@ var toastScenes = map[string]func() *halogen.Notification{
 // Shop's panel to serve its page on Shop's seed, with the resource's path and
 // the member of the scene's record that its URL names.
 type pageScene struct {
-	resource func() halogen.AnyResource
+	resource func() resource
 	path     string
 	key      string
 }
 
-// resource is what a scene reads of a sample's resource.
-type resource interface {
-	Boot() error
-	Declared(ctx context.Context) (schema.Resource, error)
-}
+// resource is a sample's resource in Shop's panel.
+type resource = halogen.PanelResource[models.User]
 
-func TestEachPreviewedSampleDrawsItsRustScene(t *testing.T) {
+func TestEachPreviewedSampleDrawsItsPreview(t *testing.T) {
 	for id, build := range scenes {
 		t.Run(id, func(t *testing.T) {
-			r := build()
-			if err := r.Boot(); err != nil {
-				t.Fatal(err)
-			}
-			declared, err := r.Declared(context.Background())
-			if err != nil {
-				t.Fatal(err)
-			}
+			declared := halogentest.ResourceSchema(t, context.Background(), build())
 			var scene struct {
 				Form     any `json:"form"`
 				Actions  any `json:"actions"`
@@ -422,7 +417,7 @@ func TestEachPreviewedSampleDrawsItsRustScene(t *testing.T) {
 }
 
 // compare fails t unless built, written as JSON, is want, the part of the
-// Rust scene that it draws.
+// frozen preview that it draws.
 func compare(t *testing.T, part string, built, want any) {
 	t.Helper()
 	got, err := json.Marshal(built)
@@ -435,11 +430,11 @@ func compare(t *testing.T, part string, built, want any) {
 	}
 	if !reflect.DeepEqual(drawn, want) {
 		wanted, _ := json.Marshal(want)
-		t.Errorf("the Go sample's %s isn't the Rust scene's\n got: %s\nwant: %s", part, got, wanted)
+		t.Errorf("the Go sample's %s isn't its preview's\n got: %s\nwant: %s", part, got, wanted)
 	}
 }
 
-func TestEachPreviewedPageDrawsItsRustScene(t *testing.T) {
+func TestEachPreviewedPageDrawsItsPreview(t *testing.T) {
 	for id, sample := range pageScenes {
 		t.Run(id, func(t *testing.T) {
 			var scene struct {
@@ -468,20 +463,13 @@ func TestEachPreviewedPageDrawsItsRustScene(t *testing.T) {
 	}
 }
 
-// An input struct's fields have no record and no resource, so the Rust scene
+// An input struct's fields have no record and no resource, so the preview
 // draws them as an empty Create form in the resource's default columns, which
 // an action's modal doesn't carry: the test compares the fields alone.
-func TestEachPreviewedInputSampleDrawsItsRustFields(t *testing.T) {
+func TestEachPreviewedInputSampleDrawsItsPreviewsFields(t *testing.T) {
 	for id, build := range inputScenes {
 		t.Run(id, func(t *testing.T) {
-			r := build()
-			if err := r.Boot(); err != nil {
-				t.Fatal(err)
-			}
-			declared, err := r.Declared(context.Background())
-			if err != nil {
-				t.Fatal(err)
-			}
+			declared := halogentest.ResourceSchema(t, context.Background(), build())
 			var scene struct {
 				Form struct {
 					Components any `json:"components"`
@@ -493,7 +481,7 @@ func TestEachPreviewedInputSampleDrawsItsRustFields(t *testing.T) {
 	}
 }
 
-func TestEachPreviewedWidgetDrawsItsRustScene(t *testing.T) {
+func TestEachPreviewedWidgetDrawsItsPreview(t *testing.T) {
 	for id, build := range widgetScenes {
 		t.Run(id, func(t *testing.T) {
 			var scene struct {
@@ -507,7 +495,7 @@ func TestEachPreviewedWidgetDrawsItsRustScene(t *testing.T) {
 	}
 }
 
-func TestEachPreviewedNotificationDrawsItsRustToast(t *testing.T) {
+func TestEachPreviewedNotificationDrawsItsPreviewsToast(t *testing.T) {
 	for id, build := range toastScenes {
 		t.Run(id, func(t *testing.T) {
 			var scene struct {
@@ -522,7 +510,20 @@ func TestEachPreviewedNotificationDrawsItsRustToast(t *testing.T) {
 // region is a region's opening marker in a Go file of Shop.
 var region = regexp.MustCompile(`(?m)^//#region (\S+)$`)
 
-func TestEachRegionWithARustSceneHasOne(t *testing.T) {
+// registered returns the IDs of the regions that the test draws.
+func registered() []string {
+	return slices.Concat(
+		slices.Collect(maps.Keys(scenes)),
+		slices.Collect(maps.Keys(inputScenes)),
+		slices.Collect(maps.Keys(pageScenes)),
+		slices.Collect(maps.Keys(widgetScenes)),
+		slices.Collect(maps.Keys(toastScenes)),
+	)
+}
+
+func TestEachRegionWithAPreviewHasAScene(t *testing.T) {
+	drawn := registered()
+	held := map[string]bool{}
 	err := filepath.WalkDir(filepath.Join("..", ".."), func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || filepath.Ext(path) != ".go" {
 			return err
@@ -533,14 +534,9 @@ func TestEachRegionWithARustSceneHasOne(t *testing.T) {
 		}
 		for _, match := range region.FindAllSubmatch(source, -1) {
 			id := string(match[1])
-			if _, err := os.Stat(filepath.Join(previews, id+".json")); err == nil {
-				_, ok := scenes[id]
-				_, input := inputScenes[id]
-				_, widget := widgetScenes[id]
-				_, toast := toastScenes[id]
-				if _, page := pageScenes[id]; !ok && !input && !page && !widget && !toast {
-					t.Errorf("%s holds the region %s, whose Rust sample has a scene, which scenes doesn't build", path, id)
-				}
+			held[id] = true
+			if _, err := os.Stat(filepath.Join(previews, id+".json")); err == nil && !slices.Contains(drawn, id) {
+				t.Errorf("%s holds the region %s, which has a preview that no scene draws", path, id)
 			}
 		}
 
@@ -548,6 +544,14 @@ func TestEachRegionWithARustSceneHasOne(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, id := range drawn {
+		if !held[id] {
+			t.Errorf("a scene draws %s, which no region of Go Shop holds", id)
+		}
+		if _, err := os.Stat(filepath.Join(previews, id+".json")); err != nil {
+			t.Errorf("a scene draws %s, which has no preview: %v", id, err)
+		}
 	}
 }
 

@@ -33,7 +33,7 @@ use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
     record_title_attribute = Venue::name,
     globally_searchable_attributes = [Venue::name, Venue::city]
 )]
-impl VenueResource {
+impl halogen::ResourceHooks for VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
         form.columns(2).components((
             TextInput::new(Venue::name).required().max_length(255),

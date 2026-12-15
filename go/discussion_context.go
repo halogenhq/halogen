@@ -20,20 +20,6 @@ import (
 // panel that the browser isn't connected to, in seconds.
 const discussionPolling = 10
 
-// ResourceDiscussions is a resource whose records have discussions: what a
-// user may do in the discussion of a record that they may read.
-type ResourceDiscussions interface {
-	// HasDiscussions reports whether the resource's records have
-	// discussions.
-	HasDiscussions() bool
-	// Discussion returns the discussion of the record that key names, as
-	// the user on ctx may reach it, or nil when they may not read it.
-	Discussion(ctx context.Context, key DiscussionKey) (*RecordDiscussion, error)
-	// ExistingKeys returns the keys among keys, primary keys as text, of
-	// the records that still exist, which the prune keeps the messages of.
-	ExistingKeys(ctx context.Context, keys []string) ([]string, error)
-}
-
 // DiscussionKey names the record of a discussion: by Route, the route key
 // that its pages' URLs hold, or by Primary, its primary key as text, which
 // the messages' table keys it by.
@@ -70,14 +56,14 @@ func (r *Resource[M, U]) Discussions() *Resource[M, U] {
 	return r
 }
 
-// HasDiscussions reports whether the resource's records have discussions.
-func (r *Resource[M, U]) HasDiscussions() bool {
+// hasDiscussions reports whether the resource's records have discussions.
+func (r *Resource[M, U]) hasDiscussions() bool {
 	return r.discussions
 }
 
-// Discussion returns the discussion of the record that key names, within
+// discussion returns the discussion of the record that key names, within
 // the user's scope, when the policy lets them view or update it.
-func (r *Resource[M, U]) Discussion(ctx context.Context, key DiscussionKey) (*RecordDiscussion, error) {
+func (r *Resource[M, U]) discussion(ctx context.Context, key DiscussionKey) (*RecordDiscussion, error) {
 	column, value := r.routeKey, key.Route
 	if key.Primary != "" {
 		column, value = r.keyColumn, key.Primary
@@ -89,12 +75,12 @@ func (r *Resource[M, U]) Discussion(ctx context.Context, key DiscussionKey) (*Re
 	if err != nil {
 		return nil, err
 	}
-	canView, err := isAllowed(r.Authorize(ctx, schema.RecordAbilityView, &record))
+	canView, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, &record))
 	if err != nil {
 		return nil, err
 	}
 	if !canView {
-		if canUpdate, err := isAllowed(r.Authorize(ctx, schema.RecordAbilityUpdate, &record)); !canUpdate || err != nil {
+		if canUpdate, err := isAllowed(r.authorize(ctx, schema.RecordAbilityUpdate, &record)); !canUpdate || err != nil {
 			return nil, err
 		}
 	}
@@ -110,11 +96,11 @@ func (r *Resource[M, U]) Discussion(ctx context.Context, key DiscussionKey) (*Re
 			return nil, err
 		}
 	}
-	primary, err := r.RecordKey(&record)
+	primary, err := r.recordKeyOf(&record)
 	if err != nil {
 		return nil, err
 	}
-	routeKey, err := r.RouteKey(&record)
+	routeKey, err := r.routeKeyOf(&record)
 	if err != nil {
 		return nil, err
 	}
@@ -129,9 +115,9 @@ func (r *Resource[M, U]) Discussion(ctx context.Context, key DiscussionKey) (*Re
 	return &RecordDiscussion{Key: fmt.Sprint(primary), RouteKey: routeKey, Title: title, CanView: canView, CanPost: canPost, CanModerate: canModerate}, nil
 }
 
-// ExistingKeys returns the keys among keys of the records that still exist,
+// existingKeys returns the keys among keys of the records that still exist,
 // whatever the scope, since the prune runs for no user.
-func (r *Resource[M, U]) ExistingKeys(ctx context.Context, keys []string) ([]string, error) {
+func (r *Resource[M, U]) existingKeys(ctx context.Context, keys []string) ([]string, error) {
 	field, err := keyFieldType[M]()
 	if err != nil {
 		return nil, err
@@ -150,13 +136,6 @@ func (r *Resource[M, U]) ExistingKeys(ctx context.Context, keys []string) ([]str
 	}
 
 	return existing, nil
-}
-
-// hasDiscussions reports whether resource's records have discussions.
-func hasDiscussions(resource AnyResource) bool {
-	discussed, ok := resource.(ResourceDiscussions)
-
-	return ok && discussed.HasDiscussions()
 }
 
 // discussionContext is a discussion that a user may read, and what else
@@ -191,12 +170,11 @@ func (c *discussionContext) ref(panel string) discussions.ContextRef {
 // recordDiscussion returns the discussion of resource's record that key
 // names, when the panel and the resource have discussions and the user on
 // ctx may read it.
-func (p *Panel[U]) recordDiscussion(ctx context.Context, resource AnyResource, key DiscussionKey) (*discussionContext, error) {
-	discussed, ok := resource.(ResourceDiscussions)
-	if p.discussions.store == nil || !ok || !discussed.HasDiscussions() || parentOf(resource) != nil {
+func (p *Panel[U]) recordDiscussion(ctx context.Context, resource anyResource, key DiscussionKey) (*discussionContext, error) {
+	if p.discussions.store == nil || !resource.hasDiscussions() || resource.isNested() {
 		return nil, nil
 	}
-	record, err := discussed.Discussion(ctx, key)
+	record, err := resource.discussion(ctx, key)
 	if err != nil || record == nil {
 		return nil, err
 	}
@@ -293,7 +271,7 @@ func discussionTenant(ctx context.Context) string {
 // the resource of that slug, or else the page's.
 func (p *Panel[U]) storedDiscussion(ctx context.Context, contextType, key string) (*discussionContext, error) {
 	for _, resource := range p.resources {
-		if parentOf(resource) == nil && resource.Labels().Slug == contextType {
+		if !resource.isNested() && resource.Labels().Slug == contextType {
 			return p.recordDiscussion(ctx, resource, DiscussionKey{Primary: key})
 		}
 	}
@@ -362,7 +340,7 @@ func (p *Panel[U]) mayRead(ctx context.Context, user *U, discussion *discussionC
 // discussionProp returns the discussion prop of a record's View or edit
 // page, which reloads as the user on ctx reads it: none for a user who may
 // not read the record's discussion.
-func (p *Panel[U]) recordDiscussionProp(ctx context.Context, resource AnyResource, routeKey string) (*inertia.Prop, error) {
+func (p *Panel[U]) recordDiscussionProp(ctx context.Context, resource anyResource, routeKey string) (*inertia.Prop, error) {
 	shown, err := p.recordDiscussion(ctx, resource, DiscussionKey{Route: routeKey})
 	if err != nil || shown == nil {
 		return nil, err
@@ -398,11 +376,11 @@ func (p *Panel[U]) pageDiscussionProp(ctx context.Context, page discussedPage) (
 
 // recordPageDiscussion returns the discussion prop of a record's page, for
 // a user who may read the record's discussion, or else nil.
-func (p *Panel[U]) recordPageDiscussion(ctx context.Context, resource AnyResource, record any) (*inertia.Prop, error) {
-	if p.discussions.store == nil || !hasDiscussions(resource) {
+func (p *Panel[U]) recordPageDiscussion(ctx context.Context, resource anyResource, record any) (*inertia.Prop, error) {
+	if p.discussions.store == nil || !resource.hasDiscussions() {
 		return nil, nil
 	}
-	routeKey, err := resource.RouteKey(record)
+	routeKey, err := resource.routeKeyOf(record)
 	if err != nil {
 		return nil, err
 	}

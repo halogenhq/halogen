@@ -50,10 +50,8 @@ func (pg *resourcePages[U]) deferParentBadges(r *web.Request, record any, key st
 	var badges []subNavigationItem
 	var listeners []liveListener
 	for _, child := range pg.panel.nestedUnder(pg.resource) {
-		source, ok := child.(interface {
-			parentBadgeFunc() func(context.Context, any) (*schema.NavigationBadge, error)
-		})
-		if !ok || source.parentBadgeFunc() == nil {
+		badge := child.parentBadgeFunc()
+		if badge == nil {
 			continue
 		}
 		at := slices.IndexFunc(items, func(item schema.SubNavigationItem) bool { return item.URL == base+child.Labels().Slug })
@@ -61,10 +59,10 @@ func (pg *resourcePages[U]) deferParentBadges(r *web.Request, record any, key st
 			continue
 		}
 		badges = append(badges, subNavigationItem{item: items[at], badge: func(ctx context.Context) (*schema.NavigationBadge, error) {
-			return source.parentBadgeFunc()(ctx, record)
+			return badge(ctx, record)
 		}})
 		if pg.panel.broadcasting.isConnected() {
-			allowed, err := isAllowed(child.AuthorizeViewAny(r))
+			allowed, err := isAllowed(child.authorizeViewAny(r))
 			if err != nil {
 				return nil, err
 			}

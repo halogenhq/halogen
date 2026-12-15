@@ -15,6 +15,7 @@
 
 pub(crate) mod app_authentication;
 pub(crate) mod confirmation;
+pub(crate) mod current_password;
 mod email_authentication;
 pub(crate) mod email_change;
 pub(crate) mod impersonation;
@@ -31,6 +32,7 @@ pub mod social;
 pub(crate) mod timebox;
 
 pub use self::app_authentication::{AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery};
+pub use self::current_password::check_current_password;
 pub use self::email_authentication::{EmailAuthentication, HasEmailAuthentication};
 pub use self::email_change::{HasEmailChangeVerification, request_email_change};
 pub use self::impersonation::HasImpersonation;

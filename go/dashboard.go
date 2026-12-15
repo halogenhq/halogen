@@ -637,13 +637,13 @@ func (d *Dashboard[U, F]) options(r *web.Request, panel *Panel[U]) *web.Response
 	if access.IsHidden(field) || access.IsLocked(field) {
 		return web.Abort(http.StatusForbidden)
 	}
-	query := optionsQuery(r)
+	query := optionsQueryOf(r)
 	if input.Related != nil {
 		related, ok := panel.resourceOf(input.Related)
 		if !ok {
 			return web.Abort(http.StatusNotFound)
 		}
-		allowed, err := isAllowed(related.AuthorizeViewAny(r))
+		allowed, err := isAllowed(related.authorizeViewAny(r))
 		if err != nil {
 			return web.Fail(err)
 		}

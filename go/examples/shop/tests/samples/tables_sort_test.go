@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 
 	"shop/admin"
@@ -20,7 +21,7 @@ import (
 )
 
 func TestTheSortsBoot(t *testing.T) {
-	for name, r := range map[string]halogen.AnyResource{
+	for name, r := range map[string]halogen.PanelResource[models.User]{
 		"orders":  admin.Orders().Table(sorting.OrdersTable),
 		"country": admin.Customers().Table(sorting.CustomersTable),
 		"waiting": admin.Orders().Table(sorting.WaitingFirst),
@@ -28,9 +29,7 @@ func TestTheSortsBoot(t *testing.T) {
 		"sku":     admin.Products().Table(sorting.SortCodes),
 	} {
 		t.Run(name, func(t *testing.T) {
-			if err := r.Boot(); err != nil {
-				t.Fatal(err)
-			}
+			halogentest.AssertResourceBoots(t, r)
 		})
 	}
 }

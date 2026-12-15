@@ -183,7 +183,7 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 // editsInModal reports whether the rows' Edit edits a record in a modal, as
 // a simple resource's list and a relation manager's rows do.
 func (r *Resource[M, U]) editsInModal() bool {
-	return r.IsSimple() || r.managed
+	return r.isSimple() || r.managed
 }
 
 // keyBindingProblems returns what is wrong with the key bindings of the
@@ -462,9 +462,7 @@ func shownAction(ctx context.Context, action *bind.Action) (schema.Action, error
 // catalogs on a panel's request, or else in en, with each :name placeholder
 // replaced by its value in replace.
 func translate(ctx context.Context, key string, replace map[string]string) string {
-	if panel, ok := ctx.Value(panelKey{}).(interface {
-		trans(ctx context.Context, key string, replace map[string]string) string
-	}); ok {
+	if panel, ok := ctx.Value(panelKey{}).(requestPanel); ok {
 		return panel.trans(ctx, key, replace)
 	}
 	translator, err := english()

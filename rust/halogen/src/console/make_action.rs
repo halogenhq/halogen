@@ -407,7 +407,7 @@ mod tests {
             );
             scratch.write(
                 "src/admin/resources/posts.rs",
-                "#[halogen::resource(model = Post, policy = PostPolicy)]\nimpl PostResource {}\n",
+                "#[halogen::resource(model = Post, policy = PostPolicy)]\nimpl halogen::ResourceHooks for PostResource {}\n",
             );
             scratch.write(
                 "src/admin/pages/mod.rs",
@@ -415,7 +415,7 @@ mod tests {
             );
             scratch.write(
                 "src/admin/pages/settings.rs",
-                "#[halogen::page(policy = AdminPolicy::view_settings)]\nimpl SettingsPage {}\n",
+                "#[halogen::page(policy = AdminPolicy::view_settings)]\nimpl halogen::Page for SettingsPage {}\n",
             );
             scratch.write(
                 "src/models/mod.rs",
