@@ -18,8 +18,8 @@ pub(crate) use self::store::StoreArgs;
 /// The arguments of `#[halogen::resource(..)]`: over a model, or over a record store when one of them
 /// is `store = ..`.
 pub(crate) enum Declared {
-    Model(Args),
-    Store(StoreArgs),
+    Model(Box<Args>),
+    Store(Box<StoreArgs>),
 }
 
 impl Declared {
@@ -29,8 +29,8 @@ impl Declared {
             .iter()
             .any(|item| matches!(item, NestedMeta::Meta(meta) if meta.path().is_ident("store")));
         match names_store {
-            true => StoreArgs::from_items(&items).map(Self::Store),
-            false => Args::from_items(&items).map(Self::Model),
+            true => StoreArgs::from_items(&items).map(|args| Self::Store(Box::new(args))),
+            false => Args::from_items(&items).map(|args| Self::Model(Box::new(args))),
         }
     }
 }
