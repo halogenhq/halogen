@@ -116,6 +116,7 @@ DATABASE_URL='sqlite::memory:' go test ./...
 
 The tests set `APP_BASE_PATH` and the encryption key, and use `laraveltest.SeedOnce`, `RefreshDatabase` and fake local and public disks. Give a server engine a test database of its own. A lookup by slug names the title too, since The Forge and The Anvil share section and tag slugs.
 
+- `tests/tests.go` starts The Forge on its seed (`tests.New`) and acts for its staff: `tests.As` is a browser of the first seeded member of a role, `tests.Staff` that member, `tests.AsUser` a browser of any member, `tests.Hire` a new one and `tests.Forge` the first title.
 - `tests/conformance` runs every HTTP case outside `smoke/` against the contract, on The Forge's seed. Sign-in cases use guest browsers, recovery and impersonation give the admin a recovery code, and realtime cases sign their grants with Reverb's settings. `known-missing.json` lists the cases that The Forge in Go doesn't pass yet, and fails the run on a listed case that passes.
 - `tests/tenancy/smoke_test.go` walks the posts, sections, tags and subscribers through `halogentest.AssertResourceSmoke`, and the events and audience tests walk the meetups, venues and issues.
 - The areas follow the magazine's desks: `tests/posts` for the newsroom, `tests/comments` for moderation, the sections and tags, and the photo desk, `tests/events` for meetups, venues and the Calendar, `tests/audience` for readers, issues and transfers, `tests/staff` for the staff, Change author, history and dashboards, `tests/tenancy` for the titles and the portal, and `tests/panel` for sign-in, mail links, navigation, languages, the palette, the home page, permissions and the Redirects plugin.
@@ -194,7 +195,7 @@ Paths are relative to this application, and case names refer to `conformance/htt
 
 | Feature | Place | Why there |
 |---|---|---|
-| A strict Content Security Policy with a nonce on each response, the broadcast server's origin in `connect-src`, OpenStreetMap's tiles in `img-src`, and reports to the panel (`ContentSecurityPolicy`, `ReportToPanel`, `Add`) | The admin panel; the case `security/content-security-policy`, `tests/panel/csp_test.go` | A script that reaches a post never runs in an editor's browser, and whatever the policy refuses lands in the newsroom's log. |
+| A strict Content Security Policy with a nonce on each response, the broadcast server's origin in `connect-src`, OpenStreetMap's tiles in `img-src`, and reports to the panel (`ContentSecurityPolicy`, `ContentSecurityPolicyReportToPanel`) | The admin panel; the case `security/content-security-policy`, `tests/panel/csp_test.go` | A script that reaches a post never runs in an editor's browser, and whatever the policy refuses lands in the newsroom's log. |
 | Uploads that need the ability of what they serve, the per-user throttle, `FilesDisk("local")` and `MaxPendingUploadBytes` | The covers, the content's images, the venues' photos, the speakers' headshots, the sponsors' logos, the decks, the portrait and the title's logo; the cases `uploads/cover` and `uploads/private-cover`, `tests/posts/uploads_test.go`, `tests/events/slides_test.go` | An upload serves what it was made for alone, and abandoned drafts can't fill the newsroom's disk. |
 | An upload that a save takes only from the session that made it, within its day | The post's cover; `tests/posts/uploads_test.go` | A token copied out of one writer's browser fills nobody else's post. |
 | A boolean field that refuses a value that isn't a boolean, as the request sent it | The post's published toggle; the case `writes/toggle-value` | A form that submits "on", as an HTML checkbox does, never publishes a post. |
@@ -504,13 +505,14 @@ Paths are relative to this application, and case names refer to `conformance/htt
 
 | Helper | Tests |
 |---|---|
-| `halogentest.ActAsFirst`, `ReadHTTPCases`, `ReadKnownMissing` | Every persona's test and `tests/conformance` |
+| `halogentest.ActAsFirst`, `ReadHTTPCases`, `ReadKnownMissing` | `tests.As`, with `tests.Staff`, `tests.AsUser` and `tests.Hire`, in every persona's test, and `tests/conformance` |
 | `halogentest.AssertResourceSmoke` | `tests/tenancy/smoke_test.go`, `tests/events/speakers_test.go`, `tests/events/venues_test.go`, `tests/audience/sections_test.go` |
 | `halogentest.AssertPluginConforms`, `AssertRenderHookProps` | `tests/panel/plugins_test.go`, `tests/plugins/plugins_test.go`, `plugins/redirects/redirects_test.go` |
 | `halogentest.ResourceAt` with `FormState`, `Autosave` | `tests/events/reactivity_test.go`, `tests/posts/runs_test.go`, `tests/posts/saves_test.go` |
 | `halogentest.ReadFormPage`, `ReadInfolist`, `AssertSchemaSnapshot`, `AssertCustomProps`, `Validate` | `tests/posts`, `tests/events`, `tests/panel/settings_test.go` |
 | `halogentest.CallAction`, `CallActionAsShown`, `CallBulkAction`, `CallResourceAction`, `CallFooterAction` and the action assertions | `tests/posts`, `tests/events`, `tests/staff`, `tests/audience`, `tests/panel/settings_test.go` |
 | `halogentest.AssertNotified`, `Toasts`, `AssertDatabaseNotificationSent`, `AssertDatabaseNotificationNotSent`, `AssertNotificationBroadcast` | `tests/posts/notifications_test.go`, `tests/posts/reviewers_test.go`, `tests/audience` |
+| `halogentest.ReadList`, its records, columns, filters, abilities and actions | `tests/posts`, `tests/audience`, `tests/comments`, `tests/events`, `tests/staff` |
 | `halogentest.NewRelationManager`, `ReadRelationManager` | `tests/staff/relation_managers_test.go`, `tests/posts/relation_managers_test.go`, `tests/events/venue_meetups_test.go` |
 | The global search, activity, tenancy, store, discussion, collaboration, widget, transfer, queue and account helpers | The area of each, as the tests' package docs name them |
 
