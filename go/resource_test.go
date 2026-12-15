@@ -178,10 +178,9 @@ func TestAListTakesItsFiltersDefaultsUntilTheQuerySetsOne(t *testing.T) {
 func TestAResourceRefusesAPolicyThatLeavesOutAnAbility(t *testing.T) {
 	policy := open[entry]()
 	policy.Create, policy.Delete = nil, nil
-	err := halogen.NewResource[entry, user]().
+	err := hooks(halogen.NewResource[entry, user]().
 		Policy(policy).
-		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
-		Boot()
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) })).Boot()
 	if err == nil || !strings.Contains(err.Error(), "its policy leaves out Create and Delete") {
 		t.Errorf("a policy without Create and Delete boots with %v", err)
 	}
@@ -216,7 +215,7 @@ func (sweep) Handle(context.Context, *user, struct{}) (*action.Result, error) {
 
 func TestAResourceRefusesKeyBindingsThatClashOnAPage(t *testing.T) {
 	p := action.NewKeyBinding(action.KeyP)
-	err := halogen.NewResource[entry, user]().
+	err := hooks(halogen.NewResource[entry, user]().
 		Policy(open[entry]()).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 		RecordActions(action.NewRecordAction(archive{p})).
@@ -224,8 +223,7 @@ func TestAResourceRefusesKeyBindingsThatClashOnAPage(t *testing.T) {
 		CreateHeaderActions(action.NewResourceAction(sweep{action.NewKeyBinding(action.KeyS).Primary()})).
 		EditHeaderActions(action.NewRecordAction(archive{action.NewKeyBinding(action.KeyEnter)})).
 		ViewHeaderActions(action.NewRecordAction(archive{action.NewKeyBinding(action.KeyK).Primary()})).
-		ToolbarActions(action.NewResourceAction(sweep{p})).
-		Boot()
+		ToolbarActions(action.NewResourceAction(sweep{p}))).Boot()
 	for _, want := range []string{
 		"its list's actions archive and sweep both bind p: give each its own",
 		"its create page's sweep action binds mod+s, which saves the form: give it another key",
@@ -240,12 +238,11 @@ func TestAResourceRefusesKeyBindingsThatClashOnAPage(t *testing.T) {
 }
 
 func TestAResourceRefusesAnActionWhereThePageHasNoRecordForIt(t *testing.T) {
-	err := halogen.NewResource[entry, user]().
+	err := hooks(halogen.NewResource[entry, user]().
 		Policy(open[entry]()).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 		RecordActions(action.NewResourceAction(sweep{action.NewKeyBinding(action.KeyX)})).
-		IndexHeaderActions(action.NewRecordAction(archive{action.NewKeyBinding(action.KeyY)})).
-		Boot()
+		IndexHeaderActions(action.NewRecordAction(archive{action.NewKeyBinding(action.KeyY)}))).Boot()
 	for _, want := range []string{
 		"its record actions hold the sweep action, which runs on no record: show it in a page's header actions or in ToolbarActions",
 		"its list's header actions hold the archive action, which runs on a record, and the page has none",
@@ -258,13 +255,12 @@ func TestAResourceRefusesAnActionWhereThePageHasNoRecordForIt(t *testing.T) {
 
 func TestAResourceRefusesRulesOfAColumnThatNoFieldWritesAndATitleOutsideTheModel(t *testing.T) {
 	outside := ""
-	err := halogen.NewResource[entry, user]().
+	err := hooks(halogen.NewResource[entry, user]().
 		Policy(open[entry]()).
 		Form(func(e *entry) *form.Form { return form.New(form.NewTextInput(&e.Title)) }).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 		RecordTitleAttribute(func(*entry) *string { return &outside }).
-		RulesFunc(func(e *entry) *int64 { return &e.ID }, func(context.Context, *entry) ([]validation.Rule, error) { return nil, nil }).
-		Boot()
+		RulesFunc(func(e *entry) *int64 { return &e.ID }, func(context.Context, *entry) ([]validation.Rule, error) { return nil, nil })).Boot()
 	for _, want := range []string{
 		"its record title attribute: a field of type string isn't a column of entry",
 		"its RulesFunc checks the id column, which no field of its form writes",
@@ -276,15 +272,14 @@ func TestAResourceRefusesRulesOfAColumnThatNoFieldWritesAndATitleOutsideTheModel
 }
 
 func TestAResourceRefusesAVersionWithoutItsCheckAndASimpleResourcesPageHeaders(t *testing.T) {
-	err := halogen.NewResource[entry, user]().
+	err := hooks(halogen.NewResource[entry, user]().
 		Policy(open[entry]()).
 		Simple().
 		Version(func(e *entry) *int64 { return &e.ID }).
 		WithoutVersionCheck().
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 		CreateHeaderActions().
-		EditHeaderActions().
-		Boot()
+		EditHeaderActions()).Boot()
 	for _, want := range []string{
 		"its Version names the column that versions the records, which WithoutVersionCheck doesn't check: remove one of them",
 		"a simple resource creates and edits its records in its list's modals, which have no header, so it has no CreateHeaderActions: remove it, or Simple to give the records their own pages",
@@ -297,10 +292,9 @@ func TestAResourceRefusesAVersionWithoutItsCheckAndASimpleResourcesPageHeaders(t
 }
 
 func TestAResourceRefusesAColumnThatRunsAnActionItsRowsLack(t *testing.T) {
-	err := halogen.NewResource[entry, user]().
+	err := hooks(halogen.NewResource[entry, user]().
 		Policy(open[entry]()).
-		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title).Action[archive]()) }).
-		Boot()
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title).Action[archive]()) })).Boot()
 	if want := "its table's title column runs the archive action on a click, which isn't among its RecordActions"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}

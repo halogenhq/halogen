@@ -155,7 +155,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		page.Query = pages.Value(&query)
 	}
 	if slices.ContainsFunc(declared.Table.Tabs, func(tab schema.TableTab) bool { return tab.BadgeCount != nil && *tab.BadgeCount }) {
-		page.TabCounts = inertia.Defer(resource.TabCounts)
+		page.TabCounts = inertia.Defer(resource.tabCounts)
 	}
 	page.Filters = pg.filtersProp(r, declared.Table.Filters)
 	if declared.Table.SearchMode == schema.SearchModeEngine {

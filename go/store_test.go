@@ -145,11 +145,10 @@ func (archiveClippings) Handle(context.Context, *clipping, *staffer, struct{}) e
 
 func TestAStoreResourceRefusesAnUndoableActionAndAnAtomicBulkAction(t *testing.T) {
 	store := editableClippings{clippings: clippings{}, versions: map[string]string{}}
-	err := clippingResource(store).WithoutViewPage().WithoutCreatePage().
+	err := hooks(clippingResource(store).WithoutViewPage().WithoutCreatePage().
 		RecordActions(action.NewRecordAction(star{}), action.NewRecordAction(unstar{}), action.NewEditAction()).
 		ToolbarActions(action.NewBulkAction(archiveClippings{})).
-		EditHeaderActions().
-		Boot()
+		EditHeaderActions()).Boot()
 	if err == nil {
 		t.Fatal("the resource booted")
 	}

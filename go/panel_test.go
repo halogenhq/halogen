@@ -190,7 +190,7 @@ func TestAResourceRefusesAFormThatACreateCouldSubmitWithoutARequiredColumn(t *te
 	}
 
 	// Boot alone draws a form of a field or two, as a docs sample's.
-	if err := notes(func(n *note) *form.Form { return form.New(form.NewTextInput(&n.Title)) }).Boot(); err != nil {
+	if err := hooks(notes(func(n *note) *form.Form { return form.New(form.NewTextInput(&n.Title)) })).Boot(); err != nil {
 		t.Errorf("a sample's form fails its boot: %v", err)
 	}
 	complete := notes(func(n *note) *form.Form {

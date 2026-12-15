@@ -129,10 +129,10 @@ func TestTheHooksAroundAReorderSeeTheSectionsInTheirNewOrder(t *testing.T) {
 }
 
 func TestAReorderHookNeedsAReorderableTable(t *testing.T) {
-	err := forgeSections(halogen.NewResource[models.Category, models.User]()).
+	sections := forgeSections(halogen.NewResource[models.Category, models.User]()).
 		Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }).
-		AfterReorder(func(context.Context, []*models.Category) error { return nil }).
-		Boot()
+		AfterReorder(func(context.Context, []*models.Category) error { return nil })
+	err := halogen.NewPanel("fixture", everyone()).Resources(sections).Check()
 	if err == nil || !strings.Contains(err.Error(), "it has a reorder hook, but its table isn't reorderable") {
 		t.Errorf("the boot error is %v", err)
 	}
