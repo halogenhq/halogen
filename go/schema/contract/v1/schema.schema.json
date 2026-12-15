@@ -755,9 +755,6 @@
                     "type": "object",
                     "allOf": [
                         {
-                            "$ref": "#/$defs/TextColumn"
-                        },
-                        {
                             "type": "object",
                             "properties": {
                                 "component": {
@@ -767,6 +764,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/TextColumn"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -775,9 +775,6 @@
                     "description": "An `IconColumn`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/IconColumn"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -788,6 +785,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/IconColumn"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -796,9 +796,6 @@
                     "description": "An `ImageColumn`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/ImageColumn"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -809,6 +806,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/ImageColumn"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -817,9 +817,6 @@
                     "description": "A `ColorColumn`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/ColorColumn"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -830,6 +827,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/ColorColumn"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -838,9 +838,6 @@
                     "description": "A `ToggleColumn`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/ToggleColumn"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -851,6 +848,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/ToggleColumn"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -859,9 +859,6 @@
                     "description": "A `CheckboxColumn`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/CheckboxColumn"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -872,6 +869,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/CheckboxColumn"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -880,9 +880,6 @@
                     "description": "A `SelectColumn`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/SelectColumn"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -893,6 +890,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/SelectColumn"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -901,9 +901,6 @@
                     "description": "A `TextInputColumn`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/TextInputColumn"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -914,6 +911,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/TextInputColumn"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -940,9 +940,6 @@
                     "type": "object",
                     "allOf": [
                         {
-                            "$ref": "#/$defs/TextInput"
-                        },
-                        {
                             "type": "object",
                             "properties": {
                                 "component": {
@@ -952,6 +949,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/TextInput"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -960,9 +960,6 @@
                     "description": "A `Textarea`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Textarea"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -973,6 +970,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Textarea"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -981,9 +981,6 @@
                     "description": "A `Select`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Select"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -994,6 +991,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Select"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1002,9 +1002,6 @@
                     "description": "A `Toggle`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Toggle"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1015,6 +1012,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Toggle"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1023,9 +1023,6 @@
                     "description": "A `DateTimePicker`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/DateTimePicker"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1036,6 +1033,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/DateTimePicker"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1044,9 +1044,6 @@
                     "description": "A `Checkbox`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Checkbox"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1057,6 +1054,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Checkbox"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1065,9 +1065,6 @@
                     "description": "A `Radio`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Radio"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1078,6 +1075,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Radio"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1086,9 +1086,6 @@
                     "description": "A `Hidden`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Hidden"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1099,6 +1096,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Hidden"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1107,9 +1107,6 @@
                     "description": "A `TextEntry`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/TextEntry"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1120,6 +1117,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/TextEntry"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1128,9 +1128,6 @@
                     "description": "A `Section`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Section"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1141,6 +1138,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Section"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1149,9 +1149,6 @@
                     "description": "A `Grid`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Grid"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1162,6 +1159,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Grid"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1170,9 +1170,6 @@
                     "description": "A `ToggleButtons`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/ToggleButtons"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1183,6 +1180,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/ToggleButtons"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1191,9 +1191,6 @@
                     "description": "A `TagsInput`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/TagsInput"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1204,6 +1201,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/TagsInput"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1212,9 +1212,6 @@
                     "description": "A `KeyValue`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/KeyValue"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1225,6 +1222,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/KeyValue"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1233,9 +1233,6 @@
                     "description": "A `ColorPicker`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/ColorPicker"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1246,6 +1243,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/ColorPicker"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1254,9 +1254,6 @@
                     "description": "A `TimePicker`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/TimePicker"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1267,6 +1264,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/TimePicker"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1275,9 +1275,6 @@
                     "description": "A `CheckboxList`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/CheckboxList"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1288,6 +1285,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/CheckboxList"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1296,9 +1296,6 @@
                     "description": "A `Fieldset`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Fieldset"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1309,6 +1306,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Fieldset"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1317,9 +1317,6 @@
                     "description": "A `Group`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Group"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1330,6 +1327,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Group"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1338,9 +1338,6 @@
                     "description": "A `Callout`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Callout"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1351,6 +1348,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Callout"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1359,9 +1359,6 @@
                     "description": "A `Tabs`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Tabs"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1372,6 +1369,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Tabs"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1380,9 +1380,6 @@
                     "description": "A `Tab`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Tab"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1393,6 +1390,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Tab"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1401,9 +1401,6 @@
                     "description": "A `Wizard`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Wizard"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1414,6 +1411,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Wizard"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1422,9 +1422,6 @@
                     "description": "A `Step`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Step"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1435,6 +1432,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Step"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1443,9 +1443,6 @@
                     "description": "A `FileUpload`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/FileUpload"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1456,6 +1453,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/FileUpload"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1464,9 +1464,6 @@
                     "description": "A `IconEntry`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/IconEntry"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1477,6 +1474,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/IconEntry"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1485,9 +1485,6 @@
                     "description": "A `KeyValueEntry`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/KeyValueEntry"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1498,6 +1495,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/KeyValueEntry"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1506,9 +1506,6 @@
                     "description": "A `ImageEntry`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/ImageEntry"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1519,6 +1516,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/ImageEntry"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1527,9 +1527,6 @@
                     "description": "A `RepeatableEntry`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/RepeatableEntry"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1540,6 +1537,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/RepeatableEntry"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1548,9 +1548,6 @@
                     "description": "A `RichEditor`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/RichEditor"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1561,6 +1558,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/RichEditor"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1569,9 +1569,6 @@
                     "description": "A `MarkdownEditor`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/MarkdownEditor"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1582,6 +1579,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/MarkdownEditor"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1590,9 +1590,6 @@
                     "description": "A `Repeater`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Repeater"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1603,6 +1600,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Repeater"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1611,9 +1611,6 @@
                     "description": "A `Builder`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Builder"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1624,6 +1621,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Builder"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1632,9 +1632,6 @@
                     "description": "An `Actions` row.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Actions"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1645,6 +1642,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Actions"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1653,9 +1653,6 @@
                     "description": "A `DateRangePicker`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/DateRangePicker"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1666,6 +1663,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/DateRangePicker"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1674,9 +1674,6 @@
                     "description": "A `Slider`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Slider"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1687,6 +1684,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Slider"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1695,9 +1695,6 @@
                     "description": "A `CodeEditor`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/CodeEditor"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1708,6 +1705,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/CodeEditor"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1716,9 +1716,6 @@
                     "description": "A `Flex` row.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/Flex"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1729,6 +1726,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/Flex"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1737,9 +1737,6 @@
                     "description": "A `FusedGroup`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/FusedGroup"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1750,6 +1747,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/FusedGroup"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1758,9 +1758,6 @@
                     "description": "An `EmptyState`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/EmptyState"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1771,6 +1768,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/EmptyState"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1779,9 +1779,6 @@
                     "description": "The place of the user's `AiAccess`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/AiAccess"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1792,6 +1789,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/AiAccess"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1800,9 +1800,6 @@
                     "description": "A `Text`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/TextPrime"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1813,6 +1810,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/TextPrime"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1821,9 +1821,6 @@
                     "description": "A `Icon`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/IconPrime"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1834,6 +1831,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/IconPrime"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1842,9 +1842,6 @@
                     "description": "A `Image`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/ImagePrime"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1855,6 +1852,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/ImagePrime"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1863,9 +1863,6 @@
                     "description": "A `UnorderedList`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/UnorderedList"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1876,6 +1873,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/UnorderedList"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1884,9 +1884,6 @@
                     "description": "A `TreeSelect`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/TreeSelect"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1897,6 +1894,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/TreeSelect"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1905,9 +1905,6 @@
                     "description": "A `ColorEntry`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/ColorEntry"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1918,6 +1915,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/ColorEntry"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1926,9 +1926,6 @@
                     "description": "A `CodeEntry`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/CodeEntry"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1939,6 +1936,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/CodeEntry"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -1947,9 +1947,6 @@
                     "description": "A `OneTimeCodeInput`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/OneTimeCodeInput"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -1960,6 +1957,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/OneTimeCodeInput"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -2027,9 +2027,6 @@
                     "type": "object",
                     "allOf": [
                         {
-                            "$ref": "#/$defs/TernaryFilter"
-                        },
-                        {
                             "type": "object",
                             "properties": {
                                 "component": {
@@ -2039,6 +2036,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/TernaryFilter"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -2047,9 +2047,6 @@
                     "description": "A `TrashedFilter`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/TrashedFilter"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -2060,6 +2057,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/TrashedFilter"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -2068,9 +2068,6 @@
                     "description": "A `SelectFilter`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/SelectFilter"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -2081,6 +2078,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/SelectFilter"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -2089,9 +2089,6 @@
                     "description": "A `QueryFilter`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/QueryFilter"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -2102,6 +2099,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/QueryFilter"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -2110,9 +2110,6 @@
                     "description": "A `QueryBuilder`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/QueryBuilder"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -2123,6 +2120,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/QueryBuilder"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -2131,9 +2131,6 @@
                     "description": "A `DateFilter`.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/DateFilter"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -2144,6 +2141,9 @@
                             "required": [
                                 "component"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/DateFilter"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -4827,9 +4827,6 @@
                     "type": "object",
                     "allOf": [
                         {
-                            "$ref": "#/$defs/FiltersFormGrid"
-                        },
-                        {
                             "type": "object",
                             "properties": {
                                 "kind": {
@@ -4839,6 +4836,9 @@
                             "required": [
                                 "kind"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/FiltersFormGrid"
                         }
                     ],
                     "unevaluatedProperties": false
@@ -4847,9 +4847,6 @@
                     "description": "The filters under a heading, in columns of their own.",
                     "type": "object",
                     "allOf": [
-                        {
-                            "$ref": "#/$defs/FiltersFormSection"
-                        },
                         {
                             "type": "object",
                             "properties": {
@@ -4860,6 +4857,9 @@
                             "required": [
                                 "kind"
                             ]
+                        },
+                        {
+                            "$ref": "#/$defs/FiltersFormSection"
                         }
                     ],
                     "unevaluatedProperties": false
