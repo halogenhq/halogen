@@ -90,7 +90,7 @@ mod prune_verify_history_2 {
             .assert_activity_logged::<OrderResource>(&order.id, |entry| {
                 entry.event == ActivityEvent::Updated
                     && entry.origin == Origin::Panel
-                    && entry.changed("shipping_country")
+                    && entry.changed(Order::shipping_country)
                     && entry
                         .actor
                         .as_ref()

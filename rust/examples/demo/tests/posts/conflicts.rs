@@ -43,6 +43,16 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
     let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
     let opened = version_on_edit(&app, &author, &post).await;
     assert_eq!(opened, json!(0), "the version is the save counter");
+    // What the writer's form submits as it opened, with that version.
+    let writers_form = app
+        .halogen()
+        .tenant(&forge)
+        .edit::<PostResource>(post.id)
+        .acting_as_past_challenge(&author)
+        .await
+        .assert_halogen()
+        .resource::<PostResource>()
+        .submitted();
 
     // The editor saves first, from the same version.
     app.halogen()
@@ -65,10 +75,7 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
         .tenant(&forge)
         .update::<PostResource>(
             post.id,
-            edit_of(&post)
-                .set(Post::title, "Mine")
-                .set(Post::excerpt, "Mine")
-                .version(opened.clone()),
+            writers_form.set(Post::title, "Mine").set(Post::excerpt, "Mine"),
         )
         .acting_as_past_challenge(&author)
         .from(&edit)

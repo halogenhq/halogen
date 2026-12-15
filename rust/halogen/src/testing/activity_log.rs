@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use super::TestPanel;
+use super::{IntoFieldPath, TestPanel};
 use crate::Resource;
 use crate::action::ActionName;
 use crate::activity_log::{ActivityQuery, StoredActivity, key_text};
@@ -19,7 +19,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
     /// ```ignore
     /// app.halogen()
     ///     .assert_activity_logged::<PostResource>(&post.id, |entry| {
-    ///         entry.event == ActivityEvent::Updated && entry.changed("title")
+    ///         entry.event == ActivityEvent::Updated && entry.changed(Post::title)
     ///     })
     ///     .await;
     /// ```
@@ -83,13 +83,15 @@ pub struct LoggedActivity<U> {
 }
 
 impl<U> LoggedActivity<U> {
-    /// The change of `field`, if the write changed it.
-    pub fn change(&self, field: &str) -> Option<&FieldChange> {
-        self.changes.iter().find(|change| change.field == field)
+    /// The change of `field`, a column of the record's model or a [`FieldPath`](super::FieldPath) such
+    /// as a relationship's, if the write changed it.
+    pub fn change<M>(&self, field: impl IntoFieldPath<M>) -> Option<&FieldChange> {
+        let field = field.into_field_path();
+        self.changes.iter().find(|change| change.field == field.as_str())
     }
 
-    /// Whether the write changed `field`.
-    pub fn changed(&self, field: &str) -> bool {
+    /// Whether the write changed `field`, as [`change`](Self::change) finds it.
+    pub fn changed<M>(&self, field: impl IntoFieldPath<M>) -> bool {
         self.change(field).is_some()
     }
 

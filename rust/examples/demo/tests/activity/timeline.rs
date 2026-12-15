@@ -42,7 +42,9 @@ async fn a_writers_fee_is_in_the_admins_timeline_and_never_in_a_viewers_props(ap
         .tenant(&forge)
         .assert_activity_logged::<PostResource>(&post.id, |entry| {
             entry.event == ActivityEvent::Updated
-                && entry.change("fee").is_some_and(|change| change.new == json!(1_500_000))
+                && entry
+                    .change(Post::fee)
+                    .is_some_and(|change| change.new == json!(1_500_000))
         })
         .await;
 
