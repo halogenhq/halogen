@@ -26,7 +26,7 @@ use crate::workplace::Workplace;
 /// a user who has lost access since is dropped. A panel with
 /// [`discussion_mail`](crate::Panel::discussion_mail) then queues a [`SendDiscussionEmail`] for it.
 ///
-/// `#[halogen::discussion(user = User)]` makes `User` receive it.
+/// `#[derive(halogen::DiscussionStore)]` makes `User` receive it.
 #[derive(Debug, Clone, Copy)]
 pub struct DiscussionChannel;
 
@@ -363,10 +363,14 @@ mod tests {
         }
     }
 
-    /// A table whose only users are members 1 and 2, and which holds no message.
-    struct Members;
+    /// A table whose only users are members 1 and 2, and which holds no message, a model only to name
+    /// its table to `halogen:doctor`.
+    #[laravel::model::model(table = "halogen_discussion_messages")]
+    struct Members {
+        id: i64,
+    }
 
-    impl crate::discussions::DiscussionStore<Member> for Members {
+    impl crate::store::DiscussionStore<Member> for Members {
         async fn post(_: crate::discussions::NewMessage) -> laravel::Result<String> {
             unreachable!("a delivery writes no message")
         }

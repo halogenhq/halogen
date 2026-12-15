@@ -1,15 +1,23 @@
+use darling::FromDeriveInput;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::meta::ParseNestedMeta;
-use syn::parse::Parser;
-use syn::{Fields, ItemStruct, Path, Type};
+use syn::{DeriveInput, Fields, ItemStruct, Path, Type};
 
 /// The columns of the notifications table, as `halogen:install --notifications` writes its model.
 const COLUMNS: [&str; 5] = ["id", "user_id", "data", "read_at", "created_at"];
 
-/// `#[halogen::database_notification(user = User)]` on the model of the notifications table.
-pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    let user = parse_user(args)?;
+/// The arguments of `#[database_notification(..)]`.
+#[derive(FromDeriveInput)]
+#[darling(attributes(database_notification), supports(struct_named))]
+struct Args {
+    #[darling(flatten)]
+    user: crate::args::UserArg,
+}
+
+/// `#[derive(halogen::DatabaseNotificationStore)]` with its `#[database_notification(user = User)]`, on the model of the notifications table.
+pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
+    let input: DeriveInput = syn::parse2(item.clone())?;
+    let user = Args::from_derive_input(&input)?.user.user();
     let model: ItemStruct = syn::parse2(item)?;
     let (user_key, read_at) = column_types(&model)?;
     let ident = &model.ident;
@@ -32,9 +40,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     };
 
     Ok(quote! {
-        #model
-
-        impl ::halogen::DatabaseNotificationStore<#user> for #ident {
+        impl ::halogen::store::DatabaseNotificationStore<#user> for #ident {
             async fn store(
                 user: ::halogen::NotifiableKey,
                 notification: ::halogen::schema::Notification,
@@ -98,15 +104,6 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
                 #mine.delete().await?;
                 ::core::result::Result::Ok(())
             }
-
-            async fn has_table() -> ::laravel::Result<bool> {
-                let meta = <#ident as ::laravel::model::Model>::META;
-                let connection = match meta.connection {
-                    ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
-                    ::core::option::Option::None => ::laravel::db::default_connection()?,
-                };
-                connection.schema().has_table(meta.table).await
-            }
         }
 
         impl ::laravel::notification::Receives<::halogen::Database> for #user {
@@ -117,23 +114,6 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
             }
         }
     })
-}
-
-/// The `user = User` argument, `crate::models::User` without it.
-fn parse_user(args: TokenStream) -> syn::Result<Path> {
-    let mut user = None;
-    syn::meta::parser(|meta: ParseNestedMeta| {
-        if !meta.path.is_ident("user") {
-            return Err(meta.error("expected `#[halogen::database_notification(user = User)]`"));
-        }
-        if user.is_some() {
-            return Err(meta.error("duplicate argument"));
-        }
-        user = Some(meta.value()?.parse()?);
-        Ok(())
-    })
-    .parse2(args)?;
-    Ok(user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)))
 }
 
 /// The types of the model's `user_id` and `read_at`, after checking that it has every column of the
@@ -172,6 +152,10 @@ fn column_types(model: &ItemStruct) -> syn::Result<(&Type, &Type)> {
 mod tests {
     use super::*;
 
+    fn expand(args: TokenStream, model: TokenStream) -> syn::Result<TokenStream> {
+        super::expand(quote!(#[database_notification(#args)] #model))
+    }
+
     #[test]
     fn implements_the_store_and_the_route() {
         let tokens = expand(
@@ -189,7 +173,7 @@ mod tests {
         .unwrap()
         .to_string();
         assert!(
-            tokens.contains(":: halogen :: DatabaseNotificationStore < User > for DatabaseNotification"),
+            tokens.contains(":: halogen :: store :: DatabaseNotificationStore < User > for DatabaseNotification"),
             "{tokens}"
         );
         assert!(tokens.contains("let user_id : i64 = user . decode () ?"), "{tokens}");
@@ -217,14 +201,12 @@ mod tests {
         let error = expand(
             quote!(model = User),
             quote!(
-                pub struct DatabaseNotification;
+                pub struct DatabaseNotification {
+                    pub id: Ulid,
+                }
             ),
         )
         .unwrap_err();
-        assert!(
-            error
-                .to_string()
-                .contains("expected `#[halogen::database_notification(user = User)]`")
-        );
+        assert_eq!(error.to_string(), "Unknown field: `model`. Available values: `user`");
     }
 }

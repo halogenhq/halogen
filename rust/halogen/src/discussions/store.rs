@@ -7,7 +7,7 @@ use serde_json::Value;
 use crate::resource::BoxFuture;
 
 /// The discussions' table, which the host's model implements with
-/// `#[halogen::discussion(user = User)]`: typed queries of the messages of one context, a record of a
+/// `#[derive(halogen::DiscussionStore)]`: typed queries of the messages of one context, a record of a
 /// resource or a page, and of the users who write and read them.
 pub trait DiscussionStore<U>: Send + Sync + 'static {
     /// Writes `message` and returns its ID, a ULID.
@@ -64,7 +64,18 @@ pub trait DiscussionStore<U>: Send + Sync + 'static {
     fn forget(panel: &str, context_type: &str, keys: &[String]) -> impl Future<Output = laravel::Result<u64>> + Send;
 
     /// Whether the database has the table, which `halogen:doctor` checks.
-    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send;
+    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
+    where
+        Self: laravel::model::Model + Sized,
+    {
+        async {
+            let table = <Self as laravel::model::Model>::META.table;
+            crate::model_database::connection::<Self>()?
+                .schema()
+                .has_table(table)
+                .await
+        }
+    }
 }
 
 /// The context of a discussion as the table keys it: its panel, its type, a resource's slug or a
@@ -159,7 +170,7 @@ pub(crate) trait UserDiscussions<U>: KeepDiscussions {
 
 struct Store<S, U>(PhantomData<fn() -> (S, U)>);
 
-impl<S: DiscussionStore<U>, U: Send + Sync + 'static> KeepDiscussions for Store<S, U> {
+impl<S: DiscussionStore<U> + laravel::model::Model, U: Send + Sync + 'static> KeepDiscussions for Store<S, U> {
     fn keys<'a>(&self, panel: &'a str, context_type: &'a str) -> BoxFuture<'a, Vec<String>> {
         Box::pin(S::keys(panel, context_type))
     }
@@ -173,7 +184,7 @@ impl<S: DiscussionStore<U>, U: Send + Sync + 'static> KeepDiscussions for Store<
     }
 }
 
-impl<S: DiscussionStore<U>, U: Send + Sync + 'static> UserDiscussions<U> for Store<S, U> {
+impl<S: DiscussionStore<U> + laravel::model::Model, U: Send + Sync + 'static> UserDiscussions<U> for Store<S, U> {
     fn post(&self, message: NewMessage) -> BoxFuture<'static, String> {
         Box::pin(S::post(message))
     }
@@ -221,6 +232,7 @@ impl<S: DiscussionStore<U>, U: Send + Sync + 'static> UserDiscussions<U> for Sto
 }
 
 /// The store of the model `S`, for a panel of the users `U`.
-pub(crate) fn of<S: DiscussionStore<U>, U: Send + Sync + 'static>() -> Arc<dyn UserDiscussions<U>> {
+pub(crate) fn of<S: DiscussionStore<U> + laravel::model::Model, U: Send + Sync + 'static>()
+-> Arc<dyn UserDiscussions<U>> {
     Arc::new(Store::<S, U>(PhantomData))
 }

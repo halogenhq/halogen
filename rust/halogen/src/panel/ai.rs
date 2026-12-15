@@ -8,12 +8,11 @@ use laravel::auth::Authenticatable;
 use serde::Serialize;
 
 use super::{AnyPanel, Panel};
-use crate::ai::oauth::OauthStore;
-use crate::ai::oauth::enterprise::EnterpriseIdentityStore;
-use crate::ai::{AccessTokenStore, AccessTokens, Mcp, Oauth};
+use crate::ai::{AccessTokens, Mcp, Oauth};
 use crate::api::Api;
 use crate::http::PanelUser;
 use crate::panel_id::PanelId;
+use crate::store::{AccessTokenStore, EnterpriseIdentityStore, OauthStore};
 
 pub(crate) struct Ai<U> {
     pub(crate) access_tokens: Option<AccessTokens<U>>,
@@ -51,9 +50,9 @@ impl<U> Clone for Ai<U> {
 
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Keeps the users' personal access tokens, with which AI clients act as them, in the table of the
-    /// model `S`, which `#[halogen::access_token]` declares and `halogen:install --ai` writes.
+    /// model `S`, which `#[derive(halogen::AccessTokenStore)]` declares and `halogen:install --ai` writes.
     /// `halogen:prune` deletes the tokens that expired or were revoked more than a day ago.
-    pub fn access_tokens<S: AccessTokenStore<U>>(mut self) -> Self {
+    pub fn access_tokens<S: AccessTokenStore<U> + laravel::model::Model>(mut self) -> Self {
         self.checks.sets("access_tokens");
         self.ai.access_tokens = Some(AccessTokens::of::<S>());
         self
@@ -89,7 +88,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     }
 
     /// Keeps the tables of the panel's OAuth 2.1 authorization server, which [`Mcp::oauth`] turns
-    /// on, in the host type `S`, which `#[halogen::oauth_store]` declares over the models that
+    /// on, in the host type `S`, which `#[derive(halogen::OauthStore)]` declares over the models that
     /// `halogen:install --ai` writes: the clients, the users' consents, the authorization codes,
     /// the tokens, and the links between an organization's identity provider's users and the panel's,
     /// which its grant finds a user through. `halogen:prune` deletes the codes and tokens that expired

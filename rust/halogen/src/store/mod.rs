@@ -1,16 +1,39 @@
-//! Records that live elsewhere than a model's table, such as the files of a disk's folder or the
-//! entries of another service: a [`RecordStore`] lists them as a [`TableSource`] fills a table, and
-//! finds, creates, updates and deletes them as far as its [`CAPABILITIES`](RecordStore::CAPABILITIES)
-//! say, which the panel checks at boot against what the resource does with them
-//! ([`store_problems`]).
+//! Where Halogen keeps what isn't a resource's model: the record stores, and the tables of the
+//! panel's features, each a trait that this module exports.
 //!
-//! The record is a `#[derive(halogen::Row)]` struct, whose fields bind the columns, fields and entries
-//! as a model's columns do, so a misspelled field fails to compile. Its key, the field marked
-//! `#[row(key)]`, names the record in the resource's URLs and ends every sort of its list, so that the
-//! list keeps one order from page to page.
-//!
+//! A [`RecordStore`] holds records that live elsewhere than a model's table, such as the files of a
+//! disk's folder or the entries of another service: it lists them as a [`TableSource`] fills a
+//! table, and finds, creates, updates and deletes them as far as its
+//! [`CAPABILITIES`](RecordStore::CAPABILITIES) say, which the panel checks at boot against what the
+//! resource does with them ([`store_problems`]). The record is a `#[derive(halogen::Row)]` struct,
+//! whose fields bind the columns, fields and entries as a model's columns do, so a misspelled field
+//! fails to compile. Its key, the field marked `#[row(key)]`, names the record in the resource's URLs
+//! and ends every sort of its list, so that the list keeps one order from page to page.
 //! `#[halogen::resource(store = MediaStore, policy = MediaPolicy)]` declares a resource over a store,
 //! a [`StoreResource`], in place of `model = ..`.
+//!
+//! The features' tables are `#[model]`s that a derive of the trait's name implements the trait
+//! for, written after `#[model(..)]`, with the panel's user in its attribute:
+//!
+//! ```ignore
+//! #[model(table = "saved_views")]
+//! #[derive(halogen::SavedViewStore)]
+//! #[saved_view(user = User)]
+//! pub struct SavedView { /* the columns that `halogen:install --saved-views` writes */ }
+//! ```
+//!
+//! | Trait | Derive and attribute | Panel |
+//! |---|---|---|
+//! | [`DatabaseNotificationStore`] | `DatabaseNotificationStore`, `#[database_notification(user = User)]` | `database_notifications::<S>()` |
+//! | [`ActivityLogStore`] | `ActivityLogStore`, `#[activity_log(user = User)]` | `activity_log::<S>()` |
+//! | [`DiscussionStore`] | `DiscussionStore`, `#[discussion(user = User, search = [User::name])]` | `discussions::<S>()` |
+//! | [`CollaborationDraftStore`] | `CollaborationDraftStore` | `collaboration_drafts::<S>()` |
+//! | [`SavedViewStore`] | `SavedViewStore`, `#[saved_view(user = User)]` | `saved_views::<S>()` |
+//! | [`AccessTokenStore`] | `AccessTokenStore`, `#[access_token(user = User)]` | `access_tokens::<S>()` |
+//! | [`OauthStore`] and [`EnterpriseIdentityStore`] | `OauthStore`, `#[oauth(user = User)]` | `oauth::<S>()` |
+//!
+//! Each `has_table`, which `halogen:doctor` asks, defaults to the model's table on the model's
+//! connection.
 
 mod query;
 mod resource;
@@ -18,6 +41,15 @@ mod resource;
 use std::future::Future;
 
 pub use query::{Stored, record_key};
+
+pub use crate::activity_log::store::ActivityLogStore;
+pub use crate::ai::oauth::enterprise::EnterpriseIdentityStore;
+pub use crate::ai::oauth::store::OauthStore;
+pub use crate::ai::tokens::AccessTokenStore;
+pub use crate::collaboration::drafts::CollaborationDraftStore;
+pub use crate::database_notifications::store::DatabaseNotificationStore;
+pub use crate::discussions::store::DiscussionStore;
+pub use crate::saved_views::store::SavedViewStore;
 pub use resource::{
     StoreDeclaration, StorePages, StoreParts, StoreResource, StoreRules, delete_record, page_url, row_labels, url,
 };

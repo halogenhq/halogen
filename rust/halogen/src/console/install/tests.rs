@@ -392,7 +392,7 @@ fn writes_the_notifications_model_and_migration_once() {
 
     let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), NOTIFICATIONS).unwrap();
     let model = project.read(NOTIFICATION_MODEL);
-    assert!(model.contains("#[halogen::database_notification(user = User)]\npub struct DatabaseNotification {"));
+    assert!(model.contains("#[derive(halogen::DatabaseNotificationStore)]\n#[database_notification(user = User)]\npub struct DatabaseNotification {"));
     assert!(model.contains("    pub user_id: i64,\n"));
     assert!(model.contains("use laravel::str::Ulid;\n"));
     assert_eq!(
@@ -434,7 +434,7 @@ fn writes_the_saved_views_model_and_migration_once() {
 
     let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), SAVED_VIEWS).unwrap();
     let model = project.read(SAVED_VIEW_MODEL);
-    assert!(model.contains("#[halogen::saved_view(user = User)]\npub struct SavedView {"));
+    assert!(model.contains("#[derive(halogen::SavedViewStore)]\n#[saved_view(user = User)]\npub struct SavedView {"));
     assert!(model.contains("    pub user_id: i64,\n"));
     assert!(model.contains("    pub state: Json<TableState>,\n"));
     assert_eq!(
@@ -469,13 +469,15 @@ fn writes_the_access_tokens_model_and_migration_once() {
 
     let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AI).unwrap();
     let model = project.read(ACCESS_TOKEN_MODEL);
-    assert!(model.contains("#[halogen::access_token(user = User)]\npub struct AccessToken {"));
+    assert!(
+        model.contains("#[derive(halogen::AccessTokenStore)]\n#[access_token(user = User)]\npub struct AccessToken {")
+    );
     assert!(model.contains("    pub user_id: Uuid,\n"));
     assert!(model.contains("use laravel::str::{Ulid, Uuid};\n"));
     assert!(model.contains("    #[serde(skip)]\n    pub token_hash: String,\n"));
     assert!(model.contains("    pub scopes: Json<Grant>,\n"));
     let clients = project.read("src/models/oauth_client.rs");
-    assert!(clients.contains("#[halogen::oauth_store(user = User)]\npub struct OauthClient {"));
+    assert!(clients.contains("#[derive(halogen::OauthStore)]\n#[oauth(user = User)]\npub struct OauthClient {"));
     assert!(clients.contains("    pub redirect_uris: Json<Vec<String>>,\n"));
     let tokens = project.read("src/models/oauth_token.rs");
     assert!(tokens.contains("    pub user_id: Uuid,\n"));
@@ -531,7 +533,7 @@ fn writes_the_collaborative_drafts_model_and_migration_once() {
 
     let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), COLLABORATION).unwrap();
     let model = project.read(COLLABORATION_MODEL);
-    assert!(model.contains("#[halogen::collaboration_draft]\npub struct CollaborationDraft {"));
+    assert!(model.contains("#[derive(halogen::CollaborationDraftStore)]\npub struct CollaborationDraft {"));
     assert!(model.contains("    pub state: Vec<u8>,\n"));
     assert_eq!(
         project.read(MODELS),
@@ -625,7 +627,10 @@ fn writes_the_activity_log_model_and_migration_once() {
 
     let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), ACTIVITY_LOG).unwrap();
     let model = project.read(ACTIVITY_MODEL);
-    assert!(model.contains("#[halogen::activity_log(user = User)]\npub struct ActivityEntry {"));
+    assert!(
+        model
+            .contains("#[derive(halogen::ActivityLogStore)]\n#[activity_log(user = User)]\npub struct ActivityEntry {")
+    );
     assert!(model.contains("    pub user_id: Option<i64>,\n"));
     assert!(model.contains("    pub origin: Option<Json<Origin>>,\n    pub changes: Json<Vec<FieldChange>>,\n"));
     assert_eq!(
@@ -663,7 +668,11 @@ fn writes_the_discussions_model_and_migration_once() {
 
     let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), options).unwrap();
     let model = project.read(DISCUSSION_MODEL);
-    assert!(model.contains("#[halogen::discussion(user = User)]\npub struct DiscussionMessage {"));
+    assert!(
+        model.contains(
+            "#[derive(halogen::DiscussionStore)]\n#[discussion(user = User)]\npub struct DiscussionMessage {"
+        )
+    );
     assert!(model.contains("    pub user_id: Option<i64>,\n"));
     assert!(model.contains("    pub parent_id: Option<Ulid>,\n"));
     assert_eq!(

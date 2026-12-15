@@ -6,8 +6,9 @@
 
 use app::models::{DatabaseNotification, Role, User};
 use halogen::schema::{self, Status};
+use halogen::store::DatabaseNotificationStore;
 use halogen::testing::prelude::*;
-use halogen::{Database, DatabaseNotificationStore, NotifiableKey, Notification, NotificationAction};
+use halogen::{Database, NotifiableKey, Notification, NotificationAction};
 use laravel::db::QueryError;
 use laravel::notification::{self, Receives};
 use laravel::testing::prelude::*;

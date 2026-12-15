@@ -2,12 +2,13 @@
 //! its page, with replies one level deep and mentions that notify only those who may read it.
 //!
 //! [`Panel::discussions`](crate::Panel::discussions) turns them on over the host's table, whose model
-//! `#[halogen::discussion(user = User)]` implements [`DiscussionStore`] for, as
+//! `#[derive(halogen::DiscussionStore)]` implements [`DiscussionStore`](crate::store::DiscussionStore) for, as
 //! `halogen:install --discussions` writes it with its migration:
 //!
 //! ```ignore
 //! #[model(table = "halogen_discussion_messages")]
-//! #[halogen::discussion(user = User)]
+//! #[derive(halogen::DiscussionStore)]
+//! #[discussion(user = User)]
 //! pub struct DiscussionMessage {
 //!     pub id: Ulid,
 //!     pub panel: String,
@@ -86,7 +87,7 @@ pub use self::notifications::{
     DiscussionChannel, DiscussionDelivery, DiscussionNotification, DiscussionReason, SendDiscussionEmail,
 };
 use self::store::UserDiscussions;
-pub use self::store::{ContextRef, DiscussionStore, NewMessage, StoredMessage};
+pub use self::store::{ContextRef, NewMessage, StoredMessage};
 use crate::panel::AnyPanel;
 
 /// The panel's discussions: their store, how a message notifies its users, which the panel's user

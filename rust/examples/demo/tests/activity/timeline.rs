@@ -4,8 +4,9 @@
 use app::admin::actions::{Publish, PublishInput};
 use app::admin::resources::PostResource;
 use app::models::{ActivityEntry, Post, Role};
-use halogen::activity_log::{ActivityLogStore, NewActivity};
+use halogen::activity_log::NewActivity;
 use halogen::events::{FieldChange, Origin};
+use halogen::store::ActivityLogStore;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::Value;

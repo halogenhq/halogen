@@ -16,14 +16,8 @@ const COLUMNS: [&str; 9] = [
     "updated_at",
 ];
 
-/// `#[halogen::collaboration_draft]` on the model of the collaborative drafts' table.
-pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    if !args.is_empty() {
-        return Err(syn::Error::new_spanned(
-            args,
-            "`#[halogen::collaboration_draft]` takes no arguments",
-        ));
-    }
+/// `#[derive(halogen::CollaborationDraftStore)]` on the model of the collaborative drafts' table.
+pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     let model: ItemStruct = syn::parse2(item)?;
     let updated_at = updated_at_type(&model)?;
     let ident = &model.ident;
@@ -38,9 +32,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     };
 
     Ok(quote! {
-        #model
-
-        impl ::halogen::collaboration::CollaborationDraftStore for #ident {
+        impl ::halogen::store::CollaborationDraftStore for #ident {
             async fn find(
                 document: &::halogen::collaboration::Document<'_>,
             ) -> ::laravel::Result<::core::option::Option<::halogen::collaboration::Draft>> {
@@ -148,9 +140,9 @@ mod tests {
 
     #[test]
     fn implements_the_store_by_document_and_replaces_by_version() {
-        let tokens = expand(TokenStream::new(), model()).unwrap().to_string();
+        let tokens = expand(model()).unwrap().to_string();
         assert!(
-            tokens.contains(":: halogen :: collaboration :: CollaborationDraftStore for CollaborationDraft"),
+            tokens.contains(":: halogen :: store :: CollaborationDraftStore for CollaborationDraft"),
             "{tokens}"
         );
         assert!(
@@ -165,23 +157,18 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_column_or_an_argument_is_an_error() {
-        let error = expand(
-            TokenStream::new(),
-            quote!(
-                pub struct CollaborationDraft {
-                    pub id: Ulid,
-                    pub panel: String,
-                }
-            ),
-        )
+    fn a_missing_column_is_an_error() {
+        let error = expand(quote!(
+            pub struct CollaborationDraft {
+                pub id: Ulid,
+                pub panel: String,
+            }
+        ))
         .unwrap_err()
         .to_string();
         assert!(
             error.contains("the collaborative drafts' model has no `resource`"),
             "{error}"
         );
-        let error = expand(quote!(user = User), model()).unwrap_err().to_string();
-        assert!(error.contains("takes no arguments"), "{error}");
     }
 }

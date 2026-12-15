@@ -10,7 +10,8 @@ use crate::models::User;
 /// as the panel records each of its writes, actions and security events, or as `ReindexPost` notes
 /// the website's search index catching up with a save.
 #[model(table = "activity_log")]
-#[halogen::activity_log(user = User)]
+#[derive(halogen::ActivityLogStore)]
+#[activity_log(user = User)]
 pub struct ActivityEntry {
     pub id: Ulid,
     pub user_id: Option<i64>,

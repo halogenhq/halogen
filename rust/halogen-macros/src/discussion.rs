@@ -1,9 +1,7 @@
+use darling::FromDeriveInput;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::meta::ParseNestedMeta;
-use syn::parse::{Parse, Parser};
-use syn::punctuated::Punctuated;
-use syn::{ExprPath, Fields, GenericArgument, ItemStruct, Path, PathArguments, Token, Type, bracketed};
+use syn::{DeriveInput, Expr, ExprArray, ExprPath, Fields, GenericArgument, ItemStruct, Path, PathArguments, Type};
 
 /// The columns of the discussions' table, as `halogen:install --discussions` writes its model.
 const COLUMNS: [&str; 11] = [
@@ -25,13 +23,23 @@ const FIELDS: &str = "`id: Ulid`, `user_id: Option<..>` of the user's key type, 
                       `mentions: Json<Vec<serde_json::Value>>`, `edited_at: Option<Timestamp>`, \
                       `deleted_at: Option<Timestamp>` and `created_at: Timestamp`";
 
-const USAGE: &str = "expected `#[halogen::discussion(user = User)]` or \
-                     `#[halogen::discussion(user = User, search = [User::name, User::email])]`";
+/// The arguments of `#[discussion(..)]`: the panel's user, and the user's columns that the mention
+/// picker searches.
+#[derive(FromDeriveInput)]
+#[darling(attributes(discussion), supports(struct_named))]
+struct Args {
+    search: Option<ExprArray>,
+    #[darling(flatten)]
+    user: crate::args::UserArg,
+}
 
-/// `#[halogen::discussion(user = User, search = [User::name])]` on the model of the discussions'
-/// table.
-pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    let (user, search) = parse_args(args)?;
+/// `#[derive(halogen::DiscussionStore)]` with its `#[discussion(user = User, search = [User::name])]`,
+/// on the model of the discussions' table.
+pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
+    let input: DeriveInput = syn::parse2(item.clone())?;
+    let args = Args::from_derive_input(&input)?;
+    let user = args.user.user();
+    let search = args.search.map(search_columns).transpose()?;
     let model: ItemStruct = syn::parse2(item)?;
     let user_key = user_key(&model)?;
     let ident = &model.ident;
@@ -51,9 +59,7 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
     };
 
     Ok(quote! {
-        #model
-
-        impl #store::DiscussionStore<#user> for #ident {
+        impl ::halogen::store::DiscussionStore<#user> for #ident {
             async fn post(message: #store::NewMessage) -> ::laravel::Result<::std::string::String> {
                 let #store::NewMessage { author, panel, context_type, context_key, parent, body, mentions } = message;
                 let user_id: ::core::option::Option<#user_key> = ::halogen::json::from_value(author)?;
@@ -192,15 +198,6 @@ pub(crate) fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenS
                     .filter(#ident::context_key.is_in(keys.iter().map(::std::string::String::as_str)))
                     .delete()
                     .await
-            }
-
-            async fn has_table() -> ::laravel::Result<bool> {
-                let meta = <#ident as ::laravel::model::Model>::META;
-                let connection = match meta.connection {
-                    ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
-                    ::core::option::Option::None => ::laravel::db::default_connection()?,
-                };
-                connection.schema().has_table(meta.table).await
             }
         }
 
@@ -418,35 +415,25 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
     }
 }
 
-/// The `user = User` argument, `crate::models::User` without it, and the user columns that the
-/// mention picker searches, `search = [User::name, User::email]`.
-fn parse_args(args: TokenStream) -> syn::Result<(Path, Option<Vec<ExprPath>>)> {
-    let (mut user, mut search) = (None, None);
-    syn::meta::parser(|meta: ParseNestedMeta| {
-        if meta.path.is_ident("user") {
-            if user.is_some() {
-                return Err(meta.error("duplicate argument"));
-            }
-            user = Some(meta.value()?.parse()?);
-        } else if meta.path.is_ident("search") {
-            if search.is_some() {
-                return Err(meta.error("duplicate argument"));
-            }
-            let value = meta.value()?;
-            let content;
-            bracketed!(content in value);
-            let columns: Punctuated<ExprPath, Token![,]> = content.parse_terminated(ExprPath::parse, Token![,])?;
-            if columns.is_empty() {
-                return Err(meta.error("`search` names at least one column of the user, such as `User::name`"));
-            }
-            search = Some(columns.into_iter().collect());
-        } else {
-            return Err(meta.error(USAGE));
-        }
-        Ok(())
-    })
-    .parse2(args)?;
-    Ok((user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)), search))
+/// The user's columns of `search = [User::name, User::email]`, at least one.
+fn search_columns(search: ExprArray) -> syn::Result<Vec<ExprPath>> {
+    if search.elems.is_empty() {
+        return Err(syn::Error::new_spanned(
+            search,
+            "`search` names at least one column of the user, such as `User::name`",
+        ));
+    }
+    search
+        .elems
+        .into_iter()
+        .map(|column| match column {
+            Expr::Path(column) => Ok(column),
+            column => Err(syn::Error::new_spanned(
+                column,
+                "`search` names columns of the user, such as `User::name`",
+            )),
+        })
+        .collect()
 }
 
 /// The user's key type, which `user_id: Option<..>` holds, after checking that the model has every
@@ -501,6 +488,10 @@ fn option_of(ty: &Type) -> Option<&Type> {
 mod tests {
     use super::*;
 
+    fn expand(args: TokenStream, model: TokenStream) -> syn::Result<TokenStream> {
+        super::expand(quote!(#[discussion(#args)] #model))
+    }
+
     fn model(user_id: TokenStream) -> TokenStream {
         quote!(
             pub struct DiscussionMessage {
@@ -525,7 +516,7 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(
-            tokens.contains(":: halogen :: discussions :: DiscussionStore < User > for DiscussionMessage"),
+            tokens.contains(":: halogen :: store :: DiscussionStore < User > for DiscussionMessage"),
             "{tokens}"
         );
         assert!(
@@ -585,12 +576,7 @@ mod tests {
     #[test]
     fn an_unknown_argument_is_refused() {
         let error = expand(quote!(users = User), model(quote!(Option<i64>))).unwrap_err();
-        assert!(
-            error
-                .to_string()
-                .contains("expected `#[halogen::discussion(user = User)]`"),
-            "{error}"
-        );
+        assert_eq!(error.to_string(), "Unknown field: `users`. Did you mean `user`?");
     }
 
     #[test]

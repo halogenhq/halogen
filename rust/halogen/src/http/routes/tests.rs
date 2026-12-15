@@ -9,20 +9,21 @@ use laravel::url::RouteParam;
 use serde::Serialize;
 
 use super::{PANEL_SEGMENTS, RECORD_SEGMENTS, TENANT_ROOT_SEGMENTS};
-use crate::ai::oauth::enterprise::{EnterpriseIdentity, EnterpriseIdentityStore};
+use crate::ai::oauth::enterprise::EnterpriseIdentity;
 use crate::ai::oauth::{
     AuthorizationCode, AuthorizationCodeRow, ConnectedClient, Consent, OauthClient, OauthClientRow, OauthCredential,
-    OauthStore, OauthToken, OauthTokenRow,
+    OauthToken, OauthTokenRow,
 };
-use crate::ai::{AccessTokenRow, AccessTokenStore, Mcp, PersonalAccessToken, TokenCredential};
+use crate::ai::{AccessTokenRow, Mcp, PersonalAccessToken, TokenCredential};
 use crate::api::Api;
 use crate::auth::social::Provider;
 use crate::auth::{HasEmailChangeVerification, HasImpersonation, HasSocialLogin, MultiFactorAuthentication};
 use crate::csp::ContentSecurityPolicy;
-use crate::database_notifications::{DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
+use crate::database_notifications::{DatabaseNotificationPage, NotifiableKey};
 use crate::form::Form;
 use crate::macro_support::HasKey;
 use crate::renderer::fixture::Fixture;
+use crate::store::{AccessTokenStore, DatabaseNotificationStore, EnterpriseIdentityStore, OauthStore};
 use crate::testing::FakeGlobalSearchProvider;
 use crate::{HasTenants, Page, Panel, Tenant, schema};
 
@@ -143,8 +144,12 @@ impl Page for ProfilePage {
     }
 }
 
-/// The stores of every feature whose routes a panel registers, which no request of the test reaches.
-struct Stores;
+/// The stores of every feature whose routes a panel registers, which no request of the test reaches, a
+/// model only to name a table to `halogen:doctor`.
+#[laravel::model::model(table = "stores")]
+struct Stores {
+    id: i64,
+}
 
 impl AccessTokenStore<Staff> for Stores {
     async fn create(_staff: &Staff, _row: AccessTokenRow) -> laravel::Result<PersonalAccessToken> {

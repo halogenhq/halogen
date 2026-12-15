@@ -2,9 +2,10 @@
 
 mod record_background_work {
     //#region resources/activity-log/7
-    use halogen::activity_log::{ActivityLogStore, NewActivity};
+    use halogen::activity_log::NewActivity;
     use halogen::events::{ACTOR, Origin, PANEL};
     use halogen::json::Value;
+    use halogen::store::ActivityLogStore;
     use laravel::queue::{Queueable, job};
 
     use crate::models::ActivityEntry;

@@ -6,7 +6,7 @@ use crate::resource::BoxFuture;
 use crate::schema::props::{SavedView, TableState};
 
 /// The table of the users' saved views, which the host's model implements with
-/// `#[halogen::saved_view(user = User)]`: typed queries of one list, the resource `resource` of the
+/// `#[derive(halogen::SavedViewStore)]`: typed queries of one list, the resource `resource` of the
 /// panel at `panel`, each filtered by the user's key or by the view's sharing. In a panel with
 /// tenants, `panel` is the panel's path and the tenant's key, as `/admin/1`, so each tenant's lists
 /// keep views of their own.
@@ -49,7 +49,18 @@ pub trait SavedViewStore<U>: Send + Sync + 'static {
     fn delete(user: &U, panel: &str, resource: &str, id: &str) -> impl Future<Output = laravel::Result<()>> + Send;
 
     /// Whether the database has the table, which `halogen:doctor` checks.
-    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send;
+    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send
+    where
+        Self: laravel::model::Model + Sized,
+    {
+        async {
+            let table = <Self as laravel::model::Model>::META.table;
+            crate::model_database::connection::<Self>()?
+                .schema()
+                .has_table(table)
+                .await
+        }
+    }
 }
 
 /// A view that a user saves.
@@ -102,7 +113,7 @@ pub(crate) trait UserSavedViews<U>: Send + Sync {
 
 struct Store<S, U>(PhantomData<fn() -> (S, U)>);
 
-impl<S: SavedViewStore<U>, U: Sync + 'static> UserSavedViews<U> for Store<S, U> {
+impl<S: SavedViewStore<U> + laravel::model::Model, U: Sync + 'static> UserSavedViews<U> for Store<S, U> {
     fn views<'a>(&self, user: &'a U, panel: &'a str, resource: &'a str) -> BoxFuture<'a, Vec<SavedView>> {
         Box::pin(S::views(user, panel, resource))
     }
@@ -136,6 +147,6 @@ impl<S: SavedViewStore<U>, U: Sync + 'static> UserSavedViews<U> for Store<S, U> 
 }
 
 /// The store of the model `S`, for a panel of the users `U`.
-pub(crate) fn of<S: SavedViewStore<U>, U: Sync + 'static>() -> Arc<dyn UserSavedViews<U>> {
+pub(crate) fn of<S: SavedViewStore<U> + laravel::model::Model, U: Sync + 'static>() -> Arc<dyn UserSavedViews<U>> {
     Arc::new(Store::<S, U>(PhantomData))
 }

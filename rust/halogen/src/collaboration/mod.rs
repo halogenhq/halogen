@@ -7,13 +7,13 @@
 //! the draft with `yrs`, relays it to the other browsers on the document's channel, and the draft is
 //! the field's value in each open form, which reaches the record only through a save. The drafts
 //! live in a table of the host's, with its migration and its model, which
-//! `halogen:install --collaboration` writes and whose `#[halogen::collaboration_draft]`
-//! implements [`CollaborationDraftStore`] for it, and `halogen:prune` deletes the drafts left idle
+//! `halogen:install --collaboration` writes and whose `#[derive(halogen::CollaborationDraftStore)]`
+//! implements [`CollaborationDraftStore`](crate::store::CollaborationDraftStore) for it, and `halogen:prune` deletes the drafts left idle
 //! past the panel's retention.
 //!
 //! ```ignore
 //! #[model(table = "halogen_collaboration_drafts")]
-//! #[halogen::collaboration_draft]
+//! #[derive(halogen::CollaborationDraftStore)]
 //! pub struct CollaborationDraft {
 //!     pub id: Ulid,
 //!     pub panel: String,
@@ -35,4 +35,4 @@
 pub(crate) mod drafts;
 pub(crate) mod sync;
 
-pub use self::drafts::{CollaborationDraftStore, Document, Draft};
+pub use self::drafts::{Document, Draft};

@@ -8,12 +8,12 @@
 use app::admin;
 use app::admin::profile::ProfilePage;
 use app::models::{OauthClient, Role, User};
-use halogen::ai::oauth::OauthStore;
 use halogen::ai::oauth::enterprise::{
     AssertionRequest, EnterpriseGrant, EnterpriseIdentities, JWT_BEARER, Refusal, RefusalError, exchange,
 };
 use halogen::events::{AiClientAuthorized, AiGrantRefused};
 use halogen::mcp::Tool;
+use halogen::store::OauthStore;
 use halogen::testing::McpResponse;
 use halogen::testing::prelude::*;
 use jsonwebtoken::jwk::Jwk;

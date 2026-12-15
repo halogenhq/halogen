@@ -7,10 +7,11 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use halogen::action::{ActionDefinition, PageAction, PageActions};
-use halogen::ai::{AccessTokenRow, AccessTokenStore, Mcp, PersonalAccessToken, Scope, TokenCredential};
+use halogen::ai::{AccessTokenRow, Mcp, PersonalAccessToken, Scope, TokenCredential};
 use halogen::api::{Api, ApiAccess};
 use halogen::events::{AuthorizationDenied, Origin};
 use halogen::form::{Form, Operation, TextInput};
+use halogen::store::AccessTokenStore;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionResult, Input, Page, Panel, PanelPage, any_user};
@@ -32,7 +33,10 @@ use support::{EDITOR, User, boot_report};
 static TOKENS: Mutex<Vec<(i64, PersonalAccessToken, String)>> = Mutex::new(Vec::new());
 static NEXT_TOKEN: AtomicU64 = AtomicU64::new(1);
 
-struct AccessTokens;
+#[model(table = "halogen_access_tokens")]
+struct AccessTokens {
+    id: i64,
+}
 
 impl AccessTokenStore<User> for AccessTokens {
     async fn create(user: &User, row: AccessTokenRow) -> laravel::Result<PersonalAccessToken> {
