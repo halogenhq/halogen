@@ -133,8 +133,8 @@ impl QueuedImport {
             .into())
     }
 
+    // The rows' record goes first, since `halogen:prune` finds by its files the import that this leaves behind.
     pub(super) async fn forget(&self) -> laravel::Result<()> {
-        self.disk()?.delete_directory(&self.work_directory()).await?;
         let connection = match &self.connection {
             Some(name) => db::connection(name)?,
             None => db::default_connection()?,
@@ -144,7 +144,7 @@ impl QueuedImport {
             .filter(db::col("import_id").eq(self.id.as_str()))
             .delete()
             .await?;
-        Ok(())
+        self.disk()?.delete_directory(&self.work_directory()).await
     }
 }
 

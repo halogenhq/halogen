@@ -116,9 +116,9 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE) once for.
     fn imported_rows_connection(&self) -> Option<&'static str>;
 
-    /// Deletes the record of the rows of every import on the related model's database whose id,
-    /// which grows with time, is below `before`, as `halogen:prune` does for a resource's imports.
-    fn prune_imported_rows<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()>;
+    /// Deletes the record of the rows of `imports`, the IDs of old imports, on the related model's
+    /// database, as `halogen:prune` does for a resource's imports.
+    fn prune_imported_rows<'a>(&'a self, imports: &'a [String]) -> BoxFuture<'a, ()>;
 
     /// Whether the manager's `fn export` can queue, which needs the panel's database notifications.
     /// False by default.
@@ -1334,7 +1334,7 @@ mod tests {
             None
         }
 
-        fn prune_imported_rows<'a>(&'a self, _: &'a str) -> BoxFuture<'a, ()> {
+        fn prune_imported_rows<'a>(&'a self, _: &'a [String]) -> BoxFuture<'a, ()> {
             Box::pin(async { Ok(()) })
         }
 
