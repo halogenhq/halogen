@@ -1,4 +1,4 @@
-use laravel::db::{Json, seeder};
+use laravel::db::seeder;
 use laravel::model::{IntoRow, create, row};
 use laravel::time::{Timestamp, ToSpan};
 
@@ -108,7 +108,7 @@ pub async fn audience() -> laravel::Result<()> {
             subject,
             preheader,
             intro,
-            sections: Json(sections(subject)),
+            sections: sections(subject),
             track_opens: number != 3,
             status,
             send_at: (status == IssueStatus::Scheduled).then(|| at(3, 1, 0)).transpose()?,
@@ -136,7 +136,7 @@ pub async fn audience() -> laravel::Result<()> {
             subject,
             preheader,
             intro: format!("<p>{intro}</p>"),
-            sections: Json(sections(subject)),
+            sections: sections(subject),
             status: if sent { IssueStatus::Sent } else { IssueStatus::Draft },
             sent_at: sent.then(|| at(-14, 1, 0)).transpose()?,
             created_at: at(if sent { -17 } else { -1 }, 1, 0)?,
@@ -167,7 +167,7 @@ async fn planning_thread(issue: &Issue) -> laravel::Result<()> {
         context_type: "issues",
         context_key: issue.id.to_string(),
         body: "The Hanoi meetup is confirmed. @Minh Nguyen, can we lead with its WebAssembly story?",
-        mentions: Json(vec![json!(editor.id)]),
+        mentions: vec![json!(editor.id)],
         created_at: asked,
     })
     .await?;
@@ -180,7 +180,7 @@ async fn planning_thread(issue: &Issue) -> laravel::Result<()> {
         context_key: issue.id.to_string(),
         parent_id: Some(lead.id),
         body: "Yes. I'll move the sponsor below it and keep the year in review for the last issue.",
-        mentions: Json(Vec::new()),
+        mentions: Vec::new(),
         created_at: answered,
     })
     .await?;
@@ -233,7 +233,7 @@ fn subscriber(publication: &Publication, index: usize, joined: Timestamp) -> lar
         first_name: first,
         last_name: (!index.is_multiple_of(17)).then_some(last),
         status,
-        interests: Json(interests),
+        interests,
         locale: if index.is_multiple_of(3) { "en" } else { "vi" },
         source: match index % 7 {
             0 => "import",

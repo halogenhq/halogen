@@ -131,7 +131,7 @@ impl SubscriberFactory {
             first_name: fake.first_name(),
             last_name: fake.last_name(),
             status: SubscriberStatus::Subscribed,
-            interests: Json(vec!["weekly".to_owned()]),
+            interests: vec!["weekly".to_owned()],
             source: "website",
             confirmed_at: laravel::now(),
         })

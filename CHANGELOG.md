@@ -175,6 +175,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An attach that loses a race to another of the same record answers `422`, as for a record that is attached already, where it failed with the database's error.
 - A replaced create of a record owned through a join table, whose `create_record` or `CreateRecordFunc` attaches the tenant itself, saves with one link.
 - A queued export's file and an import's failures download through their disk, which answers a `Range` request.
+- Go: a filter's form ignores a number that JSON can't hold, such as `NaN` in the address, where the list answered `500`.
 
 ## [0.4.0] - 2026-12-16
 

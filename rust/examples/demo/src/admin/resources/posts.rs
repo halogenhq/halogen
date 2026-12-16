@@ -716,14 +716,9 @@ impl halogen::ResourceHooks for PostResource {
                         ))
                     })
                     .query_with(|query: Builder<Post>, _user: &User, input: &ReadingTime| {
-                        let query = match input.min {
-                            Some(min) => query.filter(Post::reading_time.ge(min)),
-                            None => query,
-                        };
-                        match input.max {
-                            Some(max) => query.filter(Post::reading_time.le(max)),
-                            None => query,
-                        }
+                        query
+                            .when_some(input.min, |query, min| query.filter(Post::reading_time.ge(min)))
+                            .when_some(input.max, |query, max| query.filter(Post::reading_time.le(max)))
                     })
                     .indicators_with(|input: &ReadingTime| {
                         let mut chips = Vec::new();
