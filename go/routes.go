@@ -89,9 +89,10 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			p.uploadRoute(reading(member).Post("/uploads", p.upload))
 		}
 		p.tenantGroup(member, func(route *routing.Router) {
-			// The renderer switches the language under the page's path, which is
-			// the tenant's.
+			// The renderer posts these under the page's path, which is the
+			// tenant's.
 			p.localeRoute(route)
+			route.Without(panelsession.Ended{}).Post("/logout", p.logout)
 			gated := route.Middleware(p.panelGate())
 			gated.Get("/", p.dashboard).Name("dashboard")
 			p.uploadRoute(reading(gated).Post("/uploads", p.upload).Name("uploads"))

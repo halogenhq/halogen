@@ -179,6 +179,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A modal asks before it closes on a change made right before, which an Escape pressed in the same moment dropped.
 - A click on a button of a list runs as its tooltip opens, where the tooltip could cover the button for a moment and take the click.
 - A visit that changes the address alone, such as a sort in the browser or a modal that closes, holds when a reload's answer lands at the same time.
+- Go: a logout from a page under a tenant logs the user out, where it answered `405`.
 
 ## [0.4.0] - 2026-12-16
 
