@@ -205,6 +205,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the Activity page lists the writes of a resource over a record store, where an entry of one failed the page with a `500`.
 - Go: the event of a store's save names the record by the key that it has after the save, where one that renamed a file named a file that was gone.
 - The Activity page links no entry to a resource that has no View page, where Rust's link led to a `404` and Go left the entry out.
+- Go: a page sends each user a resource's infolist, its rows' expansion and an action's modal and content without the fields, entries and layouts that `VisibleFor` hides from them, and with the fields that `EditableFor` keeps from them read-only. A list, a relation manager and a table widget sent every entry of the infolist, and a modal every field and entry.
 
 ## [0.4.0] - 2026-12-16
 

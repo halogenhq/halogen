@@ -88,6 +88,54 @@ func (p *Probe) TakeEntries() []Entry {
 	return entries
 }
 
+// InfolistAccess is what one user may see of an infolist on every record, as
+// data: what the request makes of its layouts, and the entries that their
+// VisibleFor hides. The pages that show no record, and a modal's or a row's
+// entries before their record loads, send the infolist so.
+type InfolistAccess struct {
+	Adjusted Adjusted        `json:"adjusted,omitzero"`
+	Hidden   map[string]bool `json:"hidden,omitempty"`
+}
+
+// ResolveInfolistAccess asks the abilities of infolist's layouts and entries
+// about the user on ctx.
+func ResolveInfolistAccess(ctx context.Context, infolist *Infolist) (InfolistAccess, error) {
+	adjusted, err := ResolveAdjustments(ctx, infolist.Adjustments)
+	if err != nil {
+		return InfolistAccess{}, err
+	}
+	access := InfolistAccess{Adjusted: adjusted}
+	for _, entry := range infolist.Entries {
+		if entry.VisibleFor == nil {
+			continue
+		}
+		visible, err := entry.VisibleFor.Allows(ctx)
+		if err != nil {
+			return InfolistAccess{}, err
+		}
+		if !visible {
+			if access.Hidden == nil {
+				access.Hidden = map[string]bool{}
+			}
+			access.Hidden[entry.Name] = true
+		}
+	}
+
+	return access, nil
+}
+
+// Infolist returns declared, the infolist as it was bound, as the user sees
+// it.
+func (a InfolistAccess) Infolist(declared schema.Infolist) (schema.Infolist, error) {
+	adjusted, err := a.Adjusted.Form(schema.Form{Columns: declared.Columns, Components: declared.Components})
+	if err != nil {
+		return schema.Infolist{}, err
+	}
+	components, err := ShownComponents(adjusted.Components, a.Hidden, nil)
+
+	return schema.Infolist{Columns: declared.Columns, Components: components}, err
+}
+
 // ShownComponents returns components without the hidden entries and the
 // layouts that they leave empty, with each entry's suffix action of
 // actions.
