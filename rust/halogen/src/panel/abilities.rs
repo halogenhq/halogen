@@ -230,6 +230,7 @@ impl<U: Send + Sync + 'static> AnyPanel<U> {
                     "create" => ResourceAbility::Create,
                     "export" => ResourceAbility::Export,
                     "import" => ResourceAbility::Import,
+                    "reorder" => return Ok(Some(resource.authorization().can_reorder(user).await?)),
                     _ => return Ok(None),
                 };
                 Ok(Some(resource.authorization().can(user, checked).await?))
