@@ -185,13 +185,21 @@ SettingsPage can't show `tags`: its related model is unknown, so no resource can
 
 Choose the related records with a field that names the related model's column, such as `Select::relationship(Settings::category_id, Category::name)`, whose resource serves the options.
 
-### An option form on a page
+### An option form outside a resource's form
 
 ```text
 ProductResource's record page `shelf` can't show `category_id`: a page serves no option form: create and edit the record on its resource's pages
 ```
 
-Remove `create_option_form`, `create_option_form_with` and `edit_option_form` from the page's selects. Only a resource's form serves option forms.
+```text
+ProductResource's record page `shelf` can't show `category_id`: a page serves no table to choose from: drop `table_select`, and let the select search its options
+```
+
+```text
+ProductsRelationManager's form opens no option form: drop `create_option_form` and `edit_option_form` from its `category_id` select, which the resource's form can have
+```
+
+Remove `create_option_form`, `create_option_form_with` and `edit_option_form` from the select, which still searches its options as the user types. A resource's form alone opens an option form. The related resource's table, from `table_select`, opens in a relation manager's form too. The boot refuses both in a page's form, among a dashboard's filters, in an action's modal and in the items of a repeater or a builder. Create and edit the related records on their resource's pages.
 
 ### A record page takes a reserved slug
 

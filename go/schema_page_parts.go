@@ -109,6 +109,7 @@ func (pg *schemaPage) bootParts(form bind.Form) []error {
 		}
 	}
 	problems = append(problems, bind.UniqueProblems(form.Inputs)...)
+	problems = append(problems, bind.ModalProblems(form.Inputs, "its form")...)
 	problems = append(problems, narrowingProblems(form.Inputs, pg.user)...)
 	// A read-only form and a record page's have no route that takes their state.
 	if pg.submit == nil || pg.record != nil {

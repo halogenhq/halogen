@@ -22,7 +22,7 @@ use crate::http::handlers::{
     imports, locales, manifest, modal_forms, multi_factor_challenge, multi_factor_provider_actions,
     multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens, page_action_runs, pages, password_confirmations,
     passwords, protected_resource, recovery_codes, relation_managers, relation_pages, reorderings,
-    resource_action_runs, resources, saved_views, tenant_menu_actions, undo, uploads, user_menu_actions,
+    resource_action_runs, resources, saved_views, select_tables, tenant_menu_actions, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     AllowGuests, AllowRequiredSetUp, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
@@ -990,6 +990,7 @@ fn collection_routes<U: PanelUser, I: PanelId>(
             "/{resource}/fields/{field}/option-form/{key}",
             field_options::edit::<U, I>,
         );
+        route.get("/{resource}/fields/{field}/table", select_tables::show::<U, I>);
         route.get("/{resource}/fields/{field}/mentions", rich_content::mentions::<U, I>);
         route.get(
             "/{resource}/fields/{field}/blocks/{block}",
@@ -1138,6 +1139,14 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         route.get(
             "/{resource}/{key}/relations/{relation}/fields/{field}/options",
             relation_managers::field_options::index::<U, I>,
+        );
+        route.get(
+            "/{resource}/{key}/relations/{relation}/actions/{action}/fields/{field}/table",
+            select_tables::relation_manager_actions::show::<U, I>,
+        );
+        route.get(
+            "/{resource}/{key}/relations/{relation}/fields/{field}/table",
+            select_tables::relation_managers::show::<U, I>,
         );
         route.get("/{resource}/{key}/discussion", discussions::index::<U, I>);
         route.post("/{resource}/{key}/discussion", discussions::store::<U, I>);

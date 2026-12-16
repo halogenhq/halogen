@@ -254,3 +254,33 @@ pub mod edit_option_form {
         ))
     }
 }
+
+pub mod table_select {
+    use crate::models::{Customer, CustomerPolicy, Order};
+    use halogen::form::{Form, Select, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    #[halogen::resource(
+        model = Customer,
+        policy = CustomerPolicy,
+        record_title_attribute = Customer::name
+    )]
+    impl halogen::ResourceHooks for CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form.components((TextInput::new(Customer::name).required(),))
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((TextColumn::new(Customer::name).searchable(),))
+        }
+    }
+
+    fn form(form: Form<Order>) -> Form<Order> {
+        form.components((
+            //#region forms/relationship-select/15
+            Select::relationship(Order::customer_id, Customer::name)
+                .table_select::<CustomerResource>(),
+            //#endregion forms/relationship-select/15
+        ))
+    }
+}

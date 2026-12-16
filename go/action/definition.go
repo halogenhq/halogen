@@ -376,6 +376,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		for _, problem := range bind.UniqueProblems(bound.Inputs) {
 			problems = append(problems, fmt.Errorf("the %s action's modal: %w", name, problem))
 		}
+		problems = append(problems, bind.ModalProblems(bound.Inputs, fmt.Sprintf("the %s action's modal", name))...)
 		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
 	}
 	action.Inputs = inputs

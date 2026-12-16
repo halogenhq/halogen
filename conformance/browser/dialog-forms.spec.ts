@@ -4,9 +4,10 @@
 // doesn't find is created from the field itself: Enter on what the user typed opens the Create tag dialog with the
 // name filled in (P72, audit 11), and saving it keeps the post's title, chooses the tag and gives the focus back to
 // the field, as cancelling does; a meetup card's block applies into the editor without leaving the page. No page with
-// such a dialog open holds a form inside another.
+// such a dialog open holds a form inside another. A comment's post is chosen from the posts' own table too, which
+// searches in its dialog without a visit.
 import type { Page } from '@playwright/test';
-import { expect, staff, test, toast } from './support';
+import { expect, records, staff, test, toast } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -91,4 +92,23 @@ test("a custom block's dialog applies into the editor without leaving the page",
     ).toBeVisible();
     await expect(page, 'applying never submits the page form').toHaveURL('/admin/forge/posts/create');
     await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
+});
+
+test("a comment's post chosen from the posts' table fills the field", async ({ page }) => {
+    await page.goto('/admin/forge/comments/create');
+    await page.getByLabel('Author name', { exact: true }).fill('Ada');
+    await page.getByRole('button', { name: 'Choose Post from a table', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Choose Post from a table' });
+    await dialog.getByRole('textbox', { name: 'Search', exact: true }).fill('React practice');
+    const rows = records(dialog.getByRole('table'));
+    await expect(rows, 'the search runs in the dialog').toHaveCount(1);
+    await expect(rows.first()).toContainText('React 19 in practice');
+    expect(await nestedForms(page), 'the dialog sits outside the page form').toBe(0);
+    await rows.first().getByRole('checkbox', { name: 'Select row' }).check();
+    await dialog.getByRole('button', { name: 'Choose', exact: true }).click();
+
+    await expect(dialog, 'the choice closes the dialog').toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Post', exact: true })).toHaveValue('React 19 in practice');
+    await expect(page, 'the search stays out of the URL').toHaveURL('/admin/forge/comments/create');
+    await expect(page.getByLabel('Author name', { exact: true }), 'the form keeps its values').toHaveValue('Ada');
 });

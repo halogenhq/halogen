@@ -190,16 +190,19 @@ func (a Access) itemsForm(column string, component *schema.Component) {
 	}
 }
 
-// GrantOptionForms returns form with the option forms that grants give the
+// GrantSelectModals returns form with the modals that grants give the
 // relationship selects, by column, marked on their props.
-func GrantOptionForms(form schema.Form, grants map[string]OptionForms) schema.Form {
+func GrantSelectModals(form schema.Form, grants map[string]SelectModals) schema.Form {
 	form.Components = eachField(form.Components, func(column string, component *schema.Component) bool {
 		grant := grants[column]
-		if grant.Create {
-			setProp(component, "createOptionForm", jsontext.Value("true"))
-		}
-		if grant.Edit {
-			setProp(component, "editOptionForm", jsontext.Value("true"))
+		for name, granted := range map[string]bool{
+			"createOptionForm": grant.CreateOptionForm,
+			"editOptionForm":   grant.EditOptionForm,
+			"tableSelect":      grant.TableSelect,
+		} {
+			if granted {
+				setProp(component, name, jsontext.Value("true"))
+			}
 		}
 		return true
 	})

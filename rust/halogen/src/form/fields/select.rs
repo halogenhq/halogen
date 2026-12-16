@@ -763,6 +763,7 @@ impl SelectSpec {
         schema::Select {
             create_option_form: false,
             edit_option_form: false,
+            table_select: false,
             field: self.field.base(),
             nullable: self.field.is_nullable(),
             options: self.options.clone(),
@@ -1927,8 +1928,8 @@ mod tests {
         assert_eq!(schema["suffixIcon"], "tag");
         assert_eq!(schema["reorderable"], true);
         assert!(
-            schema.get("createOptionForm").is_none(),
-            "an option form shows only to whom it is granted"
+            schema.get("createOptionForm").is_none() && schema.get("tableSelect").is_none(),
+            "a select's modals show only to whom they are granted"
         );
     }
 

@@ -5,12 +5,12 @@ use serde_json::Value;
 
 use super::contract::{Wire, assert_contract};
 use crate::IntoModelColumns;
-use crate::schema::{ActionModal, OptionForm, SelectOption};
+use crate::schema::{ActionModal, OptionForm, SelectOption, SelectTable};
 
 /// Reads the JSON that a panel's endpoints answer outside its pages, each checked against its
 /// definition in Halogen's contract with the `contract-checks` feature, as a page's props are: a
-/// relationship select's options and option form, what an action's modal shows, an upload's token, and
-/// the errors of a request that sends JSON, such as a column's update.
+/// relationship select's options, option form and table, what an action's modal shows, an upload's
+/// token, and the errors of a request that sends JSON, such as a column's update.
 ///
 /// ```ignore
 /// let form = app.halogen()
@@ -51,6 +51,15 @@ pub trait AssertsHalogenJson {
     ///
     /// When the request failed, or its answer isn't the contract's `OptionForm`.
     fn assert_option_form(&self) -> OptionForm;
+
+    /// Reads the table that a relationship select opens to choose from, as
+    /// [`TestPanel::select_table`](super::TestPanel::select_table) and
+    /// [`TestRelationManager::linkable_table`](super::TestRelationManager::linkable_table) ask for it.
+    ///
+    /// # Panics
+    ///
+    /// When the request failed, or its answer isn't the contract's `SelectTable`.
+    fn assert_select_table(&self) -> SelectTable;
 
     /// Reads what an action's modal shows of its record, as
     /// [`TestPanel::action_modal`](super::TestPanel::action_modal) and
@@ -104,6 +113,11 @@ impl AssertsHalogenJson for TestResponse {
     #[track_caller]
     fn assert_option_form(&self) -> OptionForm {
         read(self, Wire::OptionForm, "the option form")
+    }
+
+    #[track_caller]
+    fn assert_select_table(&self) -> SelectTable {
+        read(self, Wire::SelectTable, "the select's table")
     }
 
     #[track_caller]

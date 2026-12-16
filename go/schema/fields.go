@@ -606,6 +606,9 @@ type Select struct {
 	Suffix *string `json:"suffix,omitzero"`
 	// SuffixIcon is an icon shown after the select, before the suffix.
 	SuffixIcon Icon `json:"suffixIcon,omitzero"`
+	// TableSelect is whether the user may choose from the related resource's table in a modal, with its
+	// search, sort, filters and tabs, which the field's table endpoint serves.
+	TableSelect *bool `json:"tableSelect,omitzero"`
 	// WithoutOptionLabelWrapping is whether an option's label that is wider than the list is cut short
 	// rather than wrapped.
 	WithoutOptionLabelWrapping *bool `json:"withoutOptionLabelWrapping,omitzero"`

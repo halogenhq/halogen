@@ -80,6 +80,15 @@ func (p *picker[T]) Preload() T {
 	return p.self
 }
 
+// PickFromTable lets the user pick the records from the related resource's
+// table too, in a modal over this one: its columns, search, sort, filters
+// and tabs, over the records that the action offers, without its actions.
+func (p *picker[T]) PickFromTable() T {
+	p.picked.TableSelect = true
+
+	return p.self
+}
+
 // SearchColumns searches the related model's columns as the user types, in
 // place of the manager's record title attribute, such as a tag's handle and
 // name.

@@ -627,7 +627,7 @@ macro_rules! field {
                     builtin.field.default = ::core::option::Option::Some(default.clone());
                 }
                 let mut component: $crate::schema::Component = builtin.into();
-                access.show_option_forms(self.field.name(), &mut component.props);
+                access.show_select_modals(self.field.name(), &mut component.props);
                 if let ::core::option::Option::Some(items) = self.field.items() {
                     items.show_for(self.field.name(), access, &mut component.props);
                 }

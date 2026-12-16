@@ -135,11 +135,13 @@ export function Chips({
     anchor,
     label,
     placeholder,
+    actions,
 }: {
     choice: Choice;
     anchor: RefObject<HTMLDivElement | null>;
     label: (key: string) => string;
     placeholder?: string;
+    actions?: ReactNode;
 }) {
     const t = useTranslator();
     const locked = isLocked(choice);
@@ -164,6 +166,7 @@ export function Chips({
                 placeholder={locked ? undefined : placeholder}
                 className="bg-transparent placeholder:text-muted-foreground max-md:text-base"
             />
+            {!locked && actions}
         </ComboboxChips>
     );
 }

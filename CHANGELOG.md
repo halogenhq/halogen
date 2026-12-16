@@ -61,6 +61,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The modal of any action takes a dependent, searched or relationship select of its own, on a page and in the user menu too. Each loads its options from `GET {action URL}/fields/{field}/options`, authorized as the run.
 - Rust: `TestPanel::action_options`, `resource_action_options`, `bulk_action_options` and `page_action_options` read the options of a modal's select, and `TestRelationManager` has the first and the third.
 - Go's `Select.CreateOptionFormWith` creates the related record through a form of its own, which the related resource saves under its policy, hooks and events.
+- A relationship select opens its related resource's table to choose from, with `table_select::<PostResource>()` in Rust and `TableSelect()` in Go: the table's columns, search, filters, tabs, sort and pages, over the records that the select offers. A relation manager's **Attach** and **Associate** do with `pick_from_table()` and `PickFromTable()`.
+- `TestPanel::select_table`, `TestRelationManager::linkable_table` and `select_table`, and `assert_select_table` read that table in a Rust test, and `halogentest.RelationManager.LinkableTable`, `SelectTable` and `ReadSelectTable` in a Go one.
 - Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
 - Go: personal access tokens, which a panel keeps with `AccessTokens(ai.NewAccessTokens("halogen_access_tokens"))`, each with scopes, resources and an expiry of 90 days at most.
 - Go: an OAuth 2.1 authorization server for AI clients, which `OAuth(ai.NewOAuthServer("halogen_oauth"))` turns on: PKCE, Client ID Metadata Documents, dynamic registration, a consent page, rotating refresh tokens and an identity provider's grants from `HALOGEN_MCP_IDP_ISSUER`.
@@ -235,6 +237,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go: the activity log's table needs a nullable JSON `origin` column, which `halogen:install --activity-log` writes. Add it to an existing table with `table.JSON("origin").Nullable()`.
 - **Breaking:** an action that runs for the user on no record is a `PanelAction` in both editions. Rust's `UserMenuAction` takes that name, and Go's `action.UserMenu`, `NewUserMenuAction` and `UserMenuAction` are `action.Panel`, `NewPanelAction` and `PanelAction`.
 - Rust: an action of the user menu, the tenant menu or a second factor runs in the panel's transaction where `database_transactions` is on, as Go's does.
+- **Breaking:** a select's option form outside a resource's form, which never worked, stops the boot: in an action's modal, in a relation manager's form and among a dashboard's filters in both editions, and in Go in a page's form and in an item of a repeater or a builder too. Drop `create_option_form`, `create_option_form_with` and `edit_option_form`, or Go's `CreateOptionForm`, `CreateOptionFormWith` and `EditOptionForm`, from those selects.
 
 ### Fixed
 

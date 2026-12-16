@@ -277,6 +277,7 @@ type Action struct {
 // else the manager's title column.
 type Picker struct {
 	Preload         bool
+	TableSelect     bool
 	SearchColumns   []string
 	AllowDuplicates bool
 	// Related and User are the model and the user that Narrow takes, nil
@@ -441,6 +442,19 @@ func UniqueProblems(inputs []Input) []error {
 	for _, input := range inputs {
 		if input.Unique {
 			problems = append(problems, fmt.Errorf("its form can't have the unique rule of %s, which needs a table: name the column that it checks, as in UniqueIn(func(p *models.Product) *string { return &p.SKU }), or with UniqueInWhere in place of UniqueWhere", input.Field.Column))
+		}
+	}
+
+	return problems
+}
+
+// ModalProblems says which relationship selects among inputs, those of owner,
+// open a modal, which only a form's own fields do.
+func ModalProblems(inputs []Input, owner string) []error {
+	var problems []error
+	for _, input := range inputs {
+		if input.Modals.Any() {
+			problems = append(problems, fmt.Errorf("%s can't open a modal from the %s select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect", owner, input.Field.Column))
 		}
 	}
 

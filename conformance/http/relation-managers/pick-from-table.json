@@ -1,0 +1,101 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin picks a section editor's beats from the sections' own table: the attach's picker says that it opens, and its table endpoint answers The Forge's sections that the editor doesn't cover yet, in the order of the website's menu, with the option that each one attaches. Once Opinion is attached, the table leaves it out, and an action whose picker opens no table has none.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/2/edit", "query": { "relation": "categories" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "relationManager:categories": {
+                        "resource": {
+                            "table": {
+                                "headerActions": [
+                                    {
+                                        "name": "attach",
+                                        "schema": { "$contains": [{ "component": "Select", "name": "records", "tableSelect": true, "$etc": true }] },
+                                        "$etc": true
+                                    }
+                                ],
+                                "$etc": true
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/relations/categories/actions/attach/fields/records/table",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "resource": { "slug": "categories", "table": { "recordActions": [], "headerActions": [], "reorderable": "$absent", "$etc": true }, "$etc": true },
+                    "records": {
+                        "data": [
+                            { "name": "Releases", "$etc": true },
+                            { "name": "Industry", "$etc": true },
+                            { "name": "Databases", "$etc": true },
+                            { "name": "Web", "$etc": true },
+                            { "name": "Opinion", "$etc": true }
+                        ],
+                        "$etc": true
+                    },
+                    "options": [
+                        { "value": "2", "label": "Releases" },
+                        { "value": "3", "label": "Industry" },
+                        { "value": "5", "label": "Databases" },
+                        { "value": "6", "label": "Web" },
+                        { "value": "7", "label": "Opinion" }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/2/relations/categories/actions/attach",
+                "inertia": true,
+                "from": "/admin/forge/staff/2/edit?relation=categories",
+                "json": { "records": ["7"] }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/staff/2/edit?relation=categories" }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/2/relations/categories/actions/attach/fields/records/table",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "options": [
+                        { "value": "2", "label": "Releases" },
+                        { "value": "3", "label": "Industry" },
+                        { "value": "5", "label": "Databases" },
+                        { "value": "6", "label": "Web" }
+                    ],
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/1/relations/tags/actions/attach/fields/records/table",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        }
+    ]
+}

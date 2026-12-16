@@ -10,7 +10,6 @@ related:
 prerequisites:
   - forms/form-state
 filament: Select
-roadmap: [P28]
 ---
 
 A relationship select displays related records by title and accepts keys within the related resource's policy and query scope.
@@ -59,7 +58,7 @@ A missing relation or related resource stops boot. A user without listing access
 | [Creating related records](#create_option_form) | `create_option_form` | | Create a related record. |
 | [Custom related-record form](#create_option_form_with) | `create_option_form_with` | `FnOnce(Form<Customer>) -> Form<Customer>` | Supply a shorter create form. |
 | [Editing the selection](#edit_option_form) | `edit_option_form` | | Edit the selected record. |
-| [Selection from a table](#table_select) | `table_select` | a resource type | Use a table dialog. |
+| [Selection from a table](#table_select) | `table_select` | a resource type | Open the related resource's table. |
 
 [Field basics](field-basics.md) covers common settings. [Select](select.md) covers counts and search controls.
 
@@ -163,7 +162,7 @@ Use `expanded` to open every branch. The default opens only the path to the sele
 
 ## Creating and editing the related record
 
-The related resource authorizes each modal and saves through its rules, hooks and write events. A denied operation has no button and a direct request returns `403`.
+The related resource authorizes each modal and saves through its rules, hooks and write events. A denied operation has no button and a direct request returns `403`. A resource's form opens these modals. The boot check refuses them in the form of a page or a relation manager, in an item of a repeater or a builder, among a dashboard's filters and in an action's modal.
 
 ### Creating related records [#create_option_form]
 
@@ -193,13 +192,19 @@ Pair creation with `edit_option_form`. The related policy checks `update` on the
 
 ## Picking from a table
 
-A table dialog gives users more columns to compare and lets them search, filter and sort before choosing a record.
+A table gives users more columns to compare, with its search, filters and sort, before they choose.
 
 ### Selection from a table [#table_select]
 
-On the order form, `table_select::<CustomerResource>()` names the table for the customer relationship. The customer's resource scope and policy limit its rows. Picking a row fills `Order::customer_id`.
+`table_select` takes the customer resource and adds a button that opens its table in a dialog:
 
-::include[../../../rust/examples/shop/samples/roadmap/forms/relationship-select.rs#forms/relationship-select/15]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/15]{meta='title="src/admin/resources/orders.rs"'}
+
+The rows are the select's own choices, under the customer resource's policy and scope and the select's `query_with`. The dialog has the table's columns, search, filters, tabs, sort and pages, without its actions, groups and trash filter. A single select replaces its choice, and a select of several keeps the rows chosen on other pages, up to `max_items`. **Choose** writes the selection to the field, and **Cancel** leaves it as it was.
+
+The button shows to users who may list the related records and change the field. A select opens its table in the form of a resource or a relation manager: the boot check refuses it wherever else it refuses the option forms above.
+
+[`table_select` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.table_select)
 
 ## Testing
 

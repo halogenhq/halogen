@@ -29,7 +29,7 @@ You can use layouts, [expressions](../forms/expressions.md), [live hooks](../for
 
 A select with [OptionsFunc or SearchResultsFunc](../forms/dependent-options.md), or with `Relationship`, asks the action itself for its options, so the modal of any action can hold one, on a page or in the user menu too. Only a user who may run the action gets them. The run refuses a value that the select doesn't offer. A bulk action's select loads before any record is checked, so it needs `ViewAny` alone.
 
-An input struct has no table, so the panel fails to boot when a modal's field has `Unique`: name the model and column with `UniqueIn`. It refuses a form action in a modal too, since form actions run on a resource's or a schema page's form. Bulk, queued and user menu actions can't upload files, and neither can a relation manager's.
+An input struct has no table, so the panel fails to boot when a modal's field has `Unique`: name the model and column with `UniqueIn`. It refuses a form action in a modal too, since form actions run on a resource's or a schema page's form. A select in it searches its options alone: the boot refuses `CreateOptionForm`, `EditOptionForm` and `TableSelect`, which a resource's form can have. Bulk, queued and user menu actions can't upload files, and neither can a relation manager's.
 
 ## Shape the modal
 
