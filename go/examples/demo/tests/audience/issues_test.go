@@ -231,7 +231,7 @@ func TestUnscheduledIssuesLeadTheListEitherWay(t *testing.T) {
 func TestIssuesAreCreatedOneAtATime(t *testing.T) {
 	client := tests.New(t)
 	tests.As(t, client, models.RoleEditor).Get("/admin/forge/issues").AssertOK().
-		AssertProp("resource.table.createAnother", false).
+		AssertPropMissing("resource.table.createAnother").
 		AssertProp("query.sort.0.name", "number").
 		AssertProp("query.sort.0.descending", true)
 }
