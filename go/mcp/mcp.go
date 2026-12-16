@@ -23,7 +23,8 @@ type MCP struct {
 }
 
 // New returns a server that takes requests from the panel's own origin and
-// from clients outside a browser, 120 calls a minute, of which 30 write:
+// from clients outside a browser, 120 calls a minute from a user, of which 30
+// write:
 //
 //	panel.AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).MCP(mcp.New())
 func New() *MCP {
@@ -42,8 +43,8 @@ func (m *MCP) AllowedOrigins(origins ...string) *MCP {
 	return m
 }
 
-// RateLimit sets how many tools a credential calls, and a user with all of
-// theirs, 120 a minute unless set. A call over it is an error that says when
+// RateLimit sets how many tools a user calls, across their tokens and
+// clients, 120 a minute unless set. A call over it is an error that says when
 // to try again.
 func (m *MCP) RateLimit(limit rate.Limit) *MCP {
 	m.settings.RateLimit = limit

@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The MCP server and the HTTP API count calls by user alone, across their tokens and clients. An OAuth client that many users connect had one budget for all of them.
+
 ## [0.4.0] - 2026-12-17
 
 [Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).

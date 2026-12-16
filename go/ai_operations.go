@@ -78,23 +78,21 @@ func through(at bind.Interface, kind bind.OperationKind, action string) interfac
 	return interfaceOperation{Operation: bind.Operation{Kind: kind, Action: action}, Interface: at}
 }
 
-// countCall counts a call against the limits of its credential and of its user across their credentials, and a write
-// against the limits of writes as well. It checks every limit, then takes the call from each with the limiter's atomic
-// attempt, so that calls at the same moment never pass one together. A refusal reports the longest wait.
+// countCall counts a call against the limit of its user, across the credentials that act as them, and a write against
+// the limit of writes as well. A client that many users connect has one ID, so its own count would be the whole team's.
+// It checks every limit, then takes the call from each with the limiter's atomic attempt, so that calls at the same
+// moment never pass one together. A refusal reports the longest wait.
 func (p *panel) countCall(ctx context.Context, c *caller, writes bool, calls, written rate.Limit, prefix string) error {
-	subjects := []string{c.credential, "user:" + c.user.AuthIdentifier()}
 	type counted struct {
 		key   string
 		limit rate.Limit
 	}
-	var all []counted
-	for _, subject := range subjects {
-		all = append(all, counted{prefix + "|" + p.channelPath() + "|calls|" + subject, calls})
+	key := func(counter string) string {
+		return prefix + "|" + p.channelPath() + "|" + counter + "|user:" + c.user.AuthIdentifier()
 	}
+	all := []counted{{key("calls"), calls}}
 	if writes {
-		for _, subject := range subjects {
-			all = append(all, counted{prefix + "|" + p.channelPath() + "|writes|" + subject, written})
-		}
+		all = append(all, counted{key("writes"), written})
 	}
 	var refused *rate.TooManyAttemptsError
 	for _, count := range all {

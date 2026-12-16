@@ -214,8 +214,8 @@ type MCP struct {
 	// AllowedOrigins are the origins beside the panel's own that may reach the
 	// server, normalized.
 	AllowedOrigins []string
-	// RateLimit is how many calls a credential makes, and its user with every
-	// credential, WriteRateLimit how many of them write.
+	// RateLimit is how many calls a user makes across their credentials,
+	// WriteRateLimit how many of them write.
 	RateLimit, WriteRateLimit rate.Limit
 	// Actions are the actions of the panel and of its pages that the server
 	// opens.
@@ -227,8 +227,8 @@ type MCP struct {
 
 // API is the settings of a panel's HTTP API.
 type API struct {
-	// RateLimit is how many calls a token makes, and its user with every
-	// token, WriteRateLimit how many of them write.
+	// RateLimit is how many calls a user makes across their tokens,
+	// WriteRateLimit how many of them write.
 	RateLimit, WriteRateLimit rate.Limit
 	// Search serves the panel's global search.
 	Search bool

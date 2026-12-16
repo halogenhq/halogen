@@ -31,7 +31,7 @@ const (
 type caller struct {
 	user  auth.Authenticatable
 	grant ai.Grant
-	// The key of the credential's limits. A client keeps its own across the tokens that it refreshes.
+	// What a confirmation and a task are bound to. A client keeps its own across the tokens that it refreshes.
 	credential string
 	// The client's name, its OAuth registration's or its access token's, and the token's ID.
 	client, token string

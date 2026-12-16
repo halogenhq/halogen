@@ -1,15 +1,15 @@
 //! The newsroom's MCP server, `/admin/mcp`, as a protected resource, and its OAuth 2.1 server: the
 //! challenges and metadata that lead an AI client to the consent page, where Linh Tran (Admin) connects
 //! Claude to The Forge and later allows its step-up, the code and refresh token exchanges, the
-//! revocations that stop a client's token at its next call, and the client's registered name, which
-//! its calls carry as their origin.
+//! revocations that stop a client's token at its next call, the client's registered name, which its
+//! calls carry as their origin, and the budget that each of a client's users has.
 
 use app::admin::profile::ProfilePage;
 use std::time::Duration;
 
 use app::models::{OauthClient, OauthToken, Role, User};
 use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthTokenRow};
-use halogen::ai::{Grant, Oauth};
+use halogen::ai::{Grant, Oauth, Scope};
 use halogen::events::{AiClientAuthorized, AiClientRevoked, AiScopeElevated, AuthorizationDenied, Origin};
 use halogen::mcp::Tool;
 use halogen::store::OauthStore;
@@ -126,22 +126,29 @@ async fn call(app: &Application, user: &User, token: &str) -> McpResponse {
     app.halogen().mcp(user).token(token).call("tools/list", json!({})).await
 }
 
-/// Connects a client for `linh` with `scope`, and returns its `client_id` and its token response.
+/// Registers a client and connects it for `linh` with `scope`, and returns its `client_id` and its
+/// token response.
 async fn connect(app: &Application, linh: &User, scope: &str) -> (String, Value) {
     let client_id = register(app).await;
+    let tokens = connect_to(app, &client_id, linh, scope).await;
+    (client_id, tokens)
+}
+
+/// Connects the client for `user` with `scope`, and returns its token response.
+async fn connect_to(app: &Application, client_id: &str, user: &User, scope: &str) -> Value {
     let page = app
-        .get(authorize_url(&client_id, scope))
-        .acting_as_past_challenge(linh)
+        .get(authorize_url(client_id, scope))
+        .acting_as_past_challenge(user)
         .await;
     let scopes: Vec<String> = scope
         .split(' ')
         .map(|scope| scope.split(':').next().unwrap().to_owned())
         .collect();
     let scopes: Vec<&str> = scopes.iter().map(String::as_str).collect();
-    let code = code_of(&allow(app, linh, &page, &scopes).await);
-    let tokens = exchange(app, &client_id, &code, VERIFIER).await;
+    let code = code_of(&allow(app, user, &page, &scopes).await);
+    let tokens = exchange(app, client_id, &code, VERIFIER).await;
     tokens.assert_ok();
-    (client_id, tokens.json())
+    tokens.json()
 }
 
 #[laravel::test]
@@ -756,5 +763,45 @@ async fn a_connected_client_s_calls_carry_its_registered_name(app: Application) 
     assert_security_event::<AuthorizationDenied>(&events, |event| {
         event.actor == json!(moderator.id) && matches!(&event.origin, Origin::Mcp { client, .. } if client == "Claude")
     });
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_user_of_a_shared_client_has_a_budget_of_their_own(app: Application) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
+    let client_id = register(&app).await;
+    let linhs = connect_to(&app, &client_id, &linh, "read actions").await;
+    let editors = connect_to(&app, &client_id, &editor, "read actions").await;
+    let linhs = app.halogen().mcp(&linh).token(linhs["access_token"].as_str().unwrap());
+    let editors = app
+        .halogen()
+        .mcp(&editor)
+        .token(editors["access_token"].as_str().unwrap());
+    let unknown = json!({ "action": "drop-database" });
+    app.freeze_time();
+
+    for _ in 0..30 {
+        linhs
+            .tool(Tool::RunAction, unknown.clone())
+            .await
+            .assert_tool_error("not_found");
+    }
+    linhs
+        .tool(Tool::RunAction, unknown.clone())
+        .await
+        .assert_tool_error("rate_limited");
+    editors
+        .tool(Tool::RunAction, unknown.clone())
+        .await
+        .assert_tool_error("not_found");
+
+    // Linh's own access token shares her budget.
+    app.halogen()
+        .mcp(&linh)
+        .scopes([Scope::Actions])
+        .tool(Tool::RunAction, unknown)
+        .await
+        .assert_tool_error("rate_limited");
     Ok(())
 }

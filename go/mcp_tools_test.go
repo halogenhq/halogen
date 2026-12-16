@@ -353,3 +353,21 @@ func TestACallOverAWritesLimitStillReads(t *testing.T) {
 		t.Errorf("a read after the writes' limit fails: %v", err)
 	}
 }
+
+func TestEachUserOfASharedClientHasABudgetOfTheirOwn(t *testing.T) {
+	ctx := laraveltest.New(t, laravel.Options{}).FreezeSecond().Context()
+	p := &panel{path: "/admin"}
+	call := func(user string) error {
+		return p.countCall(ctx, &caller{user: discussant{id: user}, credential: "oauth:claude"}, false, rate.PerMinute(1), rate.PerMinute(1), "halogen.mcp")
+	}
+
+	if err := call("1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, refused := errors.AsType[*rate.TooManyAttemptsError](call("1")); !refused {
+		t.Error("the client calls past its user's limit")
+	}
+	if err := call("2"); err != nil {
+		t.Errorf("another user of the client shares the first one's budget: %v", err)
+	}
+}

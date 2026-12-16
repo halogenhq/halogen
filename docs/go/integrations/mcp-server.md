@@ -88,7 +88,7 @@ A [queued action](../actions/queued-actions.md) becomes a task for a client that
 
 ## Limit the rate
 
-A credential makes 120 tool calls a minute, of which 30 may write or run an action. A user's credentials share the same limits, and an OAuth client counts as one credential across its users. `Server` lowers the second, and the panel serves it with `MCP(Server())`:
+A user makes 120 tool calls a minute across their tokens and clients, of which 30 may write or run an action. Each user of a shared OAuth client has limits of their own. `Server` lowers the second, and the panel serves it with `MCP(Server())`:
 
 ::include[../../../go/examples/shop/docs/integrations/mcp-server/admin/server.go#integrations/mcp-server/4]{meta='title="admin/server.go"'}
 

@@ -160,7 +160,7 @@ A [nested resource](../resources/nested-resources.md) answers under `{panel}/api
 
 ## Limits and origin
 
-A token makes 120 calls a minute, and a user as many across their tokens. Of those, 30 may write or run an action. `api.New().RateLimit(rate.PerMinute(300))` and `WriteRateLimit` change each, and a call past either answers `429` with `Retry-After`.
+A user makes 120 calls a minute across their tokens, of which 30 may write or run an action. `api.New().RateLimit(rate.PerMinute(300))` and `WriteRateLimit` change each, and a call past either answers `429` with `Retry-After`.
 
 A script's writes dispatch the panel's own [write events](../reference/events.md#write-events), and a refusal dispatches `AuthorizationDenied`. Both name the token's user as `Actor`. Their `Origin` has the `Kind` `schema.ActivityOriginKindAPI`, the token's name as `Client` and its ID as `Token`. The [activity log](../resources/activity-log.md#understand-recorded-events) shows such a write as “Olivia Martin via the API”.
 

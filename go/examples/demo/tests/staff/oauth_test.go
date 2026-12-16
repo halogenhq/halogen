@@ -627,3 +627,23 @@ func TestAConnectedClientsCallsCarryItsRegisteredName(t *testing.T) {
 		return e.Actor == fmt.Sprint(claude.user.ID) && e.Origin.Kind == schema.ActivityOriginKindMCP && e.Origin.Client == "Claude"
 	})
 }
+
+func TestEachUserOfASharedClientHasABudgetOfTheirOwn(t *testing.T) {
+	client := tests.New(t)
+	linh, editor := connects(t, client, models.RoleAdmin), connects(t, client, models.RoleEditor)
+	editor.id = linh.id
+	linhs, editors := linh.tokens("read actions"), editor.tokens("read actions")
+	client.FreezeSecond()
+	run := func(mcp *halogentest.MCP) *halogentest.MCPToolResult {
+		return mcp.Tool("run-action", map[string]any{"action": "drop-database"})
+	}
+
+	for range 30 {
+		run(clientOf(t, client, linh.user).Token(linhs.AccessToken)).AssertToolError("not_found")
+	}
+	run(clientOf(t, client, linh.user).Token(linhs.AccessToken)).AssertToolError("rate_limited")
+	run(clientOf(t, client, editor.user).Token(editors.AccessToken)).AssertToolError("not_found")
+
+	// Linh's own access token shares her budget.
+	run(clientOf(t, client, linh.user).Scopes(ai.ScopeActions)).AssertToolError("rate_limited")
+}
