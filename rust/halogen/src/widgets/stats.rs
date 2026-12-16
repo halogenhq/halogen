@@ -6,6 +6,7 @@ use serde_json::Value;
 use super::widget::{Data, WidgetContent, sealed};
 use crate::ModelResource;
 use crate::i18n::Label;
+use crate::icon_nodes;
 use crate::model_column::ModelColumn;
 use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, StatComparison};
 use crate::table::FilterValue;
@@ -28,7 +29,7 @@ impl StatsOverviewWidget {
     pub fn new(stats: impl IntoIterator<Item = Stat>) -> Self {
         Self(schema::StatsOverview {
             stats: stats.into_iter().map(|stat| stat.0).collect(),
-            empty_state: None,
+            ..schema::StatsOverview::default()
         })
     }
 
@@ -49,7 +50,8 @@ impl WidgetContent for StatsOverviewWidget {
         Responsive::all(ColumnSpan::Full)
     }
 
-    fn into_data(self) -> laravel::Result<Data> {
+    fn into_data(mut self) -> laravel::Result<Data> {
+        self.0.icon_nodes = icon_nodes::of(&self.0);
         Data::json(self.0)
     }
 }
@@ -308,29 +310,30 @@ mod tests {
                 .chart([3.0, 1.5])
                 .chart_color(Color::Gray),
         ]);
+        let data = data(overview);
         assert_eq!(
-            data(overview),
-            json!({
-                "stats": [
-                    {
-                        "label": "Posts",
-                        "value": 12,
-                        "icon": "newspaper",
-                        "url": "/admin/posts?tab=published",
-                        "description": "Published",
-                        "color": "success",
-                    },
-                    {
-                        "label": "Bounce rate",
-                        "value": "21%",
-                        "descriptionIcon": "trending-down",
-                        "descriptionColor": "danger",
-                        "chart": [3.0, 1.5],
-                        "chartColor": "gray",
-                    },
-                ],
-            })
+            data["stats"],
+            json!([
+                {
+                    "label": "Posts",
+                    "value": 12,
+                    "icon": "newspaper",
+                    "url": "/admin/posts?tab=published",
+                    "description": "Published",
+                    "color": "success",
+                },
+                {
+                    "label": "Bounce rate",
+                    "value": "21%",
+                    "descriptionIcon": "trending-down",
+                    "descriptionColor": "danger",
+                    "chart": [3.0, 1.5],
+                    "chartColor": "gray",
+                },
+            ])
         );
+        let drawn: Vec<&String> = data["iconNodes"].as_object().unwrap().keys().collect();
+        assert_eq!(drawn, ["newspaper", "trending-down"]);
     }
 
     #[test]
@@ -341,16 +344,15 @@ mod tests {
                 .icon(Icon::CalendarDays)
                 .action("Plan a meetup", "/admin/meetups/create"),
         );
+        let data = data(overview);
+        assert_eq!(data["stats"], json!([]));
         assert_eq!(
-            data(overview),
+            data["emptyState"],
             json!({
-                "stats": [],
-                "emptyState": {
-                    "heading": "No meetups held yet",
-                    "description": "They show here once they have taken place.",
-                    "icon": "calendar-days",
-                    "action": { "label": "Plan a meetup", "url": "/admin/meetups/create" },
-                },
+                "heading": "No meetups held yet",
+                "description": "They show here once they have taken place.",
+                "icon": "calendar-days",
+                "action": { "label": "Plan a meetup", "url": "/admin/meetups/create" },
             })
         );
     }

@@ -129,6 +129,10 @@ impl<M> CellStates<M> {
         };
         (!state.is_empty()).then_some(state)
     }
+
+    pub(crate) fn has_icons(&self) -> bool {
+        self.icon.is_some()
+    }
 }
 
 #[cfg(test)]

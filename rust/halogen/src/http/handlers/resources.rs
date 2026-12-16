@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 
 use super::relation_managers::manager_props;
 use super::{form_action_runs, saved_views};
-use crate::cluster::member_props;
+use crate::cluster::{self, ClusterInfo, member_props};
 use crate::errors::debug_detail;
 use crate::form::{
     FieldAccess, file_urls, hydrate_extra_inputs, item_fields, item_search_result_labels, save_alone,
@@ -18,6 +18,7 @@ use crate::hash::content_hash;
 use crate::http::memo;
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
+use crate::icon_nodes;
 use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_badges};
 use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
@@ -26,7 +27,7 @@ use crate::resource::{
     FormRecord, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, SavedRecord, TableQuery, Update,
 };
 use crate::resource_url::bracketed;
-use crate::schema::{self, Operation, PageComponent, Status};
+use crate::schema::{self, IconNodes, Operation, PageComponent, Status};
 use crate::table::LazyStates;
 use crate::tenancy::Segments;
 use crate::widgets::{Location, WidgetPage, resource_props};
@@ -41,7 +42,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);
     match request.user::<U>().await? {
-        Some(user) => list(&panel, user, resource, &request, Props::new()).await,
+        Some(user) => list(&panel, user, resource, &request, Props::new(), IconNodes::new()).await,
         None if panel.auth.guest_access => guest_list(&panel, resource, &request).await,
         None => Err(laravel::abort(401)),
     }
@@ -53,6 +54,7 @@ pub(super) async fn list<U: PanelUser>(
     resource: Arc<dyn Resource<U>>,
     request: &Request,
     sub_navigation: Props,
+    sub_navigation_icon_nodes: IconNodes,
 ) -> laravel::Result<Response> {
     let (schema, _, schema_prop) = page_schema(panel, &user, &resource).await?;
     if let Some(default_view) = saved_views::default_view(panel, &user, &*resource, &schema.table, request).await? {
@@ -89,6 +91,14 @@ pub(super) async fn list<U: PanelUser>(
     let widgets = resource_props(panel, &user, &resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(panel, &user, &resource, &schema);
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
+    let icon_nodes = icon_nodes_prop(
+        panel,
+        &user,
+        &resource,
+        RecordLessPage::Index,
+        sub_navigation.is_empty(),
+        sub_navigation_icon_nodes,
+    );
     let saved_views = saved_views::prop(panel, &user, &resource, &schema.table);
     let simple = resource.identity().is_simple();
     let record_modal = if simple {
@@ -150,6 +160,7 @@ pub(super) async fn list<U: PanelUser>(
             } else {
                 row_prop(|page| json(&page.record_versions))
             },
+            recordIconNodes => row_prop(|page| json(&page.record_icon_nodes)),
             groups => row_prop(|page| json(&page.groups)),
             summaries => after_page(live(records_prop(page, |page| json(&page.summaries)), &listeners)),
             lazyStates => lazy_states_prop(Some(&user), &resource, &query, lazy_keys(query_string)),
@@ -167,6 +178,7 @@ pub(super) async fn list<U: PanelUser>(
             canCreate => inertia::lazy(async move || resource.authorization().can_create(&user).await),
             headerActions => header_actions,
             actionStates => action_states,
+            iconNodes => icon_nodes,
             savedViews => saved_views,
             simple => simple,
             recordModal => record_modal,
@@ -223,6 +235,7 @@ async fn guest_list<U: PanelUser>(
         recordActions => inertia::null(),
         bulkActions => inertia::null(),
         recordVersions => inertia::null(),
+        recordIconNodes => after_page(records_prop(page, |page| json(&page.record_icon_nodes))),
         groups => after_page(records_prop(page, |page| json(&page.groups))),
         summaries => after_page(records_prop(page, |page| json(&page.summaries))),
         lazyStates => lazy_states_prop(None, &resource, &query, lazy_keys(query_string)),
@@ -422,20 +435,48 @@ pub(crate) async fn expansion<U: PanelUser, I: PanelId>(
     Ok(super::uncached(states))
 }
 
-fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: RecordLessPage) -> (Prop, Prop) {
-    let header = || {
-        let inputs = (Arc::clone(resource), user.clone());
-        memo::once(
-            (resource.identity().slug().to_owned(), page),
-            inputs,
-            move |(resource, user)| async move { resource.schema().page_header_for(&user, page).await.map(Arc::new) },
-        )
-    };
-    let (actions, states): (_, _) = (header(), header());
-    (
-        inertia::lazy(async move || actions.await.map(|header: Arc<PageHeader>| header.actions.clone())),
-        inertia::lazy(async move || states.await.map(|header: Arc<PageHeader>| header.states.clone())),
+// Read once a request, however many of the page's props ask for it.
+fn header<U: PanelUser>(
+    resource: &Arc<dyn Resource<U>>,
+    user: &U,
+    page: RecordLessPage,
+) -> impl Future<Output = laravel::Result<Arc<PageHeader>>> + Send + 'static {
+    memo::once(
+        (resource.identity().slug().to_owned(), page),
+        (Arc::clone(resource), user.clone()),
+        move |(resource, user)| async move { resource.schema().page_header_for(&user, page).await.map(Arc::new) },
     )
+}
+
+fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: RecordLessPage) -> (Prop, Prop) {
+    let (actions, states) = (header(resource, user, page), header(resource, user, page));
+    (
+        inertia::lazy(async move || actions.await.map(|header| header.actions.clone())),
+        inertia::lazy(async move || states.await.map(|header| header.states.clone())),
+    )
+}
+
+// `nodes`, and the drawings of the header's actions and of the cluster's sub-navigation.
+fn icon_nodes_prop<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    page: RecordLessPage,
+    free: bool,
+    nodes: IconNodes,
+) -> Prop {
+    let header = header(resource, user, page);
+    let cluster = cluster::icon_nodes(panel, user, free_cluster(resource, free), resource.identity().slug());
+    icon_nodes::prop(nodes, async move {
+        let header = header.await?;
+        let mut nodes = icon_nodes::of(&(&header.actions, &header.states));
+        nodes.extend(cluster.await?);
+        Ok(nodes)
+    })
+}
+
+fn free_cluster<U: PanelUser>(resource: &Arc<dyn Resource<U>>, free: bool) -> Option<ClusterInfo> {
+    resource.identity().cluster().filter(|_| free)
 }
 
 fn heading_prop<U: PanelUser>(
@@ -453,7 +494,7 @@ async fn cluster_navigation_props<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
     free: bool,
 ) -> laravel::Result<Option<Props>> {
-    let Some(cluster) = resource.identity().cluster().filter(|_| free) else {
+    let Some(cluster) = free_cluster(resource, free) else {
         return Ok(None);
     };
     Ok(Some(
@@ -561,6 +602,14 @@ async fn create_page<U: PanelUser>(
     let form_actions = form_action_runs::states(&*resource, &user, Operation::Create, None).await?;
     let heading = heading_prop(&user, &resource, ResourcePage::Create);
     let cluster_navigation = cluster_navigation_props(panel, &user, &resource, true).await?;
+    let icon_nodes = icon_nodes_prop(
+        panel,
+        &user,
+        &resource,
+        RecordLessPage::Create,
+        true,
+        icon_nodes::of(&form_actions),
+    );
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
     let mut props = props! {
@@ -569,6 +618,7 @@ async fn create_page<U: PanelUser>(
         formActions => form_actions,
         headerActions => header_actions,
         actionStates => action_states,
+        iconNodes => icon_nodes,
         heading => heading,
     };
     props.extend(cluster_navigation.into_iter().flatten());
@@ -762,6 +812,7 @@ async fn member_record_view<U: PanelUser>(
         }
     }
     view.record = serde_json::from_value(record)?;
+    shown.icon_nodes = icon_nodes::of(&shown);
     view.resource = shown;
     Ok(view)
 }
@@ -787,6 +838,7 @@ async fn guest_record_view<U: PanelUser>(
             lazy_entries.insert(section.to_owned(), entries);
         }
     }
+    shown.icon_nodes = icon_nodes::of(&shown);
     Ok(schema::props::RecordView {
         resource: shown,
         record: serde_json::from_value(record)?,
@@ -840,6 +892,7 @@ async fn record_page<U: PanelUser>(
         visible.infolist = infolist;
     }
     let (schema, access, schema_prop) = once_schema(panel, &**resource, (visible, access))?;
+    let mut nodes = icon_nodes::of(&(&header_actions, &action_states));
     let mut props = Props::new();
     match schema.infolist.as_ref().filter(|_| operation == Operation::View) {
         Some(infolist) => {
@@ -878,38 +931,41 @@ async fn record_page<U: PanelUser>(
         _ => (PageComponent::ResourcesEdit, Operation::Edit),
     };
     if operation == Operation::Edit {
-        props = props.with(
-            "formActions",
-            form_action_runs::states(&**resource, user, operation, Some(key)).await?,
-        );
+        let form_actions = form_action_runs::states(&**resource, user, operation, Some(key)).await?;
+        nodes.extend(icon_nodes::of(&form_actions));
+        props = props.with("formActions", form_actions);
     }
     let query_string = request.uri().query().unwrap_or_default();
     let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
+    nodes.extend(icon_nodes::of(&tabs));
     let location = match page {
         Operation::View => Location::Record(WidgetPage::View, key.to_owned()),
         _ => Location::Record(WidgetPage::Edit, key.to_owned()),
     };
     let widgets = resource_props(panel, user, resource, location, query_string).await?;
-    if !resource.navigation().sub_navigation().is_empty() {
-        let active = match page {
-            Operation::View => ActivePage::View,
-            _ => ActivePage::Edit,
-        };
+    let icon_nodes = if resource.navigation().sub_navigation().is_empty() {
+        if let Some(cluster_navigation) = cluster_navigation_props(panel, user, resource, true).await? {
+            props.extend(cluster_navigation);
+        }
+        let cluster = resource.identity().cluster();
+        icon_nodes::prop(
+            nodes,
+            cluster::icon_nodes(panel, user, cluster, resource.identity().slug()),
+        )
+    } else {
         if let Some(badges) = sub_navigation_badges(panel, user, resource, key).await? {
             props = props.with("subNavigationBadges", badges);
         }
-        let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
-        let items = inertia::lazy(async move || {
-            let owner = resource
-                .authorization()
-                .owner(&user, ResourcePage::of_record(page, &key))
-                .await?;
-            sub_navigation(&panel, &user, &*resource, &owner, &key, active).await
-        });
-        props = props.with("subNavigation", items);
-    } else if let Some(cluster_navigation) = cluster_navigation_props(panel, user, resource, true).await? {
-        props.extend(cluster_navigation);
-    }
+        let (items, named) = (
+            record_sub_navigation(panel, user, resource, key, page),
+            record_sub_navigation(panel, user, resource, key, page),
+        );
+        props = props.with(
+            "subNavigation",
+            inertia::lazy(async move || items.await.map(|items| items.to_vec())),
+        );
+        icon_nodes::prop(nodes, async move { named.await.map(|items| icon_nodes::of(&*items)) })
+    };
     if resource.navigation().has_record_headings() {
         let (user, resource, key) = (user.clone(), Arc::clone(resource), key.to_owned());
         let heading = inertia::lazy(async move || {
@@ -948,6 +1004,7 @@ async fn record_page<U: PanelUser>(
         .with("entryUrls", entry_urls)
         .with("headerActions", header_actions)
         .with("actionStates", action_states)
+        .with("iconNodes", icon_nodes)
         .with("canView", can_view)
         .with("relationManagers", tabs);
     Ok(inertia::render(
@@ -955,6 +1012,33 @@ async fn record_page<U: PanelUser>(
         props.into_iter().chain(managers).chain(widgets).collect::<Props>(),
     )
     .without_ssr())
+}
+
+// Read once a request, however many of the page's props ask for it.
+fn record_sub_navigation<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    key: &str,
+    page: Operation,
+) -> impl Future<Output = laravel::Result<Arc<Vec<schema::SubNavigationItem>>>> + Send + 'static {
+    memo::once(
+        (resource.identity().slug().to_owned(), key.to_owned()),
+        (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned()),
+        move |(panel, user, resource, key)| async move {
+            let owner = resource
+                .authorization()
+                .owner(&user, ResourcePage::of_record(page, &key))
+                .await?;
+            let active = match page {
+                Operation::View => ActivePage::View,
+                _ => ActivePage::Edit,
+            };
+            sub_navigation(&panel, &user, &*resource, &owner, &key, active)
+                .await
+                .map(Arc::new)
+        },
+    )
 }
 
 pub(super) async fn form_schema<U: PanelUser>(
@@ -1006,8 +1090,12 @@ fn once_schema<U: PanelUser>(
         schema.slug,
         content_hash(serde_json::to_string(&schema)?)
     );
-    let sent = schema.clone();
-    Ok((schema, access, inertia::lazy(async move || sent).once_as(key)))
+    let mut sent = schema.clone();
+    let prop = inertia::lazy(async move || {
+        sent.icon_nodes = icon_nodes::of(&sent);
+        sent
+    });
+    Ok((schema, access, prop.once_as(key)))
 }
 
 // Read on each visit, so that a related record created, renamed or deleted since shows.

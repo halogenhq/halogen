@@ -1,12 +1,14 @@
-import { translator, type SharedProps } from '@halogenhq/core';
+import { registerCatalog, translator } from '@halogenhq/core';
 import { screen, waitFor } from '@testing-library/dom';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, vi, type MockInstance } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
+import messages from '@halogenhq/core/lang/en.json';
 import type { Message, Query } from './case.gen';
 import type { Unmount } from './scene';
 
-const t = translator({ panel: { locale: 'en' } as SharedProps['panel'], translations });
+const catalogUrl = 'conformance/en.js';
+registerCatalog(catalogUrl, messages);
+const t = translator({ panel: { locale: 'en', catalogUrl } });
 
 // Every scene renders in `en`.
 function message({ message, replace }: Message): string {
@@ -63,7 +65,7 @@ export function stage<S>(mount: (scene: S, container: HTMLElement) => Unmount | 
         // Fails when a component renders as unknown, when anything logged an error, or when axe finds a violation of
         // WCAG 2.2 A or AA in the document, which holds the popups and modals beside the container.
         async audit() {
-            expect(document.body.textContent).not.toContain(translations['forms.unknown_component']);
+            expect(document.body.textContent).not.toContain(messages['forms.unknown_component']);
             const { violations } = await axe.run(document.body, {
                 runOnly: {
                     type: 'tag',

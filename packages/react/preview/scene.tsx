@@ -1,6 +1,7 @@
 import {
     recordTitle,
     recordUrl,
+    registerCatalog,
     type ActionsEndpoint,
     type ActionView,
     type BulkActionNames,
@@ -26,7 +27,7 @@ import {
 import { usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef, useState, type ComponentType } from 'react';
 import { Loading, Suspense } from '@/components/suspense';
-import translations from '@halogenhq/core/lang/en.json';
+import messages from '@halogenhq/core/lang/en.json';
 import { withLazyStates } from '@halogenhq/core/table';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -64,6 +65,9 @@ import type { LayoutProps, PageLayout } from '@/types';
  * frame, which draws the scene that a docs page's sample emits.
  */
 
+const catalogUrl = '/admin/lang/en.js';
+registerCatalog(catalogUrl, messages);
+
 // The components read its props through `usePage`.
 export type ScenePage = { url: string; props: Record<string, unknown> };
 
@@ -73,6 +77,7 @@ export function scenePage(scene: Scene): ScenePage {
     const panel = {
         path: '/admin',
         locale: 'en',
+        catalogUrl,
         formattingLocale: 'en',
         timezone: 'UTC',
         brandName: 'The Forge',
@@ -80,7 +85,7 @@ export function scenePage(scene: Scene): ScenePage {
         navigation: [],
         sidebar: {},
     };
-    const page: ScenePage = { url: '/admin', props: { panel, auth: { user: null }, translations } };
+    const page: ScenePage = { url: '/admin', props: { panel, auth: { user: null } } };
     if (['action', 'resourcePage', 'dashboard'].includes(sceneKind(scene))) {
         page.props.panel = { ...panel, withoutNavigation: true, withoutTopbar: true, sidebar: { collapsible: 'none' } };
     }

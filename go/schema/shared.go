@@ -56,6 +56,8 @@ type DatabaseNotification struct {
 type DatabaseNotificationPage struct {
 	// Data is the page's notifications, newest first.
 	Data []DatabaseNotification `json:"data"`
+	// IconNodes is the drawings of the icons that the page's notifications name.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 }
 
 // DatabaseNotifications is how the panel shows the users' notifications.
@@ -145,6 +147,8 @@ type NavigationGroup struct {
 	// Icon is the icon that stands for the group in a sidebar collapsed to its icons, as the one
 	// menu of its items.
 	Icon Icon `json:"icon,omitzero"`
+	// IconNodes is the drawings of the group's icon and of its items'.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// Items is the links in the group, in order.
 	Items []NavigationItem `json:"items"`
 	// Label is the group's heading, or none for the items without a group.
@@ -215,6 +219,11 @@ type Panel struct {
 	// its writes over Reverb: the lists then refresh as their records change, and the user's
 	// notifications reach each panel they have open.
 	Broadcasting *Broadcasting `json:"broadcasting,omitzero"`
+	// CatalogURL is the URL of the ES module whose default export is the `Catalog` of the page's
+	// `locale`, such as `/admin/lang/vi.js?id=3f2a9c41d07be586`: Halogen's `en` messages under the
+	// host's translations. The renderer loads it before it renders the page. The URL changes with the
+	// messages, and the module never does.
+	CatalogURL string `json:"catalogUrl"`
 	// CreatableResources is the resources whose records the user may create, in the panel's order,
 	// which the command palette offers Create for. The browser keeps them from page to page as it keeps
 	// the sidebar.
@@ -248,6 +257,8 @@ type Panel struct {
 	// panel's path: a panel without a home dashboard has no Dashboard item then. `null`, in a panel
 	// that sets one, when the user has none.
 	HomeURL Nullable[string] `json:"homeUrl,omitzero"`
+	// IconNodes is the drawings of the icons in `icons`.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// Icons is the icons that replace the panel's own, by the place they show in.
 	Icons map[IconAlias]Icon `json:"icons,omitzero"`
 	// Locale is the BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
@@ -520,6 +531,10 @@ type SharedProps struct {
 	// DatabaseNotifications is the user's notifications, newest first, once the drawer asks for them:
 	// the pages it has scrolled through.
 	DatabaseNotifications Nullable[DatabaseNotificationPage] `json:"databaseNotifications,omitzero"`
+	// IconNodes is the drawings of the icons that the page's own props name, such as a header action's.
+	// What loads or is kept apart from the page carries its own: `resource`, the sidebar, the user menu,
+	// the records, the widgets and the notifications.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// NavigationBadges is the badges of the sidebar's items, by URL, once they load after the page:
 	// only a panel with badges has them.
 	NavigationBadges Nullable[map[string]NavigationBadge] `json:"navigationBadges,omitzero"`
@@ -536,9 +551,6 @@ type SharedProps struct {
 	// Tenants is the user's other tenants, once the tenant menu asks for them as it opens, so that a
 	// visit never reads the user's memberships: only a panel with a tenant switcher has them.
 	Tenants Nullable[[]TenantItem] `json:"tenants,omitzero"`
-	// Translations is the messages of the panel's locale, by key: Halogen's `en` catalog under the
-	// host's translations.
-	Translations map[string]string `json:"translations,omitzero"`
 	// UnreadDatabaseNotificationsCount is how many of the user's notifications are unread, which every
 	// page of a panel that keeps them carries: `null` when the store failed to count them, which the
 	// server reported, and which hides the bell.
@@ -621,6 +633,8 @@ type TenantItem struct {
 type TenantMenu struct {
 	// Billing is the link to the tenant's billing, in a panel with a billing provider.
 	Billing *MenuItem `json:"billing,omitzero"`
+	// IconNodes is the drawings of the items' icons.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// Items is the host's items that the user may see: links, and actions that post to
 	// `{tenant}/tenant-menu/actions/{name}`.
 	Items []MenuItem `json:"items,omitzero"`
@@ -651,6 +665,8 @@ const (
 type UserMenu struct {
 	// Groups is the items that the user may see, in groups that dividers part.
 	Groups [][]MenuItem `json:"groups,omitzero"`
+	// IconNodes is the drawings of the items' icons.
+	IconNodes IconNodes `json:"iconNodes,omitzero"`
 	// Position is where the menu shows, at the end of the bar above the page unless set.
 	Position UserMenuPosition `json:"position,omitzero"`
 }

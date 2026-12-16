@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/markdown"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/safeurl"
@@ -196,7 +197,10 @@ func (n *Notification) Broadcast(ctx context.Context, user auth.Authenticatable)
 		return err
 	}
 
-	return broadcast.Send(ctx, userChannel(user.AuthIdentifier()), notificationEvent, n.localized(ctx))
+	toast := n.localized(ctx)
+	toast.IconNodes = icons.Of(toast)
+
+	return broadcast.Send(ctx, userChannel(user.AuthIdentifier()), notificationEvent, toast)
 }
 
 const notificationEvent = "halogen.notification"

@@ -70,7 +70,7 @@ func (p scrollPage) ScrollMetadata() pagination.ScrollMetadata {
 
 func rowProps(page *pages.ResourcesIndex) []*inertia.Prop {
 	var props []*inertia.Prop
-	for _, prop := range []*inertia.Prop{page.Can, page.RecordURLs, page.RecordActions, page.BulkActions, page.RecordVersions, page.Groups} {
+	for _, prop := range []*inertia.Prop{page.Can, page.RecordURLs, page.RecordActions, page.BulkActions, page.RecordVersions, page.RecordIconNodes, page.Groups} {
 		if prop != nil {
 			props = append(props, prop)
 		}

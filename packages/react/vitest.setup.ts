@@ -1,7 +1,6 @@
 import { followPage, trackVisits } from '@halogenhq/core';
 import { configure } from '@testing-library/react';
 import { afterEach, inject, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 
 declare global {
     var __UI_SDK_STRICT__: boolean | undefined;
@@ -17,14 +16,17 @@ configure({ asyncUtilTimeout: 5000 });
 // UI SDK's development warnings fail the test that causes them.
 globalThis.__UI_SDK_STRICT__ = true;
 
-// Components look their messages up in the page's shared catalog, which the tests render without a page. A test may
-// give the page other props with `vi.mocked(usePage).mockReturnValue(..)`.
-vi.mock('@inertiajs/react', async (original) => ({
-    ...(await original<typeof import('@inertiajs/react')>()),
-    usePage: vi.fn(() => ({
-        props: { panel: { locale: 'en', formattingLocale: 'en' }, auth: { user: null }, translations },
-    })),
-}));
+// Components look their messages up in the catalog that the page names, which the tests render without a page. A test
+// may give the page other props with `vi.mocked(usePage).mockReturnValue(..)`.
+vi.mock('@inertiajs/react', async (original) => {
+    const { english } = await import('@/test/catalog');
+    return {
+        ...(await original<typeof import('@inertiajs/react')>()),
+        usePage: vi.fn(() => ({
+            props: { panel: { locale: 'en', formattingLocale: 'en', catalogUrl: english }, auth: { user: null } },
+        })),
+    };
+});
 
 // A test that renders a component alone has no `PanelProvider` above it, so its hooks read the page that the test gives.
 // `vi.unmock('@/lib/panel-context')` takes the hooks as they are, for a test that counts renders.
@@ -43,8 +45,7 @@ vi.mock(import('@/lib/panel-context'), async (original) => {
             return use(context.AuthContext) ?? auth;
         },
         useLocale: () => {
-            const { panel, translations } = usePage().props;
-            const locale = context.useLocaleOf(panel, translations);
+            const locale = context.useLocaleOf(usePage().props.panel);
             return use(context.LocaleContext) ?? locale;
         },
         usePlace: () => {

@@ -13,6 +13,7 @@ use crate::PanelId;
 use crate::form::StoredFiles;
 use crate::form::options::{form_option_labels, form_options, related_models};
 use crate::http::precognition::{self, Precognition};
+use crate::icon_nodes;
 use crate::page::{
     AnyPage, Page, Registered, TABLE, denial, has_committed, mounted_record, object, settle, transaction,
 };
@@ -56,6 +57,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         header_actions: page_header.actions,
         ..page.schema()
     };
+    let mut nodes = icon_nodes::of(&(&schema, &page_header.states, &form_actions));
     let (record, file_urls, entry_urls) = match mounted {
         Some(data) => {
             let (record, file_urls, entry_urls) = mounted_record(page.form(), operation, data, &access).await?;
@@ -104,7 +106,9 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     if let Some(mfa) = &panel.auth.multi_factor_authentication
         && panel.is_profile(TypeId::of::<P>())
     {
-        props.insert("multiFactorAuthentication", mfa.state(&user).await?);
+        let state = mfa.state(&user).await?;
+        nodes.extend(icon_nodes::of(&state));
+        props.insert("multiFactorAuthentication", state);
     }
     if places_ai_access {
         props.insert("aiAccess", crate::ai::account::own_prop(&panel, &user));
@@ -113,6 +117,8 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         props.insert("optionLabels", labels);
     }
     props.extend(cluster.into_iter().flatten());
+    let cluster_nodes = crate::cluster::icon_nodes(&panel, &user, page.cluster(), page.slug());
+    props.insert("iconNodes", icon_nodes::prop(nodes, cluster_nodes));
     if P::HAS_DISCUSSIONS {
         props = crate::discussions::context::page_props(&panel, &user, TypeId::of::<P>(), props).await?;
     }

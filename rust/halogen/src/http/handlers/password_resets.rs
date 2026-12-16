@@ -14,6 +14,7 @@ use crate::auth::{
 use crate::events::{PasswordReset, PasswordResetRequested, dispatch_security};
 use crate::form::Form;
 use crate::http::handlers::auth::throttled;
+use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::{Notification, Panel, Status};
@@ -49,10 +50,12 @@ pub(crate) struct NewPassword {
 pub(crate) async fn show_forgot_password<Q: RequestPasswordReset, I: PanelId>(
     panel: Inject<Panel<Q::User, I>>,
 ) -> Page {
+    let form = request_form::<Q>(&panel).to_schema();
     inertia::render(
         PageComponent::AuthRequestPasswordReset,
         props! {
-            form => request_form::<Q>(&panel).to_schema(),
+            iconNodes => icon_nodes::of(&form),
+            form,
             url => request_url(&panel),
             loginUrl => panel.login_url(),
         },
@@ -138,10 +141,12 @@ pub(crate) async fn show_reset_password<R: ResetPassword, I: PanelId>(
         Some(user) => panel.access.rule.check(&user).await?.allowed(),
         None => false,
     };
+    let form = reset_form::<R>(&panel).to_schema();
     Ok(inertia::render(
         PageComponent::AuthResetPassword,
         props! {
-            form => reset_form::<R>(&panel).to_schema(),
+            iconNodes => icon_nodes::of(&form),
+            form,
             url => panel.url(&format!("/{}", panel.auth.slugs.reset_password)),
             token,
             login,

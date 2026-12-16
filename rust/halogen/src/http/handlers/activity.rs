@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use crate::PanelId;
 use crate::activity_log::page::{ActivitySource, table};
+use crate::icon_nodes;
 use crate::resource::TableQuery;
 use crate::schema::{self, PageComponent, Version};
 use crate::table::{SourceQuery, TableSource};
@@ -55,7 +56,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         "prev_page_url": (asked.page > 1).then(|| format!("?page={}", asked.page - 1)),
     });
     let title = panel.trans("activity.title", &[]);
-    let resource = schema::Resource {
+    let mut resource = schema::Resource {
         v: Version,
         slug: "activity".to_owned(),
         model_label: panel.trans("activity.entry", &[]),
@@ -65,6 +66,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         table: schema_table,
         ..schema::Resource::default()
     };
+    resource.icon_nodes = icon_nodes::of(&resource);
     let props = Props::new()
         .with("resource", resource)
         .with("records", records)

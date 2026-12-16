@@ -2,10 +2,11 @@ use laravel::http::{HeaderMap, header};
 use laravel::prelude::*;
 use mime_guess::mime;
 
-use crate::Renderer;
 use crate::api::etag::none_match_fails;
 use crate::public_file::PublicFile;
 use crate::renderer::{bundle_file, namespace};
+use crate::tenancy::Segments;
+use crate::{Panel, PanelId, PanelUser, Renderer};
 
 struct File<'a> {
     path: &'a str,
@@ -41,6 +42,26 @@ pub(crate) async fn public(file: PublicFile, request: Request) -> laravel::Resul
     Ok(respond(&request, &served, contents.plain.clone(), || {
         (!laravel::config().app.debug).then(|| contents.brotli()).flatten()
     }))
+}
+
+// The messages of a locale, at the URL of `AnyPanel::catalog_url`, which names their hash. A tab that an older deploy
+// opened asks for a hash that this one doesn't have: it gets the messages of this one, which the browser doesn't keep
+// for good under the other's URL.
+pub(crate) async fn catalog<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Params(Segments(file)): Params<Segments<String>>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let module = file
+        .strip_suffix(".js")
+        .and_then(|locale| panel.localization.translator.module(locale))
+        .ok_or_else(|| laravel::abort(404))?;
+    let served = File {
+        path: &file,
+        hash: &module.hash,
+        is_named_by_content: false,
+    };
+    Ok(respond(&request, &served, module.plain.clone(), || module.brotli()))
 }
 
 // The plain file goes to a client that doesn't accept Brotli, as does each file that has no Brotli copy, and the

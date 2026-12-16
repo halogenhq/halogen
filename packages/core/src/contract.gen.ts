@@ -382,6 +382,10 @@ export interface Flash {
      */
     conflict?: Conflict;
     /**
+     * The drawings of the icons that the toasts name.
+     */
+    iconNodes?: IconNodes;
+    /**
      * The URL that an action's run opens in a new tab, while the page stays.
      */
     openUrl?: string;
@@ -2622,10 +2626,19 @@ export type IconAlias =
 export type LucideVersion = '1.85.0';
 
 /**
- * The icons: lucide's release that the panel draws, a custom icon's name, and the places where the panel shows icons of its own.
+ * The icons: lucide's release that the panel draws, a custom icon's name, the drawings that a response carries beside the names, and the places where the panel shows icons of its own.
  */
 export interface HalogenContractV1Icons {
     [k: string]: unknown;
+}
+/**
+ * The drawings of lucide icons, by name: each icon's SVG elements in a view box of 24 by 24, as the `icon-nodes.json` of the release `LucideVersion`'s `lucide-static` package holds them. Whatever names icons in a response carries the drawing of each once, beside the names, and none, or an empty object, when it names none. A custom icon has no drawing here, since the host's asset module draws it.
+ *
+ * This interface was referenced by `HalogenContractV1Icons`'s JSON-Schema
+ * via the `definition` "IconNodes".
+ */
+export interface IconNodes {
+    [k: string]: [tag: string, attributes: Record<string, string>][];
 }
 /**
  * The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest
@@ -3271,6 +3284,11 @@ export type ResourcesIndexProps = SharedProps & {
      * What each record action is on each record of the page.
      */
     recordActions?: RecordActionStates | null;
+    /**
+     * The drawings of the icons that the records' cells and record actions name, from the closures of
+     * the columns and the actions.
+     */
+    recordIconNodes?: IconNodes;
     /**
      * What the modal that creates a record of a simple resource, or edits the record that the query
      * string's `edit` names, starts from, which the page asks for as the modal opens.
@@ -4607,6 +4625,11 @@ export interface RelationManagerTable {
      * What each record action is on each record of the page.
      */
     recordActions: RecordActionStates;
+    /**
+     * The drawings of the icons that the records' cells and record actions name, from the closures of
+     * the columns and the actions.
+     */
+    recordIconNodes?: IconNodes;
     /**
      * The version of each record that a toolbar action requiring versions may select.
      */
@@ -10775,6 +10798,10 @@ export interface ActionModal {
      */
     heading?: string;
     /**
+     * The drawings of the icons that `footerActions` names.
+     */
+    iconNodes?: IconNodes;
+    /**
      * The labels of the related records that the fill's relationship selects choose, by field.
      */
     optionLabels?: {
@@ -11106,6 +11133,10 @@ export interface Chart {
      * Whether the bars lie along the horizontal axis, with the labels down the side.
      */
     horizontal?: boolean;
+    /**
+     * The drawing of the empty state's icon.
+     */
+    iconNodes?: IconNodes;
     /**
      * When the labels are the starts of buckets of time, the span of each bucket. The labels are
      * then ISO 8601 dates, as `2026-12-03`, or for a minute or an hour, times in UTC, as
@@ -11706,6 +11737,10 @@ export interface FormStatePatch {
         [k: string]: FieldPatch;
     };
     /**
+     * The drawings of the icons that the fields' options name.
+     */
+    iconNodes?: IconNodes;
+    /**
      * The values set, by field, or by the path of an item's field, as the fields submit them.
      */
     state?: {
@@ -11747,6 +11782,11 @@ export interface Notification {
      * The icon's color, which defaults to the status's.
      */
     iconColor?: Color;
+    /**
+     * The drawings of the icons that the notification names, when it arrives on its own rather than in
+     * a list, which carries its notifications'.
+     */
+    iconNodes?: IconNodes;
     /**
      * How the notification shows: its color and icon.
      */
@@ -11841,6 +11881,10 @@ export interface OptionForm {
      * The modal's heading, such as "Create tag".
      */
     heading: string;
+    /**
+     * The drawings of the icons that the form names.
+     */
+    iconNodes?: IconNodes;
     /**
      * The labels of the records that the edited record's relationship fields have chosen.
      */
@@ -12018,6 +12062,10 @@ export interface Resource {
      * window, which says whether the form has unsaved changes.
      */
     formActionsAreSticky?: boolean;
+    /**
+     * The drawings of the icons that the schema names.
+     */
+    iconNodes?: IconNodes;
     /**
      * What the View page shows of a record, when the resource has an infolist, rather than its
      * form read-only.
@@ -12438,6 +12486,10 @@ export interface RichEditorBlockForm {
      * The modal's heading: the block's label.
      */
     heading: string;
+    /**
+     * The drawings of the icons that the form names.
+     */
+    iconNodes?: IconNodes;
 }
 /**
  * A custom block's config as the server validated it, and the HTML that the editor previews it
@@ -12543,6 +12595,10 @@ export interface StatsOverview {
      */
     emptyState?: WidgetEmptyState;
     /**
+     * The drawings of the stats' icons.
+     */
+    iconNodes?: IconNodes;
+    /**
      * The stats, in order.
      */
     stats: Stat[];
@@ -12572,6 +12628,11 @@ export interface TableWidgetData {
      * What each record action is on each record of the page, when the widget offers them.
      */
     recordActions: RecordActionStates;
+    /**
+     * The drawings of the icons that the records' cells and record actions name, from the closures of
+     * the columns and the actions.
+     */
+    recordIconNodes?: IconNodes;
     /**
      * The page of records that the widget's query asks for.
      */
@@ -12704,7 +12765,7 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export type UserMenuPosition = 'sidebar' | 'topbar';
 
 /**
- * The props that every page of the panel shares: the panel, its navigation, the user, the messages of its locale and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `translations` loads once per locale, `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.
+ * The props that every page of the panel shares: the panel, its navigation, the user and the rest. Each is an Inertia prop of its mode, and a prop that a visit leaves out is absent: `renderHookProps`, `tenants` and `databaseNotifications` load when a reload asks for them, and `queuedRuns` and `unreadDatabaseNotificationsCount` load after the page, live on the user's channel when the panel broadcasts.
  */
 export interface HalogenContractV1Shared {
     [k: string]: unknown;
@@ -12846,6 +12907,10 @@ export interface DatabaseNotificationPage {
      * The page's notifications, newest first.
      */
     data: DatabaseNotification[];
+    /**
+     * The drawings of the icons that the page's notifications name.
+     */
+    iconNodes?: IconNodes;
 }
 /**
  * How the panel shows the users' notifications.
@@ -12949,6 +13014,10 @@ export interface NavigationGroup {
      */
     icon?: Icon;
     /**
+     * The drawings of the group's icon and of its items'.
+     */
+    iconNodes?: IconNodes;
+    /**
      * The links in the group, in order.
      */
     items: NavigationItem[];
@@ -13038,6 +13107,13 @@ export interface Panel {
      */
     broadcasting?: Broadcasting;
     /**
+     * The URL of the ES module whose default export is the `Catalog` of the page's `locale`, such as
+     * `/admin/lang/vi.js?id=3f2a9c41d07be586`: Halogen's `en` messages under the host's translations.
+     * The renderer loads it before it renders the page. The URL changes with the messages, and the
+     * module never does.
+     */
+    catalogUrl: string;
+    /**
      * The resources whose records the user may create, in the panel's order, which the command
      * palette offers Create for. The browser keeps them from page to page as it keeps the sidebar.
      */
@@ -13090,6 +13166,10 @@ export interface Panel {
      * path: a panel without a home dashboard has no Dashboard item then. `null`, in a panel that sets one, when the user has none.
      */
     homeUrl?: string | null;
+    /**
+     * The drawings of the icons in `icons`.
+     */
+    iconNodes?: IconNodes;
     /**
      * The icons that replace the panel's own, by the place they show in.
      */
@@ -13306,6 +13386,10 @@ export interface TenantMenu {
      */
     billing?: MenuItem;
     /**
+     * The drawings of the items' icons.
+     */
+    iconNodes?: IconNodes;
+    /**
      * The host's items that the user may see: links, and actions that post to
      * `{tenant}/tenant-menu/actions/{name}`.
      */
@@ -13336,6 +13420,10 @@ export interface UserMenu {
      * The items that the user may see, in groups that dividers part.
      */
     groups?: MenuItem[][];
+    /**
+     * The drawings of the items' icons.
+     */
+    iconNodes?: IconNodes;
     /**
      * Where the menu shows, at the end of the bar above the page unless set.
      */
@@ -13394,6 +13482,12 @@ export interface SharedProps {
      */
     databaseNotifications?: DatabaseNotificationPage | null;
     /**
+     * The drawings of the icons that the page's own props name, such as a header action's. What loads or is
+     * kept apart from the page carries its own: `resource`, the sidebar, the user menu, the records, the
+     * widgets and the notifications.
+     */
+    iconNodes?: IconNodes;
+    /**
      * The badges of the sidebar's items, by URL, once they load after the page: only a panel with
      * badges has them.
      */
@@ -13422,13 +13516,6 @@ export interface SharedProps {
      * reads the user's memberships: only a panel with a tenant switcher has them.
      */
     tenants?: TenantItem[] | null;
-    /**
-     * The messages of the panel's locale, by key: Halogen's `en` catalog under the host's
-     * translations.
-     */
-    translations?: {
-        [k: string]: string;
-    };
     /**
      * How many of the user's notifications are unread, which every page of a panel that keeps them
      * carries: `null` when the store failed to count them, which the server reported, and which

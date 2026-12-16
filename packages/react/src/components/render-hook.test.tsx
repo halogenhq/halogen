@@ -3,8 +3,8 @@ import type { RenderHookComponent, RenderHookProps } from '@halogenhq/core';
 import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { RenderHook, renderHooksOn } from '@/components/render-hook';
+import { english } from '@/test/catalog';
 
 const renderHooks: RenderHookComponent[] = [
     { hook: 'sidebarNavEnd', component: 'RenderHookNotice', props: { text: 'Old URLs redirect' } },
@@ -30,7 +30,7 @@ vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
     usePage: () => ({
         component: 'Halogen/Resources/Edit',
-        props: { panel: { locale: 'en', renderHooks }, resource: { slug: 'posts' }, translations },
+        props: { panel: { locale: 'en', catalogUrl: english, renderHooks }, resource: { slug: 'posts' } },
     }),
 }));
 

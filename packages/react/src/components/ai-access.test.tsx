@@ -4,9 +4,9 @@ import { HttpResponseError } from '@inertiajs/core';
 import { http, router } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { AiAccess } from '@/components/ai-access';
 import { toast } from '@/lib/toast';
+import { english } from '@/test/catalog';
 
 vi.mock('@/lib/toast', () => ({ toast: vi.fn() }));
 
@@ -18,8 +18,13 @@ vi.mock('@inertiajs/react', async (original) => ({
         component: 'Halogen/Pages/Show',
         url: page.url,
         props: {
-            panel: { locale: 'en', formattingLocale: 'en-GB', path: '/admin/forge', timezone: 'UTC' },
-            translations,
+            panel: {
+                locale: 'en',
+                catalogUrl: english,
+                formattingLocale: 'en-GB',
+                path: '/admin/forge',
+                timezone: 'UTC',
+            },
         },
     }),
 }));

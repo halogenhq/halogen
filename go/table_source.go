@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -215,6 +216,7 @@ func (t *SourceTable[R, U]) read(r *web.Request, query schema.TableQuery, name s
 		return recordList{}, err
 	}
 	listed.Rows = listed.Rows[:len(data)]
+	listed.CellIcons = list.CellIcons(data)
 
 	return listed, nil
 }
@@ -230,8 +232,9 @@ func (pg *Page[D, U]) Table[R any](t *SourceTable[R, U]) *Page[D, U] {
 			return schema.TableWidgetData{}, err
 		}
 		query := t.Query(namespaced(r, "table"))
+		declared.IconNodes = icons.Of(declared)
 		listing, err := t.read(r, query, "table[page]")
-		return schema.TableWidgetData{Resource: declared, Records: listing.Records, Query: query, Can: schema.RecordAbilities{}, RecordActions: schema.RecordActionStates{}, Paginated: !optional.Value(declared.Table.WithoutPagination)}, err
+		return schema.TableWidgetData{Resource: declared, Records: listing.Records, RecordIconNodes: icons.Named(listing.CellIcons...), Query: query, Can: schema.RecordAbilities{}, RecordActions: schema.RecordActionStates{}, Paginated: !optional.Value(declared.Table.WithoutPagination)}, err
 	}
 	return pg
 }

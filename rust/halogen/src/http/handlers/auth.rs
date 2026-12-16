@@ -15,6 +15,7 @@ use crate::auth::{AuthSlugs, Login, LoginFields, validate};
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_security};
 use crate::form::Form;
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
+use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::{Panel, PanelUser};
@@ -46,10 +47,12 @@ pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User
         .filter(|provider| provider.is_configured())
         .map(|provider| provider.to_schema(&panel, social_logins::redirect_url(&panel, provider)))
         .collect();
+    let form = form::<P>(&panel).to_schema();
     inertia::render(
         PageComponent::AuthLogin,
         props! {
-            form => form::<P>(&panel).to_schema(),
+            iconNodes => icon_nodes::of(&(&form, &social_providers)),
+            form,
             url => panel.login_url(),
             requestPasswordResetUrl => panel
                 .auth.password_reset

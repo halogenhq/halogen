@@ -17,6 +17,7 @@ import translations from '@halogenhq/core/lang/en.json';
 import { TableWidget } from '@/components/widgets/table';
 import { PanelProvider } from '@/lib/panel-context';
 import Index from '@/pages/Resources/Index';
+import { english } from '@/test/catalog';
 import { takeCommits } from '@/test/commits';
 import { PageContext, reload, type SharedPage } from '@/test/page';
 
@@ -137,9 +138,8 @@ const pageWith = (table?: Partial<Resource['table']>) =>
         url: '/admin/posts',
         version: null,
         props: {
-            panel: { path: '/admin', locale: 'en', formattingLocale: 'en', timezone: 'UTC' },
+            panel: { path: '/admin', locale: 'en', catalogUrl: english, formattingLocale: 'en', timezone: 'UTC' },
             auth: { user: null },
-            translations,
             resource: resourceWith(table),
             ...recordProps(),
             query,

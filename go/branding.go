@@ -536,6 +536,7 @@ func (p *Panel[U]) rootViewData(r *web.Request) {
 	}
 	inertia.ViewData(r, "assets", namespace)
 	inertia.ViewData(r, "class", class)
+	inertia.ViewData(r, "words", func(key string) string { return p.trans(r, key, nil) })
 	inertia.ViewData(r, "appearance", string(choice))
 	inertia.ViewData(r, "modules", modules)
 	inertia.ViewData(r, "stylesheet", stylesheet)
@@ -550,7 +551,10 @@ func (p *Panel[U]) rootViewData(r *web.Request) {
 		}
 		return links
 	}
-	inertia.ViewData(r, "preloads", func(component string) []string { return links(p.assets.bundle.Preloads(component)) })
+	// The messages come beside the bundle, since the app renders no page before it has them.
+	inertia.ViewData(r, "preloads", func(component string) []string {
+		return append([]string{p.catalogURL(r)}, links(p.assets.bundle.Preloads(component))...)
+	})
 	inertia.ViewData(r, "prefetches", func(component string) []string { return links(p.assets.bundle.Prefetches(component)) })
 }
 

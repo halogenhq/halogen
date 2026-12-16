@@ -2,10 +2,10 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { memo } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { useTimeZone } from '@/lib/format';
 import { useDirection, useTranslator } from '@/lib/i18n';
 import { PanelProvider, useAuth, usePanel } from '@/lib/panel-context';
+import { catalogOf, english } from '@/test/catalog';
 import { PageContext, reload, visit, type SharedPage } from '@/test/page';
 
 vi.mock('@inertiajs/react', async (original) => ({
@@ -42,12 +42,12 @@ const page = {
             path: '/admin',
             brandName: 'The Forge',
             locale: 'en',
+            catalogUrl: english,
             formattingLocale: 'en',
             timezone: 'UTC',
             navigation: [{ label: 'Newsroom', items: [] }],
         },
         auth: { user: { id: 1, name: 'Linh' } },
-        translations,
     },
 } as unknown as SharedPage;
 
@@ -89,8 +89,12 @@ describe('what every page of a panel shares', () => {
         rerender(
             on(
                 visit(page, {
-                    panel: { ...page.props.panel, locale: 'ar', timezone: 'Asia/Riyadh' },
-                    translations: { 'pages.dashboard.title': 'لوحة التحكم', 'layout.direction': 'rtl' },
+                    panel: {
+                        ...page.props.panel,
+                        locale: 'ar',
+                        catalogUrl: catalogOf({ 'pages.dashboard.title': 'لوحة التحكم', 'layout.direction': 'rtl' }),
+                        timezone: 'Asia/Riyadh',
+                    },
                 }),
             ),
         );

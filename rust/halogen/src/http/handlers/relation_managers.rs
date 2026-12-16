@@ -16,6 +16,7 @@ use super::bulk_action_runs::{
 use super::resources::{default_labels, form_schema, hide_fields, option_labels, respond, respond_with};
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::http::precognition::{self, Precognition};
+use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_on, prop_name,
@@ -153,6 +154,8 @@ pub(super) struct ManagerPage {
     records: Value,
     can: BTreeMap<String, crate::resource::Abilities>,
     record_actions: BTreeMap<String, BTreeMap<String, RecordActionState>>,
+    #[serde(skip_serializing_if = "schema::IconNodes::is_empty")]
+    record_icon_nodes: schema::IconNodes,
     bulk_actions: BTreeMap<String, Vec<String>>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     record_versions: BTreeMap<String, Value>,
@@ -197,6 +200,7 @@ pub(super) async fn manager_page<U: PanelUser>(
         mut records,
         can,
         record_actions,
+        record_icon_nodes,
         bulk_actions,
         record_versions,
         groups,
@@ -218,6 +222,7 @@ pub(super) async fn manager_page<U: PanelUser>(
             .collect();
         schema.table.toolbar_actions.clear();
     }
+    schema.icon_nodes = icon_nodes::of(&schema);
     Ok(ManagerPage {
         resource: schema,
         option_labels,
@@ -235,6 +240,7 @@ pub(super) async fn manager_page<U: PanelUser>(
         } else {
             record_actions
         },
+        record_icon_nodes,
         bulk_actions: if read_only { BTreeMap::new() } else { bulk_actions },
         record_versions: if read_only { BTreeMap::new() } else { record_versions },
         groups,

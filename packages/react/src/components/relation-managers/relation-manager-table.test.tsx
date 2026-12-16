@@ -3,9 +3,9 @@ import type { Action, Records, Resource, ResourceRecord, TableQuery } from '@hal
 import { usePage } from '@inertiajs/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { managerProp } from '@/components/relation-managers/manager-prop';
 import { RelationManagerTable } from '@/components/relation-managers/relation-manager-table';
+import { english } from '@/test/catalog';
 
 afterEach(() => {
     cleanup();
@@ -52,9 +52,8 @@ function renderManager(heading?: string) {
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/posts/1/tags',
         props: {
-            panel: { path: '/admin', locale: 'en', timezone: 'UTC' },
+            panel: { path: '/admin', locale: 'en', catalogUrl: english, timezone: 'UTC' },
             auth: { user: null },
-            translations,
             [managerProp('tags')]: {
                 resource,
                 records: records as unknown as Records,

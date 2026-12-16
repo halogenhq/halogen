@@ -10,10 +10,10 @@ import {
 import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { HeaderActions, headerSlots, ResourceHeaderActions } from '@/components/actions/header-actions';
 import { DataTableBulkBar } from '@/components/table/data-table-bulk-bar';
+import { english } from '@/test/catalog';
 
 const sync: Action = {
     name: 'sync-partner-feed',
@@ -70,7 +70,7 @@ const records = {
 beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/posts?search=rust&sort=-title&page=3&per_page=25',
-        props: { panel: { path: '/admin', locale: 'en' }, translations },
+        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english } },
     } as unknown as ReturnType<typeof usePage>);
 });
 

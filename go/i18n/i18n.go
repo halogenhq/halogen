@@ -18,8 +18,6 @@
 package i18n
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -193,20 +191,6 @@ func (t *Translator) Catalog(locale string) map[string]string {
 	maps.Copy(catalog, t.catalogs[locale])
 
 	return catalog
-}
-
-// Version returns a hash of locale's catalog, which changes whenever one of
-// its messages does, so that a browser that kept the catalog knows when to
-// fetch it again.
-func (t *Translator) Version(locale string) string {
-	encoded, err := json.Marshal(t.Catalog(locale), json.Deterministic(true))
-	if err != nil {
-		// A map of strings always writes.
-		panic(err)
-	}
-	sum := sha256.Sum256(encoded)
-
-	return hex.EncodeToString(sum[:8])
 }
 
 // Replace replaces each :name in message with replace's value of name, in

@@ -14,6 +14,7 @@ use crate::PanelUser;
 use crate::form::state::Reach;
 use crate::form::{Derive, Field, FieldAccess, Form, FormState, Operation};
 use crate::i18n::Label;
+use crate::icon_nodes;
 use crate::model_column::{ModelColumn, Text};
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::{self, FormActionResult, FormTransform, RecordActionState, names};
@@ -418,7 +419,13 @@ impl<'a> FormActionRunner<'a> {
         let (notification, redirect) = (server.handle)(&mut state, erased).await?.into_visit(&*panel)?;
         Ok(FormActionResult {
             patch: self.reach.patch(state),
-            notification: notification.map(Into::into),
+            notification: notification.map(|notification| {
+                let notification = schema::Notification::from(notification);
+                schema::Notification {
+                    icon_nodes: icon_nodes::of(&notification),
+                    ..notification
+                }
+            }),
             redirect,
         })
     }

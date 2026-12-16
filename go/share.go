@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"maps"
 	"slices"
 	"strconv"
 
@@ -15,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/bundle"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/navigation"
@@ -65,8 +67,6 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	if panel.HomeURL, err = p.homeURLFor(r, admitted); err != nil {
 		return nil, err
 	}
-	catalog := p.languages.catalog(r)
-
 	if panel.RenderHooks, err = p.visibleHooks(r, member); err != nil {
 		return nil, err
 	}
@@ -80,9 +80,8 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		p.shareNavigation(r, shared, logged, base)
 	}
 	props := inertia.Props{
-		"auth":         schema.Auth{User: user, Impersonation: p.accounts.ImpersonationBanner(r)},
-		"panel":        shared,
-		"translations": inertia.Once(catalog.messages).As(catalog.key),
+		"auth":  schema.Auth{User: user, Impersonation: p.accounts.ImpersonationBanner(r)},
+		"panel": shared,
 	}
 	p.shareTenant(r, shared, props, admitted)
 	if member && p.hasLazyHookProps() {
@@ -230,7 +229,12 @@ func group(ctx context.Context, declared []*navigation.Group, entries []navigati
 		groups[index].Items = append(groups[index].Items, entry.item)
 	}
 
-	return slices.DeleteFunc(groups, func(group schema.NavigationGroup) bool { return len(group.Items) == 0 })
+	groups = slices.DeleteFunc(groups, func(group schema.NavigationGroup) bool { return len(group.Items) == 0 })
+	for i := range groups {
+		groups[i].IconNodes = icons.Of(groups[i])
+	}
+
+	return groups
 }
 
 // A child whose parent the user doesn't see stays in its place.
@@ -283,7 +287,7 @@ func (s *panelShell[U]) userMenu(r *web.Request, profile *schema.MenuItem) (sche
 		groups[0] = append([]schema.MenuItem{*profile}, groups[0]...)
 	}
 
-	return schema.UserMenu{Groups: groups, Position: s.menuPosition}, nil
+	return schema.UserMenu{Groups: groups, IconNodes: icons.Of(groups), Position: s.menuPosition}, nil
 }
 
 func (s *panelShell[U]) badges(ctx context.Context, targets []navigationTarget) (map[string]schema.NavigationBadge, error) {
@@ -312,11 +316,13 @@ func (s *panelShell[U]) badges(ctx context.Context, targets []navigationTarget) 
 func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, string, error) {
 	panel := p.shell.brand
 	panel.BrandName = p.brandName
+	panel.CatalogURL = p.catalogURL(r)
 	panel.Density = cmp.Or(panel.Density, schema.DensityComfortable)
 	panel.FormattingLocale = i18n.FormattingLocale(r)
 	panel.Locale = i18n.Locale(r)
 	panel.Locales = p.languages.offered
 	panel.LoginField = p.loginField
+	panel.IconNodes = icons.Named(slices.Collect(maps.Values(panel.Icons))...)
 	panel.Path = p.path
 	panel.Timezone = i18n.Timezone(r).String()
 	p.shareErrorNotifications(r, &panel)

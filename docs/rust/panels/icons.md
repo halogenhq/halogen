@@ -26,7 +26,7 @@ You can also give icons to actions, columns, entries and enum variants. The cont
 
 Look up the kebab-case name in the [icon catalog](../../shared/icons.md) and use the corresponding constant. For example, `shopping-cart` maps to `Icon::ShoppingCart`. Qualify names such as `Icon::Box` and `Icon::User`. Rust rejects an unknown constant.
 
-`halogen::schema::LUCIDE_VERSION` identifies the catalog release shared with the renderer. The browser loads built-in shapes on demand and caches their chunks.
+`halogen::schema::LUCIDE_VERSION` identifies the catalog release shared with the renderer. Each response carries the shapes of the icons that it names, the ones that your closures pick for a record included, so they show with the page. A name that only your browser component knows [loads its shape](../../shared/icons.md#icons-in-your-components) on first use.
 
 ## Custom shapes
 

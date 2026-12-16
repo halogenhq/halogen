@@ -198,6 +198,7 @@ pub(super) fn sorting(
             ::halogen::macro_support::label_related_cells(table, user, &mut records).await?;
             table.render_values(&mut records);
             ::core::result::Result::Ok(::halogen::macro_support::IndexRecords {
+                record_icon_nodes: table.record_icon_nodes(&records, &record_actions),
                 records,
                 can,
                 record_urls,

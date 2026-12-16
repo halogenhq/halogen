@@ -18,6 +18,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -149,6 +150,7 @@ func (l *Log[U]) Index(r *web.Request, p halogen.ActivityPanel[U]) *web.Response
 	}
 	title := p.Message(r, "activity.title", nil)
 	resource := schema.Resource{Slug: "activity", NavigationLabel: title, PluralModelLabel: title, ModelLabel: p.Message(r, "activity.entry", nil), RecordRouteKeyName: "id", Table: list.Schema}
+	resource.IconNodes = icons.Of(resource)
 	return inertia.RenderPage(pages.ActivityIndex{
 		Resource: resource, Records: records, RecordURLs: links, Can: schema.RecordAbilities{}, Query: query,
 	})

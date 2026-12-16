@@ -2,9 +2,9 @@
 import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { NavUser } from '@/components/shell/nav-user';
 import { SidebarProvider } from '@/components/ui/sidebar';
+import { english } from '@/test/catalog';
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
@@ -16,9 +16,14 @@ function renderMenu(locales?: string[]) {
         url: '/write/forge/drafts/1/edit',
         component: 'Halogen/Resources/Edit',
         props: {
-            panel: { path: '/write/forge', locale: 'vi', locales, userMenu: { position: 'topbar' } },
+            panel: {
+                path: '/write/forge',
+                locale: 'vi',
+                catalogUrl: english,
+                locales,
+                userMenu: { position: 'topbar' },
+            },
             auth: { user: { id: 1, name: 'Linh Tran', email: 'linh@example.com' } },
-            translations,
         },
     } as unknown as ReturnType<typeof usePage>);
     render(
@@ -85,7 +90,7 @@ describe("a guest's way in", () => {
         vi.mocked(usePage).mockReturnValue({
             url: '/meetups',
             component: 'Halogen/Resources/Index',
-            props: { panel: { path: '/meetups', locale: 'en', ...panel }, auth: { user: null }, translations },
+            props: { panel: { path: '/meetups', locale: 'en', catalogUrl: english, ...panel }, auth: { user: null } },
         } as unknown as ReturnType<typeof usePage>);
         return render(
             <SidebarProvider>

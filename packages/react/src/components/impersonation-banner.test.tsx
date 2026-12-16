@@ -2,8 +2,8 @@
 import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
+import { english } from '@/test/catalog';
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
@@ -14,9 +14,8 @@ function renderBanner(impersonation: { stopUrl: string } | undefined) {
     vi.mocked(usePage).mockReturnValue({
         url: '/admin',
         props: {
-            panel: { path: '/admin', locale: 'en' },
+            panel: { path: '/admin', locale: 'en', catalogUrl: english },
             auth: { user: { id: 2, name: 'An Pham', email: 'an@example.com' }, impersonation },
-            translations,
         },
     } as unknown as ReturnType<typeof usePage>);
     return render(<ImpersonationBanner />);

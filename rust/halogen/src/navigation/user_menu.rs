@@ -7,6 +7,7 @@ use super::build::is_visible;
 use crate::PanelUser;
 use crate::action::{MenuAction, UserMenuAction};
 use crate::i18n::Label;
+use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::BoxAbility;
 use crate::schema::{self, Color, Icon};
@@ -226,6 +227,7 @@ pub(super) async fn user_menu<U: PanelUser>(
     groups.retain(|group: &Vec<schema::MenuItem>| !group.is_empty());
     Ok(Some(schema::UserMenu {
         position: panel.navigation.shell.user_menu_position(),
+        icon_nodes: icon_nodes::of(&groups),
         groups,
     }))
 }

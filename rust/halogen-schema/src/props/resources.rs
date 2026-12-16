@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
-    ActionItem, ActivityPage, Breadcrumb, Discussion, EntryStates, Filter, FilterIndicator, Form, Icon,
+    ActionItem, ActivityPage, Breadcrumb, Discussion, EntryStates, Filter, FilterIndicator, Form, Icon, IconNodes,
     NavigationBadge, PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem, TableDensity, Widget,
 };
 
@@ -54,6 +54,10 @@ pub struct ResourcesIndexProps {
         with = "serde_with::rust::double_option"
     )]
     pub record_actions: Option<Option<RecordActionStates>>,
+    /// The drawings of the icons that the records' cells and record actions name, from the closures of
+    /// the columns and the actions.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub record_icon_nodes: IconNodes,
     /// The bulk actions that each record of the page allows.
     #[serde(
         default,
@@ -552,6 +556,10 @@ pub struct RelationManagerTable {
     pub can: RecordAbilities,
     /// What each record action is on each record of the page.
     pub record_actions: RecordActionStates,
+    /// The drawings of the icons that the records' cells and record actions name, from the closures of
+    /// the columns and the actions.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub record_icon_nodes: IconNodes,
     /// The toolbar actions that each record of the page allows, which make it selectable.
     pub bulk_actions: BulkActionNames,
     /// The version of each record that a toolbar action requiring versions may select.

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{FieldBase, is_false};
-use crate::Icon;
+use crate::{Icon, IconNodes};
 
 /// A choice among options, or among the records of a related model.
 #[serde_with::skip_serializing_none]
@@ -186,6 +186,9 @@ pub struct OptionForm {
     pub resource_url: String,
     /// The form.
     pub form: crate::Form,
+    /// The drawings of the icons that the form names.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
     /// The record that the form edits, by field, without the fields that the user may not see, or
     /// none for a create.
     #[serde(

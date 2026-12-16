@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -66,10 +67,17 @@ func updateIn(ctx context.Context, inputs []bind.Input, operation schema.Operati
 	if err != nil {
 		return schema.FormStatePatch{}, err
 	}
-	maps.DeleteFunc(patch.State, func(name string, _ jsontext.Value) bool { return !reach.isWritable(name) })
-	maps.DeleteFunc(patch.Fields, func(name string, _ schema.FieldPatch) bool { return !reach.isShown(name) })
 
-	return patch, nil
+	return reach.patch(patch), nil
+}
+
+// Keeps what the user may see and change of patch, and adds the drawings of the icons that it names.
+func (r reach) patch(patch schema.FormStatePatch) schema.FormStatePatch {
+	maps.DeleteFunc(patch.State, func(name string, _ jsontext.Value) bool { return !r.isWritable(name) })
+	maps.DeleteFunc(patch.Fields, func(name string, _ schema.FieldPatch) bool { return !r.isShown(name) })
+	patch.IconNodes = icons.Of(patch.Fields)
+
+	return patch
 }
 
 type stateItem struct {
@@ -116,7 +124,7 @@ func itemAt(items *bind.Items, list string, raw jsontext.Value, path string) (st
 }
 
 func within(path string, patch schema.FormStatePatch) schema.FormStatePatch {
-	moved := schema.FormStatePatch{}
+	moved := schema.FormStatePatch{IconNodes: patch.IconNodes}
 	for name, value := range patch.State {
 		if moved.State == nil {
 			moved.State = map[string]jsontext.Value{}

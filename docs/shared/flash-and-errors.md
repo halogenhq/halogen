@@ -20,6 +20,7 @@ A write reports its result through redirect flash or a JSON response. The flash 
 | `toasts` | Ordered array of notifications |
 | `bulkOutcome` | Per-selected-record outcomes under `records` |
 | `conflict` | Current visible values as `theirs`, and their `version` |
+| `iconNodes` | Drawings of the icons that the toasts name |
 | `openUrl` | URL an action opens in another tab |
 | `option` | Related option created or relabelled by a select's option form |
 | `recoveryCodes` | Codes displayed once after setup or regeneration |
@@ -33,7 +34,7 @@ A write reports its result through redirect flash or a JSON response. The flash 
 }
 ```
 
-Use the array's order. There is no singular `toast` key. A notification requires `title` and `status`; status is `success`, `warning`, `danger` or `info`. Optional properties provide body text or sanitized `bodyHtml`, actions, icon and colors. Duration is a nonnegative safe integer in milliseconds or `"persistent"` until dismissal. Never interpret plain `body` as HTML.
+Use the array's order. There is no singular `toast` key. A notification requires `title` and `status`; status is `success`, `warning`, `danger` or `info`. Optional properties provide body text or sanitized `bodyHtml`, actions, icon and colors. The [drawings](icons.md#drawings) of the icons that they name sit beside them, as the flash's `iconNodes`. Duration is a nonnegative safe integer in milliseconds or `"persistent"` until dismissal. Never interpret plain `body` as HTML.
 
 ## Validation errors
 

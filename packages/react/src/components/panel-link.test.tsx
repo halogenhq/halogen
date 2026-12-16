@@ -3,7 +3,6 @@ import { rememberQuery, type Panel } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { PanelLink } from '@/components/panel-link';
 import { PageBreadcrumbs } from '@/components/shell/app-sidebar-header';
 import { NavMain } from '@/components/shell/nav-main';
@@ -11,6 +10,7 @@ import { TopNavigation } from '@/components/shell/top-navigation';
 import { SubNavigation } from '@/components/sub-navigation';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { PanelContext } from '@/lib/panel-context';
+import { english } from '@/test/catalog';
 
 const posts = { label: 'Posts', url: '/admin/posts', activePattern: '/admin/posts*' };
 
@@ -26,10 +26,10 @@ const sidebar = () =>
 const address = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
 
 beforeEach(() => {
-    const panel = { locale: 'en', path: '/admin', navigation: [{ items: [posts] }] };
+    const panel = { locale: 'en', catalogUrl: english, path: '/admin', navigation: [{ items: [posts] }] };
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/tags',
-        props: { panel, ...owner, translations },
+        props: { panel, ...owner },
     } as unknown as ReturnType<typeof usePage>);
     vi.spyOn(router, 'visit').mockImplementation(() => {});
     vi.spyOn(router, 'prefetch').mockImplementation(() => {});

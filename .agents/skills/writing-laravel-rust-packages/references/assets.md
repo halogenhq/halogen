@@ -18,7 +18,14 @@ The host's files in `public/` that the panel's pages load get routes too: the th
 - Two panels that load one file share its route (`routes_once` in `panel/provider.rs`), since a router refuses a second one.
 - A public file that no page names stays the framework's to serve.
 
-Both kinds answer through `respond` in `http/handlers/assets.rs`, and `conformance/http/assets/` holds what both editions answer.
+A locale's messages are a module that no file holds: `export default` and the messages as JSON, sorted by key, with the host's `Panel::translations` over Halogen's `en` (`Translator::module` in `i18n/mod.rs`).
+
+- The module is built, hashed and compressed with Brotli once. `AnyPanel::catalog_url(locale)` gives `{panel}/lang/{locale}.js?id={hash}`, and the module is immutable there. A tenant shares it with the panel.
+- Another `?id=`, or none, gets the current messages with `no-cache` and the `ETag`. That is what a tab of an older deploy asks for, so it reads the messages of the deploy that answers it.
+- A locale without messages is a `404`.
+- The route runs no session, and a tenant domain has one of its own, so the policy's `'self'` covers it.
+
+All three answer through `respond` in `http/handlers/assets.rs`, and `conformance/http/assets/` holds what both editions answer.
 
 ## Stylesheets and themes
 

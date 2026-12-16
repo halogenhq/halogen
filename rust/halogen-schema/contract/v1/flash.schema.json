@@ -51,6 +51,10 @@
                     "$ref": "#/$defs/Conflict",
                     "description": "The save that another save overtook, which the form merges."
                 },
+                "iconNodes": {
+                    "$ref": "./icons.schema.json#/$defs/IconNodes",
+                    "description": "The drawings of the icons that the toasts name."
+                },
                 "openUrl": {
                     "description": "The URL that an action's run opens in a new tab, while the page stays.",
                     "type": "string"

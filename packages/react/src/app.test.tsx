@@ -6,10 +6,10 @@ import { createInertiaApp, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement, type ComponentType } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import type { CustomPage } from '@/lib/registry';
+import { english } from '@/test/catalog';
 import type { PageLayout } from '@/types';
 
 // The app's entry starts Inertia as it loads: the test takes the options it starts it with, and the order of its boot.
@@ -100,7 +100,7 @@ async function hostPage(name: string, headerActions: Action[], extra: object = {
 beforeEach(() => {
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/calendar',
-        props: { panel: { path: '/admin', locale: 'en' }, translations },
+        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english } },
     } as unknown as ReturnType<typeof usePage>);
 });
 
@@ -120,9 +120,14 @@ describe('the app', () => {
 });
 
 describe("a page's layout", () => {
-    const panel = { path: '/admin', loginField: 'email', navigation: [{ label: null, items: [] }] };
+    const panel = {
+        path: '/admin',
+        catalogUrl: english,
+        loginField: 'email',
+        navigation: [{ label: null, items: [] }],
+    };
     const visit = async (component: string, props: object) => {
-        const page = { component, url: '/admin', props: { panel, translations, ...props } };
+        const page = { component, url: '/admin', props: { panel, ...props } };
         const { layout } = await resolve(component, page as unknown as Page<SharedPageProps>);
         return { own: layout(page.props), fallback: defaultLayout(component, page) };
     };
@@ -133,6 +138,16 @@ describe("a page's layout", () => {
 
         const { own: activity } = await visit('Halogen/Activity/Index', { resource: { navigationLabel: 'Activity' } });
         expect(activity).toEqual([AppLayout, { title: 'Activity' }]);
+    });
+
+    it('waits for the messages that the page names, which word its first render', async () => {
+        const messages = { 'auth.login.title': 'Đăng nhập', 'layout.direction': 'ltr' };
+        const catalogUrl = `data:text/javascript,${encodeURIComponent(`export default ${JSON.stringify(messages)};`)}`;
+        const { own } = await visit('Halogen/Auth/Login', {
+            panel: { ...panel, catalogUrl },
+            form: { components: [] },
+        });
+        expect(own).toEqual([AuthLayout, expect.objectContaining({ title: 'Đăng nhập' })]);
     });
 
     it("is the panel's on a member's error page, and none on anyone else's", async () => {
@@ -199,9 +214,8 @@ describe("a host's page that doesn't render", () => {
     // As a member visits it.
     async function missingPage(name: string, assetModules: string[]) {
         const props = {
-            panel: { path: '/admin', locale: 'en', navigation, assetModules },
+            panel: { path: '/admin', locale: 'en', catalogUrl: english, navigation, assetModules },
             auth: { user: { name: 'Ada' } },
-            translations,
         };
         vi.mocked(usePage).mockReturnValue({ url: '/admin/calendar', props } as unknown as ReturnType<typeof usePage>);
         const Component = await resolve(name, {
@@ -254,9 +268,9 @@ describe("a page's render hooks", () => {
             panel: {
                 path: '/admin',
                 locale: 'en',
+                catalogUrl: english,
                 renderHooks: [{ hook: 'pageHeaderHeadingAfter', component: 'ReadingTime', props: { minutes: 6 } }],
             },
-            translations,
         };
         let isResolved = false;
         const resolving = resolve('PlainPage', {

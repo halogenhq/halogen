@@ -42,7 +42,7 @@ A resource schema contains `v: 1`; the same schema can be rendered independently
 - [Channels, events and broadcast payloads](broadcasts.md)
 - [Expressions and field-state evaluation](expressions.md)
 - [Message catalog and translation keys](catalog.md)
-- [Icon names and wire values](icons.md)
+- [Icon names and drawings](icons.md)
 
 ### Frontend reference
 

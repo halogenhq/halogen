@@ -1,6 +1,7 @@
 import {
     UNDO_ACTION,
     forgetUndo,
+    keepIconNodes,
     requestToaster,
     toastPanelPath,
     undoUrl,
@@ -50,8 +51,10 @@ export async function toast({
     color,
     duration,
     actions,
+    iconNodes,
     button,
 }: Notification & { id?: string; button?: ToastButton }): Promise<void> {
+    keepIconNodes({ iconNodes });
     requestToaster();
     const [{ toaster }, parts] = await Promise.all([
         import('@/components/toaster'),

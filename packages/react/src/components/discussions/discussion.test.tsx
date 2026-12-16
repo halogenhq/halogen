@@ -4,10 +4,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import axe from 'axe-core';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { DiscussionMessage } from '@/components/discussions/discussion-message';
 import { DiscussionSheet } from '@/components/discussions/discussion-sheet';
+import { english } from '@/test/catalog';
 
 const requests = vi.hoisted(() => ({
     fetchThread: vi.fn(),
@@ -21,7 +21,7 @@ vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
     usePage: () => ({
         url: '/admin/posts/1',
-        props: { panel: { locale: 'en', timezone: 'UTC' }, translations, auth: { user: { id: 1 } } },
+        props: { panel: { locale: 'en', catalogUrl: english, timezone: 'UTC' }, auth: { user: { id: 1 } } },
     }),
     useRemember: (initial: unknown) => useState(initial),
     usePoll: () => ({ start: vi.fn(), stop: vi.fn() }),

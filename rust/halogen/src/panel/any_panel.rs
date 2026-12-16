@@ -55,6 +55,15 @@ impl<U> AnyPanel<U> {
         i18n::replace(message, &[("count", &count)])
     }
 
+    // Where the browser loads the messages of the request's locale, at their hash. The panel's path holds no tenant, so
+    // every tenant's pages, and those on a tenant's own domain, load the same module.
+    pub(crate) fn catalog_url(&self) -> String {
+        let locale = i18n::locale();
+        let module = self.localization.translator.module(&locale);
+        let hash = module.map_or("", |module| &module.hash);
+        format!("{}/lang/{locale}.js?id={hash}", self.path)
+    }
+
     pub(crate) fn base_path(&self) -> String {
         format!("{}{}", self.path, self.tenant_path().unwrap_or_default())
     }

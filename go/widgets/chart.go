@@ -8,6 +8,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/schema"
 )
@@ -195,7 +196,10 @@ func (c *Chart) data(ctx context.Context, _ bind.WidgetRun) (any, error) {
 		return nil, err
 	}
 
-	return c.Schema(ctx), nil
+	chart := c.Schema(ctx)
+	chart.IconNodes = icons.Of(chart.EmptyState)
+
+	return chart, nil
 }
 
 // Dataset is a series of a chart's values.

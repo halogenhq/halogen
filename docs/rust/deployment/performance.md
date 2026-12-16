@@ -67,9 +67,9 @@ The cache key accounts for widget type, filters, user, location, table query and
 
 ## Use the panel's asset caching and compression
 
-Keep authenticated pages out of shared proxy caches. Content-hashed chunks, fonts and icons have a one-year immutable cache. Fixed-name entries and shared modules need the matching hash query for immutable caching. Otherwise they use `no-cache`, and a browser that has the file asks with its `ETag` and gets a 304.
+Keep authenticated pages out of shared proxy caches. Content-hashed chunks and fonts have a one-year immutable cache. Fixed-name entries, shared modules and the [messages of a locale](../../shared/catalog.md#the-catalogs-module) need the matching hash query for immutable caching. Otherwise they use `no-cache`, and a browser that has the file asks with its `ETag` and gets a 304.
 
-The renderer's scripts and stylesheets arrive compressed with Brotli at its highest level, which its build ran once, so the server sends them without compressing. A browser that doesn't accept Brotli gets them with gzip, compressed on the request.
+The renderer's scripts and stylesheets arrive compressed with Brotli at its highest level, which its build ran once, so the server sends them without compressing. It compresses each locale's messages with Brotli once. A browser that doesn't accept Brotli gets them with gzip, compressed on the request.
 
 The panel serves the files that it loads from your `public` directory too: the [compiled theme](../extending/themes.md#compile-a-custom-theme), the stylesheets, and an [asset module](../extending/asset-modules.md#loading-and-versions) with the chunks of its build. It compresses each with Brotli for the first browser that asks and keeps the result, and the browser keeps the file at its content hash for a year. A web server that answers from `public` before the application has to compress and cache those files itself.
 

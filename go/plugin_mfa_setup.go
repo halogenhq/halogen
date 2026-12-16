@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/accountflows"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -44,6 +45,7 @@ func (p *Panel[U]) showSetup(r *web.Request) *web.Response {
 	}
 	props := pages.AuthSetUpRequiredMultiFactorAuthentication{
 		MultiFactorAuthentication: state,
+		IconNodes:                 icons.Prop(state),
 		ContinueURL:               schema.Null[string](),
 	}
 	if p.factors.IsEnabled(user) {

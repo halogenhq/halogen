@@ -115,9 +115,9 @@ func TestTheRendererIsItsModulesTarget(t *testing.T) {
 func TestTheBundleArrivesCompressed(t *testing.T) {
 	renderer := react.New()
 	files := renderer.Bundle().Assets
-	icons, err := fs.Glob(files, "assets/icons/*.js")
-	if err != nil || len(icons) == 0 {
-		t.Fatalf("the bundle has no icons' chunks: %v", err)
+	anvil, err := fs.Glob(files, "assets/anvil-*.js")
+	if err != nil || len(anvil) != 1 {
+		t.Fatalf("the bundle has %d chunks of the anvil's icon: %v", len(anvil), err)
 	}
 	// app.js only imports it.
 	shell, err := fs.Glob(files, "assets/app-*.js")
@@ -128,7 +128,7 @@ func TestTheBundleArrivesCompressed(t *testing.T) {
 	for _, test := range []struct{ file, accepts, want string }{
 		{shell[0], "gzip, deflate, br, zstd", "br"},
 		{"app.css", "gzip, deflate, br, zstd", "br"},
-		{icons[0], "gzip, deflate, br, zstd", "gzip"},
+		{anvil[0], "gzip, deflate, br, zstd", "gzip"},
 		{shell[0], "gzip", "gzip"},
 		{"app.css", "br;q=0, gzip", "gzip"},
 		{shell[0], "identity", ""},

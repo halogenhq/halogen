@@ -3,7 +3,7 @@ use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Action, Color, Icon};
+use crate::{Action, Color, Icon, IconNodes};
 
 /// A message shown to the user as a toast, such as "Saved.", or kept in their notifications.
 #[serde_with::skip_serializing_none]
@@ -29,6 +29,10 @@ pub struct Notification {
     /// The links under the body, such as "View" for the record that the notification is about.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<Action>,
+    /// The drawings of the icons that the notification names, when it arrives on its own rather than in
+    /// a list, which carries its notifications'.
+    #[serde(default, skip_serializing_if = "IconNodes::is_empty")]
+    pub icon_nodes: IconNodes,
 }
 
 /// How a [`Notification`] is shown: its color and icon.
@@ -178,6 +182,10 @@ mod tests {
                 mark_as_read: true,
                 ..Action::default()
             }],
+            icon_nodes: IconNodes::from([(
+                "download".into(),
+                vec![IconElement("path".into(), [("d".into(), "M12 15V3".into())].into())],
+            )]),
         });
         assert_eq!(
             notification,
@@ -196,6 +204,7 @@ mod tests {
                     "url": "/exports/1",
                     "markAsRead": true,
                 }],
+                "iconNodes": { "download": [["path", { "d": "M12 15V3" }]] },
             })
         );
     }
@@ -221,6 +230,7 @@ mod tests {
             icon_color: None,
             duration: None,
             actions: Vec::new(),
+            icon_nodes: IconNodes::new(),
         };
         let stored = round_trip(DatabaseNotification {
             id: "01J0".into(),

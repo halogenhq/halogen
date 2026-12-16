@@ -42,7 +42,7 @@ use crate::{PanelId, PanelUser};
 
 // A fixed segment beats a resource's or a page's `/{slug}` whatever the method, so a slug among them would answer the
 // panel's route, or a `405`.
-pub(crate) const PANEL_SEGMENTS: [&str; 23] = [
+pub(crate) const PANEL_SEGMENTS: [&str; 24] = [
     "api",
     "logout",
     "auth",
@@ -61,6 +61,7 @@ pub(crate) const PANEL_SEGMENTS: [&str; 23] = [
     "access-tokens",
     "ai-clients",
     "locale",
+    "lang",
     "broadcasting",
     "user-menu",
     "tenant-menu",
@@ -342,6 +343,18 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     // A panel without pages serves its MCP server, its API and its probe alone.
     if !panel.has_ui {
         return;
+    }
+
+    // The messages are the same for everyone, so the route has no session and none of its cookies. A tenant's page asks
+    // for them on the host that it answers on.
+    let catalog = |route: &mut Router| {
+        route
+            .get(&format!("{}/lang/{{file}}", panel.path), assets::catalog::<U, I>)
+            .middleware(compression());
+    };
+    catalog(route);
+    if let Some(domain) = &panel.tenancy.domain {
+        route.domain(domain).group(catalog);
     }
 
     // Browsers send the reports without the page's cookies or CSRF token, so the route has no session.

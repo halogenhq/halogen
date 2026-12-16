@@ -4,9 +4,9 @@ import { HttpResponseError } from '@inertiajs/core';
 import { http, usePage } from '@inertiajs/react';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { useRecordModal } from '@/hooks/use-record-modal';
 import { toast } from '@/lib/toast';
+import { english } from '@/test/catalog';
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
@@ -41,7 +41,7 @@ beforeEach(() => {
         url: '/admin/posts',
         component: 'Halogen/Resources/Index',
         version: '1',
-        props: { panel: { path: '/admin', locale: 'en' }, translations },
+        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english } },
     } as unknown as ReturnType<typeof usePage>);
 });
 

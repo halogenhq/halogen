@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
@@ -70,7 +71,7 @@ func (a *Accounts[U]) showRegistration(r *web.Request) *web.Response {
 		form.Components = append(form.Components, component)
 	}
 
-	return inertia.RenderPage(pages.AuthRegister{Form: form, URL: urls.To(r, a.registrationPath()), LoginURL: urls.To(r, a.services.Login)})
+	return inertia.RenderPage(pages.AuthRegister{Form: form, IconNodes: icons.Prop(form), URL: urls.To(r, a.registrationPath()), LoginURL: urls.To(r, a.services.Login)})
 }
 
 func (a *Accounts[U]) register(r *web.Request) *web.Response {

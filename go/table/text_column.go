@@ -375,7 +375,7 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 	problems = append(problems, err)
 	text.Summarizers = summarizers
 	badge := format.Badge != nil && *format.Badge
-	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, action: c.action, summaries: summaries, render: render}
+	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, action: c.action, summaries: summaries, render: render}
 
 	return column, errors.Join(problems...)
 }

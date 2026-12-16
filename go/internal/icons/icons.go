@@ -1,0 +1,122 @@
+// Package icons holds the drawings of Lucide's icons, which a response sends
+// for the icons that it names. icon-nodes.json is CI's copy of lucide-static's
+// file at the release that the contract names, or an empty object until CI
+// writes it.
+package icons
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"strings"
+	"sync"
+
+	"go.laravel.com/inertia"
+
+	"halogenhq.dev/halogen/schema"
+)
+
+//go:embed icon-nodes.json
+var file []byte
+
+var drawings = sync.OnceValue(func() schema.IconNodes {
+	nodes := schema.IconNodes{}
+	if err := json.Unmarshal(file, &nodes); err != nil {
+		panic(fmt.Sprintf("halogen: icon-nodes.json holds no drawings: %v", err))
+	}
+
+	return nodes
+})
+
+// Of returns the drawings of the Lucide icons that values name, by the
+// contract's naming rule: an icon is a property named icon or ..Icon, or a
+// value of a map named icons. It returns nil when they name none.
+func Of(values ...any) schema.IconNodes {
+	var nodes schema.IconNodes
+	var tree any
+	// What doesn't encode fails where the response sends it.
+	if encoded, err := json.Marshal(values); err != nil || json.Unmarshal(encoded, &tree) != nil {
+		return nil
+	}
+	collect(&nodes, tree)
+
+	return nodes
+}
+
+// Named returns the drawings of icons, or nil when none is Lucide's.
+func Named(icons ...schema.Icon) schema.IconNodes {
+	var nodes schema.IconNodes
+	for _, icon := range icons {
+		add(&nodes, icon)
+	}
+
+	return nodes
+}
+
+// Prop returns a page's iconNodes, the drawings of the icons that values
+// name, which a partial reload that leaves them out doesn't collect.
+func Prop(values ...any) *inertia.Prop {
+	return inertia.Lazy(func(context.Context) (schema.IconNodes, error) { return Of(values...), nil })
+}
+
+func collect(nodes *schema.IconNodes, value any) {
+	switch value := value.(type) {
+	case []any:
+		for _, item := range value {
+			collect(nodes, item)
+		}
+	case map[string]any:
+		for name, property := range value {
+			icon, text := property.(string)
+			icons, object := property.(map[string]any)
+			switch {
+			case text && (name == "icon" || strings.HasSuffix(name, "Icon")):
+				add(nodes, schema.Icon(icon))
+			case object && name == "icons":
+				for _, icon := range icons {
+					name, _ := icon.(string)
+					add(nodes, schema.Icon(name))
+				}
+			default:
+				collect(nodes, property)
+			}
+		}
+	}
+}
+
+func add(nodes *schema.IconNodes, icon schema.Icon) {
+	drawing, ok := drawings()[icon]
+	if !ok {
+		return
+	}
+	if *nodes == nil {
+		*nodes = schema.IconNodes{}
+	}
+	(*nodes)[icon] = drawing
+}
+
+// Element is an SVG element of a drawing: its tag, such as path, and its
+// attributes.
+type Element struct {
+	Tag        string
+	Attributes map[string]string
+}
+
+// Elements returns the elements of drawing, in order, or nil for a drawing
+// that isn't one.
+func Elements(drawing jsontext.Value) []Element {
+	var pairs [][2]jsontext.Value
+	if json.Unmarshal(drawing, &pairs) != nil {
+		return nil
+	}
+	elements := make([]Element, len(pairs))
+	for i, pair := range pairs {
+		if json.Unmarshal(pair[0], &elements[i].Tag) != nil || json.Unmarshal(pair[1], &elements[i].Attributes) != nil {
+			return nil
+		}
+	}
+
+	return elements
+}

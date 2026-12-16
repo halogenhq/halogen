@@ -1,33 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { translator } from './i18n';
+import { wordsOf } from '../test/words';
 import { errorDescription, refusedWriteToasts } from './errors';
 
 describe('refusedWriteToasts', () => {
-    const t = translator({
-        translations: {
-            'errors.forbidden': 'Accès interdit',
-            'errors.server_error': 'Server error',
-            'errors.descriptions.server_error': 'Please try again.',
-        },
-    });
-    const translations = { 'errors.forbidden': 'Forbidden', 'errors.descriptions.not_found': 'It is gone.' };
-
-    it("uses the current page's catalog when the once prop is absent", () => {
-        const data = { props: { error: { status: 403, message: 'Accès refusé.' } } };
-        expect(refusedWriteToasts({ status: 403, data }, t)).toEqual([
-            { status: 'danger', title: 'Accès interdit', body: 'Accès refusé.' },
-        ]);
+    const t = wordsOf({
+        'errors.forbidden': 'Forbidden',
+        'errors.descriptions.not_found': 'It is gone.',
+        'errors.server_error': 'Server error',
+        'errors.descriptions.server_error': 'Please try again.',
     });
 
     it("words a 403 with the error page's title and the policy's message", () => {
-        const data = { props: { translations, error: { status: 403, message: 'Only moderators approve comments.' } } };
+        const data = { props: { error: { status: 403, message: 'Only moderators approve comments.' } } };
         expect(refusedWriteToasts({ status: 403, data }, t)).toEqual([
             { status: 'danger', title: 'Forbidden', body: 'Only moderators approve comments.' },
         ]);
     });
 
     it("words any other status with its description, apart from the server's message", () => {
-        const data = { props: { translations, error: { status: 404, message: 'Not Found' } } };
+        const data = { props: { error: { status: 404, message: 'Not Found' } } };
         expect(refusedWriteToasts({ status: 404, data }, t)[0].body).toBe('It is gone.');
     });
 
@@ -44,11 +35,9 @@ describe('refusedWriteToasts', () => {
 });
 
 describe('errorDescription', () => {
-    const t = translator({
-        translations: {
-            'errors.descriptions.forbidden': 'You may not open this page.',
-            'errors.descriptions.not_found': 'It is gone.',
-        },
+    const t = wordsOf({
+        'errors.descriptions.forbidden': 'You may not open this page.',
+        'errors.descriptions.not_found': 'It is gone.',
     });
 
     it("says a 403's and a 410's own message, and any other status's description", () => {

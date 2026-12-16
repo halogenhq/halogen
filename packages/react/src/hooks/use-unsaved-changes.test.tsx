@@ -3,8 +3,8 @@ import { followSession } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { english } from '@/test/catalog';
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
@@ -24,7 +24,7 @@ beforeEach(() => {
     // A panel without the prompts.
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/posts/1/edit',
-        props: { panel: { path: '/admin', locale: 'en' }, translations },
+        props: { panel: { path: '/admin', locale: 'en', catalogUrl: english } },
     } as unknown as ReturnType<typeof usePage>);
     vi.spyOn(router, 'visit').mockImplementation(() => {});
     stop = followSession({ show, dismiss: vi.fn() });

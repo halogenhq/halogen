@@ -86,6 +86,15 @@ async fn the_root_view_preloads_the_first_pages_chunks_before_the_script(app: Ap
     let script = html.find(r#"<script type="module" src="#).expect("the script");
     assert!(shell < page && page < form && form < script, "{html}");
     assert_eq!(html.matches("assets/shell.js").count(), 1, "{html}");
+    // The messages come first, at the hash that the browser keeps them under.
+    let catalog = html
+        .find(r#"<link rel="modulepreload" href="/admin/lang/en.js?id="#)
+        .unwrap_or_else(|| panic!("no preload of the messages: {html}"));
+    let tag = &html[catalog..catalog + html[catalog..].find('>').expect("the tag's end")];
+    assert!(
+        catalog < shell && tag.ends_with(&format!(r#" nonce="{nonce}""#)),
+        "{html}"
+    );
 }
 
 /// The files of the bundle that `html` prefetches, in order.

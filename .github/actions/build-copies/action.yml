@@ -1,5 +1,5 @@
 name: Build the copies
-description: Builds the npm workspaces, copies the bundle, the catalogs and the stubs into both backends, and uploads them.
+description: Builds the npm workspaces, copies the bundle, the catalogs, the icons' drawings and the stubs into both backends, and uploads them.
 inputs:
   name:
     description: The artifact's name.
@@ -19,10 +19,12 @@ runs:
           rust/halogen-react/dist
           rust/halogen-react/stubs
           rust/halogen/resources/lang/en.json
+          rust/halogen/resources/icon-nodes.json
           rust/examples/demo/public/build
           go/react/dist
           go/react/stubs
           go/lang/en.json
+          go/internal/icons/icon-nodes.json
           go/examples/demo/resources/lang/halogen
         if-no-files-found: error
         retention-days: 7

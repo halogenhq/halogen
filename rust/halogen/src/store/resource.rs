@@ -464,7 +464,7 @@ impl<R: StoreResource> StoreParts<R> {
             max_content_width: declaration.max_content_width,
             form_actions_are_sticky: declaration.form_actions_are_sticky,
             autosave: declaration.autosave,
-            breadcrumbs: Vec::new(),
+            ..schema::Resource::default()
         }
     }
 
@@ -492,6 +492,7 @@ impl<R: StoreResource> StoreParts<R> {
             can: BTreeMap::new(),
             record_urls: BTreeMap::new(),
             record_actions: BTreeMap::new(),
+            record_icon_nodes: schema::IconNodes::new(),
             bulk_actions: BTreeMap::new(),
             record_versions: BTreeMap::new(),
             groups: None,
@@ -560,6 +561,7 @@ impl<R: StoreResource> StoreParts<R> {
         };
         crate::macro_support::resolve_image_urls(&table, &mut records, <R::Model as Row>::KEY, &index.can).await?;
         table.render_values(&mut records);
+        index.record_icon_nodes = table.record_icon_nodes(&records, &index.record_actions);
         index.records = records;
         Ok(index)
     }

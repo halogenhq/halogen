@@ -35,6 +35,7 @@ mod hash;
 mod hooks;
 mod http;
 pub mod i18n;
+mod icon_nodes;
 pub mod import;
 #[doc(hidden)]
 pub mod macro_support;

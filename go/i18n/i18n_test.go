@@ -50,17 +50,15 @@ func TestAMessageIsTheLocalesThenEnglishs(t *testing.T) {
 	}
 }
 
-func TestRewordingEnglishChangesItsVersion(t *testing.T) {
-	translator := translator(t)
-	version := translator.Version("en")
-	if err := translator.Add("en", []byte(`{"resources.created": "Added."}`)); err != nil {
+func TestRewordingEnglishRewordsEveryLocaleThatFallsBackToIt(t *testing.T) {
+	translator := vietnamese(t)
+	if err := translator.Add("en", []byte(`{"resources.saved": "Kept."}`)); err != nil {
 		t.Fatal(err)
 	}
-	if got := translator.Message("en", "resources.created"); got != "Added." {
-		t.Errorf("the message is %q", got)
-	}
-	if translator.Version("en") == version {
-		t.Error("the version stays the same")
+	for _, locale := range []string{"en", "vi"} {
+		if got := translator.Message(locale, "resources.saved"); got != "Kept." {
+			t.Errorf("%s's message is %q", locale, got)
+		}
 	}
 }
 

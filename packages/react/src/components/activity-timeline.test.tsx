@@ -2,13 +2,16 @@
 import type { ActivityChange, ActivityEntry } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import translations from '@halogenhq/core/lang/en.json';
 import { ActivityChanges, activityLabel, actorName } from '@/components/activity-timeline';
+import { english } from '@/test/catalog';
 import { translator } from '@halogenhq/core';
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
-    usePage: () => ({ url: '/admin/posts/4', props: { panel: { locale: 'en', timezone: 'UTC' }, translations } }),
+    usePage: () => ({
+        url: '/admin/posts/4',
+        props: { panel: { locale: 'en', catalogUrl: english, timezone: 'UTC' } },
+    }),
 }));
 
 afterEach(cleanup);
@@ -46,7 +49,7 @@ describe('ActivityChanges', () => {
 
 describe('activityLabel', () => {
     it("counts a bulk run's records", () => {
-        const t = translator({ panel: { locale: 'en' } as never, translations });
+        const t = translator({ panel: { locale: 'en', catalogUrl: english } as never });
         const entry = { label: 'Publish', batchSize: 3 } as ActivityEntry;
         expect(activityLabel(entry, t)).toBe('Publish on 3 records');
         expect(activityLabel({ ...entry, batchSize: undefined }, t)).toBe('Publish');
@@ -55,7 +58,7 @@ describe('activityLabel', () => {
 
 describe('actorName', () => {
     it('names the client that acted as the actor', () => {
-        const t = translator({ panel: { locale: 'en' } as never, translations });
+        const t = translator({ panel: { locale: 'en', catalogUrl: english } as never });
         const entry = { actor: { name: 'Minh Nguyen' } } as ActivityEntry;
         expect(actorName(entry, t)).toBe('Minh Nguyen');
         expect(actorName({ ...entry, origin: { kind: 'mcp', client: 'Claude' } }, t)).toBe('Minh Nguyen via Claude');

@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"encoding/json/v2"
 	"net/url"
 	"slices"
 	"strconv"
@@ -44,6 +45,24 @@ func languagesClient(t *testing.T, configure func(panel *halogen.Panel[member]) 
 	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{configure(panel), renderer}})
 }
 
+// loadCatalog returns the messages of the module at url, whose default export
+// they are.
+func loadCatalog(t *testing.T, client *laraveltest.Client, url string) map[string]string {
+	t.Helper()
+	body := client.Get(url).AssertOK().Body
+	encoded, isModule := strings.CutPrefix(body, "export default ")
+	encoded, ends := strings.CutSuffix(encoded, ";\n")
+	if !isModule || !ends {
+		t.Fatalf("%s isn't a module with a default export:\n%s", url, body)
+	}
+	var messages map[string]string
+	if err := json.Unmarshal([]byte(encoded), &messages); err != nil {
+		t.Fatal(err)
+	}
+
+	return messages
+}
+
 func TestAPageSpeaksTheLocaleThatLocaleFuncPicks(t *testing.T) {
 	client := languagesClient(t, func(panel *halogen.Panel[member]) *halogen.Panel[member] { return panel })
 
@@ -55,16 +74,39 @@ func TestAPageSpeaksTheLocaleThatLocaleFuncPicks(t *testing.T) {
 		AssertProp("panel.formattingLocale", "vi").
 		AssertProp("panel.timezone", "Asia/Ho_Chi_Minh").
 		AssertProp("form.components.1.label", "Mật khẩu")
-	translations := page.Prop[map[string]string]("translations")
-	if translations["resources.created"] != "Đã tạo." || translations["resources.saved"] != "Saved." {
-		t.Errorf("the catalog holds %q and %q", translations["resources.created"], translations["resources.saved"])
+	messages := loadCatalog(t, client, page.Prop[string]("panel.catalogUrl"))
+	if messages["resources.created"] != "Đã tạo." || messages["resources.saved"] != "Saved." {
+		t.Errorf("the catalog holds %q and %q", messages["resources.created"], messages["resources.saved"])
 	}
 
 	english := client.WithHeader("Accept-Language", "fr").Get("/admin/login").AssertOK()
 	english.AssertProp("panel.locale", "en").AssertProp("form.components.1.label", "Password")
-	if got := english.Prop[map[string]string]("translations")["resources.created"]; got != "Created." {
+	if got := loadCatalog(t, client, english.Prop[string]("panel.catalogUrl"))["resources.created"]; got != "Created." {
 		t.Errorf("a French browser reads %q", got)
 	}
+}
+
+func TestTheBrowserKeepsTheMessagesUntilOneChanges(t *testing.T) {
+	url := func(translations string) (*laraveltest.Client, string) {
+		client := languagesClient(t, func(panel *halogen.Panel[member]) *halogen.Panel[member] {
+			return panel.Translations("en", []byte(translations))
+		})
+
+		return client, client.WithHeader("Accept-Language", "vi").Get("/admin/login").AssertOK().Prop[string]("panel.catalogUrl")
+	}
+	client, shipped := url(`{}`)
+	_, reworded := url(`{"resources.saved": "Kept."}`)
+	// vi has no message of its own for it, so en's is in its module.
+	if !strings.HasPrefix(shipped, "/admin/lang/vi.js?id=") || shipped == reworded {
+		t.Errorf("the module is at %s, and at %s once a message of en changes", shipped, reworded)
+	}
+
+	client.Get(shipped).AssertOK().
+		AssertHeader("Cache-Control", "public, max-age=31536000, immutable").
+		AssertHeaderMissing("Set-Cookie")
+	// A tab of another deploy's asks for a hash that this one lacks.
+	client.Get(reworded).AssertOK().AssertHeader("Cache-Control", "no-cache")
+	client.Get("/admin/lang/fr.js").AssertNotFound()
 }
 
 func TestAPanelWritesNumbersInItsFormattingLocale(t *testing.T) {

@@ -1,11 +1,12 @@
-import type { IconAlias, Icon as IconName } from '@halogenhq/core';
-import { registeredIcon } from '@halogenhq/core/registry';
+import { iconNode, type IconAlias, type Icon as IconName } from '@halogenhq/core';
+import { registeredIcon, type IconNode } from '@halogenhq/core/registry';
 import { Icon as NodeIcon, type LucideIcon, type LucideIconNode, type LucideProps } from 'lucide-react';
 import { Loading, Suspense } from '@/components/suspense';
 import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
 
-// Loaded on first use, since `DynamicIcon` brings the map of every icon to its chunk.
+// Draws a name that no response carried the drawing of, such as one that only a host's component gives, and loads on
+// first use, since it brings the map of every icon to its chunk.
 const DynamicIcon = lazyExport(() => import('lucide-react/dynamic'), 'DynamicIcon');
 
 // Starts the name of an icon of the host's asset module.
@@ -14,6 +15,11 @@ const CUSTOM = 'custom:';
 // Sized like the icon by the same styles.
 function Placeholder() {
     return <svg aria-hidden="true" width={24} height={24} />;
+}
+
+// React's children each need a key, which lucide's published drawings leave out.
+function keyed(node: IconNode) {
+    return node.map(([tag, attributes], key) => [tag, { ...attributes, key }] as LucideIconNode);
 }
 
 // The icon's drawing loads after its chunk, and counts as loading meanwhile.
@@ -26,13 +32,16 @@ function LoadingPlaceholder() {
     );
 }
 
-// A lucide icon loads in its own chunk, and a host's icon is drawn as lucide draws its own, with its place empty when
-// no asset module registers it.
+// A lucide icon is drawn from the server's drawing, and a host's as lucide draws its own, with its place empty when no
+// asset module registers it.
 export function Icon({ name, ...props }: LucideProps & { name: IconName }) {
     if (name.startsWith(CUSTOM)) {
         const node = registeredIcon(name.slice(CUSTOM.length));
-        return node ? <NodeIcon iconNode={node as LucideIconNode[]} aria-hidden="true" {...props} /> : <Placeholder />;
+        return node ? <NodeIcon iconNode={keyed(node)} aria-hidden="true" {...props} /> : <Placeholder />;
     }
+    const node = iconNode(name);
+    // Lucide takes the name for the class that its own components have.
+    if (node) return <NodeIcon icon={{ name, node: keyed(node) }} {...props} />;
     return (
         <Suspense fallback={<Placeholder />}>
             <DynamicIcon

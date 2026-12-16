@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
@@ -162,6 +163,7 @@ func (p *Panel[U]) tenantMenu(ctx context.Context, current tenant.Current) (sche
 	}); err != nil {
 		return schema.TenantMenu{}, err
 	}
+	menu.IconNodes = icons.Of(menu)
 
 	return menu, nil
 }

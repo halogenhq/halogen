@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import translations from '@halogenhq/core/lang/en.json';
 import { usePage } from '@inertiajs/react';
 import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
+import { catalogOf } from '@/test/catalog';
 
 afterEach(() => {
     cleanup();
@@ -14,16 +14,18 @@ describe('useListAnnouncement', () => {
     it("words what a list announces in the panel's language", () => {
         vi.mocked(usePage).mockReturnValue({
             props: {
-                panel: { locale: 'vi', formattingLocale: 'vi' },
-                auth: { user: null },
-                translations: {
-                    ...translations,
-                    'controls.pending': 'Đang tải',
-                    'controls.results.one': ':count kết quả',
-                    'controls.results.other': ':count kết quả',
-                    'controls.no_results': 'Không có kết quả',
-                    'controls.removed': 'Đã bỏ :label',
+                panel: {
+                    locale: 'vi',
+                    catalogUrl: catalogOf({
+                        'controls.pending': 'Đang tải',
+                        'controls.results.one': ':count kết quả',
+                        'controls.results.other': ':count kết quả',
+                        'controls.no_results': 'Không có kết quả',
+                        'controls.removed': 'Đã bỏ :label',
+                    }),
+                    formattingLocale: 'vi',
                 },
+                auth: { user: null },
             },
         } as unknown as ReturnType<typeof usePage>);
         const announce = renderHook(() => useListAnnouncement()).result.current;

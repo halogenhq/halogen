@@ -61,10 +61,6 @@ function schemaVersion(): Plugin {
     };
 }
 
-// Lucide's `DynamicIcon` loads each icon as its own chunk through a map of every icon. The chunk is named by its content
-// hash, which the panel serves `immutable`, so a browser fetches an icon once per release and never revalidates it.
-const iconModule = /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/;
-
 // Matches a module by a part of its path, whatever separates the directories.
 const modules = (...paths: string[]) => new RegExp(paths.join('|').replaceAll('/', '[\\\\/]'));
 
@@ -84,8 +80,9 @@ const groups = [
             '/lucide-react/dist/esm/(createLucideIcon|Icon|context|shared/)',
         ),
     },
-    // The icons that the renderer imports by name. Only the map of every icon imports the others.
-    { name: 'icons', test: iconModule, minShareCount: 2 },
+    // The icons that the renderer imports by name. Only the map of every icon imports the others, each as a chunk of its
+    // own, which `DynamicIcon` loads for a name that no response carries the drawing of.
+    { name: 'icons', test: modules('/lucide-react/dist/esm/icons/'), minShareCount: 2 },
     // What every page runs on, with Inertia and core, whose two entries the import map gives to a host's module.
     { name: 'app', test: modules('/core/src/(index|registry)\\.ts$', '/react/src/app\\.tsx$') },
     // What a guest page and the panel's layout both draw with: UI SDK's kernel and the primitives.
@@ -140,10 +137,6 @@ const groups = [
 // The contract's names of the stylesheet entries' CSS, which Rolldown names after the entries.
 const stylesheets: Record<string, string> = { 'stylesheet.css': 'app.css', 'fonts.css': 'fonts.css' };
 
-function isIcon({ facadeModuleId }: { facadeModuleId: string | null }): boolean {
-    return facadeModuleId !== null && iconModule.test(facadeModuleId);
-}
-
 export default defineConfig({
     base: '/vendor/halogen-react/',
     publicDir: false,
@@ -173,9 +166,6 @@ export default defineConfig({
         manifest: 'manifest.json',
         // Every font is a file of its own: the panel's `font-src 'self'` refuses a `data:` URL.
         assetsInlineLimit: 0,
-        // An icon needs only Lucide's runtime, which every page has loaded, so the map of every icon lists no chunks to
-        // preload with it.
-        modulePreload: { resolveDependencies: (file, deps) => (file.startsWith('assets/icons') ? [] : deps) },
         rolldownOptions: {
             preserveEntrySignatures: 'strict',
             input: {
@@ -192,8 +182,6 @@ export default defineConfig({
             },
             output: {
                 entryFileNames: '[name].js',
-                chunkFileNames: (chunk) =>
-                    isIcon(chunk) ? 'assets/icons/[name]-[hash].js' : 'assets/[name]-[hash].js',
                 // The stylesheets take the contract's names, which the panel loads at their `?id=` hashes.
                 assetFileNames: (asset) => stylesheets[asset.names[0]] ?? 'assets/[name]-[hash][extname]',
                 codeSplitting: { groups },

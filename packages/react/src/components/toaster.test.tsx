@@ -5,13 +5,15 @@ import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dismissToast, toast } from '@/lib/toast';
-import translations from '@halogenhq/core/lang/en.json';
 import { Toaster, toaster } from '@/components/toaster';
+import { english } from '@/test/catalog';
 
 beforeAll(() => {
     // The `Toaster` renders beside the page and reads the panel's messages from the visit that showed it.
     document.dispatchEvent(
-        new CustomEvent('inertia:navigate', { detail: { page: { props: { panel: { locale: 'en' }, translations } } } }),
+        new CustomEvent('inertia:navigate', {
+            detail: { page: { props: { panel: { locale: 'en', catalogUrl: english } } } },
+        }),
     );
 });
 

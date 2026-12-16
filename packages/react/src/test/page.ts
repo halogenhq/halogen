@@ -18,8 +18,7 @@ export function reload(page: SharedPage, props: Record<string, unknown>): Shared
     return { ...page, props: { ...page.props, ...props } };
 }
 
-// A visit's page, whose props come anew as JSON, but for the catalog, which the browser keeps.
+// A visit's page, whose props come anew as JSON.
 export function visit(page: SharedPage, props: Record<string, unknown> = {}): SharedPage {
-    const { translations, ...rest } = page.props;
-    return { ...page, props: { ...JSON.parse(JSON.stringify(rest)), translations, ...props } };
+    return { ...page, props: { ...JSON.parse(JSON.stringify(page.props)), ...props } };
 }

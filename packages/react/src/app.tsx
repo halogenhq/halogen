@@ -1,11 +1,15 @@
 import {
     isObject,
     cspNonce,
+    directionOf,
     followPage,
     followSession,
     hasToasts,
     isMember,
     isSafeUrl,
+    keepIconNodes,
+    keepPageIconNodes,
+    loadCatalog,
     refusalToast,
     subscribeToToasts,
     trackVisits,
@@ -48,9 +52,8 @@ let current: Partial<SharedProps> = {};
 // The server writes `<html lang dir>` on the first page only.
 function followLocale({ detail: { page } }: { detail: { page: Page<SharedPageProps> } }) {
     current = page.props;
-    const { panel, translations } = page.props;
-    document.documentElement.lang = panel?.locale ?? 'en';
-    document.documentElement.dir = translations?.['layout.direction'] ?? 'ltr';
+    document.documentElement.lang = page.props.panel?.locale ?? 'en';
+    document.documentElement.dir = directionOf(translator(page.props));
 }
 initializeAppearance();
 trackVisits();
@@ -60,6 +63,7 @@ router.on('navigate', followLocale);
 router.on('success', followLocale);
 // Every toast that the request sent, in its order, such as a save's and its hook's.
 router.on('flash', ({ detail: { flash } }) => {
+    keepIconNodes(flash);
     flash.toasts?.forEach((notification) => void toast(notification));
     // An action's run that opens its URL in a new tab, which the server checked as it checks every URL it leads to.
     if (flash.openUrl && isSafeUrl(flash.openUrl)) window.open(flash.openUrl, '_blank', 'noopener,noreferrer');
@@ -68,6 +72,7 @@ router.on('flash', ({ detail: { flash } }) => {
 // rather than the error page that the response renders.
 router.on('httpException', ({ detail: { response } }) => {
     const flash = isObject(response.data) ? (response.data as Partial<Page>).flash : undefined;
+    keepIconNodes(flash);
     const refusal = refusalToast(current.panel, translator(current), response.status);
     const notifications = response.status === 429 && flash?.toasts?.length ? flash.toasts : refusal ? [refusal] : [];
     if (notifications.length === 0) return;
@@ -89,7 +94,10 @@ function Toasts() {
 
 void createInertiaApp({
     resolve: async (name, page) => {
-        if (page) startChunks(page);
+        if (page) {
+            startChunks(page);
+            keepPageIconNodes(page.props);
+        }
         const layout = layoutOf(name, page);
         // The host's components and pages render in the panel's layout, whose pages wait for its asset modules, and in
         // the login pages' only through the render hooks that guests get.
@@ -108,6 +116,7 @@ void createInertiaApp({
                   ),
               )
             : Promise.resolve();
+        const catalogUrl = page?.props.panel?.catalogUrl;
         const [component] = await Promise.all([
             name.startsWith('Halogen/')
                 ? halogenPage(name)
@@ -116,6 +125,8 @@ void createInertiaApp({
                 ? import('@/layouts/app-layout').then((module) => (errorLayout = module.default))
                 : null,
             modules,
+            // The page's words, in the locale that the visit brings.
+            catalogUrl ? loadCatalog(catalogUrl) : null,
         ]);
         return component;
     },

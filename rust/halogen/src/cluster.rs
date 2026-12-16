@@ -4,6 +4,7 @@
 use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use laravel::auth::Access;
 use laravel::inertia::{self, Props};
@@ -11,7 +12,9 @@ use laravel::prelude::*;
 
 use crate::PanelId;
 use crate::form::FileRules;
+use crate::http::memo;
 use crate::i18n::Label;
+use crate::icon_nodes;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation};
 use crate::panel::AnyPanel;
@@ -368,6 +371,41 @@ pub(crate) async fn sub_navigation_badges<U: PanelUser>(
     Ok(badges)
 }
 
+// Read once a request, however many of the page's props ask for it.
+fn member_items<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    cluster: ClusterInfo,
+    path: &str,
+) -> impl Future<Output = laravel::Result<Arc<Vec<schema::SubNavigationItem>>>> + Send + 'static {
+    memo::once(
+        (cluster.slug, path.to_owned()),
+        (panel.clone(), user.clone(), path.to_owned()),
+        move |(panel, user, path)| async move {
+            sub_navigation(&panel, &user, cluster.slug, Some(&path))
+                .await
+                .map(Arc::new)
+        },
+    )
+}
+
+/// The drawings of the icons in the sub-navigation of `cluster`, which the page at `path` joins, if it
+/// joins one.
+pub(crate) fn icon_nodes<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    cluster: Option<ClusterInfo>,
+    path: &str,
+) -> impl Future<Output = laravel::Result<schema::IconNodes>> + Send + 'static {
+    let items = cluster.map(|cluster| member_items(panel, user, cluster, path));
+    async move {
+        Ok(match items {
+            Some(items) => icon_nodes::of(&*items.await?),
+            None => schema::IconNodes::new(),
+        })
+    }
+}
+
 // Deferred, so that counting doesn't hold up the visit.
 pub(crate) async fn member_props<U: PanelUser>(
     panel: &AnyPanel<U>,
@@ -375,10 +413,10 @@ pub(crate) async fn member_props<U: PanelUser>(
     cluster: ClusterInfo,
     path: &str,
 ) -> laravel::Result<Props> {
-    let (items_panel, items_user, items_path) = (panel.clone(), user.clone(), path.to_owned());
+    let items = member_items(panel, user, cluster, path);
     let mut props = Props::new().with(
         "subNavigation",
-        inertia::lazy(async move || sub_navigation(&items_panel, &items_user, cluster.slug, Some(&items_path)).await),
+        inertia::lazy(async move || items.await.map(|items| items.to_vec())),
     );
     if Member::of(panel, cluster.slug).any(|member| member.badge(user).is_some()) {
         let listeners = badge_listeners(panel, user, cluster.slug).await?;

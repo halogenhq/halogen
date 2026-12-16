@@ -204,10 +204,13 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 ## Words and icons
 
 - **Text** is a key of `lang/en.json`, read with `useTranslator()` in a component and `translator(props)` in a layout, plurals included. The label of a host's declaration arrives resolved.
+- **The messages** are an ES module per locale, at the `panel.catalogUrl` of each page, with the host's overrides in it. `resolve` waits for core's `loadCatalog(url)` beside the page, so no render sees a key, and a visit that brings another locale has its words before the swap. Core's store (`catalog.ts`) keeps each module by its URL, which names its hash.
+- A test or a preview gives its messages with `registerCatalog(url, messages)`: `english` and `catalogOf(overrides)` of `src/test/catalog.ts`, and `wordsOf(locale, messages)` in core.
 - `i18next/no-literal-string` refuses an English word in the source. UI SDK's and the registry's own default texts are replaced at the call.
 - The neutral crate's tests check the keys that the backend looks up.
 - **Icons** are Lucide names, in `contract/v1/icons.schema.json` with the release that they come from. The contract's test compares them with the root's pinned `lucide-static`, and `lucide-react` is of the same release.
-- `Icon` loads a drawing in a chunk of its own, behind a placeholder of its size. `AliasedIcon` lets the panel replace a built-in's.
+- **An icon's drawing comes with its name**, in the `iconNodes` or `recordIconNodes` beside it, and core's `icon-nodes.ts` keeps it by name for the session. `keepPageIconNodes(props)` reads a page's in `resolve`, and `keepIconNodes(value)` a flash's, a broadcast's and, through `requestJson`, a JSON answer's. A new prop that loads by itself and names icons needs its own map in the contract.
+- `Icon` draws a kept drawing, and a host's `custom:` one, with lucide-react's `<Icon>`. Lucide's `DynamicIcon` and its map load for any other name, such as a host component's. The map on a built-in page means that a prop lacks its drawings. `AliasedIcon` lets the panel replace a built-in's.
 
 ## The bundle
 
@@ -228,7 +231,8 @@ Inertia's live props run over the Pusher protocol, which Reverb speaks (D28, D33
 | The panel's other pages | When the browser is idle, by the document's `prefetch` links |
 | The controls, charts and tables that the props name | With the page's own code: `resolve` calls `startChunks` of `lib/page-chunks.ts`, which waits for none. `form/form-chunks.ts` maps the controls |
 | An action's dialog | With the intent: `startsAction` of `actions/action-chunks.ts` starts it on pointer down and focus. Its data starts with the click |
-| An icon that the panel names | As it draws, in a chunk of its own |
+| The page's messages | With the document's own links: both backends preload the module first, and `resolve` waits for it |
+| An icon that no response carries the drawing of | As it draws, in a chunk of its own, after Lucide's map |
 
 A part that loads on use joins the map of its kind, so that one import serves both `lazyExport` and the early start.
 
@@ -256,6 +260,7 @@ A backend's package carries real files of the frontend, so that a checkout serve
 | `packages/react/dist/panel` | `rust/halogen-react/dist`, `go/react/dist` |
 | `packages/react/stubs` | `rust/halogen-react/stubs`, `go/react/stubs` |
 | `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json`, `go/lang/en.json` |
+| `node_modules/lucide-static/icon-nodes.json` | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` |
 | `rust/examples/demo/resources/lang/halogen` | `go/examples/demo/resources/lang/halogen` |
 | The demo's theme and asset module | `rust/examples/demo/public/build` |
 

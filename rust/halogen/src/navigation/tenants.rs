@@ -1,4 +1,5 @@
 use crate::PanelUser;
+use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::schema::{self, Icon};
 
@@ -50,7 +51,7 @@ async fn tenant_menu<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Re
             ..schema::MenuItem::default()
         }))
     };
-    Ok(schema::TenantMenu {
+    let mut menu = schema::TenantMenu {
         without_switcher: !panel.tenancy.has_switcher,
         items,
         profile: link(panel.tenancy.profile, false).await?,
@@ -61,7 +62,10 @@ async fn tenant_menu<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Re
             ..schema::MenuItem::default()
         }),
         registration: link(panel.tenancy.registration, true).await?,
-    })
+        icon_nodes: schema::IconNodes::new(),
+    };
+    menu.icon_nodes = icon_nodes::of(&menu);
+    Ok(menu)
 }
 
 pub(crate) async fn tenants<U: PanelUser>(

@@ -75,19 +75,45 @@ func (f PublicFile) handler(app config.App) web.Handler {
 			if err != nil {
 				return web.Abort(http.StatusNotFound)
 			}
-			read = newContents(plain)
+			read = contentsOf(plain)
 			// In debug mode a build may rewrite the file while the server runs.
 			if !app.Debug {
 				kept.Store(read)
 			}
 		}
 		file := bundle.File{Name: f.URL, Hash: read.hash, NamedByContent: f.NamedByContent, Contents: read.plain}
-		if !app.Debug && bundle.Accepts(req.Header, "gzip") {
-			file.Contents, file.Encoding = read.gzip(), "gzip"
+		if app.Debug {
+			return file.Serve(req)
 		}
 
-		return file.Serve(req)
+		return read.serve(req, file)
 	}
+}
+
+// Generated is a file that the panel makes as it boots, such as the messages
+// of a locale, and serves at its own URL with the file's hash as its ?id=.
+type Generated struct {
+	name     string
+	contents *contents
+}
+
+// Generate returns the file name, whose extension gives its content type,
+// with the contents plain.
+func Generate(name string, plain []byte) Generated {
+	return Generated{name: name, contents: contentsOf(plain)}
+}
+
+// Hash returns the content hash of the file, the ?id= at which a browser
+// keeps it for good.
+func (g Generated) Hash() string {
+	return g.contents.hash
+}
+
+// Serve answers req with the file, which is compressed once. A request whose
+// ?id= isn't the file's hash, as of a page that another deploy rendered, gets
+// the file too, and the browser asks for it again the next time.
+func (g Generated) Serve(req *web.Request) *web.Response {
+	return g.contents.serve(req, bundle.File{Name: g.name, Hash: g.contents.hash, Contents: g.contents.plain})
 }
 
 type contents struct {
@@ -98,10 +124,18 @@ type contents struct {
 	gzip func() []byte
 }
 
-func newContents(plain []byte) *contents {
+func contentsOf(plain []byte) *contents {
 	return &contents{plain: plain, hash: bundle.ContentHash(plain), gzip: sync.OnceValue(func() []byte {
 		return compressed(plain)
 	})}
+}
+
+func (c *contents) serve(req *web.Request, file bundle.File) *web.Response {
+	if bundle.Accepts(req.Header, "gzip") {
+		file.Contents, file.Encoding = c.gzip(), "gzip"
+	}
+
+	return file.Serve(req)
 }
 
 func compressed(plain []byte) []byte {
