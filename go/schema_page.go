@@ -498,6 +498,13 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
+		labels, err := pg.optionLabels(r, p, record)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if len(labels) > 0 {
+			props.OptionLabels = schema.NewNullable(labels)
+		}
 		if err := pg.showEntries(r, data, record, props.EntryURLs, pg.operation(true, denial == nil)); err != nil {
 			return web.Fail(err)
 		}

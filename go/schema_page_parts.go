@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -155,6 +156,7 @@ func (pg *schemaPage) partRoutes(p *panel, route *routing.Router) {
 	}
 	route.Post(path+"/form-actions/{action}", func(r *web.Request) *web.Response { return pg.formAction(p, r) }).Name(name + ".form-actions")
 	reading(route).Post(path+"/form-state", pg.formState).Name(name + ".form-state").Middleware(precognitionThrottle)
+	reading(route).Get(path+"/fields/{field}/options", func(r *web.Request) *web.Response { return pg.options(p, r) }).Name(name + ".fields.options")
 }
 
 func (pg *schemaPage) submitter(ctx context.Context) (schema.Operation, error) {
@@ -239,6 +241,76 @@ func (pg *schemaPage) formState(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(patch)
+}
+
+// A read-only select shows its choice from the page's option labels and never searches.
+func (pg *schemaPage) options(p *panel, r *web.Request) *web.Response {
+	operation, err := pg.submitter(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	reach, err := pg.reach(r, operation)
+	if err != nil {
+		return web.Fail(err)
+	}
+	field := r.PathValue("field")
+	owner, _, _ := strings.Cut(field, ".")
+	for path, input := range optionFields(pg.inputs) {
+		if path != field {
+			continue
+		}
+		if operation == schema.OperationView || !reach.isShown(owner) || !reach.isWritable(owner) {
+			return web.Abort(http.StatusForbidden)
+		}
+		query := optionsQueryOf(r)
+		if input.Related != nil {
+			pages := &resourcePages{panel: p}
+			if query.Related, err = pages.related(r, input.Related); err != nil {
+				return web.Fail(err)
+			}
+		}
+		options, err := input.Options(r, boundQuery(r, query))
+		if err != nil {
+			return web.Fail(err)
+		}
+		return web.JSON(nonNil(options))
+	}
+
+	return web.Abort(http.StatusNotFound)
+}
+
+func (pg *schemaPage) optionLabels(ctx context.Context, p *panel, record schema.ResourceRecord) (schema.OptionLabels, error) {
+	labels, err := itemOptionLabels(ctx, pg.inputs, func() (schema.ResourceRecord, error) { return record, nil })
+	if err != nil {
+		return nil, err
+	}
+	for _, input := range pg.inputs {
+		if input.OptionLabels == nil || input.Related == nil && !input.SearchResults {
+			continue
+		}
+		if input.Related != nil {
+			related, ok := p.resourceOf(input.Related)
+			if !ok {
+				continue
+			}
+			allowed, err := isAllowed(related.authorizeViewAny(ctx))
+			if err != nil {
+				return nil, err
+			}
+			if !allowed {
+				continue
+			}
+		}
+		label, ok, err := chosenLabel(ctx, input, record[input.Field.Column])
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			labels[input.Field.Column] = label
+		}
+	}
+
+	return labels, nil
 }
 
 func (pg *schemaPage) reach(ctx context.Context, operation schema.Operation) (reach, error) {

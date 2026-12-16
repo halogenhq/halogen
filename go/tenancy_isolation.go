@@ -31,7 +31,7 @@ func (p *panel) isolationTargets(resource *resource) testhook.IsolationTargets {
 }
 
 func (r *resource) relationshipsTo(model reflect.Type) (fields, filters []string) {
-	for path, input := range optionFields(r.inputs, "") {
+	for path, input := range optionFields(r.inputs) {
 		if input.Related == model {
 			fields = append(fields, path)
 		}

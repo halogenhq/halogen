@@ -57,7 +57,7 @@ For a second task on a product, register `ShelfPage()` with `Page`. Its `Shelf` 
 
 The select's `Relationship` asks `GET /admin/products/{product}/shelf/fields/category_id/options`. Search sends `?search=` and dependent options send `?parent=`. The categories resource gives the scope and checks `ViewAny`, and the user picks an offered category or keeps the current one. Without a categories resource on the panel, or for a user whom its `ViewAny` denies, the route answers `403`.
 
-The options route checks the page's abilities and its save's. A hidden or locked field is a `403`, as is any field of a page that the user may only read, and an unknown field is a `404`. The SKU's check, `UniqueIn`, ignores this product and keeps to the tenant's products when a resource that tenants own keeps them.
+The page loads with the current category's name, unless the categories' `ViewAny` denies the user. The options route checks the page's abilities and its save's. A hidden or locked field is a `403`, as is any field of a page that the user may only read, and an unknown field is a `404`. The SKU's check, `UniqueIn`, names the products' column, ignores this product and keeps to the tenant's products when a resource that tenants own keeps them.
 
 The [upload](../forms/file-upload.md) goes to `POST /admin/uploads` with the page's path, such as `products/aria-headphones/shelf`, in `page`. The token belongs to that page and field, and the save keeps the file in `manuals` on the public disk.
 

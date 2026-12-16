@@ -105,6 +105,49 @@ func TestAPagesLiveFieldAndUploadFollowItsSubmit(t *testing.T) {
 	client.Disk("public").AssertExists(*booked.Slip)
 }
 
+// restock orders a category's products again.
+type restock struct {
+	CategoryID int64            `json:"category_id"`
+	Category   *models.Category `json:"category,omitzero" model:"belongs_to"`
+}
+
+func TestASchemaPagesSelectOffersTheCategoriesToWhomMaySubmit(t *testing.T) {
+	var chosen int64
+	restocks := halogen.NewPage[restock]("Restock", policies.ViewPanel).
+		Form(func(r *restock) *form.Form {
+			return form.New(form.NewSelect(&r.CategoryID).Relationship(&r.Category, "name").Required())
+		}).
+		MountFunc(func(context.Context, *models.User) (*restock, error) { return &restock{CategoryID: chosen}, nil }).
+		SubmitFor(policies.UpdateSettings).
+		SubmitFunc(func(_ context.Context, _ *models.User, r restock) (*halogen.Notification, error) {
+			chosen = r.CategoryID
+
+			return nil, nil
+		})
+	client := tests.New(t, withPanel(shop.Panel().Pages(restocks)))
+	user := client.Create(factories.User)
+	member := client.Create(factories.User.State(factories.Staff))
+	admin, staff := client.ActingAs(&user).Client, client.ActingAs(&member).Client
+	category, err := model.Query[models.Category]().OrderBy("id").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	chosen = category.ID
+	const page = "/admin/restock"
+
+	staff.Get(page).AssertOK().
+		AssertPropMissing("page.submit").
+		AssertProp("optionLabels.category_id", category.Name)
+	options := page + "/fields/category_id/options?search=" + url.QueryEscape(category.Name)
+	if found := admin.GetJSON(options).AssertOK().JSON[[]schema.SelectOption](); !offers(found, category.Name) {
+		t.Errorf("the search for %s finds %v", category.Name, found)
+	}
+	staff.GetJSON(options).AssertForbidden()
+	admin.GetJSON(page + "/fields/no_such_field/options").AssertNotFound()
+
+	admin.From(page).PatchJSON(page, map[string]any{"category_id": 0}).AssertInvalid("category_id")
+}
+
 func TestARecordPageLoadsOptionsAndKeepsItsUpload(t *testing.T) {
 	products := shop.Products().RecordSubNavigation(panels.NewSubNavigation[models.Product]().Edit().Page(shelf.ShelfPage()))
 	client := tests.New(t, withPanel(halogen.NewPanel("admin", policies.ViewPanel).
@@ -122,6 +165,7 @@ func TestARecordPageLoadsOptionsAndKeepsItsUpload(t *testing.T) {
 
 	admin.Get(page).AssertOK().AssertInertia("Halogen/Pages/Show").
 		AssertProp("record.sku", product.SKU).
+		AssertProp("optionLabels.category_id", product.Category.Name).
 		AssertProp("page.submit", true).
 		AssertProp("subNavigation.1.url", page).
 		AssertProp("breadcrumbs.2.title", "Shelf")
