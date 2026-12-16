@@ -256,7 +256,8 @@ impl<R: StoreResource> StoreParts<R> {
             view: pages.view,
             create: pages.create,
             edit: pages.edit,
-            delete: lists(BuiltinActionName::Delete) || self.toolbar_actions.has_builtin(BuiltinActionName::Delete),
+            delete: record_lists.iter().any(|actions| actions.deletes_records())
+                || self.toolbar_actions.has_builtin(BuiltinActionName::Delete),
             actions: record_lists
                 .iter()
                 .any(|actions| !actions.record_action_names().is_empty())
