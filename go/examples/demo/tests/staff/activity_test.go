@@ -226,9 +226,9 @@ func TestAScriptsEditAndTheJobThatItQueuesReadViaTheAPI(t *testing.T) {
 	if queued := of("reindexed"); queued != origin {
 		t.Errorf("the job that the edit queued comes from %+v", queued)
 	}
-	assertActedThrough(t, c, "2", origin, editor.Name+" via the API")
+	assertActedThrough(t, c, "2", origin, editor.Name+" (Editor) via the API")
 
-	tests.As(t, c, models.RoleEditor).WithoutRedirects().PatchJSON("/admin/forge/posts/2", map[string]any{"seo_title": "By hand"}).AssertFound()
+	tests.As(t, c, models.RoleEditor).WithoutRedirects().PatchJSON("/admin/forge/posts/2", map[string]any{"title": "By hand"}).AssertFound()
 	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 2, func(e activitylog.Entry) bool {
 		return e.Event == "updated" && e.Origin == nil
 	})
@@ -246,5 +246,5 @@ func TestAnEditThroughClaudeReadsViaClaude(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	assertActedThrough(t, c, "2", claude, editor.Name+" via Claude")
+	assertActedThrough(t, c, "2", claude, editor.Name+" (Editor) via Claude")
 }
