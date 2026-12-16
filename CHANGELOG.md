@@ -86,6 +86,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a grouped list keeps its groups together while a full-text search ranks it.
 - Go: a panel's pages stay out of the application's own SSR server, which `INERTIA_SSR` sent them to.
 - Go: `make:halogen-resource --generate` and `make:halogen-exporter --generate` leave out a password and the columns that the model keeps out of JSON. With them the panel of a new application didn't boot.
+- Go: `halogen:install` says to run `go mod tidy`, without which the generated tests didn't compile.
 
 ## [0.4.0] - 2026-12-16
 

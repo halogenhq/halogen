@@ -43,6 +43,12 @@ In an interactive terminal, the installer then asks whether to star `halogenhq/h
 
 Follow the printed registration instructions in `bootstrap/app.go`. List the renderer before the panel in `Packages`, as in `Packages: []laravel.Package{react.New(), admin.Panel()}`, then hand the same panel to `Commands` as shown above. Shop also lists `admin.Notifications`, the table its panel's bell reads, which [Keep database notifications](../notifications/database.md) sets up.
 
+Then add the modules that the panel's test imports, which `go get` leaves out because only tests need them:
+
+```shell
+go mod tidy
+```
+
 At startup, the panel checks its declaration and its resources. If it finds configuration problems, the application stops with an error that lists each problem and its fix.
 
 ## Define panel entry
