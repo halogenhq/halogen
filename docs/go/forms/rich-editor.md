@@ -259,7 +259,9 @@ A collaborative editor in a panel without `CollaborationDrafts` fails the boot. 
 
 ## Rendering stored content [#rich_contentrender]
 
-`richcontent.NewRenderer` turns stored content into the HTML that a page shows: `HTML` takes stored HTML, and `Document` a stored JSON document. It sanitizes the content first. Give it the editor's custom blocks, extensions, link schemes and palette with its setters of the same names. A block that it doesn't declare drops out, and a mention shows as `@` and its label.
+`richcontent.NewRenderer` turns stored content into the HTML that a page shows: `HTML` takes stored HTML, and `Document` a stored JSON document. It sanitizes the content first. Give it the editor's custom blocks, extensions, link schemes, palette and attachment settings with its setters of the same names. A block that it doesn't declare drops out, and a mention shows as `@` and its label.
+
+An image that the content stores without a URL, as a private disk's, takes one of `FileAttachmentsDisk`, or of the default disk: a signed URL that lasts 30 minutes, or a public one on the disk named `public` or with `FileAttachmentsVisibility(form.FileVisibilityPublic)`. An image that has a URL keeps it.
 
 `Message` fills in an order email for a customer. It takes the customer's first name, and `MergeTagsFunc` returns each tag's value by its name:
 
