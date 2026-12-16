@@ -353,8 +353,10 @@ func DeleteAll(ctx context.Context, all []File) {
 // sections.sponsor.logo. With StoreFileNamesIn, the names column, a field
 // that names finds, holds the names that the files had on the user's
 // computer, from the record and the uploads, never from the input, and
-// written then holds it.
-func StoreForm(req *web.Request, target files.Target, written []bind.Input, names func(column string) (bind.Input, bool), scratch reflect.Value, stored schema.ResourceRecord) (*Stored, []bind.Input, error) {
+// written then holds it. items are the validated items of the lists of
+// related records by column: a save writes each record in part, so the files
+// of what it leaves as it is stay.
+func StoreForm(req *web.Request, target files.Target, written []bind.Input, names func(column string) (bind.Input, bool), scratch reflect.Value, stored schema.ResourceRecord, items map[string][]any) (*Stored, []bind.Input, error) {
 	if !slices.ContainsFunc(written, TakesUploads) {
 		return nil, written, nil
 	}
@@ -393,7 +395,7 @@ func StoreForm(req *web.Request, target files.Target, written []bind.Input, name
 			values[namesColumn] = fileNames(settled, uploaded, storedNames(decoded(stored[namesColumn]), retained))
 		}
 	}
-	held := map[string]*heldFiles{}
+	held, kept := map[string]*heldFiles{}, map[string]map[string]bool{}
 	if stored != nil {
 		storedValues := map[string]any{}
 		for _, list := range lists {
@@ -402,8 +404,10 @@ func StoreForm(req *web.Request, target files.Target, written []bind.Input, name
 		if err := holdItems(req, held, lists, storedValues, ""); err != nil {
 			return nil, written, err
 		}
+		if err := keepUnwritten(req, kept, lists, storedValues, items, ""); err != nil {
+			return nil, written, err
+		}
 	}
-	kept := map[string]map[string]bool{}
 	if err := s.items(lists, values, "", "", held, kept); err != nil {
 		return nil, written, err
 	}
@@ -426,13 +430,33 @@ func StoreForm(req *web.Request, target files.Target, written []bind.Input, name
 			}
 			written = append(written, input)
 		}
-		if err := setPlain(scratch.Elem().FieldByIndex(input.Field.Index), value); err != nil {
+		field := scratch.Elem().FieldByIndex(input.Field.Index)
+		submitted := reflect.ValueOf(field.Interface())
+		if err := setPlain(field, value); err != nil {
 			DeleteAll(req, settled.stored)
 			return nil, written, err
+		}
+		if input.Children != nil {
+			keepValues(input.Children, submitted, field)
 		}
 	}
 
 	return settled, written, nil
+}
+
+// A model's JSON leaves out the columns that it hides, such as a password, so only the files come from it.
+func keepValues(children *bind.Children, submitted, stored reflect.Value) {
+	for i := range submitted.Len() {
+		for _, input := range children.Inputs {
+			from, into := submitted.Index(i).FieldByIndex(input.Field.Index), stored.Index(i).FieldByIndex(input.Field.Index)
+			switch {
+			case input.Children != nil:
+				keepValues(input.Children, from, into)
+			case !TakesUploads(input):
+				into.Set(from)
+			}
+		}
+	}
 }
 
 func plain(value any) (any, error) {
@@ -733,6 +757,59 @@ func holdItems(ctx context.Context, held map[string]*heldFiles, lists []bind.Inp
 			}
 			if err := holdItems(ctx, held, nested, item, kindPath); err != nil {
 				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// A related record that no item carries goes, unless the repeater keeps it.
+func keepUnwritten(ctx context.Context, kept map[string]map[string]bool, lists []bind.Input, stored map[string]any, items map[string][]any, path string) error {
+	for _, list := range lists {
+		column, children := list.Field.Column, list.Children
+		records, _ := stored[column].([]any)
+		if children == nil {
+			continue
+		}
+		for _, entry := range records {
+			record, ok := entry.(map[string]any)
+			if !ok {
+				continue
+			}
+			key := children.KeyOf(record)
+			at := slices.IndexFunc(items[column], func(item any) bool { return key != "" && item.(bind.Item).Key == key })
+			if at < 0 && !children.Keeps {
+				continue
+			}
+			unwritten := maps.Clone(record)
+			if at >= 0 {
+				item := items[column][at].(bind.Item)
+				var nested []bind.Input
+				nestedItems := map[string][]any{}
+				for _, i := range item.Written {
+					input := item.Kind.Inputs[i]
+					delete(unwritten, input.Field.Column)
+					if input.Children != nil {
+						nested = append(nested, input)
+						nestedItems[input.Field.Column], _ = item.Wire.Elem().Field(i).Interface().([]any)
+					}
+				}
+				if err := keepUnwritten(ctx, kept, nested, record, nestedItems, path+column+"."); err != nil {
+					return err
+				}
+			}
+			held := map[string]*heldFiles{}
+			if err := holdItems(ctx, held, []bind.Input{list}, map[string]any{column: []any{unwritten}}, path); err != nil {
+				return err
+			}
+			for fieldPath, files := range held {
+				if kept[fieldPath] == nil {
+					kept[fieldPath] = map[string]bool{}
+				}
+				for _, file := range files.paths {
+					kept[fieldPath][file] = true
+				}
 			}
 		}
 	}

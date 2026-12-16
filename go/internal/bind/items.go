@@ -57,8 +57,10 @@ func (i *Items) Kind(block string) (*ItemKind, bool) {
 
 // Item is an item of a list once its values passed its form's rules: its
 // kind, and its values bound to the wire of its kind's inputs, a pointer to
-// a struct of a field per input, of which the item writes Written.
+// a struct of a field per input, of which the item writes Written. Key is
+// the key of the related record that the item carries, as text, or "".
 type Item struct {
+	Key     string
 	Kind    *ItemKind
 	Wire    reflect.Value
 	Written []int

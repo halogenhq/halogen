@@ -311,12 +311,31 @@ func (p *panel) partProblems(booted map[*resource]bool) []error {
 		if len(unlabeled) > 0 {
 			problems = append(problems, fmt.Errorf("halogen: %s has an empty label on %s: give each a label, as in Label(\"Publish\")", part.owner, strings.Join(unlabeled, ", ")))
 		}
-		for _, field := range unrelatedSelects(part.inputs, func(related reflect.Type) bool { _, ok := p.resourceOf(related); return ok }) {
+		hasResource := func(related reflect.Type) bool { _, ok := p.resourceOf(related); return ok }
+		for _, children := range unrelatedChildren(part.inputs, hasResource) {
+			problems = append(problems, fmt.Errorf("halogen: %s: its %s repeater writes the records of %s, which the panel has no resource of: add that model's resource, whose policy decides who writes them", part.owner, children.Relation.Name, children.Relation.Related))
+		}
+		for _, field := range unrelatedSelects(part.inputs, hasResource) {
 			problems = append(problems, fmt.Errorf("halogen: %s: its %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes", part.owner, field.Field.Column, field.Related))
 		}
 	}
 
 	return problems
+}
+
+func unrelatedChildren(inputs []bind.Input, hasResource func(reflect.Type) bool) []*bind.Children {
+	var found []*bind.Children
+	for _, input := range inputs {
+		if input.Children == nil {
+			continue
+		}
+		if !hasResource(input.Children.Relation.Related) {
+			found = append(found, input.Children)
+		}
+		found = append(found, unrelatedChildren(input.Children.Inputs, hasResource)...)
+	}
+
+	return found
 }
 
 func unrelatedSelects(inputs []bind.Input, hasResource func(reflect.Type) bool) []bind.Input {

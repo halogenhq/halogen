@@ -72,6 +72,7 @@ type Probe struct {
 	stepHooks   []StepHook
 	// Only a resource's create and edit form has wizard steps that may run an AfterValidation.
 	stepHooksAllowed bool
+	childrenAllowed  bool
 }
 
 // StepHook is a wizard step's AfterValidation: the step's label, the
@@ -93,6 +94,19 @@ func (p *Probe) AllowStepHooks() {
 // run its wizard steps' AfterValidation.
 func (p *Probe) AllowsStepHooks() bool {
 	return p.stepHooksAllowed
+}
+
+// AllowChildren lets a repeater that binds over the probe hold the model's
+// related records, as a resource's create and edit form does, and the items
+// of another such repeater.
+func (p *Probe) AllowChildren() {
+	p.childrenAllowed = true
+}
+
+// AllowsChildren reports whether a repeater that binds over the probe may
+// hold the model's related records.
+func (p *Probe) AllowsChildren() bool {
+	return p.childrenAllowed
 }
 
 // AddStepHook records hook, which the form that binds it takes with

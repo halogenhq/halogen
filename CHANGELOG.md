@@ -48,6 +48,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The CI of a generated plugin or theme refuses a literal color in a stylesheet's rules, with stylelint.
 - Go: the login and password reset pages of the application's own arrange and change the panel's fields, and answer every invalid field at once.
 - Go's `i18n.Translator.Label` gives the label of a message, which each request reads in its locale.
+- Go's `form.NewHasManyRepeater` edits the records of a has-many relationship as the items of a form. `OrderColumn` stores their order, and `AfterCreate`, `AfterSave`, `BeforeDelete` and `AfterDelete` run around each record's write.
 
 ### Changed
 
@@ -230,6 +231,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the page paints the tenant's row before the renderer's bundle runs, so the sidebar's items don't move as it starts.
 - Go: the Activity page lists the writes of a resource over a record store, where an entry of one failed the page with a `500`.
 - Go: the event of a store's save names the record by the key that it has after the save, where one that renamed a file named a file that was gone.
+- Go: an edit page whose record holds more items than a repeater or a builder processes answers `413`, and so does a save with such a list inside an item.
 - The Activity page links no entry to a resource that has no View page, where Rust's link led to a `404` and Go left the entry out.
 - Go: a page sends each user a resource's infolist, its rows' expansion and an action's modal and content without the fields, entries and layouts that `VisibleFor` hides from them, and with the fields that `EditableFor` keeps from them read-only. A list, a relation manager and a table widget sent every entry of the infolist, and a modal every field and entry.
 - Rust: an action's modal content leaves out the entries and layouts that `visible_for` hides from the user, where it sent each of them.

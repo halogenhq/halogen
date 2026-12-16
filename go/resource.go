@@ -27,6 +27,7 @@ import (
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/users"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
@@ -860,6 +861,7 @@ func queryText(value jsontext.Value) string {
 func (r *Resource[M, U]) Form[F FormSchema](build func(p *M) F) *Resource[M, U] {
 	r.engine.form = resolvedOver(func(probe *bind.Probe, p *M) (bind.Form, error) {
 		probe.AllowStepHooks()
+		probe.AllowChildren()
 		return build(p).BindForm(probe)
 	})
 
@@ -1465,7 +1467,16 @@ func (r *resource) find(ctx context.Context, key string) (any, error) {
 		return nil, err
 	}
 
-	return record, r.loadLinks(ctx, record)
+	return record, r.loadRelated(ctx, record)
+}
+
+// The edit page shows what its relationships' fields link, and the related records that its repeaters hold.
+func (r *resource) loadRelated(ctx context.Context, record any) error {
+	if err := r.loadLinks(ctx, record); err != nil {
+		return err
+	}
+
+	return loadChildren(ctx, r.inputs, record, false)
 }
 
 func (r *resource) loadLinks(ctx context.Context, record any) error {
@@ -1492,11 +1503,14 @@ func (r *resource) attributes(ctx context.Context, record any) (schema.ResourceR
 	if err != nil {
 		return nil, err
 	}
+	if err := r.itemsForProcessing(attributes); err != nil {
+		return nil, err
+	}
 	if err := r.addTitle(attributes, record); err != nil {
 		return nil, err
 	}
 	// A save compares the stored record's version, whatever the page shows.
-	version, err := r.recordVersion(ctx, record)
+	version, err := r.formVersion(ctx, record)
 	if err != nil {
 		return nil, err
 	}
@@ -1525,6 +1539,24 @@ func (r *resource) attributes(ctx context.Context, record any) (schema.ResourceR
 	attributes["version"] = jsontext.Value(encoded)
 
 	return attributes, nil
+}
+
+// A page can't send back more items than a save processes.
+func (r *resource) itemsForProcessing(attributes schema.ResourceRecord) error {
+	lists := map[string]any{}
+	for _, input := range r.inputs {
+		value := attributes[input.Field.Column]
+		if input.Items == nil || len(value) == 0 {
+			continue
+		}
+		var list any
+		if err := json.Unmarshal(value, &list); err != nil {
+			return err
+		}
+		lists[input.Field.Column] = list
+	}
+
+	return validate.ItemsForProcessing(r.inputs, lists)
 }
 
 func (r *resource) addTitle(attributes schema.ResourceRecord, record any) error {
