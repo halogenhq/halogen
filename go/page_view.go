@@ -288,7 +288,7 @@ func loadRelations[M any](ctx context.Context, stored *M, relations []bind.Relat
 		for i, relation := range loaded {
 			names[i] = relation.Name
 		}
-		if err := model.Load(ctx, stored, names...); err != nil {
+		if err := model.LoadMissing(ctx, stored, names...); err != nil {
 			return err
 		}
 	}
