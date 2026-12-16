@@ -74,13 +74,10 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The Go Forge's legs report without failing the run: the suite doesn't pass on Go yet, and P70 brings it there before
-  # the first Go tag (T70.44).
   scenarios:
     name: ${{ matrix.backend }} on ${{ matrix.engine }} (shard ${{ matrix.shard }})
     needs: forge
     if: ${{ !inputs.trace-only }}
-    continue-on-error: ${{ matrix.backend == 'go' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     permissions:
@@ -175,7 +172,6 @@ jobs:
     name: trace (${{ matrix.backend }})
     needs: forge
     if: ${{ !inputs.update-snapshots }}
-    continue-on-error: ${{ matrix.backend == 'go' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     permissions:
