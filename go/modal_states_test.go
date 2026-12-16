@@ -227,7 +227,7 @@ func consignmentResource(store *consignments, actions ...action.Item) *halogen.S
 		Policy(halogen.Policy[consignment, staffer]{ViewAny: func() auth.Ability[staffer] { return stamps }, Create: all, Update: each, Delete: each}).
 		Form(func(p *consignment) *form.Form { return form.New(form.NewTextInput(&p.Country)) }).
 		Table(func(p *consignment) *table.Table { return table.New(table.NewTextColumn(&p.Name)) }).
-		WithoutCreatePage().WithoutViewPage().EditHeaderActions().RecordActions(actions...)
+		WithoutCreatePage().EditHeaderActions().RecordActions(actions...)
 }
 
 func TestARunChecksTheChoicesOfAModalsSelectsWhoseOptionsTheServerFinds(t *testing.T) {
