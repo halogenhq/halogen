@@ -95,7 +95,9 @@ func (a *Accounts) Mount(route, guest, signedIn, member *routing.Router, service
 		route.Get("/email-change/revert", a.revertChange).Name("email-change.revert")
 	}
 	if a.Impersonation {
-		member.Get("/{impersonation}/{user}", a.start).Name("impersonation.start")
+		// A file of messages that the panel lacks is a 404 to a guest too, not the login page.
+		member.Get("/{impersonation}/{user}", a.start).Name("impersonation.start").
+			Where("impersonation", func(segment string) bool { return segment != "lang" })
 		signedIn.Delete("/impersonation", a.stop).Name("impersonation.stop")
 	}
 	member.Get("/confirm-password", a.showConfirmation).Name("confirm-password")
