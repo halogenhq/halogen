@@ -625,11 +625,11 @@ func TestADependentSelectOfARelatedRecordReadsAParentThatItsItemLeavesOut(t *tes
 
 	for city, valid := range map[string]bool{"han": true, "hue": true, "kyo": false} {
 		input := map[string]any{"nights": []any{map[string]any{"id": 2.0, "country": "jp", "city": city}}}
-		submitted, err := submittedItems(t.Context(), inputs, input, schema.OperationEdit)
+		submitted, err := validate.Submitted(t.Context(), inputs, input, bind.States{}, schema.OperationEdit)
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = new(resource).checkDependentOptions(t.Context(), inputs, submitted, stored)
+		err = validate.Choices(t.Context(), inputs, submitted, stored)
 		if invalid, ok := errors.AsType[*web.InputError](err); valid && err != nil || !valid && (!ok || invalid.Fields[0].Field != "nights.0.city") {
 			t.Errorf("%s answered %v", city, err)
 		}

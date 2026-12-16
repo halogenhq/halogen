@@ -183,6 +183,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go: the panel refuses to boot with a theme that loads a file its module lacks, one of the public directory, or one of an origin that the panel's Content Security Policy doesn't allow.
 - Go: a change to a stylesheet that a theme imports changes the panel's Inertia version.
 - The selection bar lies on the card's surface, with its bulk actions outlined beside the count, the destructive ones last, and a selected row is grey with a bar in the primary at its start, as a selected card has a border in the primary.
+- **Breaking:** Go: the panel refuses to boot with a modal's select whose options the server finds and that the resource's form lacks, which showed no option.
+- **Breaking:** Go: an action's run and a schema page's submit check what a dependent or searched select chose against its options.
 
 ### Fixed
 
