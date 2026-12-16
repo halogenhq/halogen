@@ -51,7 +51,7 @@ Each command runs as `laravel <command>`, and [Console commands](commands.md) li
 | `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component`, with `--column` or `--entry` |
 | A plugin's skeleton | `make:halogen-plugin`, with `--module` |
 | Publishing stubs | `halogen:stubs` |
-| `filament:optimize`, `filament:cache-components`, `filament:assets`, `filament:upgrade` | The renderer's assets are embedded in your binary. Build your own themes and asset modules before deployment. `go get halogenhq.dev/halogen` upgrades the panel and its renderer, which are packages of one module. |
+| `filament:optimize`, `filament:cache-components`, `filament:assets`, `filament:upgrade` | The renderer's assets are embedded in your binary. Build your own themes and asset modules before deployment. `go get halogenhq.dev/halogen/console` upgrades the panel and its renderer, which are packages of one module. |
 | `filament:check-translations` | The boot check: a catalog of `i18n.NewCatalog` needs every key in each panel locale, and `Translations` refuses a key that Halogen has no message for and keeps the English message of a key it leaves out |
 
 ## Panels

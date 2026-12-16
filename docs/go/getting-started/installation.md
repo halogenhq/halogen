@@ -15,10 +15,10 @@ Add a panel at `/admin` to your Laravel for Go application, then create a user a
 
 ## Add the dependencies and the commands [#add-the-dependencies-and-command-provider]
 
-Install the module that holds Halogen's panel, console commands and React renderer:
+Install the module that holds Halogen's panel, console commands and React renderer. Name its `console` package, which needs modules that the panel doesn't:
 
 ```shell
-go get halogenhq.dev/halogen
+go get halogenhq.dev/halogen/console
 ```
 
 Halogen's commands are a package. List it in `Packages` in `bootstrap/app.go`, as `Packages: []laravel.Package{console.New[models.User]()}`. It brings `halogen:install`, the `make:halogen-*` generators, `halogen:doctor` and the rest. The user type is the model that `make:halogen-user` creates.
