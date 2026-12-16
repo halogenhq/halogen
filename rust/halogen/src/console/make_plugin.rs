@@ -738,7 +738,7 @@ mod tests {
             lib.contains("config.discover(env!(\"CARGO_CRATE_NAME\"), env);"),
             "{lib}"
         );
-        assert!(!lib.contains("ServiceProvider"), "{lib}");
+        assert!(lib.contains("providers.add(LinkCheckerServiceProvider);"), "{lib}");
         assert!(
             lib.contains(r#"const BUNDLE: Embedded = laravel::embed!("dist");"#),
             "{lib}"

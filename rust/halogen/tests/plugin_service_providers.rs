@@ -3,7 +3,6 @@
 
 use std::fs;
 
-use halogen::testing::prelude::*;
 use halogen::{Panel, PanelId, PanelUser, Plugin, any_user, schema};
 use laravel::config::{Config, Env, Section};
 use laravel::container::{Inject, Registrar};
