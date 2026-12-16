@@ -149,3 +149,16 @@ func TestAViewPageLeavesOutTheLayoutsAndTheMissingImagesOfItsRecord(t *testing.T
 		AssertPropMissing("record.note").
 		AssertPropMissing("resource.infolist.components.1")
 }
+
+func TestAViewPageWithAnInfolistKeepsItsClustersBreadcrumb(t *testing.T) {
+	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}}
+	resource := clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions().ViewHeaderActions().
+		Cluster(halogen.NewCluster("Library")).
+		Infolist(func(c *clipping) *infolist.Infolist { return infolist.New(infolist.NewTextEntry(&c.Note)) })
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).Resources(resource)
+	editor := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).ActingAs(&staffer{ID: 1})
+
+	editor.Get("/admin/library/clippings/hanoi.png").AssertOK().AssertProp("resource.breadcrumbs.0.title", "Library")
+	editor.Get("/admin/library/clippings/hanoi.png/record-view").AssertOK().AssertJSONPath("resource.breadcrumbs.0.title", "Library")
+}
