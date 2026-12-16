@@ -127,10 +127,10 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 		if builtin == BuiltinForceDelete {
 			action.LabelKey = "actions.force_delete"
 		}
-		action.Schema.Icon, action.Schema.Color = schema.IconTrash, schema.ColorDanger
+		action.Schema.Icon, action.Schema.Color, action.Destructive = schema.IconTrash, schema.ColorDanger, true
 		action.Schema.RequiresConfirmation, action.Schema.ModalWidth = true, schema.WidthMD
 	case BuiltinDetach, BuiltinDissociate:
-		action.Schema.Icon, action.Schema.Color = schema.IconLinkOff, schema.ColorDanger
+		action.Schema.Icon, action.Schema.Color, action.Destructive = schema.IconLinkOff, schema.ColorDanger, true
 		action.Schema.RequiresConfirmation, action.Schema.ModalWidth = true, schema.WidthMD
 	case BuiltinCreate:
 		action.Schema.Icon = schema.IconPlus
@@ -183,6 +183,9 @@ type Action struct {
 	Kind    ActionKind
 	// Impersonates is whether the action is an accounts.ImpersonateAction.
 	Impersonates bool
+	// Destructive is whether the action destroys or unlinks what it runs on,
+	// which a client without the panel's pages asks the user about first.
+	Destructive bool
 	// Visible, when set, says whether the action shows on record.
 	Visible func(ctx context.Context, record any) bool
 	// Disabled, when set, says whether the action shows disabled on record.
