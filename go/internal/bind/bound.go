@@ -188,6 +188,9 @@ type Input struct {
 	// [TreeNode] returns it, so that a save refuses a parent that is the
 	// record or sits under it.
 	TreeNode func(ctx context.Context, key any) (parent any, found bool, err error)
+	// IgnoresRecord is whether a select of the form's own model leaves the
+	// record being edited out, so that a save refuses it.
+	IgnoresRecord bool
 	// Password is whether the field masks a password, which a schema page
 	// never shows from the data that its mount gives.
 	Password bool
@@ -375,6 +378,9 @@ type Table struct {
 	RecordColor func(record any) schema.Color
 	// RecordColorModel is the model whose records RecordColor reads.
 	RecordColorModel reflect.Type
+	// RecordURL, when set, gives each record the URL that its row links to
+	// in place of the record's page, or "" for a row that isn't a link.
+	RecordURL func(record any) string
 	// ReadOnlyFor, when set, reports whether the table is read-only for the
 	// user on ctx: it offers them no action and no selection, and the panel
 	// refuses their runs of its actions.

@@ -2,6 +2,7 @@ package audience
 
 import (
 	"bytes"
+	"fmt"
 	"net/http"
 	"reflect"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/xuri/excelize/v2"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
 	"go.laravel.com/queuetest"
@@ -143,6 +145,64 @@ func TestAModeratorMovedToTheEditorsDeskBeforeThePlanRunsExportsNoReader(t *test
 		}
 		t.Errorf("the plan wrote %s", path)
 	}
+}
+
+func TestAReaderWhoLeavesTheListWhileTheExportRunsIsLeftOutOfIt(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	readers, err := model.Query[models.Subscriber]().WhereEq("publication_id", forge.ID).OrderBy("id").Limit(2).Get(ctx)
+	if err != nil || len(readers) != 2 {
+		t.Fatalf("the seed's readers of The Forge: %v", err)
+	}
+	for i := range readers {
+		if err := model.Update(ctx, &readers[i], db.Values{"email": fmt.Sprintf("sponsor-%d@guild.example", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fake := queuetest.New(client)
+	admin := tests.As(t, client, models.RoleAdmin)
+	halogentest.Export(admin, "/admin/forge/subscribers", halogentest.ExportChoice{Columns: []string{"email"}, Query: "search=guild.example"}).AssertRedirect("/admin/forge/subscribers?search=guild.example")
+	client.Attempt(halogentest.QueuedExportPlan(t, fake, "subscribers")).AssertSucceeded()
+	batch := halogentest.AssertExportQueued(t, fake, "subscribers", 1)
+
+	// The second reader's address leaves the search between the plan and its range.
+	if err := model.Update(ctx, &readers[1], db.Values{"email": "elsewhere@reader.example"}); err != nil {
+		t.Fatal(err)
+	}
+	client.Attempt(batch.Jobs[0]).AssertSucceeded()
+	var parts []string
+	for path, err := range client.Disk("local").AllFiles(ctx, "halogen-files") {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasSuffix(path, ".part") {
+			part, err := client.Disk("local").Get(ctx, path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parts = append(parts, string(part))
+		}
+	}
+	if len(parts) != 1 || !strings.Contains(parts[0], "sponsor-0@guild.example") || strings.Contains(parts[0], "elsewhere") || strings.Contains(parts[0], "sponsor-1") {
+		t.Errorf("the range holds %q", parts)
+	}
+}
+
+func TestAnExportRefusesMoreReadersThanASelectionHolds(t *testing.T) {
+	client := tests.New(t)
+	admin := tests.As(t, client, models.RoleAdmin)
+	keys := make([]string, 1001)
+	for i := range keys {
+		keys[i] = strconv.Itoa(i + 1)
+	}
+	choice := halogentest.ExportChoice{Columns: []string{"email"}, Format: "csv", Keys: keys}
+	halogentest.Export(admin, "/admin/forge/subscribers", choice).AssertUnprocessable()
+	choice.Keys = keys[:1000]
+	halogentest.Export(admin, "/admin/forge/subscribers", choice).AssertOK()
 }
 
 func TestAModeratorMovedToTheEditorsDeskWhileTheExportRunsIsToldItFailed(t *testing.T) {

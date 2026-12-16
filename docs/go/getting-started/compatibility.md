@@ -24,7 +24,7 @@ Halogen's Go edition is the Go module `halogenhq.dev/halogen`. It follows the la
 
 ## Framework and package versions [#one-version-for-every-piece]
 
-One `go get halogenhq.dev/halogen` brings the panel, its builders, its console commands and the React renderer, since each is a package of the one module. The panel and the renderer always come from the same commit, and your application's `go.sum` records which one it resolved.
+One `go get halogenhq.dev/halogen/console` brings the panel, its builders, its console commands and the React renderer, since each is a package of the one module. The panel and the renderer always come from the same commit, and your application's `go.sum` records which one it resolved.
 
 Each Halogen minor runs on the Laravel for Go minor of the same number: Halogen 0.4 on Laravel for Go 0.4. The module's `go.mod` requires that minor's first release, and Go's minimum version selection keeps your application's own requirement when it's higher, so a 0.4 patch release works. Go sets no upper bound, so an application that requires Laravel for Go 0.5 builds Halogen 0.4 against it, which may not compile: take the Halogen minor of the same number instead. The [support policy](../../shared/support-policy.md#laravel-versions) lists each line's framework.
 

@@ -443,6 +443,7 @@ struct Request {
     from: Option<String>,
     json: Option<Value>,
     form: Option<Map<String, Value>>,
+    body: Option<String>,
     #[serde(default)]
     files: BTreeMap<String, File>,
     #[serde(default)]
@@ -537,6 +538,9 @@ impl Request {
                 })
                 .collect();
             request = request.form(fields);
+        }
+        if let Some(body) = &self.body {
+            request = request.body(body.clone());
         }
         for (field, file) in &self.files {
             let attachment = match (file.width, file.height, &file.content) {

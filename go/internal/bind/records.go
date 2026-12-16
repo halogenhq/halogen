@@ -52,6 +52,8 @@ type Choices struct {
 	Decorate []func(record any, option *schema.SelectOption)
 	Limit    int
 	Narrow   func(ctx context.Context, query rows.Rows) rows.Rows
+	// IgnoreRecord leaves out the record that the query's Record names.
+	IgnoreRecord bool
 }
 
 // NewRecords returns the options that choices describe.
@@ -63,6 +65,10 @@ func NewRecords(choices Choices) (Records, error) {
 	}
 	var keyColumn string
 	var title []int
+	routed, routeKey := key.Index, ""
+	if named, ok := choices.Model.New().(interface{ RouteKeyName() string }); ok {
+		routeKey = named.RouteKeyName()
+	}
 	columns := map[string]bool{}
 	for _, field := range db.Fields(t) {
 		if slices.Equal(field.Index, key.Index) {
@@ -70,6 +76,9 @@ func NewRecords(choices Choices) (Records, error) {
 		}
 		if field.Column == choices.Title {
 			title = field.Index
+		}
+		if field.Column == routeKey {
+			routed = field.Index
 		}
 		columns[field.Column] = true
 	}
@@ -159,11 +168,16 @@ func NewRecords(choices Choices) (Records, error) {
 			if err != nil {
 				return nil, err
 			}
-			found, err := OrderBy(ctx, q, choices.Title, false).Limit(cmp.Or(query.Limit, limit)).Get(ctx)
-			if err != nil {
-				return nil, err
+			most := cmp.Or(query.Limit, limit)
+			if !choices.IgnoreRecord || query.Record == "" {
+				found, err := OrderBy(ctx, q, choices.Title, false).Limit(most).Get(ctx)
+				return of(found), err
 			}
-			return of(found), nil
+			found, err := OrderBy(ctx, q, choices.Title, false).Limit(most + 1).Get(ctx)
+			found = slices.DeleteFunc(found, func(held any) bool {
+				return fmt.Sprint(reflect.ValueOf(held).Elem().FieldByIndex(routed).Interface()) == query.Record
+			})
+			return of(found[:min(len(found), most)]), err
 		},
 		Labels: func(ctx context.Context, values []string) ([]schema.SelectOption, error) {
 			if len(values) == 0 {
