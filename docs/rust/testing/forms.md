@@ -31,9 +31,20 @@ A hidden field can still appear in the schema, so check it with `assert_form_fie
 
 ## Change a live field
 
-Give `form_state::<R>(input)` the form's values as they stand. Change a field with `set(column, value)`, an item's with `set_item(list, index, column, value)` or a block's with `set_block_item`. For Edit, select `record(key)`. Send the request as the user, with `acting_as_past_challenge` where the panel asks for a second factor, and inspect the patch with `assert_set`, `assert_not_set` or `patch`. The hook writes nothing.
+A live field posts the form's state as the user changes it, and the answer holds what its `after_state_updated` changed. Pass the form's values as they stand to the helper of the form that holds the field:
 
-A denied write returns `403`. A missing hook, missing field or unreachable record returns `404`. The endpoint shares the live validation rate limit. Check a slug from `derive_from` [in the browser](browser-tests.md).
+| The field is in | Start from |
+|---|---|
+| A resource's form | `form_state::<R>(input)`, and `record(key)` for the edit form |
+| A schema page's form | `page_form_state::<P>(input)` |
+| A relation manager's form | `form_state(input)` of the manager, and `record(key)` for the edit modal |
+| A record action's modal | `action_form_state::<R, A>(key, input)`, or the manager's `action_form_state::<A>(key, input)` |
+| A bulk action's modal | `bulk_action_form_state::<R, A>(input)`, or the manager's `bulk_action_form_state::<A>(input)` |
+| The modal of an action on no record | `resource_action_form_state::<R, A>(input)` or `page_action_form_state::<P, A>(input)` |
+
+Change a field with `set(column, value)`, an item's with `set_item(list, index, column, value)` or a block's with `set_block_item`. Send the request as the user, with `acting_as_past_challenge` where the panel asks for a second factor, and inspect the patch with `assert_set`, `assert_not_set` or `patch`. The hook saves nothing, and an action's modal runs no action.
+
+The route answers `403` when the user may not save the form, run the action or change the field. A field without a hook, a hidden one and a record out of reach answer `404`. The route shares the live validation's rate limit. Check a slug from `derive_from` [in the browser](browser-tests.md).
 
 ## Fetch a relationship select's options
 

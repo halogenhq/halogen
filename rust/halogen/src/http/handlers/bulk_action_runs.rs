@@ -14,7 +14,8 @@ use crate::http::precognition::{self, Precognition};
 use crate::i18n::Label;
 use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
-use crate::resource::TableQuery;
+use crate::resource::pages::refuse_read_only;
+use crate::resource::{RunsOn, TableQuery};
 use crate::schema::{ActionItem, BuiltinActionName, Status};
 use crate::tenancy::Segments;
 use crate::{ActionResult, Notification, NotificationAction, Panel, Resource};
@@ -93,7 +94,7 @@ async fn run<U: PanelUser>(
     action: &str,
     input: ValidRequest<BulkActionRun>,
 ) -> laravel::Result<Response> {
-    crate::resource::pages::refuse_read_only(&**resource, user, action, crate::resource::pages::Run::Selection).await?;
+    refuse_read_only(&**resource, user, action, RunsOn::Selection).await?;
     let table = resource.schema().declared().table;
     let (run, request) = input.into_parts();
     let related = panel.related_resources(&**resource);

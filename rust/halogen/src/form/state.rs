@@ -265,6 +265,19 @@ pub(crate) async fn update_state(
     update_in(fields, access, operation, field, input, user, false).await
 }
 
+impl FormSpec {
+    pub(crate) async fn updated_state<U: Send + Sync + 'static>(
+        &self,
+        user: &U,
+        operation: Operation,
+        field: &str,
+        state: Map<String, Value>,
+    ) -> laravel::Result<FormStatePatch> {
+        let fields: Vec<_> = self.fields().collect();
+        update_state(&fields, &self.access(user).await?, operation, field, state, user).await
+    }
+}
+
 fn update_in<'a>(
     fields: &'a [&'a Field],
     access: &'a FieldAccess,
@@ -353,7 +366,8 @@ pub(crate) fn live_fields<'a>(fields: impl IntoIterator<Item = &'a Field>) -> Ve
         .collect()
 }
 
-// Only the forms of a resource, a schema page and a relation manager send their state.
+// Only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send
+// their state.
 pub(crate) fn live_fields_problem(form: &FormSpec, owner: &str) -> Option<String> {
     let names: Vec<String> = live_fields(form.fields())
         .into_iter()
@@ -361,8 +375,8 @@ pub(crate) fn live_fields_problem(form: &FormSpec, owner: &str) -> Option<String
         .collect();
     (!names.is_empty()).then(|| {
         format!(
-            "{owner} can't run the `after_state_updated` of {}: only the forms of a resource, a schema page and a \
-             relation manager send their state",
+            "{owner} can't run the `after_state_updated` of {}: only the forms of a resource, of a relation manager and \
+             of a schema page that submits, and an action's modal, send their state",
             names.join(", ")
         )
     })
@@ -525,12 +539,12 @@ mod tests {
         assert_eq!(
             live_fields_problem(&form().spec, "the record page `seo`'s form").unwrap(),
             "the record page `seo`'s form can't run the `after_state_updated` of `title`: only the forms of a \
-             resource, a schema page and a relation manager send their state"
+             resource, of a relation manager and of a schema page that submits, and an action's modal, send their state"
         );
         assert_eq!(
             live_fields_problem(&agenda().spec, "the record page `seo`'s form").unwrap(),
             "the record page `seo`'s form can't run the `after_state_updated` of `speakers.name`: only the forms of a \
-             resource, a schema page and a relation manager send their state",
+             resource, of a relation manager and of a schema page that submits, and an action's modal, send their state",
             "a live field of a list's items is named by its path"
         );
         assert!(

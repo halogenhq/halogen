@@ -1,8 +1,8 @@
 //! The meetups' actions. `AddSpeakers` and `AddSpeakersToSelected`: a repeater in an action's
 //! slide-over, whose items are validated with the item form's rules and keep only the values of its
-//! fields, whatever a direct request sends, and a tour that goes on every selected meetup or on none,
-//! even where the resource's writes run without the panel's transactions. "Duplicate as next month's
-//! meetup", which copies a meetup through its form.
+//! fields, whatever a direct request sends, a touring speaker whose name fills their talk, and a tour
+//! that goes on every selected meetup or on none, even where the resource's writes run without the
+//! panel's transactions. "Duplicate as next month's meetup", which copies a meetup through its form.
 
 use app::admin::actions::{AddSpeakers, AddSpeakersInput, AddSpeakersToSelected};
 use app::admin::resources::MeetupResource;
@@ -200,6 +200,42 @@ async fn a_tour_goes_on_every_selected_meetup_or_on_none(app: Application) -> la
         );
     assert!(Meetup::find_or_fail(hanoi.id).await?.speakers.0.is_empty());
     assert_eq!(Meetup::find_or_fail(full.id).await?.speakers.0, lineup);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_touring_speaker_brings_their_talk_into_the_modal(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    create!(Meetup::factory() {
+        title: "Rust Hanoi",
+        speakers: Json(vec![speaker("Ferris", 40, None)]),
+    })
+    .await?;
+    let adding = |name: &str, topic: &str| {
+        let guest = Speaker {
+            topic: topic.into(),
+            ..speaker("", 20, None)
+        };
+        app.halogen()
+            .tenant(&forge)
+            .bulk_action_form_state::<MeetupResource, AddSpeakersToSelected>(
+                FormData::new().set(AddSpeakersInput::speakers, vec![speaker("Corro", 20, None), guest]),
+            )
+            .set_item(AddSpeakersInput::speakers, 1, Speaker::name, name)
+            .acting_as_past_challenge(&moderator)
+    };
+
+    adding("Ferris", "")
+        .await
+        .assert_ok()
+        .assert_exact_json(json!({ "state": { "speakers.1.topic": "Rust", "speakers.1.minutes": 40 } }));
+    adding("Nobody", "").await.assert_ok().assert_exact_json(json!({}));
+    // What the organiser wrote stays.
+    adding("Ferris", "Unsafe Rust")
+        .await
+        .assert_ok()
+        .assert_exact_json(json!({}));
     Ok(())
 }
 
