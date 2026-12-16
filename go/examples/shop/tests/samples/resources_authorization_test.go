@@ -22,7 +22,7 @@ import (
 func TestTheReportSaysWhatTheStaffMayDo(t *testing.T) {
 	panel := shop.Panel()
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), shop.Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 	lines, err := authorization.AccessReport(client.Context(), panel, &staff)
@@ -45,7 +45,7 @@ func TestTheReportSaysWhatTheStaffMayDo(t *testing.T) {
 
 func TestAnUnverifiedAdminDoesntChangeTheProducts(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), shop.Notifications, shop.Panel().AuthorizeFunc(authorization.VerifiedCatalog)}
+		options.Packages = []laravel.Package{shop.Panel().AuthorizeFunc(authorization.VerifiedCatalog)}
 	}))
 	verified := client.Create(factories.User)
 	unverified := client.Create(factories.User, func(u *models.User) { u.EmailVerifiedAt = nil })
@@ -57,7 +57,7 @@ func TestAnUnverifiedAdminDoesntChangeTheProducts(t *testing.T) {
 func TestOnlyAnAdminCancelsAnOrder(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(authorization.Orders())
-		options.Packages = []laravel.Package{react.New(), panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	admin := client.Create(factories.User)
 	staff := client.Create(factories.User.State(factories.Staff))

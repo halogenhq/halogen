@@ -66,7 +66,7 @@ func Example() {
 	// An application lists the renderer that its renderer's package constructs.
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", ViewPanel).Renderer(renderer).Resources(products)
-	_ = laravel.Options{Packages: []laravel.Package{renderer, panel}}
+	_ = laravel.Options{Packages: []laravel.Package{panel}}
 
 	fmt.Println(panel.Check())
 	// Output: <nil>

@@ -94,7 +94,7 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 	panel := halogen.NewPanel("admin", all).Renderer(renderer).Resources(posts, archive()).
 		CustomPages(halogen.NewCustomPage(links{posts, build, archive})).
 		AssetModules(testModule(renderer).Pages("Links"))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
 
 	editor.Get("/admin/links").AssertOK().
@@ -118,7 +118,7 @@ func TestACloneIsAResourceOfItsOwnThatMayCreateNothing(t *testing.T) {
 	archived := posts.Clone().Slug("archived-posts").PluralModelLabel("archived posts").WithoutCreatePage().
 		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Disabled()) })
 	panel := halogen.NewPanel("admin", all).Renderer(renderer).Resources(posts, archived)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
 
 	if posts.Labels().Slug != "posts" || archived.Labels().Slug != "archived-posts" {
@@ -192,7 +192,7 @@ func TestURLsInAPanelLinkIntoThePanelTheyName(t *testing.T) {
 	admin := halogen.NewPanel("admin", all).Renderer(renderer).Resources(posts, notes).Pages(desk).
 		CustomPages(halogen.NewCustomPage(crossLinks{posts, notes, desk, write})).
 		AssetModules(testModule(renderer).Pages("Links"))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{admin, write, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{admin, write}})
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
 
 	editor.Get("/admin/links").AssertOK().

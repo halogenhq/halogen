@@ -53,7 +53,7 @@ The checkbox binds to `acknowledges_team_account`. Its `accepted()` rule runs al
 
 ## Replace the password reset pages
 
-Define both page types in the reset module. `ForgotPassword` implements `RequestPasswordReset` and adds a notice above the login. `NewPassword` implements `ResetPassword` and adds help text between the login and password confirmation.
+Define both page types in the reset module. `ForgotPassword` implements `RequestPasswordReset` and adds a notice above the email address. `NewPassword` implements `ResetPassword` and adds help text to the new password. Both forms carry the address as `email`, whatever your users log in with.
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/customize_auth_pages.rs#users-and-access/customize-auth-pages/6]{meta='title="src/admin/password_reset.rs"'}
 

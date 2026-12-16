@@ -1393,7 +1393,7 @@ pub(super) fn respond_with<U: PanelUser, T>(
                 Some(detail) => toast.body(detail),
                 None => toast,
             }),
-        _ => notifications.message(error.to_string()),
+        _ => notifications.message(laravel::errors::public_message(&error)),
     };
     let Some(toast) = toast else {
         return Err(error);

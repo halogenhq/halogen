@@ -38,7 +38,7 @@ The table is the whole store: Go needs no model for it. `databasenotifications.N
 
 ::include[../../../go/examples/shop/docs/notifications/database/admin/panel.go#notifications/database/3]{meta='title="admin/panel.go"'}
 
-List the same value once among the application's packages in `bootstrap/app.go`, beside the panel, as Shop does with `Packages: []laravel.Package{react.New(), admin.Notifications, admin.Panel()}`. Its `Register` adds the notification channel `halogen.database`, which stores a message for each user it's sent to, under the user's `AuthIdentifier()`. Each panel that shows the messages takes the same value. [Install Halogen](../getting-started/installation.md) shows Shop's whole `bootstrap/app.go`.
+The panel registers the store, which adds the notification channel `halogen.database`. The channel stores a message for each user it's sent to, under the user's `AuthIdentifier()`. Each panel that shows the messages takes the same value, and the application refuses to start when two panels name different tables. To store notifications in an application whose panels show no bell, list the value in `Packages` in `bootstrap/app.go`.
 
 The bell shows the signed-in user's unread count. Read, delete and mark operations are restricted to that user; another user's notification returns `404`. Messages belong to a user across tenants, so include the correct tenant in resource URLs.
 
@@ -124,7 +124,7 @@ The test requires delivery to an admin and rejects delivery to staff. The type a
 
 ## Troubleshooting
 
-A missing bell can mean the unread-count query failed. The panel reports the error to the log and hides the bell; a missing table is the usual cause, which `laravel migrate` fixes. A queued message needs a committed transaction and a worker. An unsafe action URL fails the send, immediate or queued, before anything is stored. A send that panics with `notification: no channel sends databasenotifications.Message` comes from an application that doesn't list the `databasenotifications` package among its packages.
+A missing bell can mean the unread-count query failed. The panel reports the error to the log and hides the bell; a missing table is the usual cause, which `laravel migrate` fixes. A queued message needs a committed transaction and a worker. An unsafe action URL fails the send, immediate or queued, before anything is stored. A send that panics with `notification: no channel sends databasenotifications.Message` comes from an application where no panel takes a `databasenotifications` store.
 
 ## See also
 

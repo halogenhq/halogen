@@ -8,9 +8,9 @@ import (
 )
 
 // Discussions is the staff's discussions, kept in the
-// halogen_discussion_messages table, which the application lists among its
-// packages: a post's writer and editors talk it over in its review thread,
-// and the editors plan each newsletter issue in its own.
+// halogen_discussion_messages table: a post's writer and editors talk it
+// over in its review thread, and the editors plan each newsletter issue in
+// its own.
 var Discussions = discussions.New[models.User]("halogen_discussion_messages")
 
 // Drafts is the collaborative drafts of the posts' articles, kept in the

@@ -13,7 +13,7 @@ import (
 )
 
 // Notifications is the team's notifications, kept in the notifications
-// table, which bootstrap/app.go lists among the application's packages.
+// table, which every panel of the application takes the same.
 var Notifications = databasenotifications.New("notifications")
 
 // Panel returns the shop's panel, whose bell holds each member's

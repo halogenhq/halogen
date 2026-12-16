@@ -19,11 +19,13 @@ Give staff a password login that returns them to the page they asked for. Config
 
 The panel serves `/admin/login` by default. A guest who opens a protected page is sent there, and a successful login returns them to that page. A user who is already logged in and opens the login page goes to the panel's home.
 
-The form asks for the user model's login column, `email` unless the panel's `LoginField` names another, the password and **Remember me**. Shop logs in by email. The inputs carry the `username` and `current-password` autocomplete tokens, so password managers fill them. **Remember me** keeps the user logged in after the browser closes. An unknown account, a wrong password and a user whom the panel's rule refuses all see **These credentials do not match our records.**
+The form asks for the user model's login column, `email` unless the panel's `LoginField` names another, the password and **Remember me**. Shop logs in by email. The inputs carry the `username` and `current-password` autocomplete tokens, so password managers fill them. An unknown account, a wrong password and a user whom the panel's rule refuses all see **These credentials do not match our records.** With second factors configured, correct credentials start a challenge instead of completing the login.
 
 The page works from its first paint. The panel's root view draws the form in the page's HTML, with its CSRF token, and the browser can fill it and submit it as a plain form post before the panel's JavaScript has loaded, or without it. That post goes to the same route: a success redirects to the intended page, and a failure comes back to the login page with its error and the login that was typed, never the password. Once the panel's script runs, it replaces the form with its own and keeps what the user typed and where the focus was.
 
-**Log out** in the user menu posts to `{panel}/logout`, ends the session and returns to the login page. With second factors configured, correct credentials start a challenge instead of completing the login.
+**Remember me** keeps the user logged in after the browser closes, with a cookie that lasts 400 days. Set `RememberFor` on the application's [`auth.Session`](https://laravel.com/go/docs/0.x/authentication#remembering-users) to shorten that for its own login and the panel's alike. The panel reads it from `auth.Session` in the application's web group. The cookie skips the password and leaves a second factor's challenge in place.
+
+**Log out** in the user menu posts to `{panel}/logout`, ends the session and returns to the login page. It also ends the user's remembered logins on every device.
 
 ## Limit failed logins
 
@@ -31,7 +33,7 @@ Change the shared budget per address with `LoginRateLimit`, which takes Laravel 
 
 ::include[../../../go/examples/shop/docs/users-and-access/login/limit/panel.go#users-and-access/login/1]{meta='title="admin/panel.go"'}
 
-The default allows five failures a minute per IP address. A second, fixed budget allows five failures a minute for each pair of login and address. A refusal by the [login page's own check](https://pkg.go.dev/halogenhq.dev/halogen#AccountPage.AuthenticateFunc) counts as a failure. A success clears the pair's failures, but not the address's.
+The default allows five failures a minute per IP address. A second, fixed budget allows five failures a minute for each pair of login and address. It counts `Ana@example.com`, `ana@example.com` and `ána@example.com` as one login, since a database can match all three to one account. A refusal by the [login page's own check](https://pkg.go.dev/halogenhq.dev/halogen#AccountPage.AuthenticateFunc) counts as a failure. A success clears the pair's failures, but not the address's.
 
 Over either budget, the attempt is refused before the password is checked, and the panel dispatches `Lockout`. The form keeps its input and shows the wait under the login field. Trust the load balancer as a proxy, as Laravel for Go's [middleware guide](https://laravel.com/go/docs/0.x/middleware#trusting-proxies) shows, so that `r.IP()` is the client's address rather than the proxy's, which would give every visitor one shared budget.
 
@@ -67,7 +69,11 @@ To keep the panel's handling of credentials while adding fields or a check, give
 
 ## Observe failures and success
 
-`LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut` describe the account's events, without passwords, and the panel logs each. Test a wrong password and a user whom the panel refuses with Laravel for Go's event fake and session assertions, as [Server events](../reference/events.md) lists the events.
+`halogen.LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut` name the panel and the IP address, without passwords, and the panel logs each. `LoggedIn.Remembered` is true when a remember cookie brought the user back, before any second factor's challenge. A user who first returns to one of the application's own pages is logged in there, and the panel records no login.
+
+Laravel for Go's own events of package `auth` fire once beside them, so one listener hears the application's login and the panel's. An attempt dispatches `auth.AttemptingLogin`, then `auth.LoggedIn` or `auth.LoginFailed`. One over a budget dispatches `auth.LoginThrottled` alone. `auth.LoginFailed`'s `User` is a user whom the panel denied, and nil after a wrong password.
+
+Test a wrong password and a user whom the panel refuses with Laravel for Go's event fake and session assertions. [Server events](../reference/events.md) lists the events.
 
 ## See also
 

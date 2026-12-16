@@ -11,7 +11,6 @@ import (
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/react"
 
 	"shop/tests"
 )
@@ -19,7 +18,7 @@ import (
 func profileClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), Panel()}
+		options.Packages = []laravel.Package{Panel()}
 	}))
 }
 

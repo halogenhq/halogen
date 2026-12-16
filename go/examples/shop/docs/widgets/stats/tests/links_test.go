@@ -10,7 +10,6 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/widgets"
 
 	"shop/admin"
@@ -36,7 +35,7 @@ func TestAStatLeadsToAResourcesListWithItsTabAndFilters(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		panel := admin.Panel().
 			Dashboards(halogen.NewDashboard[models.User, struct{}]("links").Title("Links").Widgets(widgets.New(links{}).Eager()))
-		options.Packages = []laravel.Package{react.New(), panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 

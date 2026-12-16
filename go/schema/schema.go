@@ -1198,7 +1198,7 @@ type PageComponent string
 const (
 	// The login form.
 	PageComponentAuthLogin PageComponent = "Halogen/Auth/Login"
-	// The form that asks for the login of the account whose password to reset.
+	// The form that asks for the email address of the account whose password to reset.
 	PageComponentAuthRequestPasswordReset PageComponent = "Halogen/Auth/RequestPasswordReset"
 	// The form that sets a new password, which the reset link opens.
 	PageComponentAuthResetPassword PageComponent = "Halogen/Auth/ResetPassword"

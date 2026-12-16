@@ -65,10 +65,10 @@ func TestMakeComponentWritesEachKindForTheRendererOrAsACustomElement(t *testing.
 	client.Command("make:halogen-component MapPicker --element").AssertFailed().AssertErrorOutputContains("is there already")
 }
 
-func TestTheGeneratorsNeedAPanelWithARenderer(t *testing.T) {
-	client, _ := applicationOf(t, Commands[operator]())
+func TestTheGeneratorsNeedAPanel(t *testing.T) {
+	client, _ := applicationOf(t, New[operator]())
 
-	client.Command("make:halogen-component MapPicker").AssertFailed().AssertErrorOutputContains("list the application's panels in console.Commands")
+	client.Command("make:halogen-component MapPicker").AssertFailed().AssertErrorOutputContains("list the application's panels among its packages")
 	client.Command("make:halogen-component Badge --hook --element").AssertSuccessful()
 }
 

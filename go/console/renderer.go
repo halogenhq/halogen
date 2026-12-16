@@ -2,6 +2,7 @@ package console
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
@@ -18,13 +19,10 @@ import (
 	"halogenhq.dev/halogen"
 )
 
-// The panels are read when a command runs, after their builders.
-type panels func() []halogen.PanelInfo
-
-func (list panels) renderer(dir string) (halogen.Renderer, error) {
+func panelRenderer(ctx context.Context, dir string) (halogen.Renderer, error) {
 	var infos []halogen.PanelInfo
-	if list != nil {
-		infos = list()
+	for _, panel := range panelsOf(ctx) {
+		infos = append(infos, panel.Info())
 	}
 	var chosen *halogen.PanelInfo
 	for i, info := range infos {
@@ -38,11 +36,9 @@ func (list panels) renderer(dir string) (halogen.Renderer, error) {
 	}
 	switch {
 	case chosen == nil && len(infos) == 0:
-		return nil, console.Usagef("the generator writes for the panel's renderer: list the application's panels in console.Commands, as console.Commands[models.User](admin.Panel())")
+		return nil, console.Usagef("the generator writes for the panel's renderer: list the application's panels among its packages in bootstrap/app.go")
 	case chosen == nil:
 		return nil, console.Usagef("no panel's ID is %q: pass --dir with the ID of the panel to write for", dir)
-	case chosen.Renderer == nil:
-		return nil, console.Usagef("the %s panel has no renderer: choose the one that draws it with Renderer", chosen.ID)
 	}
 
 	return chosen.Renderer, nil
@@ -220,7 +216,7 @@ func (m assetModule) register(c *console.Console, base string, entry registratio
 	return fmt.Sprintf(`.AssetModules(halogen.NewAssetModule(%s, %q).%s(%q))`, target, url, list, entry.name), nil
 }
 
-const registry = "@halogenhq/core/registry"
+const coreRegistry = "@halogenhq/core/registry"
 
 // The function joins the import that the source has, or its own import after the others or the header's comments.
 func registerIn(source, function, call string) string {
@@ -243,7 +239,7 @@ func registerIn(source, function, call string) string {
 		}
 		return end
 	}
-	from := "from '" + registry + "';"
+	from := "from '" + coreRegistry + "';"
 	at := slices.IndexFunc(lines, func(line string) bool { return strings.HasSuffix(line, from) })
 	if at >= 0 {
 		_, names, _ := strings.Cut(lines[at], "{")

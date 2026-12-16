@@ -214,6 +214,8 @@ mod tests {
 
     use super::*;
     use crate::NavigationItem;
+    use crate::database_notifications::DatabaseNotificationPage;
+    use crate::database_notifications::store::UserNotifications;
 
     #[derive(Clone, Serialize)]
     pub(super) struct User;
@@ -333,6 +335,74 @@ mod tests {
         );
     }
 
+    struct Inbox<M>(std::marker::PhantomData<fn() -> M>);
+
+    impl<M: 'static> UserNotifications<User> for Inbox<M> {
+        fn model(&self) -> (TypeId, &'static str) {
+            (TypeId::of::<M>(), crate::boot::short_name::<M>())
+        }
+
+        fn register(&self, _app: &mut laravel::container::Registrar) {}
+
+        fn unread_count<'a>(&self, _user: &'a User) -> crate::resource::BoxFuture<'a, u64> {
+            unreachable!()
+        }
+
+        fn page<'a>(
+            &self,
+            _user: &'a User,
+            _per_page: u64,
+            _cursor_name: &'a str,
+        ) -> crate::resource::BoxFuture<'a, DatabaseNotificationPage> {
+            unreachable!()
+        }
+
+        fn mark_as_read<'a>(&self, _user: &'a User, _id: &'a str) -> crate::resource::BoxFuture<'a, ()> {
+            unreachable!()
+        }
+
+        fn mark_as_unread<'a>(&self, _user: &'a User, _id: &'a str) -> crate::resource::BoxFuture<'a, ()> {
+            unreachable!()
+        }
+
+        fn remove<'a>(&self, _user: &'a User, _id: &'a str) -> crate::resource::BoxFuture<'a, ()> {
+            unreachable!()
+        }
+
+        fn mark_all_as_read<'a>(&self, _user: &'a User) -> crate::resource::BoxFuture<'a, ()> {
+            unreachable!()
+        }
+
+        fn clear<'a>(&self, _user: &'a User) -> crate::resource::BoxFuture<'a, ()> {
+            unreachable!()
+        }
+
+        fn has_table(&self) -> crate::resource::BoxFuture<'static, bool> {
+            unreachable!()
+        }
+    }
+
+    #[test]
+    fn two_panels_keep_their_users_notifications_in_one_model() {
+        struct Notice;
+        struct Alert;
+
+        fn kept_in<M: 'static, P: PanelId>(mut panel: Panel<User, P>) -> Arc<AnyPanel<User>> {
+            panel.notifications.database = Some(Arc::new(Inbox::<M>(std::marker::PhantomData)));
+            panel.erased()
+        }
+
+        let panels = Panels::default();
+        panels.mount(kept_in::<Notice, _>(admin())).unwrap();
+        let error = panels.mount(kept_in::<Alert, _>(write())).unwrap_err();
+        assert_eq!(
+            error,
+            "the panels `admin` and `write` keep their users' notifications in different models, `Notice` and `Alert`, \
+             and a notification is stored in one: give both panels the same"
+        );
+        panels.mount(kept_in::<Notice, _>(write())).unwrap();
+    }
+
     #[test]
     fn a_domain_is_a_host() {
         let error = admin().domain("https://write.example.com").check().unwrap_err();
@@ -364,22 +434,12 @@ mod tests {
         }
     }
 
-    #[derive(Clone, Default)]
-    struct Configured(Vec<Desk>);
-
     struct Grouped(Desk);
 
     impl<P: PanelId> crate::Plugin<User, P> for Grouped {
         const ID: &'static str = "grouped";
         const SCHEMA: u32 = crate::schema::VERSION;
         type Config = ();
-
-        fn config(&self, config: &mut laravel::config::Config, _env: &laravel::config::Env) {
-            if config.get::<Configured>().is_none() {
-                config.set(Configured::default());
-            }
-            config.section_mut::<Configured>().0.push(self.0);
-        }
 
         fn register(&self, panel: Panel<User, P>, _config: &()) -> Panel<User, P> {
             panel.navigation_item(NavigationItem::new("Reports").url("/reports").group(self.0))
@@ -437,16 +497,5 @@ mod tests {
         assert_eq!(any.plugin_ids().collect::<Vec<_>>(), ["grouped"]);
         assert!(any.has_plugin::<Grouped>());
         assert!(!any.has_plugin::<Unused>());
-    }
-
-    #[test]
-    fn a_plugin_that_two_panels_add_installs_once_with_the_first_panels_value() {
-        let staff = admin().plugin_with(Grouped(Desk::Staff));
-        let writers = write().plugin_with(Grouped(Desk::Writers));
-        let mut config = laravel::config::Config::default();
-        let env = laravel::config::Env::from_process();
-        crate::plugin::PluginInstalls::config(&staff, &mut config, &env);
-        crate::plugin::PluginInstalls::config(&writers, &mut config, &env);
-        assert_eq!(config.section::<Configured>().0, [Desk::Staff]);
     }
 }

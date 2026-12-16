@@ -3,19 +3,11 @@
 // notifications that stores halogen.Notification in a table of the
 // application's database, and the reads and writes of the panel's bell.
 //
-// The application lists the value that New returns among its packages, once,
-// before the panels, and each panel that shows the notifications takes the
-// same value:
+// Each panel that shows the notifications takes the value that New returns, and
+// registers it once for the application:
 //
-//	notifications := databasenotifications.New("notifications")
-//
-//	laravel.Options{
-//		Packages: []laravel.Package{
-//			notifications,
-//			halogen.NewPanel("admin", policies.ViewPanel).
-//				DatabaseNotifications(notifications),
-//		},
-//	}
+//	halogen.NewPanel("admin", policies.ViewPanel).
+//		DatabaseNotifications(databasenotifications.New("notifications"))
 //
 // The table has the columns id, a ULID, user_id, the user's key, data, the
 // notification as JSON, read_at, which is null while the notification is
@@ -36,7 +28,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync/atomic"
 	"time"
 
 	laravel "go.laravel.com"
@@ -47,6 +38,7 @@ import (
 	"go.laravel.com/pagination"
 	"go.laravel.com/str"
 
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
@@ -58,32 +50,28 @@ const Channel = "halogen.database"
 // Notifications keeps users' notifications in a table of the application's
 // database.
 type Notifications struct {
-	table      string
-	registered atomic.Bool
+	table string
 }
 
-// New returns the notifications kept in table, which the application lists
-// among its packages and each panel takes with DatabaseNotifications.
+// New returns the notifications kept in table, which each panel that shows them
+// takes with DatabaseNotifications.
 func New(table string) *Notifications {
 	return &Notifications{table: table}
 }
 
 // Register adds the channel that stores a notification for each user it is
-// sent to.
+// sent to. An application without a panel that shows the notifications lists n
+// among its packages.
 func (n *Notifications) Register(app *laravel.Registrar) error {
 	if n.table == "" {
 		return errors.New("databasenotifications: New takes the table that keeps the notifications, such as \"notifications\"")
 	}
+	if err := registry.For(app).Keep("the application's Packages", n); err != nil {
+		return err
+	}
 	app.NotificationChannels(notification.NewChannel(Channel, route, n.Store))
-	n.registered.Store(true)
 
 	return nil
-}
-
-// IsRegistered reports whether an application lists n among its packages,
-// which a panel that takes n checks when it registers after it.
-func (n *Notifications) IsRegistered() bool {
-	return n.registered.Load()
 }
 
 // Message is a notification on its way to the user's notifications, which

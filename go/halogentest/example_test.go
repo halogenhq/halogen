@@ -111,7 +111,7 @@ func newEditor(t testing.TB) *laraveltest.Client {
 			RecordActions(action.NewEditAction(), action.NewRecordAction(publish{})).
 			EditHeaderActions(action.NewRecordAction(publish{})),
 	)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	return client.ActingAs(&User{ID: 1, Role: "editor", IsStaff: true})
 }

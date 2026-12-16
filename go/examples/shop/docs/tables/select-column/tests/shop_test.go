@@ -30,7 +30,7 @@ func installTables(options *laravel.Options, orders func(*models.Order) *table.T
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
 		Resources(admin.Orders().Form(columns.OrderForm).Table(orders), admin.Customers(), admin.OrderItems(), products, admin.Categories(), admin.Tags())
-	options.Packages = []laravel.Package{react.New(), admin.Notifications, panel}
+	options.Packages = []laravel.Package{panel}
 }
 
 func TestStatusRestrictions(t *testing.T) {

@@ -45,7 +45,7 @@ func TestAWizardInAModalValidatesEachStepBeforeTheRun(t *testing.T) {
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).CustomPages(
 		halogen.NewCustomPage(tallyPage{&count}).HeaderActions(action.NewPageAction(scheduleMeetup{&scheduled})),
 	).AssetModules(testModule(renderer).Pages("Tally"))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) }).
 		WithHeader("Referer", "/admin/tally")
 

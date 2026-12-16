@@ -68,12 +68,12 @@ pub trait RequestPasswordReset: Send + Sync + 'static {
     /// The panel's user model.
     type User: PanelUser;
 
-    /// What the form collects besides the login, which [`authenticate`](Self::authenticate)
+    /// What the form collects besides the email address, which [`authenticate`](Self::authenticate)
     /// receives: `()`, or a struct that derives [`Input`](crate::Input).
     type Data: Input;
 
-    /// The form, built on `form` from the panel's `fields`, the login, which it shows unless it lays
-    /// it out otherwise.
+    /// The form, built on `form` from the panel's `fields`, the email address, which it shows unless it
+    /// lays it out otherwise.
     fn form(form: Form<Self::Data>, fields: RequestPasswordResetFields<Self::Data>) -> Form<Self::Data> {
         form.components(fields)
     }
@@ -95,13 +95,13 @@ pub trait ResetPassword: Send + Sync + 'static {
     /// The panel's user model.
     type User: PanelUser;
 
-    /// What the form collects besides the login and the new password, which
+    /// What the form collects besides the email address and the new password, which
     /// [`authenticate`](Self::authenticate) receives: `()`, or a struct that derives
     /// [`Input`](crate::Input).
     type Data: Input;
 
-    /// The form, built on `form` from the panel's `fields`: the login, read-only, the new password
-    /// and its confirmation, which it shows in that order unless it lays them out otherwise.
+    /// The form, built on `form` from the panel's `fields`: the email address, read-only, the new
+    /// password and its confirmation, which it shows in that order unless it lays them out otherwise.
     fn form(form: Form<Self::Data>, fields: ResetPasswordFields<Self::Data>) -> Form<Self::Data> {
         form.components(fields)
     }
@@ -151,8 +151,8 @@ impl<D: 'static> IntoComponents<dyn FormComponent<D>> for LoginFields<D> {
 
 /// The fields of the form that asks for a reset link, which [`RequestPasswordReset::form`] lays out.
 pub struct RequestPasswordResetFields<D> {
-    /// The login of the account whose password to reset.
-    pub login: TextInput<D, String>,
+    /// The email address of the account whose password to reset, whatever the panel's users log in with.
+    pub email: TextInput<D, String>,
 }
 
 impl<D> std::fmt::Debug for RequestPasswordResetFields<D> {
@@ -166,21 +166,21 @@ impl<D> std::fmt::Debug for RequestPasswordResetFields<D> {
 impl<D: 'static> RequestPasswordResetFields<D> {
     pub(crate) fn new<U: PanelUser>(panel: &AnyPanel<U>) -> Self {
         Self {
-            login: login_input(panel).autofocus(),
+            email: email_input(panel).email().required().autofocus(),
         }
     }
 }
 
 impl<D: 'static> IntoComponents<dyn FormComponent<D>> for RequestPasswordResetFields<D> {
     fn into_components(self) -> Vec<Box<dyn FormComponent<D>>> {
-        (self.login,).into_components()
+        (self.email,).into_components()
     }
 }
 
 /// The fields of the form that sets a new password, which [`ResetPassword::form`] lays out.
 pub struct ResetPasswordFields<D> {
-    /// The login of the account that the link resets, read-only, from the link.
-    pub login: TextInput<D, String>,
+    /// The email address that the link was sent to, read-only, from the link.
+    pub email: TextInput<D, String>,
     /// The new password.
     pub password: TextInput<D, String, Masked>,
     /// The new password again.
@@ -198,10 +198,7 @@ impl<D: 'static> ResetPasswordFields<D> {
         let password =
             |name, key| password_input(panel, name, panel.trans(key, &[])).autocomplete(Autocomplete::NewPassword);
         Self {
-            login: TextInput::new(InputField::<D, String>::new(U::LOGIN_FIELD))
-                .label(login_label(panel))
-                .autocomplete(Autocomplete::Username)
-                .read_only(),
+            email: email_input(panel).read_only(),
             password: password("password", "auth.password_reset.reset.fields.password").autofocus(),
             password_confirmation: password(
                 "password_confirmation",
@@ -213,7 +210,7 @@ impl<D: 'static> ResetPasswordFields<D> {
 
 impl<D: 'static> IntoComponents<dyn FormComponent<D>> for ResetPasswordFields<D> {
     fn into_components(self) -> Vec<Box<dyn FormComponent<D>>> {
-        (self.login, self.password, self.password_confirmation).into_components()
+        (self.email, self.password, self.password_confirmation).into_components()
     }
 }
 
@@ -261,6 +258,9 @@ impl<U: PanelUser> ResetPassword for PanelResetPassword<U> {
     type User = U;
     type Data = ();
 }
+
+// Laravel finds the user of a password reset by their address, whatever they log in with.
+pub(crate) const EMAIL: &str = "email";
 
 #[derive(Debug, Clone)]
 pub(crate) struct AuthSlugs {
@@ -313,7 +313,7 @@ pub(crate) async fn validate<D: Input>(
 
 pub(super) fn login_label<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     match U::LOGIN_FIELD {
-        "email" => panel.trans("auth.login.fields.email", &[]),
+        EMAIL => panel.trans("auth.login.fields.email", &[]),
         field => {
             let words = field.replace('_', " ");
             let mut chars = words.chars();
@@ -331,9 +331,19 @@ pub(super) fn login_input<U: PanelUser, D: 'static>(panel: &AnyPanel<U>) -> Text
         .autocomplete(Autocomplete::Username)
         .required();
     match U::LOGIN_FIELD {
-        "email" => input.email(),
+        EMAIL => input.email(),
         _ => input,
     }
+}
+
+// A password manager fills the address as the login in a panel whose users log in with it.
+fn email_input<U: PanelUser, D: 'static>(panel: &AnyPanel<U>) -> TextInput<D, String> {
+    TextInput::new(InputField::<D, String>::new(EMAIL))
+        .label(panel.trans("auth.login.fields.email", &[]))
+        .autocomplete(match U::LOGIN_FIELD {
+            EMAIL => Autocomplete::Username,
+            _ => Autocomplete::Email,
+        })
 }
 
 pub(super) fn password_input<U: PanelUser, D: 'static>(

@@ -28,7 +28,7 @@ func TestPastAndFutureOrderPages(t *testing.T) {
 			client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 				panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
 					Resources(admin.Orders().Table(build), admin.Customers().Table(pagination.CustomersTable), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
-				options.Packages = []laravel.Package{react.New(), admin.Notifications, panel}
+				options.Packages = []laravel.Package{panel}
 			}))
 			staff := client.Create(factories.User.State(factories.Staff))
 			browser := client.ActingAs(&staff)

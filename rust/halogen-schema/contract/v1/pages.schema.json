@@ -707,7 +707,7 @@
             "unevaluatedProperties": false
         },
         "AuthRequestPasswordResetProps": {
-            "description": "The props of the page that asks for the login of the account whose password to reset,\n`Halogen/Auth/RequestPasswordReset`.",
+            "description": "The props of the page that asks for the email address of the account whose password to reset,\n`Halogen/Auth/RequestPasswordReset`.",
             "type": "object",
             "allOf": [
                 {
@@ -718,7 +718,7 @@
                     "properties": {
                         "form": {
                             "$ref": "./schema.schema.json#/$defs/Form",
-                            "description": "The form, which asks for the login unless the page sets other fields."
+                            "description": "The form, which asks for the email address unless the page sets other fields."
                         },
                         "loginUrl": {
                             "description": "The login page, which the page links back to.",
@@ -748,17 +748,17 @@
                 {
                     "type": "object",
                     "properties": {
+                        "email": {
+                            "description": "The email address that the link was sent to, from the link.",
+                            "type": "string"
+                        },
                         "form": {
                             "$ref": "./schema.schema.json#/$defs/Form",
-                            "description": "The form: the login, read-only, the new password and its confirmation, unless the page sets\nother fields."
+                            "description": "The form: the email address, read-only, the new password and its confirmation, unless the page\nsets other fields."
                         },
                         "isExpired": {
                             "description": "Whether the link no longer works: it was used, replaced or is over an hour old.",
                             "type": "boolean"
-                        },
-                        "login": {
-                            "description": "The login of the account that the link resets, from the link.",
-                            "type": "string"
                         },
                         "requestPasswordResetUrl": {
                             "description": "The page that asks for a new link, which an expired link's page offers.",
@@ -777,7 +777,7 @@
                         "form",
                         "url",
                         "token",
-                        "login",
+                        "email",
                         "isExpired",
                         "requestPasswordResetUrl"
                     ]

@@ -22,7 +22,7 @@ func TestTheFraudRiskLoadsAfterTheRows(t *testing.T) {
 			Renderer(react.New()).
 			DatabaseNotifications(admin.Notifications).
 			Resources(admin.Orders().Table(columns.FraudRiskTable), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
-		options.Packages = []laravel.Package{react.New(), admin.Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	user := client.Create(factories.User)
 	order := client.Create(factories.Order)

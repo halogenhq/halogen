@@ -15,7 +15,7 @@ Run the doctor after the migrations to decide whether a release can take traffic
 
 ## Run the doctor
 
-The command inspects each resource of the panels that `console.Commands` lists, on its model's connection. For each panel it prints the panel's findings, its plugins, then each resource's abilities with the policy functions they map to and the resource's findings, and a total at the end. Read the abilities even without findings: viewing a record uses the update ability when the resource's policy has no `View`.
+The command inspects each resource of the application's panels, on its model's connection. For each panel it prints the panel's findings, its plugins, then each resource's abilities with the policy functions they map to and the resource's findings, and a total at the end. Read the abilities even without findings: viewing a record uses the update ability when the resource's policy has no `View`.
 
 ```shell
 laravel halogen:doctor

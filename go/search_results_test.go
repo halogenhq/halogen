@@ -52,7 +52,7 @@ func TestASearchResultsSelectFindsLabelsAndChecksItsChoices(t *testing.T) {
 		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }).
 		WithoutViewPage().WithoutCreatePage().RecordActions().EditHeaderActions()
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).Resources(resource)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&staffer{ID: 1})
 
 	editor.GetJSON("/admin/clippings/fields/note/options?search=Berlin").AssertOK().
@@ -156,7 +156,7 @@ func TestASearchResultsSelectInAListOfAListChecksItsChoices(t *testing.T) {
 		Table(func(t *tour) *table.Table { return table.New(table.NewTextColumn(&t.Name)) }).
 		WithoutViewPage().WithoutCreatePage().RecordActions().EditHeaderActions()
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).Resources(resource)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&staffer{ID: 1})
 	days := func(zone string) map[string]any {
 		return map[string]any{"days": []map[string]any{{"label": "Day one", "stops": []map[string]any{

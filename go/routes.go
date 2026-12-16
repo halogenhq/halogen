@@ -68,9 +68,8 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			Access: p.access, Factors: p.factors, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
 			Trans: p.trans, Throttled: p.throttled, PasswordField: p.newPasswordSchema,
 			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink, RedirectIntended: p.redirectIntended,
-			LoginFailed: func(r *web.Request, login string) { dispatch(r, LoginFailed{Panel: p.path, Login: login, IP: r.IP()}) },
-			Lockout:     func(r *web.Request, login string) { dispatch(r, Lockout{Panel: p.path, Login: login, IP: r.IP()}) },
-			Notify:      func(ctx context.Context, toast schema.Notification) { (&Notification{toast: toast}).send(ctx) },
+			LoginFailed: p.loginFailed, LockedOut: p.lockedOut,
+			Notify: func(ctx context.Context, toast schema.Notification) { (&Notification{toast: toast}).send(ctx) },
 		})
 		p.extensionRoutes(open, member)
 		p.accountRoutes(route, member)

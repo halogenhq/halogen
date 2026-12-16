@@ -62,7 +62,7 @@ func compressedPanel(arrived <-chan struct{}) []laravel.Package {
 			})
 		})
 
-	return []laravel.Package{panel, renderer}
+	return []laravel.Package{panel}
 }
 
 func gunzip(t *testing.T, body string) string {

@@ -503,7 +503,10 @@ impl BulkOutcome {
 fn reason_of(error: &laravel::Error) -> Option<String> {
     match error.downcast_ref::<Fail>() {
         Some(Fail(reason)) => Some(reason.clone()),
-        None => error.status().is_client_error().then(|| error.to_string()),
+        None => error
+            .status()
+            .is_client_error()
+            .then(|| laravel::errors::public_message(error)),
     }
 }
 

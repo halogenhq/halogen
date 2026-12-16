@@ -11,8 +11,6 @@ import (
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 
-	"halogenhq.dev/halogen/react"
-
 	"shop/database/migrations"
 	"shop/database/seeders"
 	"shop/docs/users-and-access/email-verification/admin"
@@ -33,6 +31,6 @@ func Options() laravel.Options {
 		Drivers:    []db.Driver{postgres.Driver, mysql.Driver, sqlite.Driver},
 		Migrations: migrations.All,
 		Seeders:    seeders.All,
-		Packages:   []laravel.Package{react.New(), admin.Panel()},
+		Packages:   []laravel.Package{admin.Panel()},
 	}
 }

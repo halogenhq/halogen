@@ -19,7 +19,7 @@ All rows include the [shared props](#shared-props). “Required” describes a f
 |---|---|
 | `Halogen/Auth/Login` | `form`, `url` |
 | `Halogen/Auth/RequestPasswordReset` | `form`, `url`, `loginUrl` |
-| `Halogen/Auth/ResetPassword` | `form`, `url`, `token`, `login`, `isExpired`, `requestPasswordResetUrl` |
+| `Halogen/Auth/ResetPassword` | `form`, `url`, `token`, `email`, `isExpired`, `requestPasswordResetUrl` |
 | `Halogen/Auth/Register` | `form`, `url`, `loginUrl` |
 | `Halogen/Auth/EmailVerificationPrompt` | `email` |
 | `Halogen/Auth/MultiFactorChallenge` | `providers`, `provider`, `url`, `hasRecovery`, `isLoggedIn`, `loginUrl` |
@@ -104,7 +104,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 
 | Prop | Presence | Meaning |
 |---|---|---|
-| `form` | Required | The form, which asks for the login unless the page sets other fields. |
+| `form` | Required | The form, which asks for the email address unless the page sets other fields. |
 | `loginUrl` | Required | The login page, which the page links back to. |
 | `url` | Required | Where the form posts. |
 
@@ -112,9 +112,9 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 
 | Prop | Presence | Meaning |
 |---|---|---|
-| `form` | Required | The form: the login, read-only, the replacement password and its confirmation, unless the page sets other fields. |
+| `email` | Required | The email address that the link was sent to, from the link. |
+| `form` | Required | The form: the email address, read-only, the replacement password and its confirmation, unless the page sets other fields. |
 | `isExpired` | Required | Whether the link is invalid: it was used, replaced or is over an hour old. |
-| `login` | Required | The login of the account that the link resets, from the link. |
 | `requestPasswordResetUrl` | Required | The page that asks for another link, which an expired link's page offers. |
 | `token` | Required | The token of the link that opened the page. |
 | `url` | Required | Where the form posts, with the token. |

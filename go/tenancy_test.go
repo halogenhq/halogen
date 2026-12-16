@@ -260,7 +260,7 @@ func TestThePageThatRegistersATenantUploadsOutsideAnyTenant(t *testing.T) {
 		SubmitFunc(func(context.Context, *editor, newMagazine) (*halogen.Notification, error) { return nil, nil })
 	panel := magazines().TenantRegistration(registration)
 	renderer := halogentest.NewFixtureRenderer()
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel.Renderer(renderer)}}, laraveltest.FakeDisk("local", "public"))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel.Renderer(renderer)}}, laraveltest.FakeDisk("local", "public"))
 	member := client.ActingAs(&editor{ID: 1}).WithHeader("Accept", "application/json")
 
 	response := member.Upload("/admin/uploads", url.Values{"page": {"register-magazine"}, "field": {"logo"}}, webtest.FakeImage("file", "logo.png", 64, 64)).AssertOK()

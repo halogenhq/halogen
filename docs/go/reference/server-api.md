@@ -20,9 +20,9 @@ The module is `halogenhq.dev/halogen`, and its root package is `halogen`. Each o
 | Package | Responsibility |
 |---|---|
 | `halogen` | Panel registration, resources, pages and integration with Laravel |
-| `react` | The renderer package and its embedded assets. List `react.New()` with the application packages and choose it with `Renderer` on the panel. |
+| `react` | The renderer package and its embedded assets, which `Renderer(react.New())` chooses on the panel |
 | `schema` | The versioned document types, shared props, page props, enums such as `Operation`, `Status` and `IconAlias`, and `Nullable[T]` for values that distinguish absence from null |
-| `console` | Application commands grouped by `console.Commands` |
+| `console` | Halogen's commands, which `console.New` registers as a package |
 
 ## Server modules [#modules-of-halogen]
 

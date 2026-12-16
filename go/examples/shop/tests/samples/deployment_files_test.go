@@ -6,8 +6,6 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
 
-	"halogenhq.dev/halogen/react"
-
 	"shop/admin"
 	"shop/bootstrap"
 	files "shop/docs/deployment/files/admin"
@@ -18,6 +16,6 @@ func TestFileStorage(t *testing.T) {
 	files.LimitUploads(panel)
 	files.KeepReports(panel)
 	options := bootstrap.Options()
-	options.Packages = []laravel.Package{react.New(), panel}
+	options.Packages = []laravel.Package{panel}
 	laraveltest.New(t, options)
 }

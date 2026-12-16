@@ -19,7 +19,7 @@ The package paths below are relative to `halogenhq.dev/halogen`.
 
 | Capability | What to register or declare |
 |---|---|
-| Console commands | Give `laravel.Options.Commands` the result of `console.Commands[models.User](panel)`. Pass the panels to inspect with `halogen:doctor` and clean with `halogen:prune`. |
+| Console commands | List `console.New[models.User]()` in `laravel.Options.Packages`. `halogen:doctor` inspects and `halogen:prune` cleans the panels that the application lists. |
 | File exports | Register `Resource.Export`. The `export` package offers CSV by default. To offer Excel, include `xlsx.Workbook{}` from `export/xlsx` in `Exporter.Formats`. Include `export.CSV{}` too if users need both. |
 | File imports | Register `Resource.Import` with an importer from `imports`. It reads CSV and the first sheet of an Excel workbook. |
 | Model search | Set `Table.SearchMode` to `schema.SearchModeEngine` and register the model in the application's `Searchable` list. Follow the [framework's search guide](https://laravel.com/go/docs/0.x/search) for indexing. |
@@ -27,7 +27,7 @@ The package paths below are relative to `halogenhq.dev/halogen`.
 | Coding agents | Run `go run -tags halogen_dev_mcp . halogen:mcp`. The tag compiles the [development server](../getting-started/coding-agents.md) into that build alone, with its MCP SDK and the documentation that it searches. |
 | Contract checks | Import `halogentest` in your tests. Its page readers validate the props, flash and errors they read against the embedded contract. |
 
-Imports and queued exports, including workbooks, need [database notifications](../notifications/database.md). Register the notification store in `Packages` and give the same store to `Panel.DatabaseNotifications`. Run a worker for an asynchronous queue.
+Imports and queued exports, including workbooks, need [database notifications](../notifications/database.md). Give the notification store to `Panel.DatabaseNotifications`. Run a worker for an asynchronous queue.
 
 ## Fewer dependencies
 
@@ -37,7 +37,7 @@ Keep `halogentest` imports in `_test.go` files. To inspect the packages your app
 
 ## Other package capabilities
 
-The `react` package embeds the compiled bundle. List `react.New()` in `laravel.Options.Packages` to serve the assets and choose it with `Panel.Renderer` to draw the panel.
+The `react` package embeds the compiled bundle. Choose it with `Panel.Renderer`, and the panel serves its assets.
 
 The `schema` package defines the wire types and exposes the embedded JSON Schema files through `schema.Contract()`. The [schema version](../../shared/schema.md) identifies the wire format. The Go module version selects the builders, schema package and renderer together.
 
@@ -56,7 +56,7 @@ Check [database compatibility](databases.md) before choosing search indexes or a
 
 ## Checking the installed API [#feature-gates-on-docsrs]
 
-Run `go list -m halogenhq.dev/halogen` in your application to identify the selected version or local replacement. Read signatures from that copy with `go doc`. For example, `go doc halogenhq.dev/halogen/console.Commands` shows which panels the command registration accepts.
+Run `go list -m halogenhq.dev/halogen` in your application to identify the selected version or local replacement. Read signatures from that copy with `go doc`. For example, `go doc halogenhq.dev/halogen/console.New` shows what registers the commands.
 
 ## See also
 

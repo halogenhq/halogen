@@ -131,7 +131,7 @@ async fn every_link_request_gets_the_same_answer_and_only_a_known_user_a_link(ap
         .assert_halogen()
         .component("Halogen/Auth/ResetPassword")
         .equals("token", &emails[0].mailable().token)
-        .equals("login", "ada@example.test")
+        .equals("email", "ada@example.test")
         .equals("isExpired", false);
     Ok(())
 }

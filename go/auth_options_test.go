@@ -43,7 +43,7 @@ func TestThePanelServesItsAccountPagesAtTheSlugsItSets(t *testing.T) {
 		RequestPasswordResetRouteSlug("lost-password").
 		ResetPasswordRouteSlug("new-password").
 		WithoutRevealablePasswords()
-	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}).Client.NewBrowser()
+	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).Client.NewBrowser()
 
 	guest.WithoutRedirects().Get("/admin").AssertRedirect("/admin/sign-in")
 	login := guest.Get("/admin/sign-in").AssertOK()
@@ -73,7 +73,7 @@ func TestThePanelServesItsAccountPagesAtTheSlugsItSets(t *testing.T) {
 func TestARequestForAResetLinkAnswersOnceTheTimeboxHasPassed(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", readers).Renderer(renderer).PasswordReset().Timebox(300 * time.Millisecond)
-	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}).Client.NewBrowser()
+	guest := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).Client.NewBrowser()
 
 	started := time.Now()
 	guest.WithHeader("Referer", "/admin/forgot-password").PostJSON("/admin/forgot-password", map[string]any{"email": "nobody@example.com"})

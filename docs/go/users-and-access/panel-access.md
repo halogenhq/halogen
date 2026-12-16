@@ -25,7 +25,7 @@ Pass that function, `policies.ViewPanel` without a call, as the required second 
 
 ::include[../../../go/examples/shop/docs/users-and-access/panel-access/admin/panel.go#users-and-access/panel-access/2]{meta='title="admin/panel.go"'}
 
-List the panel in `laravel.Options.Packages`, beside the renderer that it names. The panel checks the ability during password login and on every protected request, once it has found a signed-in user. At login, a missing account, a wrong password and a refused admission receive the same credential error, so the login page tells no one which accounts exist: **These credentials do not match our records.** A signed-in user whom the ability refuses on a protected request receives `403`. A `nil` function fails the panel's boot check, and the application doesn't start:
+List the panel in `laravel.Options.Packages`. The panel checks the ability during password login and on every protected request, once it has found a signed-in user. At login, a missing account, a wrong password and a refused admission receive the same credential error, so the login page tells no one which accounts exist: **These credentials do not match our records.** A signed-in user whom the ability refuses on a protected request receives `403`. A `nil` function fails the panel's boot check, and the application doesn't start:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel has no access ability: pass NewPanel the ability that lets its users in

@@ -91,7 +91,7 @@ func openTrips(t *testing.T) (*laraveltest.Client, *[]trip) {
 			Table(func(p *trip) *table.Table { return table.New(table.NewTextColumn(&p.Name)) }),
 	)
 
-	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}), created
+	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}), created
 }
 
 func asStaffer(client *laraveltest.Client) *webtest.Client {

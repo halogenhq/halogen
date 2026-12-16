@@ -9,7 +9,6 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/collaboration"
-	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/discussions"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
@@ -75,17 +74,6 @@ func TestADraftsRetentionIsAPositiveDurationOfAPanelThatKeepsDrafts(t *testing.T
 	}
 }
 
-func TestAPanelsDiscussionsAreAPackageOfTheApplication(t *testing.T) {
-	notifications := databasenotifications.New("notifications")
-	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{notifications, halogen.NewPanel("admin", everyone).
-		Renderer(halogentest.NewFixtureRenderer()).
-		DatabaseNotifications(notifications).
-		Discussions(discussions.New[user]("halogen_discussion_messages"))}})
-	if err == nil || !strings.Contains(err.Error(), "halogen: the admin panel keeps discussions that the application doesn't register: list their discussions value among its packages before the panel") {
-		t.Fatalf("the application starts with %v", err)
-	}
-}
-
 func TestTheDiscussionsNameTheirTableAndASearchedColumn(t *testing.T) {
 	for _, store := range []*discussions.Discussions[user]{
 		discussions.New[user](""),
@@ -93,9 +81,6 @@ func TestTheDiscussionsNameTheirTableAndASearchedColumn(t *testing.T) {
 	} {
 		if _, err := laravel.New(laravel.Options{Packages: []laravel.Package{store}}); err == nil {
 			t.Error("the application starts with discussions that name no table or no searched column")
-		}
-		if store.IsRegistered() {
-			t.Error("discussions that failed to register count as registered")
 		}
 	}
 }
