@@ -5,12 +5,16 @@ package models
 import (
 	"time"
 
+	"go.laravel.com/model"
+
 	shop "shop/models"
 )
 
 // Subscription is a store's subscription to the shop's software, which the
 // payment service's webhooks keep.
 type Subscription struct {
+	model.Model
+
 	ID        int64     `json:"id"`
 	StoreID   int64     `json:"store_id"`
 	EndsAt    time.Time `json:"ends_at"`

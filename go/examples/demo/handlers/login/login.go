@@ -4,8 +4,6 @@
 package login
 
 import (
-	"errors"
-
 	"go.laravel.com/auth"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
@@ -33,29 +31,15 @@ func Show(*web.Request) *web.Response {
 	return web.View("auth.login", nil)
 }
 
-// Store logs a writer in, five failed attempts a minute for one address
-// from one IP, and takes them back to the page they asked for, such as the
-// portal, or else to the magazine's home page.
+// Store logs a writer in, five attempts a minute for one address from one
+// IP, and takes them back to the page they asked for, such as the portal, or
+// else to the magazine's home page.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[Login]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	limit := rate.PerMinute(5)
-	key := "login:" + form.Email + "|" + r.IP()
-	if _, err := rate.Check(r, key, limit); err != nil {
-		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again later."))
-		}
-		return web.Fail(err)
-	}
-	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
-		if err := rate.Hit(r, key, limit); err != nil {
-			return web.Fail(err)
-		}
-		return web.Fail(err)
-	}
-	if err := rate.Clear(r, key); err != nil {
+	if err := auth.AttemptThrottled(r, form.Email, form.Password, form.Remember, rate.PerMinute(5)); err != nil {
 		return web.Fail(err)
 	}
 

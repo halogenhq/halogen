@@ -156,6 +156,8 @@ func TestAReadOnlyTableRefusesItsReorder(t *testing.T) {
 
 // The View page's infolist shows the count of its meetups.
 type venue struct {
+	model.Model
+
 	ID           int64    `json:"id"`
 	Name         string   `json:"name"`
 	Meetups      []meetup `json:"meetups,omitzero" model:"has_many"`
@@ -163,6 +165,8 @@ type venue struct {
 }
 
 type meetup struct {
+	model.Model
+
 	ID      int64  `json:"id"`
 	VenueID *int64 `json:"venue_id"`
 	Title   string `json:"title"`

@@ -42,6 +42,8 @@ func (u user) CanReadLinks() bool      { return u.ID <= 2 }
 var editor, viewer, writer = &user{ID: 1}, &user{ID: 2}, &user{ID: 3}
 
 type post struct {
+	model.Model
+
 	ID        int64     `json:"id"`
 	Title     string    `json:"title"`
 	Slug      string    `json:"slug"`

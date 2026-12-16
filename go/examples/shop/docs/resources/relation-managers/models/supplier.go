@@ -6,6 +6,8 @@ package models
 import (
 	"time"
 
+	"go.laravel.com/model"
+
 	shop "shop/models"
 )
 
@@ -20,6 +22,8 @@ type (
 // Supplier is a company that the shop buys products from, which the
 // product_supplier join table links to them.
 type Supplier struct {
+	model.Model
+
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
 	Email     string    `json:"email"`

@@ -3,6 +3,7 @@ package models
 import (
 	"time"
 
+	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/schema"
@@ -135,6 +136,8 @@ func (m ShippingMethod) Description() string {
 // Order is a customer's order, which its URLs name by its number, as in
 // /admin/orders/10263/edit.
 type Order struct {
+	model.Model
+
 	ID         int64       `json:"id"`
 	CustomerID int64       `json:"customer_id"`
 	Number     string      `json:"number"`
@@ -179,6 +182,8 @@ func (Order) RouteKeyName() string {
 // OrderItem is a line of an order: a product, how many of it, and the price
 // the customer paid for each.
 type OrderItem struct {
+	model.Model
+
 	ID        int64           `json:"id"`
 	OrderID   int64           `json:"order_id"`
 	ProductID int64           `json:"product_id"`

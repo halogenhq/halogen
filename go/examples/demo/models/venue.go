@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -63,6 +64,8 @@ type Location struct {
 // Venue is a place where the magazine holds its meetups, in Vietnam or
 // Singapore.
 type Venue struct {
+	model.Model
+
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 	// Address is the street address.

@@ -2,10 +2,16 @@
 package models
 
 //#region tutorial/customers/2
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/model"
+)
 
 // Customer is a contact in the store.
 type Customer struct {
+	model.Model
+
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
 	Email     string    `json:"email"`

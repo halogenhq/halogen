@@ -5,11 +5,15 @@ package models
 import (
 	"time"
 
+	"go.laravel.com/model"
+
 	shop "shop/models"
 )
 
 // Coupon is a discount code of one store.
 type Coupon struct {
+	model.Model
+
 	ID         int64     `json:"id"`
 	StoreID    int64     `json:"store_id"`
 	Code       string    `json:"code"`
@@ -20,6 +24,8 @@ type Coupon struct {
 
 // Supplier delivers to the stores that it's linked to.
 type Supplier struct {
+	model.Model
+
 	ID        int64        `json:"id"`
 	Name      string       `json:"name"`
 	Email     string       `json:"email"`

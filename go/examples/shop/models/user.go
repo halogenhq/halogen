@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/auth/social"
 	"go.laravel.com/crypt"
 	"go.laravel.com/mail"
+	"go.laravel.com/model"
 )
 
 //#region tutorial/set-up/4
@@ -30,6 +31,8 @@ const (
 
 // User is a member of the shop's team.
 type User struct {
+	model.Model
+
 	ID              int64      `json:"id"`
 	Name            string     `json:"name"`
 	Email           string     `json:"email"`

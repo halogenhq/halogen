@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -11,6 +12,8 @@ import (
 // SavedView is a list's state that a user keeps under a name, which the
 // list's Views menu applies.
 type SavedView struct {
+	model.Model
+
 	ID        string                     `json:"id" db:",ulid"`
 	UserID    int64                      `json:"user_id"`
 	Panel     string                     `json:"panel"`

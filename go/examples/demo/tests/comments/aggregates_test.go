@@ -7,6 +7,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -20,6 +21,8 @@ import (
 
 // A list without projection or a manager must still keep trashed comments out of every aggregate.
 type thread struct {
+	model.Model
+
 	ID             int64            `json:"id"`
 	PublicationID  int64            `json:"publication_id"`
 	Comments       []models.Comment `json:"comments,omitzero" model:"has_many,foreign_key=post_id"`
