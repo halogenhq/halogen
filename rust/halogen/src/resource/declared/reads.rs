@@ -1,0 +1,183 @@
+use std::collections::BTreeMap;
+
+use laravel::pagination::Paginator;
+use serde_json::{Map, Value};
+
+use super::{DeclaredResource, ResourceReads};
+use crate::form::OPTIONS_LIMIT;
+use crate::resource::engine::finders::{find_key, tree_node};
+use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
+use crate::resource::engine::options::{can_choose, record_options, record_options_for};
+use crate::resource::{BoxFuture, ErasedRecord, FormRecord, IndexRecords, Narrowing, RecordOptions, TableQuery};
+use crate::schema::{self, props::ColumnSummaries};
+use crate::{PanelUser, Resource};
+
+impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
+    fn index<'a>(
+        &'a self,
+        user: Option<&'a U>,
+        query: TableQuery,
+        narrowing: Narrowing,
+    ) -> BoxFuture<'a, IndexRecords> {
+        index(self.engine(user), query, narrowing)
+    }
+
+    fn tab_counts<'a>(&'a self, user: Option<&'a U>, tabs: Vec<String>) -> BoxFuture<'a, BTreeMap<String, u64>> {
+        tab_counts(self.engine(user), tabs)
+    }
+
+    fn summaries<'a>(
+        &'a self,
+        user: Option<&'a U>,
+        query: TableQuery,
+        withheld: Vec<&'static str>,
+    ) -> BoxFuture<'a, Option<ColumnSummaries>> {
+        summaries(self.engine(user), query, withheld)
+    }
+
+    fn matching_keys<'a>(
+        &'a self,
+        user: &'a U,
+        query: TableQuery,
+        except: Vec<String>,
+        limit: u64,
+    ) -> BoxFuture<'a, Vec<String>> {
+        matching_keys(self.engine(Some(user)), query, except, limit)
+    }
+
+    fn view_record<'a>(
+        &'a self,
+        user: Option<&'a U>,
+        key: &'a str,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, FormRecord> {
+        if user.is_none() && self.parts.infolist.is_none() {
+            return Box::pin(async { Err(laravel::abort(403)) });
+        }
+        self.typed.view_record(self, user, key, related)
+    }
+
+    fn edit_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, FormRecord> {
+        self.typed.edit_record(self, user, key)
+    }
+
+    fn lazy_entries<'a>(
+        &'a self,
+        user: Option<&'a U>,
+        key: &'a str,
+        section: &'a str,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, schema::EntryStates> {
+        self.typed.lazy_entries(self, user, key, section, related)
+    }
+
+    fn expansion<'a>(&'a self, user: Option<&'a U>, key: &'a str) -> BoxFuture<'a, Option<schema::EntryStates>> {
+        expansion(self.engine(user), key)
+    }
+
+    fn record_version(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<Value>> {
+        if self.related_resource().is_some() {
+            return Ok(None);
+        }
+        self.edit_form().current_version(record)
+    }
+
+    fn page_version<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<Value>> {
+        if self.related_resource().is_some() {
+            return Box::pin(async { Ok(None) });
+        }
+        Box::pin(async move { self.edit_form().page_version(record).await })
+    }
+
+    fn record_attributes(&self, record: &ErasedRecord<'_>, names: &[&str]) -> laravel::Result<Map<String, Value>> {
+        if self.related_resource().is_some() {
+            return Ok(Map::new());
+        }
+        let mut attributes = match self.parts.model.json(record)? {
+            Value::Object(attributes) => attributes,
+            _ => Map::new(),
+        };
+        attributes.retain(|name, _| names.contains(&name.as_str()));
+        Ok(attributes)
+    }
+
+    fn find_key<'a>(&'a self, user: &'a U, column: &'a str, value: Value) -> BoxFuture<'a, Option<Value>> {
+        find_key(self.engine(Some(user)), column, value)
+    }
+
+    fn existing_keys<'a>(&'a self, keys: &'a [String]) -> BoxFuture<'a, Vec<String>> {
+        self.typed.existing_keys(keys)
+    }
+
+    fn relationship_options<'a>(
+        &'a self,
+        user: &'a U,
+        field: &'a str,
+        related: &'a dyn Resource<U>,
+        search: Option<&'a str>,
+        record: Option<&'a str>,
+    ) -> BoxFuture<'a, Vec<schema::SelectOption>> {
+        Box::pin(async move {
+            self.parts
+                .form
+                .relationship_options(user, field, related, search, record)
+                .await
+        })
+    }
+
+    fn relationship_options_for<'a>(
+        &'a self,
+        user: &'a U,
+        field: &'a str,
+        related: &'a dyn Resource<U>,
+        values: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>> {
+        Box::pin(async move {
+            self.parts
+                .form
+                .relationship_options_for(user, field, related, values)
+                .await
+        })
+    }
+
+    fn relationship_filter_options(&self, relation: &str) -> Option<RecordOptions> {
+        self.parts.table.relationship_options(relation, OPTIONS_LIMIT)
+    }
+
+    fn relationship_column_options(&self, column: &str) -> Option<RecordOptions> {
+        self.parts.table.relationship_column_options(column)
+    }
+
+    fn dependent_options<'a>(
+        &'a self,
+        field: &'a str,
+        parent: Value,
+    ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>> {
+        Box::pin(self.parts.form.dependent_options(field, parent))
+    }
+
+    fn record_options<'a>(
+        &'a self,
+        user: &'a U,
+        options: &'a RecordOptions,
+    ) -> BoxFuture<'a, Paginator<schema::SelectOption>> {
+        record_options(self.engine(Some(user)), options)
+    }
+
+    fn record_options_for<'a>(
+        &'a self,
+        user: &'a U,
+        options: &'a RecordOptions,
+        keys: &'a [Value],
+    ) -> BoxFuture<'a, Vec<Option<schema::SelectOption>>> {
+        record_options_for(self.engine(Some(user)), options, keys)
+    }
+
+    fn can_choose<'a>(&'a self, user: &'a U, options: &'a RecordOptions, keys: &'a [String]) -> BoxFuture<'a, bool> {
+        can_choose(self.engine(Some(user)), options, keys)
+    }
+
+    fn tree_node<'a>(&'a self, parent: &'a str, key: &'a Value) -> BoxFuture<'a, Option<(String, Value)>> {
+        tree_node(self.engine(None), parent, key)
+    }
+}

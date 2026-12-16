@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::collections::HashSet;
 use std::fmt;
 
@@ -25,11 +26,12 @@ use crate::table::{MAX_RELATED_MATCHES, SearchMode, option_text};
 /// resource's declarations name, and how its keys and its records read. `#[halogen::resource]`
 /// gathers them once per resource.
 pub struct ModelFacts {
+    pub(crate) model: TypeId,
     pub(crate) name: &'static str,
     pub(crate) table: &'static str,
     pub(crate) key: &'static str,
     pub(crate) route_key: &'static str,
-    connection: Option<&'static str>,
+    pub(crate) connection: Option<&'static str>,
     pub(crate) deleted_at: Option<&'static str>,
     fields: Vec<FieldFact>,
     record: Box<dyn RecordFacts>,
@@ -178,6 +180,7 @@ impl ModelFacts {
     pub fn of<M: Model + Serialize + RouteModel<Key: IntoExpr>>(query: fn() -> Builder<M>) -> Self {
         let meta = M::META;
         Self {
+            model: TypeId::of::<M>(),
             name: meta.name,
             table: meta.table,
             key: meta.key.name(),

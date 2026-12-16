@@ -4,6 +4,7 @@ pub(crate) mod attributes;
 mod capabilities;
 mod configuration;
 pub(crate) mod decisions;
+mod declared;
 pub(crate) mod engine;
 pub(crate) mod exposed;
 mod exposure;
@@ -38,6 +39,10 @@ pub use self::capabilities::{
 pub(crate) use self::configuration::bind_registration;
 pub use self::configuration::{ResourceConfiguration, configured_labels, registration_slug};
 use self::decisions::ReadRecord;
+pub use self::declared::{
+    Declared, DeclaredResource, Missing, NavigationFacts, OptionalMethod, OptionalMethods, Policy, RecordMethod,
+    Related, ResourceFacts, ResourceParts, TypedResource, UserMethod,
+};
 pub use self::engine::finders::reaches_nothing;
 use self::engine::query::AnyQuery;
 pub use self::engine::query::ModelQuery;
