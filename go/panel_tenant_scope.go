@@ -17,6 +17,10 @@ import (
 //
 // It fails in a panel without tenants, and for a record of another model.
 func (p *Panel[U]) InTenant(ctx context.Context, tenant any) (context.Context, error) {
+	return p.engine.inTenant(ctx, tenant)
+}
+
+func (p *panel) inTenant(ctx context.Context, tenant any) (context.Context, error) {
 	if p.tenancy == nil {
 		return nil, fmt.Errorf("halogen: the %s panel has no tenants: name them with Tenant", p.id)
 	}
@@ -28,5 +32,5 @@ func (p *Panel[U]) InTenant(ctx context.Context, tenant any) (context.Context, e
 		return nil, fmt.Errorf("halogen: the %s panel's tenants are *%s, not %s", p.id, p.tenancy.model(), reflect.TypeOf(tenant))
 	}
 
-	return p.withTenant(context.WithValue(ctx, panelKey{}, requestPanel(p)), current), nil
+	return p.withTenant(context.WithValue(ctx, panelKey{}, p), current), nil
 }

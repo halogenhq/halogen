@@ -38,12 +38,12 @@ type wording struct {
 // fields show their own errors.
 func (p *Panel[U]) ErrorNotification[T, B i18n.Words](status int, title T, body B) *Panel[U] {
 	if status < http.StatusBadRequest || status > 599 || status == http.StatusUnprocessableEntity {
-		p.checks.problem(fmt.Errorf("ErrorNotification(%d, …) words no toast: a toast tells of a failed request, other than 422, whose fields show their errors", status))
+		p.engine.checks.problem(fmt.Errorf("ErrorNotification(%d, …) words no toast: a toast tells of a failed request, other than 422, whose fields show their errors", status))
 	}
-	if p.errorNotifications.statuses == nil {
-		p.errorNotifications.statuses = map[int]wording{}
+	if p.engine.errorNotifications.statuses == nil {
+		p.engine.errorNotifications.statuses = map[int]wording{}
 	}
-	p.errorNotifications.statuses[status] = wording{title: i18n.LabelOf(title), body: i18n.LabelOf(body)}
+	p.engine.errorNotifications.statuses[status] = wording{title: i18n.LabelOf(title), body: i18n.LabelOf(body)}
 
 	return p
 }
@@ -54,7 +54,7 @@ func (p *Panel[U]) ErrorNotification[T, B i18n.Words](status int, title T, body 
 // that the server refused before the panel saw it as Inertia's error
 // dialog.
 func (p *Panel[U]) WithoutErrorNotifications() *Panel[U] {
-	p.errorNotifications.disabled = true
+	p.engine.errorNotifications.disabled = true
 
 	return p
 }
@@ -69,7 +69,7 @@ func (n errorNotifications) worded(ctx context.Context) map[string]schema.ErrorN
 }
 
 // A server's error is reported, and its toast tells its message only under APP_DEBUG.
-func (p *Panel[U]) failure(r *web.Request, err error) *web.Response {
+func (p *panel) failure(r *web.Request, err error) *web.Response {
 	if p.errorNotifications.disabled {
 		return web.Fail(err)
 	}

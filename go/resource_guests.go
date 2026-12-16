@@ -12,7 +12,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func (pg *resourcePages[U]) guestForm(r *web.Request, record any, page *pages.ResourcesView) error {
+func (pg *resourcePages) guestForm(r *web.Request, record any, page *pages.ResourcesView) error {
 	page.Resource = schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
 		form, err := answerForm(r, pg.resource)
 		return schemaChanges{Form: &form}, err

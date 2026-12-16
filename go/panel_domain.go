@@ -32,10 +32,10 @@ type panelServing struct {
 // path.
 func (p *Panel[U]) Domain(domain string) *Panel[U] {
 	if !isHost(domain) {
-		p.checks.problem(fmt.Errorf("its domain %q isn't a host, such as write.example.com", domain))
+		p.engine.checks.problem(fmt.Errorf("its domain %q isn't a host, such as write.example.com", domain))
 	}
-	p.checks.sets("Domain")
-	p.serving.domain = domain
+	p.engine.checks.sets("Domain")
+	p.engine.serving.domain = domain
 
 	return p
 }
@@ -50,7 +50,7 @@ func isHost(domain string) bool {
 	return true
 }
 
-func (p *Panel[U]) mounted(route *routing.Router) *routing.Router {
+func (p *panel) mounted(route *routing.Router) *routing.Router {
 	if p.serving.domain != "" {
 		return route.Domain(p.serving.domain)
 	}
@@ -59,12 +59,12 @@ func (p *Panel[U]) mounted(route *routing.Router) *routing.Router {
 }
 
 // Two panels on two hosts may share a path, so the domain leads it.
-func (p *Panel[U]) channelPath() string {
+func (p *panel) channelPath() string {
 	return strings.ToLower(p.serving.domain) + p.path
 }
 
 // A request may be on a tenant's domain, which the panel's own pages aren't on.
-func (p *Panel[U]) ownURL(ctx context.Context, path string) string {
+func (p *panel) ownURL(ctx context.Context, path string) string {
 	if p.serving.domain != "" {
 		home := "dashboard"
 		if p.tenancy != nil {

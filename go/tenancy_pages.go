@@ -19,8 +19,8 @@ import (
 //
 // The panel fails to boot as with Pages, and without Tenant.
 func (p *Panel[U]) TenantRegistration(page PanelPage[U]) *Panel[U] {
-	p.checks.sets("TenantRegistration")
-	p.tenantOptions.registration = page
+	p.engine.checks.sets("TenantRegistration")
+	p.engine.tenantOptions.registration = page.panelPage(p)
 
 	return p.Pages(page)
 }
@@ -35,17 +35,17 @@ func (p *Panel[U]) TenantRegistration(page PanelPage[U]) *Panel[U] {
 //
 // The panel fails to boot as with Pages, and without Tenant.
 func (p *Panel[U]) TenantProfile(page PanelPage[U]) *Panel[U] {
-	p.checks.sets("TenantProfile")
-	p.tenantOptions.profile = page
+	p.engine.checks.sets("TenantProfile")
+	p.engine.tenantOptions.profile = page.panelPage(p)
 
 	return p.Pages(page)
 }
 
-func (p *Panel[U]) isTenantPage(page PanelPage[U]) bool {
+func (p *panel) isTenantPage(page anyPage) bool {
 	return page != nil && (page == p.tenantOptions.registration || page == p.tenantOptions.profile)
 }
 
-func (p *Panel[U]) tenantPageRoutes(route *routing.Router) {
+func (p *panel) tenantPageRoutes(route *routing.Router) {
 	for _, page := range p.pages {
 		if page != p.tenantOptions.registration {
 			page.routes(p, route.Middleware(p.pageGate(page)))
@@ -93,7 +93,7 @@ func (pg *Page[D, U]) RedirectFunc(redirect func(ctx context.Context, user *U, d
 // page, in a panel with a billing provider, whatever the panel's
 // RequiresTenantSubscription.
 func (c *CustomPage[U]) RequiresTenantSubscription() *CustomPage[U] {
-	c.subscription = new(true)
+	c.engine.subscription = new(true)
 
 	return c
 }
@@ -101,14 +101,14 @@ func (c *CustomPage[U]) RequiresTenantSubscription() *CustomPage[U] {
 // WithoutTenantSubscription keeps the page open to a tenant that isn't
 // subscribed, in a panel that RequiresTenantSubscription.
 func (c *CustomPage[U]) WithoutTenantSubscription() *CustomPage[U] {
-	c.subscription = new(false)
+	c.engine.subscription = new(false)
 
 	return c
 }
 
-func (c *CustomPage[U]) tenantSubscription() *bool { return c.subscription }
+func (c *customPage) tenantSubscription() *bool { return c.subscription }
 
-func (p *Panel[U]) tenancyProblems() []error {
+func (p *panel) tenancyProblems() []error {
 	options := &p.tenantOptions
 	setters := []struct {
 		name  string
@@ -149,7 +149,7 @@ func (p *Panel[U]) tenancyProblems() []error {
 			options.column = column
 		}
 	}
-	if err := p.tenancy.boot(options.column); err != nil {
+	if err := p.tenancy.boot(p.users.New(), options.column); err != nil {
 		fail("%w", err)
 	}
 	if options.domain != "" {
@@ -173,9 +173,9 @@ func (p *Panel[U]) tenancyProblems() []error {
 	}
 	if options.billing != nil {
 		slug := p.billingSlug()
-		taken := slices.ContainsFunc(p.resources, func(resource resourceFor[U]) bool { return resource.Labels().Slug == slug }) ||
-			slices.ContainsFunc(p.pages, func(page PanelPage[U]) bool { return page.pageSlug() == slug }) ||
-			slices.ContainsFunc(p.customPages, func(page *CustomPage[U]) bool { return page.slug == slug })
+		taken := slices.ContainsFunc(p.resources, func(resource anyResource) bool { return resource.Labels().Slug == slug }) ||
+			slices.ContainsFunc(p.pages, func(page anyPage) bool { return page.pageSlug() == slug }) ||
+			slices.ContainsFunc(p.customPages, func(page *customPage) bool { return page.slug == slug })
 		if taken {
 			fail("its tenants' billing route slug %s is a resource's or a page's: give it another with TenantBillingRouteSlug", slug)
 		}
@@ -184,7 +184,7 @@ func (p *Panel[U]) tenancyProblems() []error {
 	return append(problems, p.bindTenantMenu()...)
 }
 
-func (p *Panel[U]) subscriptionOverrides() []string {
+func (p *panel) subscriptionOverrides() []string {
 	var named []string
 	if p.tenantOptions.requires {
 		named = append(named, "the panel")

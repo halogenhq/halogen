@@ -22,14 +22,20 @@ func TestAnItemLeadsWhereItsURLFuncSendsTheUserAndMatchesItExactly(t *testing.T)
 	item := navigation.NewItem[user]("My drafts").
 		URLFunc(func(_ context.Context, u *user) (string, error) { return "/admin/forge/posts?author=" + u.ID, nil }).
 		Group("Newsroom").
+		VisibleFor(func() auth.Ability[user] {
+			return func(_ context.Context, u *user) error { return auth.Allow(u != nil && u.ID == "7") }
+		}).
 		Sort(1)
 
-	shown, group, ok, err := item.Resolve(auth.WithUser(context.Background(), &user{ID: "7"}))
+	shown, group, ok, err := item.BindItem().Resolve(auth.WithUser(context.Background(), &user{ID: "7"}))
 	if err != nil || !ok {
 		t.Fatal(ok, err)
 	}
 	if shown.URL != "/admin/forge/posts?author=7" || shown.ActivePattern != shown.URL || group.Key() != "Newsroom" || *shown.Sort != 1 || shown.OpenURLInNewTab != nil {
 		t.Fatalf("the item is %+v in %q", shown, group.Key())
+	}
+	if _, _, ok, err := item.BindItem().Resolve(auth.WithUser(context.Background(), &user{ID: "8"})); err != nil || ok {
+		t.Errorf("the item shows to a user whom its ability refuses: %t, %v", ok, err)
 	}
 }
 
@@ -43,8 +49,8 @@ func TestAGroupAddedTwiceKeepsItsPlaceAndTakesTheItemsOfBoth(t *testing.T) {
 		Group(navigation.NewGroup("Newsroom").Icon("newspaper").Collapsible(), navigation.NewItem[user]("Ideas").URL("/ideas"))
 
 	var placed []string
-	for group, item := range builder.All() {
-		placed = append(placed, group.Key()+"/"+item.Label())
+	for group, item := range builder.BindItems() {
+		placed = append(placed, group.Key()+"/"+item.Label)
 	}
 	if strings.Join(placed, ",") != "/Home,Newsroom/Drafts,Newsroom/Ideas" {
 		t.Errorf("the items are %v", placed)
@@ -80,9 +86,9 @@ func TestAGroupOfACatalogsLabelIsOneGroupByItsKey(t *testing.T) {
 	if *heading.Label != "Tòa soạn" || heading.Icon != "newspaper" || heading.Collapsible == nil {
 		t.Errorf("the group is %+v", heading)
 	}
-	for group, item := range builder.All() {
+	for group, item := range builder.BindItems() {
 		if group.Key() != "newsroom" {
-			t.Errorf("%s is in %q", item.Label(), group.Key())
+			t.Errorf("%s is in %q", item.Label, group.Key())
 		}
 	}
 }
@@ -107,14 +113,14 @@ func TestGroupsOfTwoCatalogsWithOneKeyAndOfItsWordsStayApart(t *testing.T) {
 
 func TestAResourcesItemLaysItsOwnSettingsOverTheResourcesAndLeadsToItsList(t *testing.T) {
 	item := navigation.NewResourceItem[user]("posts").Icon("pen").Sort(2).OpenURLInNewTab()
-	shown, group := item.Overlay(schema.NavigationItem{Label: "Posts", URL: "/admin/posts", Icon: "file", ActiveIcon: "file-text", Sort: new(int64(5))}, i18n.LabelOf("Newsroom"))
+	shown, group := item.BindItem().Overlay(schema.NavigationItem{Label: "Posts", URL: "/admin/posts", Icon: "file", ActiveIcon: "file-text", Sort: new(int64(5))}, i18n.LabelOf("Newsroom"))
 	if shown.Label != "Posts" || shown.Icon != "pen" || shown.ActiveIcon != "file-text" || *shown.Sort != 2 || !*shown.OpenURLInNewTab || group.Key() != "Newsroom" {
 		t.Errorf("the item is %+v in %q", shown, group.Key())
 	}
-	if problem := item.Problem(); problem != nil {
+	if problem := item.BindItem().Problem(); problem != nil {
 		t.Errorf("the item has a problem: %v", problem)
 	}
-	if problem := navigation.NewPageItem[user]("settings").URL("/settings").Problem(); problem == nil || !strings.Contains(problem.Error(), "leads to its page") {
+	if problem := navigation.NewPageItem[user]("settings").URL("/settings").BindItem().Problem(); problem == nil || !strings.Contains(problem.Error(), "leads to its page") {
 		t.Errorf("the problem is %v", problem)
 	}
 }

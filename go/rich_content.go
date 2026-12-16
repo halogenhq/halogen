@@ -29,7 +29,7 @@ func (r *Resource[M, U]) editorContent(field string) (*bind.Content, bool) {
 	return nil, false
 }
 
-func (pg *resourcePages[U]) editor(r *web.Request) (*bind.Content, error) {
+func (pg *resourcePages) editor(r *web.Request) (*bind.Content, error) {
 	editors, ok := pg.resource.(resourceEditors)
 	if !ok {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
@@ -61,7 +61,7 @@ func (pg *resourcePages[U]) editor(r *web.Request) (*bind.Content, error) {
 	return content, nil
 }
 
-func (pg *resourcePages[U]) editorMentions(r *web.Request) *web.Response {
+func (pg *resourcePages) editorMentions(r *web.Request) *web.Response {
 	content, err := pg.editor(r)
 	if err != nil {
 		return web.Fail(err)
@@ -84,7 +84,7 @@ func (pg *resourcePages[U]) editorMentions(r *web.Request) *web.Response {
 	return web.JSON(nonNil(found))
 }
 
-func (pg *resourcePages[U]) editorBlock(r *web.Request, id string) (bind.EditorBlock, error) {
+func (pg *resourcePages) editorBlock(r *web.Request, id string) (bind.EditorBlock, error) {
 	content, err := pg.editor(r)
 	if err != nil {
 		return nil, err
@@ -98,7 +98,7 @@ func (pg *resourcePages[U]) editorBlock(r *web.Request, id string) (bind.EditorB
 }
 
 // An option form's edit shares the route's shape.
-func (pg *resourcePages[U]) fieldForm(r *web.Request) *web.Response {
+func (pg *resourcePages) fieldForm(r *web.Request) *web.Response {
 	if r.PathValue("form") != "blocks" {
 		return pg.optionFormEdit(r)
 	}
@@ -114,7 +114,7 @@ func (pg *resourcePages[U]) fieldForm(r *web.Request) *web.Response {
 	return web.JSON(schema.RichEditorBlockForm{Heading: block.BlockLabel(), Form: form, IconNodes: icons.Of(form)})
 }
 
-func (pg *resourcePages[U]) blockPreview(r *web.Request) *web.Response {
+func (pg *resourcePages) blockPreview(r *web.Request) *web.Response {
 	block, err := pg.editorBlock(r, r.PathValue("block"))
 	if err != nil {
 		return web.Fail(err)
@@ -128,7 +128,7 @@ func (pg *resourcePages[U]) blockPreview(r *web.Request) *web.Response {
 }
 
 // The form's rules don't run: a block that the content holds keeps its preview once its meetup has started.
-func (pg *resourcePages[U]) storedBlockPreview(r *web.Request) *web.Response {
+func (pg *resourcePages) storedBlockPreview(r *web.Request) *web.Response {
 	block, err := pg.editorBlock(r, r.PathValue("block"))
 	if err != nil {
 		return web.Fail(err)

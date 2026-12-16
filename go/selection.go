@@ -15,7 +15,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func (pg *resourcePages[U]) withSelection(r *web.Request, action *bind.Action, input any, err error) (any, error) {
+func (pg *resourcePages) withSelection(r *web.Request, action *bind.Action, input any, err error) (any, error) {
 	if err != nil || action.Selection == nil {
 		return input, err
 	}
@@ -120,7 +120,7 @@ func (r *Resource[M, U]) selection(ctx context.Context, keys []string) (map[stri
 	return selected, nil
 }
 
-func (pg *resourcePages[U]) runCollection(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) *web.Response {
+func (pg *resourcePages) runCollection(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) *web.Response {
 	outcomes, result, err := pg.collect(r, trace, action, keys, versions, input)
 	if err != nil {
 		return web.Fail(err)
@@ -134,7 +134,7 @@ func (pg *resourcePages[U]) runCollection(r *web.Request, trace trace, action *b
 	return web.Back()
 }
 
-func (pg *resourcePages[U]) collect(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) ([]schema.RecordOutcome, *bind.Result, error) {
+func (pg *resourcePages) collect(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) ([]schema.RecordOutcome, *bind.Result, error) {
 	source, ok := pg.resource.(collectionSource)
 	if !ok {
 		return nil, nil, web.Errorf(http.StatusNotFound, "Not Found")

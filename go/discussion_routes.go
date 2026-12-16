@@ -48,7 +48,7 @@ type messageInput struct {
 }
 
 // childRoutes registers the post and the mention picker, which share the shape of a record's other routes.
-func (p *Panel[U]) discussionRoutes(route *routing.Router, pages *resourcePages[U]) {
+func (p *panel) discussionRoutes(route *routing.Router, pages *resourcePages) {
 	if !p.discusses(pages.resource) {
 		return
 	}
@@ -69,7 +69,7 @@ func isDiscussion(r *web.Request) bool {
 	return r.PathValue("child") == discussionSegment || r.PathValue("downloads") == discussionSegment
 }
 
-func (p *Panel[U]) discussionChild(r *web.Request, pages *resourcePages[U], rest string) *web.Response {
+func (p *panel) discussionChild(r *web.Request, pages *resourcePages, rest string) *web.Response {
 	resolve := func() (*discussionContext, error) { return p.routedDiscussion(r, pages.resource) }
 	switch {
 	case r.Method == http.MethodPost && rest == "":
@@ -81,7 +81,7 @@ func (p *Panel[U]) discussionChild(r *web.Request, pages *resourcePages[U], rest
 	return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 }
 
-func (p *Panel[U]) routedDiscussion(r *web.Request, resource anyResource) (*discussionContext, error) {
+func (p *panel) routedDiscussion(r *web.Request, resource anyResource) (*discussionContext, error) {
 	discussed, err := p.recordDiscussion(r, resource, DiscussionKey{Route: r.PathValue("record")})
 	if err == nil && discussed == nil {
 		err = web.Errorf(http.StatusNotFound, "Not Found")
@@ -90,7 +90,7 @@ func (p *Panel[U]) routedDiscussion(r *web.Request, resource anyResource) (*disc
 	return discussed, err
 }
 
-func (p *Panel[U]) pageDiscussionRoutes(route *routing.Router, page discussedPage) {
+func (p *panel) pageDiscussionRoutes(route *routing.Router, page discussedPage) {
 	if p.discussions.store == nil || !page.hasDiscussions() {
 		return
 	}
@@ -114,7 +114,7 @@ func (p *Panel[U]) pageDiscussionRoutes(route *routing.Router, page discussedPag
 	route.Delete(path+"/{message}", in(p.deleteMessage)).Name(name + "destroy")
 }
 
-func (p *Panel[U]) thread(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
+func (p *panel) thread(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
 	var query threadQuery
 	if err := r.QueryInto(&query, rule.Field(&query.Before, rule.Max(26)), rule.Field(&query.Seen, rule.Max(26))); err != nil {
 		return web.Fail(err)
@@ -124,20 +124,20 @@ func (p *Panel[U]) thread(r *web.Request, resolve func() (*discussionContext, er
 		return web.Fail(err)
 	}
 	store, ref := p.discussions.store, discussed.ref(p.path)
-	page, err := store.Page(r, ref, query.Before, discussionPage+1)
+	page, err := store.page(r, ref, query.Before, discussionPage+1)
 	if err != nil {
 		return web.Fail(err)
 	}
 	thread := schema.DiscussionThread{Messages: []schema.DiscussionMessage{}}
 	if len(page) > discussionPage {
 		page = page[:discussionPage]
-		thread.Before = &page[len(page)-1].ID
+		thread.Before = &page[len(page)-1].id
 	}
-	user := auth.User[U](r)
-	if thread.Unread, err = store.Unread(r, ref, user, query.Seen); err != nil {
+	user := p.users.Current(r)
+	if thread.Unread, err = store.unread(r, ref, user, query.Seen); err != nil {
 		return web.Fail(err)
 	}
-	reader := (*user).AuthIdentifier()
+	reader := user.AuthIdentifier()
 	for _, stored := range slices.Backward(page) {
 		message, err := p.message(reader, discussed, stored)
 		if err != nil {
@@ -153,7 +153,7 @@ func (p *Panel[U]) thread(r *web.Request, resolve func() (*discussionContext, er
 }
 
 // A reply to a reply joins its thread, which stays one level deep.
-func (p *Panel[U]) postMessage(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
+func (p *panel) postMessage(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
 	var input messageInput
 	if err := r.ValidateInto(&input,
 		rule.Field(&input.Body, rule.Required, rule.Max(10000)),
@@ -168,26 +168,26 @@ func (p *Panel[U]) postMessage(r *web.Request, resolve func() (*discussionContex
 	if !discussed.canPost {
 		return web.Fail(web.Errorf(http.StatusForbidden, "Forbidden"))
 	}
-	user := auth.User[U](r)
+	user := p.users.Current(r)
 	if err := p.throttleDiscussion(r, user, discussed); err != nil {
 		return web.Fail(err)
 	}
 	store, ref := p.discussions.store, discussed.ref(p.path)
 	parent := ""
 	if input.ParentID != "" {
-		replied, err := store.Find(r, ref, input.ParentID)
+		replied, err := store.find(r, ref, input.ParentID)
 		if err != nil {
 			return web.Fail(err)
 		}
-		if replied == nil || replied.DeletedAt != nil {
+		if replied == nil || replied.deletedAt != nil {
 			return web.Fail(web.Errorf(http.StatusUnprocessableEntity, "%s", p.trans(r, "discussions.reply_gone", nil)))
 		}
-		parent = replied.ID
-		if replied.Parent != "" {
-			parent = replied.Parent
+		parent = replied.id
+		if replied.parent != "" {
+			parent = replied.parent
 		}
 	}
-	author := (*user).AuthIdentifier()
+	author := user.AuthIdentifier()
 	mentions := discussion.Mentions(input.Mentions)
 	mentioned, notified, err := p.readers(r, user, discussed, mentions)
 	if err != nil {
@@ -218,18 +218,18 @@ func (p *Panel[U]) postMessage(r *web.Request, resolve func() (*discussionContex
 	return noStore(web.Created(posted))
 }
 
-func (p *Panel[U]) repliedParticipants(ctx context.Context, discussed *discussionContext, thread, author string, notified []jsontext.Value) ([]U, error) {
-	participants, err := p.discussions.store.Participants(ctx, discussed.ref(p.path), thread)
+func (p *panel) repliedParticipants(ctx context.Context, discussed *discussionContext, thread, author string, notified []jsontext.Value) ([]auth.Authenticatable, error) {
+	participants, err := p.discussions.store.participants(ctx, discussed.ref(p.path), thread)
 	if err != nil {
 		return nil, err
 	}
-	var replied []U
+	var replied []auth.Authenticatable
 	for i := range participants {
 		key := participants[i].AuthIdentifier()
 		if key == author || slices.ContainsFunc(notified, func(mention jsontext.Value) bool { return discussion.MentionText(mention) == key }) {
 			continue
 		}
-		readable, err := p.mayRead(ctx, &participants[i], discussed)
+		readable, err := p.mayRead(ctx, participants[i], discussed)
 		if err != nil {
 			return nil, err
 		}
@@ -242,7 +242,7 @@ func (p *Panel[U]) repliedParticipants(ctx context.Context, discussed *discussio
 }
 
 // Only a mention that the edit adds notifies, so that fixing a typo notifies nobody twice.
-func (p *Panel[U]) editMessage(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
+func (p *panel) editMessage(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
 	var input messageInput
 	if err := r.ValidateInto(&input, rule.Field(&input.Body, rule.Required, rule.Max(10000))); err != nil {
 		return web.Fail(err)
@@ -251,8 +251,8 @@ func (p *Panel[U]) editMessage(r *web.Request, resolve func() (*discussionContex
 	if err != nil {
 		return web.Fail(err)
 	}
-	user := auth.User[U](r)
-	author := (*user).AuthIdentifier()
+	user := p.users.Current(r)
+	author := user.AuthIdentifier()
 	id := r.PathValue("message")
 	stored, err := p.writableMessage(r, discussed, id, author)
 	if err != nil {
@@ -269,9 +269,9 @@ func (p *Panel[U]) editMessage(r *web.Request, resolve func() (*discussionContex
 	if err := p.discussions.store.Edit(r, id, input.Body, notified); err != nil {
 		return web.Fail(err)
 	}
-	var added []U
+	var added []auth.Authenticatable
 	for i, key := range notified {
-		if !slices.ContainsFunc(stored.Mentions, func(was jsontext.Value) bool { return discussion.MentionText(was) == discussion.MentionText(key) }) {
+		if !slices.ContainsFunc(stored.mentions, func(was jsontext.Value) bool { return discussion.MentionText(was) == discussion.MentionText(key) }) {
 			added = append(added, mentioned[i])
 		}
 	}
@@ -287,7 +287,7 @@ func (p *Panel[U]) editMessage(r *web.Request, resolve func() (*discussionContex
 	return noStore(web.JSON(posted))
 }
 
-func (p *Panel[U]) deleteMessage(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
+func (p *panel) deleteMessage(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
 	discussed, err := resolve()
 	if err != nil {
 		return web.Fail(err)
@@ -304,7 +304,7 @@ func (p *Panel[U]) deleteMessage(r *web.Request, resolve func() (*discussionCont
 	return web.NoContent()
 }
 
-func (p *Panel[U]) mentionCandidates(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
+func (p *panel) mentionCandidates(r *web.Request, resolve func() (*discussionContext, error)) *web.Response {
 	var query mentionQuery
 	if err := r.QueryInto(&query, rule.Field(&query.Search, rule.Max(searchLength))); err != nil {
 		return web.Fail(err)
@@ -320,7 +320,7 @@ func (p *Panel[U]) mentionCandidates(r *web.Request, resolve func() (*discussion
 	if runes := []rune(search); len(runes) > searchLength {
 		search = string(runes[:searchLength])
 	}
-	found, err := p.discussions.store.SearchUsers(r, search, searchLimit)
+	found, err := p.discussions.store.searchUsers(r, search, searchLimit)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -333,14 +333,14 @@ func (p *Panel[U]) mentionCandidates(r *web.Request, resolve func() (*discussion
 		if found[i].AuthIdentifier() == author {
 			continue
 		}
-		readable, err := p.mayRead(r, &found[i], discussed)
+		readable, err := p.mayRead(r, found[i], discussed)
 		if err != nil {
 			return web.Fail(err)
 		}
 		if !readable {
 			continue
 		}
-		shown, err := p.discussionUser(&found[i])
+		shown, err := p.discussionUser(found[i])
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -350,8 +350,8 @@ func (p *Panel[U]) mentionCandidates(r *web.Request, resolve func() (*discussion
 	return noStore(web.JSON(offered))
 }
 
-func (p *Panel[U]) readers(ctx context.Context, author *U, discussed *discussionContext, keys []jsontext.Value) ([]U, []jsontext.Value, error) {
-	wanted := discussion.DistinctMentions(keys, (*author).AuthIdentifier())
+func (p *panel) readers(ctx context.Context, author auth.Authenticatable, discussed *discussionContext, keys []jsontext.Value) ([]auth.Authenticatable, []jsontext.Value, error) {
+	wanted := discussion.DistinctMentions(keys, author.AuthIdentifier())
 	if len(wanted) == 0 {
 		return nil, []jsontext.Value{}, nil
 	}
@@ -359,14 +359,14 @@ func (p *Panel[U]) readers(ctx context.Context, author *U, discussed *discussion
 	for i, key := range wanted {
 		texts[i] = discussion.MentionText(key)
 	}
-	found, err := p.discussions.store.Users(ctx, texts)
+	found, err := p.discussions.store.users(ctx, texts)
 	if err != nil {
 		return nil, nil, err
 	}
-	var readers []U
+	var readers []auth.Authenticatable
 	notified := []jsontext.Value{}
 	for i := range found {
-		readable, err := p.mayRead(ctx, &found[i], discussed)
+		readable, err := p.mayRead(ctx, found[i], discussed)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -379,12 +379,12 @@ func (p *Panel[U]) readers(ctx context.Context, author *U, discussed *discussion
 	return readers, notified, nil
 }
 
-func (p *Panel[U]) writableMessage(ctx context.Context, discussed *discussionContext, id, author string) (*discussions.StoredMessage[U], error) {
-	stored, err := p.discussions.store.Find(ctx, discussed.ref(p.path), id)
+func (p *panel) writableMessage(ctx context.Context, discussed *discussionContext, id, author string) (*storedMessage, error) {
+	stored, err := p.discussions.store.find(ctx, discussed.ref(p.path), id)
 	if err != nil {
 		return nil, err
 	}
-	if stored == nil || stored.DeletedAt != nil {
+	if stored == nil || stored.deletedAt != nil {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	if !isAuthor(stored, author) && !discussed.canModerate {
@@ -394,8 +394,8 @@ func (p *Panel[U]) writableMessage(ctx context.Context, discussed *discussionCon
 	return stored, nil
 }
 
-func (p *Panel[U]) posted(ctx context.Context, discussed *discussionContext, id, author string, mentioned, notified []jsontext.Value) (schema.DiscussionPosted, error) {
-	stored, err := p.discussions.store.Find(ctx, discussed.ref(p.path), id)
+func (p *panel) posted(ctx context.Context, discussed *discussionContext, id, author string, mentioned, notified []jsontext.Value) (schema.DiscussionPosted, error) {
+	stored, err := p.discussions.store.find(ctx, discussed.ref(p.path), id)
 	if err != nil {
 		return schema.DiscussionPosted{}, err
 	}
@@ -414,16 +414,16 @@ func (p *Panel[U]) posted(ctx context.Context, discussed *discussionContext, id,
 	return schema.DiscussionPosted{Message: message, Unnotified: unnotified}, nil
 }
 
-func (p *Panel[U]) message(reader string, discussed *discussionContext, stored discussions.StoredMessage[U]) (schema.DiscussionMessage, error) {
+func (p *panel) message(reader string, discussed *discussionContext, stored storedMessage) (schema.DiscussionMessage, error) {
 	isOwn := isAuthor(&stored, reader)
-	deleted := stored.DeletedAt != nil
+	deleted := stored.deletedAt != nil
 	canEdit := !deleted && (isOwn || discussed.canModerate)
-	message := schema.DiscussionMessage{ID: stored.ID, CreatedAt: discussion.Timestamp(stored.CreatedAt)}
-	if stored.Parent != "" {
-		message.ParentID = &stored.Parent
+	message := schema.DiscussionMessage{ID: stored.id, CreatedAt: discussion.Timestamp(stored.createdAt)}
+	if stored.parent != "" {
+		message.ParentID = &stored.parent
 	}
-	if stored.Author != nil {
-		author, err := p.discussionUser(stored.Author)
+	if stored.author != nil {
+		author, err := p.discussionUser(stored.author)
 		if err != nil {
 			return schema.DiscussionMessage{}, err
 		}
@@ -433,14 +433,14 @@ func (p *Panel[U]) message(reader string, discussed *discussionContext, stored d
 		message.IsOwn = new(true)
 	}
 	if !deleted {
-		message.BodyHTML = markdown.Message(stored.Body)
+		message.BodyHTML = markdown.Message(stored.body)
 	}
 	if canEdit {
-		message.Body = &stored.Body
+		message.Body = &stored.body
 		message.CanEdit, message.CanDelete = new(true), new(true)
 	}
-	if stored.EditedAt != nil {
-		message.EditedAt = new(discussion.Timestamp(*stored.EditedAt))
+	if stored.editedAt != nil {
+		message.EditedAt = new(discussion.Timestamp(*stored.editedAt))
 	}
 	if deleted {
 		message.Deleted = new(true)
@@ -450,13 +450,13 @@ func (p *Panel[U]) message(reader string, discussed *discussionContext, stored d
 }
 
 // A discussion never shows a user's email address.
-func (p *Panel[U]) discussionUser(user *U) (schema.DiscussionUser, error) {
+func (p *panel) discussionUser(user auth.Authenticatable) (schema.DiscussionUser, error) {
 	shown, err := p.panelUser(user)
 
 	return schema.DiscussionUser{ID: shown.ID, Name: shown.Name, AvatarURL: shown.AvatarURL}, err
 }
 
-func (p *Panel[U]) notifyDiscussion(r *web.Request, author *U, discussed *discussionContext, users []U, reason DiscussionReason, body string) error {
+func (p *panel) notifyDiscussion(r *web.Request, author auth.Authenticatable, discussed *discussionContext, users []auth.Authenticatable, reason DiscussionReason, body string) error {
 	if len(users) == 0 {
 		return nil
 	}
@@ -480,20 +480,20 @@ func (p *Panel[U]) notifyDiscussion(r *web.Request, author *U, discussed *discus
 	}
 	notifiables := make([]any, len(users))
 	for i := range users {
-		notifiables[i] = users[i]
+		notifiables[i] = p.users.Value(users[i])
 	}
 
 	return notification.Queue[any](r, discussion.Notification{Delivery: delivery}, notifiables...)
 }
 
-func (p *Panel[U]) throttleDiscussion(r *web.Request, user *U, discussed *discussionContext) error {
-	_, err := rate.Attempt(r, "halogen.discussion:"+(*user).AuthIdentifier()+":"+discussed.contextType, discussionLimit)
+func (p *panel) throttleDiscussion(r *web.Request, user auth.Authenticatable, discussed *discussionContext) error {
+	_, err := rate.Attempt(r, "halogen.discussion:"+user.AuthIdentifier()+":"+discussed.contextType, discussionLimit)
 
 	return err
 }
 
-func isAuthor[U auth.Authenticatable](stored *discussions.StoredMessage[U], user string) bool {
-	return stored.Author != nil && (*stored.Author).AuthIdentifier() == user
+func isAuthor(stored *storedMessage, user string) bool {
+	return stored.author != nil && stored.author.AuthIdentifier() == user
 }
 
 func noStore(response *web.Response) *web.Response {

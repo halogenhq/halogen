@@ -1122,8 +1122,8 @@ func setField(field reflect.Value, value any) error {
 }
 
 func panelOf(ctx context.Context) string {
-	if panel, ok := ctx.Value(panelKey{}).(requestPanel); ok {
-		return panel.panelPath()
+	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
+		return panel.path
 	}
 
 	return ""

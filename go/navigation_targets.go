@@ -3,12 +3,15 @@ package halogen
 import (
 	"context"
 	"fmt"
+	"iter"
 	"reflect"
 	"slices"
 
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
@@ -29,10 +32,22 @@ import (
 // names a resource or a page that the panel doesn't register fails the
 // request that builds it.
 func (p *Panel[U]) NavigationFunc(build func(user *U) *navigation.Builder[U]) *Panel[U] {
-	p.checks.sets("NavigationFunc")
-	p.shell.build = build
+	p.engine.checks.sets("NavigationFunc")
+	p.engine.shell.build = func(user auth.Authenticatable) *builtNavigation {
+		builder := build(users.As[U](user))
+		if builder == nil {
+			return nil
+		}
+
+		return &builtNavigation{groups: builder.Groups(), items: builder.BindItems()}
+	}
 
 	return p
+}
+
+type builtNavigation struct {
+	groups []*navigation.Group
+	items  iter.Seq2[i18n.Label, *bind.NavigationItem]
 }
 
 type navigationTarget struct {
@@ -45,7 +60,7 @@ type navigationTarget struct {
 	entry func(ctx context.Context) (navigationEntry, bool, error)
 }
 
-func (s *panelShell[U]) targets(base string, resources []resourceFor[U], pages []PanelPage[U], customPages []*CustomPage[U]) []navigationTarget {
+func (s *panelShell) targets(base string, resources []anyResource, pages []anyPage, customPages []*customPage) []navigationTarget {
 	var targets []navigationTarget
 	var clusters []*Cluster
 	// clustered adds, in place of a member's item, its cluster's, once.
@@ -129,7 +144,7 @@ func (s *panelShell[U]) targets(base string, resources []resourceFor[U], pages [
 	return targets
 }
 
-func (s *panelShell[U]) entries(ctx context.Context, targets []navigationTarget) ([]navigationEntry, []*navigation.Group, error) {
+func (s *panelShell) entries(ctx context.Context, user auth.Authenticatable, targets []navigationTarget) ([]navigationEntry, []*navigation.Group, error) {
 	var entries []navigationEntry
 	add := func(entry navigationEntry, ok bool, err error) error {
 		if ok {
@@ -138,12 +153,12 @@ func (s *panelShell[U]) entries(ctx context.Context, targets []navigationTarget)
 
 		return err
 	}
-	if user := auth.User[U](ctx); s.build != nil && user != nil {
-		builder := s.build(user)
-		if builder == nil {
+	if s.build != nil && user != nil {
+		built := s.build(user)
+		if built == nil {
 			return nil, nil, nil
 		}
-		for group, item := range builder.All() {
+		for group, item := range built.items {
 			entry, ok, err := s.itemEntry(ctx, targets, item)
 			entry.group = group
 			if err := add(entry, ok, err); err != nil {
@@ -151,7 +166,7 @@ func (s *panelShell[U]) entries(ctx context.Context, targets []navigationTarget)
 			}
 		}
 
-		return entries, builder.Groups(), nil
+		return entries, built.groups, nil
 	}
 	for _, target := range targets {
 		var err error
@@ -165,7 +180,7 @@ func (s *panelShell[U]) entries(ctx context.Context, targets []navigationTarget)
 		}
 	}
 	for _, item := range s.items {
-		if item.Target() != nil {
+		if item.Target != nil {
 			continue
 		}
 		if err := add(s.itemEntry(ctx, targets, item)); err != nil {
@@ -176,23 +191,19 @@ func (s *panelShell[U]) entries(ctx context.Context, targets []navigationTarget)
 	return entries, s.groups, nil
 }
 
-func (s *panelShell[U]) itemEntry(ctx context.Context, targets []navigationTarget, item *navigation.Item[U]) (navigationEntry, bool, error) {
+func (s *panelShell) itemEntry(ctx context.Context, targets []navigationTarget, item *bind.NavigationItem) (navigationEntry, bool, error) {
 	if err := item.Problem(); err != nil {
 		return navigationEntry{}, false, fmt.Errorf("halogen: %w", err)
 	}
-	var badge func(ctx context.Context) (*schema.NavigationBadge, error)
-	if item.HasBadge() {
-		badge = func(ctx context.Context) (*schema.NavigationBadge, error) { return item.Badge(ctx, auth.User[U](ctx)) }
-	}
-	if item.Target() == nil {
+	if item.Target == nil {
 		shown, group, ok, err := item.Resolve(ctx)
 
-		return navigationEntry{group: group, parent: targetOf[U](item.Parent()), item: shown, badge: badge}, ok, err
+		return navigationEntry{group: group, parent: engineOf(item.Parent), item: shown, badge: item.Badge}, ok, err
 	}
-	target := targetOf[U](item.Target())
+	target := engineOf(item.Target)
 	index := slices.IndexFunc(targets, func(known navigationTarget) bool { return sameTarget(known.value, target) })
 	if index < 0 {
-		return navigationEntry{}, false, fmt.Errorf("halogen: a navigation item names %s, which the panel doesn't register: add it to the panel", targetName(target))
+		return navigationEntry{}, false, fmt.Errorf("halogen: a navigation item names %s, which the panel doesn't register: add it to the panel", targetName(item.Target))
 	}
 	visible, err := item.IsVisible(ctx)
 	if err != nil || !visible {
@@ -203,18 +214,18 @@ func (s *panelShell[U]) itemEntry(ctx context.Context, targets []navigationTarge
 		return navigationEntry{}, false, err
 	}
 	entry.item, entry.group = item.Overlay(entry.item, entry.group)
-	if parent := targetOf[U](item.Parent()); parent != nil {
+	if parent := engineOf(item.Parent); parent != nil {
 		entry.parent = parent
 	}
-	if badge != nil {
-		entry.badge = badge
+	if item.Badge != nil {
+		entry.badge = item.Badge
 	}
 
 	return entry, true, nil
 }
 
-func (s *panelShell[U]) ownItem(target any) *navigation.Item[U] {
-	index := slices.IndexFunc(s.items, func(item *navigation.Item[U]) bool { return sameTarget(targetOf[U](item.Target()), target) })
+func (s *panelShell) ownItem(target any) *bind.NavigationItem {
+	index := slices.IndexFunc(s.items, func(item *bind.NavigationItem) bool { return sameTarget(engineOf(item.Target), target) })
 	if index < 0 {
 		return nil
 	}
@@ -222,7 +233,7 @@ func (s *panelShell[U]) ownItem(target any) *navigation.Item[U] {
 	return s.items[index]
 }
 
-func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
+func (s *panelShell) itemProblems(targets []navigationTarget) []error {
 	var problems []error
 	type child struct {
 		what   string
@@ -236,14 +247,14 @@ func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 			problems = append(problems, fmt.Errorf("halogen: %w", err))
 			continue
 		}
-		what, group := "the "+item.Label()+" navigation item", item.GroupLabel()
-		if target := targetOf[U](item.Target()); target != nil {
+		what, group := "the "+item.Label+" navigation item", item.Group
+		if target := engineOf(item.Target); target != nil {
 			found := slices.IndexFunc(targets, func(known navigationTarget) bool { return sameTarget(known.value, target) })
 			if found < 0 {
-				problems = append(problems, fmt.Errorf("halogen: a navigation item names %s, which the panel doesn't register: add it to the panel", targetName(target)))
+				problems = append(problems, fmt.Errorf("halogen: a navigation item names %s, which the panel doesn't register: add it to the panel", targetName(item.Target)))
 				continue
 			}
-			if slices.ContainsFunc(s.items[:index], func(other *navigation.Item[U]) bool { return sameTarget(targetOf[U](other.Target()), target) }) {
+			if slices.ContainsFunc(s.items[:index], func(other *bind.NavigationItem) bool { return sameTarget(engineOf(other.Target), target) }) {
 				problems = append(problems, fmt.Errorf("halogen: two navigation items name %s: keep one", targets[found].name))
 			}
 			what = targets[found].name + "'s item"
@@ -251,24 +262,25 @@ func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 				group = targets[found].group
 			}
 		}
-		if parent := targetOf[U](item.Parent()); parent != nil {
-			children = append(children, child{what, targetOf[U](item.Target()), group, parent})
+		if item.Parent != nil {
+			children = append(children, child{what, engineOf(item.Target), group, item.Parent})
 		}
 	}
 	for _, target := range targets {
 		own := s.ownItem(target.value)
-		if target.parent == nil || (own != nil && own.Parent() != nil) {
+		if target.parent == nil || (own != nil && own.Parent != nil) {
 			continue
 		}
 		group := target.group
-		if own != nil && own.GroupLabel().Key() != "" {
-			group = own.GroupLabel()
+		if own != nil && own.Group.Key() != "" {
+			group = own.Group
 		}
 		children = append(children, child{target.name + "'s item", target.value, group, target.parent})
 	}
 	for _, child := range children {
-		index := slices.IndexFunc(targets, func(known navigationTarget) bool { return sameTarget(known.value, child.parent) })
-		if sameTarget(child.value, child.parent) {
+		parentTarget := engineOf(child.parent)
+		index := slices.IndexFunc(targets, func(known navigationTarget) bool { return sameTarget(known.value, parentTarget) })
+		if sameTarget(child.value, parentTarget) {
 			problems = append(problems, fmt.Errorf("halogen: %s is under itself: nest it under another item", child.what))
 			continue
 		}
@@ -279,10 +291,10 @@ func (s *panelShell[U]) itemProblems(targets []navigationTarget) []error {
 		parent := targets[index]
 		group, grandparent := parent.group, parent.parent
 		if own := s.ownItem(parent.value); own != nil {
-			if own.GroupLabel().Key() != "" {
-				group = own.GroupLabel()
+			if own.Group.Key() != "" {
+				group = own.Group
 			}
-			if parent := targetOf[U](own.Parent()); parent != nil {
+			if parent := engineOf(own.Parent); parent != nil {
 				grandparent = parent
 			}
 		}
@@ -307,16 +319,8 @@ func sameTarget(a, b any) bool {
 	return kind == reflect.TypeOf(b) && kind.Comparable() && a == b
 }
 
-func targetOf[U auth.Authenticatable](target any) any {
-	if resource, ok := target.(PanelResource[U]); ok {
-		return resource.panelResource()
-	}
-
-	return target
-}
-
 func targetName(target any) string {
-	if resource, ok := target.(anyResource); ok {
+	if resource, ok := runtimeOf(target); ok {
 		return "the " + resource.Labels().Slug + " resource"
 	}
 

@@ -20,7 +20,7 @@ type searched struct{}
 func TestACachedWidgetOnAListKeepsItsDataForEachOfTheListsQueries(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{})
 	ctx := client.Context()
-	panel := &Panel[storyUser]{id: "admin"}
+	panel := &panel{id: "admin"}
 	widget := bind.Widget{Name: "searched", Type: reflect.TypeFor[searched](), Fresh: time.Minute, Stale: time.Hour,
 		Content: func(_ context.Context, run bind.WidgetRun) (any, error) { return run.TableQuery.Search, nil }}
 	data := func(search string) string {

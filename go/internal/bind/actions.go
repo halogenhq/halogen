@@ -179,6 +179,8 @@ type Action struct {
 	Texts   map[string]func(ctx context.Context) string
 	Builtin Builtin
 	Kind    ActionKind
+	// Impersonates is whether the action is an accounts.ImpersonateAction.
+	Impersonates bool
 	// Visible, when set, says whether the action shows on record.
 	Visible func(ctx context.Context, record any) bool
 	// Disabled, when set, says whether the action shows disabled on record.

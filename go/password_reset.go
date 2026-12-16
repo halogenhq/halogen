@@ -62,24 +62,24 @@ type PasswordReset struct {
 // route named password.reset, so one panel of an application resets
 // passwords.
 func (p *Panel[U]) PasswordReset() *Panel[U] {
-	p.checks.sets("PasswordReset")
-	p.passwordReset = true
+	p.engine.checks.sets("PasswordReset")
+	p.engine.passwordReset = true
 
 	return p
 }
 
-func (p *Panel[U]) passwordResetProblems() []error {
+func (p *panel) passwordResetProblems() []error {
 	if !p.passwordReset {
 		return nil
 	}
-	if _, ok := any(new(U)).(mail.Recipient); !ok {
+	if _, ok := p.users.New().(mail.Recipient); !ok {
 		return []error{errors.New("halogen: the " + p.id + " panel resets passwords by email, but its user type isn't a mail.Recipient: give it a MailAddress method")}
 	}
 
 	return nil
 }
 
-func (p *Panel[U]) passwordResetRoutes(guest *routing.Router) {
+func (p *panel) passwordResetRoutes(guest *routing.Router) {
 	if !p.passwordReset {
 		return
 	}
@@ -89,7 +89,7 @@ func (p *Panel[U]) passwordResetRoutes(guest *routing.Router) {
 }
 
 // The router takes /reset-password/{token} and /{tenant}/posts as equally specific, so with tenants the token leads.
-func (p *Panel[U]) passwordResetLinkRoute(route *routing.Router) {
+func (p *panel) passwordResetLinkRoute(route *routing.Router) {
 	if !p.passwordReset {
 		return
 	}
@@ -97,7 +97,7 @@ func (p *Panel[U]) passwordResetLinkRoute(route *routing.Router) {
 		Get(p.resetLinkPath(), p.showResetPassword).Name("password.reset")
 }
 
-func (p *Panel[U]) resetLinkPath() string {
+func (p *panel) resetLinkPath() string {
 	if p.tenancy != nil {
 		return "/{token}/" + p.resetPasswordSlug()
 	}
@@ -105,7 +105,7 @@ func (p *Panel[U]) resetLinkPath() string {
 	return "/" + p.resetPasswordSlug() + "/{token}"
 }
 
-func (p *Panel[U]) showRequestPasswordReset(r *web.Request) *web.Response {
+func (p *panel) showRequestPasswordReset(r *web.Request) *web.Response {
 	email := p.emailInputSchema(r)
 	email.Autofocus = new(true)
 	form := accountForm(p.account.requestPasswordReset, authForm(email))
@@ -119,7 +119,7 @@ func (p *Panel[U]) showRequestPasswordReset(r *web.Request) *web.Response {
 }
 
 // An unknown address, a denied user and a failed email get the same answer, after the timebox, as a link that was sent.
-func (p *Panel[U]) sendResetLink(r *web.Request) *web.Response {
+func (p *panel) sendResetLink(r *web.Request) *web.Response {
 	started := time.Now()
 	if _, err := rate.Attempt(r, "halogen.password_reset.request:"+r.IP(), passwordResetLimit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
@@ -137,7 +137,7 @@ func (p *Panel[U]) sendResetLink(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-func (p *Panel[U]) requestResetLink(r *web.Request) error {
+func (p *panel) requestResetLink(r *web.Request) error {
 	email, err := p.validatedEmail(r)
 	if err != nil {
 		return err
@@ -146,15 +146,15 @@ func (p *Panel[U]) requestResetLink(r *web.Request) error {
 		return err
 	}
 	dispatch(r, PasswordResetRequested{Panel: p.path, Email: email, IP: r.IP()})
-	err = auth.SendResetLinkWith(r, email, func(ctx context.Context, user *U, link string) error {
-		allowed, err := isAllowed(auth.Authorize(auth.WithUser(ctx, user), p.access()))
+	err = p.users.SendResetLink(r, email, func(ctx context.Context, user auth.Authenticatable, link string) error {
+		allowed, err := p.access.Allows(p.users.With(ctx, user))
 		if err != nil {
 			return err
 		}
 		if !allowed {
 			return errResetDenied
 		}
-		recipient, _ := any(user).(mail.Recipient)
+		recipient, _ := user.(mail.Recipient)
 
 		return mail.To(recipient).Queue(ctx, auth.ResetPasswordEmail{URL: link})
 	})
@@ -165,7 +165,7 @@ func (p *Panel[U]) requestResetLink(r *web.Request) error {
 	return nil
 }
 
-func (p *Panel[U]) validatedEmail(r *web.Request) (string, error) {
+func (p *panel) validatedEmail(r *web.Request) (string, error) {
 	var input struct {
 		Email string `json:"email"`
 	}
@@ -178,12 +178,12 @@ func (p *Panel[U]) validatedEmail(r *web.Request) (string, error) {
 }
 
 // A link that was used, replaced or sent for another address, or whose user the panel denies, shows as expired.
-func (p *Panel[U]) showResetPassword(r *web.Request) *web.Response {
+func (p *panel) showResetPassword(r *web.Request) *web.Response {
 	token := r.PathValue("token")
 	email := r.URL.Query().Get("email")
 	valid := false
-	if user, err := auth.ValidateResetToken[U](r, email, token); err == nil && user != nil {
-		allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, user), p.access()))
+	if user, err := p.users.ValidateResetToken(r, email, token); err == nil && user != nil {
+		allowed, err := p.access.Allows(p.users.With(r, user))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -213,7 +213,7 @@ type newPassword struct {
 }
 
 // The reset logs the user out of their other sessions.
-func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
+func (p *panel) resetPassword(r *web.Request) *web.Response {
 	body, err := r.Bind[map[string]any]()
 	if err != nil {
 		return web.Fail(err)
@@ -242,27 +242,27 @@ func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	invalid := web.Invalid("email", p.trans(r, "auth.password_reset.reset.invalid", nil))
-	user, err := auth.ValidateResetToken[U](r, email, form.Token)
+	user, err := p.users.ValidateResetToken(r, email, form.Token)
 	if err != nil || user == nil {
 		return invalid
 	}
-	if allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, user), p.access())); err != nil || !allowed {
+	if allowed, err := p.access.Allows(p.users.With(r, user)); err != nil || !allowed {
 		return invalid
 	}
-	if user, err = auth.ResetPassword[U](r, email, form.Token, form.Password); err != nil {
+	if user, err = p.users.ResetPassword(r, email, form.Token, form.Password); err != nil {
 		if _, ok := errors.AsType[*web.InputError](err); ok {
 			return invalid
 		}
 		return web.Fail(err)
 	}
-	dispatch(r, PasswordReset{Panel: p.path, Actor: (*user).AuthIdentifier(), IP: r.IP()})
+	dispatch(r, PasswordReset{Panel: p.path, Actor: user.AuthIdentifier(), IP: r.IP()})
 	NewNotification(p.trans(r, "auth.password_reset.reset.done", nil)).Status(schema.StatusSuccess).send(r)
 
 	return web.Redirect(p.loginURL(r))
 }
 
 // A password manager fills the address as the login in a panel whose users log in with it.
-func (p *Panel[U]) emailInputSchema(ctx context.Context) *schema.TextInput {
+func (p *panel) emailInputSchema(ctx context.Context) *schema.TextInput {
 	email := &schema.TextInput{
 		FieldBase:    schema.FieldBase{Name: "email", Label: p.trans(ctx, "auth.login.fields.email", nil), Required: true},
 		Autocomplete: schema.AutocompleteEmail,
@@ -275,7 +275,7 @@ func (p *Panel[U]) emailInputSchema(ctx context.Context) *schema.TextInput {
 	return email
 }
 
-func (p *Panel[U]) newPasswordSchema(ctx context.Context, name, key string) *schema.TextInput {
+func (p *panel) newPasswordSchema(ctx context.Context, name, key string) *schema.TextInput {
 	return &schema.TextInput{
 		FieldBase:    schema.FieldBase{Name: name, Label: p.trans(ctx, key, nil), Required: true},
 		Autocomplete: schema.AutocompleteNewPassword,

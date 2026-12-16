@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"reflect"
 	"slices"
 	"time"
 
@@ -54,7 +53,7 @@ import (
 const errorPage = "Halogen/Error"
 
 // The parts come from the application's final web stack, as it configured them.
-func (p *Panel[U]) sessionStack() (session web.Stack, csrf web.Middleware) {
+func (p *panel) sessionStack() (session web.Stack, csrf web.Middleware) {
 	writes := panelsession.Write{Reads: isDiscussion}
 	if !p.sessionLock.without {
 		writes.Lock = p.sessionLock.block
@@ -78,34 +77,7 @@ func (p *Panel[U]) sessionStack() (session web.Stack, csrf web.Middleware) {
 	return session, csrf
 }
 
-// The application says how long a remember cookie lasts, for its own login and the panel's alike.
-func (p *Panel[U]) rememberFor() time.Duration {
-	for _, part := range p.web.Web {
-		switch part := part.(type) {
-		case auth.Session[U]:
-			return part.RememberFor
-		case *auth.Session[U]:
-			return part.RememberFor
-		}
-	}
-
-	return 0
-}
-
 type panelKey struct{}
-
-type requestPanel interface {
-	panelPath() string
-	panelID() string
-	routeName(slug, verb string) string
-	trans(ctx context.Context, key string, replace map[string]string) string
-	pluginValues() []any
-	resourceOf(model reflect.Type) (scopedResource, bool)
-}
-
-func (p *Panel[U]) panelPath() string {
-	return p.path
-}
 
 // reading registers the routes that only read the session, which run beside each other and beside a write.
 func reading(route *routing.Router) *routing.Router {
@@ -127,11 +99,11 @@ func IsSessionReadOnly(ctx context.Context) bool {
 }
 
 // The panel's own Middleware runs last.
-func (p *Panel[U]) stack() web.Stack {
+func (p *panel) stack() web.Stack {
 	session, csrf := p.sessionStack()
 	stack := append(web.Stack{web.WrapMiddleware(compression.Handler), web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
 	stack = append(stack,
-		auth.Session[U]{Username: p.loginField, RememberFor: p.rememberFor()},
+		p.users.Session(p.loginField, p.web.Web),
 		web.MiddlewareFunc(panelsession.Loaded),
 		panelsession.Ended{Opens: p.accounts.IsGuestRead},
 		web.MiddlewareFunc(p.localize),
@@ -156,9 +128,9 @@ func (p *Panel[U]) stack() web.Stack {
 
 // Laravel's guard logs the user of a remember cookie in on one request, which Inertia's middleware or the CSRF check,
 // both further in, may answer.
-func (p *Panel[U]) recordRememberedLogin(r *web.Request, next web.Next) *web.Response {
+func (p *panel) recordRememberedLogin(r *web.Request, next web.Next) *web.Response {
 	if auth.ViaRemember(r) {
-		in := r.WithContext(context.WithValue(r.Context(), panelKey{}, requestPanel(p)))
+		in := r.WithContext(context.WithValue(r.Context(), panelKey{}, p))
 		if p.authorizeAccess(in) == nil {
 			dispatch(in, LoggedIn{Panel: p.path, Actor: auth.ID(r), IP: r.IP(), Remembered: true})
 		}
@@ -168,14 +140,14 @@ func (p *Panel[U]) recordRememberedLogin(r *web.Request, next web.Next) *web.Res
 }
 
 // tenancy.URL reads how the panel routes its tenants outside a tenant too, as on the page that registers one.
-func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
+func (p *panel) rootView(r *web.Request, next web.Next) *web.Response {
 	p.rootViewData(r)
 	// INERTIA_SSR is the application's, whose server may render its own pages alone.
 	if !p.ssr {
 		inertia.WithoutSSR(r)
 	}
 
-	ctx := validate.WithChosen(context.WithValue(r.Context(), panelKey{}, requestPanel(p)), chosenIn)
+	ctx := validate.WithChosen(context.WithValue(r.Context(), panelKey{}, p), chosenIn)
 	ctx = bind.WithTenantUnique(ctx, p.tenantUnique)
 	if p.tenancy != nil {
 		ctx = tenant.WithRouting(ctx, p.tenantRouting())
@@ -185,7 +157,7 @@ func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
 }
 
 // An expired page's visit goes back with a toast, as Rust's PageExpired does, and other requests keep the 403.
-func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web.Next) *web.Response {
+func (p *panel) expirePage(csrf web.Middleware) func(r *web.Request, next web.Next) *web.Response {
 	return func(r *web.Request, next web.Next) *web.Response {
 		res := panelsession.ValidateCSRFToken(csrf, r, next)
 		cause := res.Cause()
@@ -211,7 +183,7 @@ func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web
 }
 
 // WithoutLogin, the guest goes to the application's route named login, under the framework's own intended key.
-func (p *Panel[U]) authenticate(r *web.Request, next web.Next) *web.Response {
+func (p *panel) authenticate(r *web.Request, next web.Next) *web.Response {
 	if auth.Check(r) {
 		return next(r)
 	}
@@ -240,11 +212,11 @@ func (p *Panel[U]) authenticate(r *web.Request, next web.Next) *web.Response {
 }
 
 // The panel's own key until Laravel for Go lets middleware set its intended URL (LG13).
-func (p *Panel[U]) intendedKey() string {
+func (p *panel) intendedKey() string {
 	return "halogen." + p.id + ".intended"
 }
 
-func (p *Panel[U]) guest(r *web.Request, next web.Next) *web.Response {
+func (p *panel) guest(r *web.Request, next web.Next) *web.Response {
 	if auth.Check(r) {
 		return web.Redirect(urls.To(r, p.path))
 	}
@@ -254,14 +226,14 @@ func (p *Panel[U]) guest(r *web.Request, next web.Next) *web.Response {
 
 // The shared props ask before the route does, so the ability answers once in a
 // request for each user.
-func (p *Panel[U]) authorizeAccess(r *web.Request) error {
+func (p *panel) authorizeAccess(r *web.Request) error {
 	_, err := p.decided(r, auth.ID(r))
 
 	return err
 }
 
 // AuthorizationDenied is dispatched for a denial that a route answers with a toast too, which noteDenial marks.
-func (p *Panel[U]) admit(r *web.Request, next web.Next) *web.Response {
+func (p *panel) admit(r *web.Request, next web.Next) *web.Response {
 	denied := func() {
 		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: auth.ID(r), Method: r.Method, Path: r.URL.Path})
 	}
@@ -304,11 +276,11 @@ const sessionLockDefault = 10 * time.Second
 // only read the session, as IsSessionReadOnly tells, take no lock. A lock
 // shorter than a second stops the boot.
 func (p *Panel[U]) SessionLock(lock time.Duration) *Panel[U] {
-	p.checks.sets("SessionLock")
+	p.engine.checks.sets("SessionLock")
 	if lock < time.Second {
-		p.checks.problem(fmt.Errorf("its SessionLock(%s) is shorter than a second, the least that a cache lock lasts: give it one or more", lock))
+		p.engine.checks.problem(fmt.Errorf("its SessionLock(%s) is shorter than a second, the least that a cache lock lasts: give it one or more", lock))
 	}
-	p.sessionLock.lock = &lock
+	p.engine.sessionLock.lock = &lock
 
 	return p
 }
@@ -319,11 +291,11 @@ func (p *Panel[U]) SessionLock(lock time.Duration) *Panel[U] {
 // renderer says so in a toast. A wait of zero answers at once, and a
 // negative one stops the boot.
 func (p *Panel[U]) SessionLockWait(wait time.Duration) *Panel[U] {
-	p.checks.sets("SessionLockWait")
+	p.engine.checks.sets("SessionLockWait")
 	if wait < 0 {
-		p.checks.problem(fmt.Errorf("its SessionLockWait(%s) is negative: wait zero or more", wait))
+		p.engine.checks.problem(fmt.Errorf("its SessionLockWait(%s) is negative: wait zero or more", wait))
 	}
-	p.sessionLock.wait = &wait
+	p.engine.sessionLock.wait = &wait
 
 	return p
 }
@@ -333,8 +305,8 @@ func (p *Panel[U]) SessionLockWait(wait time.Duration) *Panel[U] {
 // it read, so of two that overlap, the one that ends last undoes what the
 // other wrote.
 func (p *Panel[U]) WithoutSessionLock() *Panel[U] {
-	p.checks.sets("WithoutSessionLock")
-	p.sessionLock.without = true
+	p.engine.checks.sets("WithoutSessionLock")
+	p.engine.sessionLock.without = true
 
 	return p
 }

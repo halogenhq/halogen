@@ -25,7 +25,7 @@ type schemaDeclarer interface {
 	declaredSchema() any
 }
 
-func (p *Panel[U]) declaredSchemas(booted map[anyResource]bool) []declaredSchema {
+func (p *panel) declaredSchemas(booted map[anyResource]bool) []declaredSchema {
 	declared := []declaredSchema{{fmt.Sprintf("the %s panel", p.id), p.shell.brand}}
 	for _, group := range p.shell.groups {
 		declared = append(declared, declaredSchema{fmt.Sprintf("the %s panel's %s navigation group", p.id, group.Label().Key()), group.Schema(context.Background())})
@@ -84,7 +84,7 @@ func (d *Dashboard[U, F]) declaredSchema() any {
 	return d.form.Schema
 }
 
-func (p *Panel[U]) schemaProblems(booted map[anyResource]bool) []error {
+func (p *panel) schemaProblems(booted map[anyResource]bool) []error {
 	var registered []string
 	if p.look.colors != nil {
 		for _, name := range p.look.colors.names {
@@ -273,7 +273,7 @@ type labeledParts struct {
 	inputs  []bind.Input
 }
 
-func (p *Panel[U]) partsOf(booted map[anyResource]bool) []labeledParts {
+func (p *panel) partsOf(booted map[anyResource]bool) []labeledParts {
 	var parts []labeledParts
 	add := func(owner string, resource anyResource) {
 		if resource == nil {
@@ -332,7 +332,7 @@ func (d *Dashboard[U, F]) formInputs() []bind.Input { return d.form.Inputs }
 func (d *Dashboard[U, F]) boundHeaderActions() []bind.ActionItem { return d.boundActions }
 
 // A select's records are bounded by the scope and the policy of their model's resource, so the panel needs one.
-func (p *Panel[U]) partProblems(booted map[anyResource]bool) []error {
+func (p *panel) partProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	for _, part := range p.partsOf(booted) {
 		var unlabeled []string

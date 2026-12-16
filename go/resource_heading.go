@@ -57,10 +57,10 @@ func heading(value schema.PageHeading, err error) (*schema.PageHeading, error) {
 	return &value, nil
 }
 
-func (pg *resourcePages[U]) heading(ctx context.Context, page RecordLessPage) (*schema.PageHeading, error) {
+func (pg *resourcePages) heading(ctx context.Context, page RecordLessPage) (*schema.PageHeading, error) {
 	return pg.resource.pageHeading(ctx, page)
 }
 
-func (pg *resourcePages[U]) recordHeading(ctx context.Context, operation schema.Operation, record any) (*schema.PageHeading, error) {
+func (pg *resourcePages) recordHeading(ctx context.Context, operation schema.Operation, record any) (*schema.PageHeading, error) {
 	return pg.resource.recordPageHeading(ctx, operation, record)
 }

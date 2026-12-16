@@ -57,8 +57,8 @@ type SavedViewStore interface {
 // it. Others apply a shared view or save a copy of their own, and only its
 // owner changes it. Each tenant keeps its own views.
 func (p *Panel[U]) SavedViews(store SavedViewStore) *Panel[U] {
-	p.checks.sets("SavedViews")
-	p.savedViews = storeOrNone(store)
+	p.engine.checks.sets("SavedViews")
+	p.engine.savedViews = storeOrNone(store)
 
 	return p
 }
@@ -86,7 +86,7 @@ func (r *Resource[M, U]) viewState(ctx context.Context, state schema.TableState)
 	}
 	kept := schema.TableState{Query: bind.ViewQuery(state.Query, table.list)}
 	if state.Layout != nil {
-		added, err := additionsOf[U](ctx, r).shownColumns(ctx)
+		added, err := additionsOf(ctx, r).shownColumns(ctx)
 		if err != nil {
 			return schema.TableState{}, err
 		}
@@ -112,7 +112,7 @@ type changedView struct {
 	IsDefault validation.Sometimes[bool]    `json:"isDefault"`
 }
 
-func (pg *resourcePages[U]) storeView(r *web.Request) *web.Response {
+func (pg *resourcePages) storeView(r *web.Request) *web.Response {
 	var input storedView
 	if err := r.ValidateInto(&input,
 		rule.Field(&input.Name, rule.Required, rule.Max(255)),
@@ -145,7 +145,7 @@ func (pg *resourcePages[U]) storeView(r *web.Request) *web.Response {
 	return pg.viewDone(r, "saved_views.saved")
 }
 
-func (pg *resourcePages[U]) updateView(r *web.Request) *web.Response {
+func (pg *resourcePages) updateView(r *web.Request) *web.Response {
 	var input changedView
 	if err := r.ValidateInto(&input,
 		rule.Field(&input.Name, rule.Required, rule.Max(255)),
@@ -194,7 +194,7 @@ func (pg *resourcePages[U]) updateView(r *web.Request) *web.Response {
 	return pg.viewDone(r, "saved_views.updated")
 }
 
-func (pg *resourcePages[U]) destroyView(r *web.Request) *web.Response {
+func (pg *resourcePages) destroyView(r *web.Request) *web.Response {
 	if _, err := pg.viewedList(r); err != nil {
 		return web.Fail(err)
 	}
@@ -209,7 +209,7 @@ func (pg *resourcePages[U]) destroyView(r *web.Request) *web.Response {
 	return pg.viewDone(r, "saved_views.deleted")
 }
 
-func (pg *resourcePages[U]) viewedList(r *web.Request) (viewedList, error) {
+func (pg *resourcePages) viewedList(r *web.Request) (viewedList, error) {
 	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return nil, err
 	}
@@ -225,7 +225,7 @@ func (pg *resourcePages[U]) viewedList(r *web.Request) (viewedList, error) {
 	return list, nil
 }
 
-func (pg *resourcePages[U]) mayShareViews(r *web.Request, list viewedList) error {
+func (pg *resourcePages) mayShareViews(r *web.Request, list viewedList) error {
 	allowed, err := list.canShareViews(r)
 	if err != nil {
 		return err
@@ -237,7 +237,7 @@ func (pg *resourcePages[U]) mayShareViews(r *web.Request, list viewedList) error
 	return nil
 }
 
-func (pg *resourcePages[U]) viewDone(r *web.Request, key string) *web.Response {
+func (pg *resourcePages) viewDone(r *web.Request, key string) *web.Response {
 	if err := NewNotification(pg.panel.trans(r, key, nil)).Status(schema.StatusSuccess).Send(r); err != nil {
 		return web.Fail(err)
 	}
@@ -245,7 +245,7 @@ func (pg *resourcePages[U]) viewDone(r *web.Request, key string) *web.Response {
 	return web.Back()
 }
 
-func (pg *resourcePages[U]) savedViewsProp(r *web.Request, table schema.Table) *inertia.Prop {
+func (pg *resourcePages) savedViewsProp(r *web.Request, table schema.Table) *inertia.Prop {
 	list, ok := pg.resource.(viewedList)
 	if pg.panel.savedViews == nil || !ok || optional.Value(table.WithoutSavedViews) {
 		return nil
@@ -268,7 +268,7 @@ func (pg *resourcePages[U]) savedViewsProp(r *web.Request, table schema.Table) *
 }
 
 // A partial reload keeps its URL.
-func (pg *resourcePages[U]) defaultView(r *web.Request, table schema.Table) (*web.Response, error) {
+func (pg *resourcePages) defaultView(r *web.Request, table schema.Table) (*web.Response, error) {
 	list, ok := pg.resource.(viewedList)
 	if pg.panel.savedViews == nil || !ok || optional.Value(table.WithoutSavedViews) || r.URL.RawQuery != "" || r.Header.Get("X-Inertia-Partial-Component") != "" {
 		return nil, nil
@@ -290,7 +290,7 @@ func (pg *resourcePages[U]) defaultView(r *web.Request, table schema.Table) (*we
 	return web.Redirect(index + "?" + state.Query), nil
 }
 
-func (pg *resourcePages[U]) viewSlug() string {
+func (pg *resourcePages) viewSlug() string {
 	if parent, _, _, slug := pg.resource.parentRecord(); parent != nil {
 		return parent.Labels().Slug + "/" + slug
 	}

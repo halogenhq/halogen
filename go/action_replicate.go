@@ -19,7 +19,7 @@ type replicates interface {
 	replicate(req *web.Request, action *bind.Action, record any) (any, error)
 }
 
-func (pg *resourcePages[U]) replicate(r *web.Request, trace trace, action *bind.Action, record any) *web.Response {
+func (pg *resourcePages) replicate(r *web.Request, trace trace, action *bind.Action, record any) *web.Response {
 	copies, ok := pg.resource.(replicates)
 	if !ok {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))

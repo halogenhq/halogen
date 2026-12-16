@@ -237,6 +237,23 @@ func TestChosenLocaleReadsTheSwitchersCookie(t *testing.T) {
 	}
 }
 
+func TestAGuestIsNoUserToThePagesThatAskForOne(t *testing.T) {
+	var asked []*member
+	client := languagesClient(t, func(panel *halogen.Panel[member]) *halogen.Panel[member] {
+		return panel.
+			LocaleFunc(func(_ *web.Request, user *member) (string, error) {
+				asked = append(asked, user)
+				return "en", nil
+			}).
+			UserNameFunc(func(user *member) string { return user.Email })
+	})
+
+	client.NewBrowser().Get("/admin/login").AssertOK().AssertProp("auth.user", nil)
+	if !slices.Equal(asked, []*member{nil}) {
+		t.Errorf("LocaleFunc gets %v for a guest", asked)
+	}
+}
+
 func TestAPanelInOneLocaleOffersNoSwitcher(t *testing.T) {
 	client := languagesClient(t, func(panel *halogen.Panel[member]) *halogen.Panel[member] { return panel.Locales("en") })
 

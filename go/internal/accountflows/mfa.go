@@ -11,11 +11,11 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
-	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -29,21 +29,22 @@ const (
 // MultiFactor is a panel's second factors: the settings of its
 // accounts.MultiFactorAuthentication, and the user model's columns that
 // they keep their state in, which Check binds.
-type MultiFactor[U auth.Authenticatable] struct {
-	settings accountsession.Factors[U, accounts.MultiFactorAuthenticationProvider[U]]
+type MultiFactor struct {
+	users    users.Users
+	settings accountsession.Factors
 	key      string
 	fields   map[string][]int
 }
 
-// NewMultiFactor returns the second factors of m.
-func NewMultiFactor[U auth.Authenticatable](m *accounts.MultiFactorAuthentication[U]) *MultiFactor[U] {
-	return &MultiFactor[U]{settings: m.BindMultiFactorAuthentication()}
+// NewMultiFactor returns the second factors of users as settings has them.
+func NewMultiFactor(users users.Users, settings accountsession.Factors) *MultiFactor {
+	return &MultiFactor{users: users, settings: settings}
 }
 
 // Check binds the providers' columns of the user model, at the panel's
 // boot. Only the email switch may be public.
-func (m *MultiFactor[U]) Check() error {
-	t := reflect.TypeFor[U]()
+func (m *MultiFactor) Check() error {
+	t := m.users.Type()
 	key, err := bind.KeyColumn(t)
 	if err != nil {
 		return err
@@ -93,7 +94,7 @@ func (m *MultiFactor[U]) Check() error {
 	}
 	if email != nil {
 		check(emailColumn, reflect.TypeFor[bool]())
-		if _, ok := any(new(U)).(mail.Recipient); !ok {
+		if _, ok := m.users.New().(mail.Recipient); !ok {
 			problems = append(problems, fmt.Errorf("%s needs MailAddress() mail.Address for email authentication", t))
 		}
 		if email.CodeExpiry < time.Second {
@@ -104,11 +105,11 @@ func (m *MultiFactor[U]) Check() error {
 	return errors.Join(problems...)
 }
 
-func (m *MultiFactor[U]) row(user *U) *model.Builder[U] {
-	return model.Query[U]().WhereEq(m.key, (*user).AuthIdentifier())
+func (m *MultiFactor) row(user auth.Authenticatable) rows.Rows {
+	return m.users.Rows().WhereEq(m.key, user.AuthIdentifier())
 }
 
-func (m *MultiFactor[U]) secret(user *U) string {
+func (m *MultiFactor) secret(user auth.Authenticatable) string {
 	if m.settings.App != nil {
 		v := reflect.ValueOf(user).Elem().FieldByIndex(m.fields[secretColumn]).Interface().(*crypt.Encrypted[string])
 		if v != nil {
@@ -119,7 +120,7 @@ func (m *MultiFactor[U]) secret(user *U) string {
 	return ""
 }
 
-func (m *MultiFactor[U]) codes(user *U) []string {
+func (m *MultiFactor) codes(user auth.Authenticatable) []string {
 	if app := m.settings.App; app != nil && app.Recoverable {
 		v := reflect.ValueOf(user).Elem().FieldByIndex(m.fields[recoveryColumn]).Interface().(*crypt.Encrypted[[]string])
 		if v != nil {
@@ -131,7 +132,7 @@ func (m *MultiFactor[U]) codes(user *U) []string {
 }
 
 // State returns only the settings and the counts that the profile may show.
-func (m *MultiFactor[U]) State(user *U) schema.MultiFactorAuthenticationState {
+func (m *MultiFactor) State(user auth.Authenticatable) schema.MultiFactorAuthenticationState {
 	state := schema.MultiFactorAuthenticationState{IsRequired: m.IsRequired(user)}
 	if app := m.settings.App; app != nil {
 		state.App = &schema.AppAuthenticationState{
@@ -148,22 +149,22 @@ func (m *MultiFactor[U]) State(user *U) schema.MultiFactorAuthenticationState {
 }
 
 // IsRequired reports whether the user must set up a second factor.
-func (m *MultiFactor[U]) IsRequired(user *U) bool {
+func (m *MultiFactor) IsRequired(user auth.Authenticatable) bool {
 	return m.settings.Required != nil && m.settings.Required(user)
 }
 
-func (m *MultiFactor[U]) hasEmail(user *U) bool {
+func (m *MultiFactor) hasEmail(user auth.Authenticatable) bool {
 	return m.settings.Email != nil && reflect.ValueOf(user).Elem().FieldByIndex(m.fields[emailColumn]).Bool()
 }
 
 // IsEnabled reports whether the user has a second factor.
-func (m *MultiFactor[U]) IsEnabled(user *U) bool {
+func (m *MultiFactor) IsEnabled(user auth.Authenticatable) bool {
 	return len(m.Enabled(user)) > 0
 }
 
 // Enabled lists the IDs of the user's active providers in the challenge's
 // order.
-func (m *MultiFactor[U]) Enabled(user *U) []string {
+func (m *MultiFactor) Enabled(user auth.Authenticatable) []string {
 	var ids []string
 	for _, id := range m.settings.Order {
 		provider, custom := m.ProviderOf(id)
@@ -179,20 +180,20 @@ func (m *MultiFactor[U]) Enabled(user *U) []string {
 }
 
 // HasApp reports whether the panel offers an authenticator app.
-func (m *MultiFactor[U]) HasApp() bool { return m.settings.App != nil }
+func (m *MultiFactor) HasApp() bool { return m.settings.App != nil }
 
 // HasEmail reports whether the panel offers codes by email.
-func (m *MultiFactor[U]) HasEmail() bool { return m.settings.Email != nil }
+func (m *MultiFactor) HasEmail() bool { return m.settings.Email != nil }
 
 // Providers returns the host's and the plugins' own providers, in the
 // panel's order.
-func (m *MultiFactor[U]) Providers() []accounts.MultiFactorAuthenticationProvider[U] {
+func (m *MultiFactor) Providers() []accountsession.Provider {
 	return slices.Clone(m.settings.Providers)
 }
 
 // ProviderOf returns the host's or a plugin's provider whose ID is id.
-func (m *MultiFactor[U]) ProviderOf(id string) (accounts.MultiFactorAuthenticationProvider[U], bool) {
-	at := slices.IndexFunc(m.settings.Providers, func(provider accounts.MultiFactorAuthenticationProvider[U]) bool { return provider.ID() == id })
+func (m *MultiFactor) ProviderOf(id string) (accountsession.Provider, bool) {
+	at := slices.IndexFunc(m.settings.Providers, func(provider accountsession.Provider) bool { return provider.ID() == id })
 	if at < 0 {
 		return nil, false
 	}

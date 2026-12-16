@@ -44,14 +44,14 @@ func (d *recordDecisions) of(record any, ability string, decide func() error) er
 }
 
 // reading returns the pages for one page's read, which asks the policy once about each record and ability.
-func (pg *resourcePages[U]) reading() *resourcePages[U] {
+func (pg *resourcePages) reading() *resourcePages {
 	read := *pg
 	read.decisions = &recordDecisions{answers: map[recordDecision]error{}}
 
 	return &read
 }
 
-func (pg *resourcePages[U]) authorize(r *web.Request, ability schema.RecordAbility, record any) error {
+func (pg *resourcePages) authorize(r *web.Request, ability schema.RecordAbility, record any) error {
 	if ability == schema.RecordAbilityView && pg.resource.viewsByUpdate(r) {
 		ability = schema.RecordAbilityUpdate
 	}

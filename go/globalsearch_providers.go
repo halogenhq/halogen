@@ -50,20 +50,30 @@ type GlobalSearchProvider[U any] interface {
 // isn't in kebab case, when two providers share an ID, and with
 // WithoutGlobalSearch.
 func (p *Panel[U]) GlobalSearchProviders(providers ...GlobalSearchProvider[U]) *Panel[U] {
-	p.palette.providers = append(p.palette.providers, providers...)
+	for _, provider := range providers {
+		p.engine.palette.providers = append(p.engine.palette.providers, searchProvider{
+			id:    provider.ID,
+			label: provider.Label,
+			results: func(ctx context.Context, search string) ([]GlobalSearchResult, error) {
+				return provider.Results(ctx, auth.User[U](ctx), search)
+			},
+		})
+	}
 
 	return p
 }
 
-func (p *Panel[U]) searchProviders() []GlobalSearchProvider[U] {
-	return p.palette.providers
+type searchProvider struct {
+	id      func() string
+	label   func(ctx context.Context) string
+	results func(ctx context.Context, search string) ([]GlobalSearchResult, error)
 }
 
-func (p *Panel[U]) globalSearchProblems() []error {
+func (p *panel) globalSearchProblems() []error {
 	var problems []error
 	var ids []string
-	for _, provider := range p.searchProviders() {
-		id := provider.ID()
+	for _, provider := range p.palette.providers {
+		id := provider.id()
 		if !names.IsKebab(id) {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's global search provider ID %q isn't in kebab case, such as help-center", p.id, id))
 		}
@@ -82,19 +92,19 @@ func (p *Panel[U]) globalSearchProblems() []error {
 	return problems
 }
 
-func providerGroup[U any](ctx context.Context, provider GlobalSearchProvider[U], text string) (GlobalSearchGroup, error) {
-	results, err := provider.Results(ctx, auth.User[U](ctx), text)
+func providerGroup(ctx context.Context, provider searchProvider, text string) (GlobalSearchGroup, error) {
+	results, err := provider.results(ctx, text)
 	if err != nil {
 		return GlobalSearchGroup{}, err
 	}
 	safe := results[:0:0]
 	for _, result := range results {
 		if !safeurl.IsSafe(result.URL) || slices.ContainsFunc(result.Actions, func(action GlobalSearchAction) bool { return !safeurl.IsSafe(action.URL) }) {
-			laravel.Report(ctx, fmt.Errorf("halogen: the global search provider %s returned a result whose URL has a scheme that the panel doesn't link to, so it isn't a result", provider.ID()))
+			laravel.Report(ctx, fmt.Errorf("halogen: the global search provider %s returned a result whose URL has a scheme that the panel doesn't link to, so it isn't a result", provider.id()))
 			continue
 		}
 		safe = append(safe, result)
 	}
 
-	return GlobalSearchGroup{Provider: provider.ID(), Label: provider.Label(ctx), Results: safe}, nil
+	return GlobalSearchGroup{Provider: provider.id(), Label: provider.label(ctx), Results: safe}, nil
 }

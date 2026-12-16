@@ -180,7 +180,7 @@ func recordOf[M any](ctx context.Context) *M {
 	return record
 }
 
-type anyRecordPage[U auth.Authenticatable] interface {
+type anyRecordPage interface {
 	pageSlug() string
 	recordForm() recordForm
 	pageTitle(ctx context.Context) string
@@ -188,8 +188,8 @@ type anyRecordPage[U auth.Authenticatable] interface {
 	navigationLabel(ctx context.Context) string
 	bootFor() error
 	allowsOn(ctx context.Context, record any) (bool, error)
-	showOn(p *Panel[U], r *web.Request, record any) *web.Response
-	updateOn(p *Panel[U], r *web.Request, record any) *web.Response
+	showOn(p *panel, r *web.Request, record any) *web.Response
+	updateOn(p *panel, r *web.Request, record any) *web.Response
 }
 
 func (rp *RecordPage[D, M, U]) pageSlug() string                     { return rp.page.slug }
@@ -215,11 +215,11 @@ func (rp *RecordPage[D, M, U]) bootFor() error {
 	return errors.Join(problems...)
 }
 
-func (rp *RecordPage[D, M, U]) showOn(p *Panel[U], r *web.Request, record any) *web.Response {
+func (rp *RecordPage[D, M, U]) showOn(p *panel, r *web.Request, record any) *web.Response {
 	return rp.page.show(p, onRecord(r, record))
 }
 
-func (rp *RecordPage[D, M, U]) updateOn(p *Panel[U], r *web.Request, record any) *web.Response {
+func (rp *RecordPage[D, M, U]) updateOn(p *panel, r *web.Request, record any) *web.Response {
 	if rp.submit == nil {
 		return web.Abort(404)
 	}
@@ -309,7 +309,7 @@ type recordFrame struct {
 
 type recordFrameKey struct{}
 
-func (pg *resourcePages[U]) recordPage(r *web.Request, record, slug string, update bool) *web.Response {
+func (pg *resourcePages) recordPage(r *web.Request, record, slug string, update bool) *web.Response {
 	if !update {
 		pg = pg.reading()
 	}
@@ -339,7 +339,7 @@ func (pg *resourcePages[U]) recordPage(r *web.Request, record, slug string, upda
 	return page.showOn(pg.panel, r, found)
 }
 
-func (pg *resourcePages[U]) recordPageAt(slug string) anyRecordPage[U] {
+func (pg *resourcePages) recordPageAt(slug string) anyRecordPage {
 	for _, page := range pg.recordPages() {
 		if page.pageSlug() == slug {
 			return page
@@ -349,7 +349,7 @@ func (pg *resourcePages[U]) recordPageAt(slug string) anyRecordPage[U] {
 	return nil
 }
 
-func (pg *resourcePages[U]) recordFrame(r *web.Request, record any, key, active, title string) (recordFrame, error) {
+func (pg *resourcePages) recordFrame(r *web.Request, record any, key, active, title string) (recordFrame, error) {
 	base := pg.panel.base(r)
 	labels := pg.resource.Labels().In(r)
 	path := labels.Slug + "/" + url.PathEscape(key)
@@ -375,7 +375,7 @@ func (pg *resourcePages[U]) recordFrame(r *web.Request, record any, key, active,
 }
 
 // The download of an export's file, {exports}/{file}, shares the shape of {record}/{page}.
-func (p *Panel[U]) recordPageRoutes(route *routing.Router, pages *resourcePages[U], download web.Handler) {
+func (p *panel) recordPageRoutes(route *routing.Router, pages *resourcePages, download web.Handler) {
 	if len(pages.recordPages()) == 0 && pages.relationPage("") == nil {
 		if download != nil {
 			route.Get("/{exports}/{file}", download).Name(exportsRoute+".show").Where("exports", routing.In("exports"))
@@ -403,6 +403,6 @@ func (p *Panel[U]) recordPageRoutes(route *routing.Router, pages *resourcePages[
 	})
 }
 
-func (pg *resourcePages[U]) recordPages() []anyRecordPage[U] {
+func (pg *resourcePages) recordPages() []anyRecordPage {
 	return pg.resource.recordPages()
 }

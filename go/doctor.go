@@ -28,6 +28,10 @@ var readinessThrottle = middleware.ThrottlePerMinute(6).WithBucket("halogen.read
 
 // ID returns the panel's ID, such as admin.
 func (p *Panel[U]) ID() string {
+	return p.engine.id
+}
+
+func (p *panel) ID() string {
 	return p.id
 }
 
@@ -37,20 +41,20 @@ func (p *Panel[U]) ID() string {
 // reads it. Each request inspects every resource's table and counts its
 // rows, so a probe asks seldom, and the route allows 6 requests a minute.
 func (p *Panel[U]) ReadinessRoute() *Panel[U] {
-	p.readiness = true
+	p.engine.readiness = true
 
 	return p
 }
 
 // A probe has no session, so the route is outside the panel's stack, and answers only whether the checks pass.
-func (p *Panel[U]) readinessRoute(route *routing.Router) {
+func (p *panel) readinessRoute(route *routing.Router) {
 	if !p.readiness {
 		return
 	}
 	route.Get(p.path+"/ready", p.ready).Name("halogen." + p.id + ".ready").Middleware(readinessThrottle)
 }
 
-func (p *Panel[U]) ready(r *web.Request) *web.Response {
+func (p *panel) ready(r *web.Request) *web.Response {
 	report, err := p.Checkup(r.Context())
 	if err != nil {
 		return web.Fail(err)
@@ -68,6 +72,10 @@ func (p *Panel[U]) ready(r *web.Request) *web.Response {
 // outside local development: what halogen:doctor reports and the readiness
 // route answers with.
 func (p *Panel[U]) Checkup(ctx context.Context) (doctor.Report, error) {
+	return p.engine.Checkup(ctx)
+}
+
+func (p *panel) Checkup(ctx context.Context) (doctor.Report, error) {
 	findings, err := p.doctorFindings(ctx)
 	if err != nil {
 		return doctor.Report{}, err
@@ -87,7 +95,7 @@ func (p *Panel[U]) Checkup(ctx context.Context) (doctor.Report, error) {
 	return report, nil
 }
 
-func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
+func (p *panel) doctorFindings(ctx context.Context) ([]string, error) {
 	cfg := config.From(ctx)
 	findings := []string{}
 	isDevelopment := cfg.App.Env == config.Local || cfg.App.Env == config.Testing
@@ -141,7 +149,7 @@ type schemaVersioned interface {
 	Schema() int
 }
 
-func (p *Panel[U]) pluginReports() []doctor.Plugin {
+func (p *panel) pluginReports() []doctor.Plugin {
 	modules := builtModules()
 	plugins := []doctor.Plugin{}
 	for _, plugin := range p.checks.plugins {
@@ -212,7 +220,7 @@ func moduleVersion(modules []*debug.Module, value any) *string {
 }
 
 // Laravel for Go keeps workflows in the database with WORKFLOW_STORE=database, or with no store outside the tests.
-func (p *Panel[U]) importFindings(ctx context.Context) []string {
+func (p *panel) importFindings(ctx context.Context) []string {
 	var imports []string
 	for _, resource := range p.resources {
 		imports = append(imports, resource.doctorImports()...)

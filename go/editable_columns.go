@@ -33,7 +33,7 @@ func columnRedirect(r *web.Request, column bind.Editable) *web.Response {
 	return web.Back()
 }
 
-func (pg *resourcePages[U]) columnOptions(r *web.Request) *web.Response {
+func (pg *resourcePages) columnOptions(r *web.Request) *web.Response {
 	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return web.Fail(err)
 	}
@@ -78,7 +78,7 @@ func (r *Resource[M, U]) cellRelationships(ctx context.Context) (map[string]bind
 	return table.list.Editable, nil
 }
 
-func (pg *resourcePages[U]) labelCells(r *web.Request, records schema.Records) error {
+func (pg *resourcePages) labelCells(r *web.Request, records schema.Records) error {
 	columns, err := pg.resource.cellRelationships(r)
 	if err != nil {
 		return err

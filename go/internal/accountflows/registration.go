@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/rate"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation/rule"
@@ -20,7 +19,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func checkRegistration[U any](page accountsession.Registration[U], login string) error {
+func checkRegistration(page *accountsession.Registration, login string) error {
 	if page.Err != nil {
 		return page.Err
 	}
@@ -42,7 +41,7 @@ func checkRegistration[U any](page accountsession.Registration[U], login string)
 
 // RegistrationURL returns the sign-up page's URL for the login page, or
 // null without a sign-up page.
-func (a *Accounts[U]) RegistrationURL(ctx context.Context) schema.Nullable[string] {
+func (a *Accounts) RegistrationURL(ctx context.Context) schema.Nullable[string] {
 	if a.Registration == nil {
 		return schema.Null[string]()
 	}
@@ -50,13 +49,12 @@ func (a *Accounts[U]) RegistrationURL(ctx context.Context) schema.Nullable[strin
 	return schema.NewNullable(urls.To(ctx, a.registrationPath()))
 }
 
-func (a *Accounts[U]) registrationPath() string {
+func (a *Accounts) registrationPath() string {
 	return strings.TrimSuffix(a.services.Path, "/") + "/" + a.services.RegistrationSlug
 }
 
-func (a *Accounts[U]) showRegistration(r *web.Request) *web.Response {
-	page := a.Registration.BindRegistration()
-	form, err := bind.Adjust(r, page.Form.Adjustments, page.Form.Schema)
+func (a *Accounts) showRegistration(r *web.Request) *web.Response {
+	form, err := bind.Adjust(r, a.Registration.Form.Adjustments, a.Registration.Form.Schema)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -73,7 +71,7 @@ func (a *Accounts[U]) showRegistration(r *web.Request) *web.Response {
 	return pages.RenderInBrowser(r, pages.AuthRegister{Form: form, IconNodes: icons.Prop(form), URL: urls.To(r, a.registrationPath()), LoginURL: urls.To(r, a.services.Login)})
 }
 
-func (a *Accounts[U]) register(r *web.Request) *web.Response {
+func (a *Accounts) register(r *web.Request) *web.Response {
 	body, err := r.Bind[map[string]any]()
 	if err != nil {
 		return web.Fail(err)
@@ -89,18 +87,18 @@ func (a *Accounts[U]) register(r *web.Request) *web.Response {
 		Password string `json:"password"`
 	}
 	passwordErr := r.ValidateInto(&input, rule.Field(&input.Password, rule.Required, rule.Password, rule.Confirmed))
-	user, err := a.Registration.BindRegistration().Register(r, input.Password, passwordErr)
+	user, err := a.Registration.Register(r, input.Password, passwordErr)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if user == nil {
 		return web.Fail(errors.New("halogen: registration returned no user"))
 	}
-	dispatchUnlogged(r, auth.Registered[U]{User: *user})
-	if err := auth.Login(r, user, false); err != nil {
+	dispatchUnlogged(r, a.users.Registered(user))
+	if err := a.users.Login(r, user, false); err != nil {
 		return web.Fail(err)
 	}
-	dispatch(r, accounts.Registered{Panel: path, Actor: (*user).AuthIdentifier(), IP: r.IP()})
+	dispatch(r, accounts.Registered{Panel: path, Actor: user.AuthIdentifier(), IP: r.IP()})
 	home := urls.To(r, path)
 	if a.services.Verification {
 		a.services.Verify(r)

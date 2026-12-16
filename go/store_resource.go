@@ -58,11 +58,11 @@ func (s *StoreResource[R, U]) Labels() Labels {
 	return s.resource.Labels()
 }
 
-func (s *StoreResource[R, U]) panelResource() resourceFor[U] {
+func (s *StoreResource[R, U]) panelResource(*Panel[U]) anyResource {
 	return s.resource
 }
 
-func (s *StoreResource[R, U]) storedResource() anyResource {
+func (s *StoreResource[R, U]) declared() any {
 	return s.resource
 }
 

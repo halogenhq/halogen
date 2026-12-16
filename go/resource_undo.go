@@ -42,7 +42,7 @@ type collectingUndo struct {
 
 type undoKey struct{}
 
-func (pg *resourcePages[U]) collectUndo(r *web.Request, a *bind.Action) *web.Request {
+func (pg *resourcePages) collectUndo(r *web.Request, a *bind.Action) *web.Request {
 	if !a.Undoable {
 		return r
 	}
@@ -86,12 +86,12 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 
 func (r *Resource[M, U]) checksVersion() bool { return !r.withoutVersionCheck }
 
-func (pg *resourcePages[U]) deletedToast(r *web.Request, key string) error {
+func (pg *resourcePages) deletedToast(r *web.Request, key string) error {
 	toast := NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(schema.StatusSuccess)
 	return pg.offerUndo(r, toast, []string{key}, true, pg.manager == nil)
 }
 
-func (pg *resourcePages[U]) bulkToast(r *web.Request, a *bind.Action, outcomes []schema.RecordOutcome) error {
+func (pg *resourcePages) bulkToast(r *web.Request, a *bind.Action, outcomes []schema.RecordOutcome) error {
 	toast := pg.panel.bulkSummary(r, pg.panel.actionLabel(r, a), a.Builtin == bind.BuiltinDelete, outcomes, a.Text(r.Context(), "successTitle", a.SuccessTitle), a.Text(r.Context(), "failureTitle", a.FailureTitle))
 	var keys []string
 	if a.Undoable || a.Builtin == bind.BuiltinDelete {
@@ -104,7 +104,7 @@ func (pg *resourcePages[U]) bulkToast(r *web.Request, a *bind.Action, outcomes [
 	return pg.offerUndo(r, toast, keys, a.Builtin == bind.BuiltinDelete, false)
 }
 
-func (pg *resourcePages[U]) respondWithUndo(r *web.Request, a *bind.Action, result *bind.Result, key string) *web.Response {
+func (pg *resourcePages) respondWithUndo(r *web.Request, a *bind.Action, result *bind.Result, key string) *web.Response {
 	if result == nil {
 		result = &bind.Result{}
 	}
@@ -125,7 +125,7 @@ func (pg *resourcePages[U]) respondWithUndo(r *web.Request, a *bind.Action, resu
 	return pg.panel.respond(r, result)
 }
 
-func (pg *resourcePages[U]) offerReversal(r *web.Request, toast *Notification, key string, target reflect.Type) error {
+func (pg *resourcePages) offerReversal(r *web.Request, toast *Notification, key string, target reflect.Type) error {
 	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
 		a, ok := findActionOf(pg.placed(place), target)
 		if !ok {
@@ -161,21 +161,21 @@ func sendOriginal(ctx context.Context, toast *Notification) error {
 	return toast.Send(ctx)
 }
 
-func (pg *resourcePages[U]) sendUndo(r *web.Request, toast *Notification, name, label, location string) error {
+func (pg *resourcePages) sendUndo(r *web.Request, toast *Notification, name, label, location string) error {
 	if toast == nil {
 		toast = NewNotification(pg.panel.trans(r, "actions.done", nil)).Status(schema.StatusSuccess)
 	}
 	return toast.Persistent().Actions(NewNotificationAction(name).Label(label).RunURL(location).Close()).Send(r)
 }
 
-func (pg *resourcePages[U]) offerUndo(r *web.Request, toast *Notification, keys []string, restore, direct bool) error {
+func (pg *resourcePages) offerUndo(r *web.Request, toast *Notification, keys []string, restore, direct bool) error {
 	if pg.manager != nil {
 		related, ok := pg.panel.resourceOf(pg.manager.relatedModel())
 		if !ok || related.isNested() {
 			return sendOriginal(r, toast)
 		}
 		// The related resource is the panel's, of its users.
-		pg = &resourcePages[U]{panel: pg.panel, resource: related.(resourceFor[U])}
+		pg = &resourcePages{panel: pg.panel, resource: related.(anyResource)}
 	}
 	if restore && !pg.resource.hasSoftDeletes() {
 		return sendOriginal(r, toast)
@@ -233,7 +233,7 @@ func (pg *resourcePages[U]) offerUndo(r *web.Request, toast *Notification, keys 
 	return pg.sendUndo(r, toast, name, pg.panel.trans(r, label, nil), location)
 }
 
-func (pg *resourcePages[U]) undo(r *web.Request) *web.Response {
+func (pg *resourcePages) undo(r *web.Request) *web.Response {
 	key := "halogen.undo:" + r.PathValue("token")
 	pending, ok, err := cache.Get[pendingUndo](r, key)
 	if err != nil {
@@ -297,7 +297,7 @@ func (pg *resourcePages[U]) undo(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-func (pg *resourcePages[U]) putBack(ctx context.Context, patch inverse) error {
+func (pg *resourcePages) putBack(ctx context.Context, patch inverse) error {
 	record, err := pg.resource.find(ctx, patch.Key)
 	if err != nil {
 		return err

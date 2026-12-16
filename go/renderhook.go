@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"io/fs"
 	"slices"
@@ -16,6 +15,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -27,10 +27,14 @@ import (
 //		PropsFunc(deadlines).
 //		VisibleFor(policies.ViewAnyPosts))
 type RenderHook[U auth.Authenticatable] struct {
+	engine *renderHook
+}
+
+type renderHook struct {
 	item      schema.RenderHookComponent
-	props     func(ctx context.Context, user *U, page HookPage) (any, error)
-	visible   func() auth.Ability[U]
-	resources []resourceFor[U]
+	props     func(ctx context.Context, page HookPage) (any, error)
+	visible   users.Check
+	resources []anyResource
 	has       bool
 	problems  []error
 }
@@ -49,7 +53,7 @@ type HookPage struct {
 // NewRenderHook returns the render hook that renders component, the name
 // that the asset module registers it under, in hook.
 func NewRenderHook[U auth.Authenticatable](hook schema.RenderHook, component string) *RenderHook[U] {
-	return &RenderHook[U]{item: schema.RenderHookComponent{Hook: hook, Component: component, Props: jsontext.Value("null")}}
+	return &RenderHook[U]{&renderHook{item: schema.RenderHookComponent{Hook: hook, Component: component, Props: jsontext.Value("null")}}}
 }
 
 // Props sets the props that the component receives on every page, for
@@ -57,9 +61,9 @@ func NewRenderHook[U auth.Authenticatable](hook schema.RenderHook, component str
 func (h *RenderHook[U]) Props(props any) *RenderHook[U] {
 	encoded, err := json.Marshal(props)
 	if err != nil {
-		h.problems = append(h.problems, fmt.Errorf("its props don't encode as JSON: %w", err))
+		h.engine.problems = append(h.engine.problems, fmt.Errorf("its props don't encode as JSON: %w", err))
 	}
-	h.item.Props, h.props, h.has = encoded, nil, true
+	h.engine.item.Props, h.engine.props, h.engine.has = encoded, nil, true
 
 	return h
 }
@@ -68,7 +72,8 @@ func (h *RenderHook[U]) Props(props any) *RenderHook[U] {
 // the page it renders on, once a page that shows it asks for them, such as a
 // count of the user's records. Guests never see it.
 func (h *RenderHook[U]) PropsFunc(props func(ctx context.Context, user *U, page HookPage) (any, error)) *RenderHook[U] {
-	h.item.Props, h.props, h.has = jsontext.Value("null"), props, true
+	h.engine.item.Props, h.engine.has = jsontext.Value("null"), true
+	h.engine.props = func(ctx context.Context, page HookPage) (any, error) { return props(ctx, auth.User[U](ctx), page) }
 
 	return h
 }
@@ -76,7 +81,7 @@ func (h *RenderHook[U]) PropsFunc(props func(ctx context.Context, user *U, page 
 // VisibleFor shows the component only to the users whom the ability
 // allows. Guests never see it.
 func (h *RenderHook[U]) VisibleFor(ability func() auth.Ability[U]) *RenderHook[U] {
-	h.visible = ability
+	h.engine.visible = users.CheckOf(ability)
 
 	return h
 }
@@ -85,7 +90,7 @@ func (h *RenderHook[U]) VisibleFor(ability func() auth.Ability[U]) *RenderHook[U
 // panel that registers none of them, it renders nowhere.
 func (h *RenderHook[U]) Resources(resources ...PanelResource[U]) *RenderHook[U] {
 	for _, resource := range resources {
-		h.resources = append(h.resources, resource.panelResource())
+		h.engine.resources = append(h.engine.resources, resource.panelResource(nil))
 	}
 
 	return h
@@ -94,7 +99,7 @@ func (h *RenderHook[U]) Resources(resources ...PanelResource[U]) *RenderHook[U] 
 // Pages renders the component only on pages, such as
 // schema.PageComponentResourcesEdit.
 func (h *RenderHook[U]) Pages(pages ...schema.PageComponent) *RenderHook[U] {
-	h.item.Pages = append(h.item.Pages, pages...)
+	h.engine.item.Pages = append(h.engine.item.Pages, pages...)
 
 	return h
 }
@@ -105,16 +110,16 @@ func (h *RenderHook[U]) Pages(pages ...schema.PageComponent) *RenderHook[U] {
 // public.
 func (p *Panel[U]) RenderHooks(hooks ...*RenderHook[U]) *Panel[U] {
 	for _, hook := range hooks {
-		if hook.props != nil {
-			hook.item.PropsKey = new(strconv.Itoa(len(p.renderHooks)))
+		if hook.engine.props != nil {
+			hook.engine.item.PropsKey = new(strconv.Itoa(len(p.engine.renderHooks)))
 		}
-		p.renderHooks = append(p.renderHooks, hook)
+		p.engine.renderHooks = append(p.engine.renderHooks, hook.engine)
 	}
 
 	return p
 }
 
-func (p *Panel[U]) renderHookProblems() []error {
+func (p *panel) renderHookProblems() []error {
 	places, err := renderHookPlaces()
 	if err != nil {
 		return []error{err}
@@ -139,7 +144,7 @@ func (p *Panel[U]) renderHookProblems() []error {
 	return problems
 }
 
-func (p *Panel[U]) visibleHooks(ctx context.Context, member bool) ([]schema.RenderHookComponent, error) {
+func (p *panel) visibleHooks(ctx context.Context, member bool) ([]schema.RenderHookComponent, error) {
 	var shown []schema.RenderHookComponent
 	for _, hook := range p.renderHooks {
 		visible, err := hook.isShown(ctx, member)
@@ -159,7 +164,7 @@ func (p *Panel[U]) visibleHooks(ctx context.Context, member bool) ([]schema.Rend
 }
 
 // The slug of a schema page or a custom page names no resource.
-func (p *Panel[U]) hookPage(path, base string) HookPage {
+func (p *panel) hookPage(path, base string) HookPage {
 	slug, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(path, base), "/"), "/")
 	if p.resourceBySlug(slug) == nil {
 		return HookPage{}
@@ -168,9 +173,8 @@ func (p *Panel[U]) hookPage(path, base string) HookPage {
 	return HookPage{Resource: slug}
 }
 
-func (p *Panel[U]) renderHookProps(ctx context.Context, page HookPage) (map[string]jsontext.Value, error) {
+func (p *panel) renderHookProps(ctx context.Context, page HookPage) (map[string]jsontext.Value, error) {
 	props := map[string]jsontext.Value{}
-	user := auth.User[U](ctx)
 	for _, hook := range p.renderHooks {
 		if hook.props == nil {
 			continue
@@ -183,7 +187,7 @@ func (p *Panel[U]) renderHookProps(ctx context.Context, page HookPage) (map[stri
 		if !visible || !renders || len(slugs) > 0 && !slices.Contains(slugs, page.Resource) {
 			continue
 		}
-		value, err := hook.props(ctx, user, page)
+		value, err := hook.props(ctx, page)
 		if err != nil {
 			return nil, err
 		}
@@ -198,7 +202,7 @@ func (p *Panel[U]) renderHookProps(ctx context.Context, page HookPage) (map[stri
 }
 
 // The panel shares the page of no record, before the record is read and authorized.
-func (p *Panel[U]) enterRecord(r *web.Request, resource anyResource, record any) error {
+func (p *panel) enterRecord(r *web.Request, resource anyResource, record any) error {
 	if !p.hasLazyHookProps() {
 		return nil
 	}
@@ -240,11 +244,11 @@ var renderHookPlaces = sync.OnceValues(func() ([]schema.RenderHook, error) {
 	return places, nil
 })
 
-func (p *Panel[U]) hasLazyHookProps() bool {
-	return slices.ContainsFunc(p.renderHooks, func(hook *RenderHook[U]) bool { return hook.props != nil })
+func (p *panel) hasLazyHookProps() bool {
+	return slices.ContainsFunc(p.renderHooks, func(hook *renderHook) bool { return hook.props != nil })
 }
 
-func (p *Panel[U]) hookSlugs(hook *RenderHook[U]) ([]string, bool) {
+func (p *panel) hookSlugs(hook *renderHook) ([]string, bool) {
 	if len(hook.resources) == 0 {
 		return nil, true
 	}
@@ -258,20 +262,12 @@ func (p *Panel[U]) hookSlugs(hook *RenderHook[U]) ([]string, bool) {
 	return slugs, len(slugs) > 0
 }
 
-func (h *RenderHook[U]) isShown(ctx context.Context, member bool) (bool, error) {
+func (h *renderHook) isShown(ctx context.Context, member bool) (bool, error) {
 	if !member {
 		return h.visible == nil && h.props == nil && showsToGuests(h.item.Hook), nil
 	}
-	if h.visible == nil {
-		return true, nil
-	}
-	err := auth.Authorize(ctx, h.visible())
-	var denial *auth.Denial
-	if errors.As(err, &denial) {
-		return false, nil
-	}
 
-	return err == nil, err
+	return h.visible.Allows(ctx)
 }
 
 func showsToGuests(hook schema.RenderHook) bool {

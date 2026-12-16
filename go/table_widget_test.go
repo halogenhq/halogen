@@ -26,7 +26,7 @@ func widgetRequest(rawQuery string) *web.Request {
 }
 
 func TestATableWidgetOfAModelThatThePanelHasNoResourceOfIsNotFound(t *testing.T) {
-	panel := &Panel[storyUser]{id: "admin"}
+	panel := &panel{id: "admin"}
 
 	_, err := panel.tableData(widgetRequest(""), reflect.TypeFor[story](), bind.TableDefaults{})
 	if status := web.StatusOf(err); status != http.StatusNotFound {
@@ -39,7 +39,7 @@ func TestATableWidgetIsForbiddenToAUserWhomItsResourceDoesntLetListItsRecords(t 
 		return func(context.Context, *storyUser) error { return auth.Deny("Only editors list stories.") }
 	}
 	stories := &Resource[story, storyUser]{labels: labelsOf("Story"), policy: Policy[story, storyUser]{ViewAny: denied}}
-	panel := &Panel[storyUser]{id: "admin", resources: []resourceFor[storyUser]{stories}}
+	panel := &panel{id: "admin", resources: []anyResource{stories}}
 
 	_, err := panel.tableData(widgetRequest(""), reflect.TypeFor[story](), bind.TableDefaults{})
 	if status := web.StatusOf(err); status != http.StatusForbidden {
