@@ -82,10 +82,6 @@
       "page": "testing/mcp",
       "phase": "P70",
       "reason": "halogentest has no client of the MCP server yet (T70.50)"
-    },
-    {
-      "page": "testing/reference",
-      "phase": "P70"
     }
   ]
 }
