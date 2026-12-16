@@ -1,4 +1,5 @@
-"""What a resource costs a host's crate to compile, and The Forge's library as a whole. Lives on the lane's branch alone."""
+"""What a resource costs a host's crate to compile, and The Forge's library as a whole, in each tree that the arguments
+name: `measure.py forge before=base after=.`. Lives on the lane's branch alone."""
 
 import json
 import os
@@ -8,11 +9,8 @@ import subprocess
 import sys
 import time
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-RUST = ROOT / "rust"
-SHOP = RUST / "examples/shop/src/admin/resources"
-CRATE = RUST / "examples/cost"
-OUT = ROOT / "measure"
+HEAD = pathlib.Path(__file__).resolve().parents[2]
+RUST = SHOP = CRATE = OUT = HEAD
 
 MANIFEST = """[package]
 name = "halogen-cost"
@@ -171,12 +169,25 @@ PARTS = {
 }
 
 
+def choose(name, root):
+    global RUST, SHOP, CRATE, OUT
+    RUST = pathlib.Path(root).resolve() / "rust"
+    SHOP = RUST / "examples/shop/src/admin/resources"
+    CRATE = RUST / "examples/cost"
+    OUT = HEAD / "measure" / name
+    OUT.mkdir(parents=True, exist_ok=True)
+
+
 def main():
-    OUT.mkdir(exist_ok=True)
-    part = sys.argv[1]
-    report = {part: PARTS[part]()}
-    (OUT / f"{part}.json").write_text(json.dumps(report, indent=2))
-    print(json.dumps(report, indent=2))
+    part, *trees = sys.argv[1:]
+    report = {}
+    for tree in trees:
+        name, root = tree.split("=")
+        choose(name, root)
+        report[name] = PARTS[part]()
+    path = HEAD / "measure" / f"{part}.json"
+    path.write_text(json.dumps(report, indent=2))
+    print(path.read_text())
 
 
 main()

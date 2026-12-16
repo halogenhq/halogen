@@ -143,3 +143,42 @@ jobs:
           exit "$status"
       - if: ${{ !cancelled() && matrix.docs }}
         run: cargo nextest run -p halogen-shop-docs-previews --cargo-profile ci --locked --no-fail-fast --build-jobs 2
+
+  measure:
+    needs: check
+    if: ${{ contains(github.event.head_commit.message, 'measure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [minimal, full, halogen, forge]
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_TERM_COLOR: never
+      # The tree before the engine moved: main as the branch last merged it.
+      BASE: 274adc12b455294540d6be42d11cf4115289498f
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.BASE }}
+          path: base
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: tests
+          save: 'false'
+      - run: cargo install cargo-llvm-lines --version 0.4.48 --locked
+      - run: lscpu | grep 'Model name'
+      - run: python3 .github/port-check/measure.py ${{ matrix.part }} before=base after=.
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: measure-${{ matrix.part }}
+          path: measure
+          retention-days: 14
