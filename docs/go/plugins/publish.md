@@ -252,7 +252,7 @@ Test the module with `halogentest`.
 
 `AssertPluginConforms` runs no `Install`. Test a configured banner message too, with `laraveltest.Env`. Its empty default hides the banner. For computed `PropsFunc` values, `halogentest.AssertRenderHookProps` reads and checks them in a request.
 
-Declare a user type in the tests with the three methods of `auth.Authenticatable` and those of the plugin's interface, with the abilities that each test needs. See [Test a plugin module](../testing/extensions.md#test-a-plugin-crate).
+Declare a user type in the tests with an `ID` field, the three methods of `auth.Authenticatable` and those of the plugin's interface, with the abilities that each test needs. See [Test a plugin module](../testing/extensions.md#test-a-plugin-crate).
 
 Run `npm test` in `ui/` for `tests/elements.test.ts`. It uses `runPluginElements` from `@halogenhq/conformance/plugin` to check the [element contract](../../shared/frontend-conformance.md).
 
@@ -276,7 +276,7 @@ The directory runs the same check on a listed plugin, so a failure here shows be
 
 ### Check a plugin that needs the application's types
 
-The check's application signs in a user with the three methods of `auth.Authenticatable` and has the plugin's tables, with no model or resource of a host. A plugin whose interface asks more of the user exports a type that implements it.
+The check's application signs in a user with the three methods of `auth.Authenticatable` and has the plugin's tables, with no model or resource of a host. A plugin whose interface asks more of the user exports a type that implements it, with an `ID` field, by which the panel's queued work keeps the user.
 
 ::include[../../../go/examples/shop/docs/plugins/publish/announcements/plugin.go#plugins/publish/directory-check]{meta='title="go/plugin.go"'}
 

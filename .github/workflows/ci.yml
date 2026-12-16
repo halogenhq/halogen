@@ -112,6 +112,16 @@ jobs:
         run: npm run types:check
       - if: ${{ !cancelled() }}
         run: npm test
+      # The workspace resolves the packages to their sources, so a plugin outside it, on the tarballs, shows what an
+      # author installs.
+      - if: ${{ !cancelled() }}
+        name: Run a plugin's element cases on the packages that npm gets
+        run: |
+          npm pack --workspace @halogenhq/core --workspace @halogenhq/conformance --pack-destination "$RUNNER_TEMP"
+          cp -R rust/examples/demo/plugins/redirects "$RUNNER_TEMP/plugin"
+          cd "$RUNNER_TEMP/plugin"
+          npm install "$RUNNER_TEMP"/halogenhq-*.tgz
+          npm test
       - if: ${{ !cancelled() }}
         run: npm run size --workspace @halogenhq/react
       # The library that npm publishes, which no other job reads.

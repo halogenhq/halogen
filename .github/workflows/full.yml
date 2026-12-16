@@ -434,6 +434,17 @@ jobs:
             npm run build --prefix "plugin-$edition/ui"
             diff -r "written-$edition" "plugin-$edition/$edition"
           done
+      - uses: ./.github/actions/setup-node
+      # The workspace resolves the packages to their sources, so only the tarballs show what an author installs.
+      - name: Run the element cases on the packages that npm gets
+        run: |
+          npm ci
+          npm run build --workspace @halogenhq/core
+          npm run build --workspace @halogenhq/conformance
+          npm pack --workspace @halogenhq/core --workspace @halogenhq/conformance --pack-destination "$RUNNER_TEMP"
+          cd plugin-rust/ui
+          npm install --save-dev "$RUNNER_TEMP"/halogenhq-*.tgz @inertiajs/core vitest @testing-library/dom axe-core jsdom
+          npm test
       - run: cp rust/rust-toolchain.toml plugin-rust/rust/
       - run: cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react" --config "$PATCH"
         working-directory: plugin-rust/rust

@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - A generated crate carries the application's `rustfmt.toml`, without which its CI refused the formatting that the generator gave it.
+- The test of a theme that `make:halogen-theme --module` writes boots its panel. Its user had no `ID` field, which the panel's queued work keeps a user by.
 
 ## [0.4.0] - 2026-12-17
 
