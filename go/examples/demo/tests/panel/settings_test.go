@@ -63,7 +63,7 @@ func TestAPortraitUploadsForTheProfileAlone(t *testing.T) {
 	author := tests.As(t, client, models.RoleAuthor)
 	upload := func(page, field string) *webtest.Response {
 		return author.WithHeader("Accept", "application/json").
-			Upload("/admin/forge/uploads", url.Values{"page": {page}, "field": {field}}, webtest.FakeImage("file", "portrait.png", 400, 400))
+			Upload("/admin/forge/uploads?"+url.Values{"page": {page}, "field": {field}}.Encode(), nil, webtest.FakeImage("file", "portrait.png", 400, 400))
 	}
 
 	upload("website/settings", "site_name").AssertForbidden()

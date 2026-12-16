@@ -11,7 +11,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Run the doctor after the migrations to decide whether a release can take traffic. It reads each resource's table on the real database, the panel's settings that are unsafe outside development, the tables that the panel's features need, and the plugins and themes that each panel runs, with the security advisories that name the plugins when you ask for those. The application starts first, so the [declaration checks](../concepts/type-safety.md) pass before the doctor reads the database.
+Run the doctor after the migrations to decide whether a release can take traffic. It reads each resource's table on the real database, the panel's settings that are unsafe outside development and the tables that the panel's features need. It lists the plugins and themes that each panel runs, with the security advisories that name the plugins when you ask for those. The application starts first, so the [declaration checks](../concepts/type-safety.md) pass before the doctor reads the database.
 
 ## Run the doctor
 
@@ -210,9 +210,11 @@ Fix the setting or create the missing table, then inspect again with the product
 | `AllowPublicFilesDisk` | [Keep the files disk private](files.md#keep-the-files-disk-private). |
 | `bootstrap/ssr` without this build's pages, with `INERTIA_SSR` on | Run [`halogen:ssr`](server-rendering.md#run-it-with-each-release) and restart its Node process. |
 | Missing notifications table | Run the [database notifications](../notifications/database.md) migration. |
+| Missing personal access tokens or OAuth server tables | Run the migrations that `halogen:install --ai` writes for [AI access](../integrations/access.md). |
 | Missing saved views table | Run the migration of the [saved views](../tables/saved-views.md). |
-| Missing activity log table | Run the activity log's migration, which `halogen:install --activity-log` writes. |
+| Missing activity log table | Run the [activity log](../resources/activity-log.md)'s migration, which `halogen:install --activity-log` writes. |
 | Missing discussion messages table | Run the [discussions](../realtime/discussions.md) migration. |
+| Missing collaborative drafts table | Run the [collaborative editing](../realtime/collaborative-editing.md) migration, which `halogen:install --collaboration` writes. |
 | Missing `imported_rows` or workflow table | Run `halogen:install --imports`, then `migrate`, for the imports. |
 
 ```text
@@ -221,7 +223,7 @@ The default queue `sync` is `sync`, so queued actions, exports, imports and noti
 
 ## Stop a deploy on a problem
 
-Without `--strict` the command exits zero whatever it finds; with it, it exits one when it finds a problem. An error while inspecting a resource fails either. Run the strict inspection with the production environment before the release takes traffic.
+Without `--strict` the command exits zero whatever it finds. With it, the command exits one when it finds a problem. An error while inspecting a resource fails either. Run the strict inspection with the production environment before the release takes traffic.
 
 ```shell
 ./shop halogen:doctor --strict
@@ -239,11 +241,12 @@ The probe inspects the tables, counts rows, and writes and deletes a test file. 
 
 ## What the doctor doesn't check
 
-The doctor doesn't compare the database's column types, verify full-text or trigram indexes, or inspect the tables of models that no resource registers. It lists the plugins and themes without judging them: a plugin built for another schema version, one whose `Install` refuses its settings, or a theme for another version of the theme contract stops the start before the doctor runs. It can't prove the proxy's trust, HTTPS, the debug settings, that the workers run or that the scheduler runs. The [production checklist](checklist.md) covers the infrastructure.
+The doctor doesn't compare the database's column types, verify full-text or trigram indexes, or inspect the tables of models that no resource registers. It lists the plugins and themes without judging them. A plugin built for another schema version, one whose `Install` or `Boot` refuses its settings, or a theme for another version of the theme contract stops the start before the doctor runs. It can't prove the proxy's trust, HTTPS, the debug settings, that the workers run or that the scheduler runs. The [production checklist](checklist.md) covers the infrastructure.
 
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - How-to: [Run workers, scheduling and pruning](workers.md)
 - How-to: [Install and configure a plugin](../plugins/install.md)
+- Reference: [Production checklist](checklist.md)
 - Explanation: [Testing a panel](../testing/index.md)

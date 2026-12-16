@@ -68,7 +68,7 @@ Set field limits for individual files and a panel quota for uploads awaiting a s
 | Rate | 60 files per user per minute | `429` above the limit |
 | Pending bytes | No cap | `Panel::max_pending_upload_bytes` returns a `422` field error on excess. |
 
-The server checks content on upload and again when a write claims the destination-bound token. [Scheduled pruning](workers.md#schedule-halogenprune) removes unclaimed uploads older than a day.
+The upload route counts the upload and checks the user's access to the field before it reads the body, so a refused user sends no file. The panel's routes that take no file refuse a multipart body over 2 MiB, while the routes of `Panel::routes` and `Panel::authenticated_routes` keep the application's limit. The server checks content on upload and again when a write claims the destination-bound token. [Scheduled pruning](workers.md#schedule-halogenprune) removes unclaimed uploads older than a day.
 
 ## Keep export files for as long as you need
 

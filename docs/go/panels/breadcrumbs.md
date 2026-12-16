@@ -12,36 +12,38 @@ prerequisites:
 filament: Breadcrumbs
 ---
 
-Show users where a record page sits and give them links back to its list. A resource's labels and record titles supply the trail's names.
+On an order's Edit page, users can follow **Orders** back to the list. The [resource's labels and record titles](../resources/labels-and-urls.md) supply the names along the way.
 
 ## Read the generated trail
 
-| Page | Default trail |
+| Orders page | Default trail |
 |---|---|
-| List | No trail |
-| Create | Orders, Create |
-| Edit | Orders, record title, Edit |
-| View | Orders, record title, View |
+| List | None |
+| Create | Orders → Create |
+| Edit | Orders → record title → Edit |
+| View | Orders → record title → View |
 
-The record's title names its crumb: what the resource's `RecordTitleFunc` gives the record, or else its `RecordTitleAttribute` column, or its route key. An Edit page's record crumb links to View when the user may view the record. The last crumb's words come from `resources.pages.*.breadcrumb` in the catalog.
+Halogen tries the resource's `RecordTitleFunc` first, then its `RecordTitleAttribute` column, then the route key. On Edit, the record title links to View if the user may open it.
 
-A cluster prepends its breadcrumb. A nested resource prepends its parent list and record. Record pages start with their resource list and record. Generated links follow the request's tenant and panel.
+A cluster adds its own crumb at the start. A nested resource adds the parent list and parent record. Record pages start with the resource list and the record. Links stay in the panel and tenant that served the page.
 
 ## Change the wording
 
-Set the cluster's `Breadcrumb` to name its leading crumb, as `halogen.NewCluster("Store").Breadcrumb("Store settings")`. The resource's labels name the list crumb, and its `RecordTitleFunc` or `RecordTitleAttribute` the record crumb. A resource's `PageHeadingFunc` replaces the last crumb of its list and create pages, and its `RecordHeadingFunc` that of a record's edit and View pages, through the `Breadcrumb` of the `schema.PageHeading` it returns, for the user and the record. Reword the Create, Edit and View crumbs of every resource with the panel's `Translations` rather than wording a trail for each resource.
+Set the cluster's `Breadcrumb` to change its leading text, as `halogen.NewCluster("Store").Breadcrumb("Store settings")`. For a list, change the resource labels. For an order, set the [record title](../resources/labels-and-urls.md#name-individual-records).
+
+To change the last crumb for one page, set the `Breadcrumb` of the `schema.PageHeading` that the resource's [`PageHeadingFunc` or `RecordHeadingFunc`](../resources/labels-and-urls.md#word-the-page-headings) returns. Both take the user, and `RecordHeadingFunc` the record of an Edit or View page. For a panel-wide change, override the `resources.pages.*.breadcrumb` keys with the panel's [`Translations`](languages.md#reword-english-messages).
 
 ## Choose placement
 
-Trails appear in the top bar unless top navigation occupies it or the bar is absent. In those layouts, they appear above content. Long trails truncate. Below 640 pixels the trail becomes one back link to its first linked crumb, such as **Back to Orders**.
+The top bar holds the trail. If you use top navigation or remove the bar, the trail moves above the content. Long trails truncate. Below 640 pixels, users see one back link to the first linked crumb, such as **Back to Orders**.
 
 ## Remove trails from the panel
 
-Call `WithoutBreadcrumbs` on the panel:
+Call `WithoutBreadcrumbs` on the panel.
 
 ::include[../../../go/examples/shop/docs/panels/breadcrumbs/admin/panel.go#panels/breadcrumbs/1]{meta='title="admin/panel.go"'}
 
-Headings and navigation remain. Error pages follow this setting too. Test both record and nested pages when changing labels, so that the links keep identifying the right parent.
+This removes trails on error pages too. Page headings and navigation stay visible. Check a nested record as well as a top-level record when testing your labels.
 
 ## See also
 

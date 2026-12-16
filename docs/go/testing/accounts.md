@@ -11,7 +11,7 @@ prerequisites:
   - testing/set-up
 ---
 
-An account flow takes several requests from one browser. Send them from one [test client](set-up.md), whose browser keeps its cookies: `client.Client.NewBrowser().WithoutRedirects()`. A test of anything behind the login starts past the flow instead.
+An account flow takes several requests from one browser. Send them from one [test client](set-up.md)'s browser, which keeps its cookies: `client.Client.NewBrowser().WithoutRedirects()`. A test of anything behind the login starts past the flow instead.
 
 ## Pass the multi-factor challenge
 
@@ -43,7 +43,7 @@ The sixth answer in a minute gets a `429`. In a panel with tenants the challenge
 
 ## Confirm the password
 
-An action that [asks for the password again](../users-and-access/password-confirmation.md), and every change of a second factor, redirects an Inertia visit to `/admin/confirm-password` and answers JSON with a `423`. Post the password there with `halogentest.ConfirmPassword(browser, "/admin", "password")`, or a factor's `provider` and `code`, or a `recovery_code`. Check for a `422` after a wrong answer, and check that the action runs after a right one.
+An action that [asks for the password again](../users-and-access/password-confirmation.md), and every change of a second factor, redirects an Inertia visit to `/admin/confirm-password` and answers JSON with a `423`. Post the password there with `halogentest.ConfirmPassword(browser, "/admin", "password")`, or a factor's `provider` and `code`, or a `recovery_code`. Check for a `422` after a wrong answer, and check that the action runs after a right one. The [security events](../reference/events.md) `accounts.PasswordConfirmed` and `accounts.PasswordConfirmationFailed` record each answer.
 
 `halogentest.WithPasswordConfirmed(client.ActingAs(&user), &user)` starts a session that confirmed at the test's time. Move the clock past the timeout and check that the panel asks again. A session confirmed as one user doesn't let another through.
 

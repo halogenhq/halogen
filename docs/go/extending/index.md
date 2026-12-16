@@ -11,31 +11,31 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Extend the part of the panel your store needs while retaining its routing, authorization and write pipeline. Choose the boundary first: a control, content in a named place, styling, a reusable feature or a renderer.
+Extend the part of the panel your store needs and keep its routing, authorization and write path. Choose the boundary first: a control, content in a named place, styling, a reusable feature or a renderer.
 
 ## Extension points
 
 | Need | Choose |
 |---|---|
-| A stock control or record display | Custom field, column or entry |
-| One component across renderers | Custom element |
-| Content beside an existing region | Render hook |
-| An application-specific screen | Custom page |
-| Extra CSS and compiled utilities | Theme |
-| A reusable set of registrations | Plugin |
-| Records from another data source | Record store |
-| Another frontend drawing the panel | Renderer |
-| Different generated files | Generator templates |
+| A control or a record display that Halogen doesn't ship | [Custom field, column or entry](custom-components.md) |
+| One component across renderers | [Custom element](custom-elements.md) |
+| Content beside an existing region | [Render hook](render-hooks.md) |
+| An application-specific screen | [Custom page](../pages/custom-pages.md) |
+| Extra CSS and compiled utilities | [Theme](themes.md) |
+| A reusable set of registrations | [Plugin](../plugins/build.md) |
+| Records from another data source | [Record store](../resources/record-stores.md) |
+| Another frontend drawing the panel | [Renderer](renderer-integration.md) |
+| Different generated files | [Generator templates](generators.md) |
 
-A Go declaration supplies the component's name and props that encode as JSON. Its asset module supplies the browser implementation and lists that name in its manifest. Boot checks require compatible registrations; JavaScript isn't executed at boot.
+A Go declaration supplies the component's name and props that encode as JSON. Its asset module supplies the browser implementation and lists that name in its manifest. The boot checks that every component a panel declares is listed by a module that the panel loads. It runs no JavaScript.
 
 ## Server and browser responsibilities
 
-These guides cover the Go declarations, their registration, embedding and packaging in the application. Shared's guides cover drawing components, custom-element events, CSS and renderer behavior. Keep custom props described by their JSON Schema and generated frontend types.
+These guides cover the Go declarations, their registration, and embedding and packaging them in the application. Shared's guides cover drawing components, custom-element events, CSS and renderer behavior. Keep custom props described by their JSON Schema and by the frontend types generated from it.
 
 ## Why it works this way
 
-Typed declarations over a field's pointer keep the record's column checked: the compiler checks the pointer's type, and the boot that it is a column. Asset modules keep browser code independently buildable, while manifest checks expose missing registrations before requests. A custom element can serve different renderers without requiring a component implementation for each framework.
+A typed declaration over a field's pointer keeps the record's column checked: the compiler checks the pointer's type, and the boot checks that it is a column. Asset modules keep browser code buildable on its own, and the manifest check reports a missing registration before the first request. A custom element serves every renderer with one implementation, so a component needs no version for each framework.
 
 Read [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md) before crossing that boundary.
 
@@ -56,5 +56,5 @@ Read [Declarations, the schema and the renderer](../concepts/schema-and-renderer
 
 - How-to: [Integrate a custom page](../pages/custom-pages.md)
 - How-to: [Build a plugin](../plugins/build.md)
-- Reference: [Register and serve asset modules](asset-modules.md)
-- Explanation: [Testing a panel](../testing/index.md)
+- How-to: [Build a resource over other data](../resources/record-stores.md)
+- Testing: [Test server extensions and stores](../testing/extensions.md)

@@ -35,7 +35,7 @@ The package and its release files are in `packages/halogen-maintenance-banner`.
 | `ui/` | Private `package.json` with the frontend build or test scripts |
 | `README.md`, `CHANGELOG.md`, `LICENSE` | Installation, compatibility, release history and the MIT license |
 | `stylelint.config.mjs` | The rule that refuses a literal color |
-| `.github/workflows/` and `.github/dependabot.yml` | Checks, release workflow and dependency updates |
+| `.github/workflows/` and `.github/dependabot.yml` | Checks, the directory's compatibility check, the release workflow and dependency updates |
 
 For a plugin that stores records, include `--migration`. This command generates a separate Link Checker module.
 
@@ -87,7 +87,7 @@ Use the module's name with a leading `halogen-` removed for both `ID` and the em
 
 Follow Semantic Versioning and record releases in `CHANGELOG.md`. Keep `ID` stable. `halogen:doctor` reads the installed release from the build information that Go records in the binary, so the plugin declares no version of its own.
 
-The browser files implement a particular schema version. Return that integer from `Schema` and give it to each module's `Schema` call. A mismatch stops startup.
+The browser files implement one schema version. Return that integer from `Schema` and give it to each module's `Schema` call. A mismatch stops startup.
 
 ```text
 the maintenance-banner plugin (*maintenancebanner.Plugin[shop/models.User]) was built for schema version 1, but this Halogen's is version 2: update it to a release built for version 2

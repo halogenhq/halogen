@@ -10,29 +10,31 @@ prerequisites:
   - testing/set-up
 ---
 
-Build feature tests with one database per test and users whose roles match your policies. [Install Halogen](../getting-started/installation.md) before configuring the test application.
+Build feature tests with one database per test and users whose roles match your policies. [Install Halogen](../getting-started/installation.md) before you configure the test application.
 
 ## Import the test packages [#import-the-preludes]
 
-A panel test imports Laravel for Go's `laraveltest` through your application's `tests` package and Halogen's `halogentest`. `tests.New(t)` boots the application for one test. `ActingAs` returns a client that sends its requests as the user, and `webtest`'s assertions read the response: `AssertInertia` checks the page's component and `AssertProp` a prop at its dotted path.
+A panel test imports Laravel for Go's `laraveltest` through your application's `tests` package, and Halogen's `halogentest`. `tests.New(t)` boots the application for one test. `ActingAs` returns a client that sends its requests as the user. `webtest`'s assertions read the response: `AssertInertia` checks the page's component and `AssertProp` a prop at its dotted path.
 
 ::include[../../../go/examples/shop/docs/testing/set-up/tests/orders_test.go#testing/set-up/1]{meta='title="tests/orders_test.go"'}
 
-Paths are the panel's own: Shop's admin panel is at `/admin`, and its orders list at `/admin/orders`. `halogentest`'s assertions take the response and the test's `t`, and fail the test with what they expected and what the page holds.
+Paths are the panel's own: Shop's admin panel is at `/admin`, and its orders list at `/admin/orders`. `halogentest`'s assertions take the response and the test's `t`. They fail the test with what they expected and what the page holds.
 
 ## Check every page against the contract
 
-`halogentest` checks every page it reads against `contract/v1`, with nothing to configure: a full visit's props against its component's definition, a partial reload's props one at a time, the flash, the validation errors and the JSON that the endpoints answer. A failure names the page's component and each rule it breaks.
+`halogentest` checks every page it reads against `contract/v1`, with nothing to configure. It checks a full visit's props against its component's definition, a partial reload's props one at a time, the flash, the validation errors and the JSON that the endpoints answer. A failure names the page's component and each rule it breaks.
 
 The contract's files are embedded in the module that your `go.mod` requires, so the checks match the Halogen version that your application runs on. Only your `_test.go` files import `halogentest`, so your application's binary leaves the checks out.
 
+`halogentest` also stands in for an outside party that signs what the panel verifies. `NewFakeIdentityProvider` signs an organization's ID-JAGs for [enterprise-managed authorization](../integrations/enterprise.md). `NewFakeAuthenticator` answers [passkey](../users-and-access/mfa.md#offer-passkeys) ceremonies.
+
 ## Give each test its own database
 
-`tests.New` passes `laraveltest.RefreshDatabase`, so each test runs on a database of its own with the migrations applied, and `laraveltest.SeedOnce("database")` seeds each copy once for the tests of a package. `APP_ENV=testing` is set for every test. Shop runs on SQLite in memory unless `DATABASE_URL` names another database.
+`tests.New` passes `laraveltest.RefreshDatabase`, so each test runs on a database of its own with the migrations applied. `laraveltest.SeedOnce("database")` seeds each copy once for the tests of a package. `APP_ENV=testing` is set for every test. Shop runs on SQLite in memory unless `DATABASE_URL` names another database.
 
 ::include[../../../go/examples/shop/tests/tests.go#testing/set-up/3]{meta='title="tests/tests.go"'}
 
-On PostgreSQL and MySQL, each test package borrows a numbered copy beside the database that `DATABASE_URL` names, such as `shop_test_1` beside `shop`, so the database user needs permission to create databases. On SQLite, each client gets a database in memory. The [testing guide](https://laravel.com/go/docs/0.x/testing#refreshing-the-database) lists the environment that a test application usually pins, such as four bcrypt rounds and the synchronous queue. Run the tests from the application's root:
+On PostgreSQL and MySQL, each test binary claims a numbered copy beside the database that `DATABASE_URL` names, such as `shop_test_1` beside `shop`. The database user needs permission to create databases. On SQLite, each client gets a database in memory. The [testing guide](https://laravel.com/go/docs/0.x/testing#refreshing-the-database) lists the environment that a test application usually pins, such as four bcrypt rounds and the synchronous queue. Run the tests from the application's root:
 
 ```shell
 go test ./...
@@ -44,17 +46,17 @@ Create records through factories and set the values your assertions depend on. S
 
 ::include[../../../go/examples/shop/docs/testing/set-up/tests/customers_test.go#testing/set-up/5]{meta='title="tests/customers_test.go"'}
 
-The record assertions take the record's route key, the customer's ID here. A list shows its first page, so a test of one record searches for it or sorts it first.
+The record assertions take the record's route key, the customer's ID here. A list shows its first page, so a test of one record searches for it or sorts it first. Test the [delete request](authorization.md) on its own.
 
 ## Pass the second factor and the tenant
 
-Logging in alone doesn't complete multi-factor authentication. When a test exercises a protected feature rather than the challenge, give the client a context in which the user passed it: `client.WithContext` with a function that returns `halogentest.WithMultiFactorChallengePassed(ctx, &user)`. Leave the challenge in place for [account tests](accounts.md).
+Logging in alone doesn't pass the panel's multi-factor challenge. When a test exercises a protected feature rather than the challenge, give the client a context in which the user passed it. Call `client.WithContext` with a function that returns `halogentest.WithMultiFactorChallengePassed(ctx, &user)`. Leave the challenge in place for [account tests](accounts.md).
 
 A panel with tenants takes the tenant in the path, such as `/shops/{tenant}/orders` with a store's slug in place of `{tenant}`, once the user is a member. Another panel answers at its own path. Keep repeated session setup in a helper of your `tests` package.
 
 ## Start from the generated tests
 
-The generators write their tests beside the panel's package, `admin` unless `--dir` names another. Use them as a starting point, then add the roles that your policies deny and the assertions of your own rules. The generated resource and action tests create records with your factories, and the generator warns when it can't find one.
+The [generators](../reference/commands.md) write their tests beside the panel's package, `admin` unless `--dir` names another. Use them as a starting point, then add the roles that your policies deny and the assertions of your own rules. The generated resource and action tests create records with your factories, and the generator warns when it can't find one.
 
 | Command | Test file and purpose |
 |---|---|
@@ -63,14 +65,15 @@ The generators write their tests beside the panel's package, `admin` unless `--d
 | `make:halogen-resource` | `admin/<resource>_test.go`: a [smoke test](smoke-tests.md) and a [schema snapshot](authorization.md#keep-each-roles-view-in-a-snapshot) |
 | `make:halogen-action` | `admin/<action>_test.go`: run a record action, a bulk action with `--bulk`, or a page's action with `--page` |
 | `make:halogen-page` | `admin/<page>_test.go`: open the page and, with `--form`, submit its form, for a schema, `--form` or `--read-only` page |
-| `make:halogen-plugin` | `admin/plugins/<plugin>_test.go`: check the plugin's contract with `AssertPluginConforms` |
+| `make:halogen-plugin` | `admin/plugins/<plugin>_test.go`: [check the plugin's contract](extensions.md#check-a-plugin) with `AssertPluginConforms` |
 
 ## Put each test where its feature lives
 
-Keep order lists, shipping actions and their policy decisions together in `tests/orders_test.go`, or in a package per area as your application grows. Test your configuration and your domain rules. Halogen's own suites cover the shared submission, pagination and serialization machinery.
+Keep order lists, shipping actions and their policy decisions together in `tests/orders_test.go`, or in a package per area as your application grows. Test your configuration and your domain rules. Halogen's own suites cover the shared submission, pagination and serialization machinery. For a plugin, a store or a renderer of your own, [test server extensions and stores](extensions.md).
 
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - Testing: [Smoke-test every resource](smoke-tests.md)
 - Testing: [Test resource pages and writes](resources.md)
+- Testing: [Test server extensions and stores](extensions.md)

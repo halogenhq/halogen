@@ -17,7 +17,7 @@ A page of your own can show a notice, group the fields or ask one more question,
 
 ## Lay out the login form
 
-`accounts.NewLogin[D]()` starts a login page, where `D` is the struct of the fields that you add. With none to add, `D` is `struct{}`. `Form` takes a function that receives a pointer to your data and the panel's own fields, and returns the whole form. Here a `Callout` stands above them:
+`accounts.NewLogin[D]()` starts a login page, where `D` is the struct of the fields that you add, `struct{}` with none. `Form` takes a function that receives a pointer to your data and the panel's own fields, and returns the whole form. Here a [`Callout`](../layouts/content.md#callout) stands above them:
 
 ::include[../../../go/examples/shop/docs/users-and-access/customize-auth-pages/notice/login.go#users-and-access/customize-auth-pages/1]{meta='title="admin/login.go"'}
 
@@ -25,7 +25,7 @@ Give the page to the panel with `Login`:
 
 ::include[../../../go/examples/shop/docs/users-and-access/customize-auth-pages/notice/panel.go#users-and-access/customize-auth-pages/2]{meta='title="admin/panel.go"'}
 
-The form has one column unless `Columns` sets more. Credentials, panel access, the limits on failed logins and the timebox stay the panel's.
+The form has one column unless `Columns` sets more, and takes any [layout component](../layouts/compose.md). Credentials, panel access, the limits on failed logins and the timebox stay the panel's.
 
 ## Arrange the supplied fields
 
@@ -39,7 +39,7 @@ The form has one column unless `Columns` sets more. Credentials, panel access, t
 halogen: the admin panel's login page: its form doesn't submit the panel's password field, which the page can't do without: add it to what Form returns
 ```
 
-The panel looks the account up by the value that the field submits, after its `DehydrateStateFunc`, and counts failures against that same value.
+The panel looks the account up by the value that the login field submits, after its `DehydrateStateFunc`, and counts failures against that same value.
 
 ## Check the request before credentials
 
@@ -55,9 +55,9 @@ Declare the fields that you add as a struct with `json` tags, name it in `NewLog
 
 ::include[../../../go/examples/shop/docs/users-and-access/customize-auth-pages/acknowledge/login.go#users-and-access/customize-auth-pages/5]{meta='title="admin/login.go"'}
 
-Your fields are validated together with the panel's, so one answer names everything that is wrong. `AuthenticateFunc` receives the validated struct, which is where a captcha's token is checked.
+Your fields validate together with the panel's, so one answer names everything that is wrong. `AuthenticateFunc` receives the validated struct, which is where a captcha's token is checked.
 
-A field of yours can't take a name that the page already uses: the login field's, `password` or `remember` here, and `email`, `password`, `password_confirmation` or `token` on the reset page. The boot names the field to rename. The page has no model and no signed-in user, so `Unique`, form actions and `AfterStateUpdated` fail the boot as well. `UniqueIn` names its own column and works.
+A field of yours can't take a name that the page already uses: the login field's, `password` or `remember` here, and `email`, `password`, `password_confirmation` or `token` on the reset pages. The boot names the field to rename. The page has no model and no signed-in user, so `Unique`, form actions and `AfterStateUpdated` fail the boot as well. `UniqueIn` names its own column and works.
 
 ## Replace the password reset pages
 
@@ -65,7 +65,7 @@ A field of yours can't take a name that the page already uses: the login field's
 
 ::include[../../../go/examples/shop/docs/users-and-access/customize-auth-pages/reset/password_reset.go#users-and-access/customize-auth-pages/6]{meta='title="admin/password_reset.go"'}
 
-Both forms carry the address as `email`, whatever the panel's `LoginField` is. On the page that sets the password it is read-only, and you may leave it out of the form.
+Both forms carry the address as `email`, whatever the panel's `LoginField` is. On the page that sets the password it's read-only, and you may leave it out of the form.
 
 On the first page, `AuthenticateFunc` runs before the account is looked up. On the second, it runs before the token is checked. Opening a link checks the token and the user's access, and doesn't run it.
 
@@ -78,6 +78,6 @@ After `auth.Login`, the handler calls `accounts.RecordLogin(r, user)`. The panel
 ## See also
 
 - Explanation: [Users and access](index.md)
-- How-to: [Configure login](login.md)
+- Reference: [Content components](../layouts/content.md)
 - How-to: [Let users reset a password](password-reset.md)
-- How-to: [Let users sign up](registration.md)
+- Testing: [Test account flows](../testing/accounts.md)

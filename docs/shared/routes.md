@@ -93,14 +93,14 @@ A provider's management action runs for the logged-in user with its modal's inpu
 | GET | `{panel}` | Home dashboard |
 | GET | `{panel}/activity` | Activity page |
 | GET | `{panel}/global-search?search=…` | Authorized result groups: each resource's, then each search provider's |
-| POST | `{panel}/uploads` | Upload token |
+| POST | `{panel}/uploads?resource=…&field=…` | Upload token |
 | DELETE | `{panel}/queued-runs/{id}` | Cancel queued run |
 | POST | `{panel}/user-menu/actions/{action}` | User-menu operation |
 | PATCH, DELETE | `{panel}/database-notifications`, `…/{id}` | Mark read or remove notifications |
 | POST | `{panel}/broadcasting/auth` | Private-channel authorization |
 | GET | `{panel}/{cluster}` | Redirect to first cluster member |
 
-An upload names what it is for in its multipart form: a resource's form or action, a schema page's form or header action, or a record page by its path on the record, such as `products/12/shelf`. [Upload requests, tokens and values](uploads.md) describes the request and the token that a save sends.
+An upload names what it is for in its query string: a resource's form or action, a schema page's form or header action, or a record page by its path on the record, such as `products/12/shelf`. Its multipart form holds the file alone. [Upload requests, tokens and values](uploads.md) describes the request and the token that a save sends.
 
 ## Pages and dashboards
 
@@ -256,7 +256,7 @@ The [HTTP API](http-api.md) lives under `{panel}/api`. Composed screens use `{pa
 | OAuth metadata, token and revocation | 60 |
 | Dynamic client registration | 10 |
 
-OAuth bodies are limited to 64 KB. Actions and login configuration can apply their declared limits. A `429` response is a refusal, not a completed operation.
+OAuth bodies are limited to 64 KB. Actions and login configuration can apply their declared limits. An upload and an import's start count the attempt and check the user's access before they read the body, so a refused user sends no file. A `429` response is a refusal, not a completed operation.
 
 ## See also
 
