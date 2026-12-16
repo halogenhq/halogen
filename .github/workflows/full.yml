@@ -400,7 +400,7 @@ jobs:
       DB_CONNECTION: sqlite
       DATABASE_URL: 'sqlite::memory:'
       PATCH: patch.crates-io.halogen.path='${{ github.workspace }}/rust/halogen'
-      REPOSITORY: https://github.com/halogenhq/plugin-template
+      REPOSITORY: https://github.com/halogenhq/halogen-example
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
