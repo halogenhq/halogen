@@ -1,7 +1,7 @@
 name: nightly
 
 # The full matrix (full.yml) on main's latest commit each day, which catches what a pull request's areas leave out: a
-# new release of a framework or an engine, an advisory, a dead link.
+# framework's new patch, an engine, an advisory, a dead link.
 
 on:
   schedule:

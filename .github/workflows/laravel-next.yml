@@ -1,0 +1,36 @@
+name: laravel-next
+
+# Both editions on the frameworks' 0.x branches each day. A red run is the next minor's port, to start before the
+# release, and on Go a problem that hosts have already: Laravel Cloud's starter requires a commit of 0.x. No release
+# waits for it.
+
+on:
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  copies:
+    if: github.repository == 'halogenhq/halogen'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-copies
+        with:
+          name: next-copies
+
+  laravel:
+    needs: copies
+    permissions:
+      contents: read
+    uses: ./.github/workflows/laravel.yml
+    with:
+      copies: next-copies
+      laravel: 0.x

@@ -63,7 +63,8 @@ func TestInstallWritesTheTestThatThePanelBootsOnce(t *testing.T) {
 	client, base := application(t)
 
 	client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful().
-		AssertErrorOutputContains("Created `admin/panel_test.go`, whose TestThePanelBoots fails on what would stop the panel from booting.")
+		AssertErrorOutputContains("Created `admin/panel_test.go`, whose TestThePanelBoots fails on what would stop the panel from booting.").
+		AssertErrorOutputContains("run `go mod tidy`")
 	assertHolds(t, read(t, base, "admin/panel_test.go"),
 		"package admin_test",
 		`"app/admin"`,

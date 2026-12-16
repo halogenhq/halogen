@@ -38,7 +38,7 @@ A generator writes into the package of the panel that `--dir` names, `admin` by 
 
 The installer writes the admin panel in `admin/panel.go` and its boot test in `admin/panel_test.go`, each once. The panel's access rule admits users only in the `local` and `testing` environments, and the test's `TestThePanelBoots` runs `halogentest.AssertPanelBoots`.
 
-Each storage flag writes the store's value in the panel's package and its table's migration. The installer then prints the setter that gives the panel the store and the line that adds the migration to `migrations.All`.
+Each storage flag writes the store's value in the panel's package and its table's migration. The installer then prints the setter that gives the panel the store and the line that adds the migration to `migrations.All`. Run `go mod tidy` after it, which adds the modules that the generated tests import.
 
 ```shell
 laravel halogen:install --renderer halogenhq.dev/halogen/react
@@ -75,7 +75,7 @@ laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --ver
 
 `make:halogen-resource`
 
-The command writes a resource over a model of the `models` package and prints the line that registers it on the panel. With `--generate`, the form's fields and the table's columns follow the model's fields and its table in the database, and each has-many and belongs-to-many relation gets a relation manager.
+The command writes a resource over a model of the `models` package and prints the line that registers it on the panel. With `--generate`, the form's fields and the table's columns follow the model's fields and its table in the database, and each has-many and belongs-to-many relation gets a relation manager. The command leaves out a password and the columns that the model keeps out of JSON with `json:"-"`, and names them as it does.
 
 ```shell
 laravel make:halogen-resource Product --generate

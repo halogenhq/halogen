@@ -86,7 +86,8 @@ One check, `ci`, is required, and a pull request merges by auto-merge once it pa
 
 - **A pull request** runs the jobs of the areas that it changes: the frontend, which builds the copies that every backend job uses; Rust's lints and tests, with The Forge on PostgreSQL; Go's lints and tests on SQLite and PostgreSQL; the docs' links and pages. A push to `main` runs every job.
 - **The `e2e` label** adds the browser suite and its trace, which `trace.yml` runs alone by hand. The `update snapshots` label retakes the screenshots and commits them.
-- **`full.yml`** runs each night and on a release branch: every engine, each framework's latest release and `0.x` branch, the browser suite with WebKit, and the skeleton's install.
+- **`full.yml`** runs each night and on a release branch: every engine, each framework's latest patch, the browser suite with WebKit, and a first install on each edition's skeleton.
+- **`laravel-next.yml`** runs each day on the frameworks' `0.x` branches. Red means that the next minor's port can start, and it holds no release.
 - **`bench.yml`** compares the benchmarks each week with the last passing report.
 
 ## Rules
