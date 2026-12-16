@@ -293,6 +293,7 @@ func (pg *Page[D, U]) SubmitFor(ability func() auth.Ability[U]) *Page[D, U] {
 // PanelPage is a page that a panel registers beside its resources, such as
 // a *Page.
 type PanelPage[U auth.Authenticatable] interface {
+	hostDeclared
 	panelPage(*Panel[U]) *schemaPage
 }
 

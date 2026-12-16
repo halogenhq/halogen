@@ -104,7 +104,7 @@ func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
 
 func TestAPageThatIsNoResourcesGivesItsHooksNoResource(t *testing.T) {
 	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
-	panel.engine.resources = []*resource{&resource{model: rows.ModelOf[story](), users: users.Of[storyUser](), keyColumn: "id", labels: labelsOf("Story")}}
+	panel.engine.resources = []*resource{{model: rows.ModelOf[story](), users: users.Of[storyUser](), keyColumn: "id", labels: labelsOf("Story")}}
 
 	if page := panel.engine.hookPage("/admin/stories/42/edit", "/admin"); page != (HookPage{Resource: "stories"}) {
 		t.Errorf("a story's page is %+v", page)

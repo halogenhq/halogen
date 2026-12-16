@@ -206,6 +206,7 @@ func (d *Dashboard[U, F]) HeaderActions(items ...action.Item) *Dashboard[U, F] {
 
 // DashboardPage is a dashboard of a panel of users U, a *Dashboard[U, F].
 type DashboardPage[U auth.Authenticatable] interface {
+	hostDeclared
 	panelDashboard(*Panel[U]) *dashboard
 }
 
