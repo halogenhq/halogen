@@ -94,6 +94,12 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// panel's boot asks for.
     fn queued_actions(&self) -> Vec<String>;
 
+    /// The columns of the manager's table that link to their related record, each with the related
+    /// model, whose resource the panel's boot asks for. None by default.
+    fn related_links(&self) -> Vec<(&'static str, TypeId)> {
+        Vec::new()
+    }
+
     /// The import that the manager's `fn import` configures, which the panel's boot reads for the
     /// largest file it takes, `halogen:doctor` for the table that records its rows and
     /// `halogen:prune` for the disk of its files. None by default.

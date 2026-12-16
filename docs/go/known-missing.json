@@ -60,11 +60,6 @@
       "reason": "the resource has no lens declaration or lens query (T70.27)"
     },
     {
-      "page": "tables/column-basics",
-      "phase": "P26",
-      "reason": "a relationship column has no link to its related record's page (url_to_related), which neither edition builds yet (T26.8)"
-    },
-    {
       "page": "testing/assistant",
       "phase": "P56"
     },

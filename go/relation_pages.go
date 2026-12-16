@@ -258,6 +258,9 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 	if err := mp.labelCells(r, listing.Records); err != nil {
 		return schema.RelationManagerTable{}, err
 	}
+	if err := mp.linkCells(r, listing); err != nil {
+		return schema.RelationManagerTable{}, err
+	}
 	labels := schema.OptionLabels{}
 	if !readOnly {
 		if labels, err = resource.defaultLabels(r, nil); err != nil {

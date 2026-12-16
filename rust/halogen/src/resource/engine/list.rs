@@ -15,8 +15,8 @@ use super::records::Records;
 use super::search::{filtered, trashed_scope, with_keys, without_keys};
 use crate::macro_support::validate_filters;
 use crate::resource::{Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowing, TableQuery};
-use crate::schema;
 use crate::schema::props::{ColumnSummaries, RecordGroup};
+use crate::schema::{self, CELL_STATES};
 use crate::table::columns::image_column::resolve_image_urls;
 use crate::table::{Column, Constraint, LazyStates, PaginationMode, RecordUrl, TableSpec};
 use crate::trace::Trace;
@@ -94,7 +94,9 @@ async fn paginate(
         }
     }
     let scroll = page.scroll();
-    let mut records = page.fill(rows.rows)?;
+    let mut row_attributes = rows.rows;
+    link_related_cells(engine, table, &records, &mut row_attributes).await?;
+    let mut records = page.fill(row_attributes)?;
     resolve_image_urls(table, &mut records, model.route_key, &rows.can).await?;
     viewer.label_related_cells(table, &mut records).await?;
     table.render_values(&mut records);
@@ -114,6 +116,39 @@ async fn paginate(
         scroll,
         search_capped,
     })
+}
+
+// Each cell of a `url_to_related` column that shows its related record links to the page of it that the viewer may open,
+// through the related model's resource.
+async fn link_related_cells(
+    engine: &dyn ResourceEngine,
+    table: &TableSpec,
+    records: &Records,
+    rows: &mut [Value],
+) -> laravel::Result<()> {
+    let model = engine.model();
+    for column in table.iter_columns().filter(|column| column.links_related()) {
+        let name = column.name();
+        let Some((_, relation, _)) = model.related_column(name) else {
+            continue;
+        };
+        let keys = records
+            .iter(engine.slug())
+            .map(|record| model.related_key(&record, name))
+            .collect::<laravel::Result<Vec<Value>>>()?;
+        let links = engine.viewer().record_links(relation.related, &keys).await?;
+        for (row, link) in rows.iter_mut().zip(links) {
+            let (Some(link), Some(row)) = (link, row.as_object_mut()) else {
+                continue;
+            };
+            if row.get(name).is_none_or(Value::is_null) {
+                continue;
+            }
+            let cells = row.entry(CELL_STATES).or_insert_with(|| Value::Object(Map::new()));
+            cells[name]["url"] = Value::String(link);
+        }
+    }
+    Ok(())
 }
 
 // `query` as the server reads it for `table`: without its search when the browser searches the records of a client-side

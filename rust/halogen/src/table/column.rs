@@ -43,6 +43,7 @@ pub struct Column {
     collation: Collation,
     search_folded: bool,
     editable: bool,
+    links_related: bool,
 }
 
 /// Where a sort puts the records without a value (D41).
@@ -128,6 +129,7 @@ impl Column {
             collation: Collation::CaseInsensitive,
             search_folded: true,
             editable: false,
+            links_related: false,
         }
     }
 
@@ -186,6 +188,12 @@ impl Column {
     /// through the column-update endpoint.
     pub fn is_editable(&self) -> bool {
         self.editable
+    }
+
+    /// Whether the cell links to the page of the record that the column's relation relates, as
+    /// [`url_to_related`](crate::table::TextColumn::url_to_related) makes it.
+    pub fn links_related(&self) -> bool {
+        self.links_related
     }
 
     /// Whether the column shows what it computes from the record, rather than one of its attributes.
@@ -389,6 +397,10 @@ impl Column {
 
     pub(crate) fn set_editable(&mut self) {
         self.editable = true;
+    }
+
+    pub(crate) fn set_links_related(&mut self, links: bool) {
+        self.links_related = links;
     }
 
     pub(crate) fn set_visible_for<U: Send + Sync + 'static>(&mut self, ability: BoxAbility<U>) {

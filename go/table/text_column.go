@@ -37,6 +37,7 @@ type TextColumn struct {
 	summaries    []summary
 	lazy         bool
 	newTab       bool
+	toRelated    bool
 }
 
 // Its own name keeps the embedded setters' type unexported.
@@ -320,6 +321,23 @@ func (c *TextColumn) DescriptionFunc[M any](description func(record *M) string) 
 	return c
 }
 
+// URLToRelated links each record's value, in place of URLFunc's URL, to the
+// page of the record that its relationship relates to it, through the
+// related model's resource in the panel: its View page when the policy's
+// View lets the user see that record, or else its edit page when Update
+// lets them edit it, or none, as for a record outside the resource's query
+// or for a guest. The URL names the record by the resource's route key. The
+// relationship must relate one record, and the panel must have a resource
+// of the related model, which its boot checks. One query reads the related
+// records of a page:
+//
+//	table.NewRelationshipTextColumn(&p.Customer, "name").URLToRelated()
+func (c *TextColumn) URLToRelated() *TextColumn {
+	c.cells.url, c.toRelated = nil, true
+
+	return c
+}
+
 // URLFunc links each record's value to the URL that url returns for it, in
 // place of the row's link, or to none for "" or a URL that isn't safe to
 // follow. The list runs it on the server, for each row. A URL into the
@@ -327,12 +345,12 @@ func (c *TextColumn) DescriptionFunc[M any](description func(record *M) string) 
 // OpenURLInNewTab.
 func (c *TextColumn) URLFunc[M any](url func(record *M) string) *TextColumn {
 	c.cells.over(reflect.TypeFor[M](), "URLFunc")
-	c.cells.url = func(record any) string { return url(rows.As[M](record)) }
+	c.cells.url, c.toRelated = func(record any) string { return url(rows.As[M](record)) }, false
 
 	return c
 }
 
-// OpenURLInNewTab opens the URL of URLFunc in a new tab.
+// OpenURLInNewTab opens the URL of URLFunc or URLToRelated in a new tab.
 func (c *TextColumn) OpenURLInNewTab() *TextColumn {
 	c.newTab = true
 
@@ -403,7 +421,12 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 	problems = append(problems, err)
 	text.Summarizers = summarizers
 	badge := format.Badge != nil && *format.Badge
-	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, action: c.action, summaries: summaries, render: render}
+	var link *bind.RelatedLink
+	if c.toRelated {
+		link, err = c.relatedLink(probe, field.Column)
+		problems = append(problems, err)
+	}
+	column := bound{base: &text.ColumnBase, text: true, badge: badge, label: c.labelKey, source: shown, builtin: schema.BuiltinColumn{TextColumn: text}, cell: cell, cellIcon: c.cells.icon != nil, link: link, action: c.action, summaries: summaries, render: render}
 
 	return column, errors.Join(problems...)
 }

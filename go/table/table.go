@@ -588,6 +588,9 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if column.cell != nil {
 			table.Cells = append(table.Cells, bind.Cell{Name: column.base.Name, State: column.cell, HasIcon: column.cellIcon})
 		}
+		if column.link != nil {
+			table.RelatedLinks = append(table.RelatedLinks, *column.link)
+		}
 		if column.action != nil {
 			table.ClickActions = append(table.ClickActions, bind.ClickAction{Column: column.base.Name, Type: column.action})
 		}

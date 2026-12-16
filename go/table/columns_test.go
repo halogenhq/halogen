@@ -191,6 +191,10 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 			},
 			"the pages column, whose type is int, shows a date",
 		},
+		"a link to the related record of a field": {
+			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title).URLToRelated()) },
+			"the title column shows no related record that URLToRelated can link to",
+		},
 		"Markdown of an untyped value": {
 			func(s *story) *table.Table {
 				return table.New(table.NewComputedTextColumn("summary", func(s *story) any { return s.Title }).Markdown())

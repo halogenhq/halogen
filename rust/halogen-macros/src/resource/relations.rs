@@ -171,6 +171,11 @@ fn relation_column(column: &RelationColumn, place: &TokenStream) -> (TokenStream
         RelationValue::Column(related @ RelatedColumn { model, column }) => {
             let title = title(related);
             let fact = column_fact(&quote!(#model), column, &title);
+            let related = quote_spanned!(span=> (&&RelatedTitle::new(
+                ResourceModel::#relation,
+                |record: &ResourceModel| &record.#relation,
+                #model::#column,
+            )));
             (
                 quote!(Column(#title)),
                 quote_spanned!(span=> column(
@@ -178,12 +183,8 @@ fn relation_column(column: &RelationColumn, place: &TokenStream) -> (TokenStream
                     #name,
                     ResourceModel::#relation,
                     #fact,
-                    (&&RelatedTitle::new(
-                        ResourceModel::#relation,
-                        |record: &ResourceModel| &record.#relation,
-                        #model::#column,
-                    ))
-                    .alone(),
+                    #related.alone(),
+                    #related.relates_one(),
                     |record: &ResourceModel| ::halogen::json::to_value(record.#relation.try_loaded()),
                 )),
             )

@@ -447,7 +447,11 @@ impl<U: PanelUser> AnyPanel<U> {
     }
 
     pub(crate) fn parent_of(&self, nested: &dyn Resource<U>) -> Option<&Arc<dyn Resource<U>>> {
-        let model = nested.identity().parent_model()?;
+        self.unnested_resource_of(nested.identity().parent_model()?)
+    }
+
+    // Its URLs name no parent record.
+    pub(crate) fn unnested_resource_of(&self, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
         self.resources
             .iter()
             .find(|r| r.identity().model() == model && r.identity().parent_model().is_none())

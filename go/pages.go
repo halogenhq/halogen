@@ -257,6 +257,9 @@ func (pg *resourcePages) rows(r *web.Request, trace trace, query schema.TableQue
 	if err := pg.labelCells(r, listing.Records); err != nil {
 		return indexRows{}, err
 	}
+	if err := pg.linkCells(r, listing); err != nil {
+		return indexRows{}, err
+	}
 	if rows := recordRows(listing.Records); len(rows) == len(keys) {
 		if err := pg.addedValues(r, rows, keys); err != nil {
 			return indexRows{}, err
