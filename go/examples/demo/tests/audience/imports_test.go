@@ -299,14 +299,11 @@ func TestAnImportGoesOnOnceItsBatchFinishedWithoutAWord(t *testing.T) {
 	})
 }
 
-// An admin who imports a sheet into the list while their last import there
-// still runs is asked to wait for it, which the pages show them with its
-// progress; a colleague's import runs beside it, and once the admin cancels
-// theirs, the sheet imports.
 // A moderator moves to the newsroom while their sheet imports, so the run
 // stops, and the batch's callback comes after that. Back on the audience
-// team, they try it again from the notification, twice, and it goes on from
-// the files that it kept, once.
+// team, they try it again from the notification, twice, and their runs show
+// it once. It stops again when they move again, which their runs offer to try
+// again too, and then goes on from the files that it kept, once.
 func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
@@ -350,14 +347,30 @@ func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 	colleague := tests.Hire(t, ctx, models.RoleModerator, "lan.pham@example.com")
 	tests.AsUser(client, colleague).PostJSON(retry, map[string]any{}).AssertNotFound()
 
-	// Back on the audience team, the moderator tries again, twice, and the
-	// run goes on once.
-	moveTo(models.RoleModerator)
-	for range 2 {
+	// Back on the audience team, the moderator tries again, twice, and their
+	// runs show the import once.
+	tryAgain := func() {
 		moderator.From(list).WithoutRedirects().PostJSON(retry, map[string]any{}).
 			AssertRedirect(list).
 			AssertFlash("toasts.0.title", "Import resumed")
 	}
+	moveTo(models.RoleModerator)
+	tryAgain()
+	tryAgain()
+	runs := moderator.Get(list).AssertProp("queuedRuns.0.isCancelled", false).Prop[[]map[string]any]("queuedRuns")
+	if len(runs) != 1 || runs[0]["retryUrl"] != nil {
+		t.Errorf("the moderator follows %v, not the one import that goes on", runs)
+	}
+
+	// It stops once more, and their runs try it again as the notification does.
+	moveTo(models.RoleAuthor)
+	run.Advance().AssertFailed()
+	moveTo(models.RoleModerator)
+	stopped := moderator.Get(list).AssertProp("queuedRuns.0.isCancelled", true)
+	if again := stopped.Prop[string]("queuedRuns.0.retryUrl"); !strings.HasSuffix(again, retry) {
+		t.Errorf("the moderator's runs try the import again at %q, not %q", again, retry)
+	}
+	tryAgain()
 	run.Advance().AssertStepRan("complete batch 0").AssertCompleted()
 	if count, err := model.Query[models.Subscriber]().WhereEq("email", "mai.tran@example.com").Count(ctx); err != nil || count != 1 {
 		t.Errorf("the import added %d of its 1 reader, %v", count, err)
@@ -378,6 +391,10 @@ func TestAnImportThatStoppedGoesOnFromItsNotification(t *testing.T) {
 		AssertFlash("toasts.0.title", "This import can't be resumed")
 }
 
+// An admin who imports a sheet into the list while their last import there
+// still runs is asked to wait for it, which the pages show them with its
+// progress; a colleague's import runs beside it, and once the admin cancels
+// theirs, the sheet imports.
 func TestASecondImportWaitsForTheFirst(t *testing.T) {
 	client := tests.New(t)
 	queuetest.New(client)

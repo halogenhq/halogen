@@ -467,13 +467,8 @@ async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_fro
         notification.title == "Import stopped" && action.label == "Try again" && action.close
     });
     let retry = retry.into_inner().unwrap();
-    assert!(
-        retry.ends_with(&format!(
-            "/admin/forge/subscribers/imports/{}/actions/retry",
-            import.id()
-        )),
-        "{retry}"
-    );
+    let path = format!("/admin/forge/subscribers/imports/{}/actions/retry", import.id());
+    assert!(retry.ends_with(&path), "{retry}");
     let recorded = async || {
         db::table(IMPORTED_ROWS_TABLE)
             .filter(db::col("import_id").eq(import.id()))
@@ -496,15 +491,40 @@ async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_fro
     // queue.
     moderator.update().role(Role::Moderator).await?;
     let _queue = queue::fake();
-    for _ in 0..2 {
+    let try_again = async |user: &User| {
         app.post(retry.as_str())
-            .acting_as_past_challenge(&moderator)
+            .acting_as_past_challenge(user)
             .from("/admin/forge/subscribers")
             .follow_redirects()
             .await
             .assert_halogen()
             .assert_notified(Status::Info, "Import resumed");
+    };
+    try_again(&moderator).await;
+    try_again(&moderator).await;
+
+    // It stops once more when they move again, and their runs offer the same retry.
+    moderator.update().role(Role::Author).await?;
+    for wait in [10.seconds(), 60.seconds()] {
+        run.advance().await.assert_retrying("complete batch 0");
+        app.travel(wait);
     }
+    run.advance().await.assert_failed();
+    moderator.update().role(Role::Moderator).await?;
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .index::<SubscriberResource>()
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_halogen();
+    page.equals("queuedRuns.0.isCancelled", true);
+    let again = page
+        .prop("queuedRuns.0.retryUrl")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    assert!(again.ends_with(&path), "{again}");
+    try_again(&moderator).await;
     run.advance()
         .await
         .assert_step_ran("complete batch 0")

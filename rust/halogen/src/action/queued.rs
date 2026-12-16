@@ -681,6 +681,7 @@ pub(crate) async fn cancel<U: Authenticatable>(user: &U, id: &str) -> laravel::R
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::FixtureUser;
 
     fn run(keys: usize) -> QueuedRun {
         QueuedRun {
@@ -771,5 +772,28 @@ mod tests {
         let import: Followed = serde_json::from_value(import).unwrap();
         assert!(matches!(import.source, Source::Import { .. }));
         assert_eq!(import.id(), "01JQ", "an import is cancelled by its own ID");
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    async fn an_import_that_is_tried_again_is_followed_once(_app: laravel::Application) -> laravel::Result<()> {
+        let user = FixtureUser::new(31, "Linh");
+        let first: RunId = "0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10".parse()?;
+        let second: RunId = "0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a11".parse()?;
+        for (import, run) in [("01JA", first), ("01JB", second), ("01JA", first)] {
+            follow_import(&user, import, run, "Import Subscribers".into(), 150, "/retry".into()).await?;
+        }
+
+        let followed: Vec<Followed> = cache::get(&runs_key(&crate::export::owner(&user)))
+            .await?
+            .unwrap_or_default();
+        let ids: Vec<String> = followed.iter().map(Followed::id).collect();
+        assert_eq!(ids, ["01JB", "01JA"]);
+        Ok(())
     }
 }
