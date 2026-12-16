@@ -1,0 +1,74 @@
+name: port-check
+
+# The lane's compiler. Its last commit deletes this file.
+on:
+  push:
+    branches: [fix/packages-follow-up]
+
+permissions: {}
+
+concurrency:
+  group: port-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cp packages/core/lang/en.json rust/halogen/resources/lang/en.json
+        working-directory: .
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: tests
+          save: 'false'
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-nextest@0.9.152
+          fallback: none
+      - run: cargo nextest run -p halogen-demo --test events --cargo-profile ci --locked --no-fail-fast
+      - if: ${{ !cancelled() }}
+        run: cargo clippy -p halogen-demo --test events --locked -- -D warnings
+
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: go/examples/demo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          cp packages/core/lang/en.json go/lang/en.json
+          cp rust/examples/demo/resources/lang/halogen/*.json go/examples/demo/resources/lang/halogen/
+        working-directory: .
+      - uses: ./.github/actions/setup-go
+      - run: go test ./tests/events ./tests/audience
+        env:
+          DATABASE_URL: 'sqlite::memory:'
+      - if: ${{ !cancelled() }}
+        run: go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...
