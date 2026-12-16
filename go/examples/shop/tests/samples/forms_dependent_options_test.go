@@ -7,6 +7,8 @@ import (
 
 	"go.laravel.com/db"
 
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
@@ -14,6 +16,7 @@ import (
 	"shop/database/factories"
 	dependent "shop/docs/forms/dependent-options/admin"
 	"shop/models"
+	"shop/policies"
 	"shop/tests"
 )
 
@@ -53,9 +56,11 @@ func TestTheSubcategoriesAreTheParentsOwn(t *testing.T) {
 }
 
 func TestTheShippingMethodsFollowTheCountryAndTheWrapping(t *testing.T) {
-	client := serve(t, admin.Orders().Form(dependent.ShippingForm).Table(func(o *models.Order) *table.Table {
-		return table.New(table.NewTextColumn(&o.Number))
-	}))
+	client := client(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
+		DatabaseNotifications(admin.Notifications).
+		Resources(admin.Orders().Form(dependent.ShippingForm).Table(func(o *models.Order) *table.Table {
+			return table.New(table.NewTextColumn(&o.Number))
+		}), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags()))
 	staff := client.Create(factories.User.State(factories.Staff))
 	browser := client.ActingAs(&staff)
 	for want, parents := range map[int][]string{

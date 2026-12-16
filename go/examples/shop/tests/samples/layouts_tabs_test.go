@@ -6,15 +6,19 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/table"
 
 	"shop/admin"
 	"shop/database/factories"
 	tabs "shop/docs/layouts/tabs/admin"
+	"shop/models"
 	"shop/policies"
 )
 
 func TestTheVerticalTabsBoot(t *testing.T) {
-	halogentest.AssertResourceBoots(t, admin.Products().Form(tabs.VerticalTabsForm))
+	halogentest.AssertResourceBoots(t, admin.Products().Form(tabs.VerticalTabsForm).Table(func(p *models.Product) *table.Table {
+		return table.New(table.NewTextColumn(&p.Name))
+	}))
 }
 
 func TestOnlyAdminsSeeTheOrderTotals(t *testing.T) {
