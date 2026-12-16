@@ -162,13 +162,18 @@ func (p *panel) rootView(r *web.Request, next web.Next) *web.Response {
 		inertia.WithoutSSR(r)
 	}
 
-	ctx := validate.WithChosen(context.WithValue(r.Context(), panelKey{}, p), chosenIn)
+	return askForScheme(next(r.WithContext(p.serves(r.Context()))))
+}
+
+// What a write and a URL read of the panel that serves the request.
+func (p *panel) serves(ctx context.Context) context.Context {
+	ctx = validate.WithChosen(context.WithValue(ctx, panelKey{}, p), chosenIn)
 	ctx = bind.WithTenantUnique(ctx, p.tenantUnique)
 	if p.tenancy != nil {
 		ctx = tenant.WithRouting(ctx, p.tenantRouting())
 	}
 
-	return askForScheme(next(r.WithContext(ctx)))
+	return ctx
 }
 
 // An expired page's visit goes back with a toast, as Rust's PageExpired does, and other requests keep the 403.

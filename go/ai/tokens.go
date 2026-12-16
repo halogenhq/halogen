@@ -38,6 +38,11 @@ func NewAccessTokens(table string) *AccessTokens {
 	return &AccessTokens{table: table, prefix: "halogen_", maxLifetime: MaxTokenLifetime}
 }
 
+// Table returns the name of the tokens' table.
+func (t *AccessTokens) Table() string {
+	return t.table
+}
+
 // Prefix starts the tokens with prefix, such as "shop_", in place of
 // halogen_, so that a scanner tells whose a leaked token is. The tokens that
 // were created under another prefix keep working.

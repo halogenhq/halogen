@@ -506,6 +506,9 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 	if err := p.profileFactors(r, &props); err != nil {
 		return web.Fail(err)
 	}
+	if props.AIAccess, err = p.pageAIAccess(r, page.Form); err != nil {
+		return web.Fail(err)
+	}
 	if data != nil {
 		record, err := pg.recordOf(data, access)
 		if err != nil {

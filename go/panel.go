@@ -90,6 +90,7 @@ type panel struct {
 	home                  *homeURL
 	notifications         panelNotifications
 	broadcasting          panelBroadcasting
+	ai                    panelAI
 	savedViews            SavedViewStore
 	pages                 []*schemaPage
 	profile               *schemaPage
@@ -315,6 +316,9 @@ func (p *panel) register(app *laravel.Registrar) error {
 		return err
 	}
 	if err := registry.For(app).Add(p, p.serving.domain, p.path); err != nil {
+		return err
+	}
+	if err := p.registerAI(app); err != nil {
 		return err
 	}
 	if err := p.registerPackages(app); err != nil {

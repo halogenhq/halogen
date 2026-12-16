@@ -609,6 +609,7 @@ func (pg *resourcePages) show(r *web.Request) *web.Response {
 	if page.Discussion, err = pg.discussionProp(r, record); err != nil {
 		return web.Fail(err)
 	}
+	page.AIAccess = pg.aiAccessProp(r, record)
 
 	return pg.viewWithActivity(r, record, page, keyed)
 }

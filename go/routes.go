@@ -30,6 +30,7 @@ func (p *panel) routes(route *routing.Router) {
 			Limits(web.Limits{Body: 64 << 10})
 	}
 	p.readinessRoute(route)
+	p.aiRoutes(route)
 	// The messages are the same for everyone, so the route has no session
 	// and none of its cookies. A tenant's page asks for them on the host that
 	// it answers on.
@@ -196,6 +197,7 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 		p.childRoutes(route, pages)
 	}
 	p.transferRoutes(route, pages)
+	p.aiRecordRoutes(route, pages)
 	p.discussionRoutes(route, pages)
 	p.collaborationRoutes(route, pages)
 	route.Prefix("/{record}/relations/{relation}").Name("relations.").Group(func(route *routing.Router) {

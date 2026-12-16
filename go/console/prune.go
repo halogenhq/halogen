@@ -11,9 +11,10 @@ import (
 // Prune is halogen:prune, which deletes the stale files of each of the
 // application's panels at once, as each panel's hourly task does: the
 // uploads that no save took, and the files of the exports and imports older
-// than the panel's ExportsRetention. One run goes at a time on every server
-// that shares the application's cache store: another says that it is already
-// running and stops.
+// than the panel's ExportsRetention, with the old rows of its stores, such as
+// the access tokens that expired or were revoked more than a day ago. One run
+// goes at a time on every server that shares the application's cache store:
+// another says that it is already running and stops.
 type Prune struct{}
 
 // Name returns the command's name.
