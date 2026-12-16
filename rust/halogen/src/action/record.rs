@@ -610,7 +610,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
     }
 
     /// The delete that [`DeleteAction::delete_with`] puts in place of the model's, which the resource's
-    /// write path calls rather than [`run`](Self::run).
+    /// write path calls rather than the action's own run.
     ///
     /// [`DeleteAction::delete_with`]: super::DeleteAction::delete_with
     pub fn replaced_delete(&self) -> Option<&ReplacedDelete<U>> {
