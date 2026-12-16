@@ -322,7 +322,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
                 )
                 .await?;
             Outcomes {
-                records: outcome.to_schema().records,
+                records: outcome.to_schema(),
                 toast: outcome
                     .result
                     .take()
@@ -392,7 +392,7 @@ pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) 
         toast = toast.or(outcomes.toast);
     }
     progressed(&panel, user, &run.id).await;
-    let ended = outcome.to_schema().records;
+    let ended = outcome.to_schema();
     cache::put(&ended_key(&run.id), ended, LIFETIME).await?;
     let notification = match (&run.kind, toast) {
         (_, Some(toast)) if outcome.unprocessed() == 0 => notification_of(toast),

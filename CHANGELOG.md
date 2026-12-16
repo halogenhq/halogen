@@ -30,6 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen:ssr` writes what that process runs to `bootstrap/ssr`, and `halogen:doctor` reports files of another build.
 - A renderer's bundle can hold `ssr.js`, which renders its pages on Node. The React renderer ships one.
 - `@halogenhq/core` exports `pageAddress` and `resolveUrl`, which read the page's address and resolve a URL against it in the browser and on a server.
+- `halogentest.AssertNotification` checks a whole toast: its title, body, status, color and actions.
+- `halogen:doctor` flags sessions that live in a cookie outside `local` and `testing`.
 
 ### Changed
 
@@ -90,6 +92,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a list sorts and groups by a related column through a join, where the database ran a subquery for each record.
 - The global search lists a resource's records by relevance in full text, and else from the last key to the first. It searches as the resource's list does.
 - A record of a Rust store that isn't a JSON object fails the list, where its row was empty.
+- **Breaking:** a bulk action's run flashes its toast alone. `bulkOutcome` is gone from the flash and the contract, with `assert_outcome` and `bulk_outcome` of `halogen::testing` and `halogentest.AssertOutcome`: check the toast with `assert_notification` or `AssertNotification`. The HTTP API and the MCP server answer with each record's outcome as before.
+- **Breaking:** `RecordOutcome` and `Outcome` are in the contract's `records.schema.json`, and `halogen::action::BulkOutcome::to_schema` returns the records' outcomes.
+- The toast of a bulk run gives its first three reasons, and counts the records of the others. Go's names the records that the run left, as Rust's does.
 
 ### Fixed
 
@@ -105,6 +110,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `make:halogen-resource --generate` and `make:halogen-exporter --generate` leave out a password and the columns that the model keeps out of JSON. With them the panel of a new application didn't boot.
 - Go: `halogen:install` says to run `go mod tidy`, without which the generated tests didn't compile.
 - Go: a save of a record whose title a function words, and that has neither a version column nor `updated_at`, conflicts with another save alone, where every save conflicted.
+- A bulk action over many records answered `500`, or lost its toast, where the session lives in a cookie, though its writes stayed.
+- The toast of a bulk run ended a reason that is a sentence with two periods.
 
 ## [0.4.0] - 2026-12-16
 

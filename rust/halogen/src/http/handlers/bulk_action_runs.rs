@@ -1,6 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use laravel::inertia;
 use laravel::prelude::*;
 use laravel::validation::{ValidRequest, Validate};
 use serde::Deserialize;
@@ -205,8 +204,6 @@ pub(super) fn bulk_response<U: PanelUser>(
     undo: Option<(NotificationAction, bool)>,
     referer: Option<&str>,
 ) -> laravel::Result<Response> {
-    // Flashing fails only without Inertia's middleware, where no page follows.
-    let _ = inertia::flash("bulkOutcome", outcome.to_schema());
     let result = outcome
         .result
         .take()
@@ -264,7 +261,9 @@ pub(crate) fn summary<U: PanelUser>(
                 (_, false) => "bulk_actions.skipped",
                 (_, true) => "bulk_actions.skipped_because",
             };
+            // The message ends the sentence that a policy's denial is.
             let reason = group.reason.as_deref().unwrap_or_default();
+            let reason = reason.strip_suffix('.').unwrap_or(reason);
             panel.trans(key, &[("records", &records), ("reason", &reason)])
         })
         .collect();
