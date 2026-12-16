@@ -27,9 +27,9 @@ The Go module has no release of its own before Go parity, so a Go application fo
 
 ## What a patch release may add
 
-A patch may add an optional field to a struct of `halogen::schema`, as [the contract](schema.md) gains it. End a literal of one with `..Default::default()`, and your code compiles with the field as without it. Nothing else in a patch may stop an application's code from compiling.
+A patch may add an optional field to a public struct that has `Default`, so end a literal of one with `..Default::default()`. It adds no field to a struct without it.
 
-A struct without `Default`, such as `Notification` or `UploadRequest`, holds a required value that has no neutral choice. A patch adds no field to these, so a literal that names every field stays complete within its line.
+The rule covers every struct of Halogen's crates, such as those of `halogen::schema`, which gain a field as [the contract](schema.md) does. A struct without `Default`, such as `Notification`, holds a required value that has no neutral choice, and a literal that names its every field stays complete within its line. Nothing else in a patch may stop an application's code from compiling.
 
 Go needs no such ending: a literal that names its fields takes a new one as its zero value.
 

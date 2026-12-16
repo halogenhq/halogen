@@ -6,6 +6,10 @@
 //! Read the [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation)
 //! to register a panel and the [resource guide](https://halogenhq.dev/rust/docs/0.x/resources)
 //! to connect models, policies, forms and tables.
+//!
+//! A patch may add an optional field to a public struct that has [`Default`], so end a literal of one
+//! with `..Default::default()`. It adds no field to a struct without it, as the
+//! [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) says.
 
 #![warn(missing_docs, missing_debug_implementations)]
 
