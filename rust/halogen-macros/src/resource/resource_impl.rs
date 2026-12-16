@@ -755,6 +755,30 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             })
         }
 
+        fn summaries<'a>(
+            &'a self,
+            user: ::core::option::Option<&'a #user>,
+            query: ::halogen::macro_support::TableQuery,
+            withheld: ::std::vec::Vec<&'static str>,
+        ) -> ::halogen::macro_support::BoxFuture<
+            'a,
+            ::core::option::Option<::halogen::schema::props::ColumnSummaries>,
+        > {
+            ::std::boxed::Box::pin(async move {
+                let scope = self.current_scope();
+                let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "index");
+                #authorize_view_any
+                let table = self.table.for_user(user).await?.withholding(&withheld);
+                if !table.has_summaries() {
+                    return ::core::result::Result::Ok(::core::option::Option::None);
+                }
+                let query = ::halogen::macro_support::validate_filters(&self.table, query).await?;
+                let (matching, _) = filtered(&table, &client_query(&table, query), user, scope).await?;
+                let summaries = trace.query(table.summarize(matching)).await?;
+                ::core::result::Result::Ok(::core::option::Option::Some(summaries))
+            })
+        }
+
         fn matching_keys<'a>(
             &'a self,
             user: &'a #user,

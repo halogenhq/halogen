@@ -75,13 +75,22 @@ pub struct ResourcesIndexProps {
         with = "serde_with::rust::double_option"
     )]
     pub groups: Option<Option<Vec<RecordGroup>>>,
-    /// The summaries of the columns that summarize their values: none for a table without any.
+    /// The summaries of the page's records, for the columns that summarize their values: none for a table
+    /// without any, and for a list with one page or one that scrolls on without pages.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
         with = "serde_with::rust::double_option"
     )]
-    pub summaries: Option<Option<TableSummaries>>,
+    pub page_summaries: Option<Option<ColumnSummaries>>,
+    /// The summaries of all the records that the list's search, filters and tab match, which load after
+    /// the page: none for a table without any.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub all_summaries: Option<Option<ColumnSummaries>>,
     /// The values of the table's lazy columns, by the route key of each record and then by column name,
     /// which the page asks for as its rows show: those of the page's records, or those of the records
     /// whose route keys the query string's `lazy[]` names alone, as a list asks for the rows that it

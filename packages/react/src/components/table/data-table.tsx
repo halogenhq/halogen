@@ -13,7 +13,6 @@ import type {
     ResourceRecord,
     SavedViews,
     TableQuery,
-    TableSummaries,
 } from '@halogenhq/core';
 import { GROUP, groupParam, listsTableOrder, RECORD_PROPS } from '@halogenhq/core/table';
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
@@ -27,6 +26,7 @@ import { RecordsContext } from '@/components/columns/text-column';
 import { DataTableGrid, SKELETON_ROWS } from '@/components/table/data-table-grid';
 import { DataTablePagination } from '@/components/table/data-table-pagination';
 import { DataTableScroll } from '@/components/table/data-table-scroll';
+import type { FooterSummaries } from '@/components/table/data-table-summary';
 import { CardsLoading, ListCards } from '@/components/table/list-cards';
 import { ListFrame } from '@/components/table/list-frame';
 import { ListToolbar } from '@/components/table/list-toolbar';
@@ -81,7 +81,7 @@ type Props = {
     headerActions?: ActionItem[];
     query: TableQuery;
     groups?: RecordGroup[] | null;
-    summaries?: TableSummaries | null;
+    summaries?: FooterSummaries | null;
     filterIndicators?: Record<string, FilterIndicator[]> | null;
     // Arrives as a deferred prop.
     tabCounts?: Record<string, number> | null;

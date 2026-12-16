@@ -187,10 +187,12 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
         .acting_as_past_challenge(&admin)
         .await
         .assert_halogen();
-    page.equals(
-        "summaries",
-        json!({ "page": { "fee": { "sum": 3_600 } }, "all": { "fee": { "sum": 6_800 } } }),
-    );
+    page.equals("pageSummaries", json!({ "fee": { "sum": 3_600 } }))
+        .missing("allSummaries")
+        .deferred("summaries", &["allSummaries"]);
+    page.reload_only(&["allSummaries"])
+        .await
+        .equals("allSummaries", json!({ "fee": { "sum": 6_800 } }));
     // The ready stage goes on to the next page, and its total counts each of its posts.
     page.equals(
         "groups",

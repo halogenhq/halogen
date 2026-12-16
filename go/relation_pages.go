@@ -279,9 +279,17 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 		BulkActions:   schema.BulkActionNames{},
 		Query:         query,
 	}
-	if summarizing, ok := resource.(summarizing); ok {
-		if table.Summaries, err = summarizing.summaries(r, query, listing); err != nil {
+	if summarizing, ok := resource.(summarizing); ok && summarizes(declared.Table) {
+		all, err := summarizing.allSummaries(r, query)
+		if err != nil {
 			return schema.RelationManagerTable{}, err
+		}
+		shown, err := summarizing.pageSummaries(r, query, listing)
+		if err != nil {
+			return schema.RelationManagerTable{}, err
+		}
+		if all != nil {
+			table.Summaries = &schema.TableSummaries{All: all, Page: shown}
 		}
 	}
 	for _, row := range listing.Rows {

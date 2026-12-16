@@ -200,6 +200,13 @@ pub async fn run(
         Ok(visit(panel().index::<PostResource>().acting_as_past_challenge(&admin)))
     })
     .await;
+    // The fees of every post, which the list asks for after its page.
+    run.visit("posts: summaries", async |_| {
+        Ok(visit(panel().index::<PostResource>().acting_as_past_challenge(&admin))
+            .header("x-inertia-partial-component", "Halogen/Resources/Index")
+            .header("x-inertia-partial-data", "allSummaries"))
+    })
+    .await;
     run.visit("posts: search", async |_| {
         Ok(visit(
             panel()

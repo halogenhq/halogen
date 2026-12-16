@@ -70,6 +70,18 @@ describe('DataTableSummary', () => {
         expect(screen.getAllByText('None')).toHaveLength(2);
     });
 
+    it("labels the records' summaries before they come", () => {
+        render(
+            <Table>
+                <DataTableSummary cells={cells} schemaColumns={schemaColumns} label="posts" summaries={{}} />
+            </Table>,
+        );
+        const all = screen.getByRole('rowheader', { name: 'All posts' }).closest('tr') as HTMLElement;
+        expect(all.getAttribute('aria-busy')).toBe('true');
+        expect(within(all).getByText('Total fees')).toBeTruthy();
+        expect(within(all).queryByText('None')).toBeNull();
+    });
+
     it("heads a group's row by its title", () => {
         render(
             <Table>

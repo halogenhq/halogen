@@ -115,17 +115,20 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		read, err := rows()
 		return read.listing.FilterIndicators, err
 	})
-	page.Summaries = loadedAfterPage(lazyLoaded, func(context.Context) (*schema.TableSummaries, error) {
-		summarizing, ok := resource.(summarizing)
-		if !ok {
-			return nil, nil
-		}
-		read, err := rows()
-		if err != nil {
-			return nil, err
-		}
-		return summarizing.summaries(r, query, read.listing)
-	})
+	if summarizing, ok := resource.(summarizing); ok && summarizes(declared.Table) {
+		page.PageSummaries = loadedAfterPage(lazyLoaded, func(ctx context.Context) (schema.Nullable[schema.ColumnSummaries], error) {
+			read, err := rows()
+			if err != nil {
+				return schema.Nullable[schema.ColumnSummaries]{}, err
+			}
+			return nullableSummaries(summarizing.pageSummaries(ctx, query, read.listing))
+		})
+		// A request of its own, so that neither the rows nor the tabs' counts wait for an aggregate of
+		// every matching record.
+		page.AllSummaries = inertia.Defer(func(ctx context.Context) (schema.Nullable[schema.ColumnSummaries], error) {
+			return nullableSummaries(summarizing.allSummaries(ctx, query))
+		}, "summaries")
+	}
 	page.CanCreate = inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) })
 	if !resource.hasEditPage() {
 		// The renderer leads a row that the user may update to its edit page
@@ -175,7 +178,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 
 // Last, once nothing makes a prop live or merged: the contract writes null where the list has none.
 func withNulls(page *pages.ResourcesIndex) {
-	for _, prop := range []**inertia.Prop{&page.TabCounts, &page.Filters, &page.SavedViews, &page.RecordActions, &page.BulkActions, &page.RecordVersions} {
+	for _, prop := range []**inertia.Prop{&page.PageSummaries, &page.AllSummaries, &page.TabCounts, &page.Filters, &page.SavedViews, &page.RecordActions, &page.BulkActions, &page.RecordVersions} {
 		*prop = cmp.Or(*prop, pages.Null())
 	}
 }

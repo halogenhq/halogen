@@ -96,7 +96,6 @@ async fn the_list_paints_before_its_readers_arrive(app: Application) -> laravel:
         "can",
         "recordUrls",
         "groups",
-        "summaries",
         "query",
         "filterIndicators",
         "searchCapped",

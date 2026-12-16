@@ -8884,7 +8884,7 @@
             ]
         },
         "Summarizer": {
-            "description": "A summary of a `TextColumn`'s values, whose value the list page's `summaries` carry under its\n`kind`, for the page, for all the matching records and for each group.",
+            "description": "A summary of a `TextColumn`'s values, whose value a list's summaries carry under its `kind`,\nfor the page, for all the matching records and for each group.",
             "type": "object",
             "properties": {
                 "kind": {

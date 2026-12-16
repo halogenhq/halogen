@@ -449,17 +449,18 @@ func scenePart(key string, value jsontext.Value) (CorpusPart, error) {
 		}
 	}
 	page := map[string]string{
-		"aiAccess":     "PagesShowProps",
-		"entryUrls":    "ResourcesViewProps",
-		"optionLabels": "ResourcesEditProps",
-		"formActions":  "ResourcesEditProps",
-		"query":        "ResourcesIndexProps",
-		"groups":       "ResourcesIndexProps",
-		"summaries":    "ResourcesIndexProps",
-		"lazyStates":   "ResourcesIndexProps",
-		"tabCounts":    "ResourcesIndexProps",
-		"searchCapped": "ResourcesIndexProps",
-		"savedViews":   "ResourcesIndexProps",
+		"aiAccess":      "PagesShowProps",
+		"entryUrls":     "ResourcesViewProps",
+		"optionLabels":  "ResourcesEditProps",
+		"formActions":   "ResourcesEditProps",
+		"query":         "ResourcesIndexProps",
+		"groups":        "ResourcesIndexProps",
+		"pageSummaries": "ResourcesIndexProps",
+		"allSummaries":  "ResourcesIndexProps",
+		"lazyStates":    "ResourcesIndexProps",
+		"tabCounts":     "ResourcesIndexProps",
+		"searchCapped":  "ResourcesIndexProps",
+		"savedViews":    "ResourcesIndexProps",
 	}[key]
 	if page == "" {
 		return CorpusPart{}, fmt.Errorf("%s is no prop of a resource's pages", name)

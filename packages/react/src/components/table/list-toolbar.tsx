@@ -11,7 +11,7 @@ import {
     type TableLayout,
     type TableQuery,
 } from '@halogenhq/core';
-import { LIST_SEARCH, RECORD_PROPS, searchDebounce, searchPlaceholder } from '@halogenhq/core/table';
+import { LIST_PROPS, LIST_SEARCH, RECORD_PROPS, searchDebounce, searchPlaceholder } from '@halogenhq/core/table';
 import { Subscribe } from '@tanstack/react-table';
 import { SearchIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useState, type ComponentProps, type KeyboardEvent } from 'react';
@@ -39,8 +39,6 @@ const DataTablePolling = lazyExport(() => import('@/components/table/data-table-
 
 // How often a live list polls in a panel that no Reverb server reaches, in milliseconds.
 const LIVE_POLLING = 15_000;
-
-const LIST_PROPS = [...RECORD_PROPS, 'tabCounts'];
 
 type Props = {
     resource: Resource;

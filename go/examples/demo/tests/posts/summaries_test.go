@@ -20,7 +20,7 @@ func TestAnAdminBudgetsTheFeesOfThePageAndOfEveryPostTheListKeeps(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := list.Prop[float64]("summaries.all.fee.sum"); int64(got) != all {
+	if got := list.ReloadOnly("allSummaries").Prop[float64]("allSummaries.fee.sum"); int64(got) != all {
 		t.Errorf("the list's fees are %v, not %d", got, all)
 	}
 	// The first page's ten posts are the newest, by the default sort.
@@ -31,16 +31,13 @@ func TestAnAdminBudgetsTheFeesOfThePageAndOfEveryPostTheListKeeps(t *testing.T) 
 			fees += int64(fee)
 		}
 	}
-	if got := list.Prop[float64]("summaries.page.fee.sum"); int64(got) != fees {
+	if got := list.Prop[float64]("pageSummaries.fee.sum"); int64(got) != fees {
 		t.Errorf("the page's fees are %v, not %d", got, fees)
 	}
 
 	// One page holds every post that the filter keeps, which the footer
 	// sums once.
-	drafts := admin.Get("/admin/forge/posts?filter[stage]=draft").AssertOK()
-	if summaries := drafts.Prop[map[string]any]("summaries"); summaries["page"] != nil {
-		t.Errorf("a list of one page sums it apart from all its posts: %v", summaries)
-	}
+	admin.Get("/admin/forge/posts?filter[stage]=draft").AssertOK().AssertProp("pageSummaries", nil)
 }
 
 func TestTheUnfiledPostsHaveATotalOfTheirOwnBesideEachSections(t *testing.T) {

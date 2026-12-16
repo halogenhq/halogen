@@ -15,47 +15,66 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
+// Each of nil when the list summarizes no column that the user sees.
 type summarizing interface {
-	summaries(r *web.Request, query schema.TableQuery, listing recordList) (*schema.TableSummaries, error)
+	// Of the records that listing shows, nil too when they are all that match.
+	pageSummaries(ctx context.Context, query schema.TableQuery, listing recordList) (schema.ColumnSummaries, error)
+	// Of every record that query's search, filters and tab match.
+	allSummaries(ctx context.Context, query schema.TableQuery) (schema.ColumnSummaries, error)
 }
 
-func (r *Resource[M, U]) summaries(req *web.Request, query schema.TableQuery, listing recordList) (*schema.TableSummaries, error) {
-	list, _, err := r.list.For(req)
+func summarizes(table schema.Table) bool {
+	return slices.ContainsFunc(table.Columns, func(column schema.Column) bool { return column.Props["summarizers"] != nil })
+}
+
+func nullableSummaries(summaries schema.ColumnSummaries, err error) (schema.Nullable[schema.ColumnSummaries], error) {
+	if summaries == nil {
+		return schema.Null[schema.ColumnSummaries](), err
+	}
+
+	return schema.NewNullable(summaries), err
+}
+
+func (r *Resource[M, U]) pageSummaries(ctx context.Context, query schema.TableQuery, listing recordList) (schema.ColumnSummaries, error) {
+	if !isPaged(listing.Records) {
+		return nil, nil
+	}
+	list, _, err := r.list.For(ctx)
 	if err != nil || len(list.Summaries) == 0 {
 		return nil, err
 	}
-	matching, err := r.summaryRows(req, list, query)
+	matching, err := r.summaryRows(ctx, list, query)
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]any, len(listing.Rows))
+	for i, row := range listing.Rows {
+		if keys[i], err = r.recordKeyOf(row); err != nil {
+			return nil, err
+		}
+	}
+	names := slices.Sorted(maps.Keys(list.Summaries))
+
+	return summarize(ctx, matching.WhereIn(r.keyColumn, keys).Reorder().Select(names...), list.Summaries)
+}
+
+func (r *Resource[M, U]) allSummaries(ctx context.Context, query schema.TableQuery) (schema.ColumnSummaries, error) {
+	list, _, err := r.list.For(ctx)
+	if err != nil || len(list.Summaries) == 0 {
+		return nil, err
+	}
+	matching, err := r.summaryRows(ctx, list, query)
 	if err != nil {
 		return nil, err
 	}
 	names := slices.Sorted(maps.Keys(list.Summaries))
-	all, err := summarize(req, matching.Reorder().Select(names...), list.Summaries)
-	if err != nil {
-		return nil, err
-	}
-	summaries := &schema.TableSummaries{All: all}
-	if !isPaged(listing.Records) {
-		return summaries, nil
-	}
-	keys := make([]any, 0, len(listing.Rows))
-	for _, row := range listing.Rows {
-		key, err := r.recordKeyOf(row)
-		if err != nil {
-			return nil, err
-		}
-		keys = append(keys, key)
-	}
-	if summaries.Page, err = summarize(req, matching.WhereIn(r.keyColumn, keys).Reorder().Select(names...), list.Summaries); err != nil {
-		return nil, err
-	}
 
-	return summaries, nil
+	return summarize(ctx, matching.Reorder().Select(names...), list.Summaries)
 }
 
 func (r *Resource[M, U]) summaryRows(ctx context.Context, list *bind.Table, query schema.TableQuery) (*model.Builder[M], error) {

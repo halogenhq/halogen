@@ -3210,6 +3210,11 @@ export type ResourcesIndexProps = SharedProps & {
         [k: string]: RecordActionState;
     };
     /**
+     * The summaries of all the records that the list's search, filters and tab match, which load after
+     * the page: none for a table without any.
+     */
+    allSummaries?: ColumnSummaries | null;
+    /**
      * The bulk actions that each record of the page allows.
      */
     bulkActions?: BulkActionNames | null;
@@ -3263,6 +3268,11 @@ export type ResourcesIndexProps = SharedProps & {
     lazyStates?: {
         [k: string]: ResourceRecord;
     } | null;
+    /**
+     * The summaries of the page's records, for the columns that summarize their values: none for a table
+     * without any, and for a list with one page or one that scrolls on without pages.
+     */
+    pageSummaries?: ColumnSummaries | null;
     /**
      * The table's search, sort, group, filters, tab and page, absent where `records` is.
      */
@@ -3324,10 +3334,6 @@ export type ResourcesIndexProps = SharedProps & {
     subNavigationBadges?: {
         [k: string]: NavigationBadge;
     };
-    /**
-     * The summaries of the columns that summarize their values: none for a table without any.
-     */
-    summaries?: TableSummaries | null;
     /**
      * How many records each tab with a badge keeps, by name, which load after the page: none
      * when no tab counts.
@@ -10889,8 +10895,8 @@ export interface ColumnBase {
     wrapHeader?: boolean;
 }
 /**
- * A summary of a `TextColumn`'s values, whose value the list page's `summaries` carry under its
- * `kind`, for the page, for all the matching records and for each group.
+ * A summary of a `TextColumn`'s values, whose value a list's summaries carry under its `kind`,
+ * for the page, for all the matching records and for each group.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Summarizer".

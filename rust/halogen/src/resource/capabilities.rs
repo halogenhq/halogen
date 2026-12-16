@@ -32,7 +32,7 @@ use crate::macro_support::FormActionEntry;
 use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
 use crate::relation_manager::{ModelQuery, RelationManager};
-use crate::schema::{self, Icon};
+use crate::schema::{self, Icon, props::ColumnSummaries};
 use crate::tenancy::TenantOwnership;
 use crate::widgets::WidgetConfiguration;
 
@@ -429,6 +429,16 @@ pub trait ResourceReads<U>: Send + Sync {
     /// [`count_limit`](crate::table::Table::count_limit), which tells that more match. One query reads
     /// every count.
     fn tab_counts<'a>(&'a self, user: Option<&'a U>, tabs: Vec<String>) -> BoxFuture<'a, BTreeMap<String, u64>>;
+
+    /// The summaries of the table's columns over every record that the query's search, filters and tab match,
+    /// for `user` or a guest, in one query: `None` when no column that they see summarizes its values, with
+    /// `withheld` left out as [`Table::withholding`](crate::table::Table::withholding) leaves them.
+    fn summaries<'a>(
+        &'a self,
+        user: Option<&'a U>,
+        query: TableQuery,
+        withheld: Vec<&'static str>,
+    ) -> BoxFuture<'a, Option<ColumnSummaries>>;
 
     /// The route keys of the records that the query's search, filters and tab match, but those that
     /// `except` names, at most `limit` of them, in key order. The sort and page are ignored, and so

@@ -117,7 +117,8 @@ function recordProps(data: ResourceRecord[] = posts, state = {}) {
         recordUrls: null,
         recordVersions: each(1),
         groups: null,
-        summaries: null,
+        pageSummaries: null,
+        allSummaries: null,
     };
     return JSON.parse(JSON.stringify(props)) as typeof props;
 }

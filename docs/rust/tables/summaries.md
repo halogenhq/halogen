@@ -47,7 +47,7 @@ Set `Sum::label` to head the result **Revenue**. `locale("en-US")` fixes that su
 
 ## How the values are counted
 
-The server reads all the aggregates of the page in one query, those of every match in another, and those of all the page's groups in a third. A sum keeps the column's numeric type. Integer sums above the safe numeric range travel as text. Decimal sums travel as text to preserve every digit.
+The server reads all the aggregates of the visible page in one query and those of all its groups in another, and sends both with the rows. It sums every match in a request of its own, so a slow total never holds the rows or the tabs' counts back. A sum keeps the column's numeric type. Integer sums above the safe numeric range travel as text. Decimal sums travel as text to preserve every digit.
 
 Integer and floating-point averages return a float. For a `Decimal` average, Halogen divides the exact sum by the count and rounds half-even to the sum's scale. For example, `10.00`, `10.00` and `10.01` average to `10.00`. On SQLite the stored values determine the scale.
 
@@ -55,9 +55,11 @@ Integer and floating-point averages return a float. For a `Decimal` average, Hal
 
 ## Summaries of the page and of all records
 
-**All orders** includes every order in scope that matches the search, filters and tab. When numbered or simple pagination has other pages, **This page** appears above it for the visible page. Cursor and infinite lists show only the overall result.
+**All orders** includes every order in scope that matches the search, filters and tab. Its values load after the rows, and placeholders hold their room until they arrive. Another page, sort or group keeps them. A search, a filter or a tab loads them again.
 
-A [relation manager](../resources/relation-managers.md) summarizes the owner's related records. A table widget omits summaries even if it uses the resource's table.
+When numbered or simple pagination has other pages, **This page** appears above it for the visible page. Cursor and infinite lists show only the overall result.
+
+A [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A table widget omits summaries even if it uses the resource's table.
 
 ## Summaries of each group
 
@@ -69,7 +71,7 @@ When `visible_for` withholds a column, Halogen skips its aggregates for that use
 
 ## Testing
 
-Open the list with a search, filters or a group as in [Test tables](../testing/tables.md). Check `summaries.all.total.sum` for the filtered revenue and `summaries.page` for the current page. For a grouped list, inspect the corresponding entry in `groups`.
+Open the list with a search, filters or a group as in [Test tables](../testing/tables.md). Check `pageSummaries.total.sum` for the revenue of the current page, which is `null` on a list with one page. The filtered revenue is a deferred prop: call `reload_only(&["allSummaries"])` on the page and check `allSummaries.total.sum`. For a grouped list, inspect the corresponding entry in `groups`.
 
 ## See also
 

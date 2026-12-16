@@ -34,7 +34,7 @@ use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
     ResourceSchema, ResourceTenancy, ResourceWrites,
 };
-use crate::schema::{self, BuiltinActionName, Icon, Version, Width};
+use crate::schema::{self, BuiltinActionName, Icon, Version, Width, props::ColumnSummaries};
 use crate::table::{LazyStates, RecordUrl, Row, SortDirection, SourceQuery, Table, TableSource};
 use crate::trace::Trace;
 use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage};
@@ -495,7 +495,7 @@ impl<R: StoreResource> StoreParts<R> {
             bulk_actions: BTreeMap::new(),
             record_versions: BTreeMap::new(),
             groups: None,
-            summaries: None,
+            page_summaries: None,
             lazy_states: None,
             filter_indicators: table.filter_indicators(&query.filters),
             scroll: None,
@@ -991,6 +991,17 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             }
             Ok(counts)
         })
+    }
+
+    /// A store's table summarizes no column, which its boot checks refuse.
+    fn summaries<'a>(
+        &'a self,
+        user: Option<&'a R::User>,
+        query: TableQuery,
+        withheld: Vec<&'static str>,
+    ) -> BoxFuture<'a, Option<ColumnSummaries>> {
+        let _ = (user, query, withheld);
+        Box::pin(async { Ok(None) })
     }
 
     fn matching_keys<'a>(

@@ -105,8 +105,8 @@ pub struct TextColumn {
 
 builtin_column!(TextColumn);
 
-/// A summary of a [`TextColumn`]'s values, whose value the list page's `summaries` carry under its
-/// `kind`, for the page, for all the matching records and for each group.
+/// A summary of a [`TextColumn`]'s values, whose value a list's summaries carry under its `kind`,
+/// for the page, for all the matching records and for each group.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -135,7 +135,7 @@ pub enum SummaryKind {
 }
 
 impl SummaryKind {
-    /// The kind's name, under which the list page's `summaries` carry its value.
+    /// The kind's name, under which a list's summaries carry its value.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Sum => "sum",

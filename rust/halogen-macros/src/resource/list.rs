@@ -184,15 +184,17 @@ pub(super) fn sorting(
                     (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, false, states)
                 }
             };
-            let summaries = if narrowing.should_summarize() && table.has_summaries() {
-                let page_keys: ::core::option::Option<::std::vec::Vec<&str>> =
-                    paged.then(|| can.keys().map(::std::string::String::as_str).collect());
-                ::core::option::Option::Some(
-                    summaries(table, &query, &matching, page_keys, groups.as_mut(), &sampled).await?,
-                )
-            } else {
-                ::core::option::Option::None
-            };
+            let mut page_summaries = ::core::option::Option::None;
+            if narrowing.should_summarize() && table.has_summaries() {
+                if paged {
+                    let keys: ::std::vec::Vec<::std::string::String> = can.keys().cloned().collect();
+                    let on_page = with_keys(::core::clone::Clone::clone(&matching), &keys);
+                    page_summaries = ::core::option::Option::Some(table.summarize(on_page).await?);
+                }
+                if let ::core::option::Option::Some(groups) = &mut groups {
+                    summarize_groups(table, &query, matching, groups, &sampled).await?;
+                }
+            }
             let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
             ::halogen::macro_support::resolve_image_urls(table, &mut records, route_key, &can).await?;
             ::halogen::macro_support::label_related_cells(table, user, &mut records).await?;
@@ -205,7 +207,7 @@ pub(super) fn sorting(
                 bulk_actions,
                 record_versions,
                 groups,
-                summaries,
+                page_summaries,
                 lazy_states: (loads_lazy_states && table.has_lazy_columns()).then_some(lazy_states),
                 filter_indicators: table.filter_indicators(&query.filters),
                 scroll,
@@ -303,31 +305,15 @@ pub(super) fn sorting(
             ::core::result::Result::Ok((groups, sampled))
         }
 
-        /// The summaries of the table's columns over the `matching` records, over the page's,
-        /// whose route keys `page_keys` lists when the page is one of several, and over the
-        /// matching records of each of `groups`, which they carry and which `sampled` tells apart as
-        /// `record_groups` does.
-        async fn summaries(
+        /// Gives each of `groups` the summaries of its records among the `matching` ones, the groups told
+        /// apart by `sampled` as `record_groups` gives it.
+        async fn summarize_groups(
             table: &::halogen::table::Table<ResourceModel>,
             query: &::halogen::macro_support::TableQuery,
-            matching: &::laravel::db::Builder<ResourceModel>,
-            page_keys: ::core::option::Option<::std::vec::Vec<&str>>,
-            groups: ::core::option::Option<&mut ::std::vec::Vec<::halogen::schema::props::RecordGroup>>,
+            matching: ::laravel::db::Builder<ResourceModel>,
+            groups: &mut [::halogen::schema::props::RecordGroup],
             sampled: &[(Value, bool)],
-        ) -> ::laravel::Result<::halogen::schema::props::TableSummaries> {
-            let all = table.summarize(::core::clone::Clone::clone(matching)).await?;
-            let page = match page_keys {
-                ::core::option::Option::Some(keys) => {
-                    let keys: ::std::vec::Vec<RouteKey> = keys
-                        .into_iter()
-                        .filter_map(|key| ::halogen::macro_support::decode_key(&Value::from(key)))
-                        .collect();
-                    let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                    let on_page = ::core::clone::Clone::clone(matching).filter(column(route_key_name).is_in(keys));
-                    ::core::option::Option::Some(table.summarize(on_page).await?)
-                }
-                ::core::option::Option::None => ::core::option::Option::None,
-            };
+        ) -> ::laravel::Result<()> {
             // A group by a related record holds the records of one foreign key.
             let group_column = table.summarized_group(query).and_then(|name| {
                 match table.group_order(query).and_then(|group| group.relation) {
@@ -335,19 +321,17 @@ pub(super) fn sorting(
                     ::core::option::Option::None => ::core::option::Option::Some(name),
                 }
             });
-            if let (::core::option::Option::Some(groups), ::core::option::Option::Some(group_column)) = (groups, group_column)
-            {
-                let values = table
-                    .summarize_groups(::core::clone::Clone::clone(matching), group_column, sampled)
-                    .await?;
-                for (group, values) in groups.iter_mut().zip(values) {
-                    group.summaries = values
-                        .into_iter()
-                        .map(|(name, kinds)| (name, Value::Object(kinds.into_iter().collect())))
-                        .collect();
-                }
+            let ::core::option::Option::Some(group_column) = group_column else {
+                return ::core::result::Result::Ok(());
+            };
+            let summaries = table.summarize_groups(matching, group_column, sampled).await?;
+            for (group, summaries) in groups.iter_mut().zip(summaries) {
+                group.summaries = summaries
+                    .into_iter()
+                    .map(|(name, kinds)| (name, Value::Object(kinds.into_iter().collect())))
+                    .collect();
             }
-            ::core::result::Result::Ok(::halogen::schema::props::TableSummaries { page, all })
+            ::core::result::Result::Ok(())
         }
 
         /// `builder`'s records in `sort`'s order. A function rather than a method of `Sort`, so that a

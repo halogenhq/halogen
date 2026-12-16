@@ -60,7 +60,9 @@ An absent optional prop isn't an empty result. A renderer must preserve retained
 
 A resource schema is a once prop. Visits sharing that schema can leave `resource` out. A simple resource's `recordModal` loads when its modal opens. Badge counts and widget data can arrive after the page. A lazy section loads its entries on demand.
 
-When `table.lazyLoaded` is true, draw the list frame on the first visit. The browser requests the `default` group in a partial reload after the page paints. It receives `records`, `can` and `query` together with `recordUrls`, `recordActions`, `bulkActions`, `recordVersions`, `groups`, `summaries`, `filterIndicators` and `searchCapped`. Subsequent searches and page changes carry the same props as any other list.
+A list's `pageSummaries` come with its records, and `allSummaries` in a deferred group of its own, `summaries`. Until the browser receives them, draw the footer's labels with a placeholder for each value. A partial reload of a list's records leaves `allSummaries` as it was: ask for it again after a change of the search, the filters or the tab, and hide the earlier values until the answer arrives. `null` means that no column the user sees sums its values.
+
+When `table.lazyLoaded` is true, draw the list frame on the first visit. The browser requests the `default` group in a partial reload after the page paints. It receives `records`, `can` and `query` together with `recordUrls`, `recordActions`, `bulkActions`, `recordVersions`, `groups`, `pageSummaries`, `filterIndicators` and `searchCapped`. Subsequent searches and page changes carry the same props as any other list.
 
 Widget data is keyed as `widget:{name}`, for example `widget:shop-overview`. Relation manager tables use `relationManager:{relation}`, for example `relationManager:items`. Reloading one manager replaces its whole table prop. The manager includes `resource`, `optionLabels`, `records`, `can`, `recordActions`, `bulkActions` and `query`, with optional groups and version tokens.
 
@@ -198,6 +200,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | Prop | Presence | Meaning |
 |---|---|---|
 | `actionStates` | Required | What each action of the header and the table's toolbar that runs on no record is for the user, by name. |
+| `allSummaries` | Optional, nullable | The summaries of all the records that the list's search, filters and tab match, which load after the page: none for a table without any. |
 | `bulkActions` | Optional, nullable | The bulk actions that each record of the page allows. |
 | `can` | Optional | What the user may do to each record of the page, absent where `records` is. |
 | `canCreate` | Required | Whether the user may create a record. |
@@ -208,6 +211,8 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `headerActions` | Required | The header's actions, such as the import, which run on no record. |
 | `headerWidgets` | Required | The widgets above the table that the user may see, which read its query. |
 | `heading` | Optional | What the page shows above its content in place of its title, heading, subheading and last breadcrumb, as the resource sets them. |
+| `lazyStates` | Optional, nullable | The values of the table's lazy columns, by the route key of each record and then by column name, which the page asks for as its rows show: those of the page's records, or those of the records whose route keys the query string's `lazy[]` names alone. `null` for a table without lazy columns. |
+| `pageSummaries` | Optional, nullable | The summaries of the page's records, for the columns that summarize their values: none for a table without any, and for a list with one page or one that scrolls on without pages. |
 | `query` | Optional | The table's search, sort, group, filters, tab and page, absent where `records` is. |
 | `recordActions` | Optional, nullable | What each record action is on each record of the page. |
 | `recordModal` | Optional, nullable | What the modal that creates a record of a simple resource, or edits the record that the query string's `edit` names, starts from, which the page asks for as the modal opens. |

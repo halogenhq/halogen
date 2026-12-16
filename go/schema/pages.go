@@ -812,6 +812,9 @@ type ResourcesIndexProps struct {
 	// ActionStates is what each action of the header and the table's toolbar that runs on no record is
 	// for the user, by name.
 	ActionStates map[string]RecordActionState `json:"actionStates"`
+	// AllSummaries is the summaries of all the records that the list's search, filters and tab match,
+	// which load after the page: none for a table without any.
+	AllSummaries Nullable[ColumnSummaries] `json:"allSummaries,omitzero"`
 	// BulkActions is the bulk actions that each record of the page allows.
 	BulkActions Nullable[BulkActionNames] `json:"bulkActions,omitzero"`
 	// Can is what the user may do to each record of the page, absent where Records is.
@@ -840,6 +843,10 @@ type ResourcesIndexProps struct {
 	// the records whose route keys the query string's `lazy[]` names alone. Null for a table without
 	// lazy columns.
 	LazyStates Nullable[map[string]ResourceRecord] `json:"lazyStates,omitzero"`
+	// PageSummaries is the summaries of the page's records, for the columns that summarize their
+	// values: none for a table without any, and for a list with one page or one that scrolls on
+	// without pages.
+	PageSummaries Nullable[ColumnSummaries] `json:"pageSummaries,omitzero"`
 	// Query is the table's search, sort, group, filters, tab and page, absent where Records is.
 	Query *TableQuery `json:"query,omitzero"`
 	// RecordActions is what each record action is on each record of the page.
@@ -866,9 +873,6 @@ type ResourcesIndexProps struct {
 	// Simple is whether the resource is simple: the list creates and edits its records in modals, as
 	// it has no create or edit pages.
 	Simple *bool `json:"simple,omitzero"`
-	// Summaries is the summaries of the columns that summarize their values: none for a table without
-	// any.
-	Summaries Nullable[TableSummaries] `json:"summaries,omitzero"`
 	// SubNavigation is the sub-navigation of the page: a nested resource's parent record's, whose page
 	// the list is, or the cluster's that the resource joins.
 	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`

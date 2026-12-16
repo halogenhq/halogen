@@ -21,6 +21,7 @@ use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_on, prop_name,
     scoped_query,
 };
+use crate::resource::pages::summarizes;
 use crate::resource::{FormRecord, IndexRecords, Narrowing, SavedRecord, TableQuery, Update};
 use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
@@ -200,13 +201,18 @@ pub(super) async fn manager_page<U: PanelUser>(
         bulk_actions,
         record_versions,
         groups,
-        summaries,
+        page_summaries,
         ..
     } = manager
         .reads()
         .index(Some(user), query.clone(), Narrowing::default())
         .await?;
     manager.add_join_rows(user, &mut records).await?;
+    let all_summaries = if summarizes(&schema.table) {
+        manager.reads().summaries(Some(user), query.clone(), Vec::new()).await?
+    } else {
+        None
+    };
     if read_only {
         schema.table.record_actions = schema
             .table
@@ -238,7 +244,10 @@ pub(super) async fn manager_page<U: PanelUser>(
         bulk_actions: if read_only { BTreeMap::new() } else { bulk_actions },
         record_versions: if read_only { BTreeMap::new() } else { record_versions },
         groups,
-        summaries,
+        summaries: all_summaries.map(|all| TableSummaries {
+            page: page_summaries,
+            all,
+        }),
         query,
     })
 }

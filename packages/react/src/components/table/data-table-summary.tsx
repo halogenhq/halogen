@@ -1,6 +1,7 @@
-import type { Column, ColumnSummaries, TableSummaries } from '@halogenhq/core';
+import type { Column, ColumnSummaries } from '@halogenhq/core';
 import { summarizers, summaryTexts } from '@halogenhq/core/table';
 import type { ComponentProps } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 import { TableCell, TableFooter, TableHead, TableRow } from '@/components/ui/table';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -8,12 +9,15 @@ import { useTranslator } from '@/lib/i18n';
 // The props keep the column's alignment and its pinned place.
 type SummaryCell = { id: string; props: ComponentProps<'td'> };
 
+// Without `all` while the list's page waits for it.
+export type FooterSummaries = { page?: ColumnSummaries | null; all?: ColumnSummaries };
+
 type RowProps = {
     cells: SummaryCell[];
     schemaColumns: Map<string, Column>;
     // What the row sums up: the page's records, all the records, or a group's.
     heading: string;
-    values: ColumnSummaries;
+    values: ColumnSummaries | undefined;
 };
 
 // Headed by what it sums up across the columns before the first that summarizes.
@@ -27,7 +31,7 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
         0,
     );
     return (
-        <TableRow className="hover:bg-transparent">
+        <TableRow aria-busy={values ? undefined : true} className="hover:bg-transparent">
             {span > 0 && (
                 <TableHead scope="row" colSpan={span} className="text-muted-foreground">
                     {heading}
@@ -35,11 +39,20 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
             )}
             {cells.slice(span).map(({ id, props }, index) => {
                 const column = schemaColumns.get(id);
-                const texts = column ? summaryTexts(column, values[id], t, { locale, timeZone }) : [];
+                const texts = column ? summaryTexts(column, values?.[id], t, { locale, timeZone }) : [];
                 const content = texts.map(({ kind, label, value }) => (
                     <div key={kind} className="flex flex-col">
                         <span className="text-xs font-normal text-muted-foreground">{label}</span>
-                        <span className="tabular-nums">{value}</span>
+                        <span className="tabular-nums">
+                            {values ? (
+                                value
+                            ) : (
+                                <Skeleton
+                                    aria-hidden
+                                    className="inline-block h-4 w-16 align-middle motion-reduce:animate-none"
+                                />
+                            )}
+                        </span>
                     </div>
                 ));
                 // A table whose first column summarizes heads the row in that column's cell.
@@ -62,7 +75,7 @@ export function DataTableSummary({
     summaries,
     label,
     ...row
-}: Omit<RowProps, 'heading' | 'values'> & { summaries: TableSummaries; label: string }) {
+}: Omit<RowProps, 'heading' | 'values'> & { summaries: FooterSummaries; label: string }) {
     const t = useTranslator();
     return (
         <TableFooter className="bg-card">

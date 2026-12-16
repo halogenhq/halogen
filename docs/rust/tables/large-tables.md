@@ -59,7 +59,7 @@ If a filtered count still delays the page, call `Table::lazy_loaded`. This custo
 
 ::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/5]
 
-The first response draws the header, widgets, tabs, filters and table frame. Row placeholders announce **Loading customers…**. One Inertia partial reload brings in `records`, `can` and `query` along with row URLs, actions, versions, groups, summaries and filter indicators.
+The first response draws the header, widgets, tabs, filters and table frame. Row placeholders announce **Loading customers…**. One Inertia partial reload brings in `records`, `can` and `query` along with row URLs, actions, versions, groups, the page's summaries and filter indicators. The tabs' counts and the summaries of every match load in requests of their own.
 
 Subsequent searches, sorts and page changes reload the rows as usual. Guest lists can defer records too. Table widgets already load rows with their own data.
 
