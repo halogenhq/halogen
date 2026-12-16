@@ -28,6 +28,11 @@ func DeleteIssue(*models.Issue) auth.Ability[models.User] {
 	return editors("The editors write the newsletter.")
 }
 
+// SendTestIssue lets the editors mail an issue to themselves.
+func SendTestIssue(*models.Issue) auth.Ability[models.User] {
+	return editors("The editors write the newsletter.")
+}
+
 // SendIssue lets the editors send an issue that hasn't gone out.
 func SendIssue(issue *models.Issue) auth.Ability[models.User] {
 	if issue.Status == models.IssueStatusSent {

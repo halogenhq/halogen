@@ -3960,7 +3960,7 @@
     {
      "depth": 3,
      "heading": "Password entry",
-     "markdown": "`Password` masks the typed text and never fills the input with the record's value. A blank submission isn't written, so leaving the field empty on the edit page keeps the current password. A password keeps its whitespace, whatever the trimming.\n\n```go title=\"admin/team.go\"\n\n// TeamMember is a new member of the shop's team.\ntype TeamMember struct {\n\tPassword string `json:\"password\"`\n}\n\n// TeamMemberFields take the member's password, which they may show as\n// they type it.\nfunc TeamMemberFields(in *TeamMember) []form.Component {\n\treturn []form.Component{\n\t\tform.NewTextInput(&in.Password).\n\t\t\tPassword().\n\t\t\tRevealable().\n\t\t\tRequiredOn(schema.OperationCreate).\n\t\t\tMinLength(12),\n\t}\n}\n\n```\n\n[`TextInput.Password` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Password)"
+     "markdown": "`Password` masks the typed text and never fills the input with the record's value. Its column may be tagged `json:\"-\"`, as a password's hash is, so that neither the record's JSON nor the page's props carry it. A blank submission isn't written, so leaving the field empty on the edit page keeps the current password. A password keeps its whitespace, whatever the trimming.\n\n```go title=\"admin/team.go\"\n\n// TeamMember is a new member of the shop's team.\ntype TeamMember struct {\n\tPassword string `json:\"password\"`\n}\n\n// TeamMemberFields take the member's password, which they may show as\n// they type it.\nfunc TeamMemberFields(in *TeamMember) []form.Component {\n\treturn []form.Component{\n\t\tform.NewTextInput(&in.Password).\n\t\t\tPassword().\n\t\t\tRevealable().\n\t\t\tRequiredOn(schema.OperationCreate).\n\t\t\tMinLength(12),\n\t}\n}\n\n```\n\n[`TextInput.Password` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Password)"
     },
     {
      "depth": 3,
@@ -5680,7 +5680,7 @@
     {
      "depth": 2,
      "heading": "Options",
-     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Storage disk](#disk) | `Disk` | `string` | Store files on the named disk. |\n| [Storage directory](#directory) | `Directory` | `string` | Store files below the directory on the disk. |\n| [File URLs](#visibility) | `Visibility` | `form.FileVisibility` | Choose public or signed URLs for the previews. |\n| [Image-only uploads](#image) | `Image` | — | Take images, checked by their content, and show thumbnails. |\n| [Portrait uploads](#avatar) | `Avatar` | — | Take one round portrait. |\n| [Editing before upload](#image_editor) | `ImageEditor` | — | Open crop, turn and flip controls before an image uploads. |\n| [Available crop shapes](#image_editor_aspect_ratios) | `ImageEditorAspectRatios` | `...form.AspectRatio` | Offer these shapes in the image editor, which opens with the first. |\n| [Circular crop](#circle_cropper) | `CircleCropper` | — | Crop through a circle in the image editor. |\n| [Automatic crop](#automatically_crop_to) | `AutomaticallyCropTo` | `form.AspectRatio` | Crop images about their middle to the shape before they upload. |\n| [Automatic resize](#automatically_resize_to_width) | `AutomaticallyResizeToWidth` | `int64` pixels | Scale wider images down to the width before they upload. |\n| [Accepted file types](#accepted_file_types) | `AcceptedFileTypes` | `...string`, MIME types or extensions | Take only files of these types. |\n| [Minimum file size](#min_size) | `MinSize` | `int64` kilobytes | Require each file to hold at least this many kilobytes of 1,024 bytes. |\n| [Maximum file size](#max_size) | `MaxSize` | `int64` kilobytes | Cap each file at this many kilobytes of 1,024 bytes. |\n| [Image dimensions](#image_dimensions) | `ImageDimensions` | `form.ImageDimensions` | Require an image's width and height within bounds, in pixels. |\n| [Image shape](#image_aspect_ratio) | `ImageAspectRatio` | `form.AspectRatio` | Require an image of the shape, within a pixel of rounding. |\n| [Minimum file count](#min_files) | `MinFiles` | `int64` | Require at least this many files in a list. |\n| [Maximum file count](#max_files) | `MaxFiles` | `int64` | Cap a list's files. |\n| [Stored order](#reorderable) | `Reorderable` | — | Let the user reorder a list, which the column holds in that order. |\n| [Movement buttons](#reorderable_with_buttons) | `ReorderableWithButtons` | — | Add up and down buttons beside each file's handle. |\n| [Append order](#append_files) | `AppendFiles` | — | Add new files at the end of a list rather than its start. |\n| [Concurrent uploads](#max_parallel_uploads) | `MaxParallelUploads` | `int64` | Upload at most this many files at once. |\n| [Download links](#downloadable) | `Downloadable` | — | Offer a link that downloads each stored file. |\n| [Open links](#openable) | `Openable` | — | Offer a link that opens each stored file in a new tab. |\n| [File names without thumbnails](#without_previews) | `WithoutPreviews` | — | Show the files by name, without an image's preview. |\n| [Removal controls](#without_deleting) | `WithoutDeleting` | — | Take away the buttons that remove a chosen file. |\n| [Pasted files](#without_pasting) | `WithoutPasting` | — | Leave a file pasted into the drop zone alone. |\n| [File arrangement](#panel_layout) | `PanelLayout` | `schema.PanelLayout` | Lay the files out as rows or as square tiles. |\n| [Original file names](#store_file_names_in) | `StoreFileNamesIn` | a pointer to another field | Keep the names that the files had on the user's computer. |\n| [Stored file names](#file_name_with) | `FileNameFunc` | `func(original string) string` | Store each file under a name worked out from its own. |\n\nThe setters that every field shares, such as `Label`, `HiddenLabel`, `Required` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form)."
+     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Storage disk](#disk) | `Disk` | `string` | Store files on the named disk. |\n| [Storage directory](#directory) | `Directory` | `string` | Store files below the directory on the disk. |\n| [File URLs](#visibility) | `Visibility` | `schema.FileVisibility` | Choose public or signed URLs for the previews. |\n| [Image-only uploads](#image) | `Image` | — | Take images, checked by their content, and show thumbnails. |\n| [Portrait uploads](#avatar) | `Avatar` | — | Take one round portrait. |\n| [Editing before upload](#image_editor) | `ImageEditor` | — | Open crop, turn and flip controls before an image uploads. |\n| [Available crop shapes](#image_editor_aspect_ratios) | `ImageEditorAspectRatios` | `...form.AspectRatio` | Offer these shapes in the image editor, which opens with the first. |\n| [Circular crop](#circle_cropper) | `CircleCropper` | — | Crop through a circle in the image editor. |\n| [Automatic crop](#automatically_crop_to) | `AutomaticallyCropTo` | `form.AspectRatio` | Crop images about their middle to the shape before they upload. |\n| [Automatic resize](#automatically_resize_to_width) | `AutomaticallyResizeToWidth` | `int64` pixels | Scale wider images down to the width before they upload. |\n| [Accepted file types](#accepted_file_types) | `AcceptedFileTypes` | `...string`, MIME types or extensions | Take only files of these types. |\n| [Minimum file size](#min_size) | `MinSize` | `int64` kilobytes | Require each file to hold at least this many kilobytes of 1,024 bytes. |\n| [Maximum file size](#max_size) | `MaxSize` | `int64` kilobytes | Cap each file at this many kilobytes of 1,024 bytes. |\n| [Image dimensions](#image_dimensions) | `ImageDimensions` | `form.ImageDimensions` | Require an image's width and height within bounds, in pixels. |\n| [Image shape](#image_aspect_ratio) | `ImageAspectRatio` | `form.AspectRatio` | Require an image of the shape, within a pixel of rounding. |\n| [Minimum file count](#min_files) | `MinFiles` | `int64` | Require at least this many files in a list. |\n| [Maximum file count](#max_files) | `MaxFiles` | `int64` | Cap a list's files. |\n| [Stored order](#reorderable) | `Reorderable` | — | Let the user reorder a list, which the column holds in that order. |\n| [Movement buttons](#reorderable_with_buttons) | `ReorderableWithButtons` | — | Add up and down buttons beside each file's handle. |\n| [Append order](#append_files) | `AppendFiles` | — | Add new files at the end of a list rather than its start. |\n| [Concurrent uploads](#max_parallel_uploads) | `MaxParallelUploads` | `int64` | Upload at most this many files at once. |\n| [Download links](#downloadable) | `Downloadable` | — | Offer a link that downloads each stored file. |\n| [Open links](#openable) | `Openable` | — | Offer a link that opens each stored file in a new tab. |\n| [File names without thumbnails](#without_previews) | `WithoutPreviews` | — | Show the files by name, without an image's preview. |\n| [Removal controls](#without_deleting) | `WithoutDeleting` | — | Take away the buttons that remove a chosen file. |\n| [Pasted files](#without_pasting) | `WithoutPasting` | — | Leave a file pasted into the drop zone alone. |\n| [File arrangement](#panel_layout) | `PanelLayout` | `schema.PanelLayout` | Lay the files out as rows or as square tiles. |\n| [Original file names](#store_file_names_in) | `StoreFileNamesIn` | a pointer to another field | Keep the names that the files had on the user's computer. |\n| [Stored file names](#file_name_with) | `FileNameFunc` | `func(original string) string` | Store each file under a name worked out from its own. |\n\nThe setters that every field shares, such as `Label`, `HiddenLabel`, `Required` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form)."
     },
     {
      "depth": 2,
@@ -5705,7 +5705,7 @@
     {
      "depth": 3,
      "heading": "File URLs",
-     "markdown": "`Visibility` chooses public URLs with `form.FileVisibilityPublic`, or with `form.FileVisibilityPrivate`, signed URLs that last 30 minutes, in place of the disk's own choice. The table's image column and the infolist's image entry take the same `form.FileVisibility`.\n\n```go title=\"admin/products.go\"\n\n// PublicPhotos uploads the photos to a bucket.\nfunc PublicPhotos(p *models.Product) *form.FileUpload {\n\t// The bucket serves the photos to the store, so the previews need no signature.\n\treturn form.NewFileUpload(&p.Images).\n\t\tImage().\n\t\tDisk(\"s3\").\n\t\tDirectory(\"products\").\n\t\tVisibility(form.FileVisibilityPublic)\n}\n\n```\n\n[`FileUpload.Visibility` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#FileUpload.Visibility)"
+     "markdown": "`Visibility` chooses public URLs with `schema.FileVisibilityPublic`, or with `schema.FileVisibilityPrivate`, signed URLs that last 30 minutes, in place of the disk's own choice. The table's image column and the infolist's image entry take the same `schema.FileVisibility`.\n\n```go title=\"admin/products.go\"\n\n// PublicPhotos uploads the photos to a bucket.\nfunc PublicPhotos(p *models.Product) *form.FileUpload {\n\t// The bucket serves the photos to the store, so the previews need no signature.\n\treturn form.NewFileUpload(&p.Images).\n\t\tImage().\n\t\tDisk(\"s3\").\n\t\tDirectory(\"products\").\n\t\tVisibility(schema.FileVisibilityPublic)\n}\n\n```\n\n[`FileUpload.Visibility` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#FileUpload.Visibility)"
     },
     {
      "depth": 2,
@@ -5891,7 +5891,7 @@
     {
      "depth": 2,
      "heading": "Options",
-     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Toolbar commands](#toolbar_buttons) | `ToolbarButtons`, `ToolbarItems` | groups of `schema.RichEditorTool`, or of `form.ToolbarItem` | Groups the commands in display order. |\n| [Removed commands](#without_toolbar_buttons) | `WithoutToolbarButtons` | `schema.RichEditorTool` values | Takes tools off the toolbar and out of its menus. |\n| [Contextual commands](#floating_toolbars) | `FloatingToolbar` | a `form.RichEditorNode` and its tools | Shows commands beside the cursor in a node. |\n| [Scrolling toolbar](#without_sticky_toolbar) | `WithoutStickyToolbar` | None | Lets the toolbar scroll out of view. |\n| [Allowed link schemes](#link_protocols) | `LinkProtocols` | URL schemes | Lets links take more schemes. |\n| [Text palette](#text_colors) | `TextColors` | `*richcontent.TextColor` values | Sets the text color tool's colors. |\n| [Minimum editor height](#min_height) | `MinHeight` | a CSS length | Reserves space for short content. |\n| [Maximum editor height](#max_height) | `MaxHeight` | a CSS length | Caps the editor's height. |\n| [Attachment disk](#file_attachments_disk) | `FileAttachmentsDisk` | a disk's name | Stores images on the disk. |\n| [Attachment directory](#file_attachments_directory) | `FileAttachmentsDirectory` | `string` | Stores images under a directory. |\n| [Attachment URLs](#file_attachments_visibility) | `FileAttachmentsVisibility` | `form.FileVisibility` | Chooses public or signed URLs. |\n| [Attachment types](#file_attachments_accepted_file_types) | `FileAttachmentsAcceptedFileTypes` | MIME types | Restricts image formats. |\n| [Attachment size](#file_attachments_max_size) | `FileAttachmentsMaxSize` | `int` | Limits each image in kilobytes. |\n| [Image resizing](#resizable_images) | `ResizableImages` | None | Lets the user resize images. |\n| [Custom content blocks](#custom_block) | `CustomBlock` | a `richcontent.Block`, such as a `*form.CustomBlock[C]` | Inserts typed content. |\n| [Record mentions](#mentions) | `Mentions[R]` | a title column and the searched columns | Mentions a record of `R`. |\n| [Merge placeholders](#merge_tags) | `MergeTags` | `schema.MergeTag` values | Inserts placeholders. |\n| [Editor extensions](#extension) | `Extension` | a `richcontent.Extension` | Loads TipTap extensions and keeps what they write. |\n| [Shared editing](#collaborative) | `Collaborative` | None | Shares a draft between editors. |\n\nThe setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form). [Validate input](validation.md) covers the rules that a field adds with `Rules`."
+     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Toolbar commands](#toolbar_buttons) | `ToolbarButtons`, `ToolbarItems` | groups of `schema.RichEditorTool`, or of `form.ToolbarItem` | Groups the commands in display order. |\n| [Removed commands](#without_toolbar_buttons) | `WithoutToolbarButtons` | `schema.RichEditorTool` values | Takes tools off the toolbar and out of its menus. |\n| [Contextual commands](#floating_toolbars) | `FloatingToolbar` | a `form.RichEditorNode` and its tools | Shows commands beside the cursor in a node. |\n| [Scrolling toolbar](#without_sticky_toolbar) | `WithoutStickyToolbar` | None | Lets the toolbar scroll out of view. |\n| [Allowed link schemes](#link_protocols) | `LinkProtocols` | URL schemes | Lets links take more schemes. |\n| [Text palette](#text_colors) | `TextColors` | `*richcontent.TextColor` values | Sets the text color tool's colors. |\n| [Minimum editor height](#min_height) | `MinHeight` | a CSS length | Reserves space for short content. |\n| [Maximum editor height](#max_height) | `MaxHeight` | a CSS length | Caps the editor's height. |\n| [Attachment disk](#file_attachments_disk) | `FileAttachmentsDisk` | a disk's name | Stores images on the disk. |\n| [Attachment directory](#file_attachments_directory) | `FileAttachmentsDirectory` | `string` | Stores images under a directory. |\n| [Attachment URLs](#file_attachments_visibility) | `FileAttachmentsVisibility` | `schema.FileVisibility` | Chooses public or signed URLs. |\n| [Attachment types](#file_attachments_accepted_file_types) | `FileAttachmentsAcceptedFileTypes` | MIME types | Restricts image formats. |\n| [Attachment size](#file_attachments_max_size) | `FileAttachmentsMaxSize` | `int` | Limits each image in kilobytes. |\n| [Image resizing](#resizable_images) | `ResizableImages` | None | Lets the user resize images. |\n| [Custom content blocks](#custom_block) | `CustomBlock` | a `richcontent.Block`, such as a `*form.CustomBlock[C]` | Inserts typed content. |\n| [Record mentions](#mentions) | `Mentions[R]` | a title column and the searched columns | Mentions a record of `R`. |\n| [Merge placeholders](#merge_tags) | `MergeTags` | `schema.MergeTag` values | Inserts placeholders. |\n| [Editor extensions](#extension) | `Extension` | a `richcontent.Extension` | Loads TipTap extensions and keeps what they write. |\n| [Shared editing](#collaborative) | `Collaborative` | None | Shares a draft between editors. |\n\nThe setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form). [Validate input](validation.md) covers the rules that a field adds with `Rules`."
     },
     {
      "depth": 2,
@@ -5956,7 +5956,7 @@
     {
      "depth": 2,
      "heading": "Images",
-     "markdown": "With `schema.RichEditorToolAttachFiles` on the toolbar, each image uploads through the panel's upload route, as a `FileUpload`'s files do, and its `data-id` holds the upload's token. A save accepts a token that this session uploaded for the field, or the path of an image that the record already holds. Any other `data-id` fails the save with `422`. Once the save commits, the stored images that the saved content leaves out are deleted.\n\nFor a public product page, store the description's images on the public disk. This field takes JPEG, PNG and WebP images of up to 4,096 KB, which the team can resize:\n\n```go title=\"admin/products.go\"\n\n// PhotographedDescriptionForm stores the description's images on the\n// public disk, for the store's product page.\nfunc PhotographedDescriptionForm(p *models.Product) *form.Form {\n\treturn form.New(\n\t\tform.NewRichEditor(&p.Description).\n\t\t\tFileAttachmentsDisk(\"public\").\n\t\t\tFileAttachmentsDirectory(\"products/descriptions\").\n\t\t\tFileAttachmentsVisibility(form.FileVisibilityPublic).\n\t\t\tFileAttachmentsAcceptedFileTypes(\"image/jpeg\", \"image/png\", \"image/webp\").\n\t\t\tFileAttachmentsMaxSize(4_096).\n\t\t\tResizableImages(),\n\t)\n}\n\n```"
+     "markdown": "With `schema.RichEditorToolAttachFiles` on the toolbar, each image uploads through the panel's upload route, as a `FileUpload`'s files do, and its `data-id` holds the upload's token. A save accepts a token that this session uploaded for the field, or the path of an image that the record already holds. Any other `data-id` fails the save with `422`. Once the save commits, the stored images that the saved content leaves out are deleted.\n\nFor a public product page, store the description's images on the public disk. This field takes JPEG, PNG and WebP images of up to 4,096 KB, which the team can resize:\n\n```go title=\"admin/products.go\"\n\n// PhotographedDescriptionForm stores the description's images on the\n// public disk, for the store's product page.\nfunc PhotographedDescriptionForm(p *models.Product) *form.Form {\n\treturn form.New(\n\t\tform.NewRichEditor(&p.Description).\n\t\t\tFileAttachmentsDisk(\"public\").\n\t\t\tFileAttachmentsDirectory(\"products/descriptions\").\n\t\t\tFileAttachmentsVisibility(schema.FileVisibilityPublic).\n\t\t\tFileAttachmentsAcceptedFileTypes(\"image/jpeg\", \"image/png\", \"image/webp\").\n\t\t\tFileAttachmentsMaxSize(4_096).\n\t\t\tResizableImages(),\n\t)\n}\n\n```"
     },
     {
      "depth": 3,
@@ -5971,7 +5971,7 @@
     {
      "depth": 3,
      "heading": "Attachment URLs",
-     "markdown": "`FileAttachmentsVisibility` takes `form.FileVisibilityPublic` or `form.FileVisibilityPrivate`. The disk named `public` gives public URLs, which the content keeps, and any other disk signed URLs, unless the setter says otherwise. A signed URL expires after 30 minutes.\n\n[`RichEditor.FileAttachmentsVisibility` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#RichEditor.FileAttachmentsVisibility)"
+     "markdown": "`FileAttachmentsVisibility` takes `schema.FileVisibilityPublic` or `schema.FileVisibilityPrivate`. The disk named `public` gives public URLs, which the content keeps, and any other disk signed URLs, unless the setter says otherwise. A signed URL expires after 30 minutes.\n\n[`RichEditor.FileAttachmentsVisibility` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#RichEditor.FileAttachmentsVisibility)"
     },
     {
      "depth": 3,
@@ -6026,7 +6026,7 @@
     {
      "depth": 2,
      "heading": "Rendering stored content",
-     "markdown": "`richcontent.NewRenderer` turns stored content into the HTML that a page shows: `HTML` takes stored HTML, and `Document` a stored JSON document. It sanitizes the content first. Give it the editor's custom blocks, extensions, link schemes, palette and attachment settings with its setters of the same names. A block that it doesn't declare drops out, and a mention shows as `@` and its label.\n\nAn image that the content stores without a URL, as a private disk's, takes one of `FileAttachmentsDisk`, or of the default disk: a signed URL that lasts 30 minutes, or a public one on the disk named `public` or with `FileAttachmentsVisibility(form.FileVisibilityPublic)`. An image that has a URL keeps it.\n\n`Message` fills in an order email for a customer. It takes the customer's first name, and `MergeTagsFunc` returns each tag's value by its name:\n\n```go title=\"emails/order_email.go\"\nimport (\n\t\"context\"\n\t\"strings\"\n\n\t\"halogenhq.dev/halogen/richcontent\"\n\n\t\"shop/models\"\n)\n\n// Message returns the email's message for customer, with their first name\n// and their order's number filled in.\nfunc Message(ctx context.Context, text string, customer *models.Customer, order *models.Order) (string, error) {\n\tfirstName, _, _ := strings.Cut(customer.Name, \" \")\n\n\treturn richcontent.NewRenderer().\n\t\tMergeTagsFunc(func(name string) (string, bool) {\n\t\t\tswitch name {\n\t\t\tcase \"first_name\":\n\t\t\t\treturn firstName, true\n\t\t\tcase \"order_number\":\n\t\t\t\treturn order.Number, true\n\t\t\t}\n\t\t\treturn \"\", false\n\t\t}).\n\t\tHTML(ctx, text)\n}\n\n```\n\nThe renderer escapes each value. A tag that the function doesn't know shows as `{{ name }}`.\n\n[`richcontent.Renderer` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/richcontent#Renderer)"
+     "markdown": "`richcontent.NewRenderer` turns stored content into the HTML that a page shows: `HTML` takes stored HTML, and `Document` a stored JSON document. It sanitizes the content first. Give it the editor's custom blocks, extensions, link schemes, palette and attachment settings with its setters of the same names. A block that it doesn't declare drops out, and a mention shows as `@` and its label.\n\nAn image that the content stores without a URL, as a private disk's, takes one of `FileAttachmentsDisk`, or of the default disk: a signed URL that lasts 30 minutes, or a public one on the disk named `public` or with `FileAttachmentsVisibility(schema.FileVisibilityPublic)`. An image that has a URL keeps it.\n\n`Message` fills in an order email for a customer. It takes the customer's first name, and `MergeTagsFunc` returns each tag's value by its name:\n\n```go title=\"emails/order_email.go\"\nimport (\n\t\"context\"\n\t\"strings\"\n\n\t\"halogenhq.dev/halogen/richcontent\"\n\n\t\"shop/models\"\n)\n\n// Message returns the email's message for customer, with their first name\n// and their order's number filled in.\nfunc Message(ctx context.Context, text string, customer *models.Customer, order *models.Order) (string, error) {\n\tfirstName, _, _ := strings.Cut(customer.Name, \" \")\n\n\treturn richcontent.NewRenderer().\n\t\tMergeTagsFunc(func(name string) (string, bool) {\n\t\t\tswitch name {\n\t\t\tcase \"first_name\":\n\t\t\t\treturn firstName, true\n\t\t\tcase \"order_number\":\n\t\t\t\treturn order.Number, true\n\t\t\t}\n\t\t\treturn \"\", false\n\t\t}).\n\t\tHTML(ctx, text)\n}\n\n```\n\nThe renderer escapes each value. A tag that the function doesn't know shows as `{{ name }}`.\n\n[`richcontent.Renderer` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/richcontent#Renderer)"
     },
     {
      "depth": 2,
@@ -8684,7 +8684,7 @@
     {
      "depth": 2,
      "heading": "Options",
-     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Text alternative](#alt) | `Alt` | `string` or an `i18n.Label` | Describes the images for screen readers. |\n| [Decorative images](#decorative) | `Decorative` | — | Marks the images as adding nothing to the row. |\n| [Storage disk](#disk) | `Disk` | a disk's name | Reads the images from files on a disk. |\n| [File visibility](#visibility) | `Visibility` | `form.FileVisibility` | Serves the files at public or signed URLs. |\n| [Fallback image](#default_url) | `DefaultURL` | a URL | Shows an image for records without one. |\n| [Image height](#image_height) | `ImageHeight` | `int64` pixels | Sets the images' height, 40 by default. |\n| [Image width](#image_width) | `ImageWidth` | `int64` pixels | Sets the images' width. |\n| [Image dimensions](#image_size) | `ImageSize` | `int64` pixels | Sets both. |\n| [Circular crop](#circular) | `Circular` | — | Crops the images round. |\n| [Square crop](#square) | `Square` | — | Crops the images square. |\n| [Image stack](#stacked) | `Stacked` | — | Overlaps a list's images. |\n| [Stack overlap](#overlap) | `Overlap` | `int64` pixels | How far each stacked image overlaps the last. |\n| [Stack ring](#ring) | `Ring` | `int64` pixels | The ring that sets stacked images apart. |\n| [Visible value limit](#limit) | `Limit` | `int64` | Shows that many images, then the count of the others. |\n| [Wrapping](#wrap) | `Wrap` | — | Wraps a list's images onto more lines. |\n| [Sorting](#sortable) | `Sortable` | — | Lets users sort by the column. |\n\n`Label` names the column; the setters that every column shares are in the [table package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/table)."
+     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Text alternative](#alt) | `Alt` | `string` or an `i18n.Label` | Describes the images for screen readers. |\n| [Decorative images](#decorative) | `Decorative` | — | Marks the images as adding nothing to the row. |\n| [Storage disk](#disk) | `Disk` | a disk's name | Reads the images from files on a disk. |\n| [File visibility](#visibility) | `Visibility` | `schema.FileVisibility` | Serves the files at public or signed URLs. |\n| [Fallback image](#default_url) | `DefaultURL` | a URL | Shows an image for records without one. |\n| [Image height](#image_height) | `ImageHeight` | `int64` pixels | Sets the images' height, 40 by default. |\n| [Image width](#image_width) | `ImageWidth` | `int64` pixels | Sets the images' width. |\n| [Image dimensions](#image_size) | `ImageSize` | `int64` pixels | Sets both. |\n| [Circular crop](#circular) | `Circular` | — | Crops the images round. |\n| [Square crop](#square) | `Square` | — | Crops the images square. |\n| [Image stack](#stacked) | `Stacked` | — | Overlaps a list's images. |\n| [Stack overlap](#overlap) | `Overlap` | `int64` pixels | How far each stacked image overlaps the last. |\n| [Stack ring](#ring) | `Ring` | `int64` pixels | The ring that sets stacked images apart. |\n| [Visible value limit](#limit) | `Limit` | `int64` | Shows that many images, then the count of the others. |\n| [Wrapping](#wrap) | `Wrap` | — | Wraps a list's images onto more lines. |\n| [Sorting](#sortable) | `Sortable` | — | Lets users sort by the column. |\n\n`Label` names the column; the setters that every column shares are in the [table package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/table)."
     },
     {
      "depth": 2,
@@ -8714,7 +8714,7 @@
     {
      "depth": 3,
      "heading": "File visibility",
-     "markdown": "`Visibility` chooses public URLs with `form.FileVisibilityPublic`, or signed ones with `form.FileVisibilityPrivate`, whatever the disk; the file upload field takes the same `form.FileVisibility`. Without `Disk`, the application's default disk holds the paths.\n\n```go title=\"admin/products.go\"\n\n// BucketPhotos reads the photos from a bucket at their public URLs.\nfunc BucketPhotos(p *models.Product) *table.ImageColumn {\n\treturn table.NewImageColumn(&p.Images).\n\t\tAlt(\"Product photo\").\n\t\tDisk(\"s3\").\n\t\tVisibility(form.FileVisibilityPublic)\n}\n\n```\n\n[`ImageColumn.Visibility` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#ImageColumn.Visibility)"
+     "markdown": "`Visibility` chooses public URLs with `schema.FileVisibilityPublic`, or signed ones with `schema.FileVisibilityPrivate`, whatever the disk; the file upload field takes the same `schema.FileVisibility`. Without `Disk`, the application's default disk holds the paths.\n\n```go title=\"admin/products.go\"\n\n// BucketPhotos reads the photos from a bucket at their public URLs.\nfunc BucketPhotos(p *models.Product) *table.ImageColumn {\n\treturn table.NewImageColumn(&p.Images).\n\t\tAlt(\"Product photo\").\n\t\tDisk(\"s3\").\n\t\tVisibility(schema.FileVisibilityPublic)\n}\n\n```\n\n[`ImageColumn.Visibility` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/table#ImageColumn.Visibility)"
     },
     {
      "depth": 3,
@@ -9928,6 +9928,282 @@
    ]
   },
   {
+   "page": "infolists/text-entry",
+   "title": "TextEntry",
+   "sections": [
+    {
+     "depth": 1,
+     "heading": "TextEntry",
+     "markdown": "Display text, badges, numbers, dates, lists and sanitized rich text from fields, relationships, aggregates or computed values.\n\n`entries.NewTextEntry` displays a read-only value from a model field, a calculation, a related record or an aggregate."
+    },
+    {
+     "depth": 2,
+     "heading": "Usage",
+     "markdown": "Pass `OrderInfolist` to the order resource's `Infolist` method. The order number takes a full row as a heading, the status shows as a badge and the customer's name comes through the `Customer` relationship. The placement time has an absolute tooltip and the notes take up to four lines.\n\n```go title=\"admin/orders.go\"\nimport (\n\t\"halogenhq.dev/halogen/entries\"\n\t\"halogenhq.dev/halogen/schema\"\n\t\"halogenhq.dev/halogen/table\"\n\n\t\"shop/models\"\n)\n\n// OrderInfolist shows an order's number as a heading over its status, its\n// customer, its total, how long ago it was placed and its notes.\nfunc OrderInfolist(o *models.Order) *entries.Infolist {\n\tvar labels []schema.ValueLabel\n\tvar colors []schema.ValueColor\n\tfor _, status := range models.OrderStatuses {\n\t\tlabels = append(labels, table.ValueLabel(status, status.Label()))\n\t\tcolors = append(colors, table.ValueColor(status, status.Color()))\n\t}\n\treturn entries.New(\n\t\tentries.NewTextEntry(&o.Number).\n\t\t\tHiddenLabel().\n\t\t\tPrefix(\"#\").\n\t\t\tSize(schema.TextSizeLG).\n\t\t\tWeight(schema.FontWeightSemibold).\n\t\t\tColumnSpanFull(),\n\t\tentries.NewTextEntry(&o.Status).\n\t\t\tBadge().\n\t\t\tLabels(labels...).\n\t\t\tColors(colors...),\n\t\tentries.NewRelationshipTextEntry(&o.Customer, \"name\").\n\t\t\tLabel(\"Customer\"),\n\t\tentries.NewTextEntry(&o.Total).Money(\"USD\"),\n\t\tentries.NewTextEntry(&o.PlacedAt).\n\t\t\tLabel(\"Placed\").\n\t\t\tSince().\n\t\t\tDateTimeTooltip(),\n\t\tentries.NewTextEntry(&o.Notes).\n\t\t\tLineClamp(4).\n\t\t\tPlaceholder(\"No notes\").\n\t\t\tColumnSpanFull(),\n\t)\n}\n\n```\n\n**Binds to:** a field of the probe, including a pointer for a nullable column and a list such as a `db.JSON[[]string]`, a column of a relationship's records, an aggregate's field and the result of `entries.NewComputedTextEntry`.\n\n**Checked at boot:** the field pointers, and the types that each formatter needs. Date setters need a `time.Time` or a `date.Date`, `Words`, `Markdown` and `HTML` need text, and `Bulleted` and `ExpandableLimitedList` need a list. The order number is a string even when it holds only digits.\n\n<details>\n<summary>A date on the order number</summary>\n\n```go title=\"admin/orders.go\"\n\n// InvalidDate shows the boot's problem with a date on a string.\nfunc InvalidDate(o *models.Order) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&o.Number).DateTime())\n}\n\n```\n\nWith `InvalidDate` as the orders' infolist, `laravel.New` returns:\n\n```text\nlaravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its infolist: the infolist's component 1: the number entry, whose type is string, shows a date, which only a time.Time or a date.Date column holds\n```\n\n</details>"
+    },
+    {
+     "depth": 2,
+     "heading": "Options",
+     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Prefix](#prefix) | `Prefix` | `string` or an `i18n.Label` | Puts text before a value. |\n| [Suffix](#suffix) | `Suffix` | `string` or an `i18n.Label` | Adds a unit or other trailing text. |\n| [Visible value limit](#limit) | `Limit` | `int` | Shortens by character count. |\n| [Word limit](#words) | `Words` | `int` | Stops at a word boundary. |\n| [Line limit](#line_clamp) | `LineClamp` | `int` | Caps the displayed lines. |\n| [Single line](#without_wrap) | `WithoutWrap` | None | Clips at the available width. |\n| [Size](#size) | `Size` | `schema.TextSize` | Chooses the text size. |\n| [Weight](#weight) | `Weight` | `schema.FontWeight` | Chooses the font weight. |\n| [Font family](#font_family) | `FontFamily` | `schema.FontFamily` | Selects a theme font. |\n| [Icon](#icon) | `Icon` | `schema.Icon` | Adds a symbol. |\n| [Icon color](#icon_color) | `IconColor` | `schema.Color` | Sets the symbol's tone. |\n| [Icon position](#icon_position) | `IconPosition` | `schema.IconPosition` | Places the symbol relative to the value. |\n| [Clipboard copying](#copyable) | `Copyable` | None | Lets users copy the value. |\n| [Badges](#badge) | `Badge` | None | Shows a badge for each item. |\n| [Fallback color](#color) | `Color` | `schema.Color` | Chooses a default tone. |\n| [Value colors](#colors) | `Colors` | `schema.ValueColor` pairs | Maps individual values to tones. |\n| [Value labels](#labels) | `Labels` | `schema.ValueLabel` pairs | Names stored values. |\n| [Calendar date](#date) | `Date` | None | Shows the date alone. |\n| [Date and time](#date_time) | `DateTime` | None | Includes both date and clock. |\n| [Clock time](#time) | `Time` | None | Shows the clock alone. |\n| [Relative time](#since) | `Since` | None | Describes elapsed or remaining time. |\n| [Date detail](#date_style) | `DateStyle` | `schema.DateStyle` | Chooses calendar detail. |\n| [Time detail](#time_style) | `TimeStyle` | `schema.DateStyle` | Chooses clock detail. |\n| [Calendar date tooltip](#date_tooltip) | `DateTooltip` | None | Gives the date on hover or focus. |\n| [Date and time tooltip](#date_time_tooltip) | `DateTimeTooltip` | None | Gives an absolute timestamp. |\n| [Clock time tooltip](#time_tooltip) | `TimeTooltip` | None | Gives the clock time. |\n| [Relative time tooltip](#since_tooltip) | `SinceTooltip` | None | Shows elapsed or remaining time. |\n| [Time zone](#timezone) | `Timezone` | an IANA zone | Displays a timestamp in a named zone. |\n| [Decimal places](#numeric) | `Numeric` | `int` | Fixes the number of fractional digits. |\n| [Currency](#money) | `Money` | an ISO 4217 code | Shows an amount in a currency. |\n| [Formatting locale](#locale) | `Locale` | a BCP 47 tag | Chooses the number conventions. |\n| [Lines of values](#list) | `List` | None | Starts each item on a line. |\n| [Bullet points](#bulleted) | `Bulleted` | None | Adds a bullet to each line. |\n| [Visible item limit](#limit_list) | `LimitList` | `int` | Counts items beyond the visible subset. |\n| [List expansion](#expandable_limited_list) | `ExpandableLimitedList` | None | Reveals or collapses remaining items. |\n| [Text separator](#separator) | `Separator` | `string` | Splits a string into display items. |\n| [Markdown](#markdown) | `Markdown` | None | Converts Markdown to safe HTML. |\n| [HTML](#html) | `HTML` | None | Displays sanitized HTML. |\n| [Attachments disk](#file_attachments_disk) | `FileAttachmentsDisk` | a disk's name | Resolves image paths in rich text. |\n| [Attachments visibility](#file_attachments_visibility) | `FileAttachmentsVisibility` | `schema.FileVisibility` | Chooses public or signed image links. |\n\nUse [entry options](entry-basics.md) for labels, grid position, access, links and actions."
+    },
+    {
+     "depth": 2,
+     "heading": "Text",
+     "markdown": "Pass the entries to `entries.New`. Each formatter changes how the value looks and leaves the record's value as it is. A prefix and a suffix take words or a [catalog label](../panels/languages.md#label-your-own-fields-from-a-catalog)."
+    },
+    {
+     "depth": 3,
+     "heading": "Prefix",
+     "markdown": "`Prefix` puts a number sign before an order number. The stored number stays the route key, without the sign.\n\n```go title=\"admin/orders.go\"\nentries.NewTextEntry(&o.Number).Prefix(\"#\"),\n```\n\n[`TextEntry.Prefix` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Prefix)"
+    },
+    {
+     "depth": 3,
+     "heading": "Suffix",
+     "markdown": "Put the leading space in `Suffix(\" units\")`, so the unit stands apart from the whole-number stock count.\n\n```go title=\"admin/products.go\"\nentries.NewTextEntry(&p.Stock).Numeric(0).Suffix(\" units\"),\n```\n\n[`TextEntry.Suffix` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Suffix)"
+    },
+    {
+     "depth": 3,
+     "heading": "Visible value limit",
+     "markdown": "`Limit(10)` cuts a product name after ten characters. Hover over the shortened name to read all of it.\n\n```go title=\"admin/products.go\"\n\n// ShortNameInfolist cuts the name after ten characters.\nfunc ShortNameInfolist(p *models.Product) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&p.Name).Limit(10))\n}\n\n```\n\n[`TextEntry.Limit` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Limit)"
+    },
+    {
+     "depth": 3,
+     "heading": "Word limit",
+     "markdown": "Use `Words` when a character limit would cut through a word. This entry shows the first two words and keeps the whole name in the tooltip.\n\n```go title=\"admin/products.go\"\n\n// TwoWordsInfolist cuts the name after two words.\nfunc TwoWordsInfolist(p *models.Product) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&p.Name).Words(2))\n}\n\n```\n\n[`TextEntry.Words` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Words)"
+    },
+    {
+     "depth": 3,
+     "heading": "Line limit",
+     "markdown": "`LineClamp` lets the text wrap up to a number of lines, from 1 to 255. These notes take one column and one visible line. The browser still receives all of the notes.\n\n```go title=\"admin/orders.go\"\n\n// NotesLineInfolist shows the first line of the notes in one column.\nfunc NotesLineInfolist(o *models.Order) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&o.Notes).LineClamp(1).ColumnSpan(1))\n}\n\n```\n\n[`TextEntry.LineClamp` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.LineClamp)"
+    },
+    {
+     "depth": 3,
+     "heading": "Single line",
+     "markdown": "Entries wrap by default. `WithoutWrap()` keeps the value on one line and clips it at the entry's edge.\n\n[`TextEntry.WithoutWrap` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.WithoutWrap)"
+    },
+    {
+     "depth": 3,
+     "heading": "Size",
+     "markdown": "The text is small by default. `schema.TextSizeLG` suits a product name that heads the page.\n\n```go title=\"admin/products.go\"\nentries.NewTextEntry(&p.Name).\n\tSize(schema.TextSizeLG).\n\tWeight(schema.FontWeightSemibold),\n```\n\n[`TextEntry.Size` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Size)"
+    },
+    {
+     "depth": 3,
+     "heading": "Weight",
+     "markdown": "`Weight` sets the emphasis apart from the size. The product name above uses `schema.FontWeightSemibold`.\n\n[`TextEntry.Weight` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Weight)"
+    },
+    {
+     "depth": 3,
+     "heading": "Font family",
+     "markdown": "A monospaced SKU makes its characters easier to compare. The theme supplies the font, and `Copyable` adds a button that copies it.\n\n```go title=\"admin/products.go\"\nentries.NewTextEntry(&p.SKU).\n\tLabel(\"SKU\").\n\tFontFamily(schema.FontFamilyMono).\n\tCopyable(),\n```\n\n[`TextEntry.FontFamily` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.FontFamily)"
+    },
+    {
+     "depth": 3,
+     "heading": "Icon",
+     "markdown": "Pass an [icon](../panels/icons.md) to `Icon`. A map pin marks the shipping country. For an icon that your asset module provides, use `schema.CustomIcon`.\n\n```go title=\"admin/orders.go\"\nentries.NewTextEntry(&o.ShippingCountry).\n\tLabel(\"Ships to\").\n\tIcon(schema.IconMapPin),\n```\n\n[`TextEntry.Icon` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Icon)"
+    },
+    {
+     "depth": 3,
+     "heading": "Icon color",
+     "markdown": "`IconColor(schema.ColorSuccess)` colors the pin and leaves the text as it is. Without it, the icon takes the muted text color.\n\n```go title=\"admin/orders.go\"\n\n// GreenPinInfolist colors the destination's pin.\nfunc GreenPinInfolist(o *models.Order) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&o.ShippingCountry).\n\t\tIcon(schema.IconMapPin).\n\t\tIconColor(schema.ColorSuccess))\n}\n\n```\n\n[`TextEntry.IconColor` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.IconColor)"
+    },
+    {
+     "depth": 3,
+     "heading": "Icon position",
+     "markdown": "The pin comes before the value by default. `schema.IconPositionAfter` moves it after the country.\n\n```go title=\"admin/orders.go\"\n\n// PinAfterInfolist puts the pin after the destination.\nfunc PinAfterInfolist(o *models.Order) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&o.ShippingCountry).\n\t\tIcon(schema.IconMapPin).\n\t\tIconPosition(schema.IconPositionAfter))\n}\n\n```\n\n[`TextEntry.IconPosition` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.IconPosition)"
+    },
+    {
+     "depth": 3,
+     "heading": "Clipboard copying",
+     "markdown": "`Copyable()` gives the reader a named button beside the value, as on the [SKU](#font_family). The panel confirms the copy.\n\n[`TextEntry.Copyable` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Copyable)"
+    },
+    {
+     "depth": 2,
+     "heading": "Badges and colors",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "Badges",
+     "markdown": "`Badge()` sets a status apart from the text around it. A badge starts gray. Here each status takes its words and its color from `models.OrderStatuses`.\n\n```go title=\"admin/orders.go\"\nentries.NewTextEntry(&o.Status).\n\tBadge().\n\tLabels(labels...).\n\tColors(colors...),\n```\n\n[`TextEntry.Badge` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Badge)"
+    },
+    {
+     "depth": 3,
+     "heading": "Fallback color",
+     "markdown": "`Color` covers the values that have no color of their own in `Colors`. This entry shows every product name in `schema.ColorSuccess`.\n\n```go title=\"admin/products.go\"\n\n// GreenNameInfolist shows the name in green.\nfunc GreenNameInfolist(p *models.Product) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&p.Name).Color(schema.ColorSuccess))\n}\n\n```\n\n[`TextEntry.Color` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Color)"
+    },
+    {
+     "depth": 3,
+     "heading": "Value colors",
+     "markdown": "Pass `table.ValueColor` pairs of a value and a `schema.Color` to `Colors`. A later pair replaces an earlier one for the same value. Build them from the same list as the table's, so the list and the View page share one palette.\n\n[`TextEntry.Colors` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Colors)"
+    },
+    {
+     "depth": 3,
+     "heading": "Value labels",
+     "markdown": "Pass `table.ValueLabel` pairs of a value and its words to `Labels`. A value without a pair shows as stored, and the last pair for a value wins. A value that isn't text, a number or a boolean fails the boot, in a label's pair or a color's.\n\n[`TextEntry.Labels` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Labels)"
+    },
+    {
+     "depth": 2,
+     "heading": "Dates and times",
+     "markdown": "The request's locale writes the date. For a timestamp, the viewer's [time zone](../panels/time-zones.md) also decides which day and time the entry shows."
+    },
+    {
+     "depth": 3,
+     "heading": "Calendar date",
+     "markdown": "`Date()` shows the day the customer placed the order, without the clock.\n\n```go title=\"admin/orders.go\"\n\n// PlacedDayInfolist shows the day the order was placed.\nfunc PlacedDayInfolist(o *models.Order) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&o.PlacedAt).Date())\n}\n\n```\n\n[`TextEntry.Date` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Date)"
+    },
+    {
+     "depth": 3,
+     "heading": "Date and time",
+     "markdown": "Use `DateTime()` when the exact time of the shipment matters. A placeholder covers an order whose `ShippedAt` is nil.\n\n```go title=\"admin/orders.go\"\nentries.NewTextEntry(&o.ShippedAt).\n\tDateTime().\n\tPlaceholder(\"Not shipped yet\"),\n```\n\n[`TextEntry.DateTime` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.DateTime)"
+    },
+    {
+     "depth": 3,
+     "heading": "Clock time",
+     "markdown": "`Time()` keeps only the clock of `PlacedAt`. The locale decides how to write the hour.\n\n```go title=\"admin/orders.go\"\n\n// PlacedTimeInfolist shows the time of day the order was placed.\nfunc PlacedTimeInfolist(o *models.Order) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&o.PlacedAt).Time())\n}\n\n```\n\n[`TextEntry.Time` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Time)"
+    },
+    {
+     "depth": 3,
+     "heading": "Relative time",
+     "markdown": "`Since()` describes the distance from the time the page renders, such as **3 days ago**. Hover for the absolute date and time.\n\n[`TextEntry.Since` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Since)"
+    },
+    {
+     "depth": 3,
+     "heading": "Date detail",
+     "markdown": "Choose `schema.DateStyleShort`, `DateStyleMedium`, `DateStyleLong` or `DateStyleFull`. The default is medium. This entry spells out the month.\n\n```go title=\"admin/orders.go\"\n\n// LongDateInfolist spells out the month of the day placed.\nfunc LongDateInfolist(o *models.Order) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&o.PlacedAt).\n\t\tDate().\n\t\tDateStyle(schema.DateStyleLong))\n}\n\n```\n\n[`TextEntry.DateStyle` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.DateStyle)"
+    },
+    {
+     "depth": 3,
+     "heading": "Time detail",
+     "markdown": "`TimeStyle` sets the clock of `Time()` and `DateTime()`. The default, short, leaves out seconds, and `schema.DateStyleMedium` shows them.\n\n```go title=\"admin/orders.go\"\n\n// SecondsInfolist shows the time placed with its seconds.\nfunc SecondsInfolist(o *models.Order) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&o.PlacedAt).\n\t\tTime().\n\t\tTimeStyle(schema.DateStyleMedium))\n}\n\n```\n\n[`TextEntry.TimeStyle` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.TimeStyle)"
+    },
+    {
+     "depth": 3,
+     "heading": "Calendar date tooltip",
+     "markdown": "`DateTooltip()` shows the calendar date on hover or focus and leaves the value as it is.\n\n[`TextEntry.DateTooltip` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.DateTooltip)"
+    },
+    {
+     "depth": 3,
+     "heading": "Date and time tooltip",
+     "markdown": "Pair `DateTimeTooltip()` with a relative placement time, so the reader can check the exact date and time.\n\n```go title=\"admin/orders.go\"\nentries.NewTextEntry(&o.PlacedAt).Since().DateTimeTooltip(),\n```\n\n[`TextEntry.DateTimeTooltip` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.DateTimeTooltip)"
+    },
+    {
+     "depth": 3,
+     "heading": "Clock time tooltip",
+     "markdown": "Use `TimeTooltip()` beside a calendar date when the time of day matters less.\n\n[`TextEntry.TimeTooltip` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.TimeTooltip)"
+    },
+    {
+     "depth": 3,
+     "heading": "Relative time tooltip",
+     "markdown": "Pair `SinceTooltip()` with an absolute timestamp to show the elapsed time on hover or focus.\n\n[`TextEntry.SinceTooltip` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.SinceTooltip)"
+    },
+    {
+     "depth": 3,
+     "heading": "Time zone",
+     "markdown": "An IANA zone shows a shipment in the warehouse's time. This entry uses `America/Chicago`, whatever the viewer's zone.\n\n```go title=\"admin/orders.go\"\nentries.NewTextEntry(&o.ShippedAt).\n\tLabel(\"Shipped, warehouse time\").\n\tDateTime().\n\tTimezone(\"America/Chicago\"),\n```\n\nA zone outside the IANA database fails the boot. A calendar date and a wall time describe no instant to shift, so the boot refuses a zone on them:\n\n```text\nthe <entry> entry holds a date, which no time zone shifts: drop Timezone\n```\n\n[`TextEntry.Timezone` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Timezone)"
+    },
+    {
+     "depth": 2,
+     "heading": "Numbers",
+     "markdown": ""
+    },
+    {
+     "depth": 3,
+     "heading": "Decimal places",
+     "markdown": "`Numeric` fixes the number of decimal places. The price shows two, with the separators of the formatting locale.\n\n```go title=\"admin/products.go\"\n\n// PriceInfolist shows the price with two decimal places.\nfunc PriceInfolist(p *models.Product) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&p.Price).Numeric(2))\n}\n\n```\n\n[`TextEntry.Numeric` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Numeric)"
+    },
+    {
+     "depth": 3,
+     "heading": "Currency",
+     "markdown": "Pass `Money` an ISO 4217 code, in either case. Anything other than three ASCII letters fails the boot. The currency sets the precision unless `Numeric` sets it too.\n\n```go title=\"admin/orders.go\"\nentries.NewTextEntry(&o.Total).Money(\"USD\"),\n```\n\n[`TextEntry.Money` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Money)"
+    },
+    {
+     "depth": 3,
+     "heading": "Formatting locale",
+     "markdown": "This entry writes the total as US English does. `Locale` takes a BCP 47 tag, and a malformed tag fails the boot. The entry's label still follows the panel's language.\n\n```go title=\"admin/orders.go\"\n\n// USTotalInfolist writes the total as US English does, whatever the\n// viewer's language.\nfunc USTotalInfolist(o *models.Order) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&o.Total).Money(\"USD\").Locale(\"en-US\"))\n}\n\n```\n\n[`TextEntry.Locale` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Locale)"
+    },
+    {
+     "depth": 2,
+     "heading": "Lists",
+     "markdown": "A stored or computed list shows on lines or as bullets. A relationship to several records shows the same way."
+    },
+    {
+     "depth": 3,
+     "heading": "Lines of values",
+     "markdown": "A customer's tags show separated by commas. `List()` gives each tag a line of its own.\n\n```go title=\"admin/customers.go\"\n\n// TagLinesInfolist puts each of the customer's tags on a line.\nfunc TagLinesInfolist(c *models.Customer) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&c.Tags).List())\n}\n\n```\n\n[`TextEntry.List` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.List)"
+    },
+    {
+     "depth": 3,
+     "heading": "Bullet points",
+     "markdown": "`Bulleted()` on the same field starts each line with a marker.\n\n```go title=\"admin/customers.go\"\n\n// TagBulletsInfolist shows the customer's tags as bullet points.\nfunc TagBulletsInfolist(c *models.Customer) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&c.Tags).Bulleted())\n}\n\n```\n\n[`TextEntry.Bulleted` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Bulleted)"
+    },
+    {
+     "depth": 3,
+     "heading": "Visible item limit",
+     "markdown": "In the customer's infolist, show the first five order numbers as badges. `LimitList` counts the rest. The response still holds every number.\n\n```go title=\"admin/customers.go\"\nentries.NewRelationshipTextEntry(&c.Orders, \"number\").\n\tLabel(\"Orders\").\n\tBadge().\n\tPrefix(\"#\").\n\tLimitList(5).\n\tExpandableLimitedList(),\n```\n\n[`TextEntry.LimitList` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.LimitList)"
+    },
+    {
+     "depth": 3,
+     "heading": "List expansion",
+     "markdown": "Add `ExpandableLimitedList()` beside `LimitList`, so the reader can show and hide the remaining badges without another request.\n\n[`TextEntry.ExpandableLimitedList` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.ExpandableLimitedList)"
+    },
+    {
+     "depth": 3,
+     "heading": "Text separator",
+     "markdown": "A product keeps its keywords in one string. `Separator` splits it at commas, trims each item and drops the empty ones. The entry shows the keywords as badges.\n\n```go title=\"admin/products.go\"\nentries.NewTextEntry(&p.Keywords).\n\tSeparator(\",\").\n\tBadge().\n\tPlaceholder(\"No keywords\"),\n```\n\n[`TextEntry.Separator` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Separator)"
+    },
+    {
+     "depth": 2,
+     "heading": "Markdown and HTML",
+     "markdown": "The server sanitizes rich text before it sends the entry's state. The rich editor's allow-list keeps the formatting that the editor writes and drops anything that runs. [Content Security Policy](../deployment/csp.md) covers the browser's rules."
+    },
+    {
+     "depth": 3,
+     "heading": "Markdown",
+     "markdown": "The notes take the grid's full width. `Markdown()` turns their text into HTML before the sanitizer runs.\n\n```go title=\"admin/orders.go\"\n\n// MarkdownNotesInfolist renders the notes' Markdown across the grid.\nfunc MarkdownNotesInfolist(o *models.Order) *entries.Infolist {\n\treturn entries.New(entries.NewTextEntry(&o.Notes).Markdown().ColumnSpanFull())\n}\n\n```\n\n[`TextEntry.Markdown` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.Markdown)"
+    },
+    {
+     "depth": 3,
+     "heading": "HTML",
+     "markdown": "A product's description is HTML, which `HTML()` shows as it is, sanitized. The full-width entry shows **Not written yet** for a product without one.\n\n```go title=\"admin/products.go\"\nentries.NewTextEntry(&p.Description).\n\tHTML().\n\tPlaceholder(\"Not written yet\").\n\tColumnSpanFull(),\n```\n\n[`TextEntry.HTML` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.HTML)"
+    },
+    {
+     "depth": 3,
+     "heading": "Attachments disk",
+     "markdown": "A [RichEditor](../forms/rich-editor.md) stores the path of an attached image in the `data-id` of its `<img>`. Set `FileAttachmentsDisk` beside `HTML()` to the disk that the editor uses, and the entry puts each path's URL in the image's `src`. An image without a `data-id` keeps its `src`.\n\nThe `public` disk gives public URLs, and any other disk signed URLs that last 30 minutes. Use it on content that a rich editor saved, whose save keeps only the paths of the images that the record holds.\n\n[`TextEntry.FileAttachmentsDisk` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.FileAttachmentsDisk)"
+    },
+    {
+     "depth": 3,
+     "heading": "Attachments visibility",
+     "markdown": "Pass `schema.FileVisibilityPublic` or `schema.FileVisibilityPrivate` to `FileAttachmentsVisibility`, as the editor's `FileAttachmentsVisibility` does. With a visibility and no disk, the entry reads from the default disk.\n\n[`TextEntry.FileAttachmentsVisibility` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.FileAttachmentsVisibility)"
+    },
+    {
+     "depth": 2,
+     "heading": "Relationship values",
+     "markdown": "`entries.NewRelationshipTextEntry` takes a pointer to a relationship's field of the probe and a column of the related model. The entry's name joins them with two underscores, `category__name`.\n\n```go title=\"admin/products.go\"\nentries.NewRelationshipTextEntry(&p.Category, \"name\").\n\tLabel(\"Category\"),\n```\n\nEach relationship loads in a batch with the record. The related model's resource in the panel applies its scope and its `ViewAny`, and a user whom it denies sees the placeholder. A relationship to several records gives a list.\n\nThe boot checks that the pointer is a relationship's field and that the related model has the column.\n\n[`entries.NewRelationshipTextEntry` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#NewRelationshipTextEntry)"
+    },
+    {
+     "depth": 2,
+     "heading": "Computed values",
+     "markdown": "Give `entries.NewComputedTextEntry` a name apart from the form's fields and a function over the record. The value that it returns decides what the formatters show. This entry subtracts the cost from the price when the product has a cost, and shows to whom may see the cost.\n\n```go title=\"admin/products.go\"\nentries.NewComputedTextEntry(\"margin\", func(product *models.Product) any {\n\tif product.Cost == nil {\n\t\treturn nil\n\t}\n\treturn product.Price.Sub(*product.Cost)\n}).\n\tMoney(\"USD\").\n\tPlaceholder(\"No cost set\").\n\tVisibleFor(policies.ViewProductCost),\n```\n\nRead the record's own fields in the function. For what other records hold, use a relationship or an aggregate. A function over another model fails the boot.\n\n[`entries.NewComputedTextEntry` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#NewComputedTextEntry)"
+    },
+    {
+     "depth": 2,
+     "heading": "Aggregates",
+     "markdown": "Over the order's `Items`, count the lines, sum their quantities, average their unit prices and check for any line. A line of three units adds one to the line count and three to the unit count.\n\n```go title=\"admin/orders.go\"\n\n// LinesInfolist counts an order's lines and units, averages their prices and\n// says whether it has any.\nfunc LinesInfolist(o *models.Order) *entries.Infolist {\n\treturn entries.New(\n\t\tentries.NewCountTextEntry(&o.Items).Label(\"Order lines\"),\n\t\tentries.NewSumTextEntry(&o.Items, \"quantity\").Label(\"Units\"),\n\t\tentries.NewAvgTextEntry(&o.Items, \"unit_price\").\n\t\t\tLabel(\"Average line price\").\n\t\t\tMoney(\"USD\"),\n\t\tentries.NewExistsTextEntry(&o.Items).Label(\"Has items\"),\n\t)\n}\n\n```\n\n| Constructor | Field | Result |\n|---|---|---|\n| `NewCountTextEntry` | `*int64`, `model:\"count\"` | How many records |\n| `NewSumTextEntry` | `*int64`, `model:\"sum=items.quantity\"` | The column's sum, 0 for no records |\n| `NewAvgTextEntry` | `*float64`, `model:\"avg=items.unit_price\"` | The average, or the placeholder when no value counts |\n| `NewExistsTextEntry` | `*bool`, `model:\"exists=items\"` | Whether any record matches |\n\nThe View page's query computes each aggregate with a subquery and loads no item. A [lazy section](entry-basics.md#sectionlazy) computes it with that section's query. A related resource that soft deletes leaves its trashed records out.\n\nLaravel for Go loads an aggregate into the model's field that its tag names, as [table aggregates](../tables/text-column.md) do. A missing field fails the boot, with the field to add:\n\n```text\nOrder has no field for the avg of its items: add ItemsAvgUnitPrice *float64 `json:\"items_avg_unit_price,omitzero\" model:\"avg=items.unit_price\"`\n```\n\nAn aggregate entry belongs to the resource's infolist. A form's fails the boot:\n\n```text\nthe items_count entry aggregates related records, which the View page loads with its record: put it in the resource's Infolist\n```\n\n[`entries.NewCountTextEntry` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#NewCountTextEntry)"
+    },
+    {
+     "depth": 2,
+     "heading": "Testing",
+     "markdown": "The [View test](../testing/resources.md) creates a product, opens it by its slug as an admin and checks the name before formatting. Read a related, aggregate or computed entry's state by its name too. Compare decimals as strings and timestamps in RFC 3339 form.\n\n```go title=\"tests/products_test.go\"\nimport (\n\t\"testing\"\n\n\t\"halogenhq.dev/halogen/halogentest\"\n\n\t\"shop/database/factories\"\n\t\"shop/models\"\n\t\"shop/tests\"\n)\n\nfunc TestAProductShowsItsName(t *testing.T) {\n\tclient := tests.New(t)\n\tadmin := client.Create(factories.User)\n\tproduct := client.Create(factories.Product, func(p *models.Product) {\n\t\tp.Name = \"Aria Wireless Headphones\"\n\t})\n\n\thalogentest.ReadInfolist(t, client.ActingAs(&admin).Get(\"/admin/products/\"+product.Slug).AssertOK()).\n\t\tAssertInfolistEntryState(\"name\", \"Aria Wireless Headphones\")\n}\n\n```"
+    },
+    {
+     "depth": 2,
+     "heading": "See also",
+     "markdown": "- How-to: [Add a View page](../resources/view-page.md)\n- Reference: [Entry basics](entry-basics.md)\n- Explanation: [Infolists](index.md)\n- Testing: [Test resource pages and writes](../testing/resources.md)"
+    }
+   ]
+  },
+  {
    "page": "infolists/icon-entry",
    "title": "IconEntry",
    "sections": [
@@ -10045,7 +10321,7 @@
     {
      "depth": 2,
      "heading": "Options",
-     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Text alternative](#alt) | `Alt` | `string` or an `i18n.Label` | Describes each photo. |\n| [Decorative images](#decorative) | `Decorative` | None | Gives redundant images empty alternative text. |\n| [Storage disk](#disk) | `Disk` | a disk's name | Resolves paths on a named disk. |\n| [File visibility](#visibility) | `Visibility` | `form.FileVisibility` | Chooses public or signed links. |\n| [Missing file checks](#check_file_existence) | `CheckFileExistence` | None | Skips files missing from storage. |\n| [Fallback image](#default_url) | `DefaultURL` | a URL | Shows an image when the entry has none. |\n| [Size](#size) | `Size` | `uint16` | Sets the height in CSS pixels. |\n| [Image width](#image_width) | `ImageWidth` | `uint16` | Sets the width in CSS pixels. |\n| [Circular crop](#circular) | `Circular` | None | Displays a circle. |\n| [Square crop](#square) | `Square` | None | Displays a square. |\n| [Image stack](#stacked) | `Stacked` | None | Overlaps photos in a list. |\n| [Visible value limit](#limit) | `Limit` | `int` | Shows the first images and counts the rest. |\n| [Stack ring](#ring) | `Ring` | `uint8` | Sets the ring's thickness. |\n| [Stack overlap](#overlap) | `Overlap` | `uint8` | Sets how far photos overlap. |\n| [Wrapping](#wrap) | `Wrap` | None | Allows another line of images. |\n\nUse [entry options](entry-basics.md) for a label, empty message and grid placement."
+     "markdown": "| Option | Method | Takes | Does |\n|---|---|---|---|\n| [Text alternative](#alt) | `Alt` | `string` or an `i18n.Label` | Describes each photo. |\n| [Decorative images](#decorative) | `Decorative` | None | Gives redundant images empty alternative text. |\n| [Storage disk](#disk) | `Disk` | a disk's name | Resolves paths on a named disk. |\n| [File visibility](#visibility) | `Visibility` | `schema.FileVisibility` | Chooses public or signed links. |\n| [Missing file checks](#check_file_existence) | `CheckFileExistence` | None | Skips files missing from storage. |\n| [Fallback image](#default_url) | `DefaultURL` | a URL | Shows an image when the entry has none. |\n| [Size](#size) | `Size` | `uint16` | Sets the height in CSS pixels. |\n| [Image width](#image_width) | `ImageWidth` | `uint16` | Sets the width in CSS pixels. |\n| [Circular crop](#circular) | `Circular` | None | Displays a circle. |\n| [Square crop](#square) | `Square` | None | Displays a square. |\n| [Image stack](#stacked) | `Stacked` | None | Overlaps photos in a list. |\n| [Visible value limit](#limit) | `Limit` | `int` | Shows the first images and counts the rest. |\n| [Stack ring](#ring) | `Ring` | `uint8` | Sets the ring's thickness. |\n| [Stack overlap](#overlap) | `Overlap` | `uint8` | Sets how far photos overlap. |\n| [Wrapping](#wrap) | `Wrap` | None | Allows another line of images. |\n\nUse [entry options](entry-basics.md) for a label, empty message and grid placement."
     },
     {
      "depth": 2,
@@ -10075,7 +10351,7 @@
     {
      "depth": 3,
      "heading": "File visibility",
-     "markdown": "Pass `form.FileVisibilityPublic` or `form.FileVisibilityPrivate` to `Visibility` to override how the URLs are made. With a visibility alone, the entry reads the application's default disk. Check [storage permissions](../deployment/files.md) separately.\n\n[`ImageEntry.Visibility` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#ImageEntry.Visibility)"
+     "markdown": "Pass `schema.FileVisibilityPublic` or `schema.FileVisibilityPrivate` to `Visibility` to override how the URLs are made. With a visibility alone, the entry reads the application's default disk. Check [storage permissions](../deployment/files.md) separately.\n\n[`ImageEntry.Visibility` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#ImageEntry.Visibility)"
     },
     {
      "depth": 3,
@@ -15338,12 +15614,12 @@
     {
      "depth": 2,
      "heading": "The Go module",
-     "markdown": "The module is `halogenhq.dev/halogen`, and its root package is `halogen`. Each other package's import path is the module path followed by its name. One module version gives the application its builders, schema types and renderer package together.\n\n| Package | Responsibility |\n|---|---|\n| `halogen` | Panel registration, resources, pages and integration with Laravel |\n| `react` | The renderer package and its embedded assets, which `Renderer(react.New())` chooses on the panel |\n| `schema` | The versioned document types, shared props, page props, enums such as `Operation`, `Status` and `IconAlias`, and `Nullable[T]` for values that distinguish absence from null |\n| `console` | Halogen's commands, which `console.New` registers as a package |"
+     "markdown": "The module is `halogenhq.dev/halogen`, and its root package is `halogen`. Each other package's import path is the module path followed by its name. One module version gives the application its builders, schema types and renderer package together.\n\n| Package | Responsibility |\n|---|---|\n| `halogen` | Panel registration, resources, pages and integration with Laravel |\n| `react` | The renderer package and its embedded assets, which `Renderer(react.New())` chooses on the panel |\n| `schema` | The versioned document types, shared props, page props, enums such as `Operation`, `Status`, `IconAlias` and `FileVisibility`, and `Nullable[T]` for values that distinguish absence from null |\n| `console` | Halogen's commands, which `console.New` registers as a package |"
     },
     {
      "depth": 2,
      "heading": "Server modules",
-     "markdown": "Each path below is relative to the module. Application code imports these public packages, and never the module's `internal` ones.\n\n| Package | What to look up |\n|---|---|\n| `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |\n| `activitylog` | The database log and its entries |\n| `accounts` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |\n| `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |\n| `databasenotifications` | `New` creates the storage for the [notification drawer](../notifications/index.md) |\n| `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `NewMessage` and `StoredMessage`, and `NewChannel` returns the notification channel that delivers their mentions and replies |\n| `doctor` | The report returned by a panel checkup |\n| `entries` | [Infolists](../infolists/index.md) and their read-only entries |\n| `export`, `export/xlsx` | Export columns, CSV and workbook output |\n| `form` | [Fields](../forms/index.md), layouts, expressions, validation rules, `FileVisibility` and `FormData`, the record and input that the write hooks receive |\n| `halogentest` | [Feature test helpers](../testing/index.md), the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema` and `AssertStoreConforms` |\n| `i18n` | [Catalogs and labels](../panels/languages.md), `Words`, which a setter of shown text takes, the request's locale and [time zone](../panels/time-zones.md) |\n| `imports` | Column mapping and validation for imported records |\n| `navigation` | Groups, links, the navigation builder and [menu items](../panels/user-menu.md) |\n| `richcontent` | Rich-text blocks, mentions, merge tags and rendering |\n| `savedviews` | `New` creates the storage of saved list settings and the changes to them |\n| `table` | [Columns, filters and list controls](../tables/index.md) |\n| `tenancy` | [Store membership](../tenancy/set-up.md), `Key`, `URL` and `BillingProvider[T]` |\n| `widgets` | [Stats and charts](../widgets/index.md), the widget context and the resource pages a widget shows on |"
+     "markdown": "Each path below is relative to the module. Application code imports these public packages, and never the module's `internal` ones.\n\n| Package | What to look up |\n|---|---|\n| `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |\n| `activitylog` | The database log and its entries |\n| `accounts` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |\n| `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |\n| `databasenotifications` | `New` creates the storage for the [notification drawer](../notifications/index.md) |\n| `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `NewMessage` and `StoredMessage`, and `NewChannel` returns the notification channel that delivers their mentions and replies |\n| `doctor` | The report returned by a panel checkup |\n| `entries` | [Infolists](../infolists/index.md) and their read-only entries |\n| `export`, `export/xlsx` | Export columns, CSV and workbook output |\n| `form` | [Fields](../forms/index.md), layouts, expressions, validation rules and `FormData`, the record and input that the write hooks receive |\n| `halogentest` | [Feature test helpers](../testing/index.md), the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema` and `AssertStoreConforms` |\n| `i18n` | [Catalogs and labels](../panels/languages.md), `Words`, which a setter of shown text takes, the request's locale and [time zone](../panels/time-zones.md) |\n| `imports` | Column mapping and validation for imported records |\n| `navigation` | Groups, links, the navigation builder and [menu items](../panels/user-menu.md) |\n| `richcontent` | Rich-text blocks, mentions, merge tags and rendering |\n| `savedviews` | `New` creates the storage of saved list settings and the changes to them |\n| `table` | [Columns, filters and list controls](../tables/index.md) |\n| `tenancy` | [Store membership](../tenancy/set-up.md), `Key`, `URL` and `BillingProvider[T]` |\n| `widgets` | [Stats and charts](../widgets/index.md), the widget context and the resource pages a widget shows on |"
     },
     {
      "depth": 2,
@@ -17017,7 +17293,7 @@
     {
      "depth": 2,
      "heading": "Update the remaining calls",
-     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** your application uses one of these.\n\n**How you'll notice** The compiler reports each one.\n\n**What to do** Replace it.\n\n| 0.3 | 0.4 |\n|---|---|\n| A field passed as `any` to `DefaultSort`, `DeriveFrom`, `StoreFileNamesIn`, `BadgeCount`, `Removing`, `TextColumn.Description`, `NewCopyClientAction` or `NewSetClientAction` | A pointer to a field of the probe, such as `&p.Name` |\n| `r.ValidateInInto(bag, &input, ..)` | `r.ValidateIntoBag(bag, &input, ..)` |\n| `r.OnFinish(fn)` | `r.AfterResponse(fn)` |\n| `GroupLabel()` of a cluster and `Label()` of a group, as a `string` | An `i18n.Label` |\n| A getter of `navigation.Item` or `navigation.MenuItem`, such as `Label()`, `GroupLabel()` or `Resolve(ctx)`, and `Builder.All()` | None. Read the `panel.navigation` prop of a page in a test |\n| `translator.Version(locale)` on an `i18n.Translator` | None |\n\nCompare the files that the generators wrote with a fresh copy. The templates of the panel, a widget, a registration page and the plugins' tests changed with these calls."
+     "markdown": "**Likelihood of impact** Low\n\n**You're affected if** your application uses one of these.\n\n**How you'll notice** The compiler reports each one.\n\n**What to do** Replace it.\n\n| 0.3 | 0.4 |\n|---|---|\n| A field passed as `any` to `DefaultSort`, `DeriveFrom`, `StoreFileNamesIn`, `BadgeCount`, `Removing`, `TextColumn.Description`, `NewCopyClientAction` or `NewSetClientAction` | A pointer to a field of the probe, such as `&p.Name` |\n| `r.ValidateInInto(bag, &input, ..)` | `r.ValidateIntoBag(bag, &input, ..)` |\n| `r.OnFinish(fn)` | `r.AfterResponse(fn)` |\n| `GroupLabel()` of a cluster and `Label()` of a group, as a `string` | An `i18n.Label` |\n| A getter of `navigation.Item` or `navigation.MenuItem`, such as `Label()`, `GroupLabel()` or `Resolve(ctx)`, and `Builder.All()` | None. Read the `panel.navigation` prop of a page in a test |\n| `translator.Version(locale)` on an `i18n.Translator` | None |\n| `form.FileVisibility`, `form.FileVisibilityPublic` and `form.FileVisibilityPrivate` | `schema.FileVisibility`, `schema.FileVisibilityPublic` and `schema.FileVisibilityPrivate` |\n\nCompare the files that the generators wrote with a fresh copy. The templates of the panel, a widget, a registration page and the plugins' tests changed with these calls."
     },
     {
      "depth": 2,

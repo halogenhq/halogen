@@ -7,6 +7,7 @@ import (
 
 	entrybasics "shop/docs/infolists/entry-basics/admin"
 	imageentry "shop/docs/infolists/image-entry/admin"
+	textentry "shop/docs/infolists/text-entry/admin"
 )
 
 func TestInfolistSamplesWithoutPreviewsBoot(t *testing.T) {
@@ -25,6 +26,11 @@ func TestInfolistSamplesWithoutPreviewsBoot(t *testing.T) {
 		"infolists/image-entry/6":   productInfolist(imageentry.CheckedPhotosInfolist),
 		"infolists/image-entry/7":   productInfolist(imageentry.FallbackPhotoInfolist),
 		"infolists/image-entry/8":   productInfolist(imageentry.RingedPhotosInfolist),
+		"infolists/text-entry/21":   orderInfolist(textentry.PlacedAgoInfolist),
+		"infolists/text-entry/26":   orderInfolist(textentry.USTotalInfolist),
+		"infolists/text-entry/31":   orderInfolist(textentry.MarkdownNotesInfolist),
+		"infolists/text-entry/35":   productInfolist(textentry.MarginInfolist),
+		"infolists/text-entry/36":   orderInfolist(textentry.LinesInfolist),
 	} {
 		t.Run(id, func(t *testing.T) {
 			halogentest.AssertResourceBoots(t, build())
