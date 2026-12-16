@@ -50,6 +50,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: passkeys as a second factor. `accounts.NewPasskeyAuthentication` offers them, and `halogentest.NewFakeAuthenticator` adds one and answers with it in a test.
 - Go's `i18n.Translator.Label` gives the label of a message, which each request reads in its locale.
 - Go's `form.NewHasManyRepeater` edits the records of a has-many relationship as the items of a form. `OrderColumn` stores their order, and `AfterCreate`, `AfterSave`, `BeforeDelete` and `AfterDelete` run around each record's write.
+- Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
+- Go: `halogentest.NewFakeIdentityProvider` signs ID-JAGs and gives its JWK set, and `halogentest.NewFakeExportFormat` records the files that an export writes with it.
 
 ### Changed
 
@@ -176,6 +178,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go: `Prepare` of an `accounts.MultiFactorAuthenticationProvider` returns an `accounts.Prepared` beside its error, and `passkey` is the ID of a built-in provider.
 - Go: a panel's confirm-password page asks for the factor of a plugin or of the host's own, as Rust's does, where it asked for the password.
 - Go: the account pages lay their forms out in one column unless the form sets its own, as Rust's do.
+- **Breaking:** Go: the panel refuses to boot with a theme that loads a file its module lacks, one of the public directory, or one of an origin that the panel's Content Security Policy doesn't allow.
+- Go: a change to a stylesheet that a theme imports changes the panel's Inertia version.
 - The selection bar lies on the card's surface, with its bulk actions outlined beside the count, the destructive ones last, and a selected row is grey with a bar in the primary at its start, as a selected card has a border in the primary.
 
 ### Fixed
