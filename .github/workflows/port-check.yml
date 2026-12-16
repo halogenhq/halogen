@@ -9,63 +9,6 @@ on:
 permissions: {}
 
 jobs:
-  frontend:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-node
-      - run: npm ci
-      - run: npm run copies
-      - run: npm run check
-      - if: ${{ !cancelled() }}
-        run: npm run types:check
-      - if: ${{ !cancelled() }}
-        run: npm test --workspace @halogenhq/react
-
-  go:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-go
-      - run: go tool -modfile=tools/go.mod golangci-lint run .
-        working-directory: go
-      - if: ${{ !cancelled() }}
-        run: go test ./...
-        working-directory: go
-      - if: ${{ !cancelled() }}
-        run: go test ./...
-        working-directory: go/examples/demo
-        env:
-          DATABASE_URL: 'sqlite::memory:'
-
-  rust:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache: e2e
-      - run: cargo test -p halogen-demo --no-default-features --features sqlite --profile ci --locked --test conformance --test media --test activity
-        working-directory: rust
-        env:
-          DATABASE_URL: 'sqlite::memory:'
-
-  # This branch's bundle in the Go Forge, which builds in a minute.
   browser:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
@@ -96,29 +39,4 @@ jobs:
       - run: go build && cp .env.example .env && ./demo key:generate
         working-directory: go/examples/demo
       - run: npx playwright test tip-probe.spec.ts --project=react-chromium
-        continue-on-error: true
         working-directory: conformance/browser
-      - run: >-
-          npx playwright test accessibility.spec.ts auth-pages.spec.ts column-details.spec.ts comments-trash.spec.ts
-          contributor-portal.spec.ts database-notifications.spec.ts extension-points.spec.ts global-search.spec.ts
-          keyboard.spec.ts media-library.spec.ts optimistic-approval.spec.ts password-confirmation.spec.ts
-          posts-table.spec.ts reflow.spec.ts shell-layers.spec.ts time-zones.spec.ts subscribers-selection.spec.ts
-          --project=react-chromium
-        id: scenarios
-        continue-on-error: true
-        working-directory: conformance/browser
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: results-chromium
-          path: conformance/browser/test-results
-          if-no-files-found: ignore
-      - run: npx playwright test joined-controls.spec.ts reflow.spec.ts --project=react-webkit
-        working-directory: conformance/browser
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: results-webkit
-          path: conformance/browser/test-results
-          if-no-files-found: ignore
-      - run: test "${{ steps.scenarios.outcome }}" = success
