@@ -59,7 +59,7 @@ func headerActionUploadField[U auth.Authenticatable](r *web.Request, p *Panel[U]
 	if !ok {
 		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	if err := (&resourcePages[U]{panel: p}).offers(r, action, nil); err != nil {
+	if err := (&resourcePages[U]{panel: p}).shows(r, action, nil); err != nil {
 		return bind.Input{}, err
 	}
 

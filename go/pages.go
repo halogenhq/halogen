@@ -362,7 +362,7 @@ func (pg *resourcePages[U]) modalOf(r *web.Request, key string) (schema.ActionMo
 	if err != nil {
 		return schema.ActionModal{}, err
 	}
-	if err := pg.offers(r, action, record); err != nil {
+	if err := pg.shows(r, action, record); err != nil {
 		return schema.ActionModal{}, err
 	}
 	var modal schema.ActionModal

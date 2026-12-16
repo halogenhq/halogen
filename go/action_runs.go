@@ -663,13 +663,18 @@ func (pg *resourcePages[U]) withEditWrite(r *web.Request) *web.Request {
 	return r
 }
 
-func (pg *resourcePages[U]) offers(r *web.Request, action *bind.Action, record any) error {
+// What the action's modal reads before a run, which alone needs a recent password confirmation.
+func (pg *resourcePages[U]) shows(r *web.Request, action *bind.Action, record any) error {
 	if (action.Visible != nil && !action.Visible(r, record)) || (action.Disabled != nil && action.Disabled(r, record)) {
 		return web.Errorf(http.StatusForbidden, "Forbidden")
 	}
 
+	return pg.authorizeAction(r, action, record)
+}
+
+func (pg *resourcePages[U]) offers(r *web.Request, action *bind.Action, record any) error {
 	_, precognitive := precognitionOf(r)
-	return pg.panel.accounts.CheckAction(r, action.Schema, pg.authorizeAction(r, action, record), precognitive)
+	return pg.panel.accounts.CheckAction(r, action.Schema, pg.shows(r, action, record), precognitive)
 }
 
 func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(r *web.Request) error) error {
