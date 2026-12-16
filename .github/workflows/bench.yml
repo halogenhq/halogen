@@ -56,19 +56,19 @@ jobs:
           - name: PostgreSQL 19
             engine: postgres
             feature: postgres
-            postgres: postgres:19
+            postgres: public.ecr.aws/docker/library/postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen_bench
           - name: MySQL 9.7
             engine: mysql
             feature: mysql
-            mysql: mysql:9.7
+            mysql: public.ecr.aws/docker/library/mysql:9.7
             client: mysql
             health: mysqladmin ping -h 127.0.0.1 -ppassword
             url: mysql://root:password@127.0.0.1:3306/halogen_bench
           - name: MariaDB 12.3
             engine: mariadb
             feature: mysql
-            mysql: mariadb:12.3
+            mysql: public.ecr.aws/docker/library/mariadb:12.3
             client: mariadb
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen_bench
@@ -152,7 +152,7 @@ jobs:
         include:
           - name: PostgreSQL 19
             engine: postgres
-            postgres: postgres:19
+            postgres: public.ecr.aws/docker/library/postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen_bench
           - name: SQLite
             engine: sqlite
@@ -251,7 +251,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:19
+        image: public.ecr.aws/docker/library/postgres:19
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_bench
@@ -347,7 +347,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:19
+        image: public.ecr.aws/docker/library/postgres:19
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_bench
