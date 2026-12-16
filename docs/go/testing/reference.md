@@ -11,7 +11,7 @@ prerequisites:
   - testing/set-up
 ---
 
-[`halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) supplies the panel's readers, requests, assertions and stand-ins, and these tables map each helper to its purpose. Laravel for Go's test client sends what no helper wraps, and its assertions read the response. The examples use Shop's paths, such as `/admin/orders`. The HTTP API's client and the access-token helper beside it are listed on [Test the HTTP API](http-api.md).
+[`halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) supplies the panel's readers, requests, assertions and stand-ins, and these tables map each helper to its purpose. Laravel for Go's test client sends what no helper wraps, and its assertions read the response. The examples use Shop's paths, such as `/admin/orders`. The clients of the MCP server and of the HTTP API, and the access-token helper beside them, are listed on [Test the MCP server](mcp.md) and [Test the HTTP API](http-api.md).
 
 A helper names a field, a column, an entry or a filter as the page's schema names it, such as `customer_id`, and a computed column or a saved view by the name that declares it. A record goes by its route key, which a helper takes as any value, an ID or a slug. A helper that sends a request takes the browser that sends it: the `*webtest.Client` of a test client, such as `client.ActingAs(&staff).Client`.
 

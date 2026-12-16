@@ -38,7 +38,7 @@ Each carries the same fields:
 
 A change gives the field's name in `Field` and its JSON in `Old` and `New`, both `jsontext.Value`. A hidden attribute of the model reads `[redacted]`. On the create and update events, `Change("stock")` returns the change and whether the field is among them.
 
-The zero `Origin` is the panel's own pages. A call to the [HTTP API](../integrations/http-api.md#limits-and-origin) sets its `Kind` to `schema.ActivityOriginKindAPI`, its `Client` to the access token's name and its `Token` to the token's ID, never its secret. `halogen.OriginOf(ctx)` reads the origin of a request, and of the jobs and workflows that the request dispatched.
+The zero `Origin` is the panel's own pages. A call to the [MCP server](../integrations/mcp-server.md#limit-the-rate) or to the [HTTP API](../integrations/http-api.md#limits-and-origin) sets its `Kind` to `schema.ActivityOriginKindMCP` or `schema.ActivityOriginKindAPI`. `Client` is the name of the access token or of the OAuth client, and `Token` the token's ID, never its secret. `halogen.OriginOf(ctx)` reads the origin of a request, and of the jobs and workflows that the request dispatched.
 
 Pass this `listeners.All` to `laravel.Options.Listeners`. When a save takes the stock to zero, the listener takes the product off the home page in the same transaction.
 
@@ -58,7 +58,7 @@ These types live in the root package too, and each carries `Panel`. Halogen logs
 | `LoggedOut` | A sign-out | `Actor` |
 | `PasswordResetRequested` | A reset link is asked for, an unknown address included | `Email`, `IP` |
 | `PasswordReset` | A reset link replaces the password | `Actor`, `IP` |
-| `AuthorizationDenied` | A member's operation is refused, on a page or through the HTTP API | `Actor`, `Origin`, `Method`, `Path` without the query string |
+| `AuthorizationDenied` | A member's operation is refused, on a page, over MCP or through the HTTP API | `Actor`, `Origin`, `Method`, `Path` without the query string |
 | `ExportDownloaded` | An export is downloaded | `Resource`, `Actor`, `File`, empty for a streamed export |
 | `ImportStarted` | An import is queued | `Resource`, `Actor`, `Rows` as an integer |
 

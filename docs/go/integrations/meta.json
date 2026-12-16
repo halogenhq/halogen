@@ -4,6 +4,7 @@
     "access",
     "oauth",
     "enterprise",
+    "mcp-server",
     "http-api"
   ]
 }

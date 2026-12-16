@@ -22,7 +22,7 @@ Give the panel its token store and pass `api.New()` to `API`. This panel keeps t
 
 The orders answer at `/admin/api/orders`, and one order at `/admin/api/orders/{number}`. In a panel with tenants the API is at `{panel}/{tenant}/api`. An unknown path under it answers a `404` problem, never the login page.
 
-The API's routes run outside the panel's session, CSRF and Inertia middleware. One address may send 600 calls a minute, with bodies of up to 4 MB. The panel issues OAuth tokens for its MCP server alone, so the API takes personal access tokens only. Without their store, `Register` returns an error:
+The API's routes run outside the panel's session, CSRF and Inertia middleware. One address may send 600 calls a minute, with bodies of up to 4 MB. The panel issues OAuth tokens for its [MCP server](mcp-server.md) alone, so the API takes personal access tokens only. Without their store, `Register` returns an error:
 
 ```text
 halogen: the admin panel: its API takes personal access tokens, which the panel keeps none of: add AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), whose table halogen:install --ai writes
@@ -191,4 +191,5 @@ It checks each page of records, action result and run against the wire contract.
 - Reference: [HTTP API requests and responses](../../shared/http-api.md)
 - How-to: [Give clients scoped access](access.md)
 - Testing: [Test the HTTP API](../testing/http-api.md)
-- How-to: [Connect clients with OAuth](oauth.md)
+- How-to: [Serve an MCP server](mcp-server.md)
+- Explanation: [One panel, three interfaces](../concepts/three-doors.md)

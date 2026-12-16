@@ -11,7 +11,7 @@ prerequisites:
   - integrations
 ---
 
-Staff connect a client to the panel's MCP server by signing in and choosing what it may do. The panel issues the client's credentials for that server and keeps the consent on the user's account.
+Staff connect a client to the panel's [MCP server](mcp-server.md) by signing in and choosing what it may do. The panel issues the client's credentials for that server and keeps the consent on the user's account.
 
 ## Enable the authorization server
 
@@ -64,7 +64,7 @@ Clients take the authorization code flow with PKCE `S256`. A code lasts five min
 
 The `resource` parameter binds the opaque access token to the MCP server of one panel. An access token lasts an hour, and a refresh token 30 days, rotating on each use: a reused one revokes the user's tokens of that client. The panel has no `offline_access` scope.
 
-The token endpoint takes 60 requests a minute from a client and from an address, and registration ten from an address. Past a limit, it answers a `429` with `Retry-After`.
+The token endpoint takes 60 requests a minute from a client and from an address, and registration ten from an address. Past a limit, it answers a `429` with `Retry-After`. The MCP server's [rate limits](mcp-server.md#limit-the-rate) count an OAuth client's calls by the client, so a refresh starts no budget of its own.
 
 ## Revoke a client
 
