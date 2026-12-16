@@ -13,13 +13,51 @@ concurrency:
 
 jobs:
   rust:
+    name: rust on ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
       contents: read
-    services:
+    strategy:
+      fail-fast: false
+      matrix: &engines
+        include:
+          - name: PostgreSQL 15
+            feature: postgres
+            postgres: postgres:15
+            url: postgres://postgres:password@127.0.0.1:5432/halogen
+          - name: PostgreSQL 19
+            feature: postgres
+            postgres: postgres:19
+            url: postgres://postgres:password@127.0.0.1:5432/halogen
+          - name: MySQL 8.4
+            feature: mysql
+            mysql: mysql:8.4
+            health: mysqladmin ping -h 127.0.0.1 -ppassword
+            url: mysql://root:password@127.0.0.1:3306/halogen
+          - name: MySQL 9.7
+            feature: mysql
+            mysql: mysql:9.7
+            health: mysqladmin ping -h 127.0.0.1 -ppassword
+            url: mysql://root:password@127.0.0.1:3306/halogen
+          - name: MariaDB 10.11
+            feature: mysql
+            mysql: mariadb:10.11
+            health: healthcheck.sh --connect --innodb_initialized
+            url: mariadb://root:password@127.0.0.1:3306/halogen
+          - name: MariaDB 12.3
+            feature: mysql
+            mysql: mariadb:12.3
+            health: healthcheck.sh --connect --innodb_initialized
+            url: mariadb://root:password@127.0.0.1:3306/halogen
+          - name: SQLite
+            feature: sqlite
+            url: sqlite:///tmp/halogen.sqlite?mode=rwc
+            go-url: 'sqlite::memory:'
+            threads: 1
+    services: &services
       postgres:
-        image: postgres:19
+        image: ${{ matrix.postgres || '' }}
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen
@@ -27,8 +65,19 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: ${{ matrix.mysql || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: halogen
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "${{ matrix.health }}" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
-      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
+      DATABASE_URL: ${{ matrix.url }}
+      FEATURE: ${{ matrix.feature }}
+      THREADS: ${{ matrix.threads }}
     defaults:
       run:
         working-directory: rust
@@ -46,9 +95,12 @@ jobs:
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
-      - run: cargo nextest run -p halogen --lib --cargo-profile ci --locked --no-fail-fast
+      - if: matrix.name == 'PostgreSQL 19'
+        run: cargo nextest run -p halogen --lib --cargo-profile ci --locked --no-fail-fast
       - if: ${{ !cancelled() }}
-        run: cargo nextest run -p halogen-demo --test keys --test audience --test staff --test events --test panel --test posts --cargo-profile ci --locked --no-fail-fast
+        run: >-
+          cargo nextest run -p halogen-demo --no-default-features --features "$FEATURE" --cargo-profile ci --locked
+          --no-fail-fast ${THREADS:+--test-threads "$THREADS"}
 
   rust-lint:
     runs-on: ubuntu-latest
@@ -70,20 +122,17 @@ jobs:
       - run: cargo clippy -p halogen -p halogen-macros -p halogen-demo --all-targets --locked --keep-going -- -D warnings
 
   go:
+    name: go on ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
-    services:
-      postgres:
-        image: postgres:19
-        env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: halogen
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    strategy:
+      fail-fast: false
+      matrix: *engines
+    services: *services
+    env:
+      DATABASE_URL: ${{ matrix.go-url || matrix.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,16 +141,27 @@ jobs:
           cp packages/core/lang/en.json go/lang/en.json
           cp rust/examples/demo/resources/lang/halogen/*.json go/examples/demo/resources/lang/halogen/
       - uses: ./.github/actions/setup-go
-      - run: go test ./tests/...
+      - run: go test ./...
         working-directory: go/examples/demo
-        env:
-          DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
-      - if: ${{ !cancelled() }}
-        run: go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...
-        working-directory: go/examples/demo
-      - if: ${{ !cancelled() }}
-        run: go test . ./halogentest/... ./schema
+
+  go-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          cp packages/core/lang/en.json go/lang/en.json
+          cp rust/examples/demo/resources/lang/halogen/*.json go/examples/demo/resources/lang/halogen/
+      - uses: ./.github/actions/setup-go
+      - run: go test ./...
         working-directory: go
       - if: ${{ !cancelled() }}
         run: go tool -modfile=tools/go.mod golangci-lint run ./...
         working-directory: go
+      - if: ${{ !cancelled() }}
+        run: go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...
+        working-directory: go/examples/demo
