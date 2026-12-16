@@ -29,18 +29,18 @@
 | T74.4 | **Stable contexts.** The locale and the panel in their own contexts, a row's selection read from the table's atoms, the shell in memoized parts, and a lint that keeps `usePage()` out of cells | M | E1 | done |
 | T74.5 | **The draft and autosave timers in core's form session.** A draft is remembered when typing pauses, before a visit and when the page is hidden | S | E1 | done |
 | T74.6 | **The bundle cut by page family.** Rolldown groups, the table, relation managers, dashboard filters, wizard and conflict dialog lazy, files compressed once at build, one `cn` engine, the text font preloaded if the trace supports it | M | E1 | done |
-| T74.7 | **Requests that only read the session.** See the notes | L | E2 | todo |
-| T74.8 | **Icons as data.** The props that carry an icon's name carry its drawing, and the shell paints it (D13) | M | E2 | todo |
-| T74.9 | **The catalog as an asset.** One hashed module per locale in place of the `translations` prop | M | E2 | todo |
-| T74.10 | **Navigation asks once.** A key for the navigation that every process agrees on, and links that carry the list's remembered query | S | E2 | todo |
-| T74.22 | **Nothing large travels raw or uncached.** A host's compiled theme (The Forge's is 261 kB) goes out compressed and immutable under its hashed `?id=` in both editions, and Go compresses its documents and JSON as Rust does | S | E2 | todo |
-| T74.11 | **Fields bind to their own state.** The session publishes per field and per item; a keystroke renders its field and what depends on it | L | E3 | todo |
-| T74.12 | **One tooltip, menu and shortcut registry per table** | M | E3 | todo |
+| T74.7 | **Requests that only read the session.** See the notes | L | E2 | done |
+| T74.8 | **Icons as data.** The props that carry an icon's name carry its drawing, and the shell paints it (D13) | M | E2 | done |
+| T74.9 | **The catalog as an asset.** One hashed module per locale in place of the `translations` prop | M | E2 | done |
+| T74.10 | **Navigation asks once.** A key for the navigation that every process agrees on, and links that carry the list's remembered query | S | E2 | done |
+| T74.22 | **Nothing large travels raw or uncached.** A host's compiled theme (The Forge's is 261 kB) goes out compressed and immutable under its hashed `?id=` in both editions, and Go compresses its documents and JSON as Rust does | S | E2 | done |
+| T74.11 | **Fields bind to their own state.** The session publishes per field and per item; a keystroke renders its field and what depends on it | L | E3 | done |
+| T74.12 | **One tooltip, menu and shortcut registry per table** | M | E3 | done |
 | T74.13 | **Server rendering as an opt-in.** See the notes | L | E3 | todo |
-| T74.14 | **A search is a union of key sets,** one per index, ranking only the full-text matches (T38.12). The stored vector is the second half of T38.12 | M | E4 | todo |
-| T74.15 | **Each engine's own nulls order,** by the analysis's table (R2), with the indexes that serve The Forge's lists and a `doctor` check of a list's whole default order | M | E4 | todo |
-| T74.16 | **Counts and pages in Go as in Rust:** the contract's `total` reused, the count beside the page, the far half read from its end. Tab badges in one query in both editions. Counts stay exact (D74) | S | E4 | todo |
-| T74.17 | **Summaries:** one query for a page's groups, and the summary of all matches as a deferred prop | S | E4 | todo |
+| T74.14 | **A search is a union of key sets,** one per index, ranking only the full-text matches (T38.12). The stored vector is the second half of T38.12 | M | E4 | in progress |
+| T74.15 | **Each engine's own nulls order,** by the analysis's table (R2), with the indexes that serve The Forge's lists and a `doctor` check of a list's whole default order | M | E4 | in progress |
+| T74.16 | **Counts and pages in Go as in Rust:** the contract's `total` reused, the count beside the page, the far half read from its end. Tab badges in one query in both editions. Counts stay exact (D74) | S | E4 | in progress |
+| T74.17 | **Summaries:** one query for a page's groups, and the summary of all matches as a deferred prop | S | E4 | in progress |
 | T74.18 | **One answer per request to what a user may see.** The schema's key hashes that and a boot revision, so the schema is built only when the browser lacks it (T47.1) | L | E4 | todo |
 | T74.19 | **A row encodes the columns it shows,** its version read from its column, its abilities resolved once, related sorts in Go as a join, global search ordered | L | E4 | todo |
 | T74.20 | **Go's engine compiled once.** See the notes | L | E5 | todo |
@@ -105,3 +105,13 @@ After E5 the traces and benches run again on the same machine, and `docs/*/conce
 - The posts list takes one round more in all on a first visit. The trace names each round's requests, so T74.7 reads which one waits and takes it out.
 - The time until usable is the main thread's work: 4.3 s of long tasks on the posts list. That is E3's.
 - T74.2's code is merged. Its Go numbers and a million rows on MySQL wait for a run after #260.
+
+**E2 and T74.11, T74.12** (#270 to #276). The trace on `main` at `aee5b9b48` reads their numbers.
+
+- **T74.7:** the request says what it does: core's `visitOptions` sends `X-Halogen-Save-Session: true` with each write and each partial visit that the user starts, and a whole page saves without it. Each edition's panel stack decides it before the session starts (`go/internal/panelsession`, `read_session.rs`), and a request that reads writes to no store. A `423` has no second try, since nothing but a write waits for the lock.
+- **T74.7, a session that ends:** a form that isn't saved keeps its page and its values under one toast that opens the login in another tab. Files uploaded before the session ended are chosen again.
+- **T74.8:** the map sits beside the names, not once per page, since a once prop and a deferred one each bring their own. Lucide's map of every icon still loads for a name that no response draws: an option of a search, an activity entry's component and a preview of the docs.
+- **T74.9:** a tab that an older deploy opened gets the current messages, which the browser doesn't keep.
+- **T74.10:** the once keys are a hash of the contents, so no process has to agree with another.
+- **T74.11:** the form is one stable store, and a list draws again when its items come, go or move.
+- **T74.12:** one tooltip, one popover of reasons and one menu per group for a table, and each shortcut once.
