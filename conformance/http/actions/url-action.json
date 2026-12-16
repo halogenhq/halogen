@@ -9,7 +9,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
                 "props": {
-                    "actionStates": { "open-original": { "url": "https://blog.example.org/accessible-forms-in-practice" }, "$etc": true },
+                    "actionStates": { "open-original": { "url": "https://example.org/accessible-forms-in-practice" }, "$etc": true },
                     "$etc": true
                 }
             }

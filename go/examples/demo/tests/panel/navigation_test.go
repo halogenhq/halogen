@@ -70,7 +70,7 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	// plugin's pages, follows the resources, and the panel's own items and
 	// the plugin's link to Search Console follow it.
 	administration := admin["Administration"]
-	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "/admin/forge/website", "https://analytics.theforge.example", "http://example.com/admin/forge/activity", "https://search.google.com/search-console/index?resource_id=https://theforge.example/"}) {
+	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "/admin/forge/website", "https://analytics.google.com/", "http://example.com/admin/forge/activity", "https://search.google.com/search-console/index?resource_id=https://theforge.example/"}) {
 		t.Errorf("Administration is %+v", administration)
 	}
 	if analytics := administration.Items[2]; analytics.OpenURLInNewTab == nil || analytics.ActivePattern != analytics.URL {
@@ -90,7 +90,7 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	if posts := desks["Newsroom"].Items[0]; len(posts.Children) > 0 {
 		t.Errorf("the contributor's posts hold %v", urls(posts.Children))
 	}
-	if got := urls(desks["Administration"].Items); slices.Contains(got, "https://analytics.theforge.example") || slices.Contains(got, "http://example.com/admin/forge/activity") {
+	if got := urls(desks["Administration"].Items); slices.Contains(got, "https://analytics.google.com/") || slices.Contains(got, "http://example.com/admin/forge/activity") {
 		t.Errorf("the contributor's Administration holds %v", got)
 	}
 }
@@ -102,8 +102,11 @@ func TestTheStyleGuideIsInTheWritersUserMenu(t *testing.T) {
 	// portal, and ends with their drafts' action in a group of its own.
 	contributor := tests.As(t, client, models.RoleContributor).Get("/admin/forge/posts").AssertOK()
 	links := contributor.Prop[[][]schema.MenuItem]("panel.userMenu.groups")
-	if len(links) != 2 || len(links[0]) != 3 || links[0][0].Label != "Profile" || links[0][1].Label != "Style guide" || *links[0][1].URL != "https://theforge.example/style-guide" || links[0][2].Label != "Contributor portal" || len(links[1]) != 1 || links[1][0].Label != "Clear my drafts" {
+	if len(links) != 2 || len(links[0]) != 3 || links[0][0].Label != "Profile" || links[0][1].Label != "Style guide" || *links[0][1].URL != "/style-guide" || links[0][2].Label != "Contributor portal" || len(links[1]) != 1 || links[1][0].Label != "Clear my drafts" {
 		t.Errorf("the contributor's user menu holds %+v", links)
+	}
+	if page := client.Get("/style-guide").AssertOK(); !strings.Contains(page.Body, "House style") {
+		t.Errorf("the style guide is %s", page.Body)
 	}
 
 	links = tests.As(t, client, models.RoleViewer).Get("/admin/forge/posts").AssertOK().Prop[[][]schema.MenuItem]("panel.userMenu.groups")

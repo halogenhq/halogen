@@ -189,3 +189,27 @@ async fn syncing_the_partner_feed_files_new_articles_and_updates_the_filed_ones(
     );
     Ok(())
 }
+
+#[laravel::test]
+async fn a_partner_feed_that_doesnt_answer_files_nothing_and_says_so(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let http = client::fake()
+        .with("partners.theforge.example/feed.json", 503)
+        .prevent_stray_requests();
+
+    app.halogen()
+        .tenant(&forge)
+        .call_resource_action::<PostResource, SyncPartnerFeed>(())
+        .acting_as_past_challenge(&editor)
+        .from("/admin/forge/posts")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Index")
+        .flash("toasts.0.title", "The partners' feed doesn't answer. Try again later.")
+        .flash("toasts.0.status", "danger");
+    http.assert_sent_count(1);
+    assert_eq!(Post::query().count().await?, 0);
+    Ok(())
+}
