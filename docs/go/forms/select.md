@@ -22,12 +22,12 @@ filament: Select
 
 **Binds to:** a scalar field, such as a `string`, a number, a `bool` or a type defined over one, or with `Multiple`, a list field such as a `*db.JSON[[]models.Newsletter]`. A pointer makes the column nullable.
 
-**Checked at boot:** `Multiple` on a field that isn't a list, `Boolean` on a field that isn't a `bool`, and `MinItems` or `MaxItems` without `Multiple`. The select needs exactly one source of options: fixed options from `Options`, `EnumOptions` and `OptionGroups`, or else `Boolean`, `Relationship`, `OptionsFunc` or `SearchResultsFunc`. Each option's value must decode as the column's type, or as a list's item, and two options can't share a value. A description or an icon for a value that no option has stops boot too.
+**Checked at boot:** `Multiple` on a field that isn't a list, `Boolean` on a field that isn't a `bool`, and `MinItems` or `MaxItems` without `Multiple`. The select needs exactly one source of options: fixed options from `Options`, `EnumOptions` and `OptionGroups`, or else `Boolean`, `Relationship`, `OptionsFunc` or `SearchResultsFunc`. Each option's value must decode as the column's type, or as a list's item, and two options can't share a value. A description or an icon for a value that no option has stops the boot too.
 
 <details>
 <summary>Boot error</summary>
 
-`laravel.New` returns, for Shop's customers whose form opens with a discount select that offers `form.Option("ten", "Ten")`:
+For Shop's customers whose form opens with a discount select that offers `form.Option("ten", "Ten")`, `laravel.New` returns:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the option "ten" of the discount field isn't a value of its column, of type int
@@ -40,13 +40,13 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | Option | Method | Takes | Does |
 |---|---|---|---|
 | [Declared choices](#options-1) | `Options` | `schema.SelectOption` values from `form.Option` | Supplies ordered choices. |
-| [Enum choices](#enum_options) | `EnumOptions` | values of a type with a `Label` method | Offers each value under its label. |
+| [Enum choices](#enum_options) | `EnumOptions` | Values of a type with a `Label` method | Offers each value under its label. |
 | [Grouped choices](#option_groups) | `OptionGroups` | `schema.OptionGroup` values from `form.OptionGroup` | Organizes choices under headings. |
 | [Boolean choices](#boolean) | `Boolean` | None | Chooses Yes or No. |
 | [Dependent choices](#options_with) | `OptionsFunc` | `func(ctx context.Context, parents []string) ([]schema.SelectOption, error)` and pointers to other fields | Loads options for the parents' values. |
 | [Remote search](#search_results_with) | `SearchResultsFunc` | `func(ctx context.Context, search string) ([]schema.SelectOption, error)` | Searches on the server. |
 | [Selected labels](#option_label_with) | `OptionLabelsFunc` | `func(ctx context.Context, values []string) ([]schema.SelectOption, error)` | Labels the chosen values. |
-| [Initial value](#default) | `Default` | a value of the column | Preselects a value. |
+| [Initial value](#default) | `Default` | A value of the column | Preselects a value. |
 | [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Works out a starting choice for the request. |
 | [Multiple selection](#multiple) | `Multiple` | None | Allows several choices. |
 | [Minimum count](#min_items) | `MinItems` | `int` | Requires a minimum count. |
@@ -113,7 +113,7 @@ Give the select one source of options. Each value is the text that the browser s
 
 ### Dependent choices [#options_with]
 
-`OptionsFunc` finds the options from the values of other fields of the form, which you pass as pointers after the callback. The browser sends their values to the field-options route as the user changes them, and the callback receives them in the same order. A parent without a value offers no options. A write chooses one of the options of the parents' submitted values, or on an edit, of the record's value for a parent that the request leaves out.
+`OptionsFunc` finds the options from the values of other fields of the form, which you pass as pointers after the callback. The browser sends their values to the field-options route as the user changes them, and the callback receives them in the same order. A parent without a value offers no options. A write chooses one of the options of the parents' submitted values, or on an edit, of the record's value for a parent that the request leaves out. [Make options follow other fields](dependent-options.md) walks through a country and its regions.
 
 [`Select.OptionsFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.OptionsFunc)
 
@@ -123,7 +123,7 @@ Give the select one source of options. Each value is the text that the browser s
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/shipping_countries.go#forms/select/7]{meta='title="admin/shipping_countries.go"'}
 
-A remote search needs `OptionLabelsFunc`. Leaving it out, declaring another source of options, or disabling options with `DisabledOptions` or `DisabledOptionsFunc` stops boot.
+A remote search needs `OptionLabelsFunc`. Leaving it out, declaring another source of options, or disabling options with `DisabledOptions` or `DisabledOptionsFunc` stops the boot.
 
 [`Select.SearchResultsFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.SearchResultsFunc)
 
@@ -133,7 +133,7 @@ A remote search needs `OptionLabelsFunc`. Leaving it out, declaring another sour
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/carrier_labels.go#forms/select/8]{meta='title="admin/carrier_labels.go"'}
 
-`OptionLabelsFunc` without `SearchResultsFunc` stops boot. A relationship's options take their labels from the related records, with `OptionLabelFunc` for a label of your own.
+`OptionLabelsFunc` without `SearchResultsFunc` stops the boot. A relationship's options take their labels from the related records, with `OptionLabelFunc` for a label of your own.
 
 [`Select.OptionLabelsFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.OptionLabelsFunc)
 
@@ -143,7 +143,7 @@ A remote search needs `OptionLabelsFunc`. Leaving it out, declaring another sour
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/9]{meta='title="admin/customer_forms.go"'}
 
-A value that doesn't decode as the column's type stops boot.
+A value that doesn't decode as the column's type stops the boot.
 
 [`Select.Default` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.Default)
 
@@ -153,7 +153,7 @@ A value that doesn't decode as the column's type stops boot.
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/order_forms.go#forms/select/10]{meta='title="admin/order_forms.go"'}
 
-The callback's result type must be one that the column takes, which the panel checks at boot. A select with both `Default` and `DefaultFunc` stops boot.
+The callback's result type must be one that the column takes, which the panel checks at boot. A select with both `Default` and `DefaultFunc` stops the boot.
 
 [`Select.DefaultFunc` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.DefaultFunc)
 
@@ -167,7 +167,7 @@ The customer's newsletters are a `*db.JSON[[]models.Newsletter]`, so the select 
 
 ::include[../../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/11]{meta='title="admin/customer_forms.go"'}
 
-`Multiple` on a column that isn't a list stops boot.
+`Multiple` on a column that isn't a list stops the boot.
 
 [`Select.Multiple` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.Multiple)
 
@@ -209,7 +209,7 @@ The customer's newsletters are a `*db.JSON[[]models.Newsletter]`, so the select 
 
 ### Choices used by siblings [#distinct_sibling_options]
 
-In a repeater's item, `DistinctSiblingOptions` disables the choices that other items have taken. It also adds `Distinct`, so the server marks the later of two items alike on save.
+In a [repeater](repeater.md)'s item, `DistinctSiblingOptions` disables the choices that other items have taken. It also adds `Distinct`, so the server marks the later of two equal items on save.
 
 [`Select.DistinctSiblingOptions` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.DistinctSiblingOptions)
 
@@ -235,7 +235,7 @@ Fixed options filter in the browser. A relationship's records and `SearchResults
 
 ## Describing options
 
-`Descriptions` and `Icons` key their text and icons by the options' values. A key that matches no option stops boot.
+`Descriptions` and `Icons` key their text and icons by the options' values. A key that matches no option stops the boot.
 
 ### Option descriptions [#descriptions]
 
@@ -363,7 +363,7 @@ This [test](../testing/forms.md) serves Shop's panel with the page's customers, 
 
 ## See also
 
-- How-to: [Validate input](validation.md)
+- How-to: [Make options follow other fields](dependent-options.md)
 - Reference: [CheckboxList](checkbox-list.md)
-- Reference: [Field basics](field-basics.md)
+- Reference: [Validation rules](validation-rules.md)
 - Testing: [Test forms](../testing/forms.md)

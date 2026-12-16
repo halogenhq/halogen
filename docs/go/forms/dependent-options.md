@@ -12,7 +12,7 @@ prerequisites:
 filament: Dependent select options
 ---
 
-A customer who picks Canada can choose a province or territory. If they switch countries, the [select](select.md) reloads its choices and clears a region that doesn't belong.
+A customer who picks Canada can choose a province or territory. If they switch countries, the [select](select.md) loads its choices again and clears a region that doesn't belong.
 
 ## Load options from another field's value
 
@@ -30,7 +30,7 @@ The function can load records. `Subcategories` takes a parent's key, filters on 
 
 ::include[../../../go/examples/shop/docs/forms/dependent-options/admin/categories.go#forms/dependent-options/2]{meta='title="admin/categories.go"'}
 
-Pass the request's `ctx` to the query, and apply your access restrictions in it. Halogen doesn't add a resource's scope to a function you write. Use [`Select.Relationship`](select.md#options) when the choices should follow a related resource.
+Pass the request's `ctx` to the query, and apply your access restrictions in it. Halogen adds no resource's scope to a function you write. Use [`Select.Relationship`](select.md#options) when the choices should follow a related resource.
 
 ## Depend on several fields
 
@@ -44,41 +44,41 @@ Give the orders resource this form to let the country and the gift wrap decide h
 
 ## What the server checks
 
-On save, Halogen checks the selection against options loaded for the submitted parents. An omitted Edit parent keeps its stored value. If a parent changes, even a retained choice must fit. A mismatch puts an error on the dependent field and stops the write.
+On save, Halogen checks the selection against the options that it loads for the submitted parents. A parent that an edit leaves out keeps its stored value. When a parent changes, a choice that the user kept must fit too. A mismatch puts an error on the dependent field and stops the write.
 
-Edit can keep an unchanged selection with unchanged parents even if the source drops it. Inside a repeater or builder, each item supplies its own parents.
+Edit keeps an unchanged selection with unchanged parents, even when the source drops it. Inside a repeater or builder, each item supplies its own parents.
 
 ## Choose between a dependent select and a live field
 
-Use `OptionsFunc` when only the choices change. A live field's `AfterStateUpdated` can set values or adjust several fields, but its choices must still pass the declared source on save. For visibility alone, use an [expression](expressions.md).
+Use `OptionsFunc` when only the choices change. A [live field](live-fields.md)'s `AfterStateUpdated` hook can set values or change several fields, and the choices it sets must still pass the declared source on save. For visibility alone, use an [expression](expressions.md).
 
 ## Troubleshooting
 
-Check the values going into the function and the options coming back.
+Check the values that go into the function and the options that come back.
 
 ### The select never offers anything
 
-An empty string or a missing parent can leave the field without options. For an enum, check the serialized value: the function receives the text that the column stores, such as `express`.
+An empty string or a missing parent leaves the field without options. For an enum, check the serialized value: the function receives the text that the column stores, such as `express`.
 
 ### The option source prevents boot
 
-Give the select one source. A second one, such as `Options` beside `OptionsFunc`, gives this error.
+Give the select one source. A second one, such as `Options` beside `OptionsFunc`, gives this error:
 
 ```text
 the region select needs one source of options: Options, EnumOptions, OptionGroups, Boolean, Relationship, OptionsFunc or SearchResultsFunc
 ```
 
-Pass at least one parent.
+Pass at least one parent, or the boot reports:
 
 ```text
 OptionsFunc names no field that the options depend on
 ```
 
-`DisabledOptionsFunc` applies to fixed options alone. Return only choices the user may submit.
+`DisabledOptionsFunc` applies to fixed options alone, so return only the choices that the user may submit.
 
 ## See also
 
-- Reference: [Field basics](field-basics.md)
+- Reference: [Select](select.md)
 - Reference: [Validation rules](validation-rules.md)
-- Explanation: [Form values and their lifecycle](form-state.md)
+- How-to: [React to input on the server](live-fields.md)
 - Testing: [Test forms](../testing/forms.md)
