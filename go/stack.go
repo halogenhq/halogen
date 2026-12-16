@@ -78,6 +78,20 @@ func (p *Panel[U]) sessionStack() (session web.Stack, csrf web.Middleware) {
 	return session, csrf
 }
 
+// The application says how long a remember cookie lasts, for its own login and the panel's alike.
+func (p *Panel[U]) rememberFor() time.Duration {
+	for _, part := range p.web.Web {
+		switch part := part.(type) {
+		case auth.Session[U]:
+			return part.RememberFor
+		case *auth.Session[U]:
+			return part.RememberFor
+		}
+	}
+
+	return 0
+}
+
 type panelKey struct{}
 
 type requestPanel interface {
@@ -117,7 +131,7 @@ func (p *Panel[U]) stack() web.Stack {
 	session, csrf := p.sessionStack()
 	stack := append(web.Stack{web.WrapMiddleware(compression.Handler), web.MiddlewareFunc(p.sendContentSecurityPolicy)}, session...)
 	stack = append(stack,
-		auth.Session[U]{Username: p.loginField},
+		auth.Session[U]{Username: p.loginField, RememberFor: p.rememberFor()},
 		web.MiddlewareFunc(panelsession.Loaded),
 		panelsession.Ended{Opens: p.accounts.IsGuestRead},
 		web.MiddlewareFunc(p.localize),
