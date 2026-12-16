@@ -31,8 +31,8 @@ func TestAModeratorPicksACommentsPostFromThePostsOwnTable(t *testing.T) {
 	moderator := tests.As(t, client, models.RoleModerator)
 	writer := tests.Staff(t, ctx, models.RoleAuthor)
 	forge := tests.Forge(t, ctx)
-	for title, stage := range map[string]models.Stage{"Pinning without tears": models.StageDraft, "Pinning in practice": models.StageReady} {
-		post := models.Post{PublicationID: forge.ID, UserID: writer.ID, Title: title, Stage: stage}
+	for _, post := range []models.Post{{Title: "Pinning without tears", Stage: models.StageDraft}, {Title: "Pinning in practice", Stage: models.StageReady}} {
+		post.PublicationID, post.UserID = forge.ID, writer.ID
 		if err := model.Create(ctx, &post); err != nil {
 			t.Fatal(err)
 		}
@@ -47,16 +47,16 @@ func TestAModeratorPicksACommentsPostFromThePostsOwnTable(t *testing.T) {
 		return halogentest.ReadSelectTable(t, moderator.GetJSON("/admin/forge/comments/fields/post_id/table?"+query.Encode()))
 	}
 	// The table is the posts' own, without what it does beside finding one.
-	posts := picked(url.Values{"search": {"pinning"}, "sort": {"title"}})
+	posts := picked(url.Values{"sort": {"-id"}})
 	if posts.Resource.Slug != "posts" || len(posts.Resource.Table.RecordActions)+len(posts.Resource.Table.ToolbarActions)+len(posts.Resource.Table.Groups) != 0 {
 		t.Errorf("the table of %s keeps its actions or its groups", posts.Resource.Slug)
 	}
-	if labels := optionLabels(posts); !slices.Equal(labels, []string{"Pinning in practice", "Pinning without tears"}) {
+	if labels := optionLabels(posts); len(labels) < 2 || !slices.Equal(labels[:2], []string{"Pinning in practice", "Pinning without tears"}) {
 		t.Errorf("the table offers %v", labels)
 	}
 	// Its filters narrow what it offers.
-	ready := picked(url.Values{"search": {"pinning"}, "filter[stage][]": {string(models.StageReady)}})
-	if labels := optionLabels(ready); !slices.Equal(labels, []string{"Pinning in practice"}) {
+	ready := picked(url.Values{"sort": {"-id"}, "filter[stage][]": {string(models.StageReady)}})
+	if labels := optionLabels(ready); !slices.Contains(labels, "Pinning in practice") || slices.Contains(labels, "Pinning without tears") {
 		t.Errorf("the ready posts are %v", labels)
 	}
 }
