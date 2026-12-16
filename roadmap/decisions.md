@@ -310,7 +310,11 @@ Panel writes broadcast a Halogen-owned, IDs-only `RecordsChanged` after commit, 
 
 ### D29: Halogen speaks the Precognition protocol
 
-The `store` and `update` routes answer Precognition requests: authorize, validate, then stop before writing. Wizard steps use it in v1, and per-field live validation later. Neither edition has Precognition (laravel-rust's U8; Laravel for Go closed #431), and Halogen owns its validation pipeline, so the protocol is Halogen's own in both (D38), with its headers and statuses in the contract. The client already ships with Inertia (`IN/packages/react/package.json:94`), so U8 is optional.
+The `store` and `update` routes answer Precognition requests: authorize, validate, then stop before writing. Wizard steps use it in v1, and per-field live validation later. Halogen owns its validation pipeline, whose rules, dependent options and hooks are known only at run time, so it answers the protocol itself where Laravel 0.4's own can't reach them (D75), with its headers and statuses in the contract:
+- **Rust:** the framework's `.precognitive()` answers without running the handler. The panel's middleware reads the header, takes it out of the request and runs Halogen's validation.
+- **Go:** the panel's routes are marked `.Precognitive()`, and a form that passes the framework's validation goes on to Halogen's.
+
+The client ships with Inertia.
 
 ### D31: Schema compatibility is a CI fact
 
@@ -511,7 +515,7 @@ Superseded by D60: all of Halogen's AI is in v1 (D53). The chat's agent-interfac
 
 ### D8: Releases and the gate
 
-1.0 is published when the must-v1 set (D16) is complete and verified: that is the gate. Before it, Halogen publishes 0.x previews from `main`: 0.1.0 on 2026-12-08, 0.2.0 on 2026-12-10, then a minor whenever `main` is green and has something to show (D60). Before 1.0 a minor may change the public API, with a section of `upgrade.md` for each (D36), and each release builds on each edition's current minor.
+1.0 is published when the must-v1 set (D16) is complete and verified: that is the gate. Before it, Halogen publishes 0.x previews from `main`: 0.1.0 on 2026-12-08, 0.2.0 on 2026-12-10 and 0.3.0 on 2026-12-15, then a minor for each Laravel minor, under its number, and patches between them (D75). Before 1.0 a minor may change the public API, with an upgrade guide for each (D36).
 
 **One product version, one release policy (D62).** The npm packages (`@halogenhq/core`, `@halogenhq/react`), the crates (`halogen`, `halogen-schema`, `halogen-macros`, `halogen-react`) and the Go module `halogenhq.dev/halogen` carry one version and are released together, from one changelog and one upgrade guide. A release is tagged `vX.Y.Z` on the release branch's commit, which is merged into `main`. The Go module joins the release train at the release that completes Go parity: that release tags `go/vX.Y.Z` on the same commit, such as `go/v1.3.0` beside `v1.3.0`, since Go requires a module in a subdirectory to prefix its tags with it, and every product release from then on tags Go with the same number. Before it the module is untagged and used by pseudo-version, so no Go version promises an API that Go parity hasn't reached. A major version of 2 or more changes the Go module's path: Go requires a major version suffix from 2 on, so Halogen 2.0's module is `halogenhq.dev/halogen/v2` and every Go host's imports change with it, while the npm packages and the crates only bump their number; a `go/v2.0.0` tag on a path without `/v2` would make the module unusable. A tag is cut only on green CI and never moved, because Go's module proxy keeps what it fetched; a bad Go version is retracted with a `retract` directive in the next release's `go.mod`. Each release has a GitHub release whose notes are its changelog section; a version with a preview identifier (`-alpha.1`, `-rc.1`) is marked as a prerelease. `v0.1.0` marks the merge of PR #57. The schema version `v` is a separate integer that changes only with an incompatible wire change (D31). The roadmap's README lists the releases and what the next one needs.
 
@@ -691,7 +695,8 @@ Amends:
 On 2026-12-14 the maintainer decided how CI is gated, P73 T73.9 built it, and the workflows in `.github/workflows` hold it:
 - **One check.** `ci.yml`'s `ci` job needs every other job and fails when one fails or is cancelled (re-actors/alls-green); a job that a pull request's areas leave out is an allowed skip. No path filter skips the workflow, since a skipped workflow leaves its required check pending: a `changes` job compares the pull request with its merge base (dorny/paths-filter) and each heavy job runs under `if:` on its areas. A change to CI runs every job.
 - **Pull requests** run the areas they change: the frontend's checks and the copies that every backend job tests with (`npm run copies`); Rust's formatting, lints, dependency rules, packages, MSRV, and tests built once into a nextest archive and run in legs, with the compile-fail cases on the pinned toolchain alone; Go's formatting, lints, vulnerabilities and tests on PostgreSQL and SQLite; the docs' links offline and their pages; the plugin templates and the Redirects plugin. A push to `main` or to a release branch runs every job.
-- **The full matrix** (`full.yml`) runs on `main` each night (`nightly.yml`) and on each push to a release branch: both Forges, both Shops and Redirects on every supported engine (D41), each framework's latest release and its `0.x` branch, whose failures don't fail the run, the browser suite on every engine with WebKit, a new application's first install, and the docs' links on the web. One leg per framework release, with no product of engines and frameworks.
+- **The full matrix** (`full.yml`) runs on `main` each night (`nightly.yml`) and on each push to a release branch: both Forges, both Shops and Redirects on every supported engine (D41), each framework's latest patch, the browser suite on every engine with WebKit, each edition's first install in a new application, and the docs' links on the web. One leg per framework release, with no product of engines and frameworks.
+- **Laravel's next minor** (`laravel-next.yml`) is tested each day on both `0.x` branches, in a run of its own that fails when Halogen does and that no release waits for (P75 T75.1).
 - **The browser suite** runs on a pull request only when it carries the `e2e` label, sharded in Playwright's image on arm64. The `update snapshots` label retakes the screenshots that changed in the same image, and Halogen Bot commits the baselines to the pull request's branch, so no baseline comes from a developer's machine.
 - **The bench** runs weekly and by hand, compared with the previous passing report of its engine, never on a pull request or a push.
 - **Build output.** `build.yml` commits the copies as Halogen Bot after each merge that changes their sources, and `deploy.yml` deploys The Forge after it, each queued in order.
@@ -703,7 +708,7 @@ Amends:
 
 ### D74: Performance is measured, then rebuilt where it is slow
 
-On 2026-12-16 the maintainer asked for Halogen to be measured against similar panels and made as light and fast as it can be, and allowed any depth of change, a rewrite or a new architecture included, for the correct design: no hacks, no custom machinery, no quick wins. P74 carries it out, the browser first, then the server on large tables, then build time, after 0.4.0 and for 0.5.0.
+On 2026-12-16 the maintainer asked for Halogen to be measured against similar panels and made as light and fast as it can be, and allowed any depth of change, a rewrite or a new architecture included, for the correct design: no hacks, no custom machinery, no quick wins. P74 carries it out, the browser first, then the server on large tables, then build time, in that order. E1 to E4 ship in 0.4.0 and E5 after it (D75).
 
 The maintainer chose:
 - **Counts stay exact by default.** `count_limit` remains a table's opt-in, so every list has its total and its last page.
@@ -720,6 +725,25 @@ Settled on the evidence of the two analyses:
 - **Not built:** a bulk delete that skips a model's hooks, and lists whose policies see part of a record.
 
 Why: each slow path has one root cause in how Halogen declares its data, cuts its bundle or places its generic code, and the analyses found none in the frameworks under it.
+
+### D75: Halogen's minor is Laravel's
+
+On 2026-12-16, the day Laravel announced 0.4.0 for both editions, the maintainer decided:
+- **One number.** Halogen 0.4 runs on Laravel 0.4, and Halogen 0.5 on Laravel 0.5, in both editions. A host reads one number, and a new Laravel minor is always a Halogen minor.
+- **Between two of them, patches.** Halogen's own work ships as 0.4.1, 0.4.2 and so on, without breaks. A change that breaks a host waits for the next minor, and no feature reserves a number.
+- **One Laravel minor per Halogen minor:** `laravel-rust = "0.4.0"` and `go.laravel.com v0.4.0`. A range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
+- **Laravel's own, and ours for the rest.** What a Laravel release covers goes from Halogen in that release's minor. Halogen keeps the part that Laravel's lacks and a person sees.
+- **0.4.0 is cut from `main`** with P74 E1 to E4 and P75, once both are done. The release prepared on 2026-12-15 was dropped.
+
+D8, D20 and D29 carry it.
+
+### D76: The newest release of everything
+
+On 2026-12-16 the maintainer decided that Halogen builds on the newest stable release of each language, library, tool and database, with no fallback to an older one:
+- A tool that doesn't support the newest release of another is replaced, not waited for.
+- Code that only serves an older release goes with the upgrade.
+- A release is a week old before it is taken, as a guard against a compromised one. Laravel's own are taken at once.
+- `rust-version` stays Laravel's own minimum, and a host's database may be any release that its vendor supports (D41).
 
 ### D34: Open-core boundary
 
@@ -788,8 +812,8 @@ The React renderer's charts use shadcn `chart.tsx` vendored on top of Recharts. 
 
 ### D20: Version floors
 
-- **Rust:** `laravel-rust = "0.3.0"` (caret) and `rust-version = "1.99"`. CI tests the minimum laravel-rust, its latest release and its `0.x` branch.
-- **Go:** `go 1.27`, the floor Laravel for Go sets for generic methods, and the `go.laravel.com` minor of the release, tested at its minimum, its latest tag and its `0.x` branch the same way (D62).
+- **Laravel:** the minor whose number Halogen carries (D75): `laravel-rust` by a caret on its first release, `go.laravel.com` at its first release. CI tests each at that minimum, at its latest patch and on its `0.x` branch.
+- **Languages:** `rust-version = "1.99"` and `go 1.27`, the floors that the two frameworks set.
 - **npm:** `@inertiajs/react ^3.11.0`, because 3.9.1 fixed same-origin XSRF and the history-encryption IV.
 
 ### D37: WCAG 2.2 AA, enforced by the builders
