@@ -23,7 +23,7 @@ In the orders resource's `Table`, `Searchable` on a column adds the order's numb
 
 A text column matches without regard to case and accents. A column of another type, such as the ID, matches any part of its value written as text, so `26` finds order 263.
 
-The server splits up to 1,000 characters into words and quoted phrases, and every term must match somewhere: one may match the customer and another the order's number. Past 50 terms, the server searches for the input as one piece.
+The server cuts the input to 1,000 characters and splits it into words and quoted phrases. Every term must match somewhere: one may match the customer and another the order's number. Past 50 terms, the server searches for the input as one piece.
 
 ## Search for the whole input
 
@@ -33,27 +33,36 @@ For a phrase that must occur whole in the notes, `WithoutSplitSearchTerms` on th
 
 ## Word the box and pace the search
 
-The default placeholder names the search's targets. `SearchPlaceholder` takes words or a catalog's label, and this table names the two targets and shortens the pause after typing from 500 ms to 250 ms with a `time.Duration`.
+The default placeholder names the search's targets, such as **Search Number or Customer**. `SearchPlaceholder` takes words or a catalog's label. This table names the two targets, and `SearchDebounce` shortens the pause after the last keystroke from 500 ms to 250 ms with a `time.Duration`. A negative delay fails the boot.
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/worded.go#tables/search/3]{meta='title="admin/orders.go"'}
 
-`SearchOnBlur` waits until the user leaves the box or presses `Enter`.
+For a search that costs the database much, `SearchOnBlur` waits until the user leaves the box or presses `Enter`.
 
 ## Ignore case and accents
 
-PostgreSQL folds through `unaccent`, MySQL through `utf8mb4_0900_ai_ci` and MariaDB through `utf8mb4_uca1400_ai_ci`. SQLite folds the case of ASCII letters in a substring match, and its FTS5 search may fold accents. A [browser table](client-side.md) ignores case and accents, so `ha noi` matches **Hà Nội**.
+A searchable text column ignores case and accents, so `pho` finds **Phở**:
+
+| Database | Folds through |
+|---|---|
+| PostgreSQL | `unaccent` |
+| MySQL | the `utf8mb4_0900_ai_ci` collation |
+| MariaDB | the `utf8mb4_uca1400_ai_ci` collation |
+| SQLite | `LIKE`, which folds the case of ASCII letters alone. Its FTS5 search may fold accents. |
+
+A [browser table](client-side.md) folds case and accents itself, so `ha noi` matches **Hà Nội**.
 
 Install `unaccent` in a migration, whose dialect check skips the statement on other databases.
 
 ::include[../../../go/examples/shop/database/migrations/migrations.go#tables/search/4]{meta='title="database/migrations/create_unaccent_extension.go"'}
 
-For product codes, `WithoutSearchFolding` on the searchable SKU column matches the spelling as typed. On a column that isn't text, it stops the boot.
+For product codes, `WithoutSearchFolding` on the searchable SKU column tells case and accents apart. On a column that isn't text, it fails the boot.
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/products.go#tables/search/5]{meta='title="admin/products.go"'}
 
 ## Give a column its own search box
 
-These columns of the customers' table each offer a search box of their own. `WithoutGlobalSearch` keeps the email out of the shared box, while the phone takes both searches.
+These columns of the customers' table each take `SearchableIndividually`, which puts a search box under the column's header. `WithoutGlobalSearch` keeps the email out of the shared box, while the phone takes both searches.
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/customers.go#tables/search/6]{meta='title="admin/customers.go"'}
 
@@ -65,13 +74,15 @@ The table's `Searchable` takes a `table.NewRelatedSearch` beside its field point
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/orders.go#tables/search/7]{meta='title="admin/orders.go"'}
 
-The default placeholder names the target **Customer email**, after the relation and the column. The column is a string, which the panel looks up on the related model when it boots: a name that the model lacks stops the boot, and so does a relation other than a `belongs_to`.
+The default placeholder names the target **Customer email**, after the relation and the column. The panel looks the column's name up on the related model when it boots. A name that the model lacks fails the boot, and so does a relation other than a `belongs_to`.
 
-Each term filters the orders through a subquery on the customers. A full-text search reads up to 1,000 matching customers' keys first, and filters through the subquery past that.
+Each term filters the orders through a subquery on the customers. A full-text search reads up to 1,000 matching customers' keys first, and past them it filters through the subquery.
 
 ## Choose a search mode
 
-`SearchMode` matches substrings in `schema.SearchModeContains` by default. The other modes change how the model's text columns match. A browser table and a `SearchFunc` need `SearchModeContains`, which the boot checks.
+`SearchMode` takes a `schema.SearchMode`, `schema.SearchModeContains` by default, which matches substrings. The other modes change how the model's text columns match. A related record's column keeps matching substrings.
+
+A [browser table](client-side.md) and a [`SearchFunc`](#search-through-a-closure-of-yours) search in `SearchModeContains` alone, and the panel refuses to boot with another mode. A browser table takes no `SearchFunc` either.
 
 ### Trigram matching [#trigram]
 
@@ -83,11 +94,11 @@ After `unaccent`, enable `pg_trgm` and index the expression that the search uses
 
 ::include[../../../go/examples/shop/docs/tables/search/migrations/index_customers_email_trigram.go#tables/search/9]{meta='title="database/migrations/index_customers_email_trigram.go"'}
 
-A column that opts out of folding can't use that folded index, and other databases match substrings as `SearchModeContains` does.
+A column with `WithoutSearchFolding` can't use that folded index. Other databases match substrings as `SearchModeContains` does.
 
 ### Full-text matching [#fulltext]
 
-For words and phrases in products' names and descriptions, `schema.SearchModeFullText` lists the most relevant records first, unless the user chooses a sort. A record found only through a target outside the index, such as a related record's name, follows them in the table's default sort. A number or a boolean outside the index matches a term equal to its value. Each column's own box keeps matching substrings, and the boot refuses relevance with `CursorPaginate` or `InfiniteScroll`.
+For words and phrases in products' names and descriptions, `schema.SearchModeFullText` lists the most relevant records first, until the user chooses a sort. A record found only through a target outside the index, such as a related record's name, follows them in the table's default sort. A number or a boolean outside the index matches a term equal to its value. Each column's own box keeps matching substrings.
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/products.go#tables/search/10]{meta='title="admin/products.go"'}
 
@@ -95,29 +106,44 @@ Index the same columns in the same order, with the index that the migration choo
 
 ::include[../../../go/examples/shop/docs/tables/search/migrations/index_products_full_text.go#tables/search/11]{meta='title="database/migrations/index_products_full_text.go"'}
 
-PostgreSQL searches with `websearch_to_tsquery` in the index's language, `english` by default. MySQL and MariaDB match `MATCH ... AGAINST` in boolean mode, with the index's stop words and shortest word. SQLite searches `products_fts`, whose triggers keep it current and whose rebuild includes the existing products.
+| Database | Search |
+|---|---|
+| PostgreSQL | `websearch_to_tsquery` in the language that `SearchLanguage` names, `english` by default, which matches the index's |
+| MySQL, MariaDB | `MATCH ... AGAINST` in boolean mode, with the index's stop words and shortest word |
+| SQLite | The `products_fts` table, whose triggers keep it current and whose rebuild includes the existing products |
 
-PostgreSQL's index finds the words, but ranking a record parses its text again, which a search with many matches in long text spends most of its time on. `SearchVector` reads the parsed words from the table's `search_vector` column instead, and changes nothing on other databases.
+Relevance can't page by a cursor. A full-text table with `CursorPaginate` or `InfiniteScroll` fails the boot:
+
+```text
+the table orders what its full-text search finds by relevance, which CursorPaginate() can't page by: remove SearchMode(schema.SearchModeFullText) or CursorPaginate()
+```
+
+PostgreSQL's index finds the words, but ranking a record parses its text again, and a search with many matches in long text spends most of its time there. `SearchVector` reads the parsed words from the table's `search_vector` column instead, and changes nothing on other databases. Outside `SearchModeFullText`, it fails the boot.
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/products.go#tables/search/stored-vector]{meta='title="admin/products.go"'}
 
-A migration adds that column in place of the full-text index. PostgreSQL rewrites the table once to fill it and keeps it current on each save. Name every column that the list searches in full, in the search's language, and leave `search_vector` out of the model.
+A migration adds that column in place of the full-text index. PostgreSQL rewrites the table once to fill it, and keeps it current on each save. Name every column that the list searches, in the search's language, and leave `search_vector` out of the model.
 
 ::include[../../../go/examples/shop/docs/tables/search/migrations/store_products_search_vector.go#tables/search/stored-vector-migration]{meta='title="database/migrations/store_products_search_vector.go"'}
 
-When `VisibleFor` withholds an indexed column from a user, their search matches substrings in the other columns in the default order, so that a match in the hidden column tells nothing of its contents.
+When `VisibleFor` withholds an indexed column from a user, their search matches substrings in the other columns, in the default sort, so a match in the hidden column tells nothing of its contents.
 
 ### Search-engine matching [#engine]
 
 `schema.SearchModeEngine` hands the search to the model's search engine in Laravel for Go's [search package](https://pkg.go.dev/go.laravel.com/search). Tag the fields that it reads, such as `search:"text"` on the product's name, and list `models.Product{}` in the `Searchable` option of `bootstrap/app.go`. `SEARCH_ENGINE` selects the service, and the default `database` engine needs none.
 
-Keep a searchable column on the table, which shows the box. The engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past that, the list asks the user to narrow the search. The panel's global search asks the engine too, when the resource searches the same columns there as in its list and the user sees every column.
+Keep a searchable column on the table, which shows the box. The engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past that, the list asks the user to narrow the search. The panel's [global search](../resources/global-search.md) asks the engine too, when the resource searches the same columns there as in its list and the user sees every column.
 
-The engine matches a word in each field tagged `text`, `prefix` or `fulltext`, whether or not it's a searchable column, so what it finds could tell the value of a column that the user doesn't see. When `VisibleFor` withholds such a column from a user, their search matches substrings in the searchable columns that they see, in the list, its exports and a run on every matching record. So does everyone's when the column is `Hidden`. A column that only a withheld computed column searches counts as withheld too.
+The engine matches a word in each field tagged `text`, `prefix` or `fulltext`, whether or not a searchable column shows it. What it finds could then tell the value of a column that the user doesn't see:
 
-A tagged field that the table never declares stays with the engine: tag only text that every searcher of the list may learn, or declare the field as a column with its policy.
+- When `VisibleFor` withholds such a column from a user, the schema reports `SearchModeContains` to them.
+- Their search matches substrings in the searchable columns that they see, in the list, its exports and a run on every matching record.
+- Everyone's search does when the column is `Hidden`.
+- A column that only a withheld computed column searches counts as withheld.
 
-The boot refuses a model that tags no field for its text, and can't see the `Searchable` option. Without the model in it, the list opens and its first search answers a `500`:
+A tagged field that the table never declares stays with the engine. Tag only text that every searcher of the list may learn, or declare the field as a column with its policy.
+
+A model that tags no field for its text fails the boot. The boot can't see the `Searchable` option, so a panel over a model that the option leaves out boots, and the list's first search answers a `500`:
 
 ```text
 search: models.Product isn't searchable: list models.Product{} in laravel.Options.Searchable
@@ -129,9 +155,9 @@ search: models.Product isn't searchable: list models.Product{} in laravel.Option
 
 ::include[../../../go/examples/shop/docs/tables/search/admin/number_or_notes.go#tables/search/13]{meta='title="admin/orders.go"'}
 
-The function gives the search's conditions, which stay within the list's own, and the table shows its search box without a searchable column. `SearchPlaceholder` tells users what to enter, since the default can't name the function's targets.
+The function gives the search's conditions, which stay within the list's own, and the table shows its search box without a searchable column. Set `SearchPlaceholder` to tell users what to enter, since the default can't name the function's targets.
 
-The panel refuses to boot when the function's model isn't the resource's or its user isn't the panel's, or when the table also sets a search mode other than `SearchModeContains`. On a list open to guests, the function receives a `nil` user.
+The panel refuses to boot when the function's model isn't the resource's, its user isn't the panel's, or the table also sets a search mode other than `SearchModeContains`. On a list open to guests, the function receives a `nil` user.
 
 ## Test a search
 
@@ -145,7 +171,7 @@ Order numbers are unique, and the seed numbers its orders from `10001` to `10320
 
 ### The search box doesn't show
 
-Check what the user can see: the list needs a searchable column, a table's search target or a `SearchFunc`, and a column that a policy hides gives that user no target.
+Check what the user can see. The list needs a searchable column, a table's search target or a `SearchFunc`, and a column that a policy hides gives that user no target.
 
 ### "pho" doesn't find "Phở" on SQLite
 
@@ -153,20 +179,20 @@ SQLite's substring search folds only the case of ASCII letters. For accents, use
 
 ### A full-text search on MySQL finds nothing in a test
 
-Check when the test commits: InnoDB's full-text indexes read committed rows, so a fixture inside the test's open transaction stays out of the index.
+Check when the test commits. InnoDB's full-text indexes read committed rows, so a fixture inside the test's open transaction stays out of the index.
 
 ### A full-text search lists some users' results in the default sort
 
-Check who sees each indexed column. Withholding one makes those users' search match substrings, so keep the index and the search to the columns that every searcher may read to keep the relevance order.
+Check who sees each indexed column. Withholding one makes those users' search match substrings. Keep the index and the search to the columns that every searcher may read, to keep the relevance order.
 
 ### An engine search misses a typo for some users
 
-Check who sees the column of each tagged field. Those from whom the table withholds one search substrings in the columns that they see, without the engine's typo tolerance. To keep the engine for everyone, remove the field's tag and rebuild the index with `search:delete-index`, `search:index` and `search:import`, since its documents hold the text until then.
+Check who sees the column of each tagged field. A user from whom the table withholds one searches substrings in the columns that they see, without the engine's typo tolerance. To keep the engine for everyone, remove the field's tag and rebuild the index with `search:delete-index`, `search:index` and `search:import`, since its documents hold the text until then.
 
 ## See also
 
 - Reference: [TextColumn](text-column.md)
+- How-to: [Keep large tables fast](large-tables.md)
 - How-to: [Search and sort loaded records in the browser](client-side.md)
-- Reference: [Databases](../reference/databases.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test tables](../testing/tables.md)
