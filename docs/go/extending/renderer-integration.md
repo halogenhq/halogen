@@ -37,7 +37,7 @@ Implement the `halogen.Renderer` interface. `Bundle` returns a `halogen.Renderer
 
 ::include[../../../go/examples/shop/docs/extending/renderer-integration/svelte/svelte.go#extending/renderer-integration/1]{meta='title="svelte/svelte.go"'}
 
-A real package embeds its built `dist` and its templates. The sample shows the bundle's shape; embedding a bundle that boots a panel but holds no page doesn't make a conforming renderer.
+A real package embeds its built `dist` and its templates. The sample shows the bundle's shape. A bundle that boots a panel but holds no page isn't a conforming renderer.
 
 | Field | Purpose |
 |---|---|
@@ -84,7 +84,7 @@ halogen: the admin panel has no renderer: set one with Renderer
 
 ## Check both packages
 
-`halogentest.AssertRendererConforms(t, svelte.New())` runs the bundle's `Check`, the panel's own check, then checks what the boot doesn't: every shared entry in the manifest, an entry for every built-in page under `Pages` with its chunk in the bundle, the stylesheet's package path, the six templates, and that the value's `ID` is the bundle's. Run it in the package's tests against the files it embeds. A page that the manifest lacks fails it by name. The sample's bundle holds no page, so its failure lists each, starting with:
+`halogentest.AssertRendererConforms(t, svelte.New())` runs the bundle's `Check`, the panel's own check. Then it checks what the boot doesn't: every shared entry in the manifest, an entry for every built-in page under `Pages` with its chunk in the bundle, the stylesheet's package path, the six templates, and that the value's `ID` is the bundle's. Run it in the package's tests against the files it embeds, as [Check a renderer](../testing/extensions.md#check-a-renderer) shows. A page that the manifest lacks fails it by name. The sample's bundle holds no page, so its failure lists each, starting with:
 
 ```text
 the renderer svelte doesn't conform:
@@ -99,3 +99,4 @@ The server's check renders no page. The browser half passes `@halogenhq/conforma
 - Reference: [Asset modules](asset-modules.md)
 - Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
 - Testing: [Frontend conformance](../../shared/frontend-conformance.md)
+- Testing: [Test server extensions and stores](../testing/extensions.md)

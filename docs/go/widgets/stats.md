@@ -19,7 +19,7 @@ Build the aggregates in the widget's `Content` method, over scoped queries:
 
 ::include[../../../go/examples/shop/docs/widgets/stats/widgets/shop_overview.go#widgets/stats/1]{meta='title="admin/widgets/shop_overview.go"'}
 
-A widget is a type, usually an empty struct, whose `Content` method builds its content for the request. Its name on the page is the type's name in kebab case, `shop-overview`. A computed card reads in one shape: `widgets.NewStatAggregate` takes the query, `Label` and `ComparePrevious` shape the card, and the aggregate, `Count`, `Sum`, `Avg`, `Min` or `Max`, ends the chain, runs its queries and gives a `*widgets.Stat`, whose methods configure how the card looks. Numbers follow the page's locale, text that you supply stays text, and a missing value shows as a dash.
+A widget is a type, usually an empty struct, whose `Content` method builds its content for the request, as [Write a widget](write-a-widget.md) describes. Its name on the page is the type's name in kebab case, `shop-overview`. A computed card reads in one shape: `widgets.NewStatAggregate` takes the query, `Label` and `ComparePrevious` shape the card, and the aggregate, `Count`, `Sum`, `Avg`, `Min` or `Max`, ends the chain, runs its queries and gives a `*widgets.Stat`, whose methods configure how the card looks. Numbers follow the page's locale, text that you supply stays text, and a missing value shows as a dash.
 
 **Binds to:** model queries, `*model.Builder[M]`, for counts and aggregates; a number or a string that you give `widgets.NewStat`.
 
@@ -220,9 +220,11 @@ halogen: a URL of the panel is in the panel of the request it serves, and the co
 
 ::include[../../../go/examples/shop/docs/widgets/stats/tests/dashboard_test.go#widgets/stats/16]{meta='title="tests/dashboard_test.go"'}
 
+Also check the values with known records and verify [visibility](../testing/pages-and-widgets.md) for each audience.
+
 ## See also
 
-- How-to: [Add widgets to resource pages](../resources/widgets.md)
+- How-to: [Build a dashboard](dashboards.md)
+- How-to: [Write a widget](write-a-widget.md)
 - Reference: [Chart widgets](charts.md)
-- How-to: [Add tabs to a list](../tables/tabs.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)

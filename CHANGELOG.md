@@ -53,6 +53,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go's `Resource.SaveRecordFunc` and `DeleteRecordFunc` replace the write of a save and a delete, as `CreateRecordFunc` does of a create.
 - Go's `TextInput.Password` takes a column that the record's JSON leaves out with `json:"-"`, as a password's hash.
 - Go's `FormWithExtra` adds fields that no column stores to a resource's or a relation manager's form, and `form.Extra` gives them to its hooks.
+- Go: a relation manager shows the columns of a belongs-to-many relationship's join row with `table.NewJoinRowTextColumn` and `NewJoinRowIconColumn`, and its `JoinRowForm` asks for them as **Attach** links a record, or as the HTTP API's attach does with its `input`. `halogentest.RelationManager.AttachWith` sends them.
+- Go's `Table.ModelLabel` and `PluralModelLabel` name a relation manager's records apart from the related resource's.
 - Go: a field's `AfterStateUpdated` runs in an action's modal and in a relation manager's form. `halogentest.ActionFormState` and `RelationManager.FormState` test it, and `FormState.Set` takes the path of an item's field.
 - Go's `Select.CreateOptionFormWith` creates the related record through a form of its own, which the related resource saves under its policy, hooks and events.
 - Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
@@ -211,6 +213,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a text entry's and a text column's `limit`, `words` and `limit_list` panic on 0 in Rust, and Go's `Limit`, `Words` and `LimitList` fail the boot below 1, where they dropped the count.
 - **Breaking:** a text entry's `file_attachments_disk` and `file_attachments_visibility`, and Go's `FileAttachmentsDisk` and `FileAttachmentsVisibility`, fail the boot without `html()` or `HTML`, which they did nothing without.
 - Go: the boot error of a missing sum field asks for a `*numeric.Decimal` over a decimal column and a `*float64` over a float, where it always asked for `*int64`.
+- **Breaking:** an upload names what it is for and its field in the query string of `POST {panel}/uploads`, and its multipart form holds the `file` alone. Core's `uploadFile` and both test kits send it so.
 
 ### Fixed
 
@@ -307,6 +310,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: the token endpoint counts a client's budget once it knows the client, so a made-up `client_id` spends none and leaves no count in the cache.
 - Rust: an identity assertion links an account by its `email` only when its `email_verified` is `true`.
 - Rust: a client's consent offers and grants only the scopes that a personal access token of the user may cover, where it granted what the client asked.
+- An import's start and an upload check the user's access and count the throttle before they read the body, so a refused user sends no file. They read the whole body first, up to 21 MiB for an import.
+- Rust: the panel's routes that take no file refuse a multipart body over 2 MiB, where they took the application's upload limit. The host's `Panel::routes` and `authenticated_routes` keep it.
 
 ## [0.4.0] - 2026-12-16
 

@@ -845,23 +845,16 @@ func (p *panel) relationships(r *web.Request, place apiPlace, key, relation stri
 	if err != nil {
 		return nil, err
 	}
-	var members map[string]jsontext.Value
-	if json.Unmarshal(input, &members) == nil && len(members) > 0 {
-		var invalid validation.Errors
-		for _, name := range slices.Sorted(maps.Keys(members)) {
-			invalid.Add("input."+name, fmt.Sprintf("`%s` isn't a field that this write takes.", name))
-		}
-		return nil, &web.InputError{Fields: invalid}
-	}
-	if err := mp.linkAll(owner, keys); err != nil {
+	if err := mp.linkAll(owner, keys, input); err != nil {
 		return nil, err
 	}
 
 	return web.NoContent(), nil
 }
 
-// linkAll attaches or associates the records, through whichever of the two the manager offers the user.
-func (mp *managed) linkAll(r *web.Request, keys []string) error {
+// linkAll attaches or associates the records, through whichever of the two the manager offers the user, with the join
+// row that input fills when the attach has a JoinRowForm.
+func (mp *managed) linkAll(r *web.Request, keys []string, input jsontext.Value) error {
 	offered, err := mp.header(r)
 	if err != nil {
 		return err
@@ -876,10 +869,14 @@ func (mp *managed) linkAll(r *web.Request, keys []string) error {
 	if action == nil {
 		return web.Errorf(http.StatusForbidden, "Forbidden")
 	}
+	joined, err := mp.joinedFrom(r, action, input)
+	if err != nil {
+		return err
+	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		tx := r.WithContext(ctx)
 		for _, key := range keys {
-			if err := mp.link(tx, action, key); err != nil {
+			if err := mp.link(tx, action, key, joined); err != nil {
 				return err
 			}
 		}
@@ -894,6 +891,28 @@ func (mp *managed) linkAll(r *web.Request, keys []string) error {
 	}
 
 	return err
+}
+
+// joinedFrom validates input as the attach modal's join row, and refuses any member where the link writes no join row.
+func (mp *managed) joinedFrom(r *web.Request, action *bind.Action, input jsontext.Value) (db.Values, error) {
+	if action.Builtin != bind.BuiltinAttach || mp.manager.joinForm == nil {
+		var members map[string]jsontext.Value
+		if json.Unmarshal(input, &members) == nil && len(members) > 0 {
+			var invalid validation.Errors
+			for _, name := range slices.Sorted(maps.Keys(members)) {
+				invalid.Add("input."+name, fmt.Sprintf("`%s` isn't a field that this write takes.", name))
+			}
+			return nil, &web.InputError{Fields: invalid}
+		}
+		return nil, nil
+	}
+	run, err := programRequest(r.Context(), r, http.MethodPost, input, nil)
+	if err != nil {
+		return nil, err
+	}
+	joined, err := mp.manager.joinValues(run)
+
+	return joined, under("input", err)
 }
 
 // unlinkAll detaches or dissociates each record as a bulk run does, rejecting alone one that the user may not unlink.

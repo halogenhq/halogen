@@ -12,48 +12,51 @@ prerequisites:
 filament: User menu
 ---
 
-Use the account menu for work a team member can start from any page. Shop puts the storefront and help links together and gives admins a separate command to cancel unpaid orders.
+Give users links and actions they can reach from any [panel](index.md) page. Your groups appear above the theme choice, language choices and **Log out**.
 
 ## Add links and actions
 
-Each call to `UserMenuItems` adds a group above the theme and language choices. This panel manages one store. The action checks for pending payment and the seven-day cutoff in the update, so an order paid while the confirmation is open stays in the queue.
+Add **Storefront** and **Help center** together, then give **Cancel unpaid orders** its own group. Each call to `UserMenuItems` adds one group. The action asks for confirmation, and its update cancels only the orders still pending payment after seven days, so an order paid while the confirmation is open stays in the queue.
 
 ::include[../../../go/examples/shop/docs/panels/user-menu/admin/panel.go#panels/user-menu/1]{meta='title="admin/panel.go"'}
 
-Set a link's `URL` or `URLFunc`. Add an icon, color, `OpenURLInNewTab` or a `VisibleFor` ability as needed. A missing URL or a repeated action name stops panel registration.
+Wrap the command with `action.NewUserMenuAction` and pass it to `navigation.NewActionMenuItem`. Its `Authorize` decides whether the item shows when the menu is built, and again when the user posts to `{panel}/user-menu/actions/cancel-unpaid-orders`. A denial returns `403` before `Handle` runs. A repeated action name stops the panel's registration.
 
-Wrap the command with `action.NewUserMenuAction` and pass it to `navigation.NewActionMenuItem`. Halogen checks `Authorize` to build the menu and again when the user posts to `/admin/user-menu/actions/cancel-unpaid-orders`. A denied request returns `403` before `Handle` runs.
+A link of `navigation.NewMenuItem` needs a `URL` or a `URLFunc` at boot. Use `Icon`, `Color`, `OpenURLInNewTab` and `VisibleFor` to control presentation and visibility.
 
-A menu action has no record or resource table for relationship fields, uploads or model uniqueness checks. In a [tenant panel](../tenancy/index.md), restrict any direct query to the selected store. A model query alone sees all stores.
+A menu action has no record. Its modal can't use relationship fields, uploads or uniqueness checks, which need a resource. In a [tenant panel](../tenancy/index.md), scope the query yourself before changing orders: a model query alone runs across every store.
 
 ## Offer the panel's languages
 
-Register the messages before offering a second language. The menu lists languages in the order you give, each in its own language, and marks the selected one.
+Register the messages before you offer a second language, then list the languages through [`Locales`](languages.md#offer-a-choice-of-languages).
 
 ::include[../../../go/examples/shop/docs/panels/user-menu/admin/languages.go#panels/user-menu/2]{meta='title="admin/languages.go"'}
 
-Selecting **Español** sends `PUT /admin/locale`. The browser keeps the choice in the panel's `halogen_locale` cookie and redraws the page with its scroll position and unsaved input. Use `OnLocaleChanged` to save a member's preference and `LocaleFunc` to read it back. With fewer than two locales the menu omits the choice.
+With several locales, **Language** lists each language in its own words and marks the active choice. Each item's `lang` attribute helps screen readers pronounce the name. A single locale hides the group.
+
+A choice sends `PUT {panel}/locale`. The page changes language while keeping the scroll position and unsaved input. The browser remembers the choice in the panel's `halogen_locale` cookie. Use `OnLocaleChanged` to save it with the user's settings, and `LocaleFunc` to read it back.
 
 ## Choose the displayed identity
 
-Use `UserNameFunc` and `UserAvatarFunc` to show a role and a portrait. Return nil for a member without a portrait.
+`UserNameFunc` adds the role beside the user's name, and `UserAvatarFunc` points to a PNG named after the user's ID. An avatar function that returns nil shows the user's initials.
 
 ::include[../../../go/examples/shop/docs/panels/user-menu/admin/identity.go#panels/user-menu/3]{meta='title="admin/identity.go"'}
 
-By default Halogen reads `name` and `avatar_url`. The login identifies a user without a name, and initials stand in for a missing image. Check the [content security policy](../deployment/csp.md) if the browser refuses an avatar.
+By default, the menu reads `name` and `avatar_url` and falls back to the login and initials. Allow the image's origin in the panel's [Content Security Policy](../deployment/csp.md).
 
 ## Place the account controls
 
-The avatar opens the menu at the end of the top bar. Use `UserMenuPosition(schema.UserMenuPositionSidebar)` for the foot of the sidebar. A panel without a top bar uses the sidebar. Top navigation keeps the avatar in the bar.
+Users open the menu from the avatar at the end of the top bar. Move it to the sidebar's footer with `UserMenuPosition(schema.UserMenuPositionSidebar)`. Removing the top bar also moves it there. Top navigation keeps it in the bar.
 
-A registered profile can appear first in the menu. `WithoutUserMenu()` removes the account controls, including the theme, language and logout choices. Provide another way to log out if you remove it.
+A registered [profile](../users-and-access/profile.md) comes first in the menu. If you call `WithoutUserMenu`, supply another way to log out. The theme and language controls disappear with the menu.
 
 ## Retain the right browser state
 
-Logout ends the session and clears the panel's remembered records and table layouts in browser storage. Saved views stay with the account in the database. The language cookie and the keyboard user's single-key shortcut preference survive logout.
+Logout ends the session and clears the panel's storage under `halogen:`, including recent records and remembered table layouts. Saved views stay with the account in the database. The browser keeps the language and single-key shortcut preferences.
 
 ## See also
 
-- How-to: [Configure time zones and formatting](time-zones.md)
-- Reference: [Policy methods](../users-and-access/policies.md)
-- Testing: [Test authorization](../testing/authorization.md)
+- How-to: [Translate a panel](languages.md)
+- How-to: [Provide a profile and account page](../users-and-access/profile.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- Testing: [Test account flows](../testing/accounts.md)

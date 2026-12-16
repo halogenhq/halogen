@@ -16,13 +16,13 @@ filament: CodeEntry
 
 ## Usage
 
-Show the product's structured data with JSON highlighting and a clipboard button:
+Show the product's structured data with JSON highlighting and a copy button:
 
 ::include[../../../go/examples/shop/docs/infolists/code-entry/admin/products.go#infolists/code-entry/1]{meta='title="admin/products.go"'}
 
 `Resource.Infolist` takes the function, as [Add a View page](../resources/view-page.md) shows.
 
-**Binds to:** any field of the infolist's model. A `string` or `*string` keeps its text, and any other value, such as a `db.JSON[T]`, shows as indented JSON.
+**Binds to:** any field of the infolist's model. A `string` or a `*string` keeps its text, and any other value, such as a `db.JSON[T]`, shows as indented JSON.
 
 **Checked at boot:** that the field is a column of the infolist's model. The entry takes any value type, so it checks no text-only type.
 
@@ -31,15 +31,15 @@ Show the product's structured data with JSON highlighting and a clipboard button
 | Option | Method | Takes | Does |
 |---|---|---|---|
 | [Code language](#language) | `Language` | `schema.Language` | Selects syntax highlighting. |
-| [Clipboard copying](#copyable) | `Copyable` | — | Adds a copy button. |
+| [Clipboard copying](#copyable) | `Copyable` | None | Adds a copy button. |
 
-`Label`, `Placeholder`, `ColumnSpanFull` and the other setters that every entry shares are in the [entries package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/entries).
+[Entry basics](entry-basics.md) covers the label, the placeholder and the column span that every entry shares.
 
 ## Code
 
 ### Code language [#language]
 
-`Language(schema.LanguageJSON)` highlights the code as JSON. Without a language the block shows plain monospace text. The highlighter loads when code first appears, and the entry's label names the block.
+`Language(schema.LanguageJSON)` highlights the code as JSON. Without a language, the block shows plain monospace text. The highlighter loads when code first appears, and the entry's label names the block.
 
 [`CodeEntry.Language` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#CodeEntry.Language)
 
@@ -51,7 +51,7 @@ Show the product's structured data with JSON highlighting and a clipboard button
 
 ## Testing
 
-Shop's products load their structured data with the **Search engines** section, which waits until it shows. Ask for `lazyEntries.search-engines` with a partial reload, then compare its `values.structured_data`, the text before highlighting:
+Shop's products load their structured data with the **Search engines** section, which waits until it comes into view. Ask for `lazyEntries.search-engines` with a partial reload, then compare its `values.structured_data`, the text before highlighting:
 
 ::include[../../../go/examples/shop/docs/infolists/code-entry/tests/products_test.go#infolists/code-entry/2]{meta='title="tests/products_test.go"'}
 
@@ -60,6 +60,6 @@ Shop's products load their structured data with the **Search engines** section, 
 ## See also
 
 - How-to: [Add a View page](../resources/view-page.md)
+- Reference: [Entry basics](entry-basics.md)
 - Reference: [CodeEditor](../forms/code-editor.md)
-- Reference: [KeyValueEntry](key-value-entry.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Test resource pages and writes](../testing/resources.md)

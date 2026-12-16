@@ -35,6 +35,8 @@ func createCategoryUserTable(ctx context.Context) error {
 	return schema.Create(ctx, "category_user", func(table *schema.Blueprint) {
 		table.ForeignID("category_id").Constrained().CascadeOnDelete()
 		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.Boolean("lead_editor").Default(false)
+		table.Date("since").Nullable()
 
 		table.Unique("category_id", "user_id")
 		// A staff member's beats.

@@ -12,51 +12,69 @@ prerequisites:
 filament: Table
 ---
 
-A buyer looking for active headphones can search by name, filter by status and put the highest prices first. The [resource](../resources/index.md) defines those choices. The URL keeps the buyer's selection.
+Start with the question that the list answers. To find active headphones by price, staff search the products' names, filter them by status and sort them by price. Each of those choices belongs in the [resource's](../resources/index.md) `Table` function, and the URL keeps the choices that the user makes.
 
 ## A table in a resource
 
-Pass `ProductsTable` to the products resource's `Table` method. Halogen calls it with a product whose field pointers identify the columns. The table shows the SKU below the name and reads the category name through the product's relationship.
+The products resource's `Table` takes `ProductsTable`, which the panel calls at boot with a probe product: each field pointer names a column. The name column shows the SKU under the name, and the category column reads the category's name through the product's relationship.
 
 ::include[../../../go/examples/shop/docs/tables/index/admin/products.go#tables/index/2]{meta='title="admin/products.go"'}
 
-The badge and filter share the labels from `models.ProductStatuses`. The badge also uses each status's color. You can mix column types in `table.New`. Further calls to `Columns` and `Filters` append to their respective lists.
+The badge and the filter share the labels of `models.ProductStatuses`, and the badge takes each status's color too. `table.New` takes columns of any type, and each call of `Columns` or `Filters` appends to its list.
 
 ## Query and access
 
-Open `/admin/products?search=headphones&sort=-price&filter[status]=active`. The minus sign requests descending order. Sharing this URL gives a colleague the same choices. The records they see depend on their [policy and query scope](../concepts/authorization.md).
+Share `/admin/products?search=headphones&sort=-price&filter[status]=active` to open those results with the highest price first. The minus sign asks for descending order. The server checks [list access and the record scope](../concepts/authorization.md) for whoever opens the link: a denied `ViewAny` answers `403`, and the scope limits counts and tab badges too. A column that `VisibleFor` withholds sends that user neither its values nor its search, sort or filter.
 
-The server checks `ViewAny` and returns `403` on denial. The resource's scope also limits counts and tab badges. A column withheld by `VisibleFor` contributes neither its values nor its search, sort or filter controls to the user's list.
+Only a declared [filter](filter-basics.md) with a usable value narrows the query, and each shows an indicator that removes it. A filter takes up to 1,000 values and 16 levels of nested keys, and the list ignores undeclared ones. Removing the last indicator keeps the defaults off, and **Reset** clears the searches and restores the defaults.
 
-Each [filter](filter-basics.md) narrows the query and shows a removable indicator. Halogen reads up to 1,000 values per filter and 16 levels of nested keys. It ignores undeclared filters. Removing the last indicator keeps defaults off. **Reset** clears searches and restores the defaults.
+The server [searches](search.md), [sorts](sort.md) and pages the matching records. For a small set that the user loads whole, the [browser](client-side.md) can search and sort instead. A `TableSource` [pages rows from another service](custom-data.md), such as a carrier's quotes.
 
 ## Why it works this way
 
-The [schema](../concepts/schema-and-renderers.md) describes the available controls separately from the records. At boot, the panel checks that each field belongs to the model. On a visit, the server applies the user's choices to the records they can read. A partial reload can replace the results while keeping the surrounding page.
-
-Use the resource's database query for a catalog that spans many pages. A `TableSource` can page through a carrier's quotes. For a small collection the user can load in full, the browser can search and sort locally.
+Halogen takes Filament's names for columns and filters. The panel checks at boot that each field pointer belongs to the model and that each setter fits the field's type. The server removes the columns that a policy denies, with their values and their query operations. The [schema](../concepts/schema-and-renderers.md) describes the controls apart from the records, so an Inertia partial reload replaces the records and keeps the list's controls.
 
 ## Guides
 
+- [Search a table](search.md)
+- [Sort a table](sort.md)
 - [Paginate and count](pagination.md)
 - [Add tabs to a list](tabs.md)
 - [Group rows](grouping.md)
 - [Summarize columns](summaries.md)
 - [Edit records in the table](editable-cells.md)
+- [Let users reorder records](reordering.md)
+- [Lay out a table on every screen](layout.md)
+- [Design the empty state](empty-state.md)
 - [Save and share views](saved-views.md)
 - [Build a table over another data source](custom-data.md)
 - [Search and sort loaded records in the browser](client-side.md)
+- [Keep large tables fast](large-tables.md)
 - [Lay out filters](filter-layout.md)
 
 ## Reference
 
-- [TextColumn](text-column.md), [ImageColumn](image-column.md) and [ColorColumn](color-column.md)
-- [ToggleColumn](toggle-column.md), [CheckboxColumn](checkbox-column.md) and [SelectColumn](select-column.md)
-- [Filter basics](filter-basics.md), [TernaryFilter](ternary-filter.md), [DateFilter](date-filter.md) and [TrashedFilter](trashed-filter.md)
-- [QueryFilter](query-filter.md) and [QueryBuilder](query-builder.md)
+- [TextColumn](text-column.md)
+- [TextColumn formatting](text-formatting.md)
+- [Relationship and aggregate columns](relationship-columns.md)
+- [IconColumn](icon-column.md)
+- [ImageColumn](image-column.md)
+- [ColorColumn](color-column.md)
+- [ToggleColumn](toggle-column.md)
+- [CheckboxColumn](checkbox-column.md)
+- [SelectColumn](select-column.md)
+- [TextInputColumn](text-input-column.md)
+- [Filter basics](filter-basics.md)
+- [TernaryFilter](ternary-filter.md)
+- [SelectFilter](select-filter.md)
+- [DateFilter](date-filter.md)
+- [TrashedFilter](trashed-filter.md)
+- [QueryFilter](query-filter.md)
+- [QueryBuilder](query-builder.md)
 
 ## See also
 
-- Explanation · [Types, boot checks and request checks](../concepts/type-safety.md)
-- Reference · [Query strings and saved-view state](../../shared/query.md)
-- Testing · [Test tables](../testing/tables.md)
+- Explanation: [Policies and record scopes](../concepts/authorization.md)
+- How-to: [Customize the List page](../resources/list-page.md)
+- Reference: [Query strings and saved-view state](../../shared/query.md)
+- Testing: [Test tables](../testing/tables.md)

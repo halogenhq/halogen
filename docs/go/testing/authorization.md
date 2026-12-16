@@ -11,44 +11,47 @@ prerequisites:
   - testing/set-up
 ---
 
-A staff member can read the catalog. Only an admin can change it. Test both the controls the panel offers and the HTTP requests behind them. Start with a [test client](index.md) and the application's user factory.
+Shop lets staff read the catalog and keeps changes for admins. Test both the controls the panel offers and the HTTP requests behind them. [Make a user of each role](set-up.md#make-a-user-of-each-role) with the application's factories, then send each request from a [test client](index.md) acting as that user.
 
 ## Log in as each role
 
-Use `ActingAs` to send requests as the factory's user. Shop searches for a specific product so the test never depends on its position in the list.
+`ActingAs` sends the requests as the factory's user. The test searches for **Cedar**, so it never depends on the product's place in the list.
 
 ::include[../../../go/examples/shop/docs/testing/authorization/tests/products_test.go#testing/authorization/1]{meta='title="tests/products_test.go"'}
 
-The Edit page refuses access with `403`. The denied save returns to the list with the policy's explanation. `From` supplies that return address. Read the product again to check the denial left the name intact.
+Staff get the list with `canCreate` set to false. The Edit page answers `403`. `From` gives the save the list as its return address, and the denied save goes back there with the policy's message in a danger toast. Reading the product again shows that its name stayed intact.
 
 ## Check what each record allows
 
-`halogentest.ReadList(t, page)` reads the abilities that the list grants each record. Chain `AssertRecordAllowed(ability, key)` and `AssertRecordForbidden(ability, key)` with a `schema.RecordAbility` and the record's route key. Check `RecordAbilityView`, `RecordAbilityUpdate` and `RecordAbilityDelete` separately. For restore and permanent deletion, check the record actions on a trashed row. A relation manager's table, read with `ReadRelationManager`, has the same assertions for the related records.
+`halogentest.ReadList(t, page)` reads the abilities that the list grants each record. `AssertRecordAllowed(ability, key)` and `AssertRecordForbidden(ability, key)` take a `schema.RecordAbility` and the record's route key. Check `RecordAbilityView`, `RecordAbilityUpdate` and `RecordAbilityDelete` one at a time. Restore and permanent deletion are record actions, so check them on a trashed row.
 
-A record outside the query scope and a policy that returns `auth.DenyAsNotFound()` both produce `404`. For a locked save, check the `409` response and the reason for the lock.
+A relation manager's table, which `ReadRelationManager` reads, has the same assertions for its related records.
+
+A record outside the resource's query scope answers `404`, and so does a policy that returns `auth.DenyAsNotFound()`. A locked save answers `409` with the lock's reason.
 
 ## Check fields and actions per role
 
-Read the form with `halogentest.ReadFormPage`. Check `AssertFormFieldDoesNotExist` for a field withheld by `VisibleFor` and `AssertFormFieldReadOnly` for one protected by `EditableFor`. Submit a value for the protected field and verify the database value. [Test forms](forms.md) covers the error bag.
+`halogentest.ReadFormPage` reads the form. `AssertFormFieldDoesNotExist` checks a field that `VisibleFor` withholds, and `AssertFormFieldReadOnly` one that `EditableFor` protects. [Submit the form](forms.md) with a value for the protected field, then read the stored record to check that Halogen ignored it.
 
-On a row, `AssertRecordActionHidden(key, name)` and `AssertRecordActionDisabled(key, name, tooltip)` check the trigger that the role sees. A record page's header has `halogentest.AssertRecordActionHidden(t, page, name)` and `halogentest.AssertRecordActionDisabled(t, page, name, tooltip)`. Then send the action request with `CallAction` as the same user and check the refusal.
+On a row, `AssertRecordActionHidden(key, name)` and `AssertRecordActionDisabled(key, name, tooltip)` check the trigger that the role sees. On a record page's header, `halogentest.AssertRecordActionHidden(t, page, name)` and `halogentest.AssertRecordActionDisabled(t, page, name, tooltip)` do. Then [call the action](actions.md) with `CallAction` as the same user and check the refusal.
 
 ## Keep each role's view in a snapshot
 
-`AssertSchemaSnapshot` visits the resource list as the user, under their default tenant when the panel has tenants. It compares the resource schema with `testdata/snapshots/<slug>.<role>.json` beside the test. Give it the panel ID and a role with a string representation.
+`AssertSchemaSnapshot` opens the resource's list as the user, under their default tenant in a panel with tenants. It compares the resource's schema, its form and its table, with `testdata/snapshots/<slug>.<role>.json` beside the test. Give it the panel's ID, the resource, the user and a role whose type is a string.
 
 ::include[../../../go/examples/shop/docs/testing/authorization/tests/schema_test.go#testing/authorization/2]{meta='title="tests/schema_test.go"'}
 
-A missing or changed snapshot is written to disk and fails the test. Review the diff before rerunning and committing it. The snapshot excludes relationship filter choices and masks secrets, signatures, timestamps, the application URL and computed defaults.
+A missing or changed snapshot is written to disk and fails the test. Review the diff before you run the test again and commit the file. The snapshot leaves out a relationship filter's options, which are records rather than what the role may see. It masks the application's URL, timestamps, tokens, passwords, secrets, signatures and the defaults that a `DefaultFunc` computes.
 
-Two roles can have identical schemas and different permissions on an order. Keep the record assertions alongside the snapshots.
+Two roles can share one schema and still differ on an order. Keep the record assertions beside the snapshots.
 
 ## Check who enters the panel
 
-Test [panel admission](../users-and-access/panel-access.md) with an admitted user and a refused one. The second receives `403`. A guest normally redirects to login. With `GuestAccess()`, visit each public list and View page anonymously and verify that guests can't write.
+Test [panel admission](../users-and-access/panel-access.md) with an admitted user, a refused user and a guest. The refused user gets `403`, and the guest a redirect to the login page. With `GuestAccess()`, [test what a guest reaches](accounts.md#test-what-a-guest-reaches): each public list and View page, and every write refused.
 
 ## See also
 
+- Testing: [Smoke-test every resource](smoke-tests.md)
+- Testing: [Test accounts](accounts.md)
 - Explanation: [Types and boot checks](../concepts/type-safety.md)
 - How-to: [Control field access](../forms/field-authorization.md)
-- How-to: [Edit records in the table](../tables/editable-cells.md)

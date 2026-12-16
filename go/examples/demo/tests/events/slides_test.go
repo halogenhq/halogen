@@ -37,12 +37,12 @@ func night(t *testing.T, client *laraveltest.Client, title string, slides map[st
 }
 
 func uploadFor(browser *webtest.Client, meetup *models.Meetup, action, field string, file webtest.File) *webtest.Response {
-	return browser.WithHeader("Accept", "application/json").Upload("/admin/forge/uploads", url.Values{
+	return browser.WithHeader("Accept", "application/json").Upload("/admin/forge/uploads?"+url.Values{
 		"resource": {"meetups"},
 		"record":   {itoa(meetup.ID)},
 		"action":   {action},
 		"field":    {field},
-	}, file)
+	}.Encode(), nil, file)
 }
 
 func token(response *webtest.Response) string {
@@ -93,11 +93,11 @@ func TestAnActionsUploadServesThatActionAlone(t *testing.T) {
 		AssertInvalidMessage("slides", "The selected slides is invalid.")
 
 	// And the action refuses the form's.
-	formSlides := token(organiser.WithHeader("Accept", "application/json").Upload("/admin/forge/uploads", url.Values{
+	formSlides := token(organiser.WithHeader("Accept", "application/json").Upload("/admin/forge/uploads?"+url.Values{
 		"resource": {"meetups"},
 		"record":   {itoa(rust.ID)},
 		"field":    {"slides"},
-	}, deck("Async Rust.pdf")))
+	}.Encode(), nil, deck("Async Rust.pdf")))
 	halogentest.CallAction(organiser.WithHeader("Accept", "application/json"), page, "upload-slides", map[string]any{"slides": []string{formSlides}}).
 		AssertUnprocessable().
 		AssertInvalidMessage("slides", "The selected slides is invalid.")
@@ -150,7 +150,7 @@ func TestASpeakersDeckUploadsUpToTheSlidesMaxSizeAndNoFurther(t *testing.T) {
 
 	// A deck over Laravel for Go's 16 MiB for a request with files, within
 	// the slides' 20 MiB.
-	token(organiser.Upload("/admin/forge/uploads", fields, sized(18)))
+	token(organiser.Upload("/admin/forge/uploads?"+fields.Encode(), nil, sized(18)))
 
-	organiser.Upload("/admin/forge/uploads", fields, sized(21)).AssertStatus(413)
+	organiser.Upload("/admin/forge/uploads?"+fields.Encode(), nil, sized(21)).AssertStatus(413)
 }

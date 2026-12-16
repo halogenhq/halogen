@@ -12,15 +12,15 @@ prerequisites:
 roadmap: [P56]
 ---
 
-Let staff ask about pending orders in the panel and review a proposed change before it runs. Start by choosing which operations each resource [exposes to MCP](mcp-server.md).
+Let staff ask about pending orders in the panel and review a proposed change before it runs. Start by choosing which operations each resource [opens to MCP](mcp-server.md).
 
 ## Configure your provider
 
-Import `Assistant` from `halogen::assistant`. This `panel` function registers orders and products and enables chat for the React panel.
+Import `Assistant` from `halogen::assistant`. This `panel` function registers orders and products and turns the chat on:
 
 ::include[../../../rust/examples/shop/samples/roadmap/integrations/assistant.rs#integrations/assistant/1]{meta='title="src/admin/mod.rs"'}
 
-Set your provider, model and key in the application's environment.
+Set the provider, the model and the key in the application's environment:
 
 ```ini {title=".env"}
 HALOGEN_ASSISTANT_PROVIDER=anthropic
@@ -28,50 +28,52 @@ HALOGEN_ASSISTANT_MODEL=<model-id>
 HALOGEN_ASSISTANT_KEY=sk-ant-...
 ```
 
-Use Anthropic, OpenAI, Gemini, Mistral, Ollama or an OpenAI-compatible endpoint. For a compatible endpoint set `HALOGEN_ASSISTANT_URL`. Without a provider and key the panel has no assistant route or button.
+The providers are Anthropic, OpenAI, Gemini, Mistral, Ollama and any OpenAI-compatible endpoint, whose address goes in `HALOGEN_ASSISTANT_URL`. Without a provider and a key, the panel has no assistant route and no button.
 
-Your application chooses the destination and pays for usage. `Assistant::provider_with` can choose a provider per tenant.
+Your application chooses where the requests go and pays for them. `Assistant::provider_with` chooses a provider for each tenant.
 
 ## Store conversations
 
-Run `laravel halogen:install --assistant` and apply its migration. The model uses `#[halogen::conversation(user = User)]`. Each row in `halogen_conversations` holds a ULID, owner, title, JSON messages and timestamps. Only the owner can read it. Run `halogen:prune` to remove conversations past the retention period.
+Run `laravel halogen:install --assistant` and apply its migration. The generated model carries `#[halogen::conversation]`, which takes `user = ..` only when the panel's user isn't `crate::models::User`, as the other stores do.
+
+Each row of `halogen_conversations` holds a ULID, its owner, a title, the messages as JSON and timestamps. Only the owner reads it. `halogen:prune` deletes conversations past the retention period.
 
 ## Open the chat and approve writes
 
-Open the topbar button or choose **Ask the assistant** in the command palette. Expand a tool call to inspect the arguments and result. The assistant can take up to ten steps per message.
+The button in the top bar and **Ask the assistant** in the command palette open the chat. Expand a tool call to read its arguments and its result. The assistant takes at most ten steps for a message.
 
-Tools run as the signed-in user under the resource's exposure and policy. Every write asks for approval and identifies the target and operation. Declining or cancelling leaves the record alone.
+Tools run as the signed-in user, under the resource's MCP access and its policy. Every write asks for approval first, and names its record and its operation. Declining or cancelling leaves the record as it was.
 
 ## Choose what reaches the provider
 
-The page, record, selection and unsaved input start unshared. The user chooses context chips or **Ask about this**. Halogen reloads references under the user's access and reports any it omits. Unsaved values require explicit sharing.
+The page, the record, the selection and unsaved input start unshared. The user shares them with context chips or **Ask about this**. Halogen loads each reference again under the user's access, and says which it left out. Unsaved values go only when the user shares them.
 
-Hidden fields, secrets and account security data stay out of context. The assistant treats user text and records as data. Its response can't grant access or execute supplied code.
+Hidden fields, secrets and account security data never reach the provider. The assistant reads the user's text and the records as data: a reply grants no access and runs no code that it was given.
 
 ## Set usage limits
 
-In the panel builder, configure the `Assistant` passed to `assistant`. This example allows ten requests per minute and 200,000 provider-reported tokens per day for each user. It keeps conversations for 90 days.
+Configure the `Assistant` that the panel's `assistant` takes. This one allows each user ten requests a minute and 200,000 tokens a day, as the provider reports them, and keeps conversations for 90 days:
 
 ::include[../../../rust/examples/shop/samples/roadmap/integrations/assistant.rs#integrations/assistant/3]{meta='title="src/admin/mod.rs"'}
 
-Reaching either limit ends the stream with an explanation. Each tool call also counts against MCP limits and records `Assistant` as its origin. Limit expensive queries separately.
+Past either limit, the stream ends with a message that says so. Each tool call also counts against the MCP server's limits, and records `Assistant` as its origin. Limit expensive queries on their own.
 
 ## Show application views
 
-The chat can display permitted tables and registered widgets. Halogen validates typed widget filters. Paging a table sends a request to your application without another model call.
+The chat shows the tables and registered widgets that the user may see. Halogen validates a widget's typed filters. Paging a table sends a request to your application, with no further call to the model.
 
-See the [page contract](../../shared/pages.md) and [MCP tools](../../shared/mcp-tools.md) for the data those views use.
+The [page contract](../../shared/pages.md) and the [MCP tools](../../shared/mcp-tools.md) describe the data of these views.
 
 ## Test provider interactions
 
-In a test, script `fake_assistant` to request the `pending` tab of `orders` with `list-records` and then return a fixed sentence.
+In a test, script `fake_assistant` to ask `list-records` for the `pending` tab of `orders` and then answer with a fixed sentence:
 
 ::include[../../../rust/examples/shop/samples/roadmap/integrations/assistant.rs#integrations/assistant/4]{meta='title="tests/assistant.rs"'}
 
-The count in the reply comes from the script. Check the tool arguments, shared context and approvals separately. [Test the assistant](../testing/assistant.md) covers view and budget assertions without a provider request.
+The count in the reply comes from the script. Check the tool's arguments, the shared context and the approvals on their own. [Test the assistant](../testing/assistant.md) covers the views and the budgets without a request to a provider.
 
 ## See also
 
 - How-to: [Give clients scoped access](access.md)
 - Explanation: [One panel, three interfaces](../concepts/three-doors.md)
-- Explanation: [Security boundaries](../concepts/security.md)
+- Explanation: [Security boundaries and responsibilities](../concepts/security.md)

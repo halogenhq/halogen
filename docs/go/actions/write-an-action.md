@@ -13,7 +13,7 @@ prerequisites:
 filament: Action
 ---
 
-Add a **Cancel order** action that checks the order policy, changes the status and reports success. Start with a registered resource and the [policy functions](https://laravel.com/go/docs/0.x/authorization#writing-policies) that it names.
+Add a **Cancel order** action that asks the user to confirm, checks the [order policy](../concepts/authorization.md), changes the status and reports success. Start with a registered orders resource and the [policy functions](https://laravel.com/go/docs/0.x/authorization#writing-policies) that it names.
 
 ## Generate the action
 
@@ -21,14 +21,14 @@ Add a **Cancel order** action that checks the order policy, changes the status a
 laravel make:halogen-action CancelOrder --model Order
 ```
 
-The command writes `admin/cancel_order.go`, a record action over `models.Order` that asks the user to confirm and that `policies.UpdateOrder` authorizes, then prints the line that lists it:
+The [generator](../reference/commands.md#makehalogen-action) writes `admin/cancel_order.go`, a record action over `models.Order` that asks the user to confirm and that `policies.UpdateOrder` authorizes. It also writes `admin/cancel_order_test.go`, which runs the action on an order from `factories.Order`, and prints the line that lists the action: `.RecordActions(action.NewRecordAction(CancelOrder{}))` on the resource.
 
-```text
-Action created at `admin/cancel_order.go`.
-List it with `.RecordActions(action.NewRecordAction(CancelOrder{}))` on the resource.
-```
-
-`--bulk` writes an action on the table's selected records instead, and `--input` adds an input type that the action's modal fills. `--dir` names another package directory than `admin`. The command writes no test.
+| Flag | Writes |
+|---|---|
+| `--bulk` | An action on the table's selected records, listed with `ToolbarActions` |
+| `--input` | An input type that the action's [modal](modals.md) fills |
+| `--page Reports` | An action in the header of the Reports page, on no record, without `--model` or `--bulk` |
+| `--dir` | The action in another package directory than `admin` |
 
 ## Write what it does
 
@@ -36,9 +36,13 @@ An action is a Go type whose three methods declare it. `CancelOrder` runs on a `
 
 ::include[../../../go/examples/shop/docs/actions/write-an-action/admin/cancel_order.go#actions/write-an-action/2]{meta='title="admin/cancel_order.go"'}
 
-The type's name gives the action its ID, `cancel-order`, by Halogen's naming rule, and its label, **Cancel order**; `Name` and `Label` on the definition set others. `Definition` configures the trigger and the confirmation, `Authorize` checks the user and the record, and `Handle` performs the write and returns the result, here a success toast.
+The type's name gives the action its ID, `cancel-order`, by Halogen's naming rule, and its label, **Cancel order**. `Name` and `Label` on the definition set others.
 
-Keep access decisions in `Authorize`, even when `VisibleFunc` also hides closed orders. A direct request reaches the same checks. `Authorize` returns `nil` to allow, or the policy's denial: `auth.Deny` carries a message, which the user reads.
+- `Definition` configures the trigger and the confirmation, and shows the action on open orders alone.
+- `Authorize` checks the user and the record. It returns `nil` to allow, or the policy's denial: `auth.Deny` carries a message, which the user reads.
+- `Handle` performs the write and returns the result, here a success toast that names the order.
+
+Keep access decisions in `Authorize`, even when `VisibleFunc` also hides closed orders. A direct request reaches the same checks. [Action definitions and results](reference.md) lists every setter of the definition.
 
 ## List it on the resource
 
@@ -46,7 +50,7 @@ Pass the action to the resource's `RecordActions`, beside Shop's shipping action
 
 ::include[../../../go/examples/shop/docs/actions/write-an-action/admin/orders.go#actions/write-an-action/3]{meta='title="admin/orders.go"'}
 
-`RecordActions` replaces the row's defaults, a menu of Edit and Delete, so list Edit and Delete when the team needs them. `EditHeaderActions` and `ViewHeaderActions` list record actions in the headers of a record's pages, and `ToolbarActions` lists the bulk actions of the table's selection.
+`RecordActions` replaces the row's defaults, a menu of Edit and Delete, so list Edit and Delete when the team needs them. `EditHeaderActions` and `ViewHeaderActions` list record actions in the headers of a record's pages, and `ToolbarActions` lists the bulk actions of the table's selection. [Place actions on pages](placing-actions.md) covers the other places.
 
 `RecordActions` takes any action, and the panel checks at boot that each one runs on the resource's model and takes the panel's user. An action over another model stops the application before it serves a request.
 
@@ -63,11 +67,18 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Check what a run accepts [#what-a-run-checks]
 
-A run is a `POST` to the record's URL with `/actions/cancel-order` after it. The panel finds the record by its route key within the resource's scope, so a key outside it returns `404`, as an unknown action does. It then checks the action's `VisibleFunc` and `DisabledFunc` and its `Authorize`: a hidden or disabled action and a denial return `403`. The modal's input is validated next, with `422` for invalid input, and a `RateLimit` on the definition refuses a run over the limit with `429` and a toast that tells when to try again.
+A run is a `POST` to the record's URL with `/actions/cancel-order` after it. The panel checks it in this order:
 
-The handler runs in the panel's write transaction when the panel sets `DatabaseTransactions` and the resource doesn't opt out with `WithoutDatabaseTransactions`. An action whose definition sets `RequiresVersion` always runs in a transaction: when the request sends the version that the page showed, the panel reads the record again with its row locked, compares the versions, and checks visibility and authorization again on the locked row. A record that changed since returns `409`, with a toast that says so.
+1. It finds the record by its route key within the resource's scope. A key outside the scope returns `404`, as an unknown action does.
+2. It checks the action's `VisibleFunc`, `DisabledFunc` and `Authorize`. A hidden or disabled action and a denial return `403`.
+3. It validates the modal's input, with `422` for invalid input.
+4. A `RateLimit` on the definition refuses a run over the limit with `429`, and a toast that tells when to try again.
 
-Return an error from `Handle` and the transaction rolls back. An error with a client status of your own, such as `web.Errorf(http.StatusConflict, …)`, shows as a danger toast on the page the run came from. A `403`, `404`, `422`, `429` or `423` keeps its status, and any other error is a server error. Each successful run dispatches `halogen.ActionRan`, with the panel, the resource, the record's key, the action and the acting user's ID, inside the transaction, so a run that rolls back dispatches none.
+The handler runs in the panel's write transaction when the panel sets `DatabaseTransactions` and the resource doesn't opt out with `WithoutDatabaseTransactions`. An action whose definition sets `RequiresVersion` always runs in a transaction. When the request sends the version that the page showed, the panel reads the record again with its row locked, compares the versions, and checks visibility and authorization again on the locked row. A record that changed since returns `409`, with a toast that says so.
+
+Return an error from `Handle` and the transaction rolls back. An error with a client status of your own, such as `web.Errorf(http.StatusConflict, …)`, shows as a danger toast on the page the run came from. A `403`, `404`, `422`, `429` or `423` keeps its status, and any other error is a server error.
+
+Each successful run dispatches `halogen.ActionRan` inside the transaction, so a run that rolls back dispatches none. The event carries the panel, the resource, the record's key, the action, the acting user's ID and the changes to the form's fields.
 
 ## Serve several resources of one model
 
@@ -83,7 +94,7 @@ This test runs Shop's shipping action as one of the staff, on a pending order th
 
 ::include[../../../go/examples/shop/docs/actions/write-an-action/tests/mark_as_shipped_test.go#actions/write-an-action/5]{meta='title="tests/mark_as_shipped_test.go"'}
 
-`halogentest.CallAction` posts the run as the browser that the row's trigger runs it from, and `AssertFlash` reads the toast that the run flashes before it goes back to the list. Test refusals and invalid input as well as successful work: a run that the policy denies returns `403` with the denial's message, which `AssertForbidden` checks.
+`halogentest.CallAction` posts the run as the browser that the row's trigger runs it from, and `AssertFlash` reads the toast that the run flashes. Test refusals and invalid input as well as successful work: a run that the policy denies returns `403` with the denial's message, which `AssertForbidden` checks.
 
 | To check | Use |
 |---|---|
@@ -97,7 +108,8 @@ This test runs Shop's shipping action as one of the staff, on a pending order th
 
 ## See also
 
+- How-to: [Ask for input in a modal](modals.md)
+- How-to: [Return an action's result](results.md)
+- Reference: [Action definitions and results](reference.md)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
-- Reference: [HTTP routes and endpoint behavior](../../shared/routes.md)
 - Testing: [Test actions](../testing/actions.md)

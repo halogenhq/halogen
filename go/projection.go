@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"encoding/json/v2"
+	"maps"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/wire"
@@ -45,6 +46,9 @@ type rowWriter struct {
 	whole   bool
 	// title adds the record's title to its row.
 	title func(row schema.ResourceRecord, record any) error
+	// joined holds the join-row columns of each record of a relation
+	// manager's page, in the order of the records.
+	joined []schema.ResourceRecord
 }
 
 // write fills paginator's rows, in the order of records, pointers to the model's structs.
@@ -55,7 +59,11 @@ func (w rowWriter) write(paginator json.Marshaler, records []any) (schema.Record
 	}
 	writer := wire.NewWriter()
 	for i := range rows {
-		if rows[i], err = w.row(writer, records[i]); err != nil {
+		var joined schema.ResourceRecord
+		if w.joined != nil {
+			joined = w.joined[i]
+		}
+		if rows[i], err = w.row(writer, records[i], joined); err != nil {
 			return schema.Records{}, err
 		}
 	}
@@ -63,7 +71,8 @@ func (w rowWriter) write(paginator json.Marshaler, records []any) (schema.Record
 	return page, nil
 }
 
-func (w rowWriter) row(writer *wire.Writer, record any) (schema.ResourceRecord, error) {
+// A join row's columns go in before the list renders the row, as its own do.
+func (w rowWriter) row(writer *wire.Writer, record any, joined schema.ResourceRecord) (schema.ResourceRecord, error) {
 	var row schema.ResourceRecord
 	var err error
 	if w.whole {
@@ -74,6 +83,7 @@ func (w rowWriter) row(writer *wire.Writer, record any) (schema.ResourceRecord, 
 	if err != nil {
 		return nil, err
 	}
+	maps.Copy(row, joined)
 	if err := w.list.Row(writer, record, row); err != nil {
 		return nil, err
 	}

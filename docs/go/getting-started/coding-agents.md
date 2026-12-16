@@ -11,7 +11,7 @@ prerequisites:
   - getting-started/installation
 ---
 
-A coding agent works on a panel the way you do: it reads the documentation of the Halogen version that your application resolves, looks at the declarations it's about to change, and runs the checks that prove the change. A skill tells it how, and `halogen:mcp`, a local [MCP](https://modelcontextprotocol.io) server, gives it the rest. Start with an [installed panel](installation.md) and a local environment.
+A coding agent works on a panel the way you do. It reads the documentation of the Halogen version that your application resolves, looks at the declarations it's about to change, and runs the checks that prove the change. A skill tells it how, and `halogen:mcp`, a local [MCP](https://modelcontextprotocol.io) server, gives it the rest. Start with an [installed panel](installation.md) and a local environment.
 
 ## Install the skill
 
@@ -44,7 +44,7 @@ Add that command to the agent's configuration under the name `halogen`. An agent
 }
 ```
 
-The `halogen_dev_mcp` build tag compiles the server and the documentation it searches. Only this command sets it, so the binary that you build and deploy holds neither. `console.New`, which [the installation](installation.md#add-the-dependencies-and-command-provider) lists in `Packages`, registers the command, and the server shows every panel listed beside it.
+The `halogen_dev_mcp` build tag compiles the server and the documentation it searches. Only this command sets it, so the binary that you build and deploy holds neither. `console.New`, which [the installation](installation.md#add-the-dependencies-and-command-provider) lists in `Packages`, registers the command. The server shows every panel listed beside it.
 
 The first start compiles the application with the tag, which can take longer than an agent waits. Run the command once yourself, and stop it with Ctrl+C once it stays silent.
 
@@ -57,7 +57,7 @@ The first start compiles the application with the tag, which can take longer tha
 | `search-docs` | `query`, and `page` to search one page or the pages of a section | At most ten sections, the best match first, each with its page, heading and an excerpt |
 | `read-doc` | `page`, and `heading` for one section | The page, or the section with the sections under it, as Markdown |
 
-An agent without the server reads the same pages on the site. [The Go edition's index](https://halogenhq.dev/llms.mdx/go/docs/main/llms.txt) lists each page with its description and its Markdown URL, and [`llms-full.txt`](https://halogenhq.dev/llms.mdx/go/docs/main/llms-full.txt) holds the whole edition in one file. Those pages follow the `main` branch, so compare them with the version that `go list -m halogenhq.dev/halogen` prints.
+An agent without the server reads the same pages on the site. [The Go edition's index](https://halogenhq.dev/llms.mdx/go/docs/main/llms.txt) lists each page with its description and its Markdown URL. [`llms-full.txt`](https://halogenhq.dev/llms.mdx/go/docs/main/llms-full.txt) holds the whole edition in one file. Those pages follow the `main` branch, so compare them with the version that `go list -m halogenhq.dev/halogen` prints.
 
 ## Let the agent inspect the panels
 
@@ -87,7 +87,7 @@ Labels, help texts and messages come from your application. The server tells the
 
 Name the result that the panel's user sees, the resource and the cases that must be refused. For a shipping change, say which order states may ship, who may ship them, and what happens to a selection that mixes orders that can and can't ship.
 
-Ask the agent to read the feature's guide and describe the resource first, then to report what it changed and which checks it ran. The compiler checks types, the [boot test](../testing/smoke-tests.md#check-that-the-panel-boots) checks what the panel registers, resource tests check requests, and the doctor checks the database. A build that succeeds doesn't prove the whole workflow.
+Ask the agent to read the feature's guide and describe the resource first, then to report what it changed and which checks it ran. The compiler checks types, and the [boot test](../testing/smoke-tests.md#check-that-the-panel-boots) checks what the panel registers. Resource tests check requests, and the doctor checks the database. A build that succeeds doesn't prove the whole workflow.
 
 ## Troubleshooting
 

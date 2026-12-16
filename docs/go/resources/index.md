@@ -3,34 +3,34 @@ title: Resources
 description: Give a model a searchable list, forms and a read-only page, with a policy that controls what each user can do.
 type: explanation
 related:
-  - getting-started/quickstart
-  - resources/create-page
+  - resources/create-a-resource
+  - resources/authorization
   - resources/view-page
-  - testing/forms
+  - testing/resources
 prerequisites:
   - concepts/schema-and-renderers
 filament: Resource
 ---
 
-A resource gives your team a place to find and change records. In Shop, the team can look up a customer by name, compare order counts and correct an email address without leaving the panel.
+A resource gives your team a place to find and change records. In Shop, the team looks up a customer by name, compares order counts and corrects an email address without leaving the panel.
 
-Start with a model and the operations its policy allows. Choose full pages when an edit needs room for several sections. For a short form that users open repeatedly, `Simple()` puts Create and Edit in modals on the list.
+Start with a model and the operations its policy allows. For data that lives outside the database, connect a [record store](record-stores.md). Choose full pages when an edit needs room for several sections. For a short form that users open repeatedly, `Simple()` puts Create and Edit in [modals on the list](simple-resources.md).
 
 ## Record workflow
 
-`panels.NewResource[models.Customer]()` names the record. [`panels`](../getting-started/installation.md#define-panel-entry), which the panel's package declares, holds the type of the signed-in user. The form edits contact details. The table also shows how many orders each customer placed.
+`panels.NewResource[models.Customer]()` names the record. [`panels`](../getting-started/installation.md#define-panel-entry), which the panel's package declares with `halogen.For[models.User]()`, holds the type of the signed-in user. The form edits contact details, and the table shows how many orders each customer placed.
 
 ::include[../../../go/examples/shop/docs/resources/index/admin/customers.go#resources/index/2]{meta='title="admin/customers.go"'}
 
-Add `Customers()` to the panel's `Resources` call. Open `/admin/customers`, search for a name and select **Edit**. The URL identifies the customer by ID. The heading uses the name you chose with `RecordTitleAttribute`. Other models can use a different route key, such as a product's slug or an order's number.
+[Register the resource](create-a-resource.md) in the panel's `Resources` call to give it routes. Open `/admin/customers`, search for a name and select **Edit**. The URL identifies the customer by ID, and the heading shows the name that `RecordTitleAttribute` points to. Other models use another route key, such as a product's slug or an order's number.
 
-Create and Edit use the same `Form`. View displays that form read-only unless you supply an `Infolist`. The list uses `Table`. By default each page sends the attributes its components need along with the record's identifying data.
+Create and Edit share `Form`. View shows that form read-only unless you give the resource an [`Infolist`](../infolists/index.md). The list uses `Table`. Each page sends the attributes that its components read, with the record's key and title.
 
 ## Why it works this way
 
-Like a Filament resource, one declaration connects the list and the forms. Here each builder receives a probe, a value of the model whose field addresses identify columns and relationships. Go checks the pointer types. At registration Halogen checks that the pointers belong to that probe and reports configuration errors together.
+As with a Filament resource, one declaration connects the list and the forms. Here each builder receives a probe, a value of the model whose field addresses name columns and relationships. Go checks each pointer's type. At registration Halogen checks that every pointer belongs to that probe, and `Register` returns every problem it finds, joined.
 
-The [renderer](../concepts/schema-and-renderers.md) can draw each resource from the same schema. On the server, the resource's query limits which records the user can reach. The policy decides which operations they may perform, and the server validates submitted fields before writing them.
+The [renderer](../concepts/schema-and-renderers.md) draws each resource from the same schema, so you write no client page per model. On the server, the resource's query limits which records a user can reach, the policy decides what they may do with them, and the server validates the submitted fields again before it writes them.
 
 ## Guides
 
@@ -40,17 +40,18 @@ The [renderer](../concepts/schema-and-renderers.md) can draw each resource from 
 - [Choose labels, paths and navigation](labels-and-urls.md).
 - [Edit in list modals](simple-resources.md) when the form is short.
 - Show related records in [record pages](record-pages.md) or [nested resources](nested-resources.md).
-- [Configure global search](global-search.md) and [add widgets](widgets.md) to summarize the records in scope.
-- [Handle concurrent edits](stale-saves.md) and [restore or permanently delete records](soft-deletes.md).
+- [Configure global search](global-search.md) and [add widgets](widgets.md) that summarize the records in scope.
+- [Run hooks](lifecycle-hooks.md), [replace a write](replacing-writes.md) or [handle concurrent edits](stale-saves.md).
+- [Restore or permanently delete records](soft-deletes.md).
 - [Connect a record store](record-stores.md) for records outside the database.
 - [Link to actions and pages](linking.md) and [log changes](activity-log.md).
 
 ## Reference
 
-Look up [form field options](../forms/field-basics.md) and [text columns](../tables/text-column.md) for the declarations above. Use the [resource API](https://pkg.go.dev/halogenhq.dev/halogen#Resource) to find the setters on `Resource[M, U]`, and [resource tests](../testing/resources.md) to check what each user can see and save.
+Look up [form field options](../forms/field-basics.md) and [text columns](../tables/text-column.md) for the declarations above. The [resource API](https://pkg.go.dev/halogenhq.dev/halogen#Resource) lists the setters of `Resource[M, U]`, and [the resource boot errors](../reference/boot-resources.md) list the problems that stop a panel from booting. Use [resource tests](../testing/resources.md) to check what each user can see and save.
 
 ## See also
 
-- [Explanation of types and boot checks](../concepts/type-safety.md)
-- [How to control panel access](../users-and-access/panel-access.md)
-- [Testing guide for forms](../testing/forms.md)
+- How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
+- Explanation: [What Go and the boot check catch](../concepts/type-safety.md)
+- Testing: [Smoke-test every resource](../testing/smoke-tests.md)

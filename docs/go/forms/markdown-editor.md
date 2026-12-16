@@ -22,7 +22,7 @@ Use `MarkdownEditor` for notes that users edit as plain text with Markdown synta
 
 **Binds to:** a `string` field, or a `*string` field for a nullable column.
 
-**Compiles only on:** a text field, since `form.NewMarkdownEditor` takes a pointer to a `string` or a `*string`. The column holds the Markdown as the user wrote it, never rendered HTML, and raw HTML in it stays text until a page renders it. Show it on a View page with `entries.NewTextEntry(&o.Notes).Markdown()`, or in a list with `table.NewTextColumn(&o.Notes).Markdown()`: both render the Markdown on the server and sanitize the HTML before the page receives it. `MaxLength` and `MinLength` limit its length in the browser and on the server, and `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+**Compiles only on:** a text field, since `form.NewMarkdownEditor` takes a pointer to a `string` or a `*string`. The column holds the Markdown as the user wrote it, never rendered HTML, and raw HTML in it stays text until a page renders it. Show it on a View page with `entries.NewTextEntry(&o.Notes).Markdown()`, or in a list with `table.NewTextColumn(&o.Notes).Markdown()`: both render the Markdown on the server and sanitize the HTML before the page receives it.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -39,18 +39,18 @@ admin/orders.go:35:27: numeric.Decimal does not satisfy form.Textual (numeric.De
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Toolbar commands](#toolbar_buttons) | `ToolbarButtons` | groups of `schema.MarkdownEditorTool` | Choose grouped editing commands and their order. |
-| [Removed commands](#without_toolbar_buttons) | `WithoutToolbarButtons` | `schema.MarkdownEditorTool` values | Remove the given tools from the toolbar, and a group that holds no other. |
-| [Minimum editor height](#min_height) | `MinHeight` | a CSS length | Set the editor's least height. |
-| [Maximum editor height](#max_height) | `MaxHeight` | a CSS length | Cap the editor's height and scroll its text inside it. |
-| [Attachment disk](#file_attachments_disk) | `FileAttachmentsDisk` | a disk's name | Store images on a configured disk. |
-| [Attachment directory](#file_attachments_directory) | `FileAttachmentsDirectory` | `string` | Store images beneath the directory on their disk. |
+| [Toolbar commands](#toolbar_buttons) | `ToolbarButtons` | Groups of `schema.MarkdownEditorTool` | Choose grouped editing commands and their order. |
+| [Removed commands](#without_toolbar_buttons) | `WithoutToolbarButtons` | `schema.MarkdownEditorTool` values | Remove tools from the toolbar, and a group that holds no other. |
+| [Minimum editor height](#min_height) | `MinHeight` | A CSS length | Set the editor's least height. |
+| [Maximum editor height](#max_height) | `MaxHeight` | A CSS length | Cap the editor's height and scroll its text inside it. |
+| [Attachment disk](#file_attachments_disk) | `FileAttachmentsDisk` | A disk's name | Store images on a configured disk. |
+| [Attachment directory](#file_attachments_directory) | `FileAttachmentsDirectory` | `string` | Store images under the directory on their disk. |
 | [Attachment types](#file_attachments_accepted_file_types) | `FileAttachmentsAcceptedFileTypes` | MIME types | Restrict images by MIME type, checked from the file's content. |
 | [Attachment size](#file_attachments_max_size) | `FileAttachmentsMaxSize` | `int` | Limit each image in kilobytes of 1,024 bytes. |
-| [Initial value](#default) | `Default` | `string` | Use a fixed Create value, including when a writable field is omitted from the create request. |
-| [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (string, error)` | Compute the Create value for the request, such as for the user on `ctx`. |
+| [Initial value](#default) | `Default` | `string` | Seed the editor on Create. |
+| [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (string, error)` | Compute the Create value for the request. |
 
-The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form).
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `VisibleFor`. `MaxLength` and `MinLength` limit the text's length in the browser and on the server, with the messages that [Validation rules](validation-rules.md#text-rules) gives. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Toolbar
 
@@ -90,7 +90,9 @@ These options set the editor's height within its place in the form's grid, each 
 
 ## Images
 
-Add `schema.MarkdownEditorToolAttachFiles` to the toolbar to let the user attach images. Each image uploads through the panel's upload route, as a `FileUpload`'s files do, with its token and the same checks, and the editor inserts it as `![name](token)` with a temporary preview. The save stores the file and writes its URL in the token's place. An image whose URL is on the attachments' disk must be one that the record already holds: another record's path, or a token from another session, fails the save with `422`. An image at any other URL stays Markdown as written. Once the save commits, the stored images that the saved text leaves out are deleted. The editor takes PNG, JPEG, GIF and WebP images of up to 12 MB unless it says otherwise. Without the attachment tool, image syntax is ordinary text.
+Add `schema.MarkdownEditorToolAttachFiles` to the toolbar to let the user attach images. Each image goes through the panel's upload route as a [FileUpload](file-upload.md)'s files do, with its token and the same checks, and the editor inserts it as `![name](token)` with a temporary preview. The save stores the file and writes its URL in the token's place.
+
+An image whose URL is on the attachments' disk must be one that the record already holds: another record's path, or a token from another session, fails the save with `422`. An image at any other URL stays Markdown as written. Once the save commits, the stored images that the saved text leaves out are deleted. Without the attachment tool, image syntax is ordinary text.
 
 ::include[../../../go/examples/shop/docs/forms/markdown-editor/admin/notes.go#forms/markdown-editor/5]{meta='title="admin/orders.go"'}
 
@@ -102,7 +104,7 @@ Add `schema.MarkdownEditorToolAttachFiles` to the toolbar to let the user attach
 
 ### Attachment directory [#file_attachments_directory]
 
-`FileAttachmentsDirectory` stores the images beneath the directory on their disk, such as `orders/notes`. Without it, they go at the disk's root.
+`FileAttachmentsDirectory` stores the images under the directory on their disk, such as `orders/notes`. Without it, they go at the disk's root.
 
 [`MarkdownEditor.FileAttachmentsDirectory` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MarkdownEditor.FileAttachmentsDirectory)
 
@@ -114,7 +116,7 @@ Add `schema.MarkdownEditorToolAttachFiles` to the toolbar to let the user attach
 
 ### Attachment size [#file_attachments_max_size]
 
-Set `FileAttachmentsMaxSize` in units of 1,024 bytes. Each image has its own limit, which defaults to 12,288 units (12 MiB). The upload must also fit the server’s request limit.
+`FileAttachmentsMaxSize` limits each image in units of 1,024 bytes, 12,288 by default, which is 12 MiB. The upload must also fit the server's request limit.
 
 [`MarkdownEditor.FileAttachmentsMaxSize` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#MarkdownEditor.FileAttachmentsMaxSize)
 
@@ -140,13 +142,14 @@ A default starts the Create form and fills a writable field that a create reques
 
 ## Testing
 
-Submit an accepted value and a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the edit page sends. `PatchJSON` answers invalid input with `422` and the errors by field, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertInvalid`:
+Submit an accepted value and a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. `PatchJSON` answers invalid input with `422` and the errors by field, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertInvalid`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/markdown-editor/tests/orders_test.go#forms/markdown-editor/8]{meta='title="tests/orders_test.go"'}
 
 ## See also
 
-- Reference: [CodeEditor](code-editor.md)
+- How-to: [Validate input](validation.md)
+- Reference: [Field basics](field-basics.md)
 - Explanation: [Form values and their lifecycle](form-state.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - Reference: [Uploads](../../shared/uploads.md)
+- Testing: [Test forms](../testing/forms.md)

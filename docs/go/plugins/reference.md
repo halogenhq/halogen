@@ -38,15 +38,15 @@ A plugin that adds a configured link files it under the group that the panel giv
 
 A panel refuses two plugins with one ID, the same plugin listed twice, and an ID that isn't kebab case. Keep the ID the same across a plugin's releases and in both editions, since it also namespaces the plugin's embedded files and custom elements.
 
-A plugin module's ID is its name without `halogen-`. `make:halogen-plugin --module` names an official plugin `halogen-<name>` and a community one `<vendor>-halogen-<name>`, so their IDs are `<name>` and `<vendor>-halogen-<name>`. Two modules of different names never share `/vendor/<id>/`.
+A plugin module's ID is its name without `halogen-`, as [Name the module](publish.md#name-the-crate) explains. `make:halogen-plugin --module` names an official plugin `halogen-<name>` and a community one `<vendor>-halogen-<name>`, so their IDs are `<name>` and `<vendor>-halogen-<name>`. Two modules of different names never share `/vendor/<id>/`.
 
 ## Schema version [#schema]
 
 `Schema` states the contract that the plugin's assets implement, and each of its asset modules states the same number with `Schema(n)`. The boot refuses:
 
-- a plugin's module without a version;
-- a module whose version differs from the plugin's;
-- a plugin whose version differs from this Halogen's.
+- A plugin's module without a version.
+- A module whose version differs from the plugin's.
+- A plugin whose version differs from this Halogen's.
 
 A plugin without browser modules still states its version.
 
@@ -115,7 +115,7 @@ A plugin sets the panel's settings with the setters that your panel uses. Some s
 | `MultiFactorAuthenticationProvider` | A second factor after the panel's providers, or the panel's only one when it has none |
 | `ContentSecurityPolicy` | Sources to allow in a directive, beside those that the panel and the plugins before it allowed |
 | `Widgets` | Widgets of the home dashboard, after the dashboard's own, as [Dashboard widgets](#widgets) describes |
-| `ResourcesFunc` | Header, record and bulk actions and columns on every resource's pages, the plugins' resources among them |
+| `ResourcesFunc` | Header, record and bulk actions and columns on every resource's pages, the plugins' resources among them, as [Add actions and columns to every resource](../resources/list-page.md#add-actions-and-columns-to-every-resource) shows |
 | `AuthorizeFunc` | A hook that answers the panel's policy checks ahead of the policies, after the hooks added before |
 
 A plugin that files its link under one of the shop's groups declares that group. A panel without the group gets it, and a panel with it keeps its own:
@@ -216,7 +216,7 @@ The panel's own `OnBoot` functions run after its plugins' boots and read the sam
 `Plugins` takes values of `halogen.Plugin[U]` for the panel's user type, so the compiler refuses a plugin of another user type. The boot refuses a value that the panel lists twice:
 
 ```text
-halogen: the admin panel: the stock-alerts plugin (plugins.StockAlerts) is added twice: add it once
+halogen: the admin panel: the stock-alerts plugin (*plugins.StockAlerts) is added twice: add it once
 ```
 
 The panel's ID is `halogen.NewPanel`'s first argument, so a plugin's `Register` always sees it.
@@ -288,25 +288,25 @@ The panel reports every problem of the check at once, joined with `errors.Join`.
 
 `halogentest.AssertPluginConforms(t, panel, id, schemas)` checks the plugin of `id` as `panel` lists it, with the value that the test configures:
 
-- the panel boots, as `AssertPanelBoots` checks;
-- the plugin's schema version is this Halogen's;
-- its resources' and render hooks' schemas read as the contract describes them;
-- the props that the panel sets once on the plugin's components match their schemas in `schemas`.
+- The panel boots, as `AssertPanelBoots` checks.
+- The plugin's schema version is this Halogen's.
+- Its resources' and render hooks' schemas read as the contract describes them.
+- The props that the panel sets once on the plugin's components match their schemas in `schemas`.
 
 The test builds the panel with any ID, and with a tenant, or with the application's resources that a plugin generic over them needs.
 
 It runs neither `Install` nor `Boot`, and reads nothing from the public directory. Test a configured value, its branches and its startup on your panel:
 
-- `halogentest.AssertPanelBoots` reports a setting that your panel and the plugin both set;
-- `laravel.New` returns the errors of `Install` and of each panel's `Boot`;
+- `halogentest.AssertPanelBoots` reports a setting that your panel and the plugin both set.
+- `laravel.New` returns the errors of `Install` and of each panel's `Boot`.
 - `halogentest.AssertWidgetVisible[W]` finds a plugin's widget on your home dashboard.
 
-[Testing a panel](../testing/index.md) describes the test kit.
+[Test server extensions and stores](../testing/extensions.md) covers a plugin module's own tests.
 
 ## See also
 
 - How-to: [Build a plugin](build.md)
-- How-to: [Install and configure a plugin](install.md)
+- How-to: [Package and publish a plugin](publish.md)
 - Reference: [Register and serve asset modules](../extending/asset-modules.md)
 - How-to: [Build a dashboard](../widgets/dashboards.md)
-- Explanation: [Testing a panel](../testing/index.md)
+- Testing: [Test server extensions and stores](../testing/extensions.md)
