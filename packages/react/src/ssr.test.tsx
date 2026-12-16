@@ -188,7 +188,7 @@ beforeAll(async () => {
     });
     rendered = JSON.parse(readFileSync(join(directory, 'rendered.json'), 'utf8'));
     // Every chunk has run, so that what a page loads arrives within `waitFor`'s second.
-    const chunks = import.meta.glob(['./components/**/*.tsx', '!./**/*.test.tsx']);
+    const chunks = import.meta.glob(['./components/**/*.tsx', '!**/*.test.tsx']);
     await Promise.all(Object.values(chunks).map((load) => load()));
 }, 180_000);
 
