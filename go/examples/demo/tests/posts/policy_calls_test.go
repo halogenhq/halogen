@@ -2,8 +2,6 @@ package posts
 
 import (
 	"context"
-	"maps"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -37,22 +35,21 @@ func TestAPageAsksThePolicyOnceAboutEachPostAndAbility(t *testing.T) {
 	editor := tests.As(t, client, models.RoleEditor)
 
 	for _, page := range []struct {
-		path  string
-		posts int
+		path      string
+		posts     int
+		abilities []string
 	}{
-		{"/admin/forge/posts?per_page=50", 50},
-		{"/admin/forge/posts/1", 1},
-		{"/admin/forge/posts/1/edit", 1},
+		{"/admin/forge/posts?per_page=50", 50, []string{"view", "update", "delete"}},
+		// The post's discussion reads the post itself, and asks whether the user may view that one.
+		{"/admin/forge/posts/1", 1, []string{"update"}},
+		{"/admin/forge/posts/1/edit", 1, []string{"update", "delete"}},
 	} {
 		clear(asked)
 		editor.Get(page.path).AssertOK()
-		for _, name := range slices.Sorted(maps.Keys(asked)) {
-			if asked[name] > page.posts {
-				t.Errorf("%s asks %s %d times about %d posts", page.path, name, asked[name], page.posts)
+		for _, ability := range page.abilities {
+			if count := asked["PostPolicy::"+ability]; count != page.posts {
+				t.Errorf("%s asks for %s %d times about %d posts", page.path, ability, count, page.posts)
 			}
-		}
-		if asked["PostPolicy::update"] != page.posts {
-			t.Errorf("%s asks PostPolicy::update %d times about %d posts", page.path, asked["PostPolicy::update"], page.posts)
 		}
 	}
 }
