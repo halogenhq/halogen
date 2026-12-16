@@ -251,8 +251,9 @@ pub async fn locked_form<U: Send + Sync + 'static>(
     Ok(Some((locked, access)))
 }
 
-/// Gives `table` the text columns of its full-text index: its searchable columns that are text ones of
-/// `model`, but those that the search doesn't fold, as a user who sees every column searches them.
+/// Gives `table` what its indexes hold of the columns that a user who sees every column searches: the
+/// text columns of its full-text index, those of `model` that the search folds, and the fields of its
+/// search engine's.
 pub fn index_full_text(table: &mut TableSpec, model: &ModelFacts) {
     table.index_full_text(|name| model.is_text_column(name));
 }
