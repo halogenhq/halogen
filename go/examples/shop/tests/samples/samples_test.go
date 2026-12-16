@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
 
+	"shop/admin"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"
@@ -28,7 +29,7 @@ func serve(t *testing.T, resources ...halogen.PanelResource[models.User]) *larav
 	t.Helper()
 
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(resources...)
+		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).DatabaseNotifications(admin.Notifications).Resources(resources...)
 		options.Packages = []laravel.Package{panel}
 	}))
 }

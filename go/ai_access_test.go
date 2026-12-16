@@ -90,6 +90,7 @@ func TestAnAccessOpensOnlyWhatTheResourceRuns(t *testing.T) {
 	posts := panels.NewResource[post]().Policy(open[post]()).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 		RecordActions().
+		EditHeaderActions().
 		MCP(func(p *post) *mcp.Access {
 			return mcp.NewReadAccess().Delete().Action[archive]().BulkAction[archive]()
 		})

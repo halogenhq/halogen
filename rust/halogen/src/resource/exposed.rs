@@ -21,8 +21,8 @@ use crate::form::{FieldAccess, FormSpec, Operation};
 use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::resource::pages::{self, Run};
-use crate::schema::RECORD_TITLE;
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
+use crate::schema::{RECORD_TITLE, TableGroup};
 use crate::table::{FilterValue, PaginationMode};
 use crate::{PanelUser, Resource, ResourcePage};
 
@@ -67,6 +67,8 @@ pub struct ExposedSchema {
     pub filters: Value,
     /// What the list may be sorted by.
     pub sorts: Vec<&'static str>,
+    /// What the list may be grouped by.
+    pub groups: Vec<TableGroup>,
     /// Whether the list searches its records.
     pub is_searchable: bool,
     /// The columns that the list's search looks in.
@@ -241,6 +243,7 @@ pub async fn exposed_schema<U: Clone + Send + Sync + 'static>(
         fields,
         filters: table.filters_json_schema().to_value(),
         sorts: table.sort_names(),
+        groups: table.groups_schema(),
         is_searchable: table.has_search_callback() || !search_columns.is_empty(),
         search_columns,
         create,
@@ -1173,7 +1176,7 @@ fn client_query(
     }
     if let Some(group) = request.group {
         let level = crate::table::sort::parse_levels(&group).into_iter().next();
-        match level.filter(|level| table.groups.iter().any(|offered| offered.name == level.name)) {
+        match level.filter(|level| schema.groups.iter().any(|offered| offered.name == level.name)) {
             Some(level) => query.group = Some(level),
             None => {
                 invalid.add("group", format!("These records can't be grouped by `{group}`."));
@@ -1367,6 +1370,7 @@ mod tests {
             fields: Vec::new(),
             filters: json!({ "type": "object", "properties": { "stage": { "type": "string" } } }),
             sorts: vec!["title", "published_at"],
+            groups: Vec::new(),
             is_searchable: true,
             search_columns: vec!["title"],
             create: json!({}),

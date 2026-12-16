@@ -206,10 +206,11 @@ func TestADashboardReadsItsFiltersFromTheQuery(t *testing.T) {
 	}
 	const dashboard = "/admin/reports"
 
-	query := url.Values{"filters[from]": {"2026-11-01"}, "filters[category_id]": {strconv.FormatInt(category.ID, 10)}}
+	query := url.Values{"filters[from]": {"2026-11-01"}, "filters[to]": {"2026-11-30"}, "filters[category_id]": {strconv.FormatInt(category.ID, 10)}}
 	browser.Get(dashboard+"?"+query.Encode()).AssertOK().
 		AssertInertia("Halogen/Dashboard").
 		AssertProp("filters.from", "2026-11-01").
+		AssertProp("filters.to", "2026-11-30").
 		AssertProp("optionLabels.category_id", category.Name).
 		AssertPropCount("filterErrors", 0)
 	garden := models.Category{ID: 1_234_567, Name: "Garden", Slug: "garden"}

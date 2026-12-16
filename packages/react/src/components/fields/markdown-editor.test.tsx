@@ -91,8 +91,8 @@ describe('MarkdownEditorField', () => {
         expect(input.accept).toBe('image/png');
         fireEvent.change(input, { target: { files: [new File(['png'], 'shot.png', { type: 'image/png' })] } });
         await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('Look\n![shot.png](tok)\n'));
-        const sent = request.mock.calls[0][0] as { data: FormData };
-        expect([sent.data.get('resource'), sent.data.get('field')]).toEqual(['comments', 'notes']);
+        const sent = new URL((request.mock.calls[0][0] as { url: string }).url, 'https://forge.test');
+        expect([sent.searchParams.get('resource'), sent.searchParams.get('field')]).toEqual(['comments', 'notes']);
         expect(end).toHaveBeenCalledTimes(1);
         fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
         expect((await screen.findByRole('img', { name: 'shot.png' })).getAttribute('src')).toBe('blob:shot');

@@ -192,6 +192,15 @@ async fn an_admin_s_agent_reads_the_desk_by_stage_and_sums_no_fee(app: Applicati
     draft(&writer, "Pinning in practice").await?;
     let mcp = app.halogen().tenant(&forge).mcp(&admin);
 
+    let described = mcp.tool(Tool::DescribeResources, json!({ "resource": "posts" })).await;
+    assert_eq!(
+        described.structured()["groups"],
+        json!([
+            { "name": "stage", "label": "Stage" },
+            { "name": "category__name", "label": "Section" },
+        ])
+    );
+
     let listed = mcp
         .tool(
             Tool::ListRecords,

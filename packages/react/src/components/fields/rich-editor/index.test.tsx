@@ -82,8 +82,8 @@ describe('RichEditorField', () => {
         expect(request).not.toHaveBeenCalled();
         fireEvent.change(input, { target: { files: [new File(['png'], 'a.png', { type: 'image/png' })] } });
         await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('data-id="tok"')));
-        const sent = request.mock.calls[0][0] as { data: FormData };
-        expect([sent.data.get('resource'), sent.data.get('field')]).toEqual(['posts', 'body']);
+        const sent = new URL((request.mock.calls[0][0] as { url: string }).url, 'https://forge.test');
+        expect([sent.searchParams.get('resource'), sent.searchParams.get('field')]).toEqual(['posts', 'body']);
         expect(end).toHaveBeenCalledTimes(1);
     });
 

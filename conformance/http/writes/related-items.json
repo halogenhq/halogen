@@ -32,6 +32,8 @@
                 "from": "/admin/forge/meetups/7/edit",
                 "json": {
                     "title": "Year-end editors' social",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
                     "agenda_items": [
                         { "id": 23, "title": "Readings by the staff", "starts_at": "18:00", "minutes": 45 },
                         { "id": 22, "title": "Welcome", "starts_at": "18:00:00", "minutes": 15 },
@@ -67,6 +69,8 @@
                 "from": "/admin/forge/meetups/7/edit",
                 "json": {
                     "title": "Year-end party",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
                     "agenda_items": [{ "id": 23, "title": "Readings", "starts_at": "18:15:00", "minutes": 60 }]
                 }
             },
@@ -101,7 +105,13 @@
                 "path": "/admin/forge/meetups/7",
                 "inertia": true,
                 "from": "/admin/forge/meetups/7/edit",
-                "json": { "title": "Year-end party", "agenda_items": [], "version": "stale" }
+                "json": {
+                    "title": "Year-end party",
+                    "starts_at": "2027-03-04T11:00:00Z",
+                    "ends_at": "2027-03-04T14:00:00Z",
+                    "agenda_items": [],
+                    "version": "stale"
+                }
             },
             "response": { "status": 303, "redirect": "/admin/forge/meetups/7/edit" }
         },
