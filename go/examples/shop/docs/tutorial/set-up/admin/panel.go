@@ -9,6 +9,16 @@ import (
 	"shop/policies"
 )
 
+// panels declares what this package's panel shows its users.
+var panels = halogen.For[models.User]()
+
+type (
+	// Resource is a resource of the records M in this package's panel.
+	Resource[M any] = halogen.Resource[M, models.User]
+	// Policy is what the panel's users may do with the records M.
+	Policy[M any] = halogen.Policy[M, models.User]
+)
+
 // Panel returns the team's panel at /admin.
 func Panel() *halogen.Panel[models.User] {
 	panel := halogen.NewPanel("admin", policies.ViewPanel).
@@ -25,5 +35,3 @@ func Panel() *halogen.Panel[models.User] {
 }
 
 //#endregion tutorial/set-up/13
-
-var panels = halogen.For[models.User]()
