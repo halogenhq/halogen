@@ -22,7 +22,8 @@ The workflow:
 
 1. Builds `halogen-demo` in release mode with the `sqlite` feature on GitHub's x86-64 Ubuntu 26.04 runner. The image's base is the same release, `ubuntu:26.04`, since the binary needs the C library it was linked against.
 2. Runs `container/prepare.sh` with the binary's path. It gathers the image's contents into `container/app`: the binary, the container's scripts, and The Forge's `public`, `resources` and `storage` at the checked-out commit.
-3. Runs `npx cf deploy` here, which builds the image with the runner's Docker, pushes the layers that Cloudflare's registry lacks, and deploys the Worker. Each version carries the commit as its tag.
+3. Builds the image and starts it, and stops the deploy when the login page doesn't answer. The live demo keeps its version.
+4. Runs `npx cf deploy` here, which builds the image with the runner's Docker, pushes the layers that Cloudflare's registry lacks, and deploys the Worker. Each version carries the commit as its tag.
 
 Run the workflow from the Actions tab to deploy without a push.
 

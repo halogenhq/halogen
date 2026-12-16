@@ -40,6 +40,15 @@ jobs:
         working-directory: rust
       - run: ./container/prepare.sh ../../../../target/release/halogen-demo
         working-directory: rust/examples/demo/deploy/cloudflare
+      # A panel can compile and still refuse to boot, so the image has to answer here before it replaces the live one.
+      - name: Start the image
+        working-directory: rust/examples/demo/deploy/cloudflare/container
+        run: |
+          docker build --tag halogen-demo-check .
+          docker run --detach --name check --publish 8080:8080 --env "APP_KEY=base64:$(openssl rand -base64 32)" halogen-demo-check
+          curl --silent --show-error --fail --output /dev/null --retry 90 --retry-delay 1 --retry-all-errors \
+            http://127.0.0.1:8080/admin/login || { docker logs check; exit 1; }
+          docker rm --force check
       - uses: ./.github/actions/setup-node
         with:
           cache-dependency-path: rust/examples/demo/deploy/cloudflare/package-lock.json
