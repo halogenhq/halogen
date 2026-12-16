@@ -209,8 +209,8 @@ impl Translator {
         [FALLBACK, locale]
             .into_iter()
             .filter_map(|locale| self.catalogs.get(locale))
-            .cloned()
             .flatten()
+            .map(|(key, message)| (key.clone(), message.clone()))
             .collect()
     }
 
