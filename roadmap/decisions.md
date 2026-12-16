@@ -470,7 +470,7 @@ The maintainer decided the two credentials on 2026-12-05, with enterprise-manage
   - no tool runs SQL, code or a URL that the model supplies;
   - state between calls is a signed handle bound to the user, never a credential.
 
-The maintainer decided the read default, opt-in writes, the elicitation, the origin and the rate limits on 2026-12-05. The field rules and the untrusted-data handling follow from D11 and MCP's security guidance.
+The maintainer decided the read default, opt-in writes, the elicitation, the origin and the rate limits on 2026-12-05, and on 2026-12-17 that the limits count per user, where each credential had a count as well: an OAuth client that a team shares had one budget for all of them. The 120 calls a minute stay. The field rules and the untrusted-data handling follow from D11 and MCP's security guidance.
 
 ### D50: Generative UI is Halogen's schema, emitted by the model
 
