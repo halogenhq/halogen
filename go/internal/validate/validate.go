@@ -38,12 +38,12 @@ func Input[I any](r *web.Request, member string, inputs []bind.Input) (I, error)
 	return input, err
 }
 
-// Fill writes the input that the request's body holds into target, as
-// Input does, for operation's page. On a create, a field that the input
+// Fill writes the input that the request's body holds into target, a pointer
+// to it, as Input does, for operation's page. On a create, a field that the input
 // leaves out takes its default; on an edit, as a schema page's form with
 // the data that its mount gave, it keeps target's value, as does a field
 // that the user may not see or change.
-func Fill[I any](r *web.Request, member string, inputs []bind.Input, operation schema.Operation, target *I) error {
+func Fill(r *web.Request, member string, inputs []bind.Input, operation schema.Operation, target any) error {
 	Clean(r, inputs, operation, member)
 	body, err := r.Bind[map[string]any]()
 	if err != nil {

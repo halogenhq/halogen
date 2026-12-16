@@ -128,15 +128,15 @@ func TestAnImportColumnReadsItsFieldsCatalogLabelInEachRequest(t *testing.T) {
 	readers := NewResource[reader, storyUser]().Import(func(r *reader) *imports.Importer {
 		return imports.New(imports.NewColumn(&r.Name), imports.NewColumn(&r.Email))
 	})
-	if problems := readers.bootTransfers(probe, p, bound); len(problems) > 0 {
+	if problems := readers.engine.bootTransfers(probe, bound); len(problems) > 0 {
 		t.Fatal(problems)
 	}
 	for locale, want := range map[string]string{"en": "Full name", "vi": "Họ và tên"} {
 		ctx := i18n.WithLocale(context.Background(), locale)
-		if got := readers.imports.Columns[0].Label.Message(ctx); got != want {
+		if got := readers.engine.imports.Columns[0].Label.Message(ctx); got != want {
 			t.Errorf("the name's column in %s is %q", locale, got)
 		}
-		if got := readers.imports.Columns[1].Label.Message(ctx); got != "Email" {
+		if got := readers.engine.imports.Columns[1].Label.Message(ctx); got != "Email" {
 			t.Errorf("the email's column in %s is %q", locale, got)
 		}
 	}
@@ -153,7 +153,7 @@ func TestAFailedRowTellsTheUserWhatItsErrorsAuthorWroteForThem(t *testing.T) {
 			t.Fatal(problems)
 		}
 		req := submit(http.MethodPost, "{}").WithContext(client.Context())
-		resource := NewResource[story, storyUser]()
+		resource := NewResource[story, storyUser]().engine
 		if reason, ok := resource.rowReason(req, panel.engine, soldOut); !ok || reason != "Sold out" {
 			t.Errorf("with APP_DEBUG=%s, a conflict's row tells %q", debug, reason)
 		}

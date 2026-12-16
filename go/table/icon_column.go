@@ -6,6 +6,7 @@ import (
 	"reflect"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -146,7 +147,7 @@ func (c *IconColumn) Wrap() *IconColumn {
 // none for "". The list runs it on the server, for each row.
 func (c *IconColumn) TooltipFunc[M any](tooltip func(record *M) string) *IconColumn {
 	c.cells.over(reflect.TypeFor[M](), "TooltipFunc")
-	c.cells.tooltip = func(record any) string { return tooltip(record.(*M)) }
+	c.cells.tooltip = func(record any) string { return tooltip(rows.As[M](record)) }
 
 	return c
 }
@@ -155,7 +156,7 @@ func (c *IconColumn) TooltipFunc[M any](tooltip func(record *M) string) *IconCol
 // for it, or none for "", in place of Colors and the true and false colors.
 func (c *IconColumn) ColorFunc[M any](color func(record *M) schema.Color) *IconColumn {
 	c.cells.over(reflect.TypeFor[M](), "ColorFunc")
-	c.cells.color = func(record any) schema.Color { return color(record.(*M)) }
+	c.cells.color = func(record any) schema.Color { return color(rows.As[M](record)) }
 
 	return c
 }
@@ -165,7 +166,7 @@ func (c *IconColumn) ColorFunc[M any](color func(record *M) schema.Color) *IconC
 // featured post.
 func (c *IconColumn) IconFunc[M any](icon func(record *M) schema.Icon) *IconColumn {
 	c.cells.over(reflect.TypeFor[M](), "IconFunc")
-	c.cells.icon = func(record any) schema.Icon { return icon(record.(*M)) }
+	c.cells.icon = func(record any) schema.Icon { return icon(rows.As[M](record)) }
 
 	return c
 }
@@ -175,7 +176,7 @@ func (c *IconColumn) IconFunc[M any](icon func(record *M) schema.Icon) *IconColu
 // follow. The list runs it on the server, for each row.
 func (c *IconColumn) URLFunc[M any](url func(record *M) string) *IconColumn {
 	c.cells.over(reflect.TypeFor[M](), "URLFunc")
-	c.cells.url = func(record any) string { return url(record.(*M)) }
+	c.cells.url = func(record any) string { return url(rows.As[M](record)) }
 
 	return c
 }

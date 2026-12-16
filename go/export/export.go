@@ -19,6 +19,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 )
 
 // MaxRows is how many records an export streams at most, unless it sets
@@ -220,7 +221,7 @@ func (c *Column) Label[T i18n.Words](label T) *Column {
 // resource's model, in place of the column's value.
 func (c *Column) StateFunc[M any](state func(record *M) any) *Column {
 	c.model = reflect.TypeFor[M]()
-	c.state = func(record any) any { return state(record.(*M)) }
+	c.state = func(record any) any { return state(rows.As[M](record)) }
 
 	return c
 }

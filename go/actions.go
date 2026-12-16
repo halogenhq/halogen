@@ -43,48 +43,58 @@ type resourceActions struct {
 //
 //	resource.RecordActions(action.NewRecordAction(Publish{}), action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction()))
 func (r *Resource[M, U]) RecordActions(items ...action.Item) *Resource[M, U] {
-	return r.placeActions(placeRecord, items)
+	r.engine.placeActions(placeRecord, items)
+
+	return r
 }
 
 // ToolbarActions sets the bulk actions of the list's toolbar, which run on
 // the selected records, by default the built-in bulk Delete.
 func (r *Resource[M, U]) ToolbarActions(items ...action.Item) *Resource[M, U] {
-	return r.placeActions(placeToolbar, items)
+	r.engine.placeActions(placeToolbar, items)
+
+	return r
 }
 
 // EditHeaderActions sets the actions in the header of a record's edit page,
 // by default the built-in View and Delete.
 func (r *Resource[M, U]) EditHeaderActions(items ...action.Item) *Resource[M, U] {
-	return r.placeActions(placeEditHeader, items)
+	r.engine.placeActions(placeEditHeader, items)
+
+	return r
 }
 
 // ViewHeaderActions sets the actions in the header of a record's View page,
 // by default the built-in Edit.
 func (r *Resource[M, U]) ViewHeaderActions(items ...action.Item) *Resource[M, U] {
-	return r.placeActions(placeViewHeader, items)
+	r.engine.placeActions(placeViewHeader, items)
+
+	return r
 }
 
 // IndexHeaderActions sets the actions in the header of the resource's list,
 // which run on no record, such as an action.NewResourceAction. It shows none
 // by default.
 func (r *Resource[M, U]) IndexHeaderActions(items ...action.Item) *Resource[M, U] {
-	return r.placeActions(placeIndexHeader, items)
+	r.engine.placeActions(placeIndexHeader, items)
+
+	return r
 }
 
 // CreateHeaderActions sets the actions in the header of the resource's
 // create page, which run on no record. It shows none by default.
 func (r *Resource[M, U]) CreateHeaderActions(items ...action.Item) *Resource[M, U] {
-	return r.placeActions(placeCreateHeader, items)
-}
-
-func (r *Resource[M, U]) placeActions(place actionPlace, items []action.Item) *Resource[M, U] {
-	r.actions.declared[place], r.actions.set[place] = items, true
+	r.engine.placeActions(placeCreateHeader, items)
 
 	return r
 }
 
-func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error {
-	target := bind.ActionTarget{Probe: probe, Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
+func (r *resource) placeActions(place actionPlace, items []action.Item) {
+	r.actions.declared[place], r.actions.set[place] = items, true
+}
+
+func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
+	target := bind.ActionTarget{Probe: probe, Model: r.model.Type(), User: r.users.Type()}
 	defaults := defaultActions()
 	if r.withoutEdit {
 		// The defaults open no edit page that the resource leaves out.
@@ -171,11 +181,11 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 	return problems
 }
 
-func (r *Resource[M, U]) editsInModal() bool {
+func (r *resource) editsInModal() bool {
 	return r.isSimple() || r.managed
 }
 
-func (r *Resource[M, U]) keyBindingProblems() []error {
+func (r *resource) keyBindingProblems() []error {
 	schemas := func(places ...actionPlace) []schema.Action {
 		var found []schema.Action
 		for _, place := range places {
@@ -262,7 +272,7 @@ func uploadProblem(action *bind.Action) string {
 }
 
 // The upload route takes files only for a resource's own actions, and only a resource's own forms run form actions.
-func (r *Resource[M, U]) managedProblems() error {
+func (r *resource) managedProblems() error {
 	var problems []error
 	for place := range places {
 		for _, action := range bind.Actions(r.actions.bound[place]) {
@@ -330,17 +340,12 @@ func defaultActions() [places][]bind.ActionItem {
 	}
 }
 
-func (r *Resource[M, U]) boundActions(place actionPlace) []bind.ActionItem {
+func (r *resource) boundActions(place actionPlace) []bind.ActionItem {
 	return r.actions.bound[place]
 }
 
-func (r *Resource[M, U]) boundFormActions() []bind.FormAction {
+func (r *resource) boundFormActions() []bind.FormAction {
 	return r.actions.form
-}
-
-type actionLists interface {
-	boundActions(place actionPlace) []bind.ActionItem
-	boundFormActions() []bind.FormAction
 }
 
 // An actionAnswer is what a request makes of an action's schema, or of a group's: its words in the request's locale and

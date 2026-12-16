@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -114,8 +115,8 @@ func (f *field[F]) UniqueInWhere[M, V any](column func(*M) *V, scope func(*model
 		return rule.Func(func(ctx context.Context, v validation.Field) error {
 			record, _ := ctx.Value(bind.RecordOnPage{}).(*M)
 			checked := unique
-			if tenant, ok := bind.TenantUnique(ctx, reflect.TypeFor[M]()).(func(*model.Builder[M]) *model.Builder[M]); ok {
-				checked = checked.WhereGroup(tenant)
+			if tenant := bind.TenantUnique(ctx, reflect.TypeFor[M]()); tenant != nil {
+				checked = checked.WhereGroup(func(query *model.Builder[M]) *model.Builder[M] { return rows.Builder[M](tenant(rows.Of(query))) })
 			}
 			return checked.Ignore(record).Validate(ctx, v)
 		}), nil
@@ -132,7 +133,7 @@ func (f *field[F]) UniqueInWhere[M, V any](column func(*M) *V, scope func(*model
 //	})
 func (f *field[F]) UniqueWhere[M any](scope func(query *model.Builder[M]) *model.Builder[M]) F {
 	f.unique = true
-	f.uniqueWhere = scope
+	f.uniqueWhere, f.uniqueIn = rows.Narrowed(scope), reflect.TypeFor[M]()
 
 	return f.self
 }

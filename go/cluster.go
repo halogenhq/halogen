@@ -171,7 +171,7 @@ type subNavigationItem struct {
 	item     schema.SubNavigationItem
 	sort     *int64
 	badge    func(ctx context.Context) (*schema.NavigationBadge, error)
-	resource anyResource
+	resource *resource
 }
 
 func (p *panel) subNavigation(ctx context.Context, c *Cluster, base, active string) ([]subNavigationItem, error) {
@@ -181,11 +181,11 @@ func (p *panel) subNavigation(ctx context.Context, c *Cluster, base, active stri
 			continue
 		}
 		var entry navigationEntry
-		var badged anyResource
+		var badged *resource
 		var ok bool
 		var err error
 		switch member := member.(type) {
-		case anyResource:
+		case *resource:
 			if member.navigationPlace().Without {
 				continue
 			}
@@ -338,13 +338,13 @@ func (p *panel) clusterProblems() []error {
 
 // Cluster places the dashboard under a cluster's prefix and navigation.
 func (d *Dashboard[U, F]) Cluster(c *Cluster) *Dashboard[U, F] {
-	d.in = c
+	d.engine.in = c
 	return d
 }
 
-func (d *Dashboard[U, F]) cluster() *Cluster { return d.in }
+func (d *dashboard) cluster() *Cluster { return d.in }
 
-func (d *Dashboard[U, F]) renderDashboard(r *web.Request, p *panel, page pages.Dashboard, widgets inertia.Props) *web.Response {
+func (d *dashboard) renderDashboard(r *web.Request, p *panel, page pages.Dashboard, widgets inertia.Props) *web.Response {
 	if d.in != nil {
 		var err error
 		if page.SubNavigation, page.SubNavigationBadges, err = p.clusterProps(r, d.in, d.in.path(d.slug)); err != nil {

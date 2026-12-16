@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 )
 
 // RowPatch is the values that a row shows at once while an optimistic run
@@ -117,7 +118,7 @@ func (d *Definition[M, I]) bindOptimistic(action *bind.Action) error {
 	}
 	patch, name := d.optimisticFunc, action.Schema.Name
 	action.Optimistic = func(_ context.Context, record any) (map[string]jsontext.Value, error) {
-		typed := record.(*M)
+		typed := rows.As[M](record)
 		values, err := patch(typed).columns(bind.ProbeOf(typed))
 		if err != nil {
 			return nil, fmt.Errorf("halogen: the %s action's optimistic patch: %w", name, err)

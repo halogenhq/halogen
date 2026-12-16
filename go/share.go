@@ -137,7 +137,7 @@ type navigationEntry struct {
 }
 
 // A nested resource creates its records under a parent record, so it is left out.
-func creatable(r *web.Request, base string, resources []anyResource) ([]schema.CreatableResource, error) {
+func creatable(r *web.Request, base string, resources []*resource) ([]schema.CreatableResource, error) {
 	found := []schema.CreatableResource{}
 	for _, resource := range resources {
 		if resource.isNested() {
@@ -174,11 +174,11 @@ func (s *panelShell) navigation(r *web.Request, user auth.Authenticatable, targe
 func (s *panelShell) hasBadges(user auth.Authenticatable, targets []navigationTarget) bool {
 	badged := func(target any) bool {
 		switch target := engineOf(target).(type) {
-		case anyResource:
+		case *resource:
 			return target.hasNavigationBadge()
 		case *customPage:
 			return target.badge != nil
-		case badgedPage:
+		case *schemaPage:
 			return target.navigationBadge() != nil
 		}
 		return false

@@ -30,19 +30,13 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
-type recordLocks interface {
-	recordVersion(ctx context.Context, record any) (schema.RecordVersion, error)
-	lockRecord(ctx context.Context, record any) (any, error)
-	// In key order, without except, and false when they are more than most.
-	matchingKeys(ctx context.Context, query schema.TableQuery, except []string, most int) ([]string, bool, error)
-}
-
-func (r *Resource[M, U]) lockRecord(ctx context.Context, record any) (any, error) {
+func (r *resource) lockRecord(ctx context.Context, record any) (any, error) {
 	if r.records != nil {
 		// A store's record has no row to lock: its store reads it again.
 		key, err := r.routeKeyOf(record)
@@ -60,23 +54,23 @@ func (r *Resource[M, U]) lockRecord(ctx context.Context, record any) (any, error
 		return nil, err
 	}
 
-	return &current, r.loadLinks(ctx, &current)
+	return current, r.loadLinks(ctx, current)
 }
 
-func (r *Resource[M, U]) matchingKeys(ctx context.Context, query schema.TableQuery, except []string, most int) ([]string, bool, error) {
+func (r *resource) matchingKeys(ctx context.Context, query schema.TableQuery, except []string, most int) ([]string, bool, error) {
 	builder, err := r.matching(ctx, query)
 	if err != nil {
 		return nil, false, err
 	}
 	// One record more than most past those that except can hold tells
 	// whether the selection fits.
-	records, err := builder.OrderBy(r.keyColumn).Limit(most + len(except) + 1).Get(ctx)
+	records, err := builder.OrderByDirection(r.keyColumn, db.Asc).Limit(most + len(except) + 1).Get(ctx)
 	if err != nil {
 		return nil, false, err
 	}
 	keys := []string{}
-	for i := range records {
-		key, err := r.routeKeyOf(&records[i])
+	for _, record := range records {
+		key, err := r.routeKeyOf(record)
 		if err != nil {
 			return nil, false, err
 		}
@@ -89,10 +83,7 @@ func (r *Resource[M, U]) matchingKeys(ctx context.Context, query schema.TableQue
 }
 
 func (pg *resourcePages) placed(place actionPlace) []bind.ActionItem {
-	placed := defaultActions()[place]
-	if lists, ok := pg.resource.(actionLists); ok {
-		placed = lists.boundActions(place)
-	}
+	placed := pg.resource.boundActions(place)
 	if added := pg.panel.addedTo(pg.resource); added != nil && pg.manager == nil {
 		placed = slices.Concat(placed, added.actions[place])
 	}
@@ -147,7 +138,7 @@ func (pg *resourcePages) recordLessStates(r *web.Request, places ...actionPlace)
 // In a relation manager, Detach and Dissociate change the record, so they need the related policy's Update.
 func (pg *resourcePages) authorizeAction(r *web.Request, action *bind.Action, record any) error {
 	if action.Builtin == bind.BuiltinReplicate {
-		if _, ok := pg.resource.(replicates); !ok {
+		if pg.resource == nil {
 			return auth.DenyAsNotFound()
 		}
 		return pg.decisions.of(nil, "create", func() error { return pg.resource.authorizeCreate(r) })
@@ -304,13 +295,11 @@ func (pg *resourcePages) actionStates(r *web.Request, items []bind.ActionItem, r
 			continue
 		}
 		if requiresVersion(action) {
-			if locks, ok := pg.resource.(recordLocks); ok {
-				version, err := locks.recordVersion(r, record)
-				if err != nil {
-					return nil, err
-				}
-				state.Version = &version
+			version, err := pg.resource.recordVersion(r, record)
+			if err != nil {
+				return nil, err
 			}
+			state.Version = &version
 		}
 		if action.Optimistic != nil && (state.Disabled == nil || !*state.Disabled) {
 			if state.Optimistic, err = action.Optimistic(r, record); err != nil {
@@ -403,7 +392,7 @@ func (pg *resourcePages) action(r *web.Request) *web.Response {
 	case bind.BuiltinRestore, bind.BuiltinForceDelete:
 		return pg.recoverRecord(r, action, record)
 	case bind.BuiltinDelete:
-		return pg.delete(replacingWrite(r, action.Delete), trace, record)
+		return pg.delete(replacingWrite(r, replacedWrite{delete: action.Delete}), trace, record)
 	case bind.BuiltinReplicate:
 		return pg.replicate(r, trace, action, record)
 	}
@@ -623,7 +612,7 @@ func (pg *resourcePages) resourceAction(r *web.Request) *web.Response {
 }
 
 func (pg *resourcePages) delete(r *web.Request, trace trace, record any) *web.Response {
-	var writes anyResource
+	var writes *resource
 	err := trace.authorize(r, func(r *web.Request) (err error) {
 		writes, err = pg.writes(r, record, schema.RecordAbilityDelete)
 		return err
@@ -647,7 +636,7 @@ func (pg *resourcePages) delete(r *web.Request, trace trace, record any) *web.Re
 func (pg *resourcePages) withEditWrite(r *web.Request) *web.Request {
 	for _, action := range bind.Actions(pg.placed(placeRecord)) {
 		if action.Builtin == bind.BuiltinEdit && action.Save != nil {
-			return replacingWrite(r, action.Save)
+			return replacingWrite(r, replacedWrite{save: action.Save})
 		}
 	}
 
@@ -674,18 +663,17 @@ func (pg *resourcePages) runTransaction(r *web.Request, locks bool, run func(r *
 
 // An action that requires the version runs on the record read again and locked, which the version is compared with.
 func (pg *resourcePages) current(ctx *web.Request, action *bind.Action, record any, query url.Values) (any, error) {
-	locks, ok := pg.resource.(recordLocks)
-	if !ok || !action.Undoable && (!requiresVersion(action) || !query.Has("version")) {
+	if !action.Undoable && (!requiresVersion(action) || !query.Has("version")) {
 		return record, nil
 	}
-	current, err := locks.lockRecord(ctx, record)
+	current, err := pg.resource.lockRecord(ctx, record)
 	if err != nil {
 		return nil, err
 	}
 	if !requiresVersion(action) || !query.Has("version") {
 		return current, pg.offers(ctx, action, current)
 	}
-	version, err := locks.recordVersion(ctx, current)
+	version, err := pg.resource.recordVersion(ctx, current)
 	if err != nil {
 		return nil, err
 	}
@@ -979,13 +967,12 @@ func (pg *resourcePages) selected(r *web.Request, run bulkRun, queued bool) ([]s
 	}
 	fits := len(keys) <= most
 	if run.All {
-		locks, ok := pg.resource.(recordLocks)
 		// A store's records are selected one at a time, never by a query.
-		if !ok || pg.resource.isStored() {
+		if pg.resource.isStored() {
 			return nil, web.Errorf(http.StatusNotFound, "Not Found")
 		}
 		var err error
-		keys, fits, err = locks.matchingKeys(r, pg.resource.tableQuery(r), run.Except, most)
+		keys, fits, err = pg.resource.matchingKeys(r, pg.resource.tableQuery(r), run.Except, most)
 		if err != nil {
 			return nil, err
 		}
@@ -1026,25 +1013,21 @@ func (pg *resourcePages) runOnRecord(r *web.Request, action *bind.Action, key st
 	sent, check := versions[key]
 	check = check && requiresVersion(action)
 	if !check && pg.lockForRun(action) {
-		if locks, ok := pg.resource.(recordLocks); ok {
-			record, err = locks.lockRecord(r, record)
-			if err != nil {
-				return err
-			}
+		record, err = pg.resource.lockRecord(r, record)
+		if err != nil {
+			return err
 		}
 	}
 	if check {
-		if locks, ok := pg.resource.(recordLocks); ok {
-			if record, err = locks.lockRecord(r, record); err != nil {
-				return err
-			}
-			version, err := locks.recordVersion(r, record)
-			if err != nil {
-				return err
-			}
-			if version.String() != versionText(sent) {
-				return &bind.Skip{Reason: pg.panel.trans(r, "bulk_actions.changed_since_selected", nil)}
-			}
+		if record, err = pg.resource.lockRecord(r, record); err != nil {
+			return err
+		}
+		version, err := pg.resource.recordVersion(r, record)
+		if err != nil {
+			return err
+		}
+		if version.String() != versionText(sent) {
+			return &bind.Skip{Reason: pg.panel.trans(r, "bulk_actions.changed_since_selected", nil)}
 		}
 	}
 	if (action.Visible != nil && !action.Visible(r, record)) || (action.Disabled != nil && action.Disabled(r, record)) {
@@ -1067,11 +1050,7 @@ func (pg *resourcePages) runOnRecord(r *web.Request, action *bind.Action, key st
 	case bind.BuiltinDelete:
 		return pg.deleteWithEvent(r, pg.resource, record, action.Schema.Name, batch)
 	case bind.BuiltinDetach, bind.BuiltinDissociate:
-		links, ok := pg.resource.(linksRecords)
-		if !ok {
-			return &rejected{}
-		}
-		if err := links.unlink(r, action.Builtin, record); err != nil {
+		if err := pg.resource.unlink(r, action.Builtin, record); err != nil {
 			return err
 		}
 	default:
@@ -1240,10 +1219,6 @@ type formActionRun struct {
 }
 
 func (pg *resourcePages) formAction(r *web.Request) *web.Response {
-	lists, ok := pg.resource.(actionLists)
-	if !ok {
-		return web.Abort(http.StatusNotFound)
-	}
 	var run formActionRun
 	if err := r.ValidateInto(&run, rule.Field(&run.Action, rule.Required, rule.In("create", "update"))); err != nil {
 		return web.Fail(err)
@@ -1265,13 +1240,13 @@ func (pg *resourcePages) formAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	name := r.PathValue("action")
-	at := slices.IndexFunc(lists.boundFormActions(), func(action bind.FormAction) bool {
+	at := slices.IndexFunc(pg.resource.boundFormActions(), func(action bind.FormAction) bool {
 		return action.IsServer() && action.Schema.Name == name
 	})
 	if at < 0 {
 		return web.Abort(http.StatusNotFound)
 	}
-	action := lists.boundFormActions()[at]
+	action := pg.resource.boundFormActions()[at]
 	reach, err := pg.reach(r, operation)
 	if err != nil {
 		return web.Fail(err)
@@ -1358,15 +1333,14 @@ func (pg *resourcePages) reach(ctx context.Context, operation schema.Operation) 
 
 func (pg *resourcePages) formActionStates(r *web.Request, operation schema.Operation, record any) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
-	lists, ok := pg.resource.(actionLists)
-	if !ok {
+	if pg.resource == nil {
 		return states, nil
 	}
 	reach, err := pg.reach(r, operation)
 	if err != nil {
 		return nil, err
 	}
-	for _, action := range lists.boundFormActions() {
+	for _, action := range pg.resource.boundFormActions() {
 		if !action.IsServer() || (action.Field != "" && !reach.isShown(action.Field)) {
 			continue
 		}
@@ -1394,7 +1368,7 @@ func (pg *resourcePages) formActionStates(r *web.Request, operation schema.Opera
 	return states, nil
 }
 
-func (r *Resource[M, U]) formInputs() []bind.Input {
+func (r *resource) formInputs() []bind.Input {
 	return r.inputs
 }
 
@@ -1452,7 +1426,7 @@ func (pg *resourcePages) prepare(r *web.Request, action *bind.Action) (any, erro
 }
 
 // checkChosen refuses a record that the form's select of the same column wouldn't offer the user.
-func checkChosen(r *web.Request, resource anyResource, inputs []bind.Input, input any) error {
+func checkChosen(r *web.Request, resource *resource, inputs []bind.Input, input any) error {
 	values := reflect.ValueOf(input)
 	for values.Kind() == reflect.Pointer && !values.IsNil() {
 		values = values.Elem()
@@ -1534,8 +1508,8 @@ func formSelect(form []bind.Input, field bind.Input) (bind.Input, bool) {
 
 type choiceRule struct {
 	keys    []any
-	related scopedResource
-	holds   func(ctx context.Context, base any, keys []any) (bool, error)
+	related *resource
+	holds   func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
 	offered bool
 }
 
@@ -1627,7 +1601,7 @@ type modalSelect struct {
 	inForm         bool
 }
 
-func (r *Resource[M, U]) modalSelects() []modalSelect {
+func (r *resource) modalSelects() []modalSelect {
 	titles := relationshipTitles(r.declared.Form.Components)
 	var selects []modalSelect
 	var collect func(action *bind.Action)
@@ -1681,7 +1655,7 @@ func relationshipTitles(components []schema.Component) map[string]string {
 }
 
 // A modal's select takes its policy and its scope from the form's select that stands for it, so one without is refused.
-func (p *panel) modalSelectProblems(booted map[anyResource]bool) []error {
+func (p *panel) modalSelectProblems(booted map[*resource]bool) []error {
 	var problems []error
 	for _, resource := range p.resources {
 		if !booted[resource] {

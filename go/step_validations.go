@@ -48,7 +48,7 @@ func (s *stepValidated) header() (string, error) {
 }
 
 // The hook reads only the fields that the user may see, and sets only those that they may change.
-func (r *Resource[M, U]) stepValidation(ctx context.Context, operation schema.Operation, request precognition, input map[string]any) error {
+func (r *resource) stepValidation(ctx context.Context, operation schema.Operation, request precognition, input map[string]any) error {
 	if !request.named || len(r.stepHooks) == 0 {
 		return errPrecognitionValid
 	}

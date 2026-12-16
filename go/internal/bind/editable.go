@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/pagination"
 
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -13,6 +14,6 @@ import (
 type CellRelationship struct {
 	Model  reflect.Type
 	Title  string
-	Page   func(context.Context, any, string, pagination.Page) (*pagination.Paginator[schema.SelectOption], error)
-	Labels func(context.Context, any, []string) ([]schema.SelectOption, error)
+	Page   func(context.Context, rows.Rows, string, pagination.Page) (*pagination.Paginator[schema.SelectOption], error)
+	Labels func(context.Context, rows.Rows, []string) ([]schema.SelectOption, error)
 }

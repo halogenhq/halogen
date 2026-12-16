@@ -19,15 +19,6 @@ func pagePath(ctx context.Context, fallback string) string {
 	return fallback
 }
 
-type recordForm interface {
-	submitter(context.Context) (schema.Operation, error)
-	reach(context.Context, schema.Operation) (reach, error)
-	uploadField(context.Context, string) (bind.Input, error)
-	uploadInputs() []bind.Input
-}
-
-func (rp *RecordPage[D, M, U]) recordForm() recordForm { return rp.page }
-
 func (p *panel) recordUpload(r *web.Request, path, field string) (bind.Input, files.Target, error) {
 	denied := web.Errorf(http.StatusNotFound, "Not Found")
 	parts := strings.Split(path, "/")
@@ -55,7 +46,7 @@ func (p *panel) recordUpload(r *web.Request, path, field string) (bind.Input, fi
 	return input, files.PageTarget(path), err
 }
 
-func (pg *resourcePages) formOnRecord(r *web.Request, key, slug string) (recordForm, *web.Request, error) {
+func (pg *resourcePages) formOnRecord(r *web.Request, key, slug string) (*recordPage, *web.Request, error) {
 	bound, err := pg.resolve(r)
 	if err != nil {
 		return nil, nil, err
@@ -73,7 +64,7 @@ func (pg *resourcePages) formOnRecord(r *web.Request, key, slug string) (recordF
 	}
 	frame := recordFrame{resource: bound.resource}
 	r = r.WithContext(context.WithValue(r.Context(), recordFrameKey{}, frame))
-	return page.recordForm(), onRecord(r, record), nil
+	return page, onRecord(r, record), nil
 }
 
 func (pg *resourcePages) recordOptions(r *web.Request) *web.Response {

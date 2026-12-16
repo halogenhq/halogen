@@ -6,7 +6,10 @@ import (
 	"slices"
 	"strings"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/routing"
+
+	"halogenhq.dev/halogen/internal/rows"
 )
 
 // TenantRegistration adds page, a schema page, as the page that registers a
@@ -41,7 +44,7 @@ func (p *Panel[U]) TenantProfile(page PanelPage[U]) *Panel[U] {
 	return p.Pages(page)
 }
 
-func (p *panel) isTenantPage(page anyPage) bool {
+func (p *panel) isTenantPage(page *schemaPage) bool {
 	return page != nil && (page == p.tenantOptions.registration || page == p.tenantOptions.profile)
 }
 
@@ -60,7 +63,7 @@ func (p *panel) tenantPageRoutes(route *routing.Router) {
 // page, in a panel with a billing provider, whatever the panel's
 // RequiresTenantSubscription.
 func (pg *Page[D, U]) RequiresTenantSubscription() *Page[D, U] {
-	pg.subscription = new(true)
+	pg.engine.subscription = new(true)
 
 	return pg
 }
@@ -68,12 +71,12 @@ func (pg *Page[D, U]) RequiresTenantSubscription() *Page[D, U] {
 // WithoutTenantSubscription keeps the page open to a tenant that isn't
 // subscribed, in a panel that RequiresTenantSubscription.
 func (pg *Page[D, U]) WithoutTenantSubscription() *Page[D, U] {
-	pg.subscription = new(false)
+	pg.engine.subscription = new(false)
 
 	return pg
 }
 
-func (pg *Page[D, U]) tenantSubscription() *bool { return pg.subscription }
+func (pg *schemaPage) tenantSubscription() *bool { return pg.subscription }
 
 // RedirectFunc leads the page, once its submit succeeded, to the URL that
 // redirect returns for the user and the data that they submitted, in place
@@ -84,7 +87,9 @@ func (pg *Page[D, U]) tenantSubscription() *bool { return pg.subscription }
 //		return tenancy.URL(ctx, &models.Publication{Slug: data.Slug})
 //	})
 func (pg *Page[D, U]) RedirectFunc(redirect func(ctx context.Context, user *U, data D) (string, error)) *Page[D, U] {
-	pg.redirect = redirect
+	pg.engine.redirect = func(ctx context.Context, data any) (string, error) {
+		return redirect(ctx, auth.User[U](ctx), *rows.As[D](data))
+	}
 
 	return pg
 }
@@ -173,8 +178,8 @@ func (p *panel) tenancyProblems() []error {
 	}
 	if options.billing != nil {
 		slug := p.billingSlug()
-		taken := slices.ContainsFunc(p.resources, func(resource anyResource) bool { return resource.Labels().Slug == slug }) ||
-			slices.ContainsFunc(p.pages, func(page anyPage) bool { return page.pageSlug() == slug }) ||
+		taken := slices.ContainsFunc(p.resources, func(resource *resource) bool { return resource.Labels().Slug == slug }) ||
+			slices.ContainsFunc(p.pages, func(page *schemaPage) bool { return page.path() == slug }) ||
 			slices.ContainsFunc(p.customPages, func(page *customPage) bool { return page.slug == slug })
 		if taken {
 			fail("its tenants' billing route slug %s is a resource's or a page's: give it another with TenantBillingRouteSlug", slug)
@@ -196,7 +201,7 @@ func (p *panel) subscriptionOverrides() []string {
 	}
 	for _, page := range p.pages {
 		if subscriptionOf(page) != nil {
-			named = append(named, "the "+page.pageSlug()+" page")
+			named = append(named, "the "+page.path()+" page")
 		}
 	}
 	for _, page := range p.customPages {

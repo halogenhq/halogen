@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -57,9 +58,7 @@ func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
 			t.Errorf("the filter keeps %+v for %+v (%v)", constraints, test.value, err)
 		}
 		for _, constraint := range constraints {
-			if _, err := constraint.Scope(auth.WithUser(context.Background(), &staff{}), model.Query[story]()); err != nil {
-				t.Fatal(err)
-			}
+			constraint.Scope(auth.WithUser(context.Background(), &staff{}), rows.Of(model.Query[story]()))
 		}
 	}
 	if len(narrowed) != 1 || narrowed[0] != (near{Venue: 3, Km: 5}) {

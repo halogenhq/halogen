@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -72,7 +73,7 @@ func TestATableWidgetsLimitShowsTheFirstRecordsWithoutAPager(t *testing.T) {
 	}
 }
 
-func TestATableWidgetNarrowsTheQueryOfItsOwnModelAlone(t *testing.T) {
+func TestATableWidgetNarrowsItsModelsQuery(t *testing.T) {
 	narrowed := false
 	defaults, err := tableDefaults(NewTableWidget[order]().QueryFunc(func(query *model.Builder[order]) *model.Builder[order] {
 		narrowed = true
@@ -81,10 +82,7 @@ func TestATableWidgetNarrowsTheQueryOfItsOwnModelAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if other := defaults.Narrow("a query of another model"); other != "a query of another model" || narrowed {
-		t.Error("the widget narrows a query of another model")
-	}
-	defaults.Narrow(model.Query[order]())
+	defaults.Narrow(rows.Of(model.Query[order]()))
 	if !narrowed {
 		t.Error("the widget doesn't narrow its model's query")
 	}

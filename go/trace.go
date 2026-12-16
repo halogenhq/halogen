@@ -10,7 +10,7 @@ type trace struct {
 	resource, action string
 }
 
-func newTrace(resource anyResource, action string) trace {
+func newTrace(resource *resource, action string) trace {
 	return trace{resource: resource.Labels().Slug, action: action}
 }
 

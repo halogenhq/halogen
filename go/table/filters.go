@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -81,7 +82,7 @@ type TernaryFilter struct {
 
 	shown schema.TernaryFilter
 	query *bind.Callback
-	scope func(ctx context.Context, query any, value bool) (any, error)
+	scope func(ctx context.Context, query rows.Rows, value bool) rows.Rows
 }
 
 // NewTernaryFilter returns a filter of the column of field, a pointer to a
@@ -110,8 +111,8 @@ func NewQueryTernaryFilter(name string) *TernaryFilter {
 // The resource checks M and U against its own when the panel registers.
 func (f *TernaryFilter) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U, value bool) *model.Builder[M]) *TernaryFilter {
 	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
-	f.scope = func(ctx context.Context, query any, value bool) (any, error) {
-		return narrow(query.(*model.Builder[M]), auth.User[U](ctx), value), nil
+	f.scope = func(ctx context.Context, query rows.Rows, value bool) rows.Rows {
+		return rows.Of(narrow(rows.Builder[M](query), auth.User[U](ctx), value))
 	}
 
 	return f
@@ -262,7 +263,7 @@ func (f *TernaryFilter) bindQuery() (schema.Filter, bind.Filter, error) {
 			if !ok {
 				return nil, nil
 			}
-			return []bind.Constraint{{Op: bind.ConstraintScope, Scope: func(ctx context.Context, query any) (any, error) {
+			return []bind.Constraint{{Op: bind.ConstraintScope, Scope: func(ctx context.Context, query rows.Rows) rows.Rows {
 				return scope(ctx, query, keep)
 			}}}, nil
 		},
@@ -281,7 +282,7 @@ type SelectFilter struct {
 
 	shown        schema.SelectFilter
 	relationship func(probe *bind.Probe) (relationshipFilter, error)
-	narrow       func(ctx context.Context, query any) any
+	narrow       func(ctx context.Context, query rows.Rows) rows.Rows
 	narrowed     reflect.Type
 	// Reports whether the request on ctx has a user of QueryFunc's type, whom its function narrows the related records for.
 	hasUser     func(ctx context.Context) bool
@@ -321,33 +322,25 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 		if found.Kind != "belongs_to" {
 			return relationshipFilter{}, fmt.Errorf("the %s relationship's kind is %s, which a select filter can't keep yet: it keeps a belongs_to", found.Name, found.Kind)
 		}
-		choices := bind.Choices[R]{Title: titleColumn}
-		if f.narrow != nil {
-			if f.narrowed != reflect.TypeFor[R]() {
-				return relationshipFilter{}, fmt.Errorf("the filter's QueryFunc narrows a query of %s, but the %s relationship's records are %s", f.narrowed, found.Name, reflect.TypeFor[R]())
-			}
-			choices.Narrow = func(ctx context.Context, query *model.Builder[R]) *model.Builder[R] {
-				return f.narrow(ctx, query).(*model.Builder[R])
-			}
+		choices := bind.Choices{Model: rows.ModelOf[R](), Title: titleColumn, Label: f.optionLabel, Narrow: f.narrow}
+		if f.narrow != nil && f.narrowed != found.Related {
+			return relationshipFilter{}, fmt.Errorf("the filter's QueryFunc narrows a query of %s, but the %s relationship's records are %s", f.narrowed, found.Name, found.Related)
 		}
-		if f.optionLabel != nil {
-			if f.labelled != reflect.TypeFor[R]() {
-				return relationshipFilter{}, fmt.Errorf("the filter's OptionLabelFunc labels records of %s, but the %s relationship's records are %s", f.labelled, found.Name, reflect.TypeFor[R]())
-			}
-			choices.Label = func(record *R) string { return f.optionLabel(record) }
+		if f.optionLabel != nil && f.labelled != found.Related {
+			return relationshipFilter{}, fmt.Errorf("the filter's OptionLabelFunc labels records of %s, but the %s relationship's records are %s", f.labelled, found.Name, found.Related)
 		}
 		records, err := bind.NewRecords(choices)
 		if err != nil {
 			return relationshipFilter{}, err
 		}
-		filter := relationshipFilter{name: found.Name, foreignKey: found.ForeignKey, title: titleColumn, related: reflect.TypeFor[R](), records: records}
+		filter := relationshipFilter{name: found.Name, foreignKey: found.ForeignKey, title: titleColumn, related: found.Related, records: records}
 		if f.narrow != nil {
 			filter.offered = func(ctx context.Context) *db.Query {
-				query := model.Query[R]()
+				query := choices.Model.Query()
 				if !f.hasUser(ctx) {
 					return query.WhereRaw("1 = 0").Select(found.OwnerKey)
 				}
-				return f.narrow(ctx, query).(*model.Builder[R]).Select(found.OwnerKey)
+				return f.narrow(ctx, query).Select(found.OwnerKey)
 			}
 		}
 
@@ -368,10 +361,7 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 //		})
 func (f *SelectFilter) QueryFunc[R, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *SelectFilter {
 	f.narrowed = reflect.TypeFor[R]()
-	f.narrow = func(ctx context.Context, query any) any {
-		user := auth.User[U](ctx)
-		return query.(*model.Builder[R]).Scope(func(b *model.Builder[R]) *model.Builder[R] { return narrow(b, user) })
-	}
+	f.narrow = bind.NarrowedFor(narrow)
 	f.hasUser = func(ctx context.Context) bool { return auth.User[U](ctx) != nil }
 
 	return f
@@ -381,7 +371,7 @@ func (f *SelectFilter) QueryFunc[R, U any](narrow func(query *model.Builder[R], 
 // offers, and its chip, by label, in place of its title column.
 func (f *SelectFilter) OptionLabelFunc[R any](label func(record *R) string) *SelectFilter {
 	f.labelled = reflect.TypeFor[R]()
-	f.optionLabel = func(record any) string { return label(record.(*R)) }
+	f.optionLabel = func(record any) string { return label(rows.As[R](record)) }
 
 	return f
 }

@@ -21,8 +21,8 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/internal/wire"
@@ -44,7 +44,7 @@ func (e *ConflictError) Error() string {
 
 // A create that links records or stores files runs in a transaction, with its hooks and its event, so that a link that
 // fails creates nothing and the files end as the record does.
-func (r *Resource[M, U]) store(req *web.Request) (any, error) {
+func (r *resource) store(req *web.Request) (any, error) {
 	if r.records != nil {
 		return r.createStored(req)
 	}
@@ -62,8 +62,8 @@ func (r *Resource[M, U]) store(req *web.Request) (any, error) {
 	return record, err
 }
 
-func (r *Resource[M, U]) insert(req *web.Request) (_ any, err error) {
-	record := new(M)
+func (r *resource) insert(req *web.Request) (_ any, err error) {
+	record := r.model.New()
 	written, err := r.validate(req, schema.OperationCreate, nil)
 	if err != nil {
 		return nil, err
@@ -77,8 +77,8 @@ func (r *Resource[M, U]) insert(req *web.Request) (_ any, err error) {
 		return nil, err
 	}
 	if r.mutateBeforeCreate != nil {
-		data, values := r.formData(&written, schema.OperationCreate)
-		if err := r.mutateBeforeCreate(req, data); err != nil {
+		values := r.formValues(&written, schema.OperationCreate)
+		if err := r.mutateBeforeCreate(req, written.scratch.Interface(), values, nil); err != nil {
 			return nil, err
 		}
 		if values.Err != nil {
@@ -105,7 +105,7 @@ func (r *Resource[M, U]) insert(req *web.Request) (_ any, err error) {
 	// A replaced create may write before it fails.
 	stored.Hold(req)
 	if r.createRecord == nil {
-		if err := model.Create(req, record); err != nil {
+		if err := r.model.Create(req, record); err != nil {
 			return nil, err
 		}
 	} else {
@@ -168,15 +168,15 @@ func (r *Resource[M, U]) insert(req *web.Request) (_ any, err error) {
 
 // A version, a form that may lock, a link, a file or a tree's check needs the transaction, which reads the record
 // again, locked, for a version or a form that may lock.
-func (r *Resource[M, U]) update(req *web.Request, record any) error {
+func (r *resource) update(req *web.Request, record any) error {
 	if r.records != nil {
-		return r.updateStored(req, record.(*M))
+		return r.updateStored(req, record)
 	}
 	sent, ok, err := sentVersion(req)
 	if err != nil {
 		return err
 	}
-	if err := r.checkFormLock(req, record.(*M)); err != nil {
+	if err := r.checkFormLock(req, record); err != nil {
 		return err
 	}
 	// Validating isn't saving, so a save since the page opened is no
@@ -185,13 +185,13 @@ func (r *Resource[M, U]) update(req *web.Request, record any) error {
 	checked := ok && !r.withoutVersionCheck && !precognitive
 	locks := checked || r.formLocked != nil && !precognitive
 	if !locks && (precognitive || !r.links() && !r.hasTree() && !r.takesFiles(req)) {
-		return r.saveForm(req, record.(*M))
+		return r.saveForm(req, record)
 	}
 
 	return db.Transaction(req, func(ctx context.Context) error {
 		req := req.WithContext(ctx)
 		if !locks {
-			return r.saveForm(req, record.(*M))
+			return r.saveForm(req, record)
 		}
 		key, err := model.RouteKey(record, r.keyColumn)
 		if err != nil {
@@ -201,24 +201,24 @@ func (r *Resource[M, U]) update(req *web.Request, record any) error {
 		if err != nil {
 			return err
 		}
-		if err := r.loadLinks(req, &current); err != nil {
+		if err := r.loadLinks(req, current); err != nil {
 			return err
 		}
 		// A save that came first may have taken the record out of the user's
 		// reach, or locked its form.
-		if err := r.authorize(req, schema.RecordAbilityUpdate, &current); err != nil {
+		if err := r.authorize(req, schema.RecordAbilityUpdate, current); err != nil {
 			return err
 		}
-		if err := r.checkFormLock(req, &current); err != nil {
+		if err := r.checkFormLock(req, current); err != nil {
 			return err
 		}
 		if checked {
-			version, err := r.recordVersion(req, &current)
+			version, err := r.recordVersion(req, current)
 			if err != nil {
 				return err
 			}
 			if version.String() != sent {
-				theirs, err := r.editAttributes(&current)
+				theirs, err := r.editAttributes(current)
 				if err != nil {
 					return err
 				}
@@ -230,13 +230,13 @@ func (r *Resource[M, U]) update(req *web.Request, record any) error {
 				return &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
 			}
 		}
-		*record.(*M) = current
+		r.model.Set(record, current)
 
-		return r.saveForm(req, record.(*M))
+		return r.saveForm(req, record)
 	})
 }
 
-func (r *Resource[M, U]) checkFormLock(ctx context.Context, record *M) error {
+func (r *resource) checkFormLock(ctx context.Context, record any) error {
 	reason, err := r.formLockReason(ctx, record)
 	if err != nil {
 		return err
@@ -248,7 +248,7 @@ func (r *Resource[M, U]) checkFormLock(ctx context.Context, record *M) error {
 	return nil
 }
 
-func (r *Resource[M, U]) saveForm(req *web.Request, record *M) (err error) {
+func (r *resource) saveForm(req *web.Request, record any) (err error) {
 	written, err := r.validate(req, schema.OperationEdit, record)
 	if err != nil {
 		return err
@@ -259,8 +259,8 @@ func (r *Resource[M, U]) saveForm(req *web.Request, record *M) (err error) {
 	}
 	defer func() { stored.Settle(req, err) }()
 	if r.mutateBeforeSave != nil {
-		data, values := r.formData(&written, schema.OperationEdit)
-		if err := r.mutateBeforeSave(req, data, record); err != nil {
+		values := r.formValues(&written, schema.OperationEdit)
+		if err := r.mutateBeforeSave(req, written.scratch.Interface(), values, record); err != nil {
 			return err
 		}
 		if values.Err != nil {
@@ -273,8 +273,8 @@ func (r *Resource[M, U]) saveForm(req *web.Request, record *M) (err error) {
 			return err
 		}
 	}
-	before := *record
-	linkChanges, err := r.link(req, record, written, &before)
+	before := r.model.Copy(record)
+	linkChanges, err := r.link(req, record, written, before)
 	if err != nil {
 		return err
 	}
@@ -306,7 +306,7 @@ func (r *Resource[M, U]) saveForm(req *web.Request, record *M) (err error) {
 			return err
 		}
 	}
-	changes, err := r.changes(&before, record, written)
+	changes, err := r.changes(before, record, written)
 	if err != nil {
 		return err
 	}
@@ -323,64 +323,62 @@ func (r *Resource[M, U]) saveForm(req *web.Request, record *M) (err error) {
 }
 
 // The built-in Edit's SaveFunc or Delete's DeleteFunc, in place of the model's write.
+type replacedWrite struct {
+	save   func(ctx context.Context, record any, values db.Values) error
+	delete func(ctx context.Context, record any) error
+}
+
 type replacedWriteKey struct{}
 
-func replacingWrite(r *web.Request, write any) *web.Request {
-	if write == nil {
-		return r
-	}
-
+func replacingWrite(r *web.Request, write replacedWrite) *web.Request {
 	return r.WithContext(context.WithValue(r.Context(), replacedWriteKey{}, write))
 }
 
 // The write that replaces the model's runs outside the replacement, so that its own saves write the model.
-func (r *Resource[M, U]) save(ctx context.Context, record *M, values db.Values) error {
-	if write, ok := ctx.Value(replacedWriteKey{}).(func(context.Context, *M, db.Values) error); ok {
-		return write(context.WithValue(ctx, replacedWriteKey{}, nil), record, values)
+func (r *resource) save(ctx context.Context, record any, values db.Values) error {
+	if write, _ := ctx.Value(replacedWriteKey{}).(replacedWrite); write.save != nil {
+		return write.save(context.WithValue(ctx, replacedWriteKey{}, nil), record, values)
 	}
 
-	return model.Update(ctx, record, values)
+	return r.model.Update(ctx, record, values)
 }
 
-func (r *Resource[M, U]) destroy(ctx context.Context, record any) error {
-	deleted := record.(*M)
+func (r *resource) destroy(ctx context.Context, record any) error {
 	if r.beforeDelete != nil {
-		if err := r.beforeDelete(ctx, deleted); err != nil {
+		if err := r.beforeDelete(ctx, record); err != nil {
 			return err
 		}
 	}
 	var err error
-	if write, ok := ctx.Value(replacedWriteKey{}).(func(context.Context, *M) error); ok {
-		err = write(context.WithValue(ctx, replacedWriteKey{}, nil), deleted)
+	if write, _ := ctx.Value(replacedWriteKey{}).(replacedWrite); write.delete != nil {
+		err = write.delete(context.WithValue(ctx, replacedWriteKey{}, nil), record)
 	} else {
-		err = r.deleteRecord(ctx, deleted)
+		err = r.deleteRecord(ctx, record)
 	}
 	if err != nil {
 		return err
 	}
-	key, err := r.recordKeyOf(deleted)
+	key, err := r.recordKeyOf(record)
 	if err != nil {
 		return err
 	}
-	if err := r.dispatchDeleted(ctx, deleted, key); err != nil {
+	if err := r.dispatchDeleted(ctx, record, key); err != nil {
 		return err
 	}
 	if r.afterDelete != nil {
-		return r.afterDelete(ctx, deleted)
+		return r.afterDelete(ctx, record)
 	}
 
 	return nil
 }
 
 // A hook sets any of the form's columns but a belongs-to-many relationship's, whose links are the request's.
-func (r *Resource[M, U]) formData(written *written, operation schema.Operation) (*form.FormData[M], *bind.FormValues) {
-	values := &bind.FormValues{Written: written.inputs, Field: func(column string) (bind.Input, bool) {
+func (r *resource) formValues(written *written, operation schema.Operation) *bind.FormValues {
+	return &bind.FormValues{Written: written.inputs, Field: func(column string) (bind.Input, bool) {
 		input, ok := r.input(column, operation)
 
 		return input, ok && input.Link == nil
 	}}
-
-	return form.FormDataOf(written.scratch.Interface().(*M), values), values
 }
 
 type written struct {
@@ -395,7 +393,7 @@ type linked struct {
 	keys  []string
 }
 
-func (r *Resource[M, U]) links() bool {
+func (r *resource) links() bool {
 	if r.relation != nil && r.relation.created != nil {
 		return true
 	}
@@ -404,17 +402,17 @@ func (r *Resource[M, U]) links() bool {
 }
 
 // An import's file holds no uploads.
-func (r *Resource[M, U]) takesFiles(ctx context.Context) bool {
+func (r *resource) takesFiles(ctx context.Context) bool {
 	return ctx.Value(importedKey{}) == nil && slices.ContainsFunc(r.inputs, upload.TakesUploads)
 }
 
 // The check reads the tree with its rows locked.
-func (r *Resource[M, U]) hasTree() bool {
+func (r *resource) hasTree() bool {
 	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.TreeNode != nil })
 }
 
 // Each change lists its keys in their order, for the write's event.
-func (r *Resource[M, U]) link(ctx context.Context, record *M, written written, before *M) ([]FieldChange, error) {
+func (r *resource) link(ctx context.Context, record any, written written, before any) ([]FieldChange, error) {
 	if len(written.links) == 0 {
 		return nil, nil
 	}
@@ -432,14 +430,14 @@ func (r *Resource[M, U]) link(ctx context.Context, record *M, written written, b
 		if err != nil {
 			return nil, err
 		}
-		synced, err := model.Sync(ctx, record, linked.link.Relation, keys)
+		synced, err := r.model.Sync(ctx, record, linked.link.Relation, keys)
 		if err != nil {
 			return nil, err
 		}
-		changed[linked.field] = before == nil || len(synced.Attached) > 0 || len(synced.Detached) > 0
+		changed[linked.field] = before == nil || synced
 		relations[i] = linked.link.Relation
 	}
-	if err := model.Load(ctx, record, relations...); err != nil {
+	if err := r.model.Load(ctx, record, relations...); err != nil {
 		return nil, err
 	}
 	current, err := r.editAttributes(record)
@@ -462,7 +460,7 @@ func (r *Resource[M, U]) link(ctx context.Context, record *M, written written, b
 }
 
 // A field that the user may not write, or that an expression hides or disables, submits nothing, whatever the request holds.
-func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, record *M) (written, error) {
+func (r *resource) validate(req *web.Request, operation schema.Operation, record any) (written, error) {
 	action := "update"
 	if operation == schema.OperationCreate {
 		action = "store"
@@ -594,7 +592,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, 
 		}
 		inputs = append(inputs, i)
 	}
-	result := written{scratch: reflect.ValueOf(new(M))}
+	result := written{scratch: reflect.ValueOf(r.model.New())}
 	for _, i := range inputs {
 		field, value := fields[i], target.Elem().Field(i)
 		column := result.scratch.Elem().FieldByIndex(field.Field.Index)
@@ -640,7 +638,7 @@ func checkCurrentPasswords(req *web.Request, fields []bind.Input, input map[stri
 	return &web.InputError{Fields: invalid}
 }
 
-func (r *Resource[M, U]) input(column string, operation schema.Operation) (bind.Input, bool) {
+func (r *resource) input(column string, operation schema.Operation) (bind.Input, bool) {
 	found, ok := bind.Input{}, false
 	for _, field := range r.inputs {
 		if field.Field.Column != column {
@@ -658,7 +656,7 @@ func (r *Resource[M, U]) input(column string, operation schema.Operation) (bind.
 }
 
 // An edit that keeps a select's values and its parents' isn't checked, as the options may have changed since.
-func (r *Resource[M, U]) checkDependentOptions(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
+func (r *resource) checkDependentOptions(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
 	current := func(column string) (any, bool) {
 		if value, ok := input[column]; ok {
 			return value, true
@@ -750,27 +748,25 @@ func optionText(value any) string {
 }
 
 // Two titles may each have a tag of one name, so the rule keeps to the tenant's records.
-func (r *Resource[M, U]) unique(ctx context.Context, field bind.Input, record *M) model.UniqueRule[M] {
-	unique := model.Unique[M](field.Field.Column).Ignore(record)
+func (r *resource) unique(ctx context.Context, field bind.Input, record any) validation.Rule {
+	unique := r.model.Unique(field.Field.Column, record)
 	if tenant, ok := tenantOf(ctx); ok {
 		switch {
 		case r.ownerField != nil:
 			unique = unique.Where(r.ownerField.Column, tenant.Key)
 		case r.ownedBy != nil && r.ownedBy.by == ownedByPivot:
-			unique = unique.WhereGroup(func(builder *model.Builder[M]) *model.Builder[M] {
-				return r.tenantScope(builder, tenant.Key)
-			})
+			unique = unique.WhereGroup(func(q rows.Rows) rows.Rows { return r.tenantScope(q, tenant.Key) })
 		}
 	}
-	if scope, ok := field.UniqueWhere.(func(*model.Builder[M]) *model.Builder[M]); ok {
-		unique = unique.WhereGroup(scope)
+	if field.UniqueWhere != nil {
+		unique = unique.WhereGroup(field.UniqueWhere)
 	}
 
 	return unique
 }
 
 // A value that the record holds already passes, though the user may no longer reach it.
-func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M) (validation.Rule, error) {
+func (r *resource) chosen(ctx context.Context, field bind.Input, record any) (validation.Rule, error) {
 	if field.Related == nil || field.Exists == nil {
 		return nil, nil
 	}
@@ -800,8 +796,8 @@ func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M
 }
 
 type chosenRule struct {
-	related scopedResource
-	holds   func(ctx context.Context, base any, keys []any) (bool, error)
+	related *resource
+	holds   func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
 	stored  string
 	tree    func(ctx context.Context, key any) (any, bool, error)
 	record  string
@@ -857,14 +853,14 @@ func nestsUnder(ctx context.Context, node func(ctx context.Context, key any) (an
 	return false, nil
 }
 
-func reaches(ctx context.Context, related scopedResource, holds func(ctx context.Context, base any, keys []any) (bool, error), keys []any) (bool, error) {
-	var base any
+func reaches(ctx context.Context, related *resource, holds func(ctx context.Context, base rows.Rows, keys []any) (bool, error), keys []any) (bool, error) {
+	var base rows.Rows
 	if related != nil {
 		allowed, err := isAllowed(related.authorizeViewAny(ctx))
 		if err != nil || !allowed {
 			return false, err
 		}
-		base = related.scopedQuery(ctx)
+		base = related.scoped(ctx)
 	}
 	if holds != nil {
 		return holds(ctx, base, keys)
@@ -874,8 +870,8 @@ func reaches(ctx context.Context, related scopedResource, holds func(ctx context
 }
 
 type chosenKeysRule struct {
-	related scopedResource
-	holds   func(ctx context.Context, base any, keys []any) (bool, error)
+	related *resource
+	holds   func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
 	link    *bind.Link
 	linked  []string
 }
@@ -920,7 +916,7 @@ func keyText(value reflect.Value) string {
 	return fmt.Sprint(value.Interface())
 }
 
-func (r *Resource[M, U]) defaults(ctx context.Context, input map[string]any) (map[int]jsontext.Value, error) {
+func (r *resource) defaults(ctx context.Context, input map[string]any) (map[int]jsontext.Value, error) {
 	defaults := map[int]jsontext.Value{}
 	for i, field := range r.inputs {
 		if _, sent := input[field.Field.Column]; sent {
@@ -941,7 +937,7 @@ func (r *Resource[M, U]) defaults(ctx context.Context, input map[string]any) (ma
 	return defaults, nil
 }
 
-func (r *Resource[M, U]) startValues(input map[string]any, operation schema.Operation, stored schema.ResourceRecord, defaults map[int]jsontext.Value) (map[string]any, error) {
+func (r *resource) startValues(input map[string]any, operation schema.Operation, stored schema.ResourceRecord, defaults map[int]jsontext.Value) (map[string]any, error) {
 	values := maps.Clone(input)
 	for i, field := range r.inputs {
 		column := field.Field.Column
@@ -973,7 +969,7 @@ func (r *Resource[M, U]) startValues(input map[string]any, operation schema.Oper
 }
 
 // What the request sends for them is ignored.
-func (r *Resource[M, U]) fillOnCreate(ctx context.Context, written *written) error {
+func (r *resource) fillOnCreate(ctx context.Context, written *written) error {
 	for _, field := range r.inputs {
 		if field.FillOnCreate == nil {
 			continue
@@ -995,7 +991,7 @@ func (r *Resource[M, U]) fillOnCreate(ctx context.Context, written *written) err
 	return nil
 }
 
-func (r *Resource[M, U]) apply(record *M, written written) {
+func (r *resource) apply(record any, written written) {
 	target := reflect.ValueOf(record).Elem()
 	for _, input := range written.inputs {
 		target.FieldByIndex(input.Field.Index).Set(written.scratch.Elem().FieldByIndex(input.Field.Index))
@@ -1003,7 +999,7 @@ func (r *Resource[M, U]) apply(record *M, written written) {
 }
 
 // A column that the record's JSON leaves out, such as a password's hash, is masked.
-func (r *Resource[M, U]) changes(before, after *M, written written) ([]FieldChange, error) {
+func (r *resource) changes(before, after any, written written) ([]FieldChange, error) {
 	old := schema.ResourceRecord{}
 	if before != nil {
 		var err error
@@ -1048,9 +1044,9 @@ func sameJSON(a, b jsontext.Value) bool {
 
 // The version column, or else updated_at, or else a hash of the record as its edit page receives it.
 // A record is encoded only when neither its store, its version's column nor its updated_at versions it.
-func (r *Resource[M, U]) recordVersion(_ context.Context, record any) (schema.RecordVersion, error) {
+func (r *resource) recordVersion(_ context.Context, record any) (schema.RecordVersion, error) {
 	if r.records != nil {
-		if version, ok := r.storedVersion(record.(*M)); ok {
+		if version, ok := r.storedVersion(record); ok {
 			return version, nil
 		}
 	}
@@ -1068,7 +1064,7 @@ func (r *Resource[M, U]) recordVersion(_ context.Context, record any) (schema.Re
 			return schema.StringVersion(stamp), nil
 		}
 	}
-	attributes, err := r.editAttributes(record.(*M))
+	attributes, err := r.editAttributes(record)
 	if err != nil {
 		return schema.RecordVersion{}, err
 	}

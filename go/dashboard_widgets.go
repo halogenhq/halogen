@@ -15,10 +15,10 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 )
@@ -38,7 +38,7 @@ type resourceWidgets struct {
 // HeaderWidgets places widgets above the resource's list, edit and View
 // pages, each on the pages its On names, or on every one.
 func (r *Resource[M, U]) HeaderWidgets(widgets ...WidgetItem) *Resource[M, U] {
-	r.widgets.header = widgets
+	r.engine.widgets.header = widgets
 
 	return r
 }
@@ -46,13 +46,13 @@ func (r *Resource[M, U]) HeaderWidgets(widgets ...WidgetItem) *Resource[M, U] {
 // FooterWidgets places widgets below the resource's pages, as HeaderWidgets
 // places them above.
 func (r *Resource[M, U]) FooterWidgets(widgets ...WidgetItem) *Resource[M, U] {
-	r.widgets.footer = widgets
+	r.engine.widgets.footer = widgets
 
 	return r
 }
 
-func (r *Resource[M, U]) bootWidgets() []error {
-	target := bind.WidgetTarget{User: reflect.TypeFor[U](), Filters: reflect.TypeFor[struct{}]()}
+func (r *resource) bootWidgets() []error {
+	target := bind.WidgetTarget{User: r.users.Type(), Filters: reflect.TypeFor[struct{}]()}
 	var problems []error
 	r.widgets.boundHeader, problems = bindWidgets(r.widgets.header, target, "header widget")
 	footer, more := bindWidgets(r.widgets.footer, target, "footer widget")
@@ -74,17 +74,12 @@ func (r *Resource[M, U]) bootWidgets() []error {
 	return problems
 }
 
-func (r *Resource[M, U]) placedWidgets() (header, footer []bind.Widget) {
+func (r *resource) placedWidgets() (header, footer []bind.Widget) {
 	return r.widgets.boundHeader, r.widgets.boundFooter
 }
 
-func (r *Resource[M, U]) narrowQuery(ctx context.Context, query any) any {
-	builder, ok := query.(*model.Builder[M])
-	if !ok {
-		return query
-	}
-
-	return r.untrashed(r.narrow(ctx, builder))
+func (r *resource) narrowQuery(ctx context.Context, query rows.Rows) rows.Rows {
+	return r.untrashed(r.narrow(ctx, query))
 }
 
 // Two widgets of one name would share the prop that holds their data.
@@ -120,17 +115,9 @@ func showsOn(widget bind.Widget, page widgets.Page) bool {
 	return len(widget.Pages) == 0 || slices.Contains(widget.Pages, string(page))
 }
 
-type placedWidgets interface {
-	placedWidgets() (header, footer []bind.Widget)
-}
-
 func (pg *resourcePages) widgets(r *web.Request, page widgets.Page, query *schema.TableQuery) ([]schema.Widget, []schema.Widget, inertia.Props, error) {
 	props := inertia.Props{}
-	resource, ok := pg.resource.(placedWidgets)
-	if !ok {
-		return []schema.Widget{}, []schema.Widget{}, props, nil
-	}
-	header, footer := resource.placedWidgets()
+	header, footer := pg.resource.placedWidgets()
 	run := bind.WidgetRun{Page: string(page), TableQuery: query}
 	if page != widgets.PageIndex {
 		run.RecordKey = r.PathValue("record")
@@ -215,9 +202,9 @@ func (p *panel) canViewWidget(ctx context.Context, widget bind.Widget) (bool, er
 	return false, nil
 }
 
-func (p *panel) scopeWidgetQuery(ctx context.Context, model reflect.Type, query any) any {
+func (p *panel) scopeWidgetQuery(ctx context.Context, query rows.Rows) rows.Rows {
 	for _, resource := range p.resources {
-		if resource.modelType() == model {
+		if resource.modelType() == query.Model() {
 			return resource.narrowQuery(ctx, query)
 		}
 	}
@@ -309,19 +296,15 @@ func scopedQuery(rawQuery, name string) url.Values {
 // panel's widgets, so the panel fails to boot when another dashboard leaves
 // one out, or when the panel adds no widget of a name.
 func (d *Dashboard[U, F]) WithoutPanelWidgets(names ...string) *Dashboard[U, F] {
-	d.without = append(d.without, names...)
+	d.engine.without = append(d.engine.without, names...)
 
 	return d
-}
-
-func (d *Dashboard[U, F]) leftOut() []string {
-	return d.without
 }
 
 func (p *panel) leftOutProblems() []error {
 	var problems []error
 	for _, dashboard := range p.dashboards {
-		for _, name := range dashboard.leftOut() {
+		for _, name := range dashboard.without {
 			switch {
 			case !dashboard.isHome():
 				problems = append(problems, fmt.Errorf("halogen: the %s panel's dashboard at %q leaves out the panel's widget %s, which only the home dashboard shows: drop its WithoutPanelWidgets", p.id, dashboard.path(), name))

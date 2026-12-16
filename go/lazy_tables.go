@@ -25,12 +25,7 @@ func loadedAfterPage[T any](lazyLoaded bool, fn func(context.Context) (T, error)
 	return inertia.Lazy(fn)
 }
 
-type lazyColumns interface {
-	lazyColumns(ctx context.Context) ([]string, error)
-	lazyStates(r *web.Request, query schema.TableQuery, keys []string) (map[string]schema.ResourceRecord, error)
-}
-
-func (r *Resource[M, U]) lazyColumns(ctx context.Context) ([]string, error) {
+func (r *resource) lazyColumns(ctx context.Context) ([]string, error) {
 	table, err := r.tableFor(ctx)
 	if err != nil {
 		return nil, err
@@ -39,7 +34,7 @@ func (r *Resource[M, U]) lazyColumns(ctx context.Context) ([]string, error) {
 	return table.list.LazyColumns(), nil
 }
 
-func (r *Resource[M, U]) lazyStates(req *web.Request, query schema.TableQuery, keys []string) (map[string]schema.ResourceRecord, error) {
+func (r *resource) lazyStates(req *web.Request, query schema.TableQuery, keys []string) (map[string]schema.ResourceRecord, error) {
 	table, err := r.tableFor(req)
 	if err != nil {
 		return nil, err
@@ -66,9 +61,7 @@ func (r *Resource[M, U]) lazyStates(req *web.Request, query schema.TableQuery, k
 		if err := r.loadAggregates(req, found, list.Aggregates, filtered); err != nil {
 			return nil, err
 		}
-		for i := range found {
-			records = append(records, &found[i])
-		}
+		records = found
 	}
 	states := make(map[string]schema.ResourceRecord, len(records))
 	for _, record := range records {
@@ -84,18 +77,14 @@ func (r *Resource[M, U]) lazyStates(req *web.Request, query schema.TableQuery, k
 
 // Each answer adds its rows' values to those that the page holds.
 func (pg *resourcePages) lazyStatesProp(r *web.Request, query schema.TableQuery, limit int64) (*inertia.Prop, error) {
-	lazy, ok := pg.resource.(lazyColumns)
-	if !ok {
-		return nil, nil
-	}
-	names, err := lazy.lazyColumns(r)
+	names, err := pg.resource.lazyColumns(r)
 	if err != nil || len(names) == 0 {
 		return nil, err
 	}
 	keys := lazyKeys(r.URL.RawQuery, int(limit))
 
 	return inertia.Optional(func(context.Context) (map[string]schema.ResourceRecord, error) {
-		return lazy.lazyStates(r, query, keys)
+		return pg.resource.lazyStates(r, query, keys)
 	}).Merge(), nil
 }
 
@@ -136,7 +125,7 @@ func withoutLazy(records schema.Records, names []string) {
 var errLazyManager = errors.New("its table can't load its records after its tab: a relation manager's tab loads them as it opens. Remove LazyLoaded()")
 
 // A relation manager's tab loads its table as it opens, so its table can't load later still.
-func (r *Resource[M, U]) managedLazyProblem() error {
+func (r *resource) managedLazyProblem() error {
 	if optional.Value(r.list.Schema.LazyLoaded) {
 		return errLazyManager
 	}

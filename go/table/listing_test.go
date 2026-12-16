@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -280,9 +281,7 @@ func TestAQueryFilterReadsTheListsThatItsFieldsHold(t *testing.T) {
 	if err != nil || len(constraints) != 1 || constraints[0].Op != bind.ConstraintScope {
 		t.Fatalf("the filter keeps %+v (%v)", constraints, err)
 	}
-	if _, err := constraints[0].Scope(auth.WithUser(context.Background(), &staff{}), model.Query[story]()); err != nil {
-		t.Fatal(err)
-	}
+	constraints[0].Scope(auth.WithUser(context.Background(), &staff{}), rows.Of(model.Query[story]()))
 	if !slices.Equal(got.Stages, []string{"draft", "ready"}) || got.Topics != "go,rust" {
 		t.Errorf("the query reads %+v", got)
 	}

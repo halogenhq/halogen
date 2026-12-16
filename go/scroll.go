@@ -5,13 +5,13 @@ import (
 	"net/http"
 
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/pagination"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -42,13 +42,13 @@ func rowQuery(r *web.Request, list *bind.Table, query schema.TableQuery) schema.
 	return query
 }
 
-func (r *Resource[M, U]) cursorPage(req *web.Request, builder *model.Builder[M], page pagination.Page, query schema.TableQuery) (*pagination.CursorPaginator[M], error) {
+func (r *resource) cursorPage(req *web.Request, builder rows.Rows, page pagination.Page, query schema.TableQuery) (*pagination.CursorPaginator[any], error) {
 	if key := reloadKey(req, &r.list); key != "" {
 		page.Cursor = pagination.Cursor{}
-		record, err := builder.FromRouteBy(routeValue{req, key}, "record", r.routeKey)
-		var items []M
+		record, err := builder.FromRouteBy(req, key, r.routeKey)
+		var items []any
 		if err == nil {
-			items = []M{record}
+			items = []any{record}
 		} else if web.StatusOf(err) != http.StatusNotFound {
 			return nil, err
 		}

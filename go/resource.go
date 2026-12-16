@@ -24,6 +24,8 @@ import (
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
@@ -84,75 +86,83 @@ type Policy[M any, U auth.Authenticatable] struct {
 //
 //	halogen.NewResource[models.Product, models.User]()
 type Resource[M any, U auth.Authenticatable] struct {
-	trash               trash[M]
+	engine *resource
+}
+
+// A record crosses it as an any that holds the model's *M.
+type resource struct {
+	model rows.Model
+	users users.Users
+
+	trash               trash
 	withoutActivityLog  bool
 	discussions         bool
-	search              globalSearch[M]
+	search              globalSearch
 	labels              Labels
-	policy              Policy[M, U]
-	form                func(probe *bind.Probe, p *M) (bind.Form, error)
-	infolist            func(probe *bind.Probe, p *M) (bind.Infolist, error)
+	policy              resourcePolicy
+	form                func(probe *bind.Probe) (bind.Form, error)
+	infolist            func(probe *bind.Probe) (bind.Infolist, error)
 	navigation          resourceNavigation
 	widgets             resourceWidgets
 	parentBadge         func(context.Context, any) (*schema.NavigationBadge, error)
 	parentType          reflect.Type
-	badge               func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
-	table               func(probe *bind.Probe, p *M, title string) (bind.Table, error)
-	query               func(query *model.Builder[M], user *U) *model.Builder[M]
-	owner               func(probe *bind.Probe, p *M) (tenantOwner, error)
+	badge               func(ctx context.Context) (*schema.NavigationBadge, error)
+	table               func(probe *bind.Probe, title string) (bind.Table, error)
+	query               func(ctx context.Context, query rows.Rows) rows.Rows
+	owner               func(probe *bind.Probe) (tenantOwner, error)
 	shared              bool
 	subscription        *bool
 	simple              bool
 	wholeRecords        bool
-	version             func(probe *bind.Probe, p *M) (bind.Field, error)
+	version             func(probe *bind.Probe) (bind.Field, error)
 	withoutVersionCheck bool
 	withoutTransactions bool
-	title               func(probe *bind.Probe, p *M) (bind.Field, error)
-	exporter            func(probe *bind.Probe, p *M) (bind.Exporter, error)
-	importer            func(probe *bind.Probe, p *M) (bind.Importer, error)
-	rules               []columnRules[M]
-	formLocked          func(ctx context.Context, record *M) (string, error)
-	createRecord        func(ctx context.Context, record *M) (*M, error)
-	mutateBeforeFill    func(ctx context.Context, data *form.FormData[M], record *M) error
-	mutateBeforeCreate  func(ctx context.Context, data *form.FormData[M]) error
-	mutateBeforeSave    func(ctx context.Context, data *form.FormData[M], record *M) error
+	title               func(probe *bind.Probe) (bind.Field, error)
+	exporter            func(probe *bind.Probe) (bind.Exporter, error)
+	importer            func(probe *bind.Probe) (bind.Importer, error)
+	rules               []columnRules
+	formLocked          func(ctx context.Context, record any) (string, error)
+	createRecord        func(ctx context.Context, record any) (any, error)
+	mutateBeforeFill    dataHook
+	mutateBeforeCreate  dataHook
+	mutateBeforeSave    dataHook
 	beforeCreate        func(ctx context.Context) error
-	afterCreate         func(ctx context.Context, record *M) error
-	beforeSave          func(ctx context.Context, record *M) error
-	afterSave           func(ctx context.Context, record *M) error
-	beforeDelete        func(ctx context.Context, record *M) error
-	afterDelete         func(ctx context.Context, record *M) error
-	reorderHooks        reorderHooks[M]
+	afterCreate         func(ctx context.Context, record any) error
+	beforeSave          func(ctx context.Context, record any) error
+	afterSave           func(ctx context.Context, record any) error
+	beforeDelete        func(ctx context.Context, record any) error
+	afterDelete         func(ctx context.Context, record any) error
+	reorderHooks        reorderHooks
 	stepHooks           []bind.StepHook
 	managers            []registeredManager
 	combineManagers     bool
 	// What a create and a save show and lead to.
-	createRedirect           func(record *M) RedirectPage
-	editRedirect             func(record *M) RedirectPage
-	createdNotification      func(ctx context.Context, record *M) (*Notification, error)
-	savedNotification        func(ctx context.Context, record *M) (*Notification, error)
+	createRedirect           func(record any) RedirectPage
+	editRedirect             func(record any) RedirectPage
+	createdNotification      func(ctx context.Context, record any) (*Notification, error)
+	savedNotification        func(ctx context.Context, record any) (*Notification, error)
 	maxContentWidth          schema.Width
 	withoutStickyFormActions bool
 	autosave                 *time.Duration
 	// Set on a relation manager's resource bound to an owner.
-	relation       *relationBinding[M]
+	relation       *relationBinding
 	managed        bool
-	activitySource *Resource[M, U]
+	activitySource *resource
 	in             *Cluster
-	nested         *nesting[M, U]
-	subNavigation  *SubNavigation[M, U]
+	nested         *nesting
+	subNavigation  *subNavigation
 	withoutCreate  bool
 	withoutView    bool
 	withoutEdit    bool
 	// Nil for a model's table.
-	records       *recordStore[M, U]
-	heading       func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)
-	recordHeading func(context.Context, schema.Operation, *U, *M) (schema.PageHeading, error)
-	titleFunc     func(record *M) string
+	records       *recordStore
+	heading       func(ctx context.Context, page RecordLessPage) (schema.PageHeading, error)
+	recordHeading func(ctx context.Context, operation schema.Operation, record any) (schema.PageHeading, error)
+	titleFunc     func(record any) string
 	// A catalog's label derives neither the plural nor the navigation label, so the host sets both.
 	pluralSet, navigationSet bool
 
-	// What Boot resolves, once.
+	// What boot resolves, once.
 	booted       bool
 	bootErr      error
 	keyColumn    string
@@ -165,7 +175,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	list         bind.Table
 	indexColumns []string
 	titleColumn  string
-	columnRules  map[string][]func(ctx context.Context, record *M) ([]validation.Rule, error)
+	columnRules  map[string][]rulesFunc
 	ownerField   *bind.Field
 	ownedBy      *tenantOwner
 	parentKeys   func(key any) *db.Query
@@ -177,20 +187,25 @@ type Resource[M any, U auth.Authenticatable] struct {
 	imports      *bind.Importer
 }
 
-type columnRules[M any] struct {
-	field func(probe *bind.Probe, p *M) (bind.Field, error)
-	rules func(ctx context.Context, record *M) ([]validation.Rule, error)
+type columnRules struct {
+	field func(probe *bind.Probe) (bind.Field, error)
+	rules rulesFunc
 }
+
+// The record is nil on a create.
+type rulesFunc func(ctx context.Context, record any) ([]validation.Rule, error)
 
 // NewResource returns the resource of the model M for the users of type U.
 func NewResource[M any, U auth.Authenticatable]() *Resource[M, U] {
-	return &Resource[M, U]{labels: labelsOf(bind.TypeName(reflect.TypeFor[M]()))}
+	return &Resource[M, U]{&resource{
+		model: rows.ModelOf[M](), users: users.Of[U](), labels: labelsOf(bind.TypeName(reflect.TypeFor[M]())),
+	}}
 }
 
 // Slug sets the segment of the resource's URLs, in kebab case, such as
 // catalog-products.
 func (r *Resource[M, U]) Slug(slug string) *Resource[M, U] {
-	r.labels.Slug = slug
+	r.engine.labels.Slug = slug
 
 	return r
 }
@@ -205,18 +220,18 @@ func (r *Resource[M, U]) Slug(slug string) *Resource[M, U] {
 // Set the copy's own settings after Clone: what the resource sets later
 // stays its own.
 func (r *Resource[M, U]) Clone() *Resource[M, U] {
-	clone := *r
+	clone := *r.engine
 	clone.booted, clone.bootErr = false, nil
-	clone.managers = slices.Clip(r.managers)
-	clone.rules = slices.Clip(r.rules)
+	clone.managers = slices.Clip(clone.managers)
+	clone.rules = slices.Clip(clone.rules)
 
-	return &clone
+	return &Resource[M, U]{&clone}
 }
 
 // WithoutCreatePage keeps the resource from creating records: its list
 // offers no create, and its create page and its store answer a 404.
 func (r *Resource[M, U]) WithoutCreatePage() *Resource[M, U] {
-	r.withoutCreate = true
+	r.engine.withoutCreate = true
 
 	return r
 }
@@ -224,7 +239,7 @@ func (r *Resource[M, U]) WithoutCreatePage() *Resource[M, U] {
 // WithoutViewPage leaves out the records' View page: its route answers a
 // 404, and the list and the edit page link to no View page.
 func (r *Resource[M, U]) WithoutViewPage() *Resource[M, U] {
-	r.withoutView = true
+	r.engine.withoutView = true
 
 	return r
 }
@@ -235,12 +250,12 @@ func (r *Resource[M, U]) WithoutViewPage() *Resource[M, U] {
 // View page, a create goes to the View page or the list, and EditURL fails.
 // A resource that lists EditAction fails to boot.
 func (r *Resource[M, U]) WithoutEditPage() *Resource[M, U] {
-	r.withoutEdit = true
+	r.engine.withoutEdit = true
 
 	return r
 }
 
-func (r *Resource[M, U]) hasEditPage() bool {
+func (r *resource) hasEditPage() bool {
 	return !r.withoutEdit
 }
 
@@ -249,7 +264,7 @@ func (r *Resource[M, U]) hasEditPage() bool {
 //
 //	drafts.ModelLabel(portal.Label(PortalPost))
 func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.labels.ModelLabel, r.labels.catalog.model = i18n.WordsOf(label)
+	r.engine.labels.ModelLabel, r.engine.labels.catalog.model = i18n.WordsOf(label)
 
 	return r
 }
@@ -257,8 +272,8 @@ func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
 // PluralModelLabel sets the name of several records, such as "products":
 // words, or a catalog's label.
 func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.labels.PluralModelLabel, r.labels.catalog.plural = i18n.WordsOf(label)
-	r.pluralSet = true
+	r.engine.labels.PluralModelLabel, r.engine.labels.catalog.plural = i18n.WordsOf(label)
+	r.engine.pluralSet = true
 
 	return r
 }
@@ -266,15 +281,15 @@ func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U]
 // NavigationLabel sets the label of the resource's item in the panel's
 // navigation, such as "Products": words, or a catalog's label.
 func (r *Resource[M, U]) NavigationLabel[T i18n.Words](label T) *Resource[M, U] {
-	r.labels.NavigationLabel, r.labels.catalog.navigation = i18n.WordsOf(label)
-	r.navigationSet = true
+	r.engine.labels.NavigationLabel, r.engine.labels.catalog.navigation = i18n.WordsOf(label)
+	r.engine.navigationSet = true
 
 	return r
 }
 
 // Policy sets what the panel's users may do with the resource's records.
 func (r *Resource[M, U]) Policy(policy Policy[M, U]) *Resource[M, U] {
-	r.policy = policy
+	r.engine.policy = policyOf(policy)
 
 	return r
 }
@@ -289,7 +304,7 @@ func (r *Resource[M, U]) Policy(policy Policy[M, U]) *Resource[M, U] {
 //
 // A record outside the scope is a 404, as if it didn't exist.
 func (r *Resource[M, U]) QueryFunc(narrow func(query *model.Builder[M], user *U) *model.Builder[M]) *Resource[M, U] {
-	r.query = narrow
+	r.engine.query = bind.NarrowedFor(narrow)
 
 	return r
 }
@@ -298,7 +313,7 @@ func (r *Resource[M, U]) QueryFunc(narrow func(query *model.Builder[M], user *U)
 // modal, as Filament's simple resources do, with no create or edit page:
 // a write goes back to the list.
 func (r *Resource[M, U]) Simple() *Resource[M, U] {
-	r.simple = true
+	r.engine.simple = true
 
 	return r
 }
@@ -310,7 +325,7 @@ func (r *Resource[M, U]) Simple() *Resource[M, U] {
 // updated_at, when the model has one, or else a hash of the edit page's
 // fields, which misses a change to a column that the form doesn't show.
 func (r *Resource[M, U]) Version[V ~int | ~int32 | ~int64](field func(p *M) *V) *Resource[M, U] {
-	r.version = func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) }
+	r.engine.version = resolvedOver(func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) })
 
 	return r
 }
@@ -318,7 +333,7 @@ func (r *Resource[M, U]) Version[V ~int | ~int32 | ~int64](field func(p *M) *V) 
 // WithoutVersionCheck lets a save write over a record whatever version it
 // carries.
 func (r *Resource[M, U]) WithoutVersionCheck() *Resource[M, U] {
-	r.withoutVersionCheck = true
+	r.engine.withoutVersionCheck = true
 
 	return r
 }
@@ -331,7 +346,7 @@ func (r *Resource[M, U]) WithoutVersionCheck() *Resource[M, U] {
 // links records through a belongs-to-many field, and a save of a form that
 // FormLockedFunc locks or whose tree select leaves the record out.
 func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
-	r.withoutTransactions = true
+	r.engine.withoutTransactions = true
 
 	return r
 }
@@ -343,12 +358,19 @@ func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
 // create hooks and in the create's transaction, and returns the record it
 // created, which the page goes to.
 func (r *Resource[M, U]) CreateRecordFunc(write func(ctx context.Context, record *M) (*M, error)) *Resource[M, U] {
-	r.createRecord = write
+	r.engine.createRecord = nil
+	if write != nil {
+		r.engine.createRecord = func(ctx context.Context, record any) (any, error) {
+			created, err := write(ctx, rows.As[M](record))
+
+			return rows.Held(created), err
+		}
+	}
 
 	return r
 }
 
-func (r *Resource[M, U]) databaseTransactions(panel bool) bool {
+func (r *resource) databaseTransactions(panel bool) bool {
 	if r.records != nil {
 		return false
 	}
@@ -362,7 +384,7 @@ func (r *Resource[M, U]) databaseTransactions(panel bool) bool {
 // pages send the column with each record, and a record's card shows it as
 // its title.
 func (r *Resource[M, U]) RecordTitleAttribute[V any](field func(p *M) *V) *Resource[M, U] {
-	r.title = func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) }
+	r.engine.title = resolvedOver(func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) })
 
 	return r
 }
@@ -375,7 +397,7 @@ func (r *Resource[M, U]) RecordTitleAttribute[V any](field func(p *M) *V) *Resou
 // record pages send it with each record. A relation manager's records keep
 // their own resource's titles.
 func (r *Resource[M, U]) RecordTitleFunc(title func(record *M) string) *Resource[M, U] {
-	r.titleFunc = title
+	r.engine.titleFunc = valueOver(title)
 
 	return r
 }
@@ -393,9 +415,9 @@ func (r *Resource[M, U]) RecordTitleFunc(title func(record *M) string) *Resource
 // The resource refuses to boot on rules of a column that no field of its
 // form writes, since nothing would ever check them.
 func (r *Resource[M, U]) RulesFunc[V any](field func(p *M) *V, rules func(ctx context.Context, record *M) ([]validation.Rule, error)) *Resource[M, U] {
-	r.rules = append(r.rules, columnRules[M]{
-		field: func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) },
-		rules: rules,
+	r.engine.rules = append(r.engine.rules, columnRules{
+		field: resolvedOver(func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) }),
+		rules: readOver(rules),
 	})
 
 	return r
@@ -409,17 +431,17 @@ func (r *Resource[M, U]) RulesFunc[V any](field func(p *M) *V, rules func(ctx co
 // asks again, so that a change that came between the two, such as a send
 // that races the save, locks it too.
 func (r *Resource[M, U]) FormLockedFunc(locked func(ctx context.Context, record *M) (string, error)) *Resource[M, U] {
-	r.formLocked = locked
+	r.engine.formLocked = readOver(locked)
 
 	return r
 }
 
-func (r *Resource[M, U]) formLockReason(ctx context.Context, record any) (string, error) {
+func (r *resource) formLockReason(ctx context.Context, record any) (string, error) {
 	if r.formLocked == nil {
 		return "", nil
 	}
 
-	return r.formLocked(ctx, record.(*M))
+	return r.formLocked(ctx, record)
 }
 
 // MutateBeforeFill sets the hook that changes the values that the edit and
@@ -428,7 +450,7 @@ func (r *Resource[M, U]) formLockReason(ctx context.Context, record any) (string
 // stores. The record's version stays the stored record's, and a field that
 // the user may not see stays out of the page.
 func (r *Resource[M, U]) MutateBeforeFill(hook func(ctx context.Context, data *form.FormData[M], record *M) error) *Resource[M, U] {
-	r.mutateBeforeFill = hook
+	r.engine.mutateBeforeFill = dataHookOver(hook)
 
 	return r
 }
@@ -437,7 +459,10 @@ func (r *Resource[M, U]) MutateBeforeFill(hook func(ctx context.Context, data *f
 // writes, through data, once the form is valid and before BeforeCreate. An
 // error halts the create.
 func (r *Resource[M, U]) MutateBeforeCreate(hook func(ctx context.Context, data *form.FormData[M]) error) *Resource[M, U] {
-	r.mutateBeforeCreate = hook
+	r.engine.mutateBeforeCreate = nil
+	if hook != nil {
+		r.engine.mutateBeforeCreate = dataHookOver(func(ctx context.Context, data *form.FormData[M], _ *M) error { return hook(ctx, data) })
+	}
 
 	return r
 }
@@ -446,7 +471,7 @@ func (r *Resource[M, U]) MutateBeforeCreate(hook func(ctx context.Context, data 
 // to record, through data, once the form is valid and before BeforeSave. An
 // error halts the save.
 func (r *Resource[M, U]) MutateBeforeSave(hook func(ctx context.Context, data *form.FormData[M], record *M) error) *Resource[M, U] {
-	r.mutateBeforeSave = hook
+	r.engine.mutateBeforeSave = dataHookOver(hook)
 
 	return r
 }
@@ -454,7 +479,7 @@ func (r *Resource[M, U]) MutateBeforeSave(hook func(ctx context.Context, data *f
 // BeforeCreate sets the hook that runs before the resource creates a
 // record, once its form is valid. An error halts the create.
 func (r *Resource[M, U]) BeforeCreate(hook func(ctx context.Context) error) *Resource[M, U] {
-	r.beforeCreate = hook
+	r.engine.beforeCreate = hook
 
 	return r
 }
@@ -464,7 +489,7 @@ func (r *Resource[M, U]) BeforeCreate(hook func(ctx context.Context) error) *Res
 // database transactions, or when the form links records through a
 // belongs-to-many field.
 func (r *Resource[M, U]) AfterCreate(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
-	r.afterCreate = hook
+	r.engine.afterCreate = hookOver(hook)
 
 	return r
 }
@@ -473,7 +498,7 @@ func (r *Resource[M, U]) AfterCreate(hook func(ctx context.Context, record *M) e
 // its form is valid, with the record as it is stored. An error halts the
 // save.
 func (r *Resource[M, U]) BeforeSave(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
-	r.beforeSave = hook
+	r.engine.beforeSave = hookOver(hook)
 
 	return r
 }
@@ -483,7 +508,7 @@ func (r *Resource[M, U]) BeforeSave(hook func(ctx context.Context, record *M) er
 // transactions, or when the save sends the record's version or the form
 // links records through a belongs-to-many field.
 func (r *Resource[M, U]) AfterSave(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
-	r.afterSave = hook
+	r.engine.afterSave = hookOver(hook)
 
 	return r
 }
@@ -491,7 +516,7 @@ func (r *Resource[M, U]) AfterSave(hook func(ctx context.Context, record *M) err
 // BeforeDelete sets the hook that runs before the resource deletes record.
 // An error halts the delete.
 func (r *Resource[M, U]) BeforeDelete(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
-	r.beforeDelete = hook
+	r.engine.beforeDelete = hookOver(hook)
 
 	return r
 }
@@ -500,7 +525,7 @@ func (r *Resource[M, U]) BeforeDelete(hook func(ctx context.Context, record *M) 
 // the record as it was. An error halts the request, and rolls the delete
 // back in a panel with database transactions.
 func (r *Resource[M, U]) AfterDelete(hook func(ctx context.Context, record *M) error) *Resource[M, U] {
-	r.afterDelete = hook
+	r.engine.afterDelete = hookOver(hook)
 
 	return r
 }
@@ -526,7 +551,7 @@ const (
 // ResourceCreatePageRedirect. "Create & create another" still returns to the
 // create page.
 func (r *Resource[M, U]) CreatePageRedirectFunc(redirect func(record *M) RedirectPage) *Resource[M, U] {
-	r.createRedirect = redirect
+	r.engine.createRedirect = valueOver(redirect)
 
 	return r
 }
@@ -535,7 +560,7 @@ func (r *Resource[M, U]) CreatePageRedirectFunc(redirect func(record *M) Redirec
 // page that redirect gives for the record, in place of the panel's
 // ResourceEditPageRedirect. A section's save stays on the edit page.
 func (r *Resource[M, U]) EditPageRedirectFunc(redirect func(record *M) RedirectPage) *Resource[M, U] {
-	r.editRedirect = redirect
+	r.engine.editRedirect = valueOver(redirect)
 
 	return r
 }
@@ -545,7 +570,7 @@ func (r *Resource[M, U]) EditPageRedirectFunc(redirect func(record *M) RedirectP
 // Without it, the toast names the model, with the record's title and a link
 // to its View page. An error fails the request once the record is created.
 func (r *Resource[M, U]) CreatedNotificationFunc(notification func(ctx context.Context, record *M) (*Notification, error)) *Resource[M, U] {
-	r.createdNotification = notification
+	r.engine.createdNotification = readOver(notification)
 
 	return r
 }
@@ -560,7 +585,7 @@ func (r *Resource[M, U]) CreatedNotificationFunc(notification func(ctx context.C
 //			Actions(halogen.NewNotificationAction("View").URL(view)), err
 //	})
 func (r *Resource[M, U]) SavedNotificationFunc(notification func(ctx context.Context, record *M) (*Notification, error)) *Resource[M, U] {
-	r.savedNotification = notification
+	r.engine.savedNotification = readOver(notification)
 
 	return r
 }
@@ -568,7 +593,7 @@ func (r *Resource[M, U]) SavedNotificationFunc(notification func(ctx context.Con
 // MaxContentWidth sets how wide the content of the resource's pages is at
 // most, in place of the panel's.
 func (r *Resource[M, U]) MaxContentWidth(width schema.Width) *Resource[M, U] {
-	r.maxContentWidth = width
+	r.engine.maxContentWidth = width
 
 	return r
 }
@@ -577,7 +602,7 @@ func (r *Resource[M, U]) MaxContentWidth(width schema.Width) *Resource[M, U] {
 // create and edit pages, rather than in a bar at the bottom of the window
 // that says whether the form has unsaved changes.
 func (r *Resource[M, U]) WithoutStickyFormActions() *Resource[M, U] {
-	r.withoutStickyFormActions = true
+	r.engine.withoutStickyFormActions = true
 
 	return r
 }
@@ -587,12 +612,12 @@ func (r *Resource[M, U]) WithoutStickyFormActions() *Resource[M, U] {
 // the rules, the hooks and the version check of a save by hand, with no
 // toast. A create still waits for the user to submit it.
 func (r *Resource[M, U]) Autosave(delay time.Duration) *Resource[M, U] {
-	r.autosave = &delay
+	r.engine.autosave = &delay
 
 	return r
 }
 
-func (r *Resource[M, U]) savedToast(ctx context.Context, record any, created bool) (*Notification, bool, error) {
+func (r *resource) savedToast(ctx context.Context, record any, created bool) (*Notification, bool, error) {
 	hook := r.savedNotification
 	if created {
 		hook = r.createdNotification
@@ -600,12 +625,12 @@ func (r *Resource[M, U]) savedToast(ctx context.Context, record any, created boo
 	if hook == nil {
 		return nil, false, nil
 	}
-	toast, err := hook(ctx, record.(*M))
+	toast, err := hook(ctx, record)
 
 	return toast, true, err
 }
 
-func (r *Resource[M, U]) savedPage(record any, created bool) (RedirectPage, bool) {
+func (r *resource) savedPage(record any, created bool) (RedirectPage, bool) {
 	hook := r.editRedirect
 	if created {
 		hook = r.createRedirect
@@ -614,12 +639,12 @@ func (r *Resource[M, U]) savedPage(record any, created bool) (RedirectPage, bool
 		return RedirectPageEdit, false
 	}
 
-	return hook(record.(*M)), true
+	return hook(record), true
 }
 
-func (r *Resource[M, U]) recordTitle(record any) (string, error) {
+func (r *resource) recordTitle(record any) (string, error) {
 	if r.titleFunc != nil {
-		return r.titleFunc(record.(*M)), nil
+		return r.titleFunc(record), nil
 	}
 	if r.titleColumn == "" {
 		return "", nil
@@ -640,7 +665,7 @@ func (r *Resource[M, U]) recordTitle(record any) (string, error) {
 }
 
 // The defaults, by column, of the create page whose URL fills it with fill.
-func (r *Resource[M, U]) filledWith(ctx context.Context, fill map[string]any) (map[string]jsontext.Value, error) {
+func (r *resource) filledWith(ctx context.Context, fill map[string]any) (map[string]jsontext.Value, error) {
 	if len(fill) == 0 {
 		return nil, nil
 	}
@@ -706,7 +731,7 @@ func queryJSON(t reflect.Type, text string) jsontext.Value {
 // IndexURL returns the URL of the resource's list in the panel of the
 // request on ctx, under its tenant.
 func (r *Resource[M, U]) IndexURL(ctx context.Context) (string, error) {
-	return pageURL(ctx, r, "index", "")
+	return pageURL(ctx, r.engine, "index", "")
 }
 
 // CreateURL returns the URL of the resource's create page in the panel of
@@ -721,15 +746,15 @@ func (r *Resource[M, U]) IndexURL(ctx context.Context) (string, error) {
 // A value of a field that a create doesn't write from the request, or that
 // the user may not change, is left out.
 func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *form.FormData[M])) (string, error) {
-	location, err := pageURL(ctx, r, "create", "")
+	location, err := pageURL(ctx, r.engine, "create", "")
 	if err != nil {
 		return "", err
 	}
 
-	return r.filled(location, fill)
+	return r.engine.filled(location, fillOver(fill))
 }
 
-func (r *Resource[M, U]) filled(location string, fill []func(data *form.FormData[M])) (string, error) {
+func (r *resource) filled(location string, fill func(record any, values *bind.FormValues)) (string, error) {
 	query, err := r.fillQuery(fill)
 	if err != nil || len(query) == 0 {
 		return location, err
@@ -745,6 +770,10 @@ func (r *Resource[M, U]) filled(location string, fill []func(data *form.FormData
 // on ctx, under its tenant, or of a simple resource's list that opens its
 // edit modal.
 func (r *Resource[M, U]) EditURL(ctx context.Context, record *M) (string, error) {
+	return r.engine.editURL(ctx, record)
+}
+
+func (r *resource) editURL(ctx context.Context, record any) (string, error) {
 	if r.withoutEdit {
 		return "", fmt.Errorf("halogen: the %s resource has no edit page, which WithoutEditPage leaves out", r.labels.Slug)
 	}
@@ -759,6 +788,10 @@ func (r *Resource[M, U]) EditURL(ctx context.Context, record *M) (string, error)
 // ViewURL returns the URL of record's View page in the panel of the request
 // on ctx, under its tenant.
 func (r *Resource[M, U]) ViewURL(ctx context.Context, record *M) (string, error) {
+	return r.engine.viewURL(ctx, record)
+}
+
+func (r *resource) viewURL(ctx context.Context, record any) (string, error) {
 	key, err := r.bootedKey(record)
 	if err != nil {
 		return "", err
@@ -767,16 +800,13 @@ func (r *Resource[M, U]) ViewURL(ctx context.Context, record *M) (string, error)
 	return pageURL(ctx, r, "show", key)
 }
 
-func (r *Resource[M, U]) fillQuery(fill []func(data *form.FormData[M])) (url.Values, error) {
-	record := new(M)
+func (r *resource) fillQuery(fill func(record any, values *bind.FormValues)) (url.Values, error) {
+	record := r.model.New()
 	values := &bind.FormValues{Field: func(column string) (bind.Input, bool) {
 		input, ok := r.input(column, schema.OperationCreate)
 		return input, ok && input.Writes(schema.OperationCreate) && input.FillOnCreate == nil
 	}}
-	data := form.FormDataOf(record, values)
-	for _, set := range fill {
-		set(data)
-	}
+	fill(record, values)
 	if values.Err != nil {
 		return nil, values.Err
 	}
@@ -819,10 +849,10 @@ func queryText(value jsontext.Value) string {
 //		return form.New(form.NewTextInput(&p.Name).Required())
 //	})
 func (r *Resource[M, U]) Form[F FormSchema](build func(p *M) F) *Resource[M, U] {
-	r.form = func(probe *bind.Probe, p *M) (bind.Form, error) {
+	r.engine.form = resolvedOver(func(probe *bind.Probe, p *M) (bind.Form, error) {
 		probe.AllowStepHooks()
 		return build(p).BindForm(probe)
-	}
+	})
 
 	return r
 }
@@ -834,14 +864,14 @@ func (r *Resource[M, U]) Form[F FormSchema](build func(p *M) F) *Resource[M, U] 
 //		return table.New(table.NewTextColumn(&p.Name).Searchable().Sortable())
 //	})
 func (r *Resource[M, U]) Table[T TableSchema](build func(p *M) T) *Resource[M, U] {
-	r.table = func(probe *bind.Probe, p *M, title string) (bind.Table, error) {
-		return build(p).BindTable(probe, title)
+	r.engine.table = func(probe *bind.Probe, title string) (bind.Table, error) {
+		return build(rows.As[M](probe.Value())).BindTable(probe, title)
 	}
 
 	return r
 }
 
-func (r *Resource[M, U]) boot() error {
+func (r *resource) boot() error {
 	if r.booted {
 		return r.bootErr
 	}
@@ -851,31 +881,31 @@ func (r *Resource[M, U]) boot() error {
 	return r.bootErr
 }
 
-func (r *Resource[M, U]) bootProblems() []error {
-	modelType := reflect.TypeFor[M]()
+func (r *resource) bootProblems() []error {
+	modelType := r.model.Type()
 	if r.records == nil {
 		key, err := bind.KeyColumn(modelType)
 		if err != nil {
 			return []error{err}
 		}
 		r.keyColumn, r.routeKey = key, key
-		if named, ok := any(new(M)).(routeKeyNamer); ok {
+		if named, ok := r.model.New().(routeKeyNamer); ok {
 			r.routeKey = named.RouteKeyName()
 		}
 	}
 	var err error
 
 	problems := r.policyProblems()
-	probe, p := bind.NewProbe[M]()
+	probe := bind.ProbeOf(r.model.New())
 	if r.records != nil {
-		key, err := r.records.key(probe, p)
+		key, err := r.records.key(probe)
 		if err != nil {
 			return append(problems, fmt.Errorf("its store's key: %w", err))
 		}
 		r.keyColumn, r.routeKey = key.Column, key.Column
 	}
 	if r.title != nil {
-		field, err := r.title(probe, p)
+		field, err := r.title(probe)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("its record title attribute: %w", err))
 		} else {
@@ -884,7 +914,7 @@ func (r *Resource[M, U]) bootProblems() []error {
 	}
 	var form bind.Form
 	if r.form != nil {
-		if form, err = r.form(probe, p); err != nil {
+		if form, err = r.form(probe); err != nil {
 			problems = append(problems, fmt.Errorf("its form: %w", err))
 		}
 	}
@@ -892,14 +922,14 @@ func (r *Resource[M, U]) bootProblems() []error {
 	tableBound := false
 	if r.table == nil {
 		problems = append(problems, fmt.Errorf("it has no table: give it one with Table"))
-	} else if table, err = r.table(probe, p, r.titleColumn); err != nil {
+	} else if table, err = r.table(probe, r.titleColumn); err != nil {
 		problems = append(problems, fmt.Errorf("its table: %w", err))
 	} else {
 		tableBound = true
 	}
-	r.columnRules = map[string][]func(ctx context.Context, record *M) ([]validation.Rule, error){}
+	r.columnRules = map[string][]rulesFunc{}
 	for _, extra := range r.rules {
-		field, err := extra.field(probe, p)
+		field, err := extra.field(probe)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("its RulesFunc: %w", err))
 			continue
@@ -922,13 +952,13 @@ func (r *Resource[M, U]) bootProblems() []error {
 	if r.in != nil {
 		r.labels.Slug = r.in.path(r.labels.Slug)
 	}
-	problems = append(problems, r.nestedProblems(probe, p)...)
+	problems = append(problems, r.nestedProblems(probe)...)
 	problems = append(problems, r.subNavigationProblems()...)
 	if r.version != nil && r.withoutVersionCheck {
 		problems = append(problems, errors.New("its Version names the column that versions the records, which WithoutVersionCheck doesn't check: remove one of them"))
 	}
 	if r.version != nil {
-		field, err := r.version(probe, p)
+		field, err := r.version(probe)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("its version's column: %w", err))
 		} else {
@@ -944,19 +974,19 @@ func (r *Resource[M, U]) bootProblems() []error {
 		if input.Field.Column == "version" && !r.withoutVersionCheck {
 			problems = append(problems, fmt.Errorf("its form has a field named version, the key that a save's version takes: rename its column, or opt out with WithoutVersionCheck"))
 		}
-		if user := reflect.TypeFor[U](); input.NarrowsFor != nil && input.NarrowsFor != user {
+		if user := r.users.Type(); input.NarrowsFor != nil && input.NarrowsFor != user {
 			problems = append(problems, fmt.Errorf("its %s field's QueryFunc narrows the options for a *%s, but the panel's users are %s: write it over *%s", input.Field.Column, input.NarrowsFor.Name(), user.Name(), user.Name()))
 		}
-		if _, ok := input.UniqueWhere.(func(*model.Builder[M]) *model.Builder[M]); input.UniqueWhere != nil && !ok {
+		if input.UniqueWhere != nil && input.UniqueIn != modelType {
 			problems = append(problems, fmt.Errorf("its %s field's UniqueWhere narrows a query of another model than %s: write it over *model.Builder[%s]", input.Field.Column, modelType.Name(), modelType.Name()))
 		}
 	}
 
-	problems = append(problems, checkCallbacks[M, U](table)...)
+	problems = append(problems, r.callbackProblems(table)...)
 	r.inputs, r.list = form.Inputs, table
-	problems = append(problems, r.bootOwnership(probe, p)...)
+	problems = append(problems, r.bootOwnership(probe)...)
 	problems = append(problems, r.editableProblems()...)
-	if table.Reorder != nil && r.policy.Reorder == nil {
+	if table.Reorder != nil && r.policy.reorder == nil {
 		problems = append(problems, fmt.Errorf("its table is reorderable, which its policy's Reorder decides who may do: set Reorder to the application's ability"))
 	}
 	if tableBound && table.Reorder == nil && (r.reorderHooks.before != nil || r.reorderHooks.after != nil) {
@@ -997,12 +1027,12 @@ func (r *Resource[M, U]) bootProblems() []error {
 		r.declared.RecordTitleAttribute = new(r.titleColumn)
 	}
 	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
-	problems = append(problems, r.bootSearch(probe, p)...)
-	problems = append(problems, r.bootTransfers(probe, p, form)...)
+	problems = append(problems, r.bootSearch(probe)...)
+	problems = append(problems, r.bootTransfers(probe, form)...)
 	problems = append(problems, r.bootActions(probe, form)...)
-	problems = append(problems, r.bootTrash(probe, p)...)
+	problems = append(problems, r.bootTrash(probe)...)
 	problems = append(problems, r.bootWidgets()...)
-	problems = append(problems, r.bootEntries(probe, p, form.Entries)...)
+	problems = append(problems, r.bootEntries(probe, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
 	if r.records != nil {
 		problems = append(problems, r.bootStore(table)...)
@@ -1023,13 +1053,13 @@ type routeKeyNamer interface {
 }
 
 // A policy without an ability that the pages need would let everyone whom the panel lets in do it.
-func (r *Resource[M, U]) policyProblems() []error {
-	abilities := []policyNeed{{"ViewAny", r.policy.ViewAny == nil && r.policy.GuestViewAny == nil}}
+func (r *resource) policyProblems() []error {
+	abilities := []policyNeed{{"ViewAny", r.policy.viewAny == nil && r.policy.guestViewAny == nil}}
 	if r.records == nil {
 		abilities = append(abilities,
-			policyNeed{"Create", r.policy.Create == nil},
-			policyNeed{"Update", r.policy.Update == nil},
-			policyNeed{"Delete", r.policy.Delete == nil},
+			policyNeed{"Create", r.policy.create == nil},
+			policyNeed{"Update", r.policy.update == nil},
+			policyNeed{"Delete", r.policy.delete == nil},
 		)
 	}
 
@@ -1041,7 +1071,7 @@ type policyNeed struct {
 	missing bool
 }
 
-func (r *Resource[M, U]) missingAbilities(abilities ...policyNeed) []error {
+func (r *resource) missingAbilities(abilities ...policyNeed) []error {
 	var missing []string
 	for _, need := range abilities {
 		if need.missing {
@@ -1076,9 +1106,9 @@ func indexColumns(routeKey, title string, table schema.Table) []string {
 	return columns
 }
 
-func checkCallbacks[M any, U any](table bind.Table) []error {
+func (r *resource) callbackProblems(table bind.Table) []error {
 	var problems []error
-	model, user := reflect.TypeFor[M](), reflect.TypeFor[U]()
+	model, user := r.model.Type(), r.users.Type()
 	for _, filter := range table.Filters {
 		if filter.WithoutQuery {
 			problems = append(problems, fmt.Errorf("its table's %s filter applies a query that it has none of: give it one with QueryFunc", filter.Name))
@@ -1109,15 +1139,19 @@ func checkCallbacks[M any, U any](table bind.Table) []error {
 
 // Labels returns the resource's slug and labels.
 func (r *Resource[M, U]) Labels() Labels {
+	return r.engine.labels
+}
+
+func (r *resource) Labels() Labels {
 	return r.labels
 }
 
-func (r *Resource[M, U]) routeKeyName() string {
+func (r *resource) routeKeyName() string {
 	return r.routeKey
 }
 
 // A resource that a function builds afresh boots here, so that its URLs are those of the one that the panel lists.
-func (r *Resource[M, U]) bootedKey(record *M) (string, error) {
+func (r *resource) bootedKey(record any) (string, error) {
 	if err := r.boot(); err != nil {
 		return "", err
 	}
@@ -1125,7 +1159,7 @@ func (r *Resource[M, U]) bootedKey(record *M) (string, error) {
 	return r.routeKeyOf(record)
 }
 
-func (r *Resource[M, U]) namingColumns() []string {
+func (r *resource) namingColumns() []string {
 	if r.titleColumn == "" {
 		return []string{r.routeKey}
 	}
@@ -1133,9 +1167,9 @@ func (r *Resource[M, U]) namingColumns() []string {
 	return []string{r.routeKey, r.titleColumn}
 }
 
-func (r *Resource[M, U]) routeKeyOf(record any) (string, error) {
+func (r *resource) routeKeyOf(record any) (string, error) {
 	if r.records != nil {
-		return r.storedKey(record.(*M))
+		return r.storedKey(record)
 	}
 	key, err := model.RouteKey(record, r.routeKey)
 	if err != nil {
@@ -1145,7 +1179,7 @@ func (r *Resource[M, U]) routeKeyOf(record any) (string, error) {
 	return fmt.Sprint(key), nil
 }
 
-func (r *Resource[M, U]) recordKeyOf(record any) (any, error) {
+func (r *resource) recordKeyOf(record any) (any, error) {
 	if r.records != nil {
 		return columnValue(record, r.keyColumn)
 	}
@@ -1153,11 +1187,11 @@ func (r *Resource[M, U]) recordKeyOf(record any) (any, error) {
 	return model.RouteKey(record, r.keyColumn)
 }
 
-func (r *Resource[M, U]) isSimple() bool {
+func (r *resource) isSimple() bool {
 	return r.simple
 }
 
-func (r *Resource[M, U]) lockedForm(ctx context.Context, record any) (*schema.Form, error) {
+func (r *resource) lockedForm(ctx context.Context, record any) (*schema.Form, error) {
 	lock, err := r.formLock(ctx, record)
 	if err != nil || lock == nil {
 		return nil, err
@@ -1170,7 +1204,7 @@ func (r *Resource[M, U]) lockedForm(ctx context.Context, record any) (*schema.Fo
 	return &form, nil
 }
 
-func (r *Resource[M, U]) formLock(ctx context.Context, record any) (*formLock, error) {
+func (r *resource) formLock(ctx context.Context, record any) (*formLock, error) {
 	reason, err := r.formLockReason(ctx, record)
 	if err != nil {
 		return nil, err
@@ -1191,7 +1225,7 @@ func (r *Resource[M, U]) formLock(ctx context.Context, record any) (*formLock, e
 	return &formLock{Reason: reason, Form: answer.Form.locked(r.inputs)}, nil
 }
 
-func (r *Resource[M, U]) isDisabledFor(stored schema.ResourceRecord) (bool, error) {
+func (r *resource) isDisabledFor(stored schema.ResourceRecord) (bool, error) {
 	if r.disabledWhen == nil {
 		return false, nil
 	}
@@ -1208,11 +1242,11 @@ func (r *Resource[M, U]) isDisabledFor(stored schema.ResourceRecord) (bool, erro
 }
 
 // The tenant's records first, then the resource's scope.
-func (r *Resource[M, U]) scoped(ctx context.Context) *model.Builder[M] {
+func (r *resource) scoped(ctx context.Context) rows.Rows {
 	return r.trashScope(ctx, schema.TableQuery{})
 }
 
-func (r *Resource[M, U]) includingTrash(ctx context.Context) *model.Builder[M] {
+func (r *resource) includingTrash(ctx context.Context) rows.Rows {
 	builder := r.scope(ctx)
 	if r.relation != nil {
 		builder = builder.WhereIn(r.keyColumn, r.relation.related().Select(r.keyColumn))
@@ -1228,19 +1262,19 @@ func (r *Resource[M, U]) includingTrash(ctx context.Context) *model.Builder[M] {
 // alone, so it fails outside a tenant, as in a command that no request
 // started: enter one with the panel's InTenant.
 func (r *Resource[M, U]) ScopedQuery(ctx context.Context) (*model.Builder[M], error) {
-	if _, ok := tenantOf(ctx); !ok && r.ownedBy != nil {
-		return nil, fmt.Errorf("halogen: the %s resource's records belong to tenants, and the context is under none: query them under a tenant's request, or enter one with the panel's InTenant", r.labels.Slug)
+	if _, ok := tenantOf(ctx); !ok && r.engine.ownedBy != nil {
+		return nil, fmt.Errorf("halogen: the %s resource's records belong to tenants, and the context is under none: query them under a tenant's request, or enter one with the panel's InTenant", r.engine.labels.Slug)
 	}
 
-	return r.scoped(ctx), nil
+	return rows.Builder[M](r.engine.scoped(ctx)), nil
 }
 
-func (r *Resource[M, U]) scope(ctx context.Context) *model.Builder[M] {
-	return r.narrow(ctx, model.Query[M]())
+func (r *resource) scope(ctx context.Context) rows.Rows {
+	return r.narrow(ctx, r.model.Query())
 }
 
 // Outside a tenant, a resource that tenants own has no records.
-func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) *model.Builder[M] {
+func (r *resource) narrow(ctx context.Context, builder rows.Rows) rows.Rows {
 	tenant, ok := tenantOf(ctx)
 	switch {
 	case ok:
@@ -1250,19 +1284,18 @@ func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) 
 		builder = builder.WhereRaw("1 = 0")
 	}
 	if r.query != nil {
-		user := auth.User[U](ctx)
-		builder = builder.Scope(func(b *model.Builder[M]) *model.Builder[M] { return r.query(b, user) })
+		builder = r.query(ctx, builder)
 	}
 
 	return builder
 }
 
-func (r *Resource[M, U]) tableQuery(req *web.Request) schema.TableQuery {
+func (r *resource) tableQuery(req *web.Request) schema.TableQuery {
 	return listQuery(req, &r.list)
 }
 
 // The key ends the sort, so that a page holds the same records each time.
-func (r *Resource[M, U]) listRecords(req *web.Request, query schema.TableQuery) (recordList, error) {
+func (r *resource) listRecords(req *web.Request, query schema.TableQuery) (recordList, error) {
 	if r.records != nil {
 		return r.storedListing(req, query)
 	}
@@ -1270,7 +1303,7 @@ func (r *Resource[M, U]) listRecords(req *web.Request, query schema.TableQuery) 
 	return r.index(req, r.trashScope(req, query), query, 0)
 }
 
-func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query schema.TableQuery, limit int) (recordList, error) {
+func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQuery, limit int) (recordList, error) {
 	seen, err := r.tableFor(req)
 	if err != nil {
 		return recordList{}, err
@@ -1289,7 +1322,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	}
 	page := req.Page(int(*query.PerPage))
 	var paginator json.Marshaler
-	var items []M
+	var items []any
 	var scroll pagination.ScrollMetadata
 	switch {
 	case limit > 0:
@@ -1299,41 +1332,37 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 			return recordList{}, err
 		}
 		simple := pagination.NewSimple(found, page)
-		paginator, items = simple.Map(bind.BlankRow[M]), simple.Items()
+		paginator, items = simple.Map(bind.BlankRow), simple.Items()
 	case r.list.Cursor:
 		cursor, err := r.cursorPage(req, listing.Ordered(), page, query)
 		if err != nil {
 			return recordList{}, err
 		}
-		paginator, items, scroll = cursor.WithQueryString().Map(bind.BlankRow[M]), cursor.Items(), cursor.ScrollMetadata()
+		paginator, items, scroll = cursor.WithQueryString().Map(bind.BlankRow), cursor.Items(), cursor.ScrollMetadata()
 	case r.list.Simple:
 		found, err := listing.Get(req, page.Offset(), page.Size+1)
 		if err != nil {
 			return recordList{}, err
 		}
 		simple := pagination.NewSimple(found, page)
-		paginator, items = simple.WithQueryString().Map(bind.BlankRow[M]), simple.Items()
+		paginator, items = simple.WithQueryString().Map(bind.BlankRow), simple.Items()
 	default:
 		counted, err := r.paginate(req, listing, page, query.Total)
 		if err != nil {
 			return recordList{}, err
 		}
-		paginator, items = counted.WithQueryString().Map(bind.BlankRow[M]), counted.Items()
+		paginator, items = counted.WithQueryString().Map(bind.BlankRow), counted.Items()
 	}
 	if err := r.loadAggregates(req, items, list.Aggregates, filtered); err != nil {
 		return recordList{}, err
 	}
-	rows := make([]any, len(items))
-	for i := range items {
-		rows[i] = &items[i]
-	}
-	records, err := rowWriter{list: list, columns: columns, whole: r.wholeRecords, title: r.addTitle}.write(paginator, rows)
+	records, err := rowWriter{list: list, columns: columns, whole: r.wholeRecords, title: r.addTitle}.write(paginator, items)
 
-	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
+	return recordList{Records: records, scroll: scroll, Rows: items, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }
 
-func (r *Resource[M, U]) paginate(ctx context.Context, listing bind.Listing[M], page pagination.Page, counted *int64) (*pagination.Paginator[M], error) {
-	var items []M
+func (r *resource) paginate(ctx context.Context, listing bind.Listing, page pagination.Page, counted *int64) (*pagination.Paginator[any], error) {
+	var items []any
 	number, total, err := bind.NumberedPage{
 		Number: page.Number, Size: page.Size, Total: counted,
 		CountLimit: r.list.CountLimit, Reverses: listing.Reverses(), Count: listing.Count,
@@ -1351,7 +1380,7 @@ func (r *Resource[M, U]) paginate(ctx context.Context, listing bind.Listing[M], 
 	return pagination.New(items[:min(len(items), page.Size)], total, page), nil
 }
 
-func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table, query schema.TableQuery) (map[string][]schema.FilterIndicator, error) {
+func (r *resource) filterIndicators(ctx context.Context, list *bind.Table, query schema.TableQuery) (map[string][]schema.FilterIndicator, error) {
 	indicators := map[string][]schema.FilterIndicator{}
 	for _, filter := range list.Filters {
 		value, ok := query.Filters[filter.Name]
@@ -1370,23 +1399,19 @@ func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table,
 	return indicators, nil
 }
 
-func (r *Resource[M, U]) tabCounts(ctx context.Context) (map[string]int64, error) {
+func (r *resource) tabCounts(ctx context.Context) (map[string]int64, error) {
 	if r.records != nil {
 		return map[string]int64{}, nil
 	}
 	var names []string
 	var kept []*db.Query
-	key := bind.TableOf(reflect.TypeFor[M]()) + "." + r.keyColumn
+	key := bind.TableOf(r.model.Type()) + "." + r.keyColumn
 	for _, tab := range r.list.Tabs {
 		if !tab.BadgeCount {
 			continue
 		}
-		builder, err := bind.Constrain(ctx, r.scoped(ctx), tab.Constraints)
-		if err != nil {
-			return nil, err
-		}
 		names = append(names, tab.Name)
-		kept = append(kept, builder.Reorder().Select(key))
+		kept = append(kept, bind.Constrain(ctx, r.scoped(ctx), tab.Constraints).Reorder().Select(key))
 	}
 	counts, err := bind.Counts(ctx, kept, r.list.CountLimit)
 	if err != nil {
@@ -1400,7 +1425,7 @@ func (r *Resource[M, U]) tabCounts(ctx context.Context) (map[string]int64, error
 	return byTab, nil
 }
 
-func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) (*model.Builder[M], error) {
+func (r *resource) matching(ctx context.Context, query schema.TableQuery) (rows.Rows, error) {
 	table, err := r.tableFor(ctx)
 	if err != nil {
 		return nil, err
@@ -1424,19 +1449,19 @@ func project(record schema.ResourceRecord, columns []string) schema.ResourceReco
 	return projected
 }
 
-func (r *Resource[M, U]) find(ctx context.Context, key string) (any, error) {
+func (r *resource) find(ctx context.Context, key string) (any, error) {
 	if r.records != nil {
 		return r.findStored(ctx, key)
 	}
-	record, err := r.includingTrash(ctx).FromRouteBy(routeValue{ctx, key}, "record", r.routeKey)
+	record, err := r.includingTrash(ctx).FromRouteBy(ctx, key, r.routeKey)
 	if err != nil {
 		return nil, err
 	}
 
-	return &record, r.loadLinks(ctx, &record)
+	return record, r.loadLinks(ctx, record)
 }
 
-func (r *Resource[M, U]) loadLinks(ctx context.Context, record *M) error {
+func (r *resource) loadLinks(ctx context.Context, record any) error {
 	var relations []string
 	for _, input := range r.inputs {
 		if input.Link != nil {
@@ -1447,53 +1472,42 @@ func (r *Resource[M, U]) loadLinks(ctx context.Context, record *M) error {
 		return nil
 	}
 
-	return model.Load(ctx, record, relations...)
-}
-
-type routeValue struct {
-	context.Context
-	key string
-}
-
-// PathValue returns the route key, whichever parameter asks for it.
-func (v routeValue) PathValue(string) string {
-	return v.key
+	return r.model.Load(ctx, record, relations...)
 }
 
 // A key past JavaScript's exact integers travels as its text.
-func (r *Resource[M, U]) attributes(ctx context.Context, record any) (schema.ResourceRecord, error) {
+func (r *resource) attributes(ctx context.Context, record any) (schema.ResourceRecord, error) {
 	access, err := r.fieldAccess(ctx)
 	if err != nil {
 		return nil, err
 	}
-	stored := record.(*M)
-	attributes, err := r.editAttributes(stored)
+	attributes, err := r.editAttributes(record)
 	if err != nil {
 		return nil, err
 	}
-	if err := r.addTitle(attributes, stored); err != nil {
+	if err := r.addTitle(attributes, record); err != nil {
 		return nil, err
 	}
 	// A save compares the stored record's version, whatever the page shows.
-	version, err := r.recordVersion(ctx, stored)
+	version, err := r.recordVersion(ctx, record)
 	if err != nil {
 		return nil, err
 	}
 	if r.mutateBeforeFill != nil {
-		filled := *stored
+		filled := r.model.Copy(record)
 		values := &bind.FormValues{Written: r.inputs}
-		if err := r.mutateBeforeFill(ctx, form.FormDataOf(&filled, values), stored); err != nil {
+		if err := r.mutateBeforeFill(ctx, filled, values, record); err != nil {
 			return nil, err
 		}
 		if values.Err != nil {
 			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeFill: %w", r.labels.Slug, values.Err)
 		}
-		if attributes, err = r.editAttributes(&filled); err != nil {
+		if attributes, err = r.editAttributes(filled); err != nil {
 			return nil, err
 		}
-		stored = &filled
+		record = filled
 	}
-	if attributes, err = r.whole(stored, attributes); err != nil {
+	if attributes, err = r.whole(record, attributes); err != nil {
 		return nil, err
 	}
 	access.Hide(attributes)
@@ -1506,17 +1520,17 @@ func (r *Resource[M, U]) attributes(ctx context.Context, record any) (schema.Res
 	return attributes, nil
 }
 
-func (r *Resource[M, U]) addTitle(attributes schema.ResourceRecord, record any) error {
+func (r *resource) addTitle(attributes schema.ResourceRecord, record any) error {
 	if r.titleFunc == nil {
 		return nil
 	}
-	encoded, err := json.Marshal(r.titleFunc(record.(*M)))
+	encoded, err := json.Marshal(r.titleFunc(record))
 	attributes[schema.RecordTitle] = encoded
 
 	return err
 }
 
-func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error) {
+func (r *resource) editAttributes(record any) (schema.ResourceRecord, error) {
 	all, err := wire.Record(record)
 	if err != nil {
 		return nil, err
@@ -1544,41 +1558,48 @@ func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error
 	return projected, nil
 }
 
-func (r *Resource[M, U]) authorizeViewAny(ctx context.Context) error {
-	return accountflows.AuthorizeList(ctx, r.policy.GuestViewAny, grantedWith(ctx, r.ability("view_any", false), r.policy.ViewAny))
+func (r *resource) authorizeViewAny(ctx context.Context) error {
+	if r.policy.guestViewAny != nil {
+		return r.policy.guestViewAny(ctx, r.users.Current(ctx), nil)
+	}
+	if r.policy.viewAny == nil {
+		return auth.DenyAsNotFound()
+	}
+
+	return r.asks(ctx, "view_any", r.policy.viewAny, nil)
 }
 
-func (r *Resource[M, U]) authorizeCreate(ctx context.Context) error {
+func (r *resource) authorizeCreate(ctx context.Context) error {
 	if r.withoutCreate {
 		return auth.DenyAsNotFound()
 	}
 
-	return authorizeWith(ctx, grantedWith(ctx, r.ability("create", false), r.policy.Create))
+	return r.asks(ctx, "create", r.policy.create, nil)
 }
 
 // A policy without View lets the users view the records they may update.
-func (r *Resource[M, U]) authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
+func (r *resource) authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
 	if ability == schema.RecordAbilityView && r.withoutView {
 		return auth.DenyAsNotFound()
 	}
 	if accountflows.IsGuest(ctx) && ability != schema.RecordAbilityView {
 		return auth.Deny("Forbidden")
 	}
-	if r.policy.GuestView != nil && ability == schema.RecordAbilityView {
-		return auth.Authorize(ctx, r.policy.GuestView(record.(*M)))
+	if r.policy.guestView != nil && ability == schema.RecordAbilityView {
+		return r.policy.guestView(ctx, r.users.Current(ctx), record)
 	}
-	var of func(*M) auth.Ability[U]
+	var of policyAbility
 	name := string(ability)
 	switch ability {
 	case schema.RecordAbilityView:
-		of = r.policy.View
+		of = r.policy.view
 		if of == nil {
-			of, name = r.policy.Update, string(schema.RecordAbilityUpdate)
+			of, name = r.policy.update, string(schema.RecordAbilityUpdate)
 		}
 	case schema.RecordAbilityUpdate:
-		of = r.policy.Update
+		of = r.policy.update
 	case schema.RecordAbilityDelete:
-		of = r.policy.Delete
+		of = r.policy.delete
 	default:
 		return fmt.Errorf("halogen: %q is no record ability", ability)
 	}
@@ -1586,19 +1607,11 @@ func (r *Resource[M, U]) authorize(ctx context.Context, ability schema.RecordAbi
 		return auth.DenyAsNotFound()
 	}
 
-	return auth.Authorize(ctx, granted(ctx, r.ability(name, true), of(record.(*M))))
-}
-
-func authorizeWith[U any](ctx context.Context, ability func() auth.Ability[U]) error {
-	if ability == nil {
-		return nil
-	}
-
-	return auth.Authorize(ctx, ability())
+	return r.asks(ctx, name, of, record)
 }
 
 // A related model is left out when its policy denies a guest the list.
-func (r *Resource[M, U]) guestOptionLabels(ctx context.Context, record any, lists func(model reflect.Type) (bool, error)) (schema.OptionLabels, error) {
+func (r *resource) guestOptionLabels(ctx context.Context, record any, lists func(model reflect.Type) (bool, error)) (schema.OptionLabels, error) {
 	labels, err := r.optionLabels(ctx, record)
 	if err != nil {
 		return nil, err

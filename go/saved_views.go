@@ -63,23 +63,18 @@ func (p *Panel[U]) SavedViews(store SavedViewStore) *Panel[U] {
 	return p
 }
 
-type viewedList interface {
-	canShareViews(ctx context.Context) (bool, error)
-	viewState(ctx context.Context, state schema.TableState) (schema.TableState, error)
-}
-
-func (r *Resource[M, U]) canShareViews(ctx context.Context) (bool, error) {
-	if r.policy.ShareViews == nil {
+func (r *resource) canShareViews(ctx context.Context) (bool, error) {
+	if r.policy.shareViews == nil {
 		return false, nil
 	}
 	if listed, err := isAllowed(r.authorizeViewAny(ctx)); !listed || err != nil {
 		return false, err
 	}
 
-	return isAllowed(auth.Authorize(ctx, r.policy.ShareViews()))
+	return isAllowed(r.asksAlone(ctx, r.policy.shareViews, nil))
 }
 
-func (r *Resource[M, U]) viewState(ctx context.Context, state schema.TableState) (schema.TableState, error) {
+func (r *resource) viewState(ctx context.Context, state schema.TableState) (schema.TableState, error) {
 	table, err := r.tableFor(ctx)
 	if err != nil {
 		return schema.TableState{}, err
@@ -133,7 +128,7 @@ func (pg *resourcePages) storeView(r *web.Request) *web.Response {
 	if !ok {
 		return web.Invalid("layout", pg.panel.trans(r, "saved_views.invalid_layout", nil))
 	}
-	state, err := list.viewState(r, schema.TableState{Query: input.Query, Layout: layout})
+	state, err := pg.resource.viewState(r, schema.TableState{Query: input.Query, Layout: layout})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -171,7 +166,7 @@ func (pg *resourcePages) updateView(r *web.Request) *web.Response {
 		if !ok {
 			return web.Invalid("layout", pg.panel.trans(r, "saved_views.invalid_layout", nil))
 		}
-		state, err := list.viewState(r, schema.TableState{Query: optional.Value(query), Layout: layout})
+		state, err := pg.resource.viewState(r, schema.TableState{Query: optional.Value(query), Layout: layout})
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -209,23 +204,22 @@ func (pg *resourcePages) destroyView(r *web.Request) *web.Response {
 	return pg.viewDone(r, "saved_views.deleted")
 }
 
-func (pg *resourcePages) viewedList(r *web.Request) (viewedList, error) {
+func (pg *resourcePages) viewedList(r *web.Request) (*resource, error) {
 	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return nil, err
 	}
-	list, ok := pg.resource.(viewedList)
 	table, err := pg.resource.tableFor(r)
 	if err != nil {
 		return nil, err
 	}
-	if !ok || optional.Value(table.settings.WithoutSavedViews) {
+	if optional.Value(table.settings.WithoutSavedViews) {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 
-	return list, nil
+	return pg.resource, nil
 }
 
-func (pg *resourcePages) mayShareViews(r *web.Request, list viewedList) error {
+func (pg *resourcePages) mayShareViews(r *web.Request, list *resource) error {
 	allowed, err := list.canShareViews(r)
 	if err != nil {
 		return err
@@ -246,8 +240,7 @@ func (pg *resourcePages) viewDone(r *web.Request, key string) *web.Response {
 }
 
 func (pg *resourcePages) savedViewsProp(r *web.Request, table schema.Table) *inertia.Prop {
-	list, ok := pg.resource.(viewedList)
-	if pg.panel.savedViews == nil || !ok || optional.Value(table.WithoutSavedViews) {
+	if pg.panel.savedViews == nil || optional.Value(table.WithoutSavedViews) {
 		return nil
 	}
 
@@ -257,11 +250,11 @@ func (pg *resourcePages) savedViewsProp(r *web.Request, table schema.Table) *ine
 			return schema.SavedViews{}, err
 		}
 		for i, view := range views {
-			if views[i].State, err = list.viewState(ctx, view.State); err != nil {
+			if views[i].State, err = pg.resource.viewState(ctx, view.State); err != nil {
 				return schema.SavedViews{}, err
 			}
 		}
-		canShare, err := list.canShareViews(ctx)
+		canShare, err := pg.resource.canShareViews(ctx)
 
 		return schema.SavedViews{CanShare: canShare, Views: views}, err
 	})
@@ -269,8 +262,7 @@ func (pg *resourcePages) savedViewsProp(r *web.Request, table schema.Table) *ine
 
 // A partial reload keeps its URL.
 func (pg *resourcePages) defaultView(r *web.Request, table schema.Table) (*web.Response, error) {
-	list, ok := pg.resource.(viewedList)
-	if pg.panel.savedViews == nil || !ok || optional.Value(table.WithoutSavedViews) || r.URL.RawQuery != "" || r.Header.Get("X-Inertia-Partial-Component") != "" {
+	if pg.panel.savedViews == nil || optional.Value(table.WithoutSavedViews) || r.URL.RawQuery != "" || r.Header.Get("X-Inertia-Partial-Component") != "" {
 		return nil, nil
 	}
 	slug := pg.viewSlug()
@@ -278,7 +270,7 @@ func (pg *resourcePages) defaultView(r *web.Request, table schema.Table) (*web.R
 	if err != nil || !found {
 		return nil, err
 	}
-	state, err := list.viewState(r, view.State)
+	state, err := pg.resource.viewState(r, view.State)
 	if err != nil || state.Query == "" {
 		return nil, err
 	}

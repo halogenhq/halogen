@@ -6,7 +6,7 @@ import (
 	"halogenhq.dev/halogen/internal/testhook"
 )
 
-func (p *panel) isolationTargets(resource anyResource) testhook.IsolationTargets {
+func (p *panel) isolationTargets(resource *resource) testhook.IsolationTargets {
 	var targets testhook.IsolationTargets
 	model := resource.modelType()
 	for _, other := range p.resources {
@@ -30,7 +30,7 @@ func (p *panel) isolationTargets(resource anyResource) testhook.IsolationTargets
 	return targets
 }
 
-func (r *Resource[M, U]) relationshipsTo(model reflect.Type) (fields, filters []string) {
+func (r *resource) relationshipsTo(model reflect.Type) (fields, filters []string) {
 	for path, input := range optionFields(r.inputs, "") {
 		if input.Related == model {
 			fields = append(fields, path)
@@ -45,7 +45,7 @@ func (r *Resource[M, U]) relationshipsTo(model reflect.Type) (fields, filters []
 	return fields, filters
 }
 
-func (r *Resource[M, U]) firstUpload() string {
+func (r *resource) firstUpload() string {
 	for _, input := range r.inputs {
 		if input.Upload != nil {
 			return input.Field.Column

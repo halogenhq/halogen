@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"reflect"
 
-	"go.laravel.com/model"
+	"go.laravel.com/db"
 	"go.laravel.com/pagination"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -40,24 +41,24 @@ func (c *SelectColumn) Relationship[R any](relation **R, title string) *SelectCo
 		if field.Type.Kind() != reflect.String {
 			return nil, fmt.Errorf("the %s relationship needs a text title column", related.Name)
 		}
-		option := func(record R) schema.SelectOption {
-			v := reflect.ValueOf(record)
+		option := func(record any) schema.SelectOption {
+			v := reflect.ValueOf(record).Elem()
 			return schema.SelectOption{Value: fmt.Sprint(v.FieldByIndex(id.Index).Interface()), Label: v.FieldByIndex(field.Index).String()}
 		}
 		return &bind.CellRelationship{Model: related.Related, Title: title,
-			Page: func(ctx context.Context, base any, search string, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error) {
-				query, _, err := bind.Search(ctx, base.(*model.Builder[R]), bind.Searched{Columns: []string{title}}, search)
+			Page: func(ctx context.Context, base rows.Rows, search string, page pagination.Page) (*pagination.Paginator[schema.SelectOption], error) {
+				query, _, err := bind.Search(ctx, base, bind.Searched{Columns: []string{title}}, search)
 				if err != nil {
 					return nil, err
 				}
-				found, err := bind.OrderBy(ctx, query, title, false).OrderBy(key).Paginate(ctx, page)
+				found, err := bind.OrderBy(ctx, query, title, false).OrderByDirection(key, db.Asc).Paginate(ctx, page)
 				if err != nil {
 					return nil, err
 				}
 				return found.WithQueryString().Map(option), nil
 			},
-			Labels: func(ctx context.Context, base any, keys []string) ([]schema.SelectOption, error) {
-				found, err := base.(*model.Builder[R]).WhereIn(key, keys).Get(ctx)
+			Labels: func(ctx context.Context, base rows.Rows, keys []string) ([]schema.SelectOption, error) {
+				found, err := base.WhereIn(key, keys).Get(ctx)
 				if err != nil {
 					return nil, err
 				}
