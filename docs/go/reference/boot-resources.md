@@ -21,7 +21,7 @@ Find the message that the panel's `Register` reported, then correct the declarat
 halogen: the admin panel's media/cafés page: its slug "media/cafés" isn't in kebab case: use lowercase letters and digits between single dashes, such as reports
 ```
 
-Every slug is lowercase ASCII letters and digits joined by single dashes. Go accepts any string in a `Slug` setter, so the boot checks each one: a resource's, whose message [Compiler diagnostics](compile-errors.md#slug-spelling) quotes, a schema page's, a custom page's, a dashboard's and a cluster's. A custom page's slug may hold several segments, and each of them is checked.
+Every slug is lowercase ASCII letters and digits joined by single dashes. Go accepts any string in a `Slug` setter, so the boot checks each one: a resource's, whose message [Compiler diagnostics](compile-errors.md#slug-spelling) quotes, a schema page's, a custom page's, a dashboard's and a cluster's. A custom page's slug may hold several segments, and the boot checks each of them.
 
 ```text
 halogen: the "Settings" page's slug "Settings" isn't in kebab case: set one with Slug, such as "settings"
@@ -58,11 +58,11 @@ The panel's own routes answer before a resource's or a custom page's, so the boo
 | Area | Segments |
 |---|---|
 | Signing in and the account | `login`, `register`, `forgot-password`, `reset-password`, `logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation` |
-| The panel's endpoints | `uploads`, `database-notifications`, `queued-runs`, `global-search`, `activity`, `lang`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready`, `manifest.webmanifest`, `api` |
+| The panel's endpoints | `uploads`, `database-notifications`, `queued-runs`, `global-search`, `activity`, `lang`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready`, `manifest.webmanifest` |
 | Tenants | `new`, where a member registers a tenant |
-| The integrations | `mcp`, `oauth`, `access-tokens`, `ai-clients` |
+| The integrations | `mcp`, `oauth`, `access-tokens`, `ai-clients`, and `api`, where the [HTTP API](../integrations/http-api.md#enable-the-api) answers |
 
-The slugs that `LoginRouteSlug`, `RequestPasswordResetRouteSlug`, `ResetPasswordRouteSlug` and `RegistrationRouteSlug` give the guest pages are taken as well. Choose a slug outside them, such as `files` for an uploads resource.
+The slugs that `LoginRouteSlug`, `RequestPasswordResetRouteSlug`, `ResetPasswordRouteSlug` and `RegistrationRouteSlug` give the guest pages are taken as well. Choose a slug outside them, such as `files` for an uploads resource. [Avoid reserved paths](../resources/labels-and-urls.md#avoid-the-panels-own-paths) lists them with the routes that take them.
 
 ### An empty label
 
@@ -84,7 +84,7 @@ halogen: the admin panel's products resource: its model label from a catalog der
 halogen: the admin panel: the login page's slug "sign/in" isn't one path segment of letters, digits, - and _
 ```
 
-Give `LoginRouteSlug` one path segment, such as `sign-in`, rather than a path of several. `RequestPasswordResetRouteSlug`, `ResetPasswordRouteSlug` and `RegistrationRouteSlug` take one segment too, and report it with the same message.
+Give `LoginRouteSlug` one path segment, such as `sign-in`, in place of a path of several. `RequestPasswordResetRouteSlug`, `ResetPasswordRouteSlug` and `RegistrationRouteSlug` take one segment too, and report it with the same message.
 
 ### A home dashboard and a home URL
 
@@ -138,9 +138,9 @@ Register the related model's resource on this panel. Its policy and its `QueryFu
 halogen: the admin panel's store/settings page: its category_id field relates to models.Category, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes
 ```
 
-The same check covers a schema page's form and a dashboard's filters, the home one named `the admin panel's home dashboard`. Register the related model's resource on the panel. A schema page's table comes from a `SourceTable`, which reads its own rows and needs no resource.
+The same check covers a schema page's form and a dashboard's filters, the home one named `the admin panel's home dashboard`. Register the related model's resource on the panel. A schema page's table comes from a `SourceTable`, which reads its own rows and needs no resource, and [Tables backed by a source](boot-tables.md#tables-backed-by-a-source) lists its checks.
 
-A record page's selects aren't part of this check. Their options answer `403` until the panel registers the related model's resource, so register it with the record page.
+A record page's selects stay out of this check. Their options answer `403` until the panel registers the related model's resource, so register it with the record page.
 
 ### A relation manager of a model without a resource
 
@@ -148,7 +148,7 @@ A record page's selects aren't part of this check. Their options answer `403` un
 halogen: the admin panel's customers resource's orders relation manager: the panel has no resource of Order, whose policy and scope bound the manager's records: register one
 ```
 
-Register the managed model's resource on this panel before you add its relation manager.
+Register the managed model's resource on this panel before you add its [relation manager](../resources/relation-managers.md).
 
 ### An option form the related resource can't save
 
@@ -192,7 +192,7 @@ Add a relationship select to the resource's form with the same column and the sa
 halogen: the admin panel's products resource's change-category action's category_id select: the panel has no resource of Category, whose policy and scope bound the records it chooses: register one
 ```
 
-A modal asks the resource's form for the options that the server finds, with `OptionsFunc` or `SearchResultsFunc`. So the form needs a select at the same path, over the same parents:
+A modal asks the resource's form for the options that the server finds, with `OptionsFunc` or `SearchResultsFunc`, so the form needs a select at the same path, over the same parents:
 
 ```text
 halogen: the admin panel's customers resource: its form has no select of the same path and parents as the move action's city, and a modal asks the form's for the options that the server finds: add it to the form, or list the choices with Options
@@ -214,7 +214,7 @@ halogen: the admin panel's orders resource: its form: the form's component 1: a 
 
 ## Pages, record pages and dashboards
 
-A schema page's and a record page's form binds the page's data type, a struct rather than a model's row, so it has no table of its own. Its relationship selects read through the related models' resources.
+A schema page's and a record page's form binds the page's data type, a struct in place of a model's row, so it has no table of its own. Its relationship selects read through the related models' resources. [Build a page from fields, tables and widgets](../pages/schema-pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes.
 
 ### A unique rule without its column
 
@@ -252,7 +252,7 @@ Write the function's user argument as the panel's user type, `user *models.User`
 
 ### An option form on a page
 
-A page offers no option form. The panel grants `CreateOptionForm` and `EditOptionForm` on a resource's form alone, so a schema page's or a record page's select shows neither, and the boot doesn't refuse them. Drop them from the page's selects, and create and edit the related records on their resource's pages.
+A page offers no option form. The panel grants `CreateOptionForm` and `EditOptionForm` on a resource's form alone, so a schema page's or a record page's select shows neither, and the boot lets them pass. Drop them from the page's selects, and create and edit the related records on their resource's pages.
 
 ### A record page takes a reserved slug
 
@@ -270,7 +270,7 @@ A record page answers its show, its save and its fields' options, with no route 
 halogen: the admin panel's products resource: its shelf record page: its form can't run the AfterStateUpdated of aisle: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state
 ```
 
-Without a `SubmitFunc`, the message says `its read-only form`. A field of a list's items is named by its path, as `aisles.number`. Move the live field or the action to the resource's edit form. [Form actions outside a form that runs them](boot-actions.md#form-actions-outside-a-form-that-runs-them) quotes the form actions' message.
+Without a `SubmitFunc`, the message says `its read-only form`. A field of a list's items is named by its path, as `aisles.number`. Move the live field or the action to the resource's edit form. [Live fields outside a form that sends its state](boot-forms.md#live-fields-outside-a-form-that-sends-its-state) and [Form actions outside a form that runs them](boot-actions.md#form-actions-outside-a-form-that-runs-them) cover the other forms.
 
 ### A widget in a page's header and footer
 
@@ -340,7 +340,7 @@ halogen: the admin panel's orders resource: its sub-navigation lists the tags re
 
 ## Navigation
 
-The panel checks a resource's `NavigationParentItem` with the items of `NavigationItems`, at boot:
+The panel's navigation items and clusters report in [Navigation and clusters](boot-configuration.md#navigation-and-clusters). The boot checks a resource's `NavigationParentItem` with them:
 
 ```text
 halogen: the tags resource's item is under the orders resource's, which is in another group: give both one NavigationGroup
@@ -388,7 +388,7 @@ halogen: the shops panel's coupons resource: its column store_id searches the co
 halogen: the shops panel's coupons resource: its filter store filters by the column store_id, which holds the record's tenant: the list already keeps to the request's tenant, so remove the filter
 ```
 
-Remove the fields, the editing and searching of columns, and the filters over the tenant's key or the join table that owns the records: the request's tenant supplies them. A select or a filter of the tenant model itself is refused too.
+Remove the fields, the editing and searching of columns, and the filters over the tenant's key or the join table that owns the records: the request's tenant supplies them. A select or a filter of the tenant model itself fails too.
 
 ### Ownership through a parent
 

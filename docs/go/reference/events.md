@@ -11,45 +11,45 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Use Halogen events to react to work done through a panel. Direct calls to the model package follow Laravel's model event path. [The life of a write](../concepts/writes.md) explains when the panel validates and saves the record.
+Halogen's events tell your listeners about the work done through a panel. A direct call to the model package follows Laravel for Go's model events instead. [The life of a write](../concepts/writes.md) explains when the panel validates and saves the record.
 
 ## Write events
 
-The following types live in `halogenhq.dev/halogen`. Each carries `Panel` (a path such as `/admin`), `Resource` (the slug), `Key` (the primary key as `any`), `Actor` (the user's string identifier) and `Changes` (a slice of `FieldChange`). A product's key is its ID even when its URL uses a slug.
+These types live in `halogenhq.dev/halogen`. Each carries `Panel`, a path such as `/admin`, `Resource`, the slug, `Key`, the primary key as `any`, `Actor`, the user's string identifier, and `Changes`, a slice of `FieldChange`. A product's key is its ID even when its URL uses a slug.
 
 | Event | When it fires |
 |---|---|
-| `RecordCreated` | Creation. The old field values are JSON null. |
-| `RecordUpdated` | A save changes form values. An unchanged save emits no update. |
-| `RecordDeleted` | Deletion. The changes describe the values before deletion. |
-| `ActionRan` | A record action runs. `Action` identifies the command. |
-| `BulkActionRan` | A bulk action runs on one record. `Action` and `Batch` identify the work. |
+| `RecordCreated` | A create. The old values are JSON null. |
+| `RecordUpdated` | A save that changes the form's values. A save that changes nothing fires none. |
+| `RecordDeleted` | A delete. The changes hold the values before it. |
+| `ActionRan` | A record action runs. `Action` names it. |
+| `BulkActionRan` | A bulk action runs on one record. `Action` and `Batch` name the run. |
 
-Each change gives the field name in `Field` and its JSON in `Old` and `New`, both `jsontext.Value`. Hidden model attributes use `[redacted]`. On create and update events, `Change("stock")` returns the change and a boolean indicating whether the field is present.
+Each change gives the field's name in `Field` and its JSON in `Old` and `New`, both `jsontext.Value`. A hidden attribute of the model reads `[redacted]`. On the create and update events, `Change("stock")` returns the change and whether the field is among them.
 
-Pass the following `listeners.All` to `laravel.Options.Listeners`. When a save takes stock to zero, the listener removes the product from the home page in the same transaction.
+Pass this `listeners.All` to `laravel.Options.Listeners`. When a save takes the stock to zero, the listener takes the product off the home page in the same transaction.
 
 ::include[../../../go/examples/shop/docs/reference/events/listeners/products.go#reference/events/1]{meta='title="listeners/products.go"'}
 
-`laravel.ListenAtDispatch` runs the function during dispatch. Use `laravel.Listen` for work that should wait for the [transaction to commit](https://laravel.com/go/docs/0.x/events#database-transactions). A listener's error once the record is saved is reported, and the write answers as saved. In a tenant request, read the store key from the context with [`tenancy.Key`](../tenancy/set-up.md#read-the-selected-store).
+`laravel.ListenAtDispatch` runs the function as the event dispatches. Use `laravel.Listen` for work that waits for the [transaction to commit](https://laravel.com/go/docs/0.x/events#database-transactions). Once the record is saved, a listener's error is reported and the write still answers as saved. In a tenant's request, read the store's key from the context with [`tenancy.Key`](../tenancy/set-up.md#read-the-selected-store).
 
 ## Security events
 
-These types also live in the root package. Each includes `Panel`. Halogen logs failures, lockouts and access denials at warning level and the other operations below at info level. Keep logs containing logins, email addresses and IP addresses private.
+These types live in the root package too, and each carries `Panel`. Halogen logs failures, lockouts and refused access at warning level, and the other operations below at info level. Keep the logs that hold logins, email addresses and IP addresses private.
 
-| Event | Trigger | Other fields |
+| Event | When it fires | Other fields |
 |---|---|---|
-| `LoginFailed` | Refused credentials or panel admission | `Login`, `IP` |
-| `Lockout` | Login throttle reached | `Login`, `IP` |
-| `LoggedIn` | Successful sign-in, or a return with a remember cookie | `Actor`, `IP`, `Remembered` |
-| `LoggedOut` | Sign-out | `Actor` |
-| `PasswordResetRequested` | Reset link requested, including an unknown address | `Email`, `IP` |
-| `PasswordReset` | Password replaced through a reset link | `Actor`, `IP` |
-| `AuthorizationDenied` | A member's operation was refused, on a page or through the [HTTP API](../integrations/http-api.md#limits-and-origin) | `Actor`, `Method`, `Path` without the query string |
-| `ExportDownloaded` | Export downloaded | `Resource`, `Actor`, `File` (empty for a stream) |
-| `ImportStarted` | Import queued | `Resource`, `Actor`, `Rows` as an integer |
+| `LoginFailed` | The credentials or the panel's admission refuse a login | `Login`, `IP` |
+| `Lockout` | A login reaches the throttle | `Login`, `IP` |
+| `LoggedIn` | A sign-in, or a return with a remember cookie | `Actor`, `IP`, `Remembered` |
+| `LoggedOut` | A sign-out | `Actor` |
+| `PasswordResetRequested` | A reset link is asked for, an unknown address included | `Email`, `IP` |
+| `PasswordReset` | A reset link replaces the password | `Actor`, `IP` |
+| `AuthorizationDenied` | A member's operation is refused, on a page or through the [HTTP API](../integrations/http-api.md#limits-and-origin) | `Actor`, `Method`, `Path` without the query string |
+| `ExportDownloaded` | An export is downloaded | `Resource`, `Actor`, `File`, empty for a streamed export |
+| `ImportStarted` | An import is queued | `Resource`, `Actor`, `Rows` as an integer |
 
-`Remembered` is false for the login that asked for the cookie. The events of access tokens and AI clients live in package `ai`: see [scoped access](../integrations/access.md#follow-token-and-client-events).
+`Remembered` is false for the login that asked for the cookie. The events of access tokens and AI clients live in package `ai`, as [Follow token and client events](../integrations/access.md#follow-token-and-client-events) shows.
 
 Laravel for Go's own events of package `auth` fire beside these, each once. They name the user and the login, and no panel.
 
@@ -67,36 +67,37 @@ Laravel for Go's own events of package `auth` fire beside these, each once. They
 
 ## Account events
 
-These types live in `halogenhq.dev/halogen/accounts`, beside the account features that dispatch them. They all carry `Panel` and `Actor` as strings. The panel logs the event and reports listener errors. Passwords and verification codes stay out of the payload.
+These types live in `halogenhq.dev/halogen/accounts`, beside the account features that dispatch them. Each carries `Panel` and `Actor` as strings. The panel logs the event and reports a listener's error. Passwords and verification codes stay out of the payload.
 
-| Event | Trigger | Additional fields |
+| Event | When it fires | Other fields |
 |---|---|---|
-| `Registered` | Account created through registration | `IP` |
-| `EmailChangeRequested` | Member requested an [address change](../users-and-access/email-change.md) | None |
-| `EmailChanged` | Requested address verified | `IP` |
-| `EmailChangeReverted` | Previous address's link cancelled or reversed a change | `IP` |
-| `ImpersonationStarted` | Member began [acting as another user](../users-and-access/impersonation.md) | `Impersonated`, `IP` |
-| `ImpersonationStopped` | Member returned to their account | `Impersonated` |
-| `PasswordConfirmed` | Successful [confirmation](../users-and-access/password-confirmation.md) | `IP` |
-| `PasswordConfirmationFailed` | Refused confirmation | `IP` |
+| `Registered` | Registration creates an account | `IP` |
+| `EmailChangeRequested` | A member asks for an [address change](../users-and-access/email-change.md) | None |
+| `EmailChanged` | The new address is verified | `IP` |
+| `EmailChangeReverted` | The previous address's link cancels or reverses a change | `IP` |
+| `ImpersonationStarted` | A member starts [acting as another user](../users-and-access/impersonation.md) | `Impersonated`, `IP` |
+| `ImpersonationStopped` | A member returns to their own account | `Impersonated` |
+| `PasswordConfirmed` | A [password confirmation](../users-and-access/password-confirmation.md) succeeds | `IP` |
+| `PasswordConfirmationFailed` | A password confirmation is refused | `IP` |
 
 ## Realtime events
 
-A broadcast tells a browser what changed. The browser reloads under its own access rules.
+A broadcast tells a browser what changed, and the browser reloads under its own access rules.
 
 | Type | Private channels | Payload |
 |---|---|---|
-| `halogen.RecordsChanged` | Resource and, when its key fits, each record | `Panel`, optional `Tenant`, `Resource`, `Keys` of up to 100 records, `Actor`, `Deleted` |
-| `halogen.DiscussionChanged` | The record or page discussion | `Message`, the message ID |
+| `halogen.RecordsChanged` | The resource's and, when its key fits, each record's | `Panel`, `Tenant` when the panel has tenants, `Resource`, `Keys` of up to 100 records, `Actor`, `Deleted` |
+| `halogen.DiscussionChanged` | The record's or the page's discussion | `Message`, the message's ID |
 
-A resource channel such as `halogen.shops.audio.coupons` includes the tenant segment before the resource. An inner path slash becomes a semicolon. The record channel adds the primary key after a dot. A key containing a dot or an unsupported character leaves only the resource channel. [Notification broadcasts](../../shared/broadcasts.md) go to the recipient.
+A resource's channel, such as `halogen.shops.audio.coupons`, holds the tenant's segment before the resource. A slash inside the path becomes a semicolon. A record's channel adds the primary key after a dot, and a key with a dot or another character that a channel can't hold leaves the resource's channel alone. [Notification broadcasts](../../shared/broadcasts.md) go to the recipient.
 
 ## Testing events
 
-Install `eventtest.New(client)` before sending the request. Use `halogentest.AssertWriteEvent`, `AssertActionEvent` or `AssertSecurityEvent` with a predicate over the expected type. Test the listener separately because the fake intercepts dispatch. Use the broadcast fake with `AssertRecordBroadcast` or `AssertDiscussionBroadcast` for channel delivery.
+Install `eventtest.New(client)` before sending the request, then use `halogentest.AssertWriteEvent`, `AssertActionEvent` or `AssertSecurityEvent` with a predicate over the expected type. The fake stops the dispatch, so test the listener on its own. For channel delivery, use the broadcast fake with `AssertRecordBroadcast` or `AssertDiscussionBroadcast`.
 
 ## See also
 
 - How-to: [Set up broadcasting](../realtime/set-up.md)
+- How-to: [Keep an activity log](../resources/activity-log.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)

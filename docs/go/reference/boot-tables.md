@@ -28,7 +28,7 @@ halogen: the admin panel's products resource: its table's low_stock filter appli
 halogen: the admin panel's orders resource: its table: the table's default sort, level 1, orders by waiting_first, which has no function: give it one with QueryFunc
 ```
 
-Give `table.NewNamedSort("waiting_first", table.SortDirectionAsc)` its `QueryFunc`, which orders the query in the direction it receives. `QueryFunc` on a `table.NewSort` over a column fails too, since a column orders by itself.
+Give `table.NewNamedSort("waiting_first", table.SortDirectionAsc)` its `QueryFunc`, which orders the query in the direction it receives, as [Sort by an order that no column holds](../tables/sort.md#sort-by-an-order-that-no-column-holds) shows. A `QueryFunc` on a `table.NewSort` over a column fails too, since a column orders by itself.
 
 ### A closure of another user type
 
@@ -52,7 +52,7 @@ Take the pointer from the function's argument, as `table.NewRelationshipSelectFi
 
 ### A search column hidden from the macro
 
-`Searchable` takes the probe's fields as `any`, so the compiler accepts a pointer to a field of another value. The table can't find its column:
+`Searchable` takes the probe's fields as `any`, so the compiler accepts a pointer to a field of another value, and the table can't find its column:
 
 ```text
 halogen: the admin panel's products resource: its table: the table's search: a field of type string isn't a column of Product: pass a pointer to one of its columns' fields, such as &p.Name
@@ -68,7 +68,7 @@ Pass `&p.SKU` from the function's argument. `table.NewRelatedSearch(&p.Category,
 halogen: the admin panel's products resource: its table: the table searches its model's search engine: search: models.Product has no field that a search matches: tag the fields to search with search:"text", search:"prefix", or search:"fulltext", such as a Title string field
 ```
 
-Tag a field, such as `search:"text"` on the product's `Name`, or choose another search mode. The boot can't see which models the application lists in `laravel.Options.Searchable`, so a panel over one that it doesn't list boots, and the first search fails with Laravel for Go's error:
+Tag a field, such as `search:"text"` on the product's `Name`, or choose another search mode. The boot can't see which models the application lists in `laravel.Options.Searchable`, so a panel over one that it leaves out boots, and the first search fails with Laravel for Go's error:
 
 ```text
 search: models.Product isn't searchable: list models.Product{} in laravel.Options.Searchable
@@ -90,7 +90,7 @@ Register `MarkAsShipped` in `RecordActions`, or remove the column's `Action[Mark
 halogen: the admin panel's customers resource: its table's empty state offers the action.ImportAction action, which isn't one of its IndexHeaderActions: add it there
 ```
 
-Add `action.NewImportAction()` to `IndexHeaderActions`, or remove `EmptyStateAction[action.ImportAction]()` from the table. The [empty state](../tables/empty-state.md) offers only actions of the list's header.
+Add `action.NewImportAction()` to `IndexHeaderActions`, or remove `EmptyStateAction[action.ImportAction]()` from the table. The [empty state](../tables/empty-state.md) offers the actions of the list's header alone.
 
 ### A filter laid out twice
 
@@ -122,7 +122,7 @@ Set `Poll(30 * time.Second)` before offering the toggle, or remove `PollingToggl
 halogen: the admin panel's orders resource: its table: the table counts no records, which SimplePaginate() pages without: remove CountLimit(500) or SimplePaginate()
 ```
 
-Keep numbered pages with a count limit, or drop the limit from a list that pages without a total. `CursorPaginate()` counts no records either. See [Paginate and count](../tables/pagination.md).
+Keep numbered pages with a count limit, or drop the limit from a list that pages without a total. `CursorPaginate()` counts no records either, as [Paginate and count](../tables/pagination.md) explains.
 
 ### One page combined with a cursor
 
@@ -146,7 +146,7 @@ Keep numbered pages for relevance order, or choose another search mode for a cur
 halogen: the admin panel's products resource: its table: the table reads its search vector in a full-text search alone: add SearchMode(schema.SearchModeFullText), or remove SearchVector()
 ```
 
-Search in full text through the stored `search_vector` column, or drop `SearchVector()` from a list that matches substrings.
+Search in full text through the stored `search_vector` column, which [Database compatibility](databases.md#postgresql) sets up, or drop `SearchVector()` from a list that matches substrings.
 
 ### An editable column without its form field
 
@@ -170,7 +170,7 @@ Sort cursor pages only by columns whose fields aren't pointers, or page by numbe
 halogen: the admin panel's orders resource: its table: the table pages by cursor, which can't order its status group by labels: drop its Labels or CursorPaginate
 ```
 
-Shop's orders group by status in its labels' order, which numbered pages allow. Remove the group's `Labels`, or keep numbered pages.
+Shop's orders [group](../tables/grouping.md) by status in its labels' order, which numbered pages allow. Remove the group's `Labels`, or keep numbered pages.
 
 ### Cursor groups on a nullable column
 
@@ -178,7 +178,7 @@ Shop's orders group by status in its labels' order, which numbered pages allow. 
 halogen: the admin panel's orders resource: its table: the table pages by cursor: group shipped_at needs a non-null column on the record
 ```
 
-Group cursor pages by a column whose field isn't a pointer, such as the order's status. A group by a related record's column is refused the same way.
+Group cursor pages by a column whose field isn't a pointer, such as the order's status. A group by a related record's column fails the same way.
 
 ### A cursor sort through a closure
 
@@ -210,7 +210,7 @@ Keep every size of `Paginated` within the cap, 1,000 by default, or raise it wit
 halogen: the admin panel's categories resource: its table: the table can't sort by path in the browser, which sorts a column by its own values: drop its sort or ClientSide
 ```
 
-The browser sorts a column by the values it shows, so a computed column that `SortableBy` sorts by other columns needs the server. A search of a related record's column fails the same way, with `the table can't search a related record's column in the browser: drop its search or ClientSide`. Drop the sort or search, or keep the table on the server. See [Search and sort loaded records in the browser](../tables/client-side.md).
+The browser sorts a column by the values it shows, so a computed column that `SortableBy` sorts by other columns needs the server. A search of a related record's column fails the same way, with `the table can't search a related record's column in the browser: drop its search or ClientSide`. Drop the sort or the search, or keep the table on the server. See [Search and sort loaded records in the browser](../tables/client-side.md).
 
 ### A client-side selection above the row cap
 
@@ -270,7 +270,7 @@ Give the resource `SoftDeletes(func(c *models.Customer) **time.Time { return &c.
 
 ## Tables backed by a source
 
-`halogen.NewSourceTable` checks its table against the source's `SourceCapabilities`. A schema page reports the problems after `the <slug> page table:`, as below for Shop's [shipping rates](../tables/custom-data.md), and a resource over a record store after `its store <type>:`. A source table also refuses cursor pages, tabs, groups, `Reorderable` and summaries, which only a model's query can serve.
+`halogen.NewSourceTable` checks its table against the source's `SourceCapabilities`. A schema page reports the problems after `the <slug> page table:`, as below for Shop's [shipping rates](../tables/custom-data.md), and a resource over a [record store](../resources/record-stores.md) after `its store <type>:`. A source table also refuses cursor pages, tabs, groups and `Reorderable`, which only a model's query can serve, as `a table source takes numbered pages, so remove cursor pagination` and `the table has tabs, which narrow a model's query: the source lists the records itself, from the list's query` show.
 
 ### A source cannot sort a column
 
@@ -313,6 +313,22 @@ the shipping-rates page table: the source cannot apply filter service
 ```
 
 List the filter's name in `Filterable` and apply it from `query.Filters`, or remove the filter from the table.
+
+### A source cannot summarize a column
+
+```text
+the shipping-rates page table: the source cannot summarize price
+```
+
+A [summary](../tables/summaries.md) aggregates a model's query, which a source has none of. Remove the column's summaries.
+
+### A source table that expands its rows
+
+```text
+the shipping-rates page table: a page's source table has no endpoint that reads a row's expansion, so remove Expand
+```
+
+A row's expansion loads through a resource's record endpoint, and a page's source table has none. Remove `Expand` from the table, or show the details in a column.
 
 ## Imports
 
