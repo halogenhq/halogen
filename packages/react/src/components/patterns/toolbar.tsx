@@ -54,6 +54,9 @@ export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', 
     const [shown, setShown] = useState(items.length);
     const alwaysMore = !!menuEnd;
     const hasPrimary = !!primary;
+    // Callers build the items as they render. Another set of controls is measured at once, and the observer sees a
+    // control that changes its width.
+    const keys = items.map((item) => item.key).join('\n');
 
     useLayoutEffect(() => {
         const element = row.current;
@@ -73,7 +76,7 @@ export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', 
         for (const child of element.children) observer.observe(child);
         measure();
         return () => observer.disconnect();
-    }, [items, hasPrimary, alwaysMore]);
+    }, [keys, hasPrimary, alwaysMore]);
 
     const overflow = items.slice(shown);
     const hasMenu = overflow.length > 0 || alwaysMore;
