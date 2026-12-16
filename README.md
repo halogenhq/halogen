@@ -114,7 +114,7 @@ Follow the [Go installation guide](https://halogenhq.dev/go/docs/main/getting-st
 - Laravel Rust (`laravel-rust`) and Laravel Go (`go.laravel.com`) of Halogen's minor: 0.4 for Halogen 0.4.
 - PostgreSQL, MySQL, MariaDB or SQLite.
 
-Until Laravel tags 0.4.0, `main` builds on its `0.x` branch. The [support policy](https://halogenhq.dev/docs/main/shared/support-policy#laravel-versions) lists the Laravel minor of each Halogen line, and the [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) the supported versions of each dependency and database.
+The [support policy](https://halogenhq.dev/docs/main/shared/support-policy#laravel-versions) lists the Laravel minor of each Halogen line, and the [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) the supported versions of each dependency and database.
 
 ## Contributing
 

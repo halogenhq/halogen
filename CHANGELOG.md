@@ -53,6 +53,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go's `Resource.SaveRecordFunc` and `DeleteRecordFunc` replace the write of a save and a delete, as `CreateRecordFunc` does of a create.
 - Go's `TextInput.Password` takes a column that the record's JSON leaves out with `json:"-"`, as a password's hash.
 - Go's `FormWithExtra` adds fields that no column stores to a resource's or a relation manager's form, and `form.Extra` gives them to its hooks.
+- Go: a relation manager shows the columns of a belongs-to-many relationship's join row with `table.NewJoinRowTextColumn` and `NewJoinRowIconColumn`, and its `JoinRowForm` asks for them as **Attach** links a record, or as the HTTP API's attach does with its `input`. `halogentest.RelationManager.AttachWith` sends them.
+- Go's `Table.ModelLabel` and `PluralModelLabel` name a relation manager's records apart from the related resource's.
 - Go: a field's `AfterStateUpdated` runs in an action's modal and in a relation manager's form. `halogentest.ActionFormState` and `RelationManager.FormState` test it, and `FormState.Set` takes the path of an item's field.
 - Go's `Select.CreateOptionFormWith` creates the related record through a form of its own, which the related resource saves under its policy, hooks and events.
 - Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
@@ -167,7 +169,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a plugin that loosens the panel's security refuses to boot: `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock` and `content_security_policy_report_only`, and Go's setters of the same names, are the host's to call.
 - **Breaking:** Rust: `AssetModule::new` and `AssetModule::embedded` take their target as the first argument: a renderer such as `React`, `RendererId("react")` or `CustomElements`. A generated plugin names its renderer by ID, so an application on another renderer doesn't compile that renderer's crate.
 - **Breaking:** Rust: `assert_plugin_conforms::<U, R>(plugin)` checks the plugin's value, and `assert_plugin_conforms_in` the plugin as the panel adds it, which it no longer adds itself.
-- **Breaking:** Go: a plugin's `Boot` takes the application's `*laravel.Registrar` before the `PanelInfo`, so the value of each panel that lists the plugin checks the deployment's settings against its panel. The value of a panel that didn't install the plugin read none.
+- **Breaking:** Go: a plugin's `Boot` takes the application's `*laravel.Registrar` before the `PanelInfo`, so the value of each panel that lists the plugin checks the deployment's settings against its panel. The value of a panel that didn't install the plugin read none. A `Boot` method of another signature, which the panel can't call, fails the boot.
 - **Breaking:** a rich editor's TipTap additions are its extensions. `RichEditorExtension` and `extension` take the place of `RichEditorPlugin` and `plugin` in Rust, `richcontent.Extension` and `Extension` that of `richcontent.Plugin` and `Plugin` in Go, and `extensions` that of `plugins` in the schema.
 - **Breaking:** a theme declares the version of the theme contract that it targets, `const CONTRACT: u32` in Rust's `Theme` and the second argument of Go's `halogen.NewTheme`. The contract is the design tokens and the `data-halogen-*` hooks, frozen as version 1, and a panel refuses to boot with a theme for another version.
 - **Breaking:** Rust: `assert_theme_conforms` refuses a token or a selector outside the theme's version of the contract.
@@ -212,10 +214,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a text entry's and a text column's `limit`, `words` and `limit_list` panic on 0 in Rust, and Go's `Limit`, `Words` and `LimitList` fail the boot below 1, where they dropped the count.
 - **Breaking:** a text entry's `file_attachments_disk` and `file_attachments_visibility`, and Go's `FileAttachmentsDisk` and `FileAttachmentsVisibility`, fail the boot without `html()` or `HTML`, which they did nothing without.
 - Go: the boot error of a missing sum field asks for a `*numeric.Decimal` over a decimal column and a `*float64` over a float, where it always asked for `*int64`.
+- **Breaking:** an upload names what it is for and its field in the query string of `POST {panel}/uploads`, and its multipart form holds the `file` alone. Core's `uploadFile` and both test kits send it so.
 - **Breaking:** the contract's `AiAccessState` and `CreatedAccessToken` leave out `mcpUrl` in a panel that serves its HTTP API alone. It is an `Option<String>` in `halogen-schema` and a `*string` in Go's `schema`, and the token's dialog shows the MCP server's URL only in a panel that has one.
 
 ### Fixed
 
+- Go: a `TextInputColumn` over a `numeric.Decimal` sends its value as text with a decimal keyboard, as Rust's does, where it asked for a number input.
+- Go: the boot checks the navigation icon of a resource, a page, a dashboard and a cluster against Lucide's names, as it checks a form's or a table's. A name that Lucide lacks drew no icon.
+- Go: `CurrentPanel` in a job returns the panel whose request dispatched it, as Rust's `is_panel` reads it, where it returned nil.
+- Go: the CI that `make:halogen-plugin --module` writes fails when the build leaves a file of `go/dist` that git doesn't track as built, which the module's zip would lack. It compared the tracked files alone, so a new chunk that nobody committed passed.
+- Go: `halogen.PluginOf` in a job reads the plugin of the panel whose request dispatched it, as Rust's `plugin` does, where it read the first panel's.
 - Rust: a Precognition request to a `DeleteAction` with `delete_with` stops before the write. It ran the write, so checking the delete deleted the record.
 - Rust: an action that requires a version compares a selected row of a relation manager with the version that the row showed, where it compared the related resource's.
 - Rust: a resource with a `Repeater::has_many` saves an editable cell, an undo and an update through the HTTP API or the MCP server, each of which always conflicted. The version that the API and the MCP server give covers the repeater's records, so a change to one is a change of the record.
@@ -225,6 +233,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a write event shows a change of a column that the model's JSON leaves out, such as a password's hash, as `[redacted]` on both sides, and `null` where it is null. An update compared the masks alone, so it never reported such a change.
 - Go: a create page, a create modal and a relation manager's form send the labels of the records that their relationship selects start on, from the URL's `fill` or a default, where the select showed the record's key. A record that the select doesn't offer the user gets none.
 - Rust: a page's source table that expands its rows refuses to boot, since no endpoint of the page reads a row's expansion.
+- Rust: a panel with an OAuth server refuses to boot when `HALOGEN_MCP_IDP_ISSUER` names no JWK set or `HALOGEN_MCP_IDP_ALGORITHMS` a shared-secret algorithm, as Go does. The token endpoint failed each identity assertion instead.
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.
 - Rust: an import that ends deletes the record of its rows before its files, so a prune finds what a stop between the two leaves.
 - Rust: `halogen:prune` keeps the discussion of a record whose key the messages hold in another case.
@@ -306,6 +315,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: the token endpoint counts a client's budget once it knows the client, so a made-up `client_id` spends none and leaves no count in the cache.
 - Rust: an identity assertion links an account by its `email` only when its `email_verified` is `true`.
 - Rust: a client's consent offers and grants only the scopes that a personal access token of the user may cover, where it granted what the client asked.
+- An import's start and an upload check the user's access and count the throttle before they read the body, so a refused user sends no file. They read the whole body first, up to 21 MiB for an import.
+- Rust: the panel's routes that take no file refuse a multipart body over 2 MiB, where they took the application's upload limit. The host's `Panel::routes` and `authenticated_routes` keep it.
 - Rust: the account page offers personal access tokens in a panel whose HTTP API needs them and that serves no MCP server, which had no way to create one in its pages.
 - The OAuth consent page offers the resources that the MCP server opens to the user, as the client's token reaches that server alone. It offered every resource that the user lists.
 - Rust: `tasks/get` reports each record's outcome once a queued action's run ends, where it gave the jobs' counts alone.

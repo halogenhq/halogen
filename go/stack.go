@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
+	"go.laravel.com/log"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/urls"
@@ -79,6 +80,21 @@ func (p *panel) sessionStack() (session web.Stack, csrf web.Middleware) {
 }
 
 type panelKey struct{}
+
+// The hidden value of the ID of the panel whose request dispatched a job.
+const dispatchedPanel = "halogen.panel"
+
+// The panel that serves ctx's request, or whose request dispatched ctx's job, and nil elsewhere.
+func servingPanel(ctx context.Context) (*panel, error) {
+	if p, ok := ctx.Value(panelKey{}).(*panel); ok {
+		return p, nil
+	}
+	if id, ok := log.Hidden[string](ctx, dispatchedPanel); ok {
+		return registeredPanel(ctx, id)
+	}
+
+	return nil, nil
+}
 
 // reading registers the routes that only read the session, which run beside each other and beside a write.
 func reading(route *routing.Router) *routing.Router {
@@ -165,9 +181,10 @@ func (p *panel) rootView(r *web.Request, next web.Next) *web.Response {
 	return askForScheme(next(r.WithContext(p.serves(r.Context()))))
 }
 
-// What a write and a URL read of the panel that serves the request.
+// What a write and a URL read of the panel that serves the request, and the jobs that the request dispatches carry.
 func (p *panel) serves(ctx context.Context) context.Context {
 	ctx = validate.WithChosen(context.WithValue(ctx, panelKey{}, p), chosenIn)
+	ctx = log.WithHidden(ctx, dispatchedPanel, p.id)
 	ctx = bind.WithTenantUnique(ctx, p.tenantUnique)
 	if p.tenancy != nil {
 		ctx = tenant.WithRouting(ctx, p.tenantRouting())

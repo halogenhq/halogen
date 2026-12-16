@@ -221,12 +221,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: laravel/rust
-          ref: v0.3.0
+          ref: v0.4.0
           path: skeleton
           persist-credentials: false
       - run: cp ../rust/rust-toolchain.toml .
-      # Laravel's 0.x through the file that the skeleton's .cargo/config.toml includes, until 0.4 is tagged (P75).
-      - run: cp ../.github/laravel-rust-0.x.toml .cargo/config.local.toml
       # The command provider, in the builder that `configure()` returns.
       - run: |
           sed -i 's/^    Application::configure()$/&\n        .with_providers(|providers| {\n            providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());\n        })/' src/app.rs
@@ -310,7 +308,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: laravel/go
-          ref: v0.3.0
+          ref: v0.4.0
           path: skeleton
           persist-credentials: false
       - uses: ./.github/actions/setup-go
@@ -417,8 +415,6 @@ jobs:
           mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-template"
       # The generator formats the crate with the settings of the application it runs in, Shop's.
       - run: cp rust/examples/shop/rustfmt.toml rust/rust-toolchain.toml plugin-template/
-      # Laravel's 0.x, until 0.4 is tagged (P75).
-      - run: mkdir plugin-template/.cargo && cp .github/laravel-rust-0.x.toml plugin-template/.cargo/config.toml
       - run: cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react" --config "$PATCH"
         working-directory: plugin-template
       - run: cargo fmt --all --check

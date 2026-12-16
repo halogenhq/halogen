@@ -28,7 +28,7 @@ Give the resource a `halogen.Policy` whose fields hold these functions, as `Poli
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its policy leaves out Delete: set each to the application's ability, such as Delete: policies.DeletePost, or to an ability that returns nil to allow every user whom the panel lets in
 ```
 
-A resource over a [record store](../tables/custom-data.md) needs `ViewAny`, and then only the abilities that its pages and its Delete action call: `Create` for its create page, `Update` for its edit page and for its View page when `View` is unset, and `Delete` for a Delete action. An ability that such a policy leaves out is one that nobody has. The list leaves it out of what each user may do with each record, an action that `Panel.ResourcesFunc` adds stays off the rows when it asks for that ability, as it asks for `Update` unless its `Ability` names another, and a request for it answers `404`.
+A resource over a [record store](record-stores.md) needs `ViewAny`, and then only the abilities that its pages and its Delete action call: `Create` for its create page, `Update` for its edit page and for its View page when `View` is unset, and `Delete` for a Delete action. An ability that such a policy leaves out is one that nobody has. The list leaves it out of what each user may do with each record, an action that `Panel.ResourcesFunc` adds stays off the rows when it asks for that ability, as it asks for `Update` unless its `Ability` names another, and a request for it answers `404`.
 
 ## Match abilities to requests
 
@@ -68,7 +68,7 @@ Creating a record through a relationship select checks the related resource's po
 
 ## List the abilities that the panel checks
 
-`Panel.Abilities` lists every ability that the panel's policies and pages decide, for a screen of what each role may do or an audit of a release. For each resource it lists the abilities that its policy sets among those that the resource's pages, writes and built-in actions call: `view_any`, `create`, `view` when `View` is set, `update`, `delete`, `restore` and `force_delete` for a resource that soft-deletes, `export` and `import` for one that exports or imports, and `reorder` for a reorderable table. A store's resource whose policy leaves out an ability has no entry for it. For each schema page it lists its access, named by its title, such as `Settings::authorize`, or by the name that the page's `AccessAbility` gives, and for each custom page its own `Authorize`, named by its component, such as `ReportsPage::authorize`. Your plugins' resources and pages are among them.
+`Panel.Abilities` lists every ability that the panel's policies and pages decide, for a screen of what each role may do or an audit of a release. For each resource it lists the abilities that its policy sets among those that the resource's pages, writes and built-in actions call: `view_any`, `create`, `view` when `View` is set, `update`, `delete`, `restore` and `force_delete` for a resource that soft-deletes, `export` and `import` for one that exports or imports, and `reorder` for a reorderable table. A store's resource whose policy leaves out an ability has no entry for it. For each [schema page](../pages/schema-pages.md) it lists its access, named by its title, such as `Settings::authorize`, or by the name that the page's `AccessAbility` gives, and for each [custom page](../pages/custom-pages.md) its own `Authorize`, named by its component, such as `ReportsPage::authorize`. Your plugins' resources and pages are among them.
 
 This report lists each ability with what it allows a member of the team:
 
@@ -92,7 +92,7 @@ A hook answers in its policy's place and nowhere else. The query scope and the t
 
 ### Grants that a roles table keeps
 
-A roles plugin answers from its own tables through this hook, and relates them to your user by its key, `AuthIdentifier`, never by its type. The plugin's hook names a permission after the ability, such as `ProductPolicy::update`, and its role editor lists `Panel.Abilities`. It adds **Assign roles** to your users resource through `Panel.ResourcesFunc`, whose function receives each of the panel's resources as a `halogen.PanelResource` and picks that resource out by its slug in `resource.Labels().Slug`.
+A roles plugin answers from its own tables through this hook, and relates them to your user by its key, `AuthIdentifier`, never by its type. The plugin's hook names a permission after the ability, such as `ProductPolicy::update`, and its role editor lists `Panel.Abilities`. It adds **Assign roles** to your users resource through [`Panel.ResourcesFunc`](list-page.md#add-actions-and-columns-to-every-resource), whose function receives each of the panel's resources as a `halogen.PanelResource` and picks that resource out by its slug in `resource.Labels().Slug`.
 
 ## Troubleshooting
 

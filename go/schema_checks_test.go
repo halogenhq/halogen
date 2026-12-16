@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -58,6 +59,35 @@ func TestAPanelRefusesAnIconItCantDrawBesideAFieldsHint(t *testing.T) {
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(books))
 	if want := `the admin panel's books resource names the icon "not-a-lucide-icon", which isn't one of Lucide ` + schema.LucideVersion + `'s`; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
+func TestAPanelRefusesANavigationIconItCantDraw(t *testing.T) {
+	books := colored(schema.ColorPrimary, schema.IconBookOpen).
+		NavigationIcon("no-such-book").
+		NavigationActiveIcon("no-such-open-book").
+		Cluster(halogen.NewCluster("Shelf").NavigationIcon("no-such-shelf"))
+	message := boot(t, halogen.NewPanel("admin", everyone).
+		Resources(books).
+		Pages(halogen.NewPage[preferences]("Preferences", everyone).NavigationIcon("no-such-sliders")).
+		Dashboards(panels.NewDashboard[struct{}]("desk").NavigationIcon("no-such-desk")))
+	for _, want := range []string{
+		`the admin panel's books resource names the icon "no-such-book", which isn't one of Lucide`,
+		`the admin panel's books resource names the icon "no-such-open-book"`,
+		`the admin panel's shelf cluster names the icon "no-such-shelf"`,
+		`preferences page names the icon "no-such-sliders"`,
+		`names the icon "no-such-desk"`,
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+
+	err := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		CustomPages(halogen.NewCustomPage(tallyPage{new(int)}).NavigationIcon("no-such-tally")).
+		Check()
+	if want := `the admin panel's tally page names the icon "no-such-tally"`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot error doesn't say %q: %v", want, err)
 	}
 }
 

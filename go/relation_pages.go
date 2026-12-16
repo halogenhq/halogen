@@ -412,6 +412,13 @@ func (mp *managed) headerSchema(r *web.Request) ([]schema.ActionItem, error) {
 			return nil, err
 		}
 		shown[i].Action.Schema = []schema.Component{component}
+		if item.Action.Builtin == bind.BuiltinAttach && mp.manager.joinForm != nil {
+			joined, err := mp.manager.joinSchema(r)
+			if err != nil {
+				return nil, err
+			}
+			shown[i].Action.Schema = append(shown[i].Action.Schema, joined...)
+		}
 	}
 
 	return shown, nil
@@ -720,6 +727,13 @@ func (pg *resourcePages) relationLink(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// Validating reads the body into the request's input, and leaves it to read again.
+	var joined db.Values
+	if action.Builtin == bind.BuiltinAttach && mp.manager.joinForm != nil {
+		if joined, err = mp.manager.joinValues(r); err != nil {
+			return web.Fail(err)
+		}
+	}
 	keys, err := linkedKeys(r)
 	if err != nil {
 		return web.Fail(err)
@@ -727,7 +741,7 @@ func (pg *resourcePages) relationLink(r *web.Request) *web.Response {
 	err = db.Transaction(r, func(ctx context.Context) error {
 		r := r.WithContext(ctx)
 		for _, key := range keys {
-			if err := mp.link(r, action, key); err != nil {
+			if err := mp.link(r, action, key, joined); err != nil {
 				return err
 			}
 		}
@@ -784,7 +798,7 @@ func (mp *managed) linkable(r *web.Request, action *bind.Action, search string) 
 	return mp.resource.linkable(r, action, search)
 }
 
-func (mp *managed) link(r *web.Request, action *bind.Action, key string) error {
+func (mp *managed) link(r *web.Request, action *bind.Action, key string, joined db.Values) error {
 	record, err := mp.resource.lockLinkable(r, action, key)
 	if err != nil {
 		return err
@@ -795,7 +809,7 @@ func (mp *managed) link(r *web.Request, action *bind.Action, key string) error {
 	if err := mp.resource.authorize(r, schema.RecordAbilityUpdate, record); err != nil {
 		return err
 	}
-	if err := mp.resource.linkRecord(r, action.Builtin, record); err != nil {
+	if err := mp.resource.linkRecord(r, action.Builtin, record, joined); err != nil {
 		if action.Builtin == bind.BuiltinAttach && !action.Picker.AllowDuplicates && lostRace(err) {
 			return invalidRecord()
 		}

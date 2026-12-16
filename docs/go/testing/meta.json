@@ -17,6 +17,8 @@
     "extensions",
     "tenancy",
     "http-api",
-    "browser-tests"
+    "browser-tests",
+    "---Reference---",
+    "reference"
   ]
 }

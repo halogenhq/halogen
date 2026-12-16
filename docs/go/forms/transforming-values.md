@@ -14,13 +14,13 @@ filament: State casting and mutation
 
 Transform form values at the stage where display, validation or persistence needs the transformed result.
 
-Before you start, read the [value lifecycle](form-state.md) and choose whether your rule should validate the original or the transformed value.
+Before you start, read [Form values and their lifecycle](form-state.md), and decide whether your [rules](validation-rules.md) should check the original value or the transformed one.
 
 ## Fill a field from others
 
-Use `DeriveFrom` on a text input or a textarea to follow another text field of the form. `schema.DeriveTransformSlug`, `DeriveTransformCopy`, `DeriveTransformLowercase`, `DeriveTransformUppercase` and `DeriveTransformTrim` run in the browser, with no request. An edit of the field by hand stops it following; a stored value that differs from the derivation starts in that state. `DeriveFromTemplate` takes one field for each `{}` of its template and writes `{{` or `}}` for a literal brace; a template whose `{}` don't match its fields stops the boot.
+Use `DeriveFrom` on a text input or a textarea to follow another text field of the form. `schema.DeriveTransformSlug`, `DeriveTransformCopy`, `DeriveTransformLowercase`, `DeriveTransformUppercase` and `DeriveTransformTrim` run in the browser, with no request. An edit of the field by hand stops it following, and a stored value that differs from the derivation starts in that state. `DeriveFromTemplate` takes one field for each `{}` of its template, and `{{` or `}}` write a literal brace. A template whose `{}` don't match its fields stops the boot.
 
-Slug derivation keeps lowercase letters, marks and digits of every script and joins runs of words with dashes. It doesn't transliterate accents: Café Crème gives `café-crème`. Your pattern must accept what the derivation writes. A client action from `action.NewSetClientAction` lets the user derive a field again once they've edited it.
+Slug derivation keeps lowercase letters, marks and digits of every script, and joins runs of words with dashes. It doesn't transliterate accents: Café Crème gives `café-crème`. Your pattern must accept what the derivation writes. A client action from `action.NewSetClientAction` lets the user derive a field again once they've edited it.
 
 ::include[../../../go/examples/shop/docs/forms/transforming-values/admin/products.go#forms/transforming-values/1]{meta='title="admin/products.go"'}
 
@@ -48,7 +48,7 @@ Use `MutateDehydratedStateFunc` after validation to change the valid value as a 
 
 ## Change the value a page shows
 
-`AfterStateHydrated` changes a loaded value, and a create page's default, as a value of the column's type. `FormatStateFunc` then changes its JSON value on the edit and View pages; it doesn't format the create page's defaults. Pair a format with a `DehydrateStateFunc` when the page shows another unit or shape than storage. A stored value that the typed hook can't decode fails the page with a server error.
+`AfterStateHydrated` changes a loaded value, and a create page's default, as a value of the column's type. `FormatStateFunc` then changes its JSON value on the edit and View pages, and leaves the create page's defaults alone. Pair a format with a `DehydrateStateFunc` when the page shows another unit or shape than storage. A stored value that the typed hook can't decode fails the page with a server error.
 
 ::include[../../../go/examples/shop/docs/forms/transforming-values/admin/sku.go#forms/transforming-values/6]{meta='title="admin/sku.go"'}
 
@@ -58,11 +58,11 @@ A parcel's weight reads in kilograms while its input holds grams, which the rule
 
 ## The order of the steps
 
-On load, typed hydration comes before JSON formatting. On submit, character removal comes before trimming, then JSON dehydration, then validation; typed mutation follows validation. Repeated calls of a hook run in the order you declare them. [Form values and their lifecycle](form-state.md) places those stages in the whole resource write. An action's modal takes the same steps on its input before its handler runs.
+On load, typed hydration comes before JSON formatting. On submit, character removal comes first, then trimming, JSON dehydration and validation, and typed mutation follows validation. Repeated calls of a hook run in the order you declare them. [Form values and their lifecycle](form-state.md) places those stages in the whole resource write. An action's modal takes the same steps on its input before its handler runs.
 
 ## Change several values at once
 
-Use the resource's hooks when a change needs several fields or the record. `MutateBeforeFill` prepares the values that the edit page loads; `MutateBeforeCreate` and `MutateBeforeSave` change the values that a write takes, through `FormData`'s `Get` and `Set`. A value set from the creating user alone belongs in `Hidden.FillOnCreateFunc`.
+Use the resource's [lifecycle hooks](../resources/lifecycle-hooks.md) when a change needs several fields or the record. `MutateBeforeFill` prepares the values that the edit page loads, and `MutateBeforeCreate` and `MutateBeforeSave` change the values that a write takes, through `FormData`'s `Get` and `Set`. A value set from the creating user alone belongs in [Hidden](hidden.md)'s `FillOnCreateFunc`.
 
 ## Troubleshooting
 
@@ -87,5 +87,6 @@ A pattern of ASCII letters alone refuses accented and non-Latin slugs. Use the U
 ## See also
 
 - Explanation: [Form values and their lifecycle](form-state.md)
-- Reference: [TextInput](text-input.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Reference: [Validation rules](validation-rules.md)
+- How-to: [Run code around a write](../resources/lifecycle-hooks.md)
+- Testing: [Test forms](../testing/forms.md)

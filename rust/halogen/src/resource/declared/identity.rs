@@ -93,7 +93,7 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
     }
 
     fn cluster(&self) -> Option<ClusterInfo> {
-        self.parts.facts.cluster.clone()
+        self.parts.facts.cluster
     }
 
     fn is_simple(&self) -> bool {
@@ -131,7 +131,7 @@ impl<U: PanelUser> ResourceNavigation<U> for DeclaredResource<'_, U> {
     }
 
     fn navigation_parent_item(&self) -> Option<NavigationParent> {
-        self.parts.facts.navigation.parent_item.clone()
+        self.parts.facts.navigation.parent_item
     }
 
     fn navigation_active_icon(&self) -> Option<Icon> {
@@ -159,7 +159,7 @@ impl<U: PanelUser> ResourceNavigation<U> for DeclaredResource<'_, U> {
 
 impl<U: PanelUser> ResourceTenancy for DeclaredResource<'_, U> {
     fn tenant_ownership(&self) -> TenantOwnership {
-        self.parts.facts.tenant_ownership.clone()
+        self.parts.facts.tenant_ownership
     }
 
     fn requires_tenant_subscription(&self) -> Option<bool> {

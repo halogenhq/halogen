@@ -263,12 +263,12 @@ func TestThePageThatRegistersATenantUploadsOutsideAnyTenant(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel.Renderer(renderer)}}, laraveltest.FakeDisk("local", "public"))
 	member := client.ActingAs(&editor{ID: 1}).WithHeader("Accept", "application/json")
 
-	response := member.Upload("/admin/uploads", url.Values{"page": {"register-magazine"}, "field": {"logo"}}, webtest.FakeImage("file", "logo.png", 64, 64)).AssertOK()
+	response := member.Upload("/admin/uploads?"+url.Values{"page": {"register-magazine"}, "field": {"logo"}}.Encode(), nil, webtest.FakeImage("file", "logo.png", 64, 64)).AssertOK()
 	if !strings.Contains(response.Body, `"token":`) {
 		t.Errorf("the upload answered %s", response.Body)
 	}
-	member.Upload("/admin/uploads", url.Values{"page": {"register-magazine"}, "field": {"name"}}, webtest.FakeImage("file", "logo.png", 64, 64)).AssertNotFound()
-	member.Upload("/admin/uploads", url.Values{"resource": {"articles"}, "field": {"title"}}, webtest.FakeImage("file", "logo.png", 64, 64)).AssertNotFound()
+	member.Upload("/admin/uploads?"+url.Values{"page": {"register-magazine"}, "field": {"name"}}.Encode(), nil, webtest.FakeImage("file", "logo.png", 64, 64)).AssertNotFound()
+	member.Upload("/admin/uploads?"+url.Values{"resource": {"articles"}, "field": {"title"}}.Encode(), nil, webtest.FakeImage("file", "logo.png", 64, 64)).AssertNotFound()
 }
 
 func TestATenantsRecordsAreQueriedUnderATenantAlone(t *testing.T) {

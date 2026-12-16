@@ -13,7 +13,7 @@ prerequisites:
 filament: Forms
 ---
 
-Forms collect the values your panel users create or edit. Bind fields to a model's fields for record data, and to a struct's fields for the values an action or a page receives. Declare compatible fields, compose their layout and put constraints beside the input they validate.
+Choose the type that receives the user's answers. For a [resource](../resources/index.md), bind fields to the model's fields that you want to write. For an action modal, a schema page or a dashboard's filters, bind them to the fields of a struct of your own.
 
 ```mermaid
 flowchart LR
@@ -23,40 +23,45 @@ flowchart LR
     Check --> Write[Model write]
 ```
 
-The server authorizes each submission, resolves field access and expressions, validates the participating values and writes only the columns that the form's fields write. A control's appearance does not grant write access.
+The browser draws the form and keeps track of edits. On submit, Halogen checks the user's access, resolves field access and expressions, and validates the values that the user may write. It writes only the columns that the form's fields write, and only after those checks pass. A control's look grants no write access.
 
 ## Declare a resource form
 
-The resource's `Form` takes a function that receives a probe of the model, here a `*models.Customer`, and returns a `*form.Form` of fields and layouts. Create and Edit share the declaration; View shows read-only values unless the resource defines an infolist.
+The resource's `Form` takes a function that receives a probe of the model, here a `*models.Customer`, and returns a `*form.Form` of fields and layouts. `Customers` uses Shop's customer policies and titles a record by its name. Its table lists customers by searchable name.
 
 ::include[../../../go/examples/shop/docs/forms/index/admin/customers.go#forms/index/2]{meta='title="admin/customers.go"'}
 
-Each constructor takes a pointer to a field of the probe and is generic over its type, so the compiler refuses a field of the wrong kind: `form.NewToggle` takes a `bool`, and `form.NewTextInput` text or a number. What a setter asks of its field is checked when the panel registers, and the application refuses to start with every problem named. `MinValue` on the customer's name, a text field, fails the boot with `the name field is text, which MinValue, MaxValue and Step can't bound: use MinLength and MaxLength`. [Types, boot checks and request checks](../concepts/type-safety.md#what-the-boot-check-catches) lists what each layer catches. Read [Form values and their lifecycle](form-state.md) before choosing defaults or transformation hooks.
+Create and Edit share the four inputs. Name, email and country are required. The email must be unique, and the optional phone number takes up to 32 characters. View shows the form read-only unless the resource defines an infolist.
 
-An action's input is a struct of its own, and its `Definition.Schema` returns the modal's fields over a probe of that struct; [Write an action](../actions/write-an-action.md) declares an action with its input type. A schema page binds its form to its data struct, and a dashboard its filters to a struct of their own. Layouts adapt to their container, including modal and narrow-screen forms.
+Each constructor takes a pointer to a field of the probe and is generic over its type, so the compiler refuses a field of the wrong kind: `form.NewToggle` takes a `*bool`, and `form.NewTextInput` text or a number. What a setter asks of its field is checked when the panel registers, and the application refuses to start with every problem named. `MinValue` on the customer's name, a text field, fails the boot with `the name field is text, which MinValue, MaxValue and Step can't bound: use MinLength and MaxLength`. [Types, boot checks and request checks](../concepts/type-safety.md#what-the-boot-check-catches) lists what each layer catches.
+
+An action's input is a struct of its own, and its `Definition.Schema` returns the modal's fields over a probe of that struct, as [Ask for input in a modal](../actions/modals.md) shows. A schema page binds its form to its data struct, and a dashboard its filters to a struct of their own. Read [Form values and their lifecycle](form-state.md) to see when Halogen fills fields and checks submissions.
 
 ## Guides
 
 - [Validate input](validation.md) and word field errors.
-- [Show, hide and disable fields](expressions.md) with shared expressions.
+- [Show, hide and disable fields](expressions.md) as values change.
+- [Make options follow other fields](dependent-options.md) or [react to input on the server](live-fields.md).
+- [Control who sees and changes a field](field-authorization.md) with policy abilities.
 - [Transform values on the way in and out](transforming-values.md).
+- [Add inputs the record doesn't store](extra-inputs.md) for resource hooks.
+- [Keep drafts and autosave](drafts-and-autosave.md) on long forms.
+- [Select parents and related records from a tree](tree-selects.md).
 
 ## Reference
 
-Start with [Field basics](field-basics.md) and [Form actions](form-actions.md).
+[Field basics](field-basics.md) covers the options that fields share. Look up constraints in [Validation rules](validation-rules.md) and buttons in [Form actions](form-actions.md).
 
-Text: [TextInput](text-input.md).
-
-Choices: [CheckboxList](checkbox-list.md), [Toggle](toggle.md).
-
-Dates and numbers: [DateRangePicker](date-range-picker.md), [Slider](slider.md).
-
-Files and content: [FileUpload](file-upload.md), [MarkdownEditor](markdown-editor.md), [CodeEditor](code-editor.md).
-
-Lists: [TagsInput](tags-input.md), [KeyValue](key-value.md).
+- Enter text with [TextInput](text-input.md), [Textarea](textarea.md) or [OneTimeCodeInput](one-time-code-input.md). Use [Hidden](hidden.md) for values without a visible control.
+- Offer choices with [Select](select.md), [CheckboxList](checkbox-list.md), [Radio](radio.md) or [ToggleButtons](toggle-buttons.md). Use [Toggle](toggle.md) or [Checkbox](checkbox.md) for a flag.
+- Pick dates and times with [DateTimePicker and DatePicker](date-time-picker.md), [DateRangePicker](date-range-picker.md) or [TimePicker](time-picker.md).
+- Choose a color with [ColorPicker](color-picker.md) or set a number with [Slider](slider.md).
+- Collect files with [FileUpload](file-upload.md). Edit content with [RichEditor](rich-editor.md), [MarkdownEditor](markdown-editor.md) or [CodeEditor](code-editor.md).
+- Store collections with [TagsInput](tags-input.md), [KeyValue](key-value.md), [Repeater](repeater.md) or [Builder](builder.md).
 
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Reference: [Grid, Flex and container sizes](../layouts/grid-and-flex.md)
-- How-to: [Write an action](../actions/write-an-action.md)
+- How-to: [Compose sections, columns and tabs](../layouts/compose.md)
+- How-to: [Ask for input in a modal](../actions/modals.md)
+- Testing: [Test forms](../testing/forms.md)

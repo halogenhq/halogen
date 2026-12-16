@@ -22,7 +22,7 @@ filament: KeyValue
 
 **Binds to:** a `db.JSON[map[string]string]` field, and a pointer to one for a nullable column.
 
-**Checked at boot:** the field's type. Create starts with no pairs. The browser leaves out rows with a blank key and keeps the last row when a key repeats. A map keeps no order of its rows; use a repeater for ordered items.
+**Checked at boot:** the field's type. Create starts with no pairs. The browser leaves out rows with a blank key and keeps the last row when a key repeats. A map keeps no order of its rows, so use a [repeater](repeater.md) when order matters.
 
 <details>
 <summary>Boot error</summary>
@@ -41,18 +41,18 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 |---|---|---|---|
 | [Key column label](#key_label) | `KeyLabel` | `string` or an `i18n.Label` | Replace the key column's label. |
 | [Value column label](#value_label) | `ValueLabel` | `string` or an `i18n.Label` | Replace the value column's label. |
-| [Empty key hint](#key_placeholder) | `KeyPlaceholder` | `string` or an `i18n.Label` | Show example text in an empty key input without storing that text. |
-| [Empty value hint](#value_placeholder) | `ValuePlaceholder` | `string` or an `i18n.Label` | Show example text in an empty value input without storing that text. |
-| [Insertion controls](#without_adding) | `WithoutAdding` | nothing | Remove the controls that add rows. |
-| [Removal controls](#without_deleting) | `WithoutDeleting` | nothing | Remove the controls that delete rows. |
-| [Fixed keys](#without_editing_keys) | `WithoutEditingKeys` | nothing | Make existing keys read-only while leaving their values editable. |
-| [Fixed values](#without_editing_values) | `WithoutEditingValues` | nothing | Make values read-only while leaving keys editable. |
+| [Empty key hint](#key_placeholder) | `KeyPlaceholder` | `string` or an `i18n.Label` | Show example text in an empty key input. |
+| [Empty value hint](#value_placeholder) | `ValuePlaceholder` | `string` or an `i18n.Label` | Show example text in an empty value input. |
+| [Insertion controls](#without_adding) | `WithoutAdding` | None | Remove the controls that add rows. |
+| [Removal controls](#without_deleting) | `WithoutDeleting` | None | Remove the controls that delete rows. |
+| [Fixed keys](#without_editing_keys) | `WithoutEditingKeys` | None | Make existing keys read-only and leave their values editable. |
+| [Fixed values](#without_editing_values) | `WithoutEditingValues` | None | Make values read-only and leave keys editable. |
 
-The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form). `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the label and access of the whole map. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Labels
 
-Labels name the two columns of rows, and hints show the kind of text each takes. Each is words or a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog).
+Column labels say what each half of a row holds, and hints give examples until the user types. Each takes words or a label of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog).
 
 ### Key column label [#key_label]
 
@@ -80,7 +80,7 @@ Labels name the two columns of rows, and hints show the kind of text each takes.
 
 ## What the user may change
 
-These setters limit editing in the browser. When the whole map must stay as it is, make the field read-only with `Disabled`, or for some users with `EditableFor`, which the server enforces.
+These setters limit editing in the browser. To keep the whole map as it is, make the field read-only with `Disabled`, or for some users with `EditableFor`, which the server enforces, as [Control who sees and changes a field](field-authorization.md) shows.
 
 ### Insertion controls [#without_adding]
 
@@ -102,7 +102,7 @@ These setters limit editing in the browser. When the whole map must stay as it i
 
 ### Fixed values [#without_editing_values]
 
-`WithoutEditingValues` makes the values read-only and leaves the keys editable. To let the user change the values of the specifications that a product lists, and nothing else, combine the three setters before it instead:
+`WithoutEditingValues` makes the values read-only and leaves the keys editable. To let the user change only the values of the specifications that a product lists, combine the three setters before it instead:
 
 ::include[../../../go/examples/shop/docs/forms/key-value/admin/products.go#forms/key-value/3]{meta='title="admin/products.go"'}
 
@@ -110,13 +110,13 @@ These setters limit editing in the browser. When the whole map must stay as it i
 
 ## Testing
 
-Submit an accepted value, then read the record again to check what was saved. An update validates the whole form, so send every field that the edit page sends. A save goes to the record's edit page, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirectContains`:
+Submit an accepted value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. A save goes to the record's Edit page, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirectContains`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/key-value/tests/products_test.go#forms/key-value/4]{meta='title="tests/products_test.go"'}
 
 ## See also
 
-- Reference: [CodeEditor](code-editor.md)
-- Reference: [CheckboxList](checkbox-list.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Reference: [Flash data, validation and errors](../../shared/flash-and-errors.md)
+- How-to: [Validate input](validation.md)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
+- Testing: [Test forms](../testing/forms.md)

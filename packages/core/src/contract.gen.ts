@@ -13690,7 +13690,7 @@ export interface SubNavigationItem {
  */
 export type FileFieldValue = string | string[] | null;
 /**
- * The multipart form of `POST {panel}/uploads`, beside its `file`: what the upload is for and the field that takes the file. A field in a repeater item or a builder block is named by its path, such as `speakers.headshot`.
+ * The query string of `POST {panel}/uploads`, whose multipart form holds the `file` alone: what the upload is for and the field that takes the file, which the server authorizes before it reads the body. A field in a repeater item or a builder block is named by its path, such as `speakers.headshot`.
  *
  * This interface was referenced by `HalogenContractV1Uploads`'s JSON-Schema
  * via the `definition` "UploadRequest".

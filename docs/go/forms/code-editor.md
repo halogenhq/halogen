@@ -39,10 +39,10 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Syntax highlighting](#language) | `Language` | `schema.Language` | Choose a language for highlighting. |
-| [Initial value](#default) | `Default` | `string` | Use a fixed Create value, including when a writable field is omitted from the create request. |
+| [Syntax highlighting](#language) | `Language` | `schema.Language` | Choose the highlighting language. |
+| [Initial value](#default) | `Default` | `string` | Seed the editor on Create. |
 
-The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form). `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `VisibleFor`. [Validation rules](validation-rules.md#text-rules) gives the JSON rule's message, and `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Code
 
@@ -64,13 +64,13 @@ Choose highlighting for what the user writes. A `db.JSON` column validates JSON 
 
 ## Testing
 
-Submit an accepted value and a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the edit page sends. `PatchJSON` answers invalid input with `422` and the errors by field, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertInvalid`:
+Submit an accepted value and a rejected value, then read the record again to check what was saved. An update validates the whole form, so send every field that the Edit page sends. `PatchJSON` answers invalid input with `422` and the errors by field, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertInvalid`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/code-editor/tests/products_test.go#forms/code-editor/4]{meta='title="tests/products_test.go"'}
 
 ## See also
 
-- Reference: [KeyValue](key-value.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
-- Reference: [Flash data, validation and errors](../../shared/flash-and-errors.md)
+- How-to: [Validate input](validation.md)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
+- Testing: [Test forms](../testing/forms.md)

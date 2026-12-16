@@ -85,6 +85,7 @@ import (
 	databasenotifications "shop/docs/notifications/database/admin"
 	cancelled "shop/docs/notifications/database/notifications"
 	notificationoptions "shop/docs/notifications/reference/notifications"
+	definition "shop/docs/resources/definition/admin"
 	editpage "shop/docs/resources/edit-page/admin"
 	resources "shop/docs/resources/index/admin"
 	listpageactions "shop/docs/resources/list-page/actions"
@@ -146,6 +147,8 @@ var scenes = map[string]func() resource{
 	"layouts/tabs/5":        product(layouttabs.InlineLabelsForm),
 	"layouts/tabs/6":        product(layouttabs.PublicDetailsForm),
 	"layouts/tabs/7":        product(layouttabs.GreenBadgeForm),
+	"layouts/tabs/8":        order(layouttabs.ItemsTabForm),
+	"layouts/wizard/1":      func() resource { return wizard.Orders() },
 	"layouts/wizard/2":      order(wizard.ReviewFirstForm),
 	"layouts/content/1":     func() resource { return content.Orders() },
 	"layouts/content/2":     order(content.AddressCheckForm),
@@ -463,6 +466,11 @@ var scenes = map[string]func() resource{
 			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Phone).Tel()) }).
 			Table(func(c *models.Customer) *table.Table { return table.New(textinputcolumn.Phone(c)) })
 	},
+	"tables/text-input-column/7": func() resource {
+		return products().
+			Form(func(p *models.Product) *form.Form { return form.New(form.NewTextInput(&p.Price)) }).
+			Table(func(p *models.Product) *table.Table { return table.New(textinputcolumn.Price(p)) })
+	},
 	"tables/text-input-column/8": func() resource {
 		return customers().
 			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Email).Email()) }).
@@ -485,6 +493,7 @@ var inputScenes = map[string]func() resource{
 }
 
 var pageScenes = map[string]pageScene{
+	"resources/definition/1":       {func() resource { return definition.Orders() }, "orders", "number"},
 	"resources/edit-page/5":        {func() resource { return editpage.Orders() }, "orders", "number"},
 	"resources/edit-page/7":        {func() resource { return editpage.SectionedProducts() }, "products", "slug"},
 	"resources/index/2":            {func() resource { return resources.Customers() }, "customers", ""},
@@ -541,6 +550,12 @@ type pageScene struct {
 	resource func() resource
 	path     string
 	key      string
+}
+
+// The resources whose records a page's sample relates to, which its panel
+// registers beside it.
+var besides = map[string][]func() resource{
+	"resources/definition/1": {func() resource { return resources.Customers() }},
 }
 
 type resource = halogen.PanelResource[models.User]
@@ -607,7 +622,11 @@ func TestEachPreviewedPageDrawsItsPreview(t *testing.T) {
 			}
 			read(t, filepath.Join(previews, id+".json"), &scene)
 			client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-				panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(sample.resource())
+				registered := []resource{sample.resource()}
+				for _, beside := range besides[id] {
+					registered = append(registered, beside())
+				}
+				panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(registered...)
 				options.Packages = []laravel.Package{panel}
 			}))
 			admin := client.Create(factories.User)

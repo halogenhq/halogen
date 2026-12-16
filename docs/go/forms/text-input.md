@@ -22,12 +22,12 @@ filament: TextInput
 
 **Binds to:** a field of text, of a signed or unsigned integer type, of `float32` or `float64`, a `numeric.Decimal`, a `uuid.UUID` or a `netip.Addr`, a type defined over text or a number, such as a `string` enum, and a pointer to any of them for a nullable column. Go's compiler refuses a field of another type, since `NewTextInput` takes a `*V` whose `V` satisfies `form.Scalar`.
 
-**Checked at boot:** what the setters ask of the column. A text column refuses `MinValue`, `MaxValue`, `Step`, `MultipleOf` and the comparisons with another field; a number column refuses `Email`, `Password`, `Tel`, `URL`, `IP`, `IPv4`, `IPv6` and `UUID`; `Revealable` and `CurrentPassword` need `Password`. A `crypt.Encrypted` column takes no field at all, since its value never leaves the server. The server binds the input into the column's type before it validates it.
+**Checked at boot:** what the setters ask of the column. A text column refuses `MinValue`, `MaxValue`, `Step`, `MultipleOf` and the comparisons with another field. A number column refuses `Email`, `Password`, `Tel`, `URL`, `IP`, `IPv4`, `IPv6` and `UUID`. `Revealable` and `CurrentPassword` need `Password`. A `crypt.Encrypted` column takes no field at all, since its value never leaves the server. The server binds the input into the column's type before it validates it.
 
 <details>
 <summary>Boot error</summary>
 
-`laravel.New` returns, for Shop with a minimum value on a customer's name:
+For Shop with a minimum value on a customer's name, `laravel.New` returns:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its form: the form's component 1: the name field is text, which MinValue, MaxValue and Step can't bound: use MinLength and MaxLength
@@ -51,11 +51,11 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Minimum value](#min_value) | `MinValue` | `float64` | Sets an inclusive lower bound, which the server checks as well as the control. |
 | [Maximum value](#max_value) | `MaxValue` | `float64` | Sets an inclusive upper bound, which the server checks as well as the control. |
 | [Movement increment](#step) | `Step` | `float64` | Sets the amount that one move of the control adds or takes away. |
-| [Required multiples](#multiple_of) | `MultipleOf` | a number | Requires a multiple of the divisor on the server. |
-| [Greater than another field](#gt) | `GT` | a pointer to another number field | Requires a number greater than the other field's. |
-| [At least another field](#gte) | `GTE` | a pointer to another number field | Requires a number greater than or equal to the other field's. |
-| [Less than another field](#lt) | `LT` | a pointer to another number field | Requires a number less than the other field's. |
-| [At most another field](#lte) | `LTE` | a pointer to another number field | Requires a number less than or equal to the other field's. |
+| [Required multiples](#multiple_of) | `MultipleOf` | A number | Requires a multiple of the divisor on the server. |
+| [Greater than another field](#gt) | `GT` | A pointer to another number field | Requires a number greater than the other field's. |
+| [At least another field](#gte) | `GTE` | A pointer to another number field | Requires a number greater than or equal to the other field's. |
+| [Less than another field](#lt) | `LT` | A pointer to another number field | Requires a number less than the other field's. |
+| [At most another field](#lte) | `LTE` | A pointer to another number field | Requires a number less than or equal to the other field's. |
 | [Leading text](#prefix) | `Prefix` | `string` or an `i18n.Label` | Shows text before the control, outside the submitted value. |
 | [Trailing text](#suffix) | `Suffix` | `string` or an `i18n.Label` | Shows text after the control, outside the submitted value. |
 | [Leading icon](#prefix_icon) | `PrefixIcon` | `schema.Icon` | Draws an icon before the value, after any leading text. |
@@ -63,8 +63,8 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Copy button](#copyable) | `Copyable` | None | Adds a button that copies the value to the clipboard. |
 | [Leading server action](#prefix_action) | `PrefixAction` | `action.NewFormAction(...)` | Places a form action inside the box, before the input. |
 | [Trailing server action](#suffix_action) | `SuffixAction` | `action.NewFormAction(...)` | Places a form action inside the box, after the input. |
-| [Leading browser action](#prefix_client_action) | `PrefixAction` | a client action | Places a client action inside the box, before the input. |
-| [Trailing browser action](#suffix_client_action) | `SuffixAction` | a client action | Places a client action inside the box, after the input, such as one that derives a slug from a name. |
+| [Leading browser action](#prefix_client_action) | `PrefixAction` | A client action | Places a client action inside the box, before the input. |
+| [Trailing browser action](#suffix_client_action) | `SuffixAction` | A client action | Places a client action inside the box, after the input, such as one that derives a slug from a name. |
 | [Input masks](#mask) | `Mask` | `schema.Mask` | Writes a sum with fixed separators, or text of a fixed shape. |
 | [Suggested text](#datalist) | `Datalist` | `...string` | Suggests values while accepting others. |
 | [Touch-keyboard capitalization](#autocapitalize) | `Autocapitalize` | `schema.Autocapitalize` | Asks a touch keyboard for words, sentences, characters or no capitals. |
@@ -72,12 +72,12 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Whitespace removal](#trim) | `Trim` | None | Removes the whitespace around the text before validation. |
 | [Preserved whitespace](#without_trim) | `WithoutTrim` | None | Keeps the whitespace around the text, whatever the panel's `FormDefaults` say. |
 | [Character removal](#strip_characters) | `StripCharacters` | `...string` | Removes each of the characters before trimming and validation. |
-| [Derived text](#derive_from) | `DeriveFrom` | a pointer to another field, a `schema.DeriveTransform` | Fills the text from another field as the user types it. |
-| [Text from a template](#derive_from_template) | `DeriveFromTemplate` | a template and pointers to fields | Combines several fields in a template. |
-| [Initial value](#default) | `Default` | a value of the column's type | Starts the create page with a value, which a create also writes when the request leaves the field out. |
+| [Derived text](#derive_from) | `DeriveFrom` | A pointer to another field, a `schema.DeriveTransform` | Fills the text from another field as the user types it. |
+| [Text from a template](#derive_from_template) | `DeriveFromTemplate` | A template and pointers to fields | Combines several fields in a template. |
+| [Initial value](#default) | `Default` | A value of the column's type | Starts the create page with a value, which a create also writes when the request leaves the field out. |
 | [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (V, error)` | Works the create page's value out for the request, such as from its user. |
 
-The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form), with the text's `MaxLength`, `MinLength` and `Regex`, and `IP`, `IPv4`, `IPv6` and `UUID`, which require an address or a UUID in a text column. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`. [Validation rules](validation-rules.md#text-rules) lists the text's `MaxLength`, `MinLength` and `Regex`, and `IP`, `IPv4`, `IPv6` and `UUID`, which require an address or a UUID in a text column. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Kinds of input
 
@@ -109,7 +109,7 @@ The column chooses numeric or text entry. A `uuid.UUID` column requires a UUID, 
 
 ### Password entry [#password]
 
-`Password` masks the typed text and never fills the input with the record's value. Its column may be tagged `json:"-"`, as a password's hash is, so that neither the record's JSON nor the page's props carry it. A blank submission isn't written, so leaving the field empty on the edit page keeps the current password. A password keeps its whitespace, whatever the trimming.
+`Password` masks the typed text and never fills the input with the record's value. Its column may be tagged `json:"-"`, as a password's hash is, so that neither the record's JSON nor the page's props carry it. A blank submission isn't written, so leaving the field empty on the edit page keeps the current password. A password keeps its whitespace, whatever the trimming, and stays out of the form's remembered drafts. The team member's password below is required on create, at least 12 characters long:
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/6]{meta='title="admin/team.go"'}
 
@@ -125,7 +125,9 @@ The column chooses numeric or text entry. A `uuid.UUID` column requires a UUID, 
 
 ### Current password verification [#current_password]
 
-`CurrentPassword` checks a filled value against the password of the user who saves a resource's form, once the rest of the input is valid, and never writes it. A user has five tries a minute, which a Precognition request doesn't spend. Add `Required` to refuse an empty value. It needs `Password`, and asks the browser for the current password. An action's modal doesn't check it.
+`CurrentPassword` checks a filled value against the password of the user who saves the form, once the rest of the input is valid, and never writes it. A wrong one fails with "The password is incorrect." A resource's form, a schema page and a record page check it, and an action's modal doesn't. A user has five tries a minute, which a Precognition request doesn't spend. Add `Required` to refuse an empty value. It needs `Password`, and asks the browser for the current password.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/8]{meta='title="admin/account.go"'}
 
 [`TextInput.CurrentPassword` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.CurrentPassword)
 
@@ -151,7 +153,7 @@ A number column takes numeric entry with no setter: a whole number on an integer
 
 ### Minimum value [#min_value]
 
-`MinValue` sets an inclusive lower bound, which the server checks as well as the control.
+`MinValue` sets an inclusive lower bound, which the server checks as well as the control. The stock below takes zero units and refuses a negative count:
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/11]{meta='title="admin/products.go"'}
 
@@ -167,7 +169,7 @@ A number column takes numeric entry with no setter: a whole number on an integer
 
 ### Movement increment [#step]
 
-`Step` sets the amount that one move of the control adds or takes away. Only the browser checks it; use `MultipleOf` to require multiples on the server.
+`Step` sets the amount that one move of the control adds or takes away. Only the browser checks it, and `MultipleOf` requires multiples on the server.
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/13]{meta='title="admin/products.go"'}
 
@@ -197,7 +199,7 @@ A number column takes numeric entry with no setter: a whole number on an integer
 
 ### Less than another field [#lt]
 
-`LT` requires a number less than another number field's.
+`LT` requires a number less than another number field's. Equal prices fail:
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/16]{meta='title="admin/sales.go"'}
 
@@ -255,7 +257,7 @@ These setters change how the control looks and leave the stored value alone. The
 
 ## Actions in the box
 
-An action in the box works on the form's unsaved values. A form action runs on the server, authorized by its type; a client action runs in the browser, with no request.
+An action in the box works on the form's unsaved values. A [form action](form-actions.md) runs on the server, authorized by its type. A client action runs in the browser, with no request.
 
 ### Leading server action [#prefix_action]
 
@@ -287,7 +289,7 @@ An action in the box works on the form's unsaved values. A form action runs on t
 
 ## Typing
 
-These setters help the user type; the server's validation decides whether it accepts the value.
+These setters help the user type, and the server's validation decides whether it accepts the value.
 
 ### Locale-aware currency [#money]
 
@@ -307,7 +309,7 @@ These setters help the user type; the server's validation decides whether it acc
 
 ### Suggested text [#datalist]
 
-`Datalist` suggests values as the user types and accepts values outside the list. Use a select's options when the choice must be one of them.
+`Datalist` suggests values as the user types and accepts values outside the list. To keep the user to declared choices, use a [select](select.md).
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/26]{meta='title="admin/customers.go"'}
 
@@ -323,7 +325,7 @@ These setters help the user type; the server's validation decides whether it acc
 
 ### Browser autofill [#autocomplete]
 
-`Autocomplete` names the value with an HTML autocomplete token, such as `schema.AutocompleteCountryName`. A password asks for `new-password` unless it sets another; `schema.AutocompleteOff` asks for no autofill.
+`Autocomplete` names the value with an HTML autocomplete token, such as `schema.AutocompleteCountryName`. A password asks for `new-password` unless it sets another, and `schema.AutocompleteOff` asks for no autofill.
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/28]{meta='title="admin/customers.go"'}
 
@@ -363,7 +365,7 @@ A derived field follows its sources until the user edits it. [Transform values o
 
 ### Derived text [#derive_from]
 
-`DeriveFrom` fills the text from another field with `schema.DeriveTransformSlug`, `DeriveTransformCopy`, `DeriveTransformLowercase`, `DeriveTransformUppercase` or `DeriveTransformTrim`. An edit by hand stops the derivation in the browser.
+`DeriveFrom` fills the text from another field with `schema.DeriveTransformSlug`, `DeriveTransformCopy`, `DeriveTransformLowercase`, `DeriveTransformUppercase` or `DeriveTransformTrim`. An edit by hand stops the derivation in the browser. The derived text still passes the field's rules, such as a required and unique slug.
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/products.go#forms/text-input/32]{meta='title="admin/products.go"'}
 
@@ -371,7 +373,7 @@ A derived field follows its sources until the user edits it. [Transform values o
 
 ### Text from a template [#derive_from_template]
 
-`DeriveFromTemplate` combines fields in a template, each `{}` taking the next field; `{{` and `}}` write a brace. A template whose `{}` don't match its fields stops the boot.
+`DeriveFromTemplate` combines fields in a template, each `{}` taking the next field, and `{{` and `}}` write a brace. A template whose `{}` don't match its fields stops the boot.
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/33]{meta='title="admin/listings.go"'}
 
@@ -391,7 +393,7 @@ A default fills the create page and the writable fields that a create's request 
 
 ### Initial value from the user [#default_with]
 
-`DefaultFunc` works the create page's value out for the request, whose user `auth.User` reads from the context. Its `V` must be the column's type or the type a nullable column points to, or the boot stops; a field takes a `Default` or a `DefaultFunc`, not both.
+`DefaultFunc` works the create page's value out for the request, whose user `auth.User` reads from the context. Its `V` must be the column's type or the type a nullable column points to, or the boot stops. A field takes a `Default` or a `DefaultFunc`, not both.
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/orders.go#forms/text-input/35]{meta='title="admin/orders.go"'}
 
@@ -405,7 +407,8 @@ Submit an accepted value and a rejected value, then read the record again to che
 
 ## See also
 
+- How-to: [Validate input](validation.md)
+- Reference: [Validation rules](validation-rules.md)
 - How-to: [Transform values on the way in and out](transforming-values.md)
-- Explanation: [Form values and their lifecycle](form-state.md)
-- Reference: [Grid, Flex and container sizes](../layouts/grid-and-flex.md)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Test forms](../testing/forms.md)

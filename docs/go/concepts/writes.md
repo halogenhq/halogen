@@ -15,7 +15,7 @@ When a staff member saves an order, Halogen checks the submitted values against 
 
 ## From input to stored record
 
-A create asks the policy's `Create`. An update finds the record within the resource's scope and asks `Update`. The fields' access and expressions then decide which submitted values take part: a field that the user may not see or change, or that an expression hides or disables, writes nothing.
+A create asks the policy's `Create`. An update finds the record within the [resource's scope](authorization.md#reachable-records) and asks `Update`. The fields' access and expressions then decide which submitted values take part. A field that the user may not see or change writes nothing, and so does a field that an expression hides or disables.
 
 The server reads each value as its column's Go type and validates it with the field's rules and the resource's `RulesFunc`. The rules check that a select's related record is one that the user could choose. Invalid input returns errors by field, and nothing is written.
 
@@ -49,11 +49,11 @@ A bulk run has an outcome for each record. One order can ship while the policy r
 
 ## Version tokens and stale edits
 
-An edit page carries the record's version with its values. It's the column that the resource's `Version` names, which every save increments, else the record's `updated_at`, else a hash of the fields that the page shows. The version of a form with a has-many repeater covers the related records too.
+An Edit page carries the record's version with its values. It's the column that the resource's `Version` names, which every save increments, else the record's `updated_at`, else a hash of the fields that the page shows. The version of a form with a has-many repeater covers the related records too.
 
 The next save compares that version with the stored record's. On a mismatch it writes nothing and returns a `*ConflictError`. The panel redirects back with a `conflict` flash that holds the other save's values, so the form can show both and the user resolves the edit. Inertia keeps its own `409` for a stale asset version. [Autosave](../forms/drafts-and-autosave.md) makes the same comparison.
 
-A version guards against an accidental overwrite when the request sends one. It authorizes nobody, and the database still needs its constraints. See [stale saves](../resources/stale-saves.md) for the choice of a version.
+A version guards against an accidental overwrite when the request sends one. It authorizes nobody, and the database still needs its constraints. [Handle concurrent edits](../resources/stale-saves.md) covers the choice of a version.
 
 ## Hooks and write events
 
@@ -61,9 +61,9 @@ This resource refuses to delete an order that has left the warehouse:
 
 ::include[../../../go/examples/shop/docs/concepts/writes/admin/orders.go#concepts/writes/1]{meta='title="admin/orders.go"'}
 
-`BeforeDelete` runs before `model.Delete`, or the function that `DeleteRecordFunc` sets, and its error refuses the delete with its message. The create and save hooks read the values of fields that no column stores with [`form.Extra`](../forms/extra-inputs.md).
+`BeforeDelete` runs before `model.Delete`, or the function that `DeleteRecordFunc` sets. Its error refuses the delete with its message and its status, `409` here. The create and save hooks read the values of fields that no column stores with [`form.Extra`](../forms/extra-inputs.md).
 
-A write's event holds the panel, the resource's slug, the record's key, the actor and the changed fields, each with its old and new value as JSON. `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan` let a listener observe every resource at once. This one puts a cancelled order's units back in stock:
+A write's [event](../reference/events.md#write-events) holds the panel, the resource's slug, the record's key, the actor and the changed fields, each with its old and new value as JSON. `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan` let a listener observe every resource at once. This one puts a cancelled order's units back in stock:
 
 ::include[../../../go/examples/shop/docs/concepts/writes/listeners/restock_cancelled_order.go#concepts/writes/2]{meta='title="listeners/restock_cancelled_order.go"'}
 
@@ -85,7 +85,7 @@ Choose where a failure belongs. A stock change that must succeed with the order 
 
 ## See also
 
-- How-to: [Write an action](../actions/write-an-action.md)
-- How-to: [Run long actions in the background](../actions/queued-actions.md)
-- Explanation: [How a panel handles a request](request-lifecycle.md)
-- Testing: [Test events and notifications](../testing/events-and-notifications.md)
+- How-to: [Run code around a write](../resources/lifecycle-hooks.md)
+- How-to: [Replace a write](../resources/replacing-writes.md)
+- Reference: [Events](../reference/events.md)
+- Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)

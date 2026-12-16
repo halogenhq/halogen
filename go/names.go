@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 )
 
@@ -32,6 +33,18 @@ func labelsOf(name string) Labels {
 	derived := names.LabelsOf(name)
 
 	return Labels{Slug: derived.Slug, ModelLabel: derived.Model, PluralModelLabel: derived.Plural, NavigationLabel: derived.Navigation}
+}
+
+// over returns l with the words that a relation manager's table names its records with.
+func (l Labels) over(table bind.TableLabels) Labels {
+	if table.Model != "" {
+		l.ModelLabel, l.catalog.model = table.Model, table.ModelKey
+	}
+	if table.Plural != "" {
+		l.PluralModelLabel, l.catalog.plural = table.Plural, table.PluralKey
+	}
+
+	return l
 }
 
 // In returns the labels in the locale of ctx, such as a request's: a label

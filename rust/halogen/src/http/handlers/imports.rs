@@ -1,4 +1,6 @@
-use laravel::http::UploadedFile;
+use std::marker::PhantomData;
+
+use laravel::http::{Middleware, Next, UploadedFile};
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::validation::InvalidInput;
@@ -9,12 +11,12 @@ use crate::action::queued::follow_import;
 use crate::events::{ImportStarted, dispatch_security};
 use crate::export::{owner, place};
 use crate::http::handlers::exports::files::is_id;
+use crate::http::middleware::request_user;
 use crate::http::throttle;
 use crate::import::{MAX_COLUMNS, QueuedImport, Refused, import_run, in_turn, is_kept, list_key, retry_path, work_of};
 use crate::macro_support::enqueue;
 use crate::panel::AnyPanel;
-use crate::relation_manager::Managed;
-use crate::relation_manager::bind;
+use crate::relation_manager::{Managed, bind, reach};
 use crate::resource::ResourceAbility;
 use crate::schema::Status;
 use crate::tenancy::Segments;
@@ -32,7 +34,43 @@ pub(crate) struct StoreImport {
     mapping: Option<Map<String, Value>>,
 }
 
-// The policy is checked before the file, and the file, off the async runtime's threads, before any row is written.
+// The route's middleware, which asks the policy and counts the start before the body, so that a user whom the import
+// refuses or who has started too many sends no file.
+pub(crate) struct AuthorizeImport<U, I>(PhantomData<fn() -> (U, I)>);
+
+impl<U, I> AuthorizeImport<U, I> {
+    pub(crate) const fn new() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<U: PanelUser, I: PanelId> Middleware for AuthorizeImport<U, I> {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        let panel = laravel::resolve::<Panel<U, I>>().await?;
+        let user = request_user::<U>(&request).await?.ok_or_else(|| laravel::abort(403))?;
+        let (slug, manager) = match request.current_route().and_then(|route| route.param("relation")) {
+            Some(_) => {
+                let Segments((slug, key, relation)) = Segments::<(String, String, String)>::of(&request)?;
+                (slug, Some(Managed::new(&key, &relation)))
+            }
+            None => (Segments::<String>::of(&request)?.0, None),
+        };
+        crate::macro_support::boxed(|| async {
+            let resource = reach(&panel, &user, &slug, manager.as_ref()).await?;
+            if resource.imports().and_then(|imports| imports.importer()).is_none() {
+                return Err(laravel::abort(404));
+            }
+            if !resource.authorization().can(&user, ResourceAbility::Import).await? {
+                return Err(laravel::abort(403));
+            }
+            throttle(&panel, &format!("halogen.imports:{}", owner(&user)), START_LIMIT).await
+        })
+        .await?;
+        Ok(next.run(request).await)
+    }
+}
+
+// The file is read off the async runtime's threads, and checked before any row is written.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -66,11 +104,7 @@ async fn start<U: PanelUser>(
 ) -> laravel::Result<Redirect> {
     let imports = resource.imports().ok_or_else(|| laravel::abort(404))?;
     let importer = imports.importer().ok_or_else(|| laravel::abort(404))?;
-    if !resource.authorization().can(user, ResourceAbility::Import).await? {
-        return Err(laravel::abort(403));
-    }
     let input = crate::macro_support::boxed(|| async { Ok(request.validate::<StoreImport>().await?) }).await?;
-    throttle(panel, &format!("halogen.imports:{}", owner(user)), START_LIMIT).await?;
     let invalid = |key: &str, replacements: &[(&str, &dyn std::fmt::Display)]| {
         laravel::Error::from(InvalidInput::new().with("file", panel.trans(key, replacements)))
     };

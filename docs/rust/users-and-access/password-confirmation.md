@@ -1,6 +1,6 @@
 ---
 title: "Ask for the password again"
-description: Require a recent identity confirmation before a sensitive action and configure how long that confirmation lasts.
+description: Require a password or second factor before cancelling an order and set how long the panel accepts that confirmation.
 type: how-to
 related:
   - actions/confirmation
@@ -11,21 +11,21 @@ prerequisites:
   - actions/write-an-action
 ---
 
-Require an admin to confirm their identity before cancelling an open order. Start with a [record action](../actions/write-an-action.md) that checks both the user and the order.
+An admin who cancels an order must have confirmed their identity recently. The panel asks for it on a page of its own, then brings the admin back to the order.
 
 ## Protect the action
 
-`CancelOrder` implements `Action<OrderResource>` with no input. Its definition asks for consent on each run with `requires_confirmation()`. It also calls `requires_password_confirmation()` to check how recently the user proved their identity.
+`CancelOrder` is a [record action](../actions/write-an-action.md) of the orders with no input. `requires_confirmation()` asks the admin to agree to each cancellation, and `requires_password_confirmation()` checks how long ago the signed-in user last proved who they are:
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/password_confirmation.rs#users-and-access/password-confirmation/1]{meta='title="src/admin/actions/cancel_order.rs"'}
 
-Register the action in the resource's record actions. Only an admin can cancel a pending or processing order. The handler saves `OrderStatus::Cancelled` and returns the order number in a success message.
+Add it to the orders resource's record actions. `authorize` keeps the decision about who cancels which order: an admin, and an order that is pending or processing.
 
-Without recent confirmation, the handler does no work. JSON requests get `423`. Browser requests go to `{panel}/confirm-password`, even from a tenant page.
+The panel authorizes first. Without a recent confirmation, `handle` doesn't run: a JSON request gets a `423`, and an Inertia visit goes to `{panel}/confirm-password`, outside the tenant's path even when the order belongs to a tenant.
 
-Success returns users to the originating page. A record action opened from a list reopens its modal. The user submits again to run it.
+After the confirmation, the browser returns to the page that it came from. A record action submitted from the list opens its modal again, and the admin submits the cancellation once more. The panel keeps no copy of the submitted body.
 
-The panel protects two operations of its own in the same way: every [change of a second factor](mfa.md#confirm-before-a-factor-changes) and the creation of a personal token.
+The panel asks for the same confirmation before every [change of a second factor](mfa.md#confirm-before-a-factor-changes) and before it creates a [personal access token](../integrations/access.md#let-users-create-tokens).
 
 ## What counts as a confirmation
 
@@ -43,28 +43,29 @@ A return with a remember cookie isn't a login here, and neither is an impersonat
 
 ## Choose a timeout
 
-The default window is three hours. To shorten it to 15 minutes, import `laravel::time::ToSpan` and add `Panel::password_confirmation` to the builder with your renderer.
+A confirmation lasts three hours, as Laravel's `auth.password_timeout`. `Panel::password_confirmation` takes another length of time for everything that the panel protects, such as 15 minutes with `laravel::time::ToSpan` in scope:
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/password_confirmation.rs#users-and-access/password-confirmation/2]{meta='title="src/admin/mod.rs"'}
 
-Use a positive fixed span. Months, years and nonpositive durations panic during construction. The session stores the user key and confirmation time, so [impersonation](impersonation.md) doesn't transfer the actor's confirmation.
+A timeout shorter than a second panics as the panel builds. The session keeps the user's key with the confirmation's time, so an admin who starts [impersonating a colleague](impersonation.md) leaves their own confirmation behind, and the check reads the colleague's.
 
 ## Handle failed answers
 
-Each user and IP pair gets five answers per minute, and a right one clears the count. An answer counts before the panel checks it, so requests sent at once get no more tries. Wrong answers also count against the shared [IP login limit](login.md#limit-failed-logins). Over either limit, the answer field shows the wait.
+A user and IP address get five answers a minute, and a right one clears the count. An answer counts before the panel checks it, so requests sent at once get no more tries. Wrong answers also count against the address's [login limit](login.md#limit-failed-logins), `Panel::login_rate_limit`. Over either limit, the answer field shows how long to wait.
 
-`PasswordConfirmed` and `PasswordConfirmationFailed` record the user and client IP. Each operation still checks its own authorization.
+A right answer dispatches `PasswordConfirmed`, and a wrong one `PasswordConfirmationFailed`. Both carry the panel, the user and the IP address.
 
 ## Test the requirement
 
-Fake events and post Olivia's password as the signed-in user. The test checks the redirect to `/admin` and matches the actor on `PasswordConfirmed`.
+The test fakes events, posts Olivia's password as the signed-in user, checks the redirect to `/admin` and matches the actor of `PasswordConfirmed`:
 
 ::include[../../../rust/examples/shop/docs/users-and-access/tests/samples/password_confirmation.rs#users-and-access/password-confirmation/3]{meta='title="tests/accounts.rs"'}
 
-For a separate test of `CancelOrder`, supply `with_password_confirmed(&user)`. Advance the clock past the timeout and check that a refused run leaves the order unchanged.
+A test of `CancelOrder` itself starts from [`with_password_confirmed(&user)`](../testing/accounts.md#confirm-the-password). Move the clock past the timeout, and check that a refused run leaves the order open.
 
 ## See also
 
 - **Explanation** [Users and access](index.md)
 - **How-to** [Confirm an action](../actions/confirmation.md)
+- **Reference** [Security events](../reference/events.md)
 - **Testing** [Test account flows](../testing/accounts.md)

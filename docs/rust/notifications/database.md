@@ -23,7 +23,7 @@ laravel halogen:install --notifications
 laravel migrate
 ```
 
-The generated `DatabaseNotification` keeps the serialized message, its recipient, when it was created and when it was read. It derives `halogen::DatabaseNotificationStore` after its `#[model(..)]`, with `#[database_notification(user = User)]`: the derive implements `halogen::store::DatabaseNotificationStore` with queries that each filter by the user's key, and makes `User` a recipient of `halogen::Database`.
+The generated `DatabaseNotification` keeps the serialized message, its recipient, when it was created and when it was read. It derives `halogen::DatabaseNotificationStore` after its `#[model(..)]`. The derive implements `halogen::store::DatabaseNotificationStore` with queries that each filter by the user's key, and makes `crate::models::User` a recipient of `halogen::Database`. When the panel's users are another model, name it with `#[database_notification(user = Member)]`.
 
 ::include[../../../rust/examples/shop/src/models/database_notification.rs#notifications/database/2]{meta='title="src/models/database_notification.rs"'}
 
@@ -31,7 +31,7 @@ The generated `DatabaseNotification` keeps the serialized message, its recipient
 
 ::include[../../../rust/examples/shop/docs/notifications/src/database.rs#notifications/database/3]{meta='title="src/admin/mod.rs"'}
 
-The bell counts the signed-in user's unread messages, and reading or changing another user's notification is a `404`. A user's messages follow them across tenants, so build each link in the tenant it means.
+The bell counts the signed-in user's unread messages, and reading or changing another user's notification answers `404`. A user's messages follow them across tenants, so build each link in the tenant it means.
 
 ## Send a notification to a user
 
@@ -69,7 +69,7 @@ For order 10263 the database method gives this content.
 
 The bell opens on the latest messages, and scrolling loads them 20 at a time. Users mark a message read or unread, delete it, mark them all read or clear the list. A change that fails rolls back and says so.
 
-The count loads on each visit and polls every 30 seconds; `Duration::from_secs(60)` polls once a minute.
+The count loads on each visit and polls every 30 seconds. `Duration::from_secs(60)` polls once a minute.
 
 ::include[../../../rust/examples/shop/docs/notifications/src/database.rs#notifications/database/10]{meta='title="src/admin/mod.rs"'}
 

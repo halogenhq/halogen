@@ -47,6 +47,17 @@ func StockByTen(p *models.Product) *table.TextInputColumn {
 
 //#endregion tables/text-input-column/6
 
+//#region tables/text-input-column/7
+
+// Price edits a product's price in dollars.
+func Price(p *models.Product) *table.TextInputColumn {
+	return table.NewTextInputColumn(&p.Price).
+		Prefix("$").
+		Width("9rem")
+}
+
+//#endregion tables/text-input-column/7
+
 //#region tables/text-input-column/9
 
 // StockOnSale locks the stock of a product the shop no longer sells.

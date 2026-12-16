@@ -20,6 +20,7 @@ use laravel::context::{self, Context};
 use laravel::http::{MiddlewareGroup, Request};
 use laravel::routing::RouteModel;
 use laravel::url::RouteParam;
+use serde::de::value::MapDeserializer;
 use serde::de::{DeserializeOwned, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
@@ -371,6 +372,15 @@ pub(crate) const PARENT: &str = "parent";
 pub(crate) const PARENT_KEY: &str = "parent_key";
 
 pub(crate) type FiveSegments = (String, String, String, String, String);
+
+impl<T: DeserializeOwned> Segments<T> {
+    // A route middleware's reading of the parameters, which a handler takes as `Params<Segments<T>>`.
+    pub(crate) fn of(request: &Request) -> laravel::Result<Self> {
+        let params = request.current_route().map(|route| route.params()).unwrap_or_default();
+        let params = params.iter().map(|(name, value)| (name.as_str(), value.as_str()));
+        Self::deserialize(MapDeserializer::<_, serde::de::value::Error>::new(params)).map_err(|_| laravel::abort(404))
+    }
+}
 
 impl<'de, T: DeserializeOwned> Deserialize<'de> for Segments<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {

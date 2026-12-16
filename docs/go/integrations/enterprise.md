@@ -27,7 +27,7 @@ HALOGEN_MCP_IDP_TENANT=acme
 
 The issuer turns the grant on. `HALOGEN_MCP_IDP_JWKS_URI` is the public HTTPS address of its JWK set, and `HALOGEN_MCP_IDP_ALGORITHMS` lists the asymmetric algorithms that it may sign with, RS256 and ES256 unless set. An issuer that several organizations share also takes a tenant.
 
-The panel reads them as it boots. An issuer without its keys, or a shared-secret algorithm such as HS256, stops the boot:
+A panel with an OAuth server reads them as it boots. An issuer without its keys, or a shared-secret algorithm such as HS256, stops the boot:
 
 ```text
 halogen: the admin panel's OAuth server: HALOGEN_MCP_IDP_ISSUER names an identity provider without its keys: set HALOGEN_MCP_IDP_JWKS_URI
@@ -64,7 +64,7 @@ The user must still pass the panel's access rule. A user whom the application sh
 | `resource` | The URL of the panel's MCP server, if supplied |
 | `email`, `email_verified` | An address and `true`, for an identity that no user is linked to yet |
 
-Time checks allow 60 seconds of skew. The panel remembers an assertion's `jti` until it expires, in the application's cache, so instances share a store such as `database` or `redis`. It caches the issuer's keys as well, and fetches them again for an unknown key at most once a minute.
+Time checks allow 60 seconds of skew. The panel remembers an assertion's `jti` until it expires, in the application's cache, so instances share a store such as `database` or `redis`. It caches the issuer's keys as well, and fetches them again for an unknown key at most once a minute. A signature that doesn't verify never falls back to the address.
 
 ## Restrict the granted scopes
 

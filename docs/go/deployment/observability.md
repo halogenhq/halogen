@@ -33,7 +33,7 @@ Laravel sends traces to `/v1/traces` under the endpoint. Open a request in the c
 
 ## Read the security events in the logs
 
-Filter by panel first. Look for the login and IP before authentication, then the actor's identifier after sign-in. Restrict access to retained logs since paths, identifiers and addresses can identify someone. Configure trusted proxies so the logged address identifies the client.
+Filter by panel first. Look for the login and IP before authentication, then the actor's identifier after sign-in. Restrict access to retained logs, since paths, identifiers and addresses can identify someone. Configure trusted proxies, so the logged address identifies the client.
 
 The following events belong to [halogen](https://pkg.go.dev/halogenhq.dev/halogen). Each carries the panel name.
 
@@ -69,7 +69,7 @@ Pass `listeners.All` to `laravel.Options.Listeners` to flag a lockout for review
 
 ::include[../../../go/examples/shop/docs/deployment/observability/listeners/lockouts.go#deployment/observability/3]{meta='title="listeners/lockouts.go"'}
 
-Halogen logs the event before dispatch. It reports listener errors separately so a failure to deliver an alert doesn't change the request's result.
+Halogen logs the event before dispatch. It reports a listener's error apart, so a failure to deliver an alert doesn't change the request's result. The [activity log](../resources/activity-log.md) keeps the security events that pass its filters on record timelines and its Activity page. Use a listener for other retention or alerting needs.
 
 ## Test the trail
 
@@ -77,6 +77,7 @@ Install the event fake with `eventtest.New(client)`. Exercise a refused login an
 
 ## See also
 
+- Reference: [Production checklist](checklist.md)
+- Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)
 - Explanation: [Security boundaries and responsibilities](../concepts/security.md)
 - How-to: [Test authorization](../testing/authorization.md)
-- Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)

@@ -12,6 +12,7 @@
     "scoping",
     "labels-and-urls",
     "simple-resources",
+    "relation-managers",
     "record-pages",
     "nested-resources",
     "global-search",
@@ -22,6 +23,8 @@
     "soft-deletes",
     "record-stores",
     "linking",
-    "activity-log"
+    "activity-log",
+    "---Reference---",
+    "definition"
   ]
 }
