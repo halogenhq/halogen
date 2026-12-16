@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use laravel::config::app::Environment;
 use laravel::config::queue::ConnectionConfig;
+use laravel::config::session::Driver;
 use laravel::config::workflow::StoreConfig;
 use laravel::console::{Console, command};
 use laravel::db;
@@ -423,6 +424,13 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             "The default queue `{}` is `sync`, so queued exports, imports and notifications run inside the request.",
             queue.default
         ));
+    }
+    if !is_development && config.session.driver == Driver::Cookie {
+        findings.push(
+            "The sessions live in a cookie, which browsers keep only up to 4 KB, so what a write flashes can be lost, \
+             such as a conflict's values: set `SESSION_DRIVER` to a server-side store, such as `database`."
+                .to_owned(),
+        );
     }
     if config.inertia.ssr
         && panel

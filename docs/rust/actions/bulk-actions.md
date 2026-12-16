@@ -43,7 +43,7 @@ A request has 20 seconds for bulk work. [Queue the action](queued-actions.md) wh
 | `Failed` | The handler returned `Fail` or another error. |
 | `NotAttempted` | The run stopped before this record. |
 
-The summary includes reasons. Use `success_notification_title` and `failure_notification_title` to name the outcomes. The selection stays available for another operation unless you call `deselect_records_after_completion` as shipping does.
+The summary's title counts the orders that shipped and those that didn't. Its body groups the others by reason, each with up to three orders by their record title and the count of the rest. Past three reasons, it counts the remaining orders without one. Use `success_notification_title` and `failure_notification_title` to name the outcomes. The selection stays available for another operation unless you call `deselect_records_after_completion` as shipping does.
 
 ## Run on all or none
 

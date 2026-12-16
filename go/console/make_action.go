@@ -85,6 +85,7 @@ func (m *MakeAction) Run(ctx context.Context, c *console.Console) error {
 		"Model":     m.model,
 		"Plural":    str.Plural(m.model),
 		"Label":     strings.ToLower(str.Headline(m.model)),
+		"Ran":       str.UpperFirst(strings.ReplaceAll(str.Kebab(name), "-", " ")),
 		"Bulk":      m.bulk,
 		"Input":     m.input,
 		"InputType": inputType,

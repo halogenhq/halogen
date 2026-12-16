@@ -464,15 +464,6 @@ pub struct RecordActionState {
     pub optimistic: Option<Map<String, Value>>,
 }
 
-/// How a bulk action's run went on each selected record, which the page receives in the run's
-/// flash as `bulkOutcome`, each selected route key once, in the order of the selection.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BulkOutcome {
-    /// The outcome of each selected record.
-    pub records: Vec<RecordOutcome>,
-}
-
 /// How a bulk action's run went on one selected record.
 #[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -766,29 +757,26 @@ mod tests {
     }
 
     #[test]
-    fn a_bulk_outcome_lists_each_selected_record_once() {
-        let outcome = BulkOutcome {
-            records: vec![
-                RecordOutcome {
-                    key: "1".into(),
-                    title: Some("Ready".into()),
-                    outcome: Outcome::Succeeded,
-                    reason: None,
-                },
-                RecordOutcome {
-                    key: "2".into(),
-                    title: None,
-                    outcome: Outcome::NotAttempted,
-                    reason: Some("The feed is down".into()),
-                },
-            ],
+    fn a_record_outcome_leaves_out_what_the_run_doesnt_say() {
+        let ran = RecordOutcome {
+            key: "1".into(),
+            title: Some("Ready".into()),
+            outcome: Outcome::Succeeded,
+            reason: None,
         };
         assert_eq!(
-            round_trip(outcome),
-            json!({ "records": [
-                { "key": "1", "title": "Ready", "outcome": "succeeded" },
-                { "key": "2", "outcome": "notAttempted", "reason": "The feed is down" },
-            ] })
+            round_trip(ran),
+            json!({ "key": "1", "title": "Ready", "outcome": "succeeded" })
+        );
+        let stopped = RecordOutcome {
+            key: "2".into(),
+            title: None,
+            outcome: Outcome::NotAttempted,
+            reason: Some("The feed is down".into()),
+        };
+        assert_eq!(
+            round_trip(stopped),
+            json!({ "key": "2", "outcome": "notAttempted", "reason": "The feed is down" })
         );
     }
 }

@@ -1,10 +1,8 @@
-use std::fmt::Display;
-
 use serde_json::Value;
 
 use super::AssertableHalogenPage;
 use crate::Notification;
-use crate::schema::{self, Outcome, Status};
+use crate::schema::{self, Status};
 
 impl<R> AssertableHalogenPage<R> {
     /// Assert the status and the title of a notification that the page shows as a toast, such as
@@ -77,37 +75,6 @@ impl<R> AssertableHalogenPage<R> {
                 Value::from(toasts.clone())
             )
         })
-    }
-
-    /// Assert what the bulk action's run that the page followed did with the selected record whose
-    /// route key is `key`: `assert_outcome(post.id, Outcome::Rejected)`.
-    #[track_caller]
-    pub fn assert_outcome(&self, key: impl Display, outcome: Outcome) -> &Self {
-        let key = key.to_string();
-        let records = self.bulk_outcome().records;
-        let actual = records
-            .iter()
-            .find(|record| record.key == key)
-            .map(|record| record.outcome);
-        self.check(actual == Some(outcome), || match actual {
-            Some(actual) => format!("expected the record `{key}` to be {outcome:?}, but it's {actual:?}"),
-            None => format!("expected the record `{key}` to be {outcome:?}, but the run didn't select it"),
-        })
-    }
-
-    /// How the bulk action's run that the page followed went on each selected record, in the order
-    /// of the selection, with its title and its reason.
-    ///
-    /// # Panics
-    ///
-    /// When the page didn't follow a bulk action's run.
-    #[track_caller]
-    pub fn bulk_outcome(&self) -> schema::BulkOutcome {
-        let Some(outcome) = self.page.page().flash.get("bulkOutcome") else {
-            panic!("expected the page to follow a bulk action's run, but its flash has no `bulkOutcome`");
-        };
-        serde_json::from_value(outcome.clone())
-            .unwrap_or_else(|error| panic!("the flash's `bulkOutcome` doesn't read as one: {error}"))
     }
 
     /// The URL that the "Undo" under the toast of an [undoable](crate::ActionDefinition::undoable)

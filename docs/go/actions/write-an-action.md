@@ -88,7 +88,7 @@ This test runs Shop's shipping action as one of the staff, on a pending order th
 | To check | Use |
 |---|---|
 | A run that sends the version the page showed | `halogentest.CallActionAsShown` |
-| A run over a selection, and what became of each record | `halogentest.CallBulkAction`, `AssertOutcome` |
+| A run over a selection, and the toast that names the records it left | `halogentest.CallBulkAction`, `AssertNotification` |
 | A row's trigger, by the record's route key and the action's name | `halogentest.ReadList(t, page).AssertRecordActionVisible` |
 | A trigger in the header of a record's page, by the action's name | `halogentest.AssertRecordActionVisible` |
 | The run's event | `halogentest.AssertActionEvent` |

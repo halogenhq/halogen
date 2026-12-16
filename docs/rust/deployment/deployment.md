@@ -52,7 +52,7 @@ SESSION_DRIVER=database
 | `APP_URL` | Use the public HTTPS origin for links in email and queued notifications. Changing the host affects passkeys registered for that relying party. |
 | `QUEUE_CONNECTION` | Pick a connection the workers consume. The doctor flags `sync` outside development. |
 | `CACHE_STORE` | Share a store such as `database` or `redis` across servers and console commands. It holds maintenance state, throttles, upload quotas, one-time export links and session locks. |
-| `SESSION_DRIVER` | Use a shared server-side store such as `database` or `redis`, so that the session lock can order its writes. |
+| `SESSION_DRIVER` | Use a shared server-side store such as `database` or `redis`, so that the session lock can order its writes. The default, `cookie`, keeps the session in the browser, which drops one over 4 KB, and the doctor flags it outside development. |
 | `SESSION_LIFETIME` | Set the minutes after which an [idle session](#run-one-write-of-a-session-at-a-time) ends. The default is 120. |
 | `SESSION_DOMAIN` | Set a common parent such as `.example.com` for a login shared across [tenant domains](../tenancy/domains.md). |
 | `BROADCAST_CONNECTION`, `REVERB_*` | Supply the [broadcast service settings](realtime.md) for live updates. |

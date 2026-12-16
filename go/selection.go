@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -122,37 +121,37 @@ func (r *Resource[M, U]) selection(ctx context.Context, keys []string) (map[stri
 }
 
 func (pg *resourcePages[U]) runCollection(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) *web.Response {
-	outcome, result, err := pg.collect(r, trace, action, keys, versions, input)
+	outcomes, result, err := pg.collect(r, trace, action, keys, versions, input)
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "bulkOutcome", outcome)
 	if result != nil {
 		return pg.panel.respond(r, result)
 	}
-	if err := pg.bulkToast(r, action, outcome); err != nil {
+	if err := pg.bulkToast(r, action, outcomes); err != nil {
 		return web.Fail(err)
 	}
 	return web.Back()
 }
 
-func (pg *resourcePages[U]) collect(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) (schema.BulkOutcome, *bind.Result, error) {
+func (pg *resourcePages[U]) collect(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) ([]schema.RecordOutcome, *bind.Result, error) {
 	source, ok := pg.resource.(collectionSource)
 	if !ok {
-		return schema.BulkOutcome{}, nil, web.Errorf(http.StatusNotFound, "Not Found")
+		return nil, nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	selected, err := source.selection(r, keys)
 	if err != nil {
-		return schema.BulkOutcome{}, nil, err
+		return nil, nil, err
 	}
-	outcome := schema.BulkOutcome{Records: make([]schema.RecordOutcome, len(keys))}
+	outcomes := make([]schema.RecordOutcome, len(keys))
 	var allowed []int
 	for i, key := range keys {
-		outcome.Records[i] = schema.RecordOutcome{Key: key, Outcome: schema.OutcomeRejected}
+		outcomes[i] = schema.RecordOutcome{Key: key, Outcome: schema.OutcomeRejected}
 		if record := selected[key]; record != nil {
+			outcomes[i].Title = pg.titleOf(r, record)
 			allowedNow, err := pg.allows(r, action, record)
 			if err != nil {
-				return schema.BulkOutcome{}, nil, err
+				return nil, nil, err
 			}
 			if allowedNow {
 				allowed = append(allowed, i)
@@ -218,7 +217,7 @@ func (pg *resourcePages[U]) collect(r *web.Request, trace trace, action *bind.Ac
 		result = nil
 	}
 	for _, i := range ran {
-		outcome.Records[i] = pg.outcomeOf(r, keys[i], err)
+		outcomes[i] = pg.outcomeOf(r, keys[i], selected[keys[i]], err)
 	}
-	return outcome, result, nil
+	return outcomes, result, nil
 }

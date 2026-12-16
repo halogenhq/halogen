@@ -28,6 +28,8 @@ use crate::{PanelId, PanelUser, Resource};
 /// How many selected records a bulk action loads at once.
 pub const BULK_CHUNK: usize = 100;
 
+const NAMED_REASONS: usize = 3;
+
 /// The records that a run of a bulk action selects: the rows that the user ticked, by route key,
 /// or every record that the list's search, filters and tab match, but the rows that the user
 /// unticked since, `{ "all": true, "except": [..] }`. Wherever a selection comes from, the table's
@@ -445,7 +447,8 @@ impl BulkOutcome {
     }
 
     /// The records that the run didn't write, grouped by outcome and reason, in the order the run
-    /// first gave each: those it rejected, failed on and didn't attempt.
+    /// first gave each: those it rejected, failed on and didn't attempt. A run can have a reason for
+    /// each record, so past the first three reasons, the records of the others group by outcome alone.
     pub fn reasons(&self) -> Vec<BulkReason> {
         let mut reasons: Vec<BulkReason> = Vec::new();
         for record in &self.records {
@@ -453,42 +456,43 @@ impl BulkOutcome {
             if outcome == schema::Outcome::Succeeded {
                 continue;
             }
-            let reason = record.outcome.reason();
-            let index = match reasons
-                .iter()
-                .position(|known| known.outcome == outcome && known.reason.as_deref() == reason)
-            {
-                Some(index) => index,
-                None => {
-                    reasons.push(BulkReason {
-                        outcome,
-                        reason: reason.map(str::to_owned),
-                        count: 0,
-                        titles: Vec::new(),
-                    });
-                    reasons.len() - 1
-                }
+            let find = |reason: Option<&str>| {
+                reasons
+                    .iter()
+                    .position(|known| known.outcome == outcome && known.reason.as_deref() == reason)
             };
+            let mut reason = record.outcome.reason();
+            let mut index = find(reason);
+            if index.is_none() && reasons.iter().filter(|known| known.reason.is_some()).count() == NAMED_REASONS {
+                reason = None;
+                index = find(None);
+            }
+            let index = index.unwrap_or_else(|| {
+                reasons.push(BulkReason {
+                    outcome,
+                    reason: reason.map(str::to_owned),
+                    count: 0,
+                    titles: Vec::new(),
+                });
+                reasons.len() - 1
+            });
             reasons[index].count += 1;
             reasons[index].titles.extend(record.title.clone());
         }
         reasons
     }
 
-    /// The outcome as the page receives it, in the run's flash.
-    pub fn to_schema(&self) -> schema::BulkOutcome {
-        schema::BulkOutcome {
-            records: self
-                .records
-                .iter()
-                .map(|record| schema::RecordOutcome {
-                    key: record.key.clone(),
-                    title: record.title.clone(),
-                    outcome: record.outcome.outcome(),
-                    reason: record.outcome.reason().map(str::to_owned),
-                })
-                .collect(),
-        }
+    /// Each record's outcome as the HTTP API answers with it.
+    pub fn to_schema(&self) -> Vec<schema::RecordOutcome> {
+        self.records
+            .iter()
+            .map(|record| schema::RecordOutcome {
+                key: record.key.clone(),
+                title: record.title.clone(),
+                outcome: record.outcome.outcome(),
+                reason: record.outcome.reason().map(str::to_owned),
+            })
+            .collect()
     }
 }
 
@@ -1387,6 +1391,29 @@ mod tests {
     }
 
     #[test]
+    fn the_records_past_the_third_reason_group_by_outcome() {
+        let mut outcome = BulkOutcome::new(&keys(6));
+        for key in ["1", "2", "3", "4", "5"] {
+            outcome.record(key, title(key), Err(Skip(format!("order {key} has shipped")).into()));
+        }
+        outcome.record("6", title("6"), Err(Skip("order 1 has shipped".into()).into()));
+        let groups: Vec<_> = outcome
+            .reasons()
+            .into_iter()
+            .map(|group| (group.reason, group.titles.join(" ")))
+            .collect();
+        assert_eq!(
+            groups,
+            [
+                (Some("order 1 has shipped".to_owned()), "Post 1 Post 6".to_owned()),
+                (Some("order 2 has shipped".to_owned()), "Post 2".to_owned()),
+                (Some("order 3 has shipped".to_owned()), "Post 3".to_owned()),
+                (None, "Post 4 Post 5".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
     fn a_rolled_back_run_fails_its_record_and_leaves_the_others_not_attempted() {
         let mut outcome = BulkOutcome::new(&keys(5));
         for key in ["1", "2", "3", "4"] {
@@ -1417,7 +1444,7 @@ mod tests {
     }
 
     #[test]
-    fn the_page_receives_each_record_with_its_outcome_and_reason() {
+    fn the_api_receives_each_record_with_its_outcome_and_reason() {
         let mut outcome = BulkOutcome::new(&keys(2));
         outcome.record("1", title("1"), Ok(true));
         outcome.record(
@@ -1426,7 +1453,7 @@ mod tests {
             Err(Skip("changed since you selected it".into()).into()),
         );
         assert_eq!(
-            outcome.to_schema().records,
+            outcome.to_schema(),
             [
                 schema::RecordOutcome {
                     key: "1".into(),

@@ -70,12 +70,12 @@ func TestTheDoctorFindsALargeTable(t *testing.T) {
 }
 
 func TestTheDoctorFindsThePanelsOwnDefaultsAndTables(t *testing.T) {
-	client := tests.New(t, laraveltest.Env(map[string]string{"APP_ENV": "production", "QUEUE_CONNECTION": "sync"}))
+	client := tests.New(t, laraveltest.Env(map[string]string{"APP_ENV": "production", "QUEUE_CONNECTION": "sync", "SESSION_DRIVER": "cookie"}))
 	if _, err := db.Exec(client.Context(), "DROP TABLE imported_rows"); err != nil {
 		t.Fatal(err)
 	}
 	found := report(t, client, shop.Panel().WithoutHistoryEncryption().AllowPublicFilesDisk())
-	for _, want := range []string{"WithoutHistoryEncryption", "AllowPublicFilesDisk", "is `sync`", "imported_rows"} {
+	for _, want := range []string{"WithoutHistoryEncryption", "AllowPublicFilesDisk", "is `sync`", "SESSION_DRIVER", "imported_rows"} {
 		assertFinds(t, found, want)
 	}
 }

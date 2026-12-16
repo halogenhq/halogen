@@ -170,6 +170,7 @@ Storage inspection errors count as findings. Check the deployed settings and run
 |---|---|
 | `any_user` outside `local` and `testing` | Set a [panel policy](../users-and-access/panel-access.md). |
 | Production queue uses `sync` | Choose a queue with a [running worker](workers.md#run-a-queue-worker). |
+| Production sessions use `cookie` | Choose a [server-side session driver](deployment.md#set-the-production-environment). |
 | Files disk probe fails | Check credentials and permissions to write and delete [working files](files.md). |
 | `without_history_encryption` | Remove the opt-out and use HTTPS. |
 | `allow_public_files_disk` | Choose [private storage](files.md#keep-the-files-disk-private) and remove the opt-out. |

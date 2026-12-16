@@ -100,6 +100,9 @@ func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 	if connection, ok := cfg.Queue.Connections[cfg.Queue.Default]; ok && connection.Driver == "sync" && !isDevelopment {
 		findings = append(findings, fmt.Sprintf("The default queue `%s` is `sync`, so queued actions, exports, imports and notifications run inside the request.", cfg.Queue.Default))
 	}
+	if cfg.Session.Driver == "cookie" && !isDevelopment {
+		findings = append(findings, "The sessions live in a cookie, which browsers keep only up to 4 KB, so what a write flashes can be lost, such as a conflict's values: set `SESSION_DRIVER` to a server-side store, such as `database`.")
+	}
 	rendered, err := p.ssrFindings(ctx)
 	if err != nil {
 		return nil, err
