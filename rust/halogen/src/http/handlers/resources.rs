@@ -566,7 +566,8 @@ fn record_modal_prop<U: PanelUser>(
             ..
         } = resource.reads().edit_record(&user, &key).await?;
         hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
-        hide_fields(&resource.schema().form_access(&user).await?, &mut record);
+        let access = resource.schema().form_access(&user).await?;
+        hide_fields(&access, &mut record);
         let labels = option_labels(&panel, &user, &*resource, &record, Operation::Edit).await?;
         let urls = file_urls(resource.schema().form_fields(), &record, can_view).await?;
         Ok(schema::props::RecordModal {

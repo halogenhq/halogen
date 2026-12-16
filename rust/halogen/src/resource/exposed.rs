@@ -10,7 +10,7 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{Exposure, Narrowing, SavedRecord, TableQuery, Update, UserTable};
+use super::{Exposure, Narrowing, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable};
 use crate::action::{
     ActionName, ActionResult, Actions, BulkActions, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
     Selection, version_text,
@@ -616,7 +616,8 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     async fn withheld(&self) -> laravel::Result<BTreeSet<String>> {
         let schema = self.resource.schema();
         let declared = schema.declared();
-        let form = schema.form_schema_for(&schema.form_access(self.user).await?);
+        let access = schema.form_access(self.user).await?;
+        let form = schema.form_schema_for(&access);
         let shown = schema.schema_for(&schema.schema_answer(Some(self.user)).await?);
         let mut withheld = names(&serde_json::to_value((
             &declared.form,
@@ -684,7 +685,17 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let declared = self.resource.schema().declared();
         let labels = match (self.interface.labels_values(), &record.infolist) {
             (false, _) => Map::new(),
-            (true, Some(infolist)) => entry_labels(infolist)?,
+            (true, Some(infolist)) => {
+                let schema = self.resource.schema();
+                let answer = SchemaAnswer {
+                    infolist: infolist.clone(),
+                    ..schema.schema_answer(Some(self.user)).await?
+                };
+                match &schema.schema_for(&answer).infolist {
+                    Some(infolist) => entry_labels(infolist)?,
+                    None => Map::new(),
+                }
+            }
             (true, None) => field_labels(&self.schema().await?.fields),
         };
         let projected = match self.exposure().represent(&owner).transpose()? {

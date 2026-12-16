@@ -329,7 +329,8 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         } = manager.reads().edit_record(&user, &related_key).await?;
         (record, Operation::Edit, locked_form)
     };
-    hide_fields(&manager.schema().form_access(&user).await?, &mut record);
+    let access = manager.schema().form_access(&user).await?;
+    hide_fields(&access, &mut record);
     let option_labels = option_labels(&panel, &user, &*manager, &record, operation).await?;
     let mut modal = serde_json::json!({ "record": record, "optionLabels": option_labels });
     if let Some((form, _)) = locked {

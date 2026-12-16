@@ -284,7 +284,8 @@ pub async fn fill_access<M: 'static, U: PanelUser>(
     fill: Map<String, Value>,
     decode: fn(&str, Value) -> Option<Value>,
 ) -> laravel::Result<FieldAccess> {
-    let mut access = FieldAccess::clone(&form_access(resource, form, user).await?);
+    let shown = form_access(resource, form, user).await?;
+    let mut access = FieldAccess::clone(&shown);
     for (name, value) in fill {
         let mut fields = form.fields().filter(|field| field.name() == name).peekable();
         let Some(column) = fields.peek().map(|field| field.name()) else {

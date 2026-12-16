@@ -3,7 +3,6 @@ use std::ops::Deref;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use laravel::auth::Authenticatable;
 use serde::Serialize;
 
 use super::pages::{table_schema_for, without_actions, without_related_filters};

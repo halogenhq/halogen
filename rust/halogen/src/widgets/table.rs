@@ -236,10 +236,9 @@ pub(crate) async fn page<U: PanelUser>(
         return Err(laravel::abort(403));
     }
     let answer = resource.schema().schema_answer(Some(user)).await?;
+    let access = resource.schema().form_access(user).await?;
     let mut schema = schema::Resource {
-        form: resource
-            .schema()
-            .form_schema_for(&resource.schema().form_access(user).await?),
+        form: resource.schema().form_schema_for(&access),
         ..resource.schema().schema_for(&answer)
     };
     offer_related(panel, user, &**resource, &mut schema.table).await?;

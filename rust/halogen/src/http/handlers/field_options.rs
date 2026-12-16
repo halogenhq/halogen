@@ -13,7 +13,7 @@ use crate::form::{Field, FieldAccess, OptionFormGrant, file_urls, located, searc
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, RecordOptions, SavedRecord, Update};
-use crate::schema::{self, Operation, OptionForm, SelectOption};
+use crate::schema::{Operation, OptionForm, SelectOption};
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
 use crate::{PanelId, PanelUser};
