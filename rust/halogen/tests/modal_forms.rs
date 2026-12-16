@@ -301,6 +301,9 @@ const MISSING_ACTIONS: [&str; 6] = [
 
 #[laravel::test(app = create)]
 async fn a_live_field_of_every_actions_modal_answers_as_its_run_is_authorized(app: Application) {
+    // The page that opens a modal starts the session, whose cookies a first request gets.
+    let page = app.get("/admin/desk").acting_as(&EDITOR).await;
+    page.assert_ok();
     for url in ACTIONS {
         let change = |field: &str, user: &User| {
             app.post(format!("{url}/form-state"))
@@ -309,6 +312,7 @@ async fn a_live_field_of_every_actions_modal_answers_as_its_run_is_authorized(ap
         };
         // The number is empty, which only a run or Precognition validates.
         change("carrier", &EDITOR)
+            .with_cookies_from(&page)
             .await
             .assert_ok()
             .assert_header_missing("set-cookie")
@@ -327,9 +331,12 @@ async fn a_live_field_of_every_actions_modal_answers_as_its_run_is_authorized(ap
 
 #[laravel::test(app = create)]
 async fn a_select_of_every_actions_modal_answers_its_options_as_its_run_is_authorized(app: Application) {
+    let page = app.get("/admin/desk").acting_as(&EDITOR).await;
+    page.assert_ok();
     for url in ACTIONS {
         let options = |query: &str, user: &User| app.get(format!("{url}/fields/{query}")).acting_as(user);
         options("service/options?parent=VNP", &EDITOR)
+            .with_cookies_from(&page)
             .await
             .assert_ok()
             .assert_header_missing("set-cookie")
