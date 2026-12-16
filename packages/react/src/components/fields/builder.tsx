@@ -96,13 +96,7 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
         );
 
     const body = (
-        <ItemList
-            keys={keys}
-            reorderable={can.reorder}
-            onReorder={edit.reorder}
-            labelOf={headingOf}
-            className="grid grid-cols-1 gap-3"
-        >
+        <ItemList keys={keys} reorderable={can.reorder} onReorder={edit.reorder} className="grid grid-cols-1 gap-3">
             {(index, key, sortable) => {
                 const block = blocks.find(({ name }) => name === types[index]);
                 const betweenLabel = t('forms.fields.repeater.add_between', { label: headingOf(index) });
