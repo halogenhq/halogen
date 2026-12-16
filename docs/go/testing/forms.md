@@ -42,6 +42,8 @@ A relationship select loads its options from `GET {resource}/fields/{field}/opti
 
 ::include[../../../go/examples/shop/docs/testing/forms/tests/orders_test.go#testing/forms/2]{meta='title="tests/orders_test.go"'}
 
+A select with [`TableSelect`](../forms/relationship-select.md#table_select) loads its table from `GET {resource}/fields/{field}/table`, with the query string of a list, such as `search` and `sort`. `halogentest.ReadSelectTable` reads the answer: the page's records, and the option of each.
+
 A table's relationship filter loads its options from `GET {resource}/filters/{filter}/options`, and resolves chosen records' labels from repeated `values[]`. A hidden field, or one that the user may not change, answers `403`, and a field that loads no options `404`.
 
 ## Create and edit the related record in place

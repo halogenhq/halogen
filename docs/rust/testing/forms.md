@@ -56,6 +56,8 @@ The value is Mai's ID as a string. The label is her name. Both the related resou
 
 Send `record` for Edit. For dependent options use `parent` or repeated `parent[]`. Resolve selected labels with `values[]`. Table filters use `filter_options::<R>(name)`, by the filter's declared name. Expect `403` for a hidden or uneditable field and `404` for one without options.
 
+A select with [`table_select`](../forms/relationship-select.md#table_select) answers its table to `select_table::<R>(field)`, which `search`, `filter` and `sort` narrow as a list's. `assert_select_table()` reads the page's records and the option of each.
+
 ## Create and edit the related record in place
 
 Open the modal with `option_form` or `edit_option_form`, by the select's column or `FieldPath::relationship`. Use `assert_option_form()` to inspect the heading, resource, form, record and labels. Submit the related model's `FormData` with `create_option` or `update_option`.
