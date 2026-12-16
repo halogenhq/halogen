@@ -415,7 +415,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | Several choices in an order, with a minimum and a maximum | A meetup runs in one to three languages, the first being the one it is held in. | `Select::options`, `multiple`, `min_items`, `max_items`, `reorderable`; `tests/events/selects.rs` | `Options`, `Multiple`, `MinItems`, `MaxItems`, `Reorderable`; `tests/events/form_test.go` | [Select](../../../docs/rust/forms/select.md) |
 | Grouped choices, some shown and not offered | Masterclasses are by invitation. Meetup `level`. | `option_groups`, `disabled_options_with`; `tests/events/selects.rs` | `OptionGroups`, `DisabledOptionsFunc`; `tests/events/form_test.go` | [Select](../../../docs/rust/forms/select.md) |
 | Choices from an enum, or yes and no | A post's stage, a colleague's role and a meetup's entry. | `enum_options`, `boolean`; `tests/staff/roles.rs` | `EnumOptions` in `admin/staff.go`, `Boolean` in `admin/meetups.go` | [Select](../../../docs/rust/forms/select.md) |
-| Choices that a search on the server finds | A colleague may work in any zone of the time zone database. On the profile and Contact details. | `search_results_with`; `tests/staff/form.rs` | T70.41 | [Select](../../../docs/rust/forms/select.md) |
+| Choices that a search on the server finds | A colleague may work in any zone of the time zone database. On the profile and Contact details. | `search_results_with`; `tests/staff/form.rs` | `SearchResultsFunc`, `OptionLabelsFunc` in `admin/time_zones.go`; `tests/staff/form_test.go` | [Select](../../../docs/rust/forms/select.md) |
 | Checkboxes with descriptions | Each audience of a meetup says whom it means, and a reader picks their editions. | `CheckboxList::enum_options`, `descriptions`, `bulk_toggleable`; `tests/events/form.rs` | `form.NewCheckboxList`, `EnumOptions`, `Descriptions`, `BulkToggleable`; `tests/events/form_test.go` | [CheckboxList](../../../docs/rust/forms/checkbox-list.md) |
 | Radio buttons with descriptions, inline, and one choice shown and not offered | Who reads a post, whether readers comment, and an issue's status, where only the mailing picks Sent. | `Radio::enum_options`, `descriptions`, `inline`, `disabled_options_with`; `tests/posts/form.rs`, `tests/audience/issues.rs` | `form.NewRadio`, `Descriptions`, `Inline`, `DisabledOptionsFunc`; `tests/posts/form_test.go` | [Radio](../../../docs/rust/forms/radio.md) |
 | A toggle that its ability locks | A contributor sees whether their post went out, and editors decide it. | `Toggle`, `on_icon`, `editable_for`; `tests/posts/form.rs` | `form.NewToggle`, `EditableFor`; `tests/posts/form_test.go` | [Toggle](../../../docs/rust/forms/toggle.md) |
@@ -881,7 +881,6 @@ In both editions, each place waits for the task that brings its feature:
 
 The Go column names the task that brings each row to the Go edition. These places wait for more than one row:
 
-- **The staff's time zone** as a select that searches the zones (T70.41).
 - **The plugin's settings checked for every panel that adds it** (T70.41).
 
 ### Not placed
