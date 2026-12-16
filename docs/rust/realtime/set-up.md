@@ -19,7 +19,7 @@ Call `Panel::broadcasting` on each panel that should publish changes. Shop's `pa
 
 ::include[../../../rust/examples/shop/docs/realtime/src/set_up.rs#realtime/set-up/1]{meta='title="src/admin/mod.rs"'}
 
-After a write commits, `RecordsChanged` identifies the panel, tenant, resource, primary key and actor. It also indicates deletion. Browsers reload under their own access rules. For writes outside the panel, [publish an event or poll](live-data.md).
+After a write commits, `RecordsChanged` identifies the panel, tenant, resource, primary keys and actor. It also indicates deletion. A bulk action, an import or a reorder sends one event for up to 100 records. Browsers reload under their own access rules. For writes outside the panel, [publish an event or poll](live-data.md).
 
 ## Connect to Reverb
 

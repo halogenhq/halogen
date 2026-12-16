@@ -51,7 +51,7 @@ func TestASaveTellsTheOtherBrowsersByTheIDsOfThePostAndItsEditor(t *testing.T) {
 
 	halogentest.AssertRecordBroadcast(t, broadcasts, "posts", post.ID)
 	sent := broadcasts.Named("RecordsChanged")
-	want := map[string]any{"panel": "/admin", "tenant": "forge", "resource": "posts", "key": float64(post.ID), "actor": float64(me.ID), "deleted": false}
+	want := map[string]any{"panel": "/admin", "tenant": "forge", "resource": "posts", "keys": []any{float64(post.ID)}, "actor": float64(me.ID), "deleted": false}
 	// The broadcast carries the IDs of the post and its editor, never its title.
 	if got := sent[0].Payload(); !reflect.DeepEqual(got, want) {
 		t.Errorf("the broadcast is %v, not %v", got, want)

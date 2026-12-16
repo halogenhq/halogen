@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::{ActionDefinition, BulkOutcome, RecordOutcome};
+use crate::broadcast::gathered;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
@@ -310,17 +311,10 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
     let keys = &run.keys;
     let outcomes = match &run.kind {
         QueuedKind::Bulk => {
-            let mut outcome = resource
-                .actions()
-                .run_bulk_action(
-                    user,
-                    &run.action,
-                    keys,
-                    run.versions.clone(),
-                    run.input.clone(),
-                    &related,
-                )
-                .await?;
+            let (versions, input) = (run.versions.clone(), run.input.clone());
+            let actions = resource.actions();
+            let mut outcome =
+                gathered(actions.run_bulk_action(user, &run.action, keys, versions, input, &related)).await?;
             Outcomes {
                 records: outcome.to_schema(),
                 toast: outcome
@@ -504,6 +498,9 @@ struct Followed {
     source: Source,
     label: String,
     records: u64,
+    // An import's "Try again", under the panel and the tenant it started in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    retry: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -544,6 +541,15 @@ async fn change_runs(key: &str, change: impl FnOnce(&mut Vec<Followed>)) -> lara
         .await
 }
 
+// An import that its user tries again before a page showed that it stopped is followed already.
+async fn follow<U: Authenticatable>(user: &U, followed: Followed) -> laravel::Result<()> {
+    change_runs(&runs_key(&crate::export::owner(user)), |runs| {
+        runs.retain(|run| run.source != followed.source);
+        runs.push(followed);
+    })
+    .await
+}
+
 /// Follows the run `run`, whose batch is `batch`, among the runs of `user` that the panel's pages
 /// show.
 ///
@@ -563,8 +569,9 @@ pub async fn follow_run<U: Authenticatable>(user: &U, run: &QueuedRun, batch: Ba
         source: Source::Batch { batch },
         label: run.label.clone(),
         records: run.keys.len() as u64,
+        retry: None,
     };
-    change_runs(&runs_key(&crate::export::owner(user)), |runs| runs.push(followed)).await
+    follow(user, followed).await
 }
 
 pub(crate) async fn follow_import<U: Authenticatable>(
@@ -573,6 +580,7 @@ pub(crate) async fn follow_import<U: Authenticatable>(
     run: RunId,
     label: String,
     rows: u64,
+    retry: String,
 ) -> laravel::Result<()> {
     let followed = Followed {
         source: Source::Import {
@@ -581,14 +589,16 @@ pub(crate) async fn follow_import<U: Authenticatable>(
         },
         label,
         records: rows,
+        retry: Some(retry),
     };
-    change_runs(&runs_key(&crate::export::owner(user)), |runs| runs.push(followed)).await
+    follow(user, followed).await
 }
 
 struct Progress {
     progress: u8,
     is_finished: bool,
     is_cancelled: bool,
+    is_failed: bool,
 }
 
 impl Followed {
@@ -598,6 +608,7 @@ impl Followed {
                 progress: batch.progress(),
                 is_finished: batch.is_finished(),
                 is_cancelled: batch.is_cancelled(),
+                is_failed: false,
             }),
             Source::Import { import, run } => {
                 crate::import::progress(import, *run, self.records)
@@ -610,6 +621,7 @@ impl Followed {
                             status,
                             laravel::workflow::Status::Cancelled | laravel::workflow::Status::Failed
                         ),
+                        is_failed: status == laravel::workflow::Status::Failed,
                     })
             }
         })
@@ -641,6 +653,7 @@ pub(crate) async fn runs<U: PanelUser>(
             progress: progress.progress,
             is_finished: progress.is_finished,
             is_cancelled: progress.is_cancelled,
+            retry_url: run.retry.clone().filter(|_| progress.is_failed),
         });
         if progress.is_finished || progress.is_cancelled {
             over.push(run.source);
@@ -677,6 +690,7 @@ pub(crate) async fn cancel<U: Authenticatable>(user: &U, id: &str) -> laravel::R
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::FixtureUser;
 
     fn run(keys: usize) -> QueuedRun {
         QueuedRun {
@@ -767,5 +781,28 @@ mod tests {
         let import: Followed = serde_json::from_value(import).unwrap();
         assert!(matches!(import.source, Source::Import { .. }));
         assert_eq!(import.id(), "01JQ", "an import is cancelled by its own ID");
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    async fn an_import_that_is_tried_again_is_followed_once(_app: laravel::Application) -> laravel::Result<()> {
+        let user = FixtureUser::new(31, "Linh");
+        let first: RunId = "0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10".parse()?;
+        let second: RunId = "0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a11".parse()?;
+        for (import, run) in [("01JA", first), ("01JB", second), ("01JA", first)] {
+            follow_import(&user, import, run, "Import Subscribers".into(), 150, "/retry".into()).await?;
+        }
+
+        let followed: Vec<Followed> = cache::get(&runs_key(&crate::export::owner(&user)))
+            .await?
+            .unwrap_or_default();
+        let ids: Vec<String> = followed.iter().map(Followed::id).collect();
+        assert_eq!(ids, ["01JB", "01JA"]);
+        Ok(())
     }
 }

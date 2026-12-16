@@ -2,6 +2,8 @@ package halogen
 
 import (
 	"encoding/json/v2"
+	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -36,34 +38,109 @@ func TestARecordWhoseKeyAChannelCantHoldHasNoChannelOfItsOwn(t *testing.T) {
 	}
 }
 
-func TestARecordsChangedCarriesTheIDsOfTheRecordAndItsWriterAlone(t *testing.T) {
+func TestARecordsChangedCarriesTheIDsOfTheRecordsAndTheirWriterAlone(t *testing.T) {
 	forge := "forge"
-	changed := RecordsChanged{Panel: "/admin", Tenant: &forge, Resource: "posts", Key: wireKey(int64(5)), Actor: wireKey("3"), Deleted: true}
+	changed := RecordsChanged{Panel: "/admin", Tenant: &forge, Resource: "posts", Keys: []schema.RecordKey{wireKey(int64(5)), wireKey(int64(6))}, Actor: wireKey("3"), Deleted: true}
 	got, err := json.Marshal(changed)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"panel":"/admin","tenant":"forge","resource":"posts","key":5,"actor":3,"deleted":true}`; string(got) != want {
+	if want := `{"panel":"/admin","tenant":"forge","resource":"posts","keys":[5,6],"actor":3,"deleted":true}`; string(got) != want {
 		t.Errorf("the broadcast is %s, not %s", got, want)
 	}
 	var channels []string
 	for _, channel := range changed.BroadcastOn() {
 		channels = append(channels, channel.String())
 	}
-	if want := []string{"private-halogen.admin.forge.posts", "private-halogen.admin.forge.posts.5"}; !slices.Equal(channels, want) {
+	if want := []string{"private-halogen.admin.forge.posts", "private-halogen.admin.forge.posts.5", "private-halogen.admin.forge.posts.6"}; !slices.Equal(channels, want) {
 		t.Errorf("it broadcasts on %v, not %v", channels, want)
 	}
 
-	untenanted := RecordsChanged{Panel: "/admin", Resource: "releases", Key: wireKey("v1.2"), Actor: wireKey(int64(1))}
+	untenanted := RecordsChanged{Panel: "/admin", Resource: "releases", Keys: []schema.RecordKey{wireKey("v1.2")}, Actor: wireKey(int64(1))}
 	got, err = json.Marshal(untenanted)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"panel":"/admin","tenant":null,"resource":"releases","key":"v1.2","actor":1,"deleted":false}`; string(got) != want {
+	if want := `{"panel":"/admin","tenant":null,"resource":"releases","keys":["v1.2"],"actor":1,"deleted":false}`; string(got) != want {
 		t.Errorf("the broadcast is %s, not %s", got, want)
 	}
 	if on := untenanted.BroadcastOn(); len(on) != 1 || on[0] != broadcast.Private("halogen.admin.releases") {
 		t.Errorf("a record without a channel of its own broadcasts on %v", on)
+	}
+}
+
+func writesOf(resource string, deleted bool, keys ...any) RecordsChanged {
+	changed := RecordsChanged{Panel: "/admin", Resource: resource, Actor: wireKey(int64(3)), Deleted: deleted}
+	for _, key := range keys {
+		changed.Keys = append(changed.Keys, wireKey(key))
+	}
+
+	return changed
+}
+
+func TestARunTellsOfAHundredRecordsInEachEvent(t *testing.T) {
+	run := &gathering{}
+	for key := range 250 {
+		run.add(writesOf("posts", false, key+1))
+	}
+	events := eventsOf(run.end())
+	var told []int
+	for _, event := range events {
+		told = append(told, len(event.Keys))
+	}
+	if want := []int{100, 100, 50}; !slices.Equal(told, want) {
+		t.Errorf("the events name %v records, not %v", told, want)
+	}
+	if first, last := events[0].Keys[0], events[2].Keys[49]; first != wireKey(1) || last != wireKey(250) {
+		t.Errorf("the events name the records from %v to %v", first, last)
+	}
+	if run.add(writesOf("posts", false, 251)) {
+		t.Error("a write after the run waits for an event that nothing sends")
+	}
+}
+
+func TestARunTellsOfEachRecordOnceAndOfADeletedOneAsDeleted(t *testing.T) {
+	run := &gathering{}
+	// A bulk delete tells of each record as deleted, then as one that the action ran on.
+	for _, changed := range []RecordsChanged{
+		writesOf("posts", true, 1), writesOf("posts", false, 1), writesOf("posts", true, 2), writesOf("posts", false, 2),
+		writesOf("posts", false, 3), writesOf("posts", false, 3), writesOf("tags", false, 1),
+	} {
+		run.add(changed)
+	}
+	want := []RecordsChanged{writesOf("posts", true, 1, 2), writesOf("posts", false, 3), writesOf("tags", false, 1)}
+	if got := eventsOf(run.end()); !reflect.DeepEqual(got, want) {
+		t.Errorf("the run's events are %+v, not %+v", got, want)
+	}
+}
+
+func TestAnEventOfLongKeysStaysWithinWhatReverbTakes(t *testing.T) {
+	run := &gathering{}
+	for i := range 100 {
+		run.add(writesOf("newsletter-subscribers", false, fmt.Sprintf("0199f3a2-7c5e-7d10-8f00-%012d", i)))
+	}
+	events := eventsOf(run.end())
+	records := 0
+	for _, event := range events {
+		records += len(event.Keys)
+		payload, err := json.Marshal(event)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var channels []string
+		for _, channel := range event.BroadcastOn() {
+			channels = append(channels, channel.String())
+		}
+		body, err := json.Marshal(map[string]any{"name": "RecordsChanged", "data": string(payload), "channels": channels, "socket_id": "1234567890.1234567890"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(body) > 10_000 {
+			t.Errorf("an event of %d records takes %d bytes", len(event.Keys), len(body))
+		}
+	}
+	if records != 100 || len(events) != 2 {
+		t.Errorf("%d events name %d of the 100 records", len(events), records)
 	}
 }
 

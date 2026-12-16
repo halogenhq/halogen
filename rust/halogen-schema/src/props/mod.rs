@@ -145,6 +145,10 @@ pub struct QueuedRun {
     pub is_cancelled: bool,
     /// The URL that cancels it, with a `DELETE`.
     pub cancel_url: String,
+    /// The URL that resumes an import whose run failed, with a `POST`, while its files are kept.
+    /// Absent for any other run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_url: Option<String>,
 }
 
 /// How the browser of a panel that broadcasts connects to its Reverb server, which speaks the Pusher

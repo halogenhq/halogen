@@ -238,7 +238,9 @@ func (j queuedRunChunk[U]) Handle(ctx context.Context) error {
 	if err != nil {
 		return jobError(err)
 	}
-	outcomes, err := pg.runQueued(req, &j.Run)
+	run, tell := gather(req)
+	defer tell()
+	outcomes, err := pg.runQueued(req.WithContext(run), &j.Run)
 	if err != nil {
 		return jobError(err)
 	}
@@ -561,6 +563,8 @@ type followedRun struct {
 	Run     string `json:"run,omitzero"`
 	Label   string `json:"label"`
 	Records int64  `json:"records"`
+	// An import's "Try again", under the panel and the tenant it started in.
+	Retry string `json:"retry,omitzero"`
 }
 
 func (f followedRun) id() string {
@@ -575,9 +579,10 @@ func queuedRunsKey(owner string) string {
 	return "halogen.queued-runs." + owner
 }
 
+// An import that its user tries again before a page showed that it stopped is followed already.
 func followRun(ctx context.Context, run followedRun) error {
 	return changeRuns(ctx, queuedRunsKey(files.Owner(auth.ID(ctx))), func(runs []followedRun) []followedRun {
-		return append(runs, run)
+		return append(slices.DeleteFunc(runs, func(followed followedRun) bool { return followed.id() == run.id() }), run)
 	})
 }
 
@@ -598,8 +603,8 @@ func changeRuns(ctx context.Context, key string, change func([]followedRun) []fo
 }
 
 type runState struct {
-	progress            int
-	finished, cancelled bool
+	progress                    int
+	finished, cancelled, failed bool
 }
 
 func (f followedRun) state(ctx context.Context) (runState, bool, error) {
@@ -624,6 +629,7 @@ func (f followedRun) state(ctx context.Context) (runState, bool, error) {
 		// A run that failed stopped as a cancelled one did, which its
 		// notification says.
 		cancelled: info.Status == workflow.Cancelled || info.Status == workflow.Failed,
+		failed:    info.Status == workflow.Failed,
 	}
 	if f.Records > 0 && !state.finished {
 		state.progress = int(min(done*100/f.Records, 100))
@@ -658,6 +664,7 @@ func (p *Panel[U]) queuedRuns(ctx context.Context, user, base string) ([]schema.
 			Label:       run.Label,
 			Progress:    state.progress,
 			Records:     run.Records,
+			RetryURL:    retryURL(run, state),
 		})
 		if state.finished || state.cancelled {
 			over[run.id()] = true
@@ -674,6 +681,14 @@ func (p *Panel[U]) queuedRuns(ctx context.Context, user, base string) ([]schema.
 	}
 
 	return shown, nil
+}
+
+func retryURL(run followedRun, state runState) *string {
+	if !state.failed || run.Retry == "" {
+		return nil
+	}
+
+	return &run.Retry
 }
 
 // A panel with tenants cancels a run under a tenant, so a page outside them shows none.

@@ -8,12 +8,12 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { RECORDS_CHANGED, type RecordsChanged } from '@halogenhq/core';
 
-// The page's other props that a change feeds wait this long between two reloads, as the server throttles them.
+// The least time between two reloads that changes make, as the server throttles the live props that Inertia reloads.
 const THROTTLE = 2000;
 
 type Props = {
     resource: string;
-    // A change reloads the list at once, rather than waiting for the user.
+    // A change reloads the list, rather than waiting for the user.
     auto: boolean;
     only: string[];
     // The props of `only` that the refresh replaces rather than joins.
@@ -36,24 +36,25 @@ export function DataTableLive({ resource, auto, only, reset }: Props) {
             const change = detail.payload as Partial<RecordsChanged>;
             const isWrite = detail.event === RECORDS_CHANGED;
             if (isWrite && change.resource !== resource) return;
-            // A host's event names no record, so each one counts.
-            const key = isWrite ? String(change.key) : `${detail.event}#${++arrivals}`;
-            if (auto) router.reload({ only, reset });
-            else setChanged((current) => new Set(current).add(key));
             for (const prop of detail.props) if (!only.includes(prop)) others.add(prop);
-            if (others.size > 0 && !timer) {
-                timer = setTimeout(
-                    () => {
-                        timer = undefined;
-                        const props = [...others];
-                        others.clear();
-                        if (isWriting()) return;
-                        last = Date.now();
-                        router.reload({ only: props, preserveErrors: true });
-                    },
-                    Math.max(0, last + THROTTLE - Date.now()),
-                );
+            if (!auto) {
+                // A host's event names no record, so each one counts.
+                const keys = isWrite ? (change.keys ?? []).map(String) : [`${detail.event}#${++arrivals}`];
+                setChanged((current) => new Set([...current, ...keys]));
+                if (others.size === 0) return false;
             }
+            timer ??= setTimeout(
+                () => {
+                    timer = undefined;
+                    // A write in flight brings the page's other props itself.
+                    const props = [...(auto ? only : []), ...(isWriting() ? [] : others)];
+                    others.clear();
+                    if (props.length === 0) return;
+                    last = Date.now();
+                    router.reload({ only: props, ...(auto && { reset }), preserveErrors: true });
+                },
+                Math.max(0, last + THROTTLE - Date.now()),
+            );
             return false;
         });
         return () => {

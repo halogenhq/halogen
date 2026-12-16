@@ -43,7 +43,7 @@ func TestAnActionsErrorTellsTheUserWhatItsAuthorWroteForThem(t *testing.T) {
 			Resources(clippingResource(store).WithoutViewPage().WithoutCreatePage().
 				RecordActions(action.NewEditAction(), action.NewRecordAction(reserve{failure})).EditHeaderActions())
 
-		return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}, laraveltest.Env(map[string]string{"APP_DEBUG": "false"}))
+		return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.Env(map[string]string{"APP_DEBUG": "false"}))
 	}
 	const run = "/admin/clippings/hue.png/actions/reserve"
 

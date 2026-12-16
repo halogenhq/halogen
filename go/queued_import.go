@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/log"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
+	"go.laravel.com/urls"
 	"go.laravel.com/web"
 	"go.laravel.com/workflow"
 
@@ -34,6 +35,14 @@ const importBatchCheck = 10 * time.Minute
 
 // The hidden context value names the import, so that the pages of its user hear of its end.
 const importMarker = "halogen.import"
+
+// The run's attributes, by which "Try again" in the panel finds a failed run, checks that it is the user's, and
+// follows it again.
+const (
+	importAttribute      = "import"
+	importRowsAttribute  = "rows"
+	importFilesAttribute = "files"
+)
 
 type importStart struct {
 	Panel  string `json:"panel"`
@@ -163,12 +172,22 @@ func startImport[U auth.Authenticatable](req *web.Request, p *Panel[U], run queu
 		return refuseFile(p.trans(req, "imports.file.running", nil))
 	}
 
+	retry, err := p.importRetryURL(req, run.Origin, run.ID)
+	if err != nil {
+		return err
+	}
+
 	return followRun(req, followedRun{
 		Import:  run.ID,
 		Run:     string(started.ID),
 		Label:   p.trans(req, "imports.progress", map[string]string{"label": label}),
 		Records: int64(run.Rows),
+		Retry:   retry,
 	})
+}
+
+func (p *Panel[U]) importRetryURL(ctx context.Context, at origin, id string) (string, error) {
+	return urls.Route(ctx, p.transferRoute(at, importsRoute+".retry"), at.routeParams("import", id)...)
 }
 
 // Each step is recorded, so the run resumes at the batch it waited for, and the files go last, once the user is told.
@@ -190,6 +209,9 @@ func (w importWorkflow[U]) Tokens() []string { return w.Import.tokens() }
 // Handle runs the import's steps.
 func (w importWorkflow[U]) Handle(run *workflow.Run) error {
 	im := &w.Import
+	run.SetAttribute(importAttribute, im.ID)
+	run.SetAttribute(importRowsAttribute, strconv.Itoa(im.Rows))
+	run.SetAttribute(importFilesAttribute, im.work())
 	batches, err := run.Step("plan", func(context.Context) ([][2]int, error) { return im.batches(), nil })
 	if err != nil {
 		return err
@@ -221,20 +243,32 @@ func (w importWorkflow[U]) Handle(run *workflow.Run) error {
 
 // Failed tells the user who started the import that it stopped. The rows
 // written before it stopped stay written, and the import's files and the
-// record of its rows stay, so that workflow:retry resumes it, until the
-// panel's prune deletes them past its ExportsRetention.
+// record of its rows stay until the panel's prune deletes them past its
+// ExportsRetention, so that "Try again" resumes it while they are kept.
 func (w importWorkflow[U]) Failed(ctx context.Context, _ error) error {
-	user, err := importUser[U](ctx, &w.Import)
+	im := &w.Import
+	user, err := importUser[U](ctx, im)
 	if err != nil {
 		return err
 	}
-	p, req, err := restoreRequest(ctx, w.Import.Origin, user)
+	p, req, err := restoreRequest(ctx, im.Origin, user)
 	if err != nil {
 		return err
 	}
 	notification := NewNotification(p.trans(req, "imports.failed.title", nil)).
 		Body(p.trans(req, "imports.failed.body", nil)).
 		Status(schema.StatusDanger)
+	kept, err := im.storage().Use(req).Exists(req, im.chunkFile(0))
+	if err != nil {
+		return err
+	}
+	if kept {
+		retry, err := p.importRetryURL(req, im.Origin, im.ID)
+		if err != nil {
+			return err
+		}
+		notification.Actions(NewNotificationAction(p.trans(req, "imports.failed.retry", nil)).RunURL(retry).MarkAsRead().Close())
+	}
 
 	return p.notifyQueued(req, notification)
 }
@@ -283,7 +317,7 @@ func dispatchImportBatch[U auth.Authenticatable](ctx context.Context, id workflo
 	return queue.NewBatch(jobs...).
 		Name(im.batchName()).
 		AllowFailures().
-		Finally(importBatchFinished{Import: *im, Batch: n}).
+		Finally(importBatchFinished{Import: *im, Run: id, Batch: n}).
 		Dispatch(ctx)
 }
 
@@ -341,7 +375,9 @@ func runImportChunk[U auth.Authenticatable](ctx context.Context, id workflow.Run
 	if err != nil {
 		return err
 	}
-	if err := resource.importChunk(ctx, p, im, chunk); err != nil {
+	written, tell := gather(ctx)
+	defer tell()
+	if err := resource.importChunk(written, p, im, chunk); err != nil {
 		return err
 	}
 	// After the chunk's result, which marks it done, so that a chunk that
@@ -393,8 +429,9 @@ func (j importChunk[U]) Handle(ctx context.Context) error {
 }
 
 type importBatchFinished struct {
-	Import queuedImport `json:"import"`
-	Batch  int          `json:"batch"`
+	Import queuedImport   `json:"import"`
+	Run    workflow.RunID `json:"run"`
+	Batch  int            `json:"batch"`
 }
 
 // Resource returns the slug of the resource that the batch imports into.
@@ -403,12 +440,36 @@ func (j importBatchFinished) Resource() string { return j.Import.Origin.Resource
 // JobName names the callback.
 func (importBatchFinished) JobName() string { return "halogen.imports.batch-finished" }
 
-// Finally resumes the run's token for the batch.
+// Finally resumes the run's token for the batch. A run that is gone or was
+// cancelled leaves the import's files behind, which this deletes, and a
+// failed run keeps them for its retry.
 func (j importBatchFinished) Finally(ctx context.Context) error {
 	resumed, err := workflow.Resume(ctx, j.Import.batchToken(j.Batch), true)
 	if err != nil || resumed != workflow.ResumeNotFound {
 		return err
 	}
+	info, found, err := workflow.Find(ctx, j.Run)
+	if err != nil || found && info.Status != workflow.Cancelled {
+		return err
+	}
 
 	return j.Import.forget(ctx)
+}
+
+// importRun is the run of an import, as its attributes find it.
+type importRun struct {
+	id     workflow.RunID
+	status workflow.Status
+	rows   int64
+	files  string
+}
+
+func findImportRun(ctx context.Context, id string) (importRun, bool, error) {
+	runs, err := workflow.Runs(ctx, workflow.Filter{Attributes: map[string]string{importAttribute: id}, Limit: 1})
+	if err != nil || len(runs) == 0 {
+		return importRun{}, false, err
+	}
+	rows, _ := strconv.ParseInt(runs[0].Attributes[importRowsAttribute], 10, 64)
+
+	return importRun{id: runs[0].ID, status: runs[0].Status, rows: rows, files: runs[0].Attributes[importFilesAttribute]}, true, nil
 }

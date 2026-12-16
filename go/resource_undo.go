@@ -248,8 +248,10 @@ func (pg *resourcePages[U]) undo(r *web.Request) *web.Response {
 	if r.Method == http.MethodDelete {
 		return web.NoContent()
 	}
+	ctx, tell := gather(r)
+	defer tell()
 	var restored, kept, refused int
-	err = db.Transaction(r, func(ctx context.Context) error {
+	err = db.Transaction(ctx, func(ctx context.Context) error {
 		for _, patch := range pending.Records {
 			err := db.Transaction(ctx, func(ctx context.Context) error { return pg.putBack(ctx, patch) })
 			switch {

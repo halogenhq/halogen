@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	laravel "go.laravel.com"
@@ -30,6 +31,12 @@ const recordsThrottle = 2 * time.Second
 
 const channelTenant = "{tenant}"
 
+const (
+	eventRecords = 100
+	// Reverb refuses a request over 10,000 bytes, which holds each record's channel and its key.
+	eventBytes = 9_000
+)
+
 type panelBroadcasting struct {
 	enabled bool
 	// Nil without a Reverb connection.
@@ -47,11 +54,12 @@ type panelBroadcasting struct {
 // progress reloads as each job finishes.
 //
 // The panel's listeners broadcast a RecordsChanged once each write commits,
-// to every browser but the tab that wrote it, through the application's
-// default broadcast connection, Reverb's in production. Each page reloads
-// what it shows under its user's own query scope and policy, so the
-// broadcast carries IDs alone. The panel authorizes its private and presence
-// channels at POST {path}/broadcasting/auth, and under a tenant at
+// and one for each hundred records of a run on many, to every browser but
+// the tab that wrote them, through the application's default broadcast
+// connection, Reverb's in production. Each page reloads what it shows under
+// its user's own query scope and policy, so the broadcast carries IDs alone.
+// The panel authorizes its private and presence channels at
+// POST {path}/broadcasting/auth, and under a tenant at
 // POST {path}/{tenant}/broadcasting/auth, behind its own middleware, and
 // adds the Reverb server's origin to its Content Security Policy's
 // connect-src. Without a Reverb connection, as with BROADCAST_CONNECTION=log,
@@ -127,45 +135,64 @@ func (b *panelBroadcasting) liveTable(table *schema.Table) {
 	}
 }
 
-// RecordsChanged is the broadcast of a panel's write of a record of one of
-// its resources: it created, updated or deleted the record, or ran an action
-// on it. It carries IDs alone, the record's and its writer's, never its
+// RecordsChanged is the broadcast of a panel's writes of records of one of
+// its resources: it created, updated or deleted them, or ran an action on
+// them. It carries IDs alone, the records' and their writer's, never their
 // values, since everyone on the channel receives it, and each browser that
-// shows the record reloads it under its user's policy.
+// shows one reloads it under its user's policy.
+//
+// A single write broadcasts its record at once. A bulk action's run, a chunk
+// of an import and a reorder broadcast their records together, up to a
+// hundred in each event, each record once.
 //
 // It broadcasts on the resource's channel, halogen.{panel}.{resource}, and
-// on the record's, halogen.{panel}.{resource}.{key}, unless the record has
-// no channel of its own, each under the write's tenant in a panel with
-// tenants.
+// on that of each record, halogen.{panel}.{resource}.{key}, unless the
+// record has no channel of its own, each under the writes' tenant in a panel
+// with tenants.
 type RecordsChanged struct {
 	// Panel is the panel's path, such as /admin, after its domain when it
 	// has one, as write.example.com/admin.
 	Panel string `json:"panel"`
-	// Tenant is the segment of the tenant that the write was under, its slug
-	// in the panel's URLs, such as forge, in a panel with tenants.
+	// Tenant is the segment of the tenant that the writes were under, its
+	// slug in the panel's URLs, such as forge, in a panel with tenants.
 	Tenant *string `json:"tenant"`
 	// Resource is the resource's slug, such as posts.
 	Resource string `json:"resource"`
-	// Key is the record's primary key.
-	Key schema.RecordKey `json:"key"`
-	// Actor is the key of the user who wrote it, by whom a form that has
-	// the record open names them among those on its presence channel.
+	// Keys are the records' primary keys.
+	Keys []schema.RecordKey `json:"keys"`
+	// Actor is the key of the user who wrote them, by whom a form that has
+	// a record open names them among those on its presence channel.
 	Actor schema.RecordKey `json:"actor"`
-	// Deleted is whether the write deleted the record, which a form that
-	// edits it can no longer save.
+	// Deleted is whether the writes deleted the records, which a form that
+	// edits one can no longer save.
 	Deleted bool `json:"deleted"`
 }
 
-// BroadcastOn returns the resource's channel, and the record's when it has
-// one.
+// BroadcastOn returns the resource's channel, and that of each record that
+// has one.
 func (e RecordsChanged) BroadcastOn() []broadcast.Channel {
-	tenant := optional.Value(e.Tenant)
-	channels := []broadcast.Channel{broadcast.Private(resourceChannel(e.Panel, tenant, e.Resource))}
-	if record, ok := recordChannel(e.Panel, tenant, e.Resource, e.Key.String()); ok {
-		channels = append(channels, broadcast.Private(record))
+	channels := []broadcast.Channel{broadcast.Private(resourceChannel(e.Panel, optional.Value(e.Tenant), e.Resource))}
+	for _, key := range e.Keys {
+		if record, ok := e.recordChannel(key); ok {
+			channels = append(channels, broadcast.Private(record))
+		}
 	}
 
 	return channels
+}
+
+func (e RecordsChanged) recordChannel(key schema.RecordKey) (string, bool) {
+	return recordChannel(e.Panel, optional.Value(e.Tenant), e.Resource, key.String())
+}
+
+// The record's part of Reverb's request, which holds the payload as text and so quotes its key twice.
+func (e RecordsChanged) sizeOf(key schema.RecordKey) int {
+	size := len(key.String()) + len(`\"\",`)
+	if channel, ok := e.recordChannel(key); ok {
+		size += len(channel) + len(`"private-",`)
+	}
+
+	return size
 }
 
 // A slug's / is written ;, as in halogen.admin.website;settings, since dots separate a channel's segments.
@@ -231,20 +258,110 @@ func (p *Panel[U]) recordListeners() []laravel.Listener {
 	}
 }
 
-// A broadcast that fails is reported, and the write, which committed, stands.
 func (p *Panel[U]) announce(ctx context.Context, resource string, key any, actor string, deleted bool) error {
 	if ctx.Value(panelKey{}) != any(p) {
 		return nil
 	}
-	changed := RecordsChanged{Panel: p.channelPath(), Resource: resource, Key: wireKey(key), Actor: wireKey(actor), Deleted: deleted}
+	changed := RecordsChanged{Panel: p.channelPath(), Resource: resource, Keys: []schema.RecordKey{wireKey(key)}, Actor: wireKey(actor), Deleted: deleted}
 	if tenant, ok := tenantOf(ctx); ok {
 		changed.Tenant = &tenant.Segment
 	}
-	if err := broadcast.From(ctx).Event(broadcast.ToOthers(ctx), changed); err != nil {
-		laravel.Report(ctx, err)
+	if run, ok := ctx.Value(gatheringKey{}).(*gathering); !ok || !run.add(changed) {
+		sendChanged(ctx, changed)
 	}
 
 	return nil
+}
+
+// A broadcast that fails is reported, and the writes, which committed, stand.
+func sendChanged(ctx context.Context, changed RecordsChanged) {
+	if err := broadcast.From(ctx).Event(broadcast.ToOthers(ctx), changed); err != nil {
+		laravel.Report(ctx, err)
+	}
+}
+
+type gatheringKey struct{}
+
+type gathering struct {
+	mu      sync.Mutex
+	changes []RecordsChanged
+	ended   bool
+}
+
+// The writes under the returned context are broadcast together by the returned function, which the run's caller defers.
+func gather(ctx context.Context) (context.Context, func()) {
+	if _, ok := ctx.Value(gatheringKey{}).(*gathering); ok {
+		return ctx, func() {}
+	}
+	run := &gathering{}
+
+	return context.WithValue(ctx, gatheringKey{}, run), func() {
+		// What a run wrote before its browser left is told too.
+		for _, event := range eventsOf(run.end()) {
+			sendChanged(context.WithoutCancel(ctx), event)
+		}
+	}
+}
+
+// False once the run has ended. A run is one user's, under one panel and tenant.
+func (g *gathering) add(changed RecordsChanged) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.ended {
+		return false
+	}
+	for i := range g.changes {
+		if g.changes[i].Resource == changed.Resource && g.changes[i].Deleted == changed.Deleted {
+			g.changes[i].Keys = append(g.changes[i].Keys, changed.Keys...)
+			return true
+		}
+	}
+	g.changes = append(g.changes, changed)
+
+	return true
+}
+
+func (g *gathering) end() []RecordsChanged {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.ended = true
+
+	return g.changes
+}
+
+// Each record is in one event: in a delete's, rather than that of the action that deleted it.
+func eventsOf(changes []RecordsChanged) []RecordsChanged {
+	type record struct {
+		resource string
+		key      schema.RecordKey
+	}
+	told := map[record]bool{}
+	var events []RecordsChanged
+	for _, deleted := range []bool{true, false} {
+		for _, changed := range changes {
+			if changed.Deleted != deleted {
+				continue
+			}
+			event, size := changed, 0
+			event.Keys = nil
+			for _, key := range changed.Keys {
+				if told[record{changed.Resource, key}] {
+					continue
+				}
+				told[record{changed.Resource, key}] = true
+				if len(event.Keys) == eventRecords || size+changed.sizeOf(key) > eventBytes {
+					events = append(events, event)
+					event.Keys, size = nil, 0
+				}
+				event.Keys, size = append(event.Keys, key), size+changed.sizeOf(key)
+			}
+			if len(event.Keys) > 0 {
+				events = append(events, event)
+			}
+		}
+	}
+
+	return events
 }
 
 type liveListener struct {

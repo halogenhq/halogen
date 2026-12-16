@@ -1,0 +1,24 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "\"Try again\" on an import that stopped is a POST to `imports/retry/{import}`, which the policy's import ability allows and which finds the user's own imports alone: a viewer, who imports no readers, is refused, and an admin who names no import of theirs, or no import at all, finds nothing.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "POST", "path": "/admin/forge/subscribers/imports/retry/not-an-import", "json": {} },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/subscribers/imports/retry/01JQ0000000000000000000000", "json": {} },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/imports/retry/01JQ0000000000000000000000",
+                "persona": "viewer",
+                "json": {}
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

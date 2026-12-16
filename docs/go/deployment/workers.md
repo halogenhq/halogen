@@ -52,9 +52,15 @@ The `imported_rows` table holds each row that a running import has written, by t
 
 ::include[../../../go/examples/shop/database/migrations/migrations.go#deployment/workers/4]{meta='title="database/migrations/migrations.go"'}
 
-Each row commits with its receipt, so a chunk that runs again skips the rows it wrote. The workflow is named `halogen.import:` and the panel's user type, such as `halogen.import:models.User`, with the resource's slug in its `resource` attribute and a relation manager's relation in its `relation` attribute. The user follows an import among their queued runs and can cancel it there. A retry resumes at the failed step and keeps the input and the receipts. A cancelled run dispatches no more chunks, and a chunk that is running may finish.
+Each row commits with its receipt, so a chunk that runs again skips the rows it wrote.
 
-A batch's callback resumes the run once the batch finishes. The queue runs that callback once and logs its error, so the run also reads the batch from the job batch tables after every ten minutes without a resume, and goes on once the batch finished or was pruned. An import whose callback failed finishes at most ten minutes late.
+## Resume a stopped import
+
+An import whose run fails keeps its files and receipts, and its user gets an **Import stopped** notification. **Try again** there, or among the user's queued runs, resumes the run at the step that failed, after the rows it wrote. Only the user who started the import can resume it, in the panel and tenant it started in, until pruning deletes its files.
+
+A batch's callback resumes the run. The queue runs that callback once and logs its error, so the run also reads its batch every ten minutes and goes on once the batch has finished or was pruned. An import whose callback was lost finishes at most ten minutes late.
+
+An operator works on any run by its ID. The workflow is named `halogen.import:` and the panel's user type, such as `halogen.import:models.User`, with the resource's slug in its `resource` attribute and a relation manager's relation in its `relation` attribute. A cancelled run dispatches no more chunks, and a chunk that is running may finish.
 
 ```shell
 laravel workflow:list --name halogen.import:models.User --attribute resource=customers
@@ -64,11 +70,13 @@ laravel workflow:retry 01K7XRWX0E4CMFRGZ8F5T0XFJN
 
 ## Scheduled pruning [#schedule-halogenprune]
 
-Run `schedule:run` every minute, or `schedule:work` as a process. Each panel schedules its own pruning hourly, with no code of yours. Schedule the workflows' recovery every five minutes and their pruning daily, in the function that `laravel.Options.Schedule` names:
+Run `schedule:run` every minute, or `schedule:work` as a process. Each panel schedules its own pruning every hour, with no code of yours. Schedule the workflows' recovery every five minutes and their pruning daily, in the function that `laravel.Options.Schedule` names:
 
 ::include[../../../go/examples/shop/bootstrap/schedule.go#deployment/workers/6]{meta='title="bootstrap/schedule.go"'}
 
-`halogen:prune` runs every listed panel's pruning at once and reports how many files it deleted. An error while listing or deleting stops the pass, which the command reports with an exit code of `1`; the next run retries what is left. A failed cleanup never fails a user's request.
+One server runs each panel's pruning every hour, and skips an hour while the last run is still going. `halogen:prune` runs every listed panel's pruning at once, one command at a time: a second one prints that the command is already running and exits with `0`. Both hold a lock in the application's default cache store, which outlives a process that dies by six hours at most. Servers share the locks through a shared store such as `database` or `redis`, while the `memory` store only locks within one process.
+
+The command reports how many files it deleted. An error while listing or deleting stops the pass, which it reports with an exit code of `1`, and the next run deletes what is left. A failed cleanup never fails a user's request.
 
 | Data | Removal rule |
 |---|---|

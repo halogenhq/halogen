@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Run a worker alongside the [application server](deployment.md) to finish queued operations. Schedule recovery and cleanup so interrupted imports can resume and temporary files have a bounded lifetime.
+Run a worker alongside the [application server](deployment.md) to finish queued operations. Schedule recovery and cleanup so that interrupted imports resume and temporary files have a bounded lifetime.
 
 ## Run a queue worker
 
@@ -54,9 +54,15 @@ The second migration gives `imported_rows` a primary key over the import ID and 
 
 ::include[../../../rust/examples/shop/database/migrations/2026_12_10_019002_create_imported_rows_table.rs#deployment/workers/4]{meta='title="database/migrations/2026_12_10_019002_create_imported_rows_table.rs"'}
 
-Each row commits with its receipt. A repeated job can skip the lines it already wrote. [The doctor](doctor.md#the-imports-tables) checks the receipt table on each importing model's connection and the workflow tables for the default database store.
+Each row commits with its receipt, so a job that runs again skips the lines it wrote. [The doctor](doctor.md#the-imports-tables) checks the receipt table on each importing model's connection and the workflow tables for the default database store.
 
-List an import's runs by its workflow's name, the path of the type that the macro generates beside the resource or the manager, as [Imports](../resources/imports.md) describes. Use a run's ID for the operation you need. Cancellation stops further dispatch, though an active chunk can finish. Retry resumes a failed step with its input and receipts.
+## Resume a stopped import
+
+An import whose run fails keeps its files and receipts, and its user gets an **Import stopped** notification. **Try again** there, or among the user's queued runs, resumes the run at the step that failed, after the rows it wrote. Only the user who started the import can resume it, in the panel and tenant it started in, until pruning deletes its files.
+
+A batch's callback resumes the run. The queue runs that callback once and logs its error, so the run also reads its batch every ten minutes and goes on once the batch has finished or is gone. An import whose callback was lost finishes at most ten minutes late.
+
+An operator works on any run by its ID. List an import's runs by its workflow's name, the path of the type that the macro generates beside the resource or the manager, as [Imports](../resources/imports.md) describes. A cancelled run stops dispatching, though an active chunk can finish.
 
 ```shell
 ./halogen-shop workflow:list --name=app::admin::resources::products::ProductResourceImport
@@ -64,15 +70,13 @@ List an import's runs by its workflow's name, the path of the type that the macr
 ./halogen-shop workflow:retry 0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10
 ```
 
-Users can also follow and cancel imports in their queued runs.
-
 ## Scheduled pruning [#schedule-halogenprune]
 
 Invoke `schedule:run` every minute. Register `schedule` with `#[schedule::tasks]` to prune panel data hourly, recover workflows every five minutes and prune workflow history daily.
 
 ::include[../../../rust/examples/shop/docs/deployment/tests/samples/workers.rs#deployment/workers/6]{meta='title="src/console/mod.rs"'}
 
-With several schedulers, use `on_one_runner()` and a shared cache. These are the removal rules for `halogen:prune`.
+One prune runs at a time. `halogen:prune` holds a lock in the application's default cache store while it runs, and for six hours at most if its process dies. A prune that finds the lock held prints that the command is already running and exits with `0`. Servers share the lock through a shared cache store such as `database` or `redis`, while the `memory` store only locks within one process. With several servers running the scheduler, chain `on_one_runner()` too, which needs the same shared store, so that one server starts each task.
 
 | Data | When pruning removes it |
 |---|---|
