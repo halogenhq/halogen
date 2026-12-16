@@ -45,7 +45,8 @@ jobs:
         working-directory: rust/examples/demo/deploy/cloudflare/container
         run: |
           docker build --tag halogen-demo-check .
-          docker run --detach --name check --publish 8080:8080 --env "APP_KEY=base64:$(openssl rand -base64 32)" halogen-demo-check
+          docker run --detach --name check --publish 8080:8080 --env "APP_KEY=base64:$(openssl rand -base64 32)" \
+            --env APP_URL=http://127.0.0.1:8080 halogen-demo-check
           curl --silent --show-error --fail --output /dev/null --retry 90 --retry-delay 1 --retry-all-errors \
             http://127.0.0.1:8080/admin/login || { docker logs check; exit 1; }
           docker rm --force check
