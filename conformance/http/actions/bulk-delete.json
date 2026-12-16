@@ -1,0 +1,48 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin deletes a whole page of sixty posts, half of them published, which the policy keeps, while the session lives in a cookie, which holds 4 KB. The run goes back to the list, whose toast fits that cookie: it counts the posts that went, names the first three that stayed and counts the rest, for the one reason that the policy gives. The flash holds the toast alone.",
+    "persona": "admin",
+    "env": { "SESSION_DRIVER": "cookie" },
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/delete",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": {
+                    "keys": [
+                        "60", "59", "58", "57", "56", "55", "54", "53", "52", "51", "50", "49",
+                        "48", "47", "46", "45", "44", "43", "42", "41", "40", "39", "38", "37",
+                        "36", "35", "34", "33", "32", "31", "30", "29", "28", "27", "26", "25",
+                        "24", "23", "22", "21", "20", "19", "18", "17", "16", "15", "14", "13",
+                        "12", "11", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1"
+                    ],
+                    "input": {}
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "warning",
+                            "title": "Deleted 30, skipped 30.",
+                            "body": "The case for query planning, The case for property-based testing, The case for accessible forms and 27 more skipped: Unpublish the post before deleting it."
+                        }
+                    ]
+                },
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/2/edit", "inertia": true },
+            "response": { "status": 404 }
+        }
+    ]
+}

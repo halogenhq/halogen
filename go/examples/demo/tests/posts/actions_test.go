@@ -95,7 +95,7 @@ func TestTheRowsOfferPublishToThoseWhoMayPublish(t *testing.T) {
 		AssertBulkActionAllowed("2", "publish-selected")
 }
 
-// The case actions/bulk-action checks each post's outcome.
+// The case actions/bulk-action checks what the toast says of each post.
 func TestPublishSelectedDispatchesTheRunOfTheReadyPost(t *testing.T) {
 	client := tests.New(t)
 	editor := tests.As(t, client, models.RoleEditor)

@@ -38,8 +38,9 @@ func TestShippingSkipsClosedOrders(t *testing.T) {
 	closed := client.Create(factories.Order, func(o *models.Order) { o.Status = models.OrderStatusCancelled })
 	const list = "/admin/orders"
 	page := halogentest.CallBulkAction(client.ActingAs(&staff).Client.From(list), list, "mark-selected-as-shipped", []any{closed.Number, open.Number}, nil)
-	halogentest.AssertOutcome(t, page, closed.Number, schema.OutcomeRejected)
-	halogentest.AssertOutcome(t, page, open.Number, schema.OutcomeSucceeded)
+	halogentest.AssertNotification(t, page, halogen.NewNotification("Mark as shipped: done for 1, skipped 1.").
+		Body(closed.Number+" skipped: Only a pending or processing order ships.").
+		Status(schema.StatusWarning))
 }
 
 func TestSaleRollsBackButCopyingUsesTheSelectedSlugs(t *testing.T) {
@@ -50,8 +51,9 @@ func TestSaleRollsBackButCopyingUsesTheSelectedSlugs(t *testing.T) {
 	const list = "/admin/products"
 	browser := client.ActingAs(&manager).Client.From(list)
 	page := halogentest.CallBulkAction(browser, list, "put-on-sale", []any{active.Slug, draft.Slug}, bulk.Discount{Percent: 20})
-	halogentest.AssertOutcome(t, page, active.Slug, schema.OutcomeNotAttempted)
-	halogentest.AssertOutcome(t, page, draft.Slug, schema.OutcomeFailed)
+	halogentest.AssertNotification(t, page, halogen.NewNotification("Put on sale: done for 0, skipped 2.").
+		Body(active.Name+" not attempted: "+draft.Name+" isn't in the store. "+draft.Name+" failed: "+draft.Name+" isn't in the store.").
+		Status(schema.StatusDanger))
 	saved := client.Find[models.Product](active.ID)
 	if saved.SalePrice != nil {
 		t.Fatalf("sale price %v", saved.SalePrice)

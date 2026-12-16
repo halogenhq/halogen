@@ -841,18 +841,17 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 		return pg.queue(r, action, queuedBulk, keys, run.Versions)
 	}
 	r = pg.collectUndo(r, action)
-	outcome := schema.BulkOutcome{Records: []schema.RecordOutcome{}}
 	trace := newTrace(pg.resource, action.Schema.Name)
 	if action.HandleCollection != nil {
 		return pg.runCollection(r, trace, action, keys, run.Versions, input)
 	}
+	var outcomes []schema.RecordOutcome
 	if action.Atomic {
-		outcome.Records = pg.runAtomic(r, trace, action, keys, run.Versions, input)
+		outcomes = pg.runAtomic(r, trace, action, keys, run.Versions, input)
 	} else {
-		outcome.Records = pg.runEach(r, trace, action, keys, run.Versions, input)
+		outcomes = pg.runEach(r, trace, action, keys, run.Versions, input)
 	}
-	inertia.Flash(r, "bulkOutcome", outcome)
-	if err := pg.bulkToast(r, action, outcome); err != nil {
+	if err := pg.bulkToast(r, action, outcomes); err != nil {
 		return web.Fail(err)
 	}
 
@@ -870,12 +869,14 @@ func (pg *resourcePages[U]) runEach(r *web.Request, trace trace, action *bind.Ac
 			}
 			break
 		}
+		var record any
 		err := trace.write(r, func(r *web.Request) error {
-			return pg.runTransaction(r, pg.lockForRun(action), func(r *web.Request) error {
-				return pg.runOn(r, action, key, versions, input)
+			return pg.runTransaction(r, pg.lockForRun(action), func(r *web.Request) (err error) {
+				record, err = pg.runOn(r, action, key, versions, input)
+				return err
 			})
 		})
-		outcomes = append(outcomes, pg.outcomeOf(r, key, err))
+		outcomes = append(outcomes, pg.outcomeOf(r, key, record, err))
 	}
 
 	return outcomes
@@ -889,10 +890,12 @@ func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.
 		return upload.InWriteTransaction(r, func(ctx context.Context) error {
 			run := r.WithContext(ctx)
 			for _, key := range keys {
-				err := upload.InWriteTransaction(run, func(ctx context.Context) error {
-					return pg.runOn(run.WithContext(ctx), action, key, versions, input)
+				var record any
+				err := upload.InWriteTransaction(run, func(ctx context.Context) (err error) {
+					record, err = pg.runOn(run.WithContext(ctx), action, key, versions, input)
+					return err
 				})
-				outcome := pg.outcomeOf(run, key, err)
+				outcome := pg.outcomeOf(run, key, record, err)
 				if outcome.Outcome == schema.OutcomeFailed {
 					failed = key
 					outcomes = append(outcomes, outcome)
@@ -923,7 +926,7 @@ func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.
 		case key == failed:
 		case ok && outcome.Outcome == schema.OutcomeRejected:
 		default:
-			outcome = schema.RecordOutcome{Key: key, Outcome: schema.OutcomeNotAttempted, Reason: reason}
+			outcome = schema.RecordOutcome{Key: key, Title: outcome.Title, Outcome: schema.OutcomeNotAttempted, Reason: reason}
 		}
 		rolled = append(rolled, outcome)
 	}
@@ -978,14 +981,21 @@ func (e *rejected) Error() string {
 	return e.message
 }
 
-func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key string, versions map[string]any, input any) error {
+// The record comes back beside the error, for its title.
+func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key string, versions map[string]any, input any) (any, error) {
 	record, err := pg.resource.find(r, key)
 	if web.StatusOf(err) == http.StatusNotFound {
-		return &rejected{}
+		return nil, &rejected{}
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
+
+	return record, pg.runOnRecord(r, action, key, record, versions, input)
+}
+
+func (pg *resourcePages[U]) runOnRecord(r *web.Request, action *bind.Action, key string, record any, versions map[string]any, input any) error {
+	var err error
 	sent, check := versions[key]
 	check = check && requiresVersion(action)
 	if !check && pg.lockForRun(action) {
@@ -1046,8 +1056,8 @@ func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key strin
 	return before.dispatch(r, record, slug, key, action.Schema.Name, batch)
 }
 
-func (pg *resourcePages[U]) outcomeOf(r *web.Request, key string, err error) schema.RecordOutcome {
-	outcome := schema.RecordOutcome{Key: key, Outcome: schema.OutcomeSucceeded}
+func (pg *resourcePages[U]) outcomeOf(r *web.Request, key string, record any, err error) schema.RecordOutcome {
+	outcome := schema.RecordOutcome{Key: key, Title: pg.titleOf(r, record), Outcome: schema.OutcomeSucceeded}
 	reason := func(text string) *string {
 		if text == "" {
 			return nil
@@ -1068,31 +1078,91 @@ func (pg *resourcePages[U]) outcomeOf(r *web.Request, key string, err error) sch
 	return outcome
 }
 
-func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, outcome schema.BulkOutcome, success, failure string) *Notification {
-	type group struct {
-		outcome schema.Outcome
-		reason  string
-		count   int
+func (pg *resourcePages[U]) titleOf(r *web.Request, record any) *string {
+	if record == nil {
+		return nil
 	}
-	var groups []*group
-	succeeded := 0
-	for _, record := range outcome.Records {
+	title, err := pg.resource.recordTitle(record)
+	if err != nil {
+		r.Report(err)
+	}
+	if title == "" {
+		return nil
+	}
+
+	return &title
+}
+
+const (
+	maxNamedRecords = 3
+	maxNamedReasons = 3
+)
+
+type outcomeGroup struct {
+	outcome schema.Outcome
+	reason  string
+	count   int
+	titles  []string
+}
+
+// A toast gives the first reasons, and counts the records of the others, since a run can have one for each record.
+func outcomeGroups(outcomes []schema.RecordOutcome) []*outcomeGroup {
+	var groups []*outcomeGroup
+	find := func(outcome schema.Outcome, reason string) int {
+		return slices.IndexFunc(groups, func(g *outcomeGroup) bool { return g.outcome == outcome && g.reason == reason })
+	}
+	reasons := 0
+	for _, record := range outcomes {
 		if record.Outcome == schema.OutcomeSucceeded {
-			succeeded++
 			continue
 		}
 		reason := ""
 		if record.Reason != nil {
 			reason = *record.Reason
 		}
-		at := slices.IndexFunc(groups, func(g *group) bool { return g.outcome == record.Outcome && g.reason == reason })
+		at := find(record.Outcome, reason)
+		if at < 0 && reason != "" && reasons == maxNamedReasons {
+			reason = ""
+			at = find(record.Outcome, reason)
+		}
 		if at < 0 {
-			groups = append(groups, &group{outcome: record.Outcome, reason: reason})
-			at = len(groups) - 1
+			if reason != "" {
+				reasons++
+			}
+			at = len(groups)
+			groups = append(groups, &outcomeGroup{outcome: record.Outcome, reason: reason})
 		}
 		groups[at].count++
+		if record.Title != nil {
+			groups[at].titles = append(groups[at].titles, *record.Title)
+		}
 	}
-	skipped := len(outcome.Records) - succeeded
+
+	return groups
+}
+
+func (p *Panel[U]) recordsOf(ctx context.Context, group *outcomeGroup) string {
+	if len(group.titles) != group.count {
+		return strconv.Itoa(group.count)
+	}
+	if group.count <= maxNamedRecords {
+		return strings.Join(group.titles, ", ")
+	}
+
+	return p.trans(ctx, "bulk_actions.records_and_more", map[string]string{
+		"records": strings.Join(group.titles[:maxNamedRecords], ", "),
+		"more":    strconv.Itoa(group.count - maxNamedRecords),
+	})
+}
+
+func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, outcomes []schema.RecordOutcome, success, failure string) *Notification {
+	succeeded := 0
+	for _, record := range outcomes {
+		if record.Outcome == schema.OutcomeSucceeded {
+			succeeded++
+		}
+	}
+	skipped := len(outcomes) - succeeded
 	replace := map[string]string{"label": label, "count": strconv.Itoa(succeeded), "deleted": strconv.Itoa(succeeded), "skipped": strconv.Itoa(skipped)}
 	key := "bulk_actions.ran"
 	if deletes {
@@ -1117,7 +1187,7 @@ func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, 
 	}
 	notification := NewNotification(title).Status(status)
 	var reasons []string
-	for _, g := range groups {
+	for _, g := range outcomeGroups(outcomes) {
 		key := map[schema.Outcome]string{schema.OutcomeFailed: "bulk_actions.failed", schema.OutcomeNotAttempted: "bulk_actions.not_attempted"}[g.outcome]
 		if key == "" {
 			key = "bulk_actions.skipped"
@@ -1125,7 +1195,9 @@ func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, 
 		if g.reason != "" {
 			key += "_because"
 		}
-		reasons = append(reasons, p.trans(ctx, key, map[string]string{"records": strconv.Itoa(g.count), "reason": g.reason}))
+		// The message ends the sentence that a policy's denial is.
+		reason := strings.TrimSuffix(g.reason, ".")
+		reasons = append(reasons, p.trans(ctx, key, map[string]string{"records": p.recordsOf(ctx, g), "reason": reason}))
 	}
 	if len(reasons) > 0 {
 		notification.Body(strings.Join(reasons, " "))

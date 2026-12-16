@@ -275,7 +275,7 @@ fn in_selection(error: laravel::Error) -> laravel::Error {
 }
 
 fn answered(outcome: &BulkOutcome, data: Option<Value>) -> laravel::Result<Response> {
-    let records = outcome.to_schema().records;
+    let records = outcome.to_schema();
     Ok((
         [(header::CACHE_CONTROL, "no-store")],
         Json(json!({ "records": records, "data": data })),

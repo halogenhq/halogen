@@ -358,8 +358,8 @@ func TestMakeActionWritesEachKindWithTheTestThatRunsIt(t *testing.T) {
 	client.Command("make:halogen-action ArchiveSelected --model BlogPost --bulk").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/archive_selected_test.go"),
 		"func TestArchiveSelectedRunsOnTheSelectedBlogPosts(t *testing.T) {",
-		`halogentest.CallBulkAction(browser.WithoutRedirects(), list, "archive-selected", []any{key}, nil).AssertFound()`,
-		"halogentest.AssertOutcome(t, browser.Get(list).AssertOK(), key, schema.OutcomeSucceeded)",
+		`ran := halogentest.CallBulkAction(client.ActingAs(&user).From(list).Client, list, "archive-selected", []any{key}, nil).AssertOK()`,
+		`halogentest.AssertNotified(t, ran, schema.StatusSuccess, "Archive selected: done for 1.")`,
 	)
 	client.Command("make:halogen-action RebuildIndex --page Reports --input").AssertSuccessful().
 		AssertErrorOutputContains("List it with `.HeaderActions(action.NewPageAction(RebuildIndex{}))` on the Reports page.")

@@ -80,9 +80,8 @@ func getActionModal(browser *webtest.Client, resource string, key any, query url
 
 // CallBulkAction runs the toolbar action named name of the resource whose
 // list is at resource, such as /admin/posts, on the records whose route
-// keys are keys, with input as the modal's values. The flash of the page
-// that the run goes back to holds each record's outcome, which
-// AssertOutcome reads.
+// keys are keys, with input as the modal's values. The page that the run
+// goes back to shows its toast, which AssertNotified and Toasts read.
 func CallBulkAction(browser *webtest.Client, resource, name string, keys []any, input any) *webtest.Response {
 	if input == nil {
 		input = map[string]any{}
@@ -146,25 +145,6 @@ func AssertRecordActionHasURL(t testing.TB, page *webtest.Response, name, want s
 	if state.URL == nil || *state.URL != want {
 		t.Fatalf("the %s action on the page's record leads to %v, not %q", name, state.URL, want)
 	}
-}
-
-// AssertOutcome fails t unless the flash of page, the page that a bulk run
-// went back to, says that the run's outcome on the record whose route key
-// is key is want, and returns the record's outcome, with its reason.
-func AssertOutcome(t testing.TB, page *webtest.Response, key any, want schema.Outcome) schema.RecordOutcome {
-	t.Helper()
-	var outcome schema.BulkOutcome
-	readPart(t, page.Flash[any]("bulkOutcome"), &outcome)
-	text := keyText(key)
-	at := slices.IndexFunc(outcome.Records, func(record schema.RecordOutcome) bool { return record.Key == text })
-	if at < 0 {
-		t.Fatalf("the bulk run's outcome has no record %s", text)
-	}
-	if got := outcome.Records[at].Outcome; got != want {
-		t.Fatalf("the bulk run's outcome on the record %s is %s, not %s", text, got, want)
-	}
-
-	return outcome.Records[at]
 }
 
 // AssertActionEvent fails t unless the panel dispatched an action event of

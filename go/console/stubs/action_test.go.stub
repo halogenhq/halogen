@@ -1,7 +1,7 @@
 package {{.Package}}_test
 
 import (
-{{- if not .Page}}
+{{- if not (or .Page .Bulk)}}
 	"fmt"{{end}}
 	"testing"
 
@@ -34,15 +34,14 @@ func Test{{.Action}}RunsOnTheSelected{{.Plural}}(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	record := client.Create(factories.{{.Model}})
-	routeKey, err := model.RouteKey(&record, "")
+	key, err := model.RouteKey(&record, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	list, key := "{{.URL}}", fmt.Sprint(routeKey)
-	browser := client.ActingAs(&user).From(list).Client
+	list := "{{.URL}}"
 
-	halogentest.CallBulkAction(browser.WithoutRedirects(), list, "{{.Name}}", []any{key}, nil).AssertFound()
-	halogentest.AssertOutcome(t, browser.Get(list).AssertOK(), key, schema.OutcomeSucceeded)
+	ran := halogentest.CallBulkAction(client.ActingAs(&user).From(list).Client, list, "{{.Name}}", []any{key}, nil).AssertOK()
+	halogentest.AssertNotified(t, ran, schema.StatusSuccess, "{{.Ran}}: done for 1.")
 }
 {{else}}
 // Test{{.Action}}RunsOnA{{.Model}} runs the action on a {{.Label}} from its

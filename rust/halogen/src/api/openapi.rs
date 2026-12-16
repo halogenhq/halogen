@@ -528,7 +528,6 @@ fn contract_schemas() -> Vec<(String, Schema)> {
     let errors: Value = serde_json::from_str(halogen_schema::contract::file("errors.schema.json")).unwrap_or_default();
     let records: Value =
         serde_json::from_str(halogen_schema::contract::file("records.schema.json")).unwrap_or_default();
-    let flash: Value = serde_json::from_str(halogen_schema::contract::file("flash.schema.json")).unwrap_or_default();
     [
         ("Problem", &errors["$defs"]["Problem"]),
         ("ProblemError", &errors["$defs"]["ProblemError"]),
@@ -536,8 +535,8 @@ fn contract_schemas() -> Vec<(String, Schema)> {
         ("RecordGroup", &records["$defs"]["RecordGroup"]),
         ("TableSummaries", &records["$defs"]["TableSummaries"]),
         ("ColumnSummaries", &records["$defs"]["ColumnSummaries"]),
-        ("RecordOutcome", &flash["$defs"]["RecordOutcome"]),
-        ("Outcome", &flash["$defs"]["Outcome"]),
+        ("RecordOutcome", &records["$defs"]["RecordOutcome"]),
+        ("Outcome", &records["$defs"]["Outcome"]),
     ]
     .into_iter()
     .filter_map(|(name, definition)| {

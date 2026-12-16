@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An editor publishes a selection of three posts: one already published, which the action doesn't offer, one whose review hasn't made it ready, which the action skips, and one ready. The run publishes the ready post alone and goes back to the list, where the toast, in the editor's Vietnamese, sums the run up, and the flash's bulkOutcome tells how it went on each record.",
+    "description": "An editor publishes a selection of three posts: one already published, which the action doesn't offer, one whose review hasn't made it ready, which the action skips, and one ready. The run publishes the ready post alone and goes back to the list, where the toast, in the editor's Vietnamese, sums the run up and names the posts that it left, with the reason that the action gave.",
     "persona": "editor",
     "steps": [
         {
@@ -27,14 +27,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "flash": {
-                    "bulkOutcome": {
-                        "records": [
-                            { "key": "1", "outcome": "rejected", "$etc": true },
-                            { "key": "2", "outcome": "rejected", "reason": "not ready", "$etc": true },
-                            { "key": "4", "outcome": "succeeded", "$etc": true }
-                        ]
-                    },
-                    "toasts": [{ "status": "warning", "title": "Publish selected: đã xong 1, bỏ qua 2.", "$etc": true }]
+                    "toasts": [{ "status": "warning", "title": "Publish selected: đã xong 1, bỏ qua 2.", "body": "Đã bỏ qua Rust 1.92 in practice. Đã bỏ qua Laravel for Rust in practice: not ready." }]
                 },
                 "props": { "$etc": true }
             }

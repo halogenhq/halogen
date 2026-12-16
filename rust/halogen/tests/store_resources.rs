@@ -17,7 +17,7 @@ use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, Row, any_user, schema};
+use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, Row, Status, any_user, schema};
 use laravel::auth::Access;
 use laravel::event::Event;
 use laravel::http::client::Attachment;
@@ -584,7 +584,7 @@ async fn a_collections_run_leaves_out_the_images_changed_since_the_list_showed_t
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_outcome("hanoi.png", schema::Outcome::Rejected);
+        .assert_notified(Status::Success, "Shortlisted.");
     assert_eq!(*SHORTLISTED.lock().unwrap(), ["cover.jpg"]);
 }
 
