@@ -12,6 +12,7 @@ use crate::macro_support::{
 };
 use crate::notification::NotificationAction;
 use crate::relation_manager::needs_update;
+use crate::resource::engine::finders::find;
 use crate::resource::writes::database_transactions;
 use crate::resource::{BoxFuture, ErasedRecord, RecordAbility};
 use crate::{PanelUser, Resource, schema};
@@ -157,16 +158,15 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
     ) -> BoxFuture<'a, schema::ActionModal> {
         Box::pin(async move {
             let first = action.split('.').next().unwrap_or_default();
-            let actions = match self.related_resource() {
-                Some(_) => &self.parts.record_actions,
-                None => self.record_actions_of(first)?,
-            };
             let trace = Trace::new(self.slug(), first);
-            let label = match self.related_resource() {
-                Some(_) => self.slug(),
-                None => &self.parts.labels.slug,
+            let (actions, record) = if self.related_resource().is_some() {
+                let engine = self.engine(Some(user));
+                (&self.parts.record_actions, trace.query(find(&*engine, key)).await?)
+            } else {
+                let actions = self.record_actions_of(first)?;
+                let record = self.typed.find(&self.parts.labels.slug, user, key, false);
+                (actions, trace.query(record).await?)
             };
-            let record = trace.query(self.typed.find(label, user, key, false)).await?;
             if self.related_resource().is_some() && needs_update(first) {
                 self.allows(Some(user), &record, RecordAbility::Update)
                     .await?
