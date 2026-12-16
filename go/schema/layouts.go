@@ -529,3 +529,19 @@ type UnorderedList struct {
 	// Items is the lines, in order.
 	Items []string `json:"items"`
 }
+
+// AIAccess is the place among a page's components where the user's AI access shows: their personal
+// access tokens, with New token and Revoke, and the AI clients that they connected. The page sends
+// the state as its `aiAccess` prop, which the component draws. It writes nothing.
+type AIAccess struct {
+	Visibility
+
+	// ColumnOrder is where the section sits in its parent's grid's order: before the others below
+	// zero, after them above it.
+	ColumnOrder *Responsive[int] `json:"columnOrder,omitzero"`
+	// ColumnSpan is how many of its parent's grid columns the section spans. It defaults to all of
+	// them.
+	ColumnSpan *Responsive[ColumnSpan] `json:"columnSpan,omitzero"`
+	// ColumnStart is the column of its parent's grid that the section starts at.
+	ColumnStart *Responsive[int] `json:"columnStart,omitzero"`
+}

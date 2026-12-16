@@ -14,7 +14,7 @@ import (
 )
 
 var layouts = []string{
-	"Callout", "EmptyState", "Fieldset", "Flex", "FusedGroup", "Grid", "Group", "Icon", "Image", "Section",
+	"AiAccess", "Callout", "EmptyState", "Fieldset", "Flex", "FusedGroup", "Grid", "Group", "Icon", "Image", "Section",
 	"Step", "Tab", "Tabs", "Text", "UnorderedList", "Wizard",
 }
 

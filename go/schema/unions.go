@@ -57,6 +57,7 @@ type BuiltinComponent struct {
 	Repeater       *Repeater
 	RichEditor     *RichEditor
 
+	AIAccess      *AIAccess
 	Callout       *Callout
 	EmptyState    *EmptyState
 	Fieldset      *Fieldset
@@ -145,6 +146,8 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "Repeater", b.Repeater)
 	case b.RichEditor != nil:
 		return encodeTagged(enc, "RichEditor", b.RichEditor)
+	case b.AIAccess != nil:
+		return encodeTagged(enc, "AiAccess", b.AIAccess)
 	case b.Callout != nil:
 		return encodeTagged(enc, "Callout", b.Callout)
 	case b.EmptyState != nil:
@@ -275,6 +278,9 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "RichEditor":
 		*b = BuiltinComponent{RichEditor: new(RichEditor)}
 		return decodeTagged(value, b.RichEditor)
+	case "AiAccess":
+		*b = BuiltinComponent{AIAccess: new(AIAccess)}
+		return decodeTagged(value, b.AIAccess)
 	case "Callout":
 		*b = BuiltinComponent{Callout: new(Callout)}
 		return decodeTagged(value, b.Callout)
