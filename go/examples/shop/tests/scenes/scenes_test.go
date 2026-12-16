@@ -146,6 +146,8 @@ var scenes = map[string]func() resource{
 	"layouts/tabs/5":        product(layouttabs.InlineLabelsForm),
 	"layouts/tabs/6":        product(layouttabs.PublicDetailsForm),
 	"layouts/tabs/7":        product(layouttabs.GreenBadgeForm),
+	"layouts/tabs/8":        order(layouttabs.ItemsTabForm),
+	"layouts/wizard/1":      func() resource { return wizard.Orders() },
 	"layouts/wizard/2":      order(wizard.ReviewFirstForm),
 	"layouts/content/1":     func() resource { return content.Orders() },
 	"layouts/content/2":     order(content.AddressCheckForm),

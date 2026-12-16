@@ -138,7 +138,11 @@ The badge is gray unless you set its color. `BadgeColor(schema.ColorSuccess)` ma
 
 ### Relationship count [#tabbadge_count]
 
-Give `BadgeCount` the same relationship pointer as the field inside the tab. On a **Tags** tab that holds `form.NewBelongsToManyCheckboxList(&p.Tags, "name")`, `BadgeCount(&p.Tags)` shows how many tags the product has. The badge follows the boxes as the user ticks or clears them, before any save.
+Give `BadgeCount` the same relationship pointer as the field inside the tab. On an order's **Items** tab, `BadgeCount(&o.Items)` and `form.NewHasManyRepeater(&o.Items)` share the relationship, and each item's form holds a product, a quantity and a unit price.
+
+::include[../../../go/examples/shop/docs/layouts/tabs/admin/items.go#layouts/tabs/8]{meta='title="admin/orders.go"'}
+
+The badge counts the items as the user adds or removes them, before any save. Changing one item's quantity leaves the count alone. Over a `form.NewBelongsToManyCheckboxList`, it follows the boxes as the user ticks or clears them.
 
 A pointer to anything but a relationship's field fails the boot, with an error that names the tab's badge count.
 

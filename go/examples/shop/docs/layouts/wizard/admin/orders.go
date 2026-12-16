@@ -2,13 +2,8 @@
 // (docs/go/layouts/wizard.md) that a panel's package holds.
 package admin
 
-//#region layouts/wizard/3
+//#region layouts/wizard/1
 import (
-	"context"
-
-	"go.laravel.com/db"
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -29,20 +24,32 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 		}).
 		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
 		Form(func(o *models.Order) *form.Form {
+			items := form.NewHasManyRepeater(&o.Items).
+				Schema(func(i *models.OrderItem) []form.Component {
+					return []form.Component{
+						form.NewSelect(&i.ProductID).Relationship(&i.Product, "name").Required(),
+						form.NewTextInput(&i.Quantity).Required().MinValue(1),
+						form.NewTextInput(&i.UnitPrice).Prefix("$").Required(),
+					}
+				}).
+				Table(
+					form.NewTableColumn("Product"),
+					form.NewTableColumn("Quantity").Width("8rem"),
+					form.NewTableColumn("Unit price").Width("10rem"),
+				).
+				MinItems(1)
+
 			return form.New(form.NewWizard().
 				SkippableOn(schema.OperationEdit).
 				SubmitLabel("Place order").
 				Step(form.NewStep("Customer").
-					Description("Who the order is for.").
+					Description("Who the order is for, and where it ships.").
 					Icon(schema.IconUser).
-					Schema(form.NewSelect(&o.CustomerID).
-						Relationship(&o.Customer, "name").
-						Searchable().
-						Required()).
-					AfterValidation(shipToCustomer(o))).
-				Step(form.NewStep("Shipping").
-					Icon(schema.IconTruck).
-					Schema(form.NewTextInput(&o.ShippingCountry).Required().MaxLength(100))).
+					Schema(
+						form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Searchable().Required(),
+						form.NewTextInput(&o.ShippingCountry).Required().MaxLength(100),
+					)).
+				Step(form.NewStep("Items").Icon(schema.IconPackage).Schema(items)).
 				Step(form.NewStep("Review").
 					Icon(schema.IconReceipt).
 					Columns(2).
@@ -58,27 +65,6 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 		})
 }
 
-// shipToCustomer suggests the customer's own country as the one the order
-// ships to.
-func shipToCustomer(o *models.Order) func(context.Context, *form.State) error {
-	return func(ctx context.Context, state *form.State) error {
-		id, ok := state.Get(&o.CustomerID)
-		if !ok {
-			return nil
-		}
-		customer, err := model.Find[models.Customer](ctx, id)
-		if db.IsNotFound(err) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		state.Set(&o.ShippingCountry, customer.Country)
-
-		return nil
-	}
-}
-
-//#endregion layouts/wizard/3
+//#endregion layouts/wizard/1
 
 var panels = halogen.For[models.User]()

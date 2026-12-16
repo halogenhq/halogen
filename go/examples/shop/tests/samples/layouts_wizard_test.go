@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen"
-	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 
 	"shop/admin"
@@ -14,10 +13,14 @@ import (
 	"shop/policies"
 )
 
+func TestTheOrdersWizardBoots(t *testing.T) {
+	serve(t, wizard.Orders(), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
+}
+
 func TestTheCustomerStepSuggestsWhereTheOrderShips(t *testing.T) {
 	client := client(t, halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		DatabaseNotifications(admin.Notifications).
-		Resources(wizard.Orders(), admin.Customers()))
+		Resources(wizard.Orders().Form(wizard.ShippingForm), admin.Customers()))
 	staff := client.Create(factories.User.State(factories.Staff))
 	customer := client.Create(factories.Customer)
 	browser := client.ActingAs(&staff)
@@ -33,5 +36,4 @@ func TestTheCustomerStepSuggestsWhereTheOrderShips(t *testing.T) {
 	if want := `{"state":{"shipping_country":"` + customer.Country + `"}}`; state != want {
 		t.Errorf("the step sends %s, not %s", state, want)
 	}
-	halogentest.AssertResourceBoots(t, wizard.Orders())
 }
