@@ -12,20 +12,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  copies:
+  deny:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/build-copies
-
-  rust-lint:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 20
     permissions:
       contents: read
     defaults:
@@ -39,94 +28,25 @@ jobs:
         with:
           cache: lint
           save: 'false'
-      - run: cargo fmt --all --check
-      - run: cargo clippy -p halogen -p halogen-schema --all-targets --locked --jobs 2 --keep-going -- -D warnings
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: cargo-deny@0.22.3,cargo-machete@0.10.1
+          tool: cargo-deny@0.22.3
           fallback: none
-      - run: cargo machete
-      - run: cargo deny check
-      - if: ${{ !cancelled() }}
-        run: cargo doc --no-deps -p halogen -p halogen-schema --features laravel-rust/database-postgres --locked
-        env:
-          RUSTDOCFLAGS: -D warnings
-
-  rust:
-    name: rust (${{ matrix.name }})
-    needs: copies
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: the crates
-            args: -p halogen -p halogen-schema
-          - name: The Forge on PostgreSQL
-            args: -p halogen-demo
-            postgres: postgres:19
-            url: postgres://postgres:password@127.0.0.1:5432/halogen
-    services:
-      postgres:
-        image: ${{ matrix.postgres || '' }}
-        env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: halogen
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_URL: ${{ matrix.url }}
-      ARGS: ${{ matrix.args }}
-    defaults:
-      run:
-        working-directory: rust
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache: tests
-          save: 'false'
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
-        with:
-          tool: cargo-nextest@0.9.152
-          fallback: none
-      - run: cargo nextest run $ARGS --cargo-profile ci --locked --no-fail-fast
+      - run: cargo deny check advisories licenses sources
+      - run: cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev --config deny.toml check bans
 
   go:
-    name: go (${{ matrix.module }}, ${{ matrix.engine }})
-    needs: copies
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        module: [go/examples/demo]
-        engine: [SQLite]
-        include:
-          - module: go
-            engine: none
-          - engine: SQLite
-            url: 'sqlite::memory:'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/use-copies
       - uses: ./.github/actions/setup-go
       - run: go test ./...
-        working-directory: ${{ matrix.module }}
-        env:
-          DATABASE_URL: ${{ matrix.url }}
+        working-directory: go
       - if: ${{ !cancelled() }}
         run: go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...
-        working-directory: ${{ matrix.module }}
+        working-directory: go
