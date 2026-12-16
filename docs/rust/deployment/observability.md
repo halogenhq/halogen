@@ -18,7 +18,7 @@ Enable OpenTelemetry alongside your database feature. Keep your application's dr
 
 ```toml {title="Cargo.toml"}
 [dependencies]
-laravel-rust = { version = "0.3", features = ["database-postgres", "opentelemetry"] }
+laravel-rust = { version = "0.4", features = ["database-postgres", "opentelemetry"] }
 ```
 
 Give the service a recognizable name and point the OTLP exporter at your collector's base URL. Laravel for Rust appends `/v1/traces`.
@@ -61,6 +61,8 @@ Use the panel and the actor or login to connect events. Configure [proxy trust](
 | `ExportDownloaded` | Streamed or queued file downloaded | Actor, resource, queued filename if present | `info` |
 | `ImportStarted` | Import dispatched | Actor, resource, row count | `info` |
 
+The panel checks a login's credentials apart from Laravel's guard, so it dispatches Laravel's own events from `laravel::auth::events` as well, each once: `AttemptingLogin` and `LoginFailed` for a login, `LoginThrottled` beside `Lockout`, and `Registered` for a new account. A listener of the application's for them hears the panel's logins too.
+
 For [AI access](../integrations/access.md), token creation and revocation events identify tokens without their plain text. Client authorization, revocation and scope changes identify the client. `AiGrantRefused` records the reason without retaining the assertion.
 
 ## Act on an event
@@ -78,5 +80,5 @@ Use an event fake and `assert_security_event` to check the fields you rely on. F
 ## See also
 
 - Reference: [Production checklist](checklist.md)
-- Testing: [Test events and collaboration](../testing/events-and-notifications.md)
+- Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)
 - Explanation: [Security boundaries and responsibilities](../concepts/security.md)
