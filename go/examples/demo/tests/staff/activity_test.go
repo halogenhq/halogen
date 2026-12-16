@@ -228,7 +228,10 @@ func TestAScriptsEditAndTheJobThatItQueuesReadViaTheAPI(t *testing.T) {
 	}
 	assertActedThrough(t, c, "2", origin, editor.Name+" (Editor) via the API")
 
-	tests.As(t, c, models.RoleEditor).WithoutRedirects().PatchJSON("/admin/forge/posts/2", map[string]any{"seo_title": "By hand"}).AssertFound()
+	browser := tests.As(t, c, models.RoleEditor)
+	byHand := halogentest.ReadFormPage(t, browser.Get("/admin/forge/posts/2/edit").AssertOK()).Submitted()
+	byHand["seo_title"] = "By hand"
+	browser.WithoutRedirects().PatchJSON("/admin/forge/posts/2", byHand).AssertFound()
 	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 2, func(e activitylog.Entry) bool {
 		return e.Event == "updated" && e.Origin == nil
 	})
