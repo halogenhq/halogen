@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/httpapi"
 	"halogenhq.dev/halogen/internal/oauth"
+	"halogenhq.dev/halogen/schema"
 )
 
 const (
