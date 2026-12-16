@@ -136,10 +136,12 @@ test('the shell, avatars, banner and action bar', async ({ page, renderer }) => 
     const shell = page.locator('[data-halogen-shell="app"]');
     await expect(shell).toBeVisible();
     const shellSidebar = shell.getByText('Dashboard', { exact: true });
-    expect(
-        await shell.evaluate((element) => element.firstElementChild!.getBoundingClientRect().width),
-        'the same width',
-    ).toBe(width);
+    // The browser paints the shell once its stylesheets load, which a read of its layout doesn't wait for.
+    await expect
+        .poll(() => shell.evaluate((element) => element.firstElementChild!.getBoundingClientRect().width), {
+            message: 'the same width',
+        })
+        .toBe(width);
     expect((await shellSidebar.boundingBox())!.y, "the dashboard's item at its place").toBeCloseTo(first, 0);
     await page.unroute(new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
 
