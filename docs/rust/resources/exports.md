@@ -77,7 +77,7 @@ CSV streams UTF-8 with a byte order mark in chunks of 500 records. `max_rows` de
 
 Use `queued()` to queue every export. Nonstreaming formats require the queue too. Enable [database notifications](../notifications/database.md) for the download link or boot rejects those configurations. Above the streaming cap, Halogen queues the export when possible. Otherwise it asks the user to narrow the list.
 
-The queue saves ordered keys in files of 10,000. Each job restores the panel and tenant, checks access again and skips deleted or excluded records. Later additions stay out. Changed sort values can't duplicate a row. The final callback assembles the file and notifies the requester.
+A user's queued export of the same records, columns and format starts once in ten seconds, so a second click on **Export** queues nothing more. The queue saves ordered keys in files of 10,000. Each job restores the panel and tenant, checks access again and skips deleted or excluded records. Later additions stay out. Changed sort values can't duplicate a row. The final callback assembles the file and notifies the requester.
 
 ## Export selected records
 

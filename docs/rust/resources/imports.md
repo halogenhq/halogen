@@ -30,6 +30,7 @@ Matching ignores case and checks names, labels and guesses such as **E-mail**. U
 | `POST /admin/customers/imports` | Starts the import |
 | `GET /admin/customers/imports/example` | Downloads the example |
 | `GET /admin/customers/imports/{import}/failures` | Downloads the failed rows from the completion notification |
+| `POST /admin/customers/imports/{import}/actions/retry` | Resumes a run that failed, for the user who started it |
 
 `make:halogen-importer Customer` generates a starting method. It reads the writable fields and skips entries, hidden fields and passwords.
 
@@ -79,7 +80,7 @@ Run [queue workers](../deployment/workers.md) and install the batch tables from 
 
 The workflow groups 100 rows per chunk and ten chunks per batch by default. Each row that succeeds commits its `imported_rows` receipt with its write, so a retry skips the rows already committed. A failed row keeps its reason while the other rows continue.
 
-Users can follow or cancel one active run per resource. Cancelling stops before the next chunk and keeps the writes already made. Run `workflow:retry` for a failed run. `halogen:doctor` checks the receipt tables on importing connections, and the workflow tables for the database workflow store.
+Users can follow or cancel one active run per resource. Cancelling stops before the next chunk and keeps the writes already made. When a run fails, its user is told **Import stopped** and can [try it again](../deployment/workers.md#resume-a-stopped-import) from the notification or their queued runs. `halogen:doctor` checks the receipt tables on importing connections, and the workflow tables for the database workflow store.
 
 Laravel for Rust registers the import's workflow under the path of the `CustomerResourceImport` type that `#[halogen::resource]` generates beside `CustomerResource`, such as `app::admin::resources::customers::CustomerResourceImport`. A run in flight finds its workflow by that name, as the framework's [workflow names](https://laravel.com/rust/docs/0.x/workflows#defining-workflows) describe, so moving or renaming an importing resource orphans its imports in flight. Before you deploy such a move, let them finish, or list them with `workflow:list --name=<path>` and cancel them with `workflow:cancel --name=<path>`.
 
@@ -99,7 +100,7 @@ Import `ImportAction` and `ImportColumn` from `halogen::import` in the customer'
 
 The related policy controls the header action. The manager supplies the customer's key and limits lookups to that customer's orders. Each job resolves the customer again before it writes.
 
-The import posts to `POST /admin/customers/{key}/relations/orders/imports`, and the example and failure routes share that prefix.
+The import posts to `POST /admin/customers/{key}/relations/orders/imports`, and the example, failure and retry routes share that prefix.
 
 ## Collect import options
 

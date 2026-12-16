@@ -297,7 +297,7 @@ laravel halogen:doctor --strict
 
 `halogen:prune`
 
-The command removes each listed panel's expired files and its stored records past their retention, at once. Each panel runs the same cleanup every hour on the application's schedule, so a deployment needs only the scheduler for it, and the command is for a cleanup now. An error stops the command, which names the panel and exits with `1`.
+The command removes each listed panel's expired files and its stored records past their retention, at once. Each panel runs the same cleanup every hour on the application's schedule, so a deployment needs only the scheduler for it, and the command is for a cleanup now. An error stops the command, which names the panel and exits with `1`. One prune runs at a time on servers that share a cache store: another prints that the command is already running and exits with `0`.
 
 ```shell
 laravel halogen:prune

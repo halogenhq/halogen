@@ -32,6 +32,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `pageAddress` and `resolveUrl`, which read the page's address and resolve a URL against it in the browser and on a server.
 - `halogentest.AssertNotification` checks a whole toast: its title, body, status, color and actions.
 - `halogen:doctor` flags sessions that live in a cookie outside `local` and `testing`.
+- A user whose import stopped tries it again from its notification or their queued runs, while its files are kept. It resumes after the rows that it wrote, and `POST {panel}/{resource}/imports/{import}/actions/retry` takes the place of `workflow:retry` for them.
+- `QueuedRun` in the contract takes `retryUrl`, which resumes an import that failed.
 
 ### Changed
 
@@ -48,6 +50,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go: live validation runs on Laravel's Precognition. An endpoint that `Panel.Routes` or `Panel.AuthenticatedRoutes` registers needs `.Precognitive()` for it, and a route without a form answers a Precognition request with a `400`.
 - Go: a queued action gets its input trimmed, with `null` for an empty text, as an immediate one does.
 - Go: a user whom 0.3 remembered logs in once more, since Laravel drops a remember cookie without an expiry.
+- **Breaking:** Rust: an import's run records the ID of each batch that it queues, so finish the running imports before you deploy.
+- Rust: an import's run reads its batch every ten minutes, as Go's does, and goes on once the batch has finished, where a lost callback left it waiting.
+- `halogen:prune` runs one at a time on servers that share a cache store, and passes over a file that another prune deleted. Go's scheduled pruning runs on one server each hour.
+- A second click on **Export** within ten seconds queues no second export of the same records, columns and format.
 - Each entry of the npm packages has one declaration file, checked with TypeScript 7. `@halogenhq/conformance`'s are at the root of `dist`.
 - A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
 - A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
@@ -103,6 +109,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.
 - Rust: an import that ends deletes the record of its rows before its files, so a prune finds what a stop between the two leaves.
 - Rust: `halogen:prune` keeps the discussion of a record whose key the messages hold in another case.
+- An import that failed keeps its files when its batch finishes after the failure, so it can be tried again.
+- Rust: open lists show the records that an import writes after `workflow:recover` or `workflow:retry` takes it up.
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 - An action that opens after another shows none of what the first read of its record.
 - A poll or a prefetch never takes the toast of a save.

@@ -19,12 +19,12 @@ A host enables the last two in its dev-dependencies. A command, its dependency a
 
 ## Commands
 
-The commands are `#[command]` functions in `rust/halogen/src/console/`, which the discovery registers:
+The commands are `#[command]` functions in `rust/halogen/src/console/`, which the discovery registers. `halogen:prune` is a command struct, which the panels' shared provider adds with `app.commands().add`, since only a struct sets how long its isolation lock lasts (`isolation_lock_expires_at`):
 
 | Command | Does |
 |---|---|
 | `halogen:doctor` | Reports what a panel's boot can't know, such as a missing index or an unused key |
-| `halogen:prune` | Deletes what the panel's retention settings let go |
+| `halogen:prune` | Deletes what the panel's retention settings let go, one run at a time on the servers that share a cache store |
 | `halogen:ssr` | Writes the renderer's `ssr.js`, the panels' messages and their versions to `bootstrap/ssr`, for the panels with `Panel::ssr` |
 | `halogen:openapi` | Writes an API's OpenAPI document (`--panel`, `--output`) |
 | `halogen:down`, `halogen:up` | Hold the panels' requests and let them in again, through a marker in the cache |
