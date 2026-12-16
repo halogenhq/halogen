@@ -112,6 +112,25 @@ func TestASaveWritesOnlyTheFieldsThatItCarries(t *testing.T) {
 	}
 }
 
+func TestASaveLeavesABlankPasswordOut(t *testing.T) {
+	resource := stories(t, func(inputs map[string]*bind.Input) {
+		inputs["note"].Password = true
+	})
+	for body, want := range map[string][]string{
+		`{"title":"TypeScript 6","note":""}`:         {"title"},
+		`{"title":"TypeScript 6","note":"  "}`:       {"title"},
+		`{"title":"TypeScript 6","note":"hunter22"}`: {"title", "note"},
+	} {
+		written, err := resource.validate(submit(http.MethodPatch, body), schema.OperationEdit, &story{ID: 5, Note: "hash"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := columns(written); !slices.Equal(got, want) {
+			t.Errorf("a save of %s writes %v, not %v", body, got, want)
+		}
+	}
+}
+
 func TestACreateWritesTheDefaultOfAFieldThatItLeavesOut(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
 		inputs["note"].Default = jsontext.Value(`"Keep it short"`)

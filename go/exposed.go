@@ -45,6 +45,11 @@ func (e exposed) pages() *resourcePages {
 	return (&resourcePages{panel: e.panel, resource: e.resource}).reading()
 }
 
+// The policy alone says what a program reads: a resource without a View page has no page for the record.
+func (e exposed) authorizeView(r *web.Request, record any) error {
+	return e.resource.decide(r, schema.RecordAbilityView, record)
+}
+
 type keptOutKey struct{}
 
 type keptOutOf struct {
@@ -320,8 +325,7 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 	if err != nil {
 		return exposedRecord{}, err
 	}
-	pg := e.pages()
-	if err := pg.authorize(r, schema.RecordAbilityView, record); err != nil {
+	if err := e.authorizeView(r, record); err != nil {
 		return exposedRecord{}, err
 	}
 	var attributes schema.ResourceRecord
@@ -329,7 +333,7 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 		attributes, err = e.represented(r, record)
 	} else {
 		var view schema.RecordView
-		if view, err = pg.recordViewOf(r, record); err == nil {
+		if view, err = e.pages().recordViewOf(r, record); err == nil {
 			attributes, err = e.uncomputed(record, view.Record)
 		}
 	}
@@ -354,7 +358,7 @@ func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
 // The host's value holds the record whole, so the names that the user may not see in the panel are taken out of it,
 // which a record that the user may not view is refused.
 func (e exposed) represented(r *web.Request, record any) (schema.ResourceRecord, error) {
-	if err := e.pages().authorize(r, schema.RecordAbilityView, record); err != nil {
+	if err := e.authorizeView(r, record); err != nil {
 		return nil, err
 	}
 	var represented schema.ResourceRecord

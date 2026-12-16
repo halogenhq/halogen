@@ -143,10 +143,19 @@ type uploadBody struct {
 	File *web.Upload `json:"file"`
 }
 
-// A file waits a day for a save in this session, checked by the field's rules, and only where the user may change it.
-func (p *panel) upload(r *web.Request) *web.Response {
-	owner := files.Owner(auth.ID(r))
-	if _, err := rate.Attempt(r, "halogen.uploads:"+owner, uploadLimit); err != nil {
+type uploadKey struct{}
+
+// authorizedUpload is an upload that the user may send.
+type authorizedUpload struct {
+	sent     uploadRequest
+	field    bind.Input
+	target   files.Target
+	document string
+}
+
+// A middleware, since the router reads the whole body before it calls a handler.
+func (p *panel) authorizeUpload(r *web.Request, next web.Next) *web.Response {
+	if _, err := rate.Attempt(r, "halogen.uploads:"+files.Owner(auth.ID(r)), uploadLimit); err != nil {
 		return web.Fail(err)
 	}
 	sent, err := r.Query[uploadRequest]()
@@ -161,13 +170,22 @@ func (p *panel) upload(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+
+	return next(r.WithContext(context.WithValue(r.Context(), uploadKey{}, authorizedUpload{sent, field, target, document})))
+}
+
+// A file waits a day for a save in this session, checked by the field's rules, and only where the user may change it.
+func (p *panel) upload(r *web.Request) *web.Response {
+	owner, authorized := files.Owner(auth.ID(r)), r.Context().Value(uploadKey{}).(authorizedUpload)
+	field := authorized.field
 	var form uploadBody
 	rules := append([]validation.Rule{rule.Required, rule.File}, field.Upload.Rules.Validation()...)
 	if err := r.ValidateInto(&form, validate.Field{Ptr: &form.File, Rules: rules, Label: field.AttributeIn(r)}); err != nil {
 		return web.Fail(err)
 	}
-	binding := target.Binding(sent.Field)
+	binding := authorized.target.Binding(authorized.sent.Field)
 	var token string
+	var err error
 	keep := func(ctx context.Context) error {
 		if p.maxPendingUploadBytes > 0 {
 			pending, err := files.PendingBytes(ctx, p.files(), owner)
@@ -180,7 +198,7 @@ func (p *panel) upload(r *web.Request) *web.Response {
 				return &web.InputError{Fields: quota}
 			}
 		}
-		token, err = files.Keep(ctx, p.files(), owner, binding, r.Session().Token(), document, form.File)
+		token, err = files.Keep(ctx, p.files(), owner, binding, r.Session().Token(), authorized.document, form.File)
 		return err
 	}
 	if p.maxPendingUploadBytes > 0 {
@@ -244,6 +262,7 @@ func (p *panel) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input, fi
 
 // A mebibyte more than the largest MaxSize, for the request's other fields, when that is over the framework's limit.
 func (p *panel) uploadRoute(route *routing.Route) {
+	route.Middleware(web.MiddlewareFunc(p.authorizeUpload))
 	var largest int64
 	owners := make([]any, 0, len(p.resources)+len(p.pages)+len(p.customPages)+len(p.dashboards))
 	for _, resource := range p.resources {

@@ -366,7 +366,6 @@ func TestACodeWorksOnceForItsClientVerifierRedirectAndResource(t *testing.T) {
 		"another verifier":     {[]string{"code_verifier", "a-verifier-that-is-long-enough-but-not-the-right-one-at-all"}, "invalid_grant"},
 		"another client":       {[]string{"client_id", other.id}, "invalid_grant"},
 		"another redirect URI": {[]string{"redirect_uri", callback + "/"}, "invalid_grant"},
-		"another resource":     {[]string{"resource", "https://other.test/mcp"}, "invalid_target"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			code := claude.code("read")
@@ -377,6 +376,8 @@ func TestACodeWorksOnceForItsClientVerifierRedirectAndResource(t *testing.T) {
 	}
 
 	code := claude.code("read")
+	// Refused before the server reads the code.
+	claude.exchange(code, "resource", "https://other.test/mcp").AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_target")
 	claude.exchange(code).AssertOK()
 	claude.exchange(code).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
 
