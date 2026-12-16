@@ -53,21 +53,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: PostgreSQL 18
+          - name: PostgreSQL 19
             engine: postgres
             feature: postgres
-            postgres: postgres:18
+            postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen_bench
-          - name: MySQL 8.4
+          - name: MySQL 9.7
             engine: mysql
             feature: mysql
-            mysql: mysql:8.4
+            mysql: mysql:9.7
             health: mysqladmin ping -h 127.0.0.1 -ppassword
             url: mysql://root:password@127.0.0.1:3306/halogen_bench
-          - name: MariaDB 11.8
+          - name: MariaDB 12.3
             engine: mariadb
             feature: mysql
-            mysql: mariadb:11.8
+            mysql: mariadb:12.3
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen_bench
           - name: SQLite
@@ -141,9 +141,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: PostgreSQL 18
+          - name: PostgreSQL 19
             engine: postgres
-            postgres: postgres:18
+            postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen_bench
           - name: SQLite
             engine: sqlite
@@ -239,7 +239,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_bench
@@ -335,7 +335,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_bench

@@ -183,7 +183,7 @@ jobs:
         laravel: [latest, 0.x]
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen
@@ -281,7 +281,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: skeleton

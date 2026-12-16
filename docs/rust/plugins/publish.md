@@ -239,7 +239,7 @@ The generated workflow runs on pull requests, pushes to `main` and a weekly sche
 | `audit` | RustSec advisories |
 | `zizmor` | Workflow permissions and injection risks |
 
-With migrations, the matrix uses in-memory SQLite and service containers for PostgreSQL 18, MySQL 9.7 and MariaDB 12.3. Each job selects its own image and `DATABASE_URL`.
+With migrations, the matrix uses in-memory SQLite and service containers for PostgreSQL 19, MySQL 9.7 and MariaDB 12.3. Each job selects its own image and `DATABASE_URL`.
 
 For compiled CSS, add the stylesheet build to `package`. Run `git diff --exit-code -- dist` after the build so stale output fails CI. The workflows pin actions by commit and Dependabot proposes updates.
 
