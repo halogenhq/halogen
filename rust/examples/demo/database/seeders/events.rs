@@ -384,7 +384,7 @@ pub async fn events() -> laravel::Result<()> {
             postal_code: place.postal_code,
             phone: place.phone,
             website: format!(
-                "https://theforge.example/venues/{}",
+                "https://example.com/venues/{}",
                 place.city.to_lowercase().replace(' ', "-")
             ),
             capacity: place.capacity,
@@ -414,7 +414,7 @@ pub async fn events() -> laravel::Result<()> {
             ends_at: starts_at + 3.hours(),
             registration_closes_at: starts_at - 24.hours(),
             online,
-            stream_url: online.then_some("https://stream.theforge.example/live/admin-panels"),
+            stream_url: online.then_some("https://example.com/?live=admin-panels"),
             stream_key: online.then_some("live_forge_2f9c41"),
             capacity: event.capacity,
             reserved_seats: event.reserved_seats,
