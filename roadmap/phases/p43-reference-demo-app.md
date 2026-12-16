@@ -462,7 +462,7 @@ Tests are grouped by domain area, one integration test crate per area with a mod
 Each case is ported to the record where its feature now lives, under the role that gives its denial. A case whose feature is "not placed" moves to a crate unit test when no crate test covers it yet.
 
 **Resources defined in tests** stay only as fixtures that the domain must not model, in the area crate that tests them:
-- misuse that must fail at boot: `UnlabeledCategoryResource`, `UploadsResource` and `TopicResource` (slugs), `CategoryTreeResource` (a nullable cursor sort), `AssignedCategoryResource` (a modal relationship select without the form's);
+- misuse that must fail at boot: `UnlabeledCategoryResource`, `UploadsResource` and `TopicResource` (slugs), `CategoryTreeResource` (a nullable cursor sort), `AssignedCategoryResource` (a modal's relationship select of a model without a resource);
 - a hostile configuration that must not bypass the scope: `HandedPostResource` (a modal select's `default` and `dehydrate_state`);
 - a race harness: `ContestedPostResource`, whose `authorize` writes as a concurrent user would;
 - the security opt-outs of "Not placed", if a feature test needs one.

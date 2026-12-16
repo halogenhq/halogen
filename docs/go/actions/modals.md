@@ -25,9 +25,11 @@ Give `RestockInput` an `int` quantity with its JSON name. Bind `form.NewTextInpu
 
 ## Choose fields the modal supports [#know-what-a-modals-fields-can-do]
 
-You can use layouts and [expressions](../forms/expressions.md). Precognition checks the named fields without running the handler. Valid input returns `204`. These requests have their own throttle of 60 a minute and skip password confirmation and the action's rate limit. A field's `AfterStateUpdated` hook runs in a resource's create and edit forms and a schema page's form, not in a modal.
+You can use layouts, [expressions](../forms/expressions.md), [live hooks](../forms/live-fields.md) and every kind of select. Precognition checks the named fields without running the handler. Valid input returns `204`. These requests have their own throttle of 60 a minute and skip password confirmation and the action's rate limit.
 
-An input struct has no table, so the panel fails to boot when a modal's field has `Unique`: name the model and column with `UniqueIn`. It refuses a form action in a modal too, since form actions run on a resource's or a schema page's form. Bulk, queued and user menu actions can't upload files, and neither can a relation manager's. Relationship selects need a matching resource form, which page and user menu actions lack.
+A select with [OptionsFunc or SearchResultsFunc](../forms/dependent-options.md), or with `Relationship`, asks the action itself for its options, so the modal of any action can hold one, on a page or in the user menu too. Only a user who may run the action gets them. The run refuses a value that the select doesn't offer. A bulk action's select loads before any record is checked, so it needs `ViewAny` alone.
+
+An input struct has no table, so the panel fails to boot when a modal's field has `Unique`: name the model and column with `UniqueIn`. It refuses a form action in a modal too, since form actions run on a resource's or a schema page's form. Bulk, queued and user menu actions can't upload files, and neither can a relation manager's.
 
 ## Shape the modal
 
@@ -55,11 +57,9 @@ Closing a changed form follows the panel's `UnsavedChangesAlerts`.
 
 The searchable select opens with the current customer. The handler saves the validated choice the user submits. Only a record action can initialize values from a record: an action on no record with `FillFunc` fails to boot.
 
-## Reuse a relationship select
+## Choose a related record
 
-The preceding `Relationship(&in.Customer, "name")` uses the order form's customer select, with its options and its scope. The input names the relation with a `Customer` field tagged `model:"belongs_to"`, as `models.Order` does, and the panel fails to boot when the orders form has no relationship select of the same column and title. Choose that form when the list of allowed customers comes from a query.
-
-A select with [OptionsFunc or SearchResultsFunc](../forms/dependent-options.md) works the same way: the modal asks the select of the same path and parents in the resource's form. The run checks the choice against the options that the server finds.
+The preceding `Relationship(&in.Customer, "name")` offers the customers that their own resource lets the user list, within its query scope. The panel needs that resource, and the order form plays no part. The input names the relation with a `Customer` field tagged `model:"belongs_to"`, as `models.Order` does. To offer fewer customers in this modal, narrow the query with the select's `QueryFunc`.
 
 For a fixed choice, the following version of `ChangeCustomer` uses `Options` with three explicit IDs and a fixed heading.
 

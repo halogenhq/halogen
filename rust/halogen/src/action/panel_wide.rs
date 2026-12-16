@@ -9,7 +9,7 @@ use super::builtin::assert_not_builtin;
 use super::bulk::Titles;
 use super::definition::ActionSpec;
 use super::run::{assert_no_uploads, modal_for, validated};
-use super::{ActionDefinition, ActionName, ActionResult, BulkOutcome, Input, RecordLessAction, Relationships};
+use super::{ActionDefinition, ActionName, ActionResult, BulkOutcome, Input, RecordLessAction};
 use crate::form::FormSpec;
 use crate::resource::{BoxFuture, RecordAbility, ResourceAbility, ResourceIdentity};
 use crate::schema;
@@ -237,6 +237,10 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         self.action.form().ok_or_else(|| laravel::abort(404))
     }
 
+    pub(crate) fn modal_form(&self) -> Option<(&str, &FormSpec)> {
+        Some((self.name(), self.action.form()?))
+    }
+
     pub(crate) async fn require_confirmation(&self, record: Option<(&str, &str)>) -> laravel::Result<()> {
         crate::auth::confirmation::require::<U>(&self.action.schema, record).await
     }
@@ -261,7 +265,6 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         resource: &dyn ResourceIdentity<U>,
         key: Option<&str>,
         input: Map<String, Value>,
-        relationships: &Relationships<'_, U>,
     ) -> laravel::Result<ActionResult> {
         let runs_on_a_record = match self.placement {
             Placement::Header(_) => false,
@@ -271,7 +274,7 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         if runs_on_a_record != key.is_some() {
             return Err(laravel::abort(404));
         }
-        let values = validated(self.action.form(), user, input, relationships).await?;
+        let values = validated(self.action.form(), user, input).await?;
         self.runner.run(user, resource, key.unwrap_or_default(), values)?.await
     }
 
@@ -279,13 +282,12 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         &self,
         user: &U,
         input: Map<String, Value>,
-        relationships: &Relationships<'_, U>,
     ) -> laravel::Result<Box<dyn PreparedBulk<U>>> {
         if !matches!(self.placement, Placement::Bulk(_)) {
             return Err(laravel::abort(404));
         }
         self.runner
-            .prepare_bulk(validated(self.action.form(), user, input, relationships).await?)
+            .prepare_bulk(validated(self.action.form(), user, input).await?)
     }
 }
 

@@ -158,6 +158,17 @@ A dashboard other than the home dashboard answers GET `{panel}/{dashboard}`. Eac
 
 Deletion through the browser is an action POST. The bearer API's DELETE operation is a separate protocol. An export's file carries the media type of the format that wrote it.
 
+### What a modal's fields ask
+
+The fields of an action's modal ask at the URL that the action's run posts to, wherever the action stands: a record, a list, a selection, a relation manager, a page, a dashboard, the user menu, the tenant menu or a multi-factor provider.
+
+| Method | Suffix after the action's URL | Result |
+|---|---|---|
+| POST | `/form-state` | Live field-state round trip |
+| GET | `/fields/{field}/options` | Options of a dependent, searched or relationship select |
+
+So the customer select of Change customer loads from `{panel}/orders/{key}/actions/change-customer/fields/customer_id/options`. Each request needs the access that the run does, and runs nothing. A bulk action's names no record, so it needs the list's access alone. Attach and Associate answer the records to link in the same way.
+
 ### Request bodies
 
 Each body is JSON and has its own contract definition.
@@ -212,7 +223,7 @@ A relation manager's routes sit under `{panel}/{resource}/{key}/relations/{relat
 | POST | `/bulk-actions/{action}` | Bulk action |
 | POST | `/actions/{action}` | Attach, associate or another table action |
 | POST | `/form-state` | Live field-state round trip |
-| GET | `/fields/{field}/options`, `/actions/{action}/fields/{field}/options` | Relationship options of the form or of an action |
+| GET | `/fields/{field}/options` | Options of a select of the form |
 | POST | `/exports`, `/imports` | Start export or import |
 | GET | `/exports/{file}`, `/imports/example`, `/imports/{import}/failures` | Queued file, example CSV or failed rows |
 

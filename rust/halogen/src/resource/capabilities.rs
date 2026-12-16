@@ -938,9 +938,9 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
     /// [`ActionRan`](crate::events::ActionRan). An unknown action is a `404`, as is a key outside the
     /// query scope, an action that the record doesn't offer the user is a `403` (see
     /// [`RecordAction::authorize`](crate::action::RecordAction::authorize)), a run over the action's
-    /// rate limit is a `429`, and invalid input a `422`, as is a modal's relationship select that
-    /// chooses a record outside the scope of its resource in `related`, as for
-    /// [`ResourceWrites::update`].
+    /// rate limit is a `429`, and invalid input a `422`, as is a choice that a select of the modal
+    /// doesn't offer the user. `related` is what [`ResourceWrites::store`] takes, for an action that
+    /// writes the record through the form, as a [`ReplicateAction`](crate::action::ReplicateAction).
     ///
     /// The action runs in a transaction when the resource's writes do, on the record read again,
     /// locked until the transaction ends, and authorized again, so that a run that came first, such
@@ -970,9 +970,8 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         user: &'a U,
         action: &'a str,
         input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, ActionResult> {
-        let _ = (user, action, input, related);
+        let _ = (user, action, input);
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
@@ -986,19 +985,23 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         key: &'a str,
         action: &'a str,
         input: Option<Map<String, Value>>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, schema::ActionModal> {
-        let _ = (user, key, action, input, related);
+        let _ = (user, key, action, input);
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
     /// The form of the modal of the action named `action`, which a request about the modal's fields
-    /// reads, such as an upload's or a live field's. The record and the action are found and
-    /// authorized as for [`run_action`](Self::run_action) and
+    /// reads, such as an upload's, a live field's or a select's options. The record and the action are
+    /// found and authorized as for [`run_action`](Self::run_action) and
     /// [`run_record_less_action`](Self::run_record_less_action). A bulk action's run asks the policy
     /// about each record, and such a request names none, so it needs `view_any` alone. An action
     /// without a form is a `404`.
     fn action_form<'a>(&'a self, user: &'a U, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec>;
+
+    /// The forms of the modals of every action that the resource places, their footer actions'
+    /// included, by the action's name: the panel's boot asks for the resource of each model that
+    /// their relationship selects choose records of.
+    fn modal_forms(&self) -> Vec<(&str, &FormSpec)>;
 
     /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
     /// modal's `input`, loading them a hundred at a time. Each record gets its own transaction, in
@@ -1018,7 +1021,6 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         keys: &'a [String],
         versions: BTreeMap<String, String>,
         input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, BulkOutcome>;
 
     /// The run of the record action named `undo` on the record whose route key is `key`, under the

@@ -129,7 +129,7 @@ func TestAUserMenusActionsThatItCantRunStopTheBoot(t *testing.T) {
 	for _, problem := range []string{
 		"halogen: the admin panel's user menu has the action clear-drafts twice: show it once",
 		"halogen: the admin panel's user menu: a user menu item runs an action and leads to a URL: give it one of them",
-		"halogen: the admin panel's user menu: the pick-author action can't show the relationship select author_id: the user menu has no resource of its records",
+		"halogen: the admin panel's user menu: the pick-author action's author_id field relates to halogen_test.user, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers",
 	} {
 		if !strings.Contains(message, problem) {
 			t.Errorf("the boot error doesn't say %q:\n%s", problem, message)

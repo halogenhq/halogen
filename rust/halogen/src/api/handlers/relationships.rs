@@ -63,7 +63,7 @@ pub(crate) async fn destroy<U: PanelUser>(
     let actions = manager.actions();
     let in_toolbar = toolbar.iter().any(|declared| declared == unlink);
     let records = if in_toolbar {
-        let run = actions.run_bulk_action(&user, unlink, &keys, BTreeMap::new(), Map::new(), &related);
+        let run = actions.run_bulk_action(&user, unlink, &keys, BTreeMap::new(), Map::new());
         gathered(run).await?.to_schema()
     } else {
         let run = async {

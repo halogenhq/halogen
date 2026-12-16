@@ -98,6 +98,14 @@ func TestAPanelsActionRunsOnceAndForAProgramAlone(t *testing.T) {
 	}
 }
 
+func TestAPanelsActionThatRelatesToAModelWithoutAResourceStopsTheBoot(t *testing.T) {
+	message := boot(t, scripted().Actions(action.NewPanelAction(pickAuthor{})).API(api.New().Action[pickAuthor]()))
+	want := "halogen: the admin panel's own actions: the pick-author action's author_id field relates to halogen_test.user, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers"
+	if !strings.Contains(message, want) {
+		t.Errorf("the boot doesn't say %q:\n%s", want, message)
+	}
+}
+
 func TestAPanelWithoutUIAnswersItsAPIAloneAndNeverALoginPage(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{scripted().WithoutUI()}})
 

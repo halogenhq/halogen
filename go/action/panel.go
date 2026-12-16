@@ -45,15 +45,11 @@ func NewPanelAction[U, I any](action Panel[U, I]) *PanelAction[U, I] {
 }
 
 // BindPanelAction binds the action for target, which names its user alone.
-// The panel has no form that finds a select's options, and no endpoint for
-// uploads, so its modal may show neither a file field nor a select of a
-// relationship, of OptionsFunc or of SearchResultsFunc.
+// The panel has no endpoint for its uploads, so its modal may show no file
+// field.
 func (a *PanelAction[U, I]) BindPanelAction(target bind.ActionTarget) (*bind.Action, error) {
 	bound, inputs, err := bindRecordLess[U, I](target, a.action, a.action.Definition)
 	if err != nil {
-		return nil, err
-	}
-	if err := unansweredSelect(bound.Schema.Name, "the panel", inputs); err != nil {
 		return nil, err
 	}
 	for _, input := range inputs {

@@ -955,13 +955,13 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                     .await
                     .map(drop),
                 RunOn::Resource => actions
-                    .run_record_less_action(self.user, &action.name, input, &related)
+                    .run_record_less_action(self.user, &action.name, input)
                     .await
                     .map(drop),
                 RunOn::Records { versions, .. } => {
                     self.stale_versions(keys, versions).await?;
                     actions
-                        .run_bulk_action(self.user, &action.name, &[], BTreeMap::new(), input, &related)
+                        .run_bulk_action(self.user, &action.name, &[], BTreeMap::new(), input)
                         .await
                         .map(drop)
                 }
@@ -998,9 +998,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 Ok(Ran::Result(refuse_download(result)?))
             }
             RunOn::Resource => {
-                let result = actions
-                    .run_record_less_action(self.user, &action.name, input, &related)
-                    .await?;
+                let result = actions.run_record_less_action(self.user, &action.name, input).await?;
                 Ok(Ran::Result(refuse_download(result)?))
             }
             RunOn::Records { versions, .. } => {
@@ -1012,7 +1010,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                     // A run on no record checks the input and counts the run against the rate limit;
                     // the queue's jobs then run it on the selected records.
                     actions
-                        .run_bulk_action(self.user, &action.name, &[], BTreeMap::new(), input.clone(), &related)
+                        .run_bulk_action(self.user, &action.name, &[], BTreeMap::new(), input.clone())
                         .await?;
                     let records = keys.len();
                     let mut run =
@@ -1027,7 +1025,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                         records,
                     });
                 }
-                let run = actions.run_bulk_action(self.user, &action.name, &keys, versions, input, &related);
+                let run = actions.run_bulk_action(self.user, &action.name, &keys, versions, input);
                 let mut outcome = gathered(run).await?;
                 if !self.exposure().excluded_fields().is_empty() {
                     outcome.without_titles();

@@ -54,8 +54,10 @@ export type FormContext = {
     store: FormStore;
     // A block's preview shows its values as a View page does.
     operation: Operation;
-    // Relationship selects search their options under it.
+    // The rich editor loads its mentions and blocks under it.
     resourceUrl: string;
+    // The selects whose options the server finds ask for them under it.
+    optionsUrl: string;
     // The records that the relationship fields have chosen, by field.
     optionLabels: OptionLabels;
     // By the entry's name.
@@ -187,7 +189,7 @@ export function ListField({
 }
 
 function Control({ component, field, context }: BuiltinFieldProps) {
-    const { store, operation, resourceUrl, optionLabels, recordKey, files } = context;
+    const { store, operation, resourceUrl, optionsUrl, optionLabels, recordKey, files } = context;
     const { name } = component;
     const path = (context.fieldPath ?? '') + name;
     const optionLabel = chosenOptionLabel(optionLabels[path], field.value, context.fieldPath !== undefined);
@@ -218,7 +220,7 @@ function Control({ component, field, context }: BuiltinFieldProps) {
                 <TreeSelectField
                     component={component}
                     {...props}
-                    optionsUrl={resourceUrl}
+                    optionsUrl={optionsUrl}
                     optionLabel={typeof optionLabels[name] === 'string' ? optionLabels[name] : undefined}
                     recordKey={recordKey}
                 />
@@ -230,7 +232,7 @@ function Control({ component, field, context }: BuiltinFieldProps) {
         case 'Checkbox':
             return <checkbox.CheckboxField component={component} {...props} />;
         case 'CheckboxList':
-            return <CheckboxListField component={component} {...props} optionsUrl={resourceUrl} />;
+            return <CheckboxListField component={component} {...props} optionsUrl={optionsUrl} />;
         case 'Radio':
             return <RadioField component={component} {...props} />;
         case 'ToggleButtons':
@@ -297,7 +299,7 @@ function SelectControl({
     optionLabel?: OptionLabel;
     context: FormContext;
 }) {
-    const { store, resourceUrl, recordKey } = context;
+    const { store, optionsUrl, recordKey } = context;
     const { name, optionsFrom, distinctSiblingOptions } = component;
     const parents = useFormSelector(store, (form) =>
         (typeof optionsFrom === 'string' ? [optionsFrom] : (optionsFrom ?? [])).map((parent) => form.values[parent]),
@@ -327,7 +329,7 @@ function SelectControl({
             }
             {...props}
             path={path}
-            optionsUrl={resourceUrl}
+            optionsUrl={optionsUrl}
             optionLabel={optionLabel}
             parentValue={typeof optionsFrom === 'string' ? parents[0] : optionsFrom ? parents : undefined}
             recordKey={recordKey}

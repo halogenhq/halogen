@@ -5,13 +5,14 @@ use std::sync::Arc;
 use laravel::auth::Access;
 use laravel::inertia::Props;
 use laravel::routing::Router;
-use serde_json::Value;
 
 use crate::PanelId;
 use crate::action::form_action::form_actions_problem;
 use crate::action::{Input, PageActions};
 use crate::cluster::ClusterInfo;
-use crate::form::options::{form_option_labels, form_options, related_models, related_resources};
+use crate::form::options::{
+    FieldOptions, OptionsQuery, form_option_labels, form_options, related_models, related_resources,
+};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, FormSpec, Operation};
 use crate::icon_nodes;
@@ -19,7 +20,7 @@ use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PanelPage, navigation};
 use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
-use crate::schema::{self, Columns, SelectOption, Version};
+use crate::schema::{self, Columns, Version};
 use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, props};
 
 /// A dashboard: widgets in a grid, which read the dashboard's filters, under the panel's layout, with
@@ -137,9 +138,8 @@ pub(crate) trait AnyDashboard<U>: Send + Sync + 'static {
         panel: &'a AnyPanel<U>,
         user: &'a U,
         field: &'a str,
-        search: Option<&'a str>,
-        parent: Value,
-    ) -> BoxFuture<'a, Vec<SelectOption>>;
+        query: OptionsQuery,
+    ) -> BoxFuture<'a, FieldOptions>;
 }
 
 pub(crate) struct RegisteredDashboard<D: Dashboard> {
@@ -300,7 +300,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
                 schema.filters = Some(self.filters.schema_for(user).await?.0);
                 props.insert(
                     "optionLabels",
-                    form_option_labels(panel, user, &self.filters, &filters.values).await?,
+                    form_option_labels(Some(panel), user, &self.filters, &filters.values).await?,
                 );
             }
             let header = self.actions.header_for(user).await?;
@@ -356,12 +356,11 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
         panel: &'a AnyPanel<D::User>,
         user: &'a D::User,
         field: &'a str,
-        search: Option<&'a str>,
-        parent: Value,
-    ) -> BoxFuture<'a, Vec<SelectOption>> {
+        query: OptionsQuery,
+    ) -> BoxFuture<'a, FieldOptions> {
         Box::pin(async move {
             let (_, access) = self.filters.schema_for(user).await?;
-            form_options(panel, user, &self.filters, &access, field, search, parent).await
+            form_options(panel, user, &self.filters, &access, field, query).await
         })
     }
 }
@@ -417,6 +416,10 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
 
     fn related_models(&self) -> Vec<(&'static str, TypeId)> {
         related_models(&self.filters)
+    }
+
+    fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
+        self.actions.modal_forms()
     }
 
     fn cluster(&self) -> Option<ClusterInfo> {
