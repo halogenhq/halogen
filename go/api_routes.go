@@ -32,6 +32,10 @@ var apiSegments = []string{"actions", "runs", "search"}
 // the router refuses, so the API takes each depth that its paths reach, a nested resource's relation being the deepest.
 var apiDepths = []string{"", "/{s1}", "/{s1}/{s2}", "/{s1}/{s2}/{s3}", "/{s1}/{s2}/{s3}/{s4}", "/{s1}/{s2}/{s3}/{s4}/{s5}", "/{s1}/{s2}/{s3}/{s4}/{s5}/{s6}", "/{s1}/{s2}/{s3}/{s4}/{s5}/{s6}/{rest...}"}
 
+// Every method that a client sends, by name: the router refuses a pattern of all methods beside an impersonation link's
+// GET /{impersonation}/{user}, whose path is the more general. GET stands for HEAD too.
+var apiMethods = []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions}
+
 type apiCallerKey struct{}
 
 // A panel with tenants serves its API under each tenant, through the tenant's path or its host. Every path under the
@@ -57,7 +61,7 @@ func (p *panel) apiRoutes(route *routing.Router) {
 		web.MiddlewareFunc(p.authenticateAPI),
 	).Limits(web.Limits{Body: programBody, Fields: web.NoLimit})
 	for _, depth := range apiDepths {
-		api.Any(path+depth, p.serveAPI)
+		api.Match(apiMethods, path+depth, p.serveAPI)
 	}
 }
 

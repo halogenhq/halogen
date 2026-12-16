@@ -1,11 +1,13 @@
 package halogen_test
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
@@ -60,4 +62,16 @@ func TestAPanelWithoutUIAnswersItsAPIAloneAndNeverALoginPage(t *testing.T) {
 		client.Client.NewBrowser().Get(path).AssertNotFound()
 	}
 	halogentest.AssertProblemStatus(t, client.Client.NewBrowser().Get("/admin/api/openapi.json"), http.StatusUnauthorized)
+}
+
+func TestAnAPIServesBesideTheImpersonationLink(t *testing.T) {
+	members := func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{
+		halogen.NewPanel("admin", members).Renderer(halogentest.NewFixtureRenderer()).Impersonation().
+			AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).API(api.New()),
+	}})
+
+	for _, path := range []string{"/admin/api", "/admin/api/openapi.json"} {
+		halogentest.AssertProblemStatus(t, client.Client.NewBrowser().Get(path), http.StatusUnauthorized)
+	}
 }
