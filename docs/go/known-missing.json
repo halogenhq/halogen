@@ -155,22 +155,6 @@
       "reason": "its \"List it in the plugin directory\" section describes the directory's index, its listing and its checks, which aren't built (T65.13)"
     },
     {
-      "page": "reference/boot-configuration",
-      "phase": "P70"
-    },
-    {
-      "page": "reference/boot-forms",
-      "phase": "P70"
-    },
-    {
-      "page": "reference/boot-resources",
-      "phase": "P70"
-    },
-    {
-      "page": "reference/boot-tables",
-      "phase": "P70"
-    },
-    {
       "page": "reference/configuration",
       "phase": "P70",
       "reason": "its enterprise identity provider settings need T70.49 and its assistant provider settings T70.53"

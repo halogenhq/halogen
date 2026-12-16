@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-A failed boot reports declaration problems together, before the panel serves requests. Start with the named owner and message, then use the area catalogue to repair its configuration.
+A failed boot reports every declaration problem it finds before the panel serves a request. Start with the declaration and the message on each line, then look up its area below.
 
 ## Read the report
 
@@ -21,29 +21,31 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the Storefront n
 halogen: the admin panel's Labels resource: its slug "Labels" isn't in kebab case: set one with Slug, such as "labels"
 ```
 
-Each line identifies a declaration, its panel and its rejected combination, and says how to fix it. Fix all listed problems and start again; one declaration can expose another check after its first problem is resolved. Some problems, such as two resources at one slug, stop the check of the resources before the rest of their problems are found.
+Each line names a declaration, its panel and the combination it refuses, and says how to fix it. Fix every listed problem and start again, since a declaration can show another problem once its first one is fixed. Some problems, such as two resources at one slug, stop the check of the resources before the rest of their problems are found.
 
 ## Run the check in a test
 
 ::include[../../../go/examples/shop/docs/reference/boot-errors/tests/panel_test.go#reference/boot-errors/2]{meta='title="admin/panel_test.go"'}
 
-`halogentest.AssertPanelBoots` fails the test with the combined report of the panel's `Check`, which runs the declaration checks of `Register` before it installs anything: the resources' and pages' slugs and declarations, the render hooks, the Content Security Policy, the plugins and the renderer's bundle. `halogen:install` writes this test beside the panel. Run it for every panel. It reads neither the public directory nor the database tables, and runs no plugin's `Install` or `Boot`: start the application for those, and use the doctor after migrations.
+`halogentest.AssertPanelBoots` fails the test with the combined report of the panel's `Check`, which runs the declaration checks of `Register` before it installs anything: the resources' and pages' slugs and declarations, the render hooks, the Content Security Policy, the plugins and the renderer's bundle. `halogen:install` writes this test beside the panel. Run it for every panel. It reads neither the public directory nor the database tables, and runs no plugin's `Install` or `Boot`: start the application for those, and run the doctor after migrations.
 
 ## Diagnostic areas
 
-| Area | Catalogue |
+| If the report names | Look under |
 |---|---|
-| Actions and key bindings | [Action and key-binding boot errors](boot-actions.md) |
-| The compiler's refusals of typed fields | [Compiler diagnostics](compile-errors.md) |
-
-The panels, renderers, assets, navigation, plugins and locales, the resources, relations, record pages, nesting and tenants, the fields and validation, and the columns, filters and sources each name their declaration and the fix in their message, as the report above does. The guide of each feature quotes the boot errors that it refuses.
+| Renderer, asset module, navigation item, cluster, plugin, locale or panel | [Panel configuration](boot-configuration.md) |
+| Slug, relation, record page, dashboard, nested resource or tenant | [Resources and ownership](boot-resources.md) |
+| Field, create value or validation rule | [Forms](boot-forms.md) |
+| Column, filter, data source or import | [Tables](boot-tables.md) |
+| Action or key binding | [Actions and key bindings](boot-actions.md) |
+| A type error from `go build` before startup | [Compiler diagnostics](compile-errors.md) |
 
 ## Checks after boot
 
-Use `halogentest.AssertResourceSmoke` and the [resource page and write tests](../testing/resources.md) for ordinary page and write paths. Run [the doctor](../deployment/doctor.md) for database schema, selected indexes and storage access. Test user-specific policy and query boundaries through requests; declarations alone cannot establish those outcomes.
+Run [the doctor](../deployment/doctor.md) after migrations to check database tables, selected indexes and storage access. Exercise list and write requests with [smoke tests](../testing/smoke-tests.md) and `halogentest.AssertResourceSmoke`. Use [role-specific requests](../testing/authorization.md) for policy decisions and record scopes, since declarations alone can't establish those outcomes.
 
 ## See also
 
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
 - How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
-- Explanation: [Testing a panel](../testing/index.md)
