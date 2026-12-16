@@ -147,7 +147,7 @@ A create option form, from `create_option_form_with`, saves through the related 
 the `products` resource's action `change-category` relates its `category_id` to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers
 ```
 
-Register the related model's resource on this panel. The message starts with what holds the action: a resource, a relation manager, a page, the user menu, the tenant menu or a multi-factor provider.
+Register the related model's resource on this panel. The message starts with what holds the action: a resource, a relation manager, a page, the panel, the user menu, the tenant menu or a multi-factor provider.
 
 ### A relationship select over a column no relation holds
 

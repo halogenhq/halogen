@@ -186,7 +186,7 @@ the category_id select's CreateOptionFormWith builds a form of models.Product, b
 halogen: the admin panel's products resource: the change-category action's category_id field relates to models.Category, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers
 ```
 
-Register the related model's resource on this panel. The message starts with what holds the action: a resource, a relation manager, a page, the user menu, the tenant menu or a multi-factor provider.
+Register the related model's resource on this panel. The message starts with what holds the action: a resource, a relation manager, a page, the panel, the user menu, the tenant menu or a multi-factor provider.
 
 ### A relationship select over a column no relation holds
 
