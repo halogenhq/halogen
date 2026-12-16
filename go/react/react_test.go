@@ -119,19 +119,26 @@ func TestTheBundleArrivesCompressed(t *testing.T) {
 	if err != nil || len(anvil) != 1 {
 		t.Fatalf("the bundle has %d chunks of the anvil's icon: %v", len(anvil), err)
 	}
-	// app.js only imports it.
-	shell, err := fs.Glob(files, "assets/app-*.js")
-	if err != nil || len(shell) != 1 {
-		t.Fatalf("the bundle has the shell's chunks %v: %v", shell, err)
+	content, err := fs.ReadFile(files, "manifest.json")
+	if err != nil {
+		t.Fatal(err)
 	}
+	var manifest map[string]struct {
+		File    string   `json:"file"`
+		Imports []string `json:"imports"`
+	}
+	if err := json.Unmarshal(content, &manifest); err != nil || len(manifest["src/app.tsx"].Imports) != 1 {
+		t.Fatalf("the manifest's entry is %v, not one import of the shell: %v", manifest["src/app.tsx"], err)
+	}
+	shell := manifest[manifest["src/app.tsx"].Imports[0]].File
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer}})
 	for _, test := range []struct{ file, accepts, want string }{
-		{shell[0], "gzip, deflate, br, zstd", "br"},
+		{shell, "gzip, deflate, br, zstd", "br"},
 		{"app.css", "gzip, deflate, br, zstd", "br"},
 		{anvil[0], "gzip, deflate, br, zstd", "gzip"},
-		{shell[0], "gzip", "gzip"},
+		{shell, "gzip", "gzip"},
 		{"app.css", "br;q=0, gzip", "gzip"},
-		{shell[0], "identity", ""},
+		{shell, "identity", ""},
 	} {
 		response := client.WithHeader("Accept-Encoding", test.accepts).Get("/vendor/" + react.Namespace + "/" + test.file)
 		if response.Status != http.StatusOK {
