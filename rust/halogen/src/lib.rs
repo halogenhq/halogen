@@ -115,11 +115,11 @@ pub use renderer::Renderer;
 pub use resource::ResourceDevelopment;
 pub use resource::{
     ActionTarget, ColumnValues, CreateWrite, DeleteWrite, ErasedRecord, ExposedAction, ExposedField, ExposedSchema,
-    Exposure, FoundRecord, ModelResource, PanelColumn, ParentRecord, RecordAbility, RecordLessPage, ReplacedCreate,
-    ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceActions, ResourceActivityLog, ResourceAdditions,
-    ResourceAuthorization, ResourceConfiguration, ResourceDiscussions, ResourceExports, ResourceGlobalSearch,
-    ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy,
-    ResourceWrites, SaveWrite, SoftDeletes, reaches_nothing,
+    Exposure, FoundRecord, ModelQuery, ModelResource, PanelColumn, ParentRecord, RecordAbility, RecordLessPage,
+    ReplacedCreate, ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceActions, ResourceActivityLog,
+    ResourceAdditions, ResourceAuthorization, ResourceConfiguration, ResourceDiscussions, ResourceExports,
+    ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
+    ResourceTenancy, ResourceWrites, SaveWrite, SoftDeletes, reaches_nothing,
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges};

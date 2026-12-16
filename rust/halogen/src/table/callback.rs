@@ -1,10 +1,12 @@
-use std::any::{Any, TypeId, type_name};
+use std::any::{TypeId, type_name};
 use std::fmt;
 use std::sync::Arc;
 
 use laravel::db::Direction;
 
 use super::FilterValue;
+use crate::resource::engine::query::{AnyQuery, ModelQuery};
+use crate::resource::engine::viewer::ErasedUser;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Argument {
@@ -14,8 +16,7 @@ pub(crate) enum Argument {
     Search(String),
 }
 
-type Run =
-    dyn Fn(Box<dyn Any + Send>, &(dyn Any + Send + Sync), &Argument) -> Option<Box<dyn Any + Send>> + Send + Sync;
+type Run = dyn Fn(AnyQuery, ErasedUser<'_>, &Argument) -> Option<AnyQuery> + Send + Sync;
 
 #[derive(Clone)]
 pub(crate) struct QueryClosure {
@@ -88,27 +89,23 @@ impl QueryCallback {
         self.owner
     }
 
-    /// `query` as the closure narrows it for `user`.
-    ///
-    /// # Errors
-    ///
-    /// A `500` when the closure takes another query or user type, which the panel refuses at boot.
-    pub fn apply<Q: Send + 'static, U: Send + Sync + 'static>(&self, query: Q, user: &U) -> laravel::Result<Q> {
-        let mismatch = || {
-            laravel::abort_with(
-                500,
-                format!(
-                    "the `{}` query closure takes a `{}` and a `{}`, not a `{}` and a `{}`",
-                    self.owner,
-                    self.closure.query_type,
-                    self.closure.user_type,
-                    type_name::<Q>(),
-                    type_name::<U>()
-                ),
-            )
-        };
-        let queried = (self.closure.run)(Box::new(query), user, &self.argument).ok_or_else(mismatch)?;
-        queried.downcast().map(|query| *query).map_err(|_| mismatch())
+    // `query` as the closure narrows it for `user`. The panel refuses a closure of another user type at boot.
+    pub(crate) fn apply(&self, query: ModelQuery, user: ErasedUser<'_>) -> laravel::Result<ModelQuery> {
+        let given = query.type_name();
+        query.through(&|query| self.run(query, user)).ok_or_else(|| {
+            laravel::Error::msg(format!(
+                "the `{}` query closure takes a `{}` and a `{}`, not a `{given}` and a `{}`",
+                self.owner,
+                self.closure.query_type,
+                self.closure.user_type,
+                user.type_name(),
+            ))
+        })
+    }
+
+    // `None` for a query or a user of another type than the closure takes.
+    pub(crate) fn run(&self, query: AnyQuery, user: ErasedUser<'_>) -> Option<AnyQuery> {
+        (self.closure.run)(query, user, &self.argument)
     }
 }
 
@@ -129,7 +126,7 @@ impl PartialEq for QueryCallback {
     }
 }
 
-type Order = dyn Fn(Box<dyn Any + Send>, Direction) -> Box<dyn Any + Send> + Send + Sync;
+type Order = dyn Fn(AnyQuery, Direction) -> Option<AnyQuery> + Send + Sync;
 
 /// A named sort's closure, as [`Sort::query_with`](super::Sort::query_with) gives it, which orders
 /// its model's query in a direction.
@@ -146,10 +143,7 @@ impl SortCallback {
     ) -> Self {
         Self {
             name,
-            order: Arc::new(move |query, direction| match query.downcast::<Q>() {
-                Ok(query) => Box::new(order(*query, direction)) as Box<dyn Any + Send>,
-                Err(query) => query,
-            }),
+            order: Arc::new(move |query, direction| Some(Box::new(order(*query.downcast::<Q>().ok()?, direction)))),
         }
     }
 
@@ -158,13 +152,17 @@ impl SortCallback {
         self.name
     }
 
-    /// `query` ordered in `direction`. A `Sort<M>`'s closure takes `M`'s query, which the table of
-    /// `M` gives it, and leaves a query of any other type as it is.
-    pub fn apply<Q: Send + 'static>(&self, query: Q, direction: Direction) -> Q {
-        match (self.order)(Box::new(query), direction).downcast::<Q>() {
-            Ok(query) => *query,
-            Err(_) => unreachable!("a sort's closure gives back a query of the type it takes"),
-        }
+    // `query` ordered in `direction`. A `Sort<M>`'s closure takes `M`'s query, which the table of `M` gives it.
+    pub(crate) fn apply(&self, query: ModelQuery, direction: Direction) -> laravel::Result<ModelQuery> {
+        let given = query.type_name();
+        query
+            .through(&|query| self.run(query, direction))
+            .ok_or_else(|| laravel::Error::msg(format!("the `{}` sort's closure doesn't order a `{given}`", self.name)))
+    }
+
+    // `None` for a query of another type than the closure takes.
+    pub(crate) fn run(&self, query: AnyQuery, direction: Direction) -> Option<AnyQuery> {
+        (self.order)(query, direction)
     }
 }
 
@@ -184,6 +182,26 @@ impl PartialEq for SortCallback {
     }
 }
 
+// The fixtures' queries are the clauses that the closures add to them.
+#[cfg(test)]
+impl QueryCallback {
+    pub(crate) fn queried(&self, user: &String) -> Vec<String> {
+        let query = self.run(Box::new(Vec::<String>::new()), ErasedUser::new(user));
+        *query
+            .expect("the closure's query and user")
+            .downcast()
+            .expect("its query")
+    }
+}
+
+#[cfg(test)]
+impl SortCallback {
+    pub(crate) fn ordered(&self, direction: Direction) -> Vec<String> {
+        let query = self.run(Box::new(Vec::<String>::new()), direction);
+        *query.expect("the closure's query").downcast().expect("its query")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,12 +213,14 @@ mod tests {
             query
         });
         let callback = closure.bind("mine", Argument::Choice(Some(true)));
-        assert_eq!(
-            callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
-            ["ann: Choice(Some(true))"]
+        let ann = "ann".to_owned();
+        assert_eq!(callback.queried(&ann), ["ann: Choice(Some(true))"]);
+        assert!(
+            callback
+                .run(Box::new(Vec::<String>::new()), ErasedUser::new(&7_u32))
+                .is_none()
         );
-        assert!(callback.apply(Vec::<String>::new(), &7_u32).is_err());
-        assert!(callback.apply(0_u8, &"ann".to_owned()).is_err());
+        assert!(callback.run(Box::new(0_u8), ErasedUser::new(&ann)).is_none());
         assert_eq!(callback.owner(), "mine");
         assert_eq!(callback, closure.bind("mine", Argument::Choice(Some(true))));
         assert_ne!(callback, closure.bind("mine", Argument::Choice(None)));
@@ -225,8 +245,8 @@ mod tests {
             query.push(format!("{direction:?}"));
             query
         });
-        assert_eq!(sort.apply(Vec::<String>::new(), Direction::Desc), ["Desc"]);
-        assert_eq!(sort.apply(3_u8, Direction::Asc), 3);
+        assert_eq!(sort.ordered(Direction::Desc), ["Desc"]);
+        assert!(sort.run(Box::new(3_u8), Direction::Asc).is_none());
         assert_eq!(sort, sort.clone());
     }
 }

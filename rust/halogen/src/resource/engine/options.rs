@@ -1,0 +1,196 @@
+use std::collections::HashMap;
+
+use laravel::db::{self, Direction};
+use laravel::pagination::Paginator;
+use serde_json::Value;
+
+use super::ResourceEngine;
+use super::model::ModelFacts;
+use super::query::ModelQuery;
+use super::records::Records;
+use super::search::trashed_scope;
+use crate::PanelUser;
+use crate::form::OPTIONS_LIMIT;
+use crate::macro_support::table_for;
+use crate::resource::{BoxFuture, RecordOptions, Resource, ResourceReads};
+use crate::schema::{self, SelectOption};
+use crate::table::{SearchMode, TableSpec};
+
+/// The page of the records that a relationship offers the viewer, as `options` asks for it.
+pub fn record_options<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    options: &'a RecordOptions,
+) -> BoxFuture<'a, Paginator<SelectOption>> {
+    Box::pin(async move {
+        let model = engine.model();
+        // The key after the title keeps the pages apart when two records share a title.
+        let (records, page) = searched(model, offered(&*engine, options)?, options)?
+            .order_by(model.column(options.title()).order(Direction::Asc))
+            .order_by(model.key_column().order(Direction::Asc))
+            .page(options.limit(), options.page())
+            .await?;
+        Ok(Paginator::new(
+            labelled(&*engine, &records, options)?,
+            page.total(),
+            page.per_page(),
+            page.current_page(),
+        ))
+    })
+}
+
+/// The option of each of `keys`, in their order, or `None` for a record that the relationship doesn't
+/// offer the viewer.
+pub fn record_options_for<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    options: &'a RecordOptions,
+    keys: &'a [Value],
+) -> BoxFuture<'a, Vec<Option<SelectOption>>> {
+    Box::pin(async move {
+        let (model, slug) = (engine.model(), engine.slug());
+        let asked: Vec<_> = keys.iter().map(|key| model.key_text(key)).collect();
+        let wanted: HashMap<&str, _> = asked
+            .iter()
+            .zip(keys)
+            .filter_map(|(text, key)| Some((text.as_deref()?, model.decode_key(key)?)))
+            .collect();
+        let mut found = HashMap::new();
+        if !wanted.is_empty() {
+            let records = offered(&*engine, options)?
+                .filter(model.key_column().is_in(wanted.into_values()))
+                .get()
+                .await?;
+            for record in records.iter(slug) {
+                let json = model.json(&record)?;
+                if let Some(key) = model.key_text(&json[model.key]) {
+                    found.insert(key, options.option(&record, &json, model.key));
+                }
+            }
+        }
+        Ok(asked.iter().map(|key| found.get(key.as_deref()?).cloned()).collect())
+    })
+}
+
+/// Whether the relationship offers the viewer the record of each of `keys`, which one `in (..)`
+/// query counts. A key that isn't one of the model's finds none.
+pub fn can_choose<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    options: &'a RecordOptions,
+    keys: &'a [String],
+) -> BoxFuture<'a, bool> {
+    Box::pin(async move {
+        let model = engine.model();
+        let offered = offered(&*engine, options)?;
+        let Some(keys) = model.parse_keys(keys) else {
+            return Ok(false);
+        };
+        if keys.is_empty() {
+            return Ok(true);
+        }
+        let count = keys.len() as u64;
+        let found = offered.filter(model.key_column().is_in(keys)).count().await?;
+        Ok(found == count)
+    })
+}
+
+/// Those of `records`, the records of the related resource's scope, that a relation manager's Attach or
+/// Associate offers the viewer: as the action's `query_with` narrows them, without those of `related`,
+/// the records that the owner already has.
+pub fn linkable(
+    engine: &dyn ResourceEngine,
+    records: ModelQuery,
+    related: Option<ModelQuery>,
+    options: &RecordOptions,
+) -> laravel::Result<ModelQuery> {
+    let key = engine.model().key_column();
+    let records = match related {
+        Some(related) => records.filter(!key.clone().is_in(related.select_column(key))),
+        None => records,
+    };
+    narrowed(engine, records, options)
+}
+
+/// The options of those of `records` that match the search of `options`, by title.
+pub fn link_options<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    records: ModelQuery,
+    options: &'a RecordOptions,
+) -> BoxFuture<'a, Vec<SelectOption>> {
+    Box::pin(async move {
+        let model = engine.model();
+        let records = searched(model, records, options)?
+            .order_by(model.column(options.title()).order(Direction::Asc))
+            .limit(options.limit())
+            .get()
+            .await?;
+        labelled(&*engine, &records, options)
+    })
+}
+
+/// Gives each relationship filter of `table` in `schema`, of the relations `filters`, the options that
+/// its related resource in `related` offers `user`: one record more than the page carries, which tells
+/// that the filter searches the rest, and none to a guest or to a filter that searches them all.
+pub fn offer_related<'a, U: PanelUser>(
+    table: &'a TableSpec,
+    filters: &'a [&'a str],
+    user: Option<&'a U>,
+    related: &'a [(&'a str, &'a dyn Resource<U>)],
+    schema: &'a mut schema::Table,
+) -> BoxFuture<'a, ()> {
+    Box::pin(async move {
+        let table = table_for(table, user).await?;
+        for &filter in filters {
+            let mut options = Vec::new();
+            if let Some(user) = user
+                && table.loads_relationship_options(filter)
+                && let Some((_, resource)) = related.iter().find(|(name, _)| *name == filter)
+                && let Some(asked) = table.relationship_options(filter, OPTIONS_LIMIT + 1)
+            {
+                options = resource.reads().record_options(user, &asked).await?.into_items();
+            }
+            table.fill_relationship_options(schema, filter, options);
+        }
+        Ok(())
+    })
+}
+
+// The records of the viewer's scope that a relationship offers: as its `modify_query` narrows them, without the record
+// being edited when it ignores it.
+fn offered(engine: &dyn ResourceEngine, options: &RecordOptions) -> laravel::Result<ModelQuery> {
+    let model = engine.model();
+    let mut records = trashed_scope(model, engine.scoped(), None);
+    if let Some(key) = options.except().and_then(|key| model.parse_route_key(key)) {
+        records = records.filter(model.route_key_column().ne(key));
+    }
+    narrowed(engine, records, options)
+}
+
+fn narrowed(engine: &dyn ResourceEngine, records: ModelQuery, options: &RecordOptions) -> laravel::Result<ModelQuery> {
+    match engine.viewer().user() {
+        Some(user) => options.modify_query(records, user),
+        None => Ok(records),
+    }
+}
+
+fn searched(model: &ModelFacts, records: ModelQuery, options: &RecordOptions) -> laravel::Result<ModelQuery> {
+    let Some(term) = options.search() else {
+        return Ok(records);
+    };
+    let conditions = options
+        .search_columns()
+        .iter()
+        .map(|name| model.text_matches(&model.qualified(name), term, true, SearchMode::Contains))
+        .collect::<laravel::Result<Vec<_>>>()?;
+    Ok(records.filter(db::any(conditions)))
+}
+
+fn labelled(
+    engine: &dyn ResourceEngine,
+    records: &Records,
+    options: &RecordOptions,
+) -> laravel::Result<Vec<SelectOption>> {
+    let model = engine.model();
+    records
+        .iter(engine.slug())
+        .map(|record| Ok(options.option(&record, &model.json(&record)?, model.key)))
+        .collect()
+}

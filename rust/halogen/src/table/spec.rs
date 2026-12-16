@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::callback::QueryClosure;
 use super::filters::custom::FilterInput;
 use super::pagination::Pagination;
+use super::search::SearchEngine;
 use super::sort::DefaultLevel;
 use super::tab::TabSpec;
 use super::{
@@ -135,7 +136,7 @@ pub struct TableSpec {
     pub(crate) split_search_terms: bool,
     pub(super) search_callback: Option<QueryClosure>,
     pub(crate) search_mode: SearchMode,
-    pub(super) search_engine: Option<Arc<dyn Any + Send + Sync>>,
+    pub(super) search_engine: Option<SearchEngine>,
     pub(super) search_language: Option<&'static str>,
     pub(super) search_vector: bool,
     pub(super) search_placeholder: Option<Label>,

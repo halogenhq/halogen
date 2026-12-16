@@ -1,17 +1,85 @@
 use std::any::type_name;
 use std::collections::HashSet;
 
-use laravel::db::{self, Builder};
+use laravel::db::{self, Builder, Expr};
 use laravel::model::Model;
-use laravel::pagination::Paginator;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::attributes::attribute_of;
-use super::{RecordOptions, parse_key};
+use super::ResourceEngine;
+use super::query::ModelQuery;
 use crate::form::input::to_wire;
 use crate::macro_support::boxed;
+use crate::resource::attributes::attribute_of;
+use crate::resource::{BoxFuture, ErasedRecord, parse_key};
 use crate::table::option_text;
+
+// The record that a URL names by its route key, which the schema advertises as `recordRouteKeyName`. A key that doesn't
+// parse, or that no record of the viewer's scope has, is a `404`.
+pub(crate) async fn find(engine: &dyn ResourceEngine, key: &str) -> laravel::Result<ErasedRecord<'static>> {
+    let key = engine.model().parse_route_key(key).ok_or_else(|| laravel::abort(404))?;
+    by_route_key(engine, key)
+        .first(engine.slug())
+        .await?
+        .ok_or_else(|| laravel::abort(404))
+}
+
+fn by_route_key(engine: &dyn ResourceEngine, key: Expr) -> ModelQuery {
+    engine.scoped().filter(engine.model().route_key_column().eq(key))
+}
+
+/// The route key of the record of the viewer's scope whose model key is `key`.
+pub fn route_key_by_key<'a>(engine: Box<dyn ResourceEngine + 'a>, key: &'a str) -> BoxFuture<'a, Option<String>> {
+    Box::pin(async move {
+        let model = engine.model();
+        let Some(key) = model.parse_key(key) else {
+            return Ok(None);
+        };
+        let record = engine.scoped().filter(model.key_column().eq(key)).first(engine.slug());
+        record.await?.map(|record| model.route_key_of(&record)).transpose()
+    })
+}
+
+/// The key of the first record of the viewer's scope whose column `name` holds `value`, or `None`
+/// for a name that isn't a column of the model's or a value that its column can't hold.
+pub fn find_key<'a>(engine: Box<dyn ResourceEngine + 'a>, name: &'a str, value: Value) -> BoxFuture<'a, Option<Value>> {
+    Box::pin(async move {
+        let model = engine.model();
+        let Some(value) = model.has_column(name).then(|| model.literal(name, value)).flatten() else {
+            return Ok(None);
+        };
+        let record = engine
+            .scoped()
+            .filter(model.column(name).eq(value))
+            .first(engine.slug());
+        record.await?.map(|record| model.key_of(&record)).transpose()
+    })
+}
+
+/// The route key of the record whose key is `key`, and the key of its `parent` in the model's tree,
+/// whatever the resource's query scope. It locks the record until the transaction ends.
+pub fn tree_node<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    parent: &'a str,
+    key: &'a Value,
+) -> BoxFuture<'a, Option<(String, Value)>> {
+    Box::pin(async move {
+        let model = engine.model();
+        let Some(key) = model.decode_key(key) else {
+            return Ok(None);
+        };
+        let record = model
+            .query()
+            .lock_for_update()
+            .filter(model.key_column().eq(key))
+            .first(engine.slug());
+        let Some(record) = record.await? else {
+            return Ok(None);
+        };
+        let json = model.json(&record)?;
+        Ok(Some((model.route_key_in(&json)?, json[parent].clone())))
+    })
+}
 
 /// `record` as the wire holds it.
 ///
@@ -56,22 +124,6 @@ fn named_by<M: Model>(key: &Value) -> laravel::Result<String> {
     })
 }
 
-/// `records` as the options of a relationship, labelled as `options` labels them.
-///
-/// # Errors
-///
-/// Fails when a record doesn't serialize.
-pub fn select_options<M: Model + Serialize>(
-    records: &[M],
-    options: &RecordOptions,
-) -> laravel::Result<Vec<crate::schema::SelectOption>> {
-    let key = M::META.key.name();
-    records
-        .iter()
-        .map(|record| Ok(options.option(record, &record_json(record)?, key)))
-        .collect()
-}
-
 /// The first record of `query`.
 ///
 /// # Errors
@@ -79,24 +131,6 @@ pub fn select_options<M: Model + Serialize>(
 /// Fails when the query fails.
 pub async fn first_record<M: Model>(query: Builder<M>) -> laravel::Result<Option<M>> {
     boxed(|| query.first()).await
-}
-
-/// The record of `query` whose key is `key`.
-///
-/// # Errors
-///
-/// Fails when the query fails.
-pub async fn find_record<M: Model>(query: Builder<M>, key: M::Key) -> laravel::Result<Option<M>> {
-    boxed(|| query.find(key)).await
-}
-
-/// The page of `query`'s records that `options` asks for, with their total.
-///
-/// # Errors
-///
-/// Fails when the query fails.
-pub async fn offered_page<M: Model>(query: &Builder<M>, options: &RecordOptions) -> laravel::Result<Paginator<M>> {
-    query.paginate(options.limit()).page(options.page()).await
 }
 
 /// The columns of `M` that a create must set.

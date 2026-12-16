@@ -27,7 +27,7 @@ pub(crate) type Marker<T> = PhantomData<fn() -> T>;
 )]
 pub trait ModelColumn<M> {
     /// The column's Rust type, for example `String` or `Option<Timestamp>`.
-    type Value;
+    type Value: 'static;
 
     /// The column's name, without the table.
     fn name(&self) -> &'static str;

@@ -2,16 +2,17 @@ use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
+use laravel::db::Builder;
+use laravel::model::Model;
 use serde::Serialize;
 use serde_json::Value;
 
 use super::widget::{Data, DataKind, WidgetContent, sealed};
 use crate::icon_nodes;
-use crate::model_column::{HasQuery, IntoModelColumns, ModelColumn};
+use crate::model_column::{IntoModelColumns, ModelColumn};
 use crate::panel::AnyPanel;
-use crate::relation_manager::ModelQuery;
 use crate::resource::pages::offer_related;
-use crate::resource::{IndexRecords, Narrowing, TableQuery};
+use crate::resource::{IndexRecords, ModelQuery, Narrow, Narrowing, TableQuery};
 use crate::schema::props::SortLevel;
 use crate::schema::{self, ColumnSpan, Responsive};
 use crate::table::{FilterValue, SortDirection};
@@ -62,7 +63,7 @@ pub(crate) struct TableDefaults {
     filters: BTreeMap<String, FilterValue>,
     tab: Option<String>,
     columns: Option<Vec<&'static str>>,
-    query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>,
+    query: Option<Narrow>,
     limit: Option<u64>,
     paginated: bool,
     with_actions: bool,
@@ -107,7 +108,7 @@ impl<R: ModelResource> TableWidget<R> {
     /// context.
     pub fn query_with(mut self, query: impl Fn(ModelQueryOf<R>) -> ModelQueryOf<R> + Send + Sync + 'static) -> Self
     where
-        R::Model: HasQuery,
+        R::Model: Model,
     {
         self.defaults.query = Some(Box::new(move |model_query: ModelQuery| {
             ModelQuery::new(query(model_query.downcast()))
@@ -178,7 +179,7 @@ impl<R> TableWidget<R> {
 }
 
 /// The query of the model of the resource `R`, `laravel::db::Builder<R::Model>`.
-pub type ModelQueryOf<R> = <<R as ModelResource>::Model as HasQuery>::Query;
+pub type ModelQueryOf<R> = Builder<<R as ModelResource>::Model>;
 
 impl<R: ModelResource> Default for TableWidget<R> {
     fn default() -> Self {

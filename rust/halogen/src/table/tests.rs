@@ -49,7 +49,7 @@ fn queried(constraint: &Constraint) -> Vec<String> {
     let Constraint::Query(callback) = constraint else {
         panic!("{constraint:?} isn't a closure's");
     };
-    callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap()
+    callback.queried(&"ann".to_owned())
 }
 
 #[test]
@@ -87,10 +87,7 @@ fn a_table_searches_through_its_closure() {
         .search_callback("rust")
         .expect("the table searches through its closure");
     assert_eq!(callback.owner(), "search");
-    assert_eq!(
-        callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
-        ["ann searches rust"]
-    );
+    assert_eq!(callback.queried(&"ann".to_owned()), ["ann searches rust"]);
     assert!(Table::<Post>::new().spec.search_callback("rust").is_none());
 }
 
@@ -506,7 +503,7 @@ fn a_full_text_search_reads_its_index_only_for_a_user_who_may_search_each_of_its
         ))
         .searchable((Post::ID,))
         .search_mode(SearchMode::FullText);
-    crate::macro_support::index_full_text(&mut table.spec, |name| name != "id");
+    table.spec.index_full_text(|name| name != "id");
 
     let admin = ready(table.spec.for_user(Some(&Viewer { is_admin: true }))).unwrap();
     assert_eq!(admin.full_text_columns(), Some(&["title", "body"][..]));
@@ -519,7 +516,7 @@ fn a_full_text_search_reads_its_index_only_for_a_user_who_may_search_each_of_its
     assert_eq!(writer.full_text_columns(), None);
     assert!(!writer.orders_by_relevance(Some("rust")));
     assert_eq!(writer.to_schema().search_mode, SearchMode::Contains);
-    assert_eq!(crate::macro_support::search_mode(&writer), SearchMode::Contains);
+    assert_eq!(writer.matching_search_mode(), SearchMode::Contains);
 }
 
 #[test]

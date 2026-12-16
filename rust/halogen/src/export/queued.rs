@@ -8,14 +8,14 @@ use std::time::Duration;
 use laravel::auth::Authenticatable;
 use laravel::storage::{Bytes, Disk};
 use laravel::stream::{BoxStream, Stream, TryStreamExt, try_stream};
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{ExportAction, ExportRequest, ExportedColumn, Sheet};
+use super::{ExportRequest, ExportSpec, ExportedColumn, Sheet};
 use crate::form::disk;
 use crate::relation_manager::{Managed, reach};
 use crate::resource::ErasedRecord;
+use crate::resource::engine::records::Records;
 use crate::schema::Status;
 use crate::workplace::Workplace;
 use crate::{Notification, NotificationAction, PanelUser};
@@ -135,14 +135,9 @@ impl QueuedExport {
         sheet.select(Some(&names)).map_err(|_| changed_columns())
     }
 
-    /// The export with its records frozen: `keys`, the keys of the records in the list's order,
-    /// written to the export's files disk [`RANGE_ROWS`] to a range. A list without records has one
-    /// range, which holds none.
-    ///
-    /// # Errors
-    ///
-    /// Fails when a key can't be read or a range can't be written.
-    pub async fn freeze<K: Serialize>(self, mut keys: BoxStream<'_, laravel::Result<K>>) -> laravel::Result<Self> {
+    // The export with its records frozen: `keys`, the keys of the records in the list's order, written to the export's
+    // files disk `RANGE_ROWS` to a range. A list without records has one range, which holds none.
+    pub(crate) async fn freeze(self, mut keys: BoxStream<'_, laravel::Result<Value>>) -> laravel::Result<Self> {
         let disk = self.disk()?;
         let mut ranges = 0;
         let mut range = Vec::new();
@@ -166,13 +161,8 @@ impl QueuedExport {
         self.ranges
     }
 
-    /// The keys of the records of the job `chunk`'s range, in the list's order, as the plan froze
-    /// them.
-    ///
-    /// # Errors
-    ///
-    /// Fails when the range can't be read.
-    pub async fn keys<K: DeserializeOwned>(&self, chunk: u64) -> laravel::Result<Vec<K>> {
+    // The keys of the records of the job `chunk`'s range, in the list's order, as the plan froze them.
+    pub(crate) async fn keys(&self, chunk: u64) -> laravel::Result<Vec<Value>> {
         self.disk()?.json(&self.keys_path(chunk)).await
     }
 
@@ -185,21 +175,17 @@ impl QueuedExport {
         }
     }
 
-    /// Writes the part of the job `chunk`: the rows of the records of `pages`, as they come. `record`
-    /// gives each record's JSON with the values of its relation columns. Fails when `sheet`, the
-    /// columns that the user sees now, isn't what they saw when they asked for the export, as when
-    /// their role changed since: the file would mix two sets of columns.
-    pub async fn write_part<M, F>(
+    // Writes the part of the job `chunk`: the rows of the records of `pages`, as they come. `attributes` gives each
+    // record's JSON with the values of its relation columns. Fails when `sheet`, the columns that the user sees now,
+    // isn't what they saw when they asked for the export, as when their role changed since: the file would mix two sets
+    // of columns.
+    pub(crate) async fn write_part(
         &self,
         chunk: u64,
         sheet: Sheet,
-        mut pages: BoxStream<'static, laravel::Result<Vec<M>>>,
-        record: F,
-    ) -> laravel::Result<()>
-    where
-        M: Send + Sync + 'static,
-        F: Fn(&M) -> laravel::Result<Value> + Send + 'static,
-    {
+        mut pages: BoxStream<'static, laravel::Result<Records>>,
+        attributes: impl Fn(&ErasedRecord<'_>) -> laravel::Result<Value> + Send + 'static,
+    ) -> laravel::Result<()> {
         if sheet.exported_columns() != self.columns {
             return Err(changed_columns());
         }
@@ -209,8 +195,8 @@ impl QueuedExport {
         let part: BoxStream<'static, laravel::Result<Bytes>> = Box::pin(try_stream! {
             while let Some(page) = pages.try_next().await? {
                 let mut lines = String::new();
-                for model in &page {
-                    let cells = sheet.cells(&ErasedRecord::new(&resource, model), &record(model)?);
+                for record in page.iter(&resource) {
+                    let cells = sheet.cells(&record, &attributes(&record)?);
                     lines.push_str(&serde_json::to_string(&cells)?);
                     lines.push('\n');
                 }
@@ -228,10 +214,7 @@ impl QueuedExport {
     /// offers, and returns the notification that links the user who asked for the export to the file,
     /// under the panel and the tenant that they asked in. Fails when the action no longer offers the
     /// format.
-    pub async fn finish<U: PanelUser, M: Send + Sync + 'static>(
-        &self,
-        action: &ExportAction<M>,
-    ) -> laravel::Result<Notification> {
+    pub async fn finish<U: PanelUser>(&self, action: &ExportSpec) -> laravel::Result<Notification> {
         self.workplace.enter();
         let panel = crate::panel::current::<U>().await?;
         let disk = self.disk()?;

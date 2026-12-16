@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use laravel::db::Builder;
+use laravel::db::Expr;
 use laravel::model::Model;
 
 use super::{PaginationMode, RowField, Table, TableSpec};
@@ -15,11 +15,18 @@ pub use crate::schema::SearchMode;
 /// shows the first ones and asks the user to refine the search.
 pub const MAX_ENGINE_RESULTS: u64 = 1000;
 
-type KeysFn<K> = dyn Fn(String, u64) -> BoxFuture<'static, Vec<K>> + Send + Sync;
-
-struct Engine<M: Model> {
-    keys: Arc<KeysFn<M::Key>>,
+/// The search engine of a table's model, as `search_engine` gives it.
+#[derive(Clone)]
+pub(crate) struct SearchEngine {
+    keys: Arc<dyn Fn(String, u64) -> BoxFuture<'static, Vec<Expr>> + Send + Sync>,
     text_fields: Vec<&'static str>,
+}
+
+impl SearchEngine {
+    // The keys of the records that it finds for `search`, at most `limit` of them.
+    pub(crate) fn keys(&self, search: &str, limit: u64) -> BoxFuture<'static, Vec<Expr>> {
+        (self.keys)(search.trim().to_owned(), limit)
+    }
 }
 
 /// The most related records whose keys a search of a relationship's column reads before it filters
@@ -175,9 +182,14 @@ impl<M: 'static> Table<M> {
             .filter(|field| field.text.is_some())
             .map(|field| field.name)
             .collect();
-        let keys: Arc<KeysFn<M::Key>> = Arc::new(move |terms, limit| Box::pin(search(terms).limit(limit).keys()));
         self.spec.search_mode = SearchMode::Engine;
-        self.spec.search_engine = Some(Arc::new(Engine::<M> { keys, text_fields }));
+        self.spec.search_engine = Some(SearchEngine {
+            keys: Arc::new(move |terms, limit| {
+                let keys = search(terms).limit(limit).keys();
+                Box::pin(async move { Ok(keys.await?.into_iter().map(laravel::db::expr).collect()) })
+            }),
+            text_fields,
+        });
         self
     }
 
@@ -401,34 +413,16 @@ impl<T: 'static, M> SearchColumn<M> for crate::model_column::fixtures::Column<T,
     }
 }
 
-/// The records of `builder` that `table`'s search engine finds for `search`, at most
-/// [`MAX_ENGINE_RESULTS`] of them, and whether it found more. A table without an engine, or a search
-/// without terms, keeps the records.
-pub async fn engine_searched<M: Model>(
-    builder: Builder<M>,
-    table: &TableSpec,
-    search: &str,
-) -> laravel::Result<(Builder<M>, bool)> {
-    let Some(engine) = engine::<M>(table) else {
-        return Ok((builder, false));
-    };
-    if table.search_terms(search).is_empty() {
-        return Ok((builder, false));
+impl TableSpec {
+    pub(crate) fn search_engine(&self) -> Option<&SearchEngine> {
+        self.search_engine.as_ref()
     }
-    let mut keys = (engine.keys)(search.trim().to_owned(), MAX_ENGINE_RESULTS + 1).await?;
-    let capped = keys.len() as u64 > MAX_ENGINE_RESULTS;
-    keys.truncate(MAX_ENGINE_RESULTS as usize);
-    Ok((builder.filter(M::META.key.is_in(keys)), capped))
-}
 
-/// The text fields of the index of `table`'s search engine, which a global search asks the engine for
-/// only when the user may search each of them. None without an engine.
-pub fn engine_text_fields<M: Model>(table: &TableSpec) -> &[&'static str] {
-    engine::<M>(table).map_or(&[], |engine| engine.text_fields.as_slice())
-}
-
-fn engine<M: Model>(table: &TableSpec) -> Option<&Engine<M>> {
-    table.search_engine.as_ref()?.downcast_ref::<Engine<M>>()
+    // The text fields of the index of the table's search engine, which a global search asks the engine for only when
+    // the user may search each of them.
+    pub(crate) fn engine_text_fields(&self) -> &[&'static str] {
+        self.search_engine.as_ref().map_or(&[], |engine| &engine.text_fields)
+    }
 }
 
 #[cfg(test)]

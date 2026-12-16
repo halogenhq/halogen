@@ -349,10 +349,7 @@ mod tests {
         let Some(Constraint::Query(callback)) = filter.spec.constraint(&value) else {
             panic!("the filter runs its closure");
         };
-        assert_eq!(
-            callback.apply(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
-            ["ann: venue 3 within 5 km"]
-        );
+        assert_eq!(callback.queried(&"ann".to_owned()), ["ann: venue 3 within 5 km"]);
         assert_eq!(
             filter.spec.input.indicators(&value),
             [schema::FilterIndicator {

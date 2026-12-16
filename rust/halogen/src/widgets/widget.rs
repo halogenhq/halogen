@@ -5,7 +5,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use laravel::auth::Ability;
+use laravel::db::Builder;
 use laravel::inertia::{self, LiveListener, Props};
+use laravel::model::Model;
 use laravel::time::ZonedDateTimeArithmetic;
 use serde::Serialize;
 use serde_json::Value;
@@ -14,10 +16,9 @@ use super::chart::{ChartFilter, filter_value};
 use super::table::{self, TableDefaults};
 use crate::action::Input;
 use crate::hash::sha256_hex;
-use crate::model_column::HasQuery;
 use crate::panel::AnyPanel;
-use crate::relation_manager::{ModelQuery, scoped_query};
-use crate::resource::{BoxAbility, BoxFuture, TableQuery};
+use crate::relation_manager::scoped_query;
+use crate::resource::{BoxAbility, BoxFuture, ModelQuery, TableQuery};
 use crate::schema::{self, ColumnSpan, ContainerSize, Responsive};
 use crate::{PanelUser, Resource};
 
@@ -310,7 +311,7 @@ impl<W: Widget + ?Sized> Context<'_, W> {
     /// may list. On a page of `M`'s resource, the page's resource narrows it, which for a nested
     /// resource keeps to the parent record's related records alone. A model without a resource keeps
     /// its query.
-    pub fn scope<M: HasQuery>(&self, query: M::Query) -> M::Query {
+    pub fn scope<M: Model>(&self, query: Builder<M>) -> Builder<M> {
         let model = TypeId::of::<M>();
         let resource = match self.resource.filter(|resource| resource.identity().model() == model) {
             Some(resource) => Some(resource),

@@ -369,22 +369,17 @@ mod tests {
         let options = select.spec.field.relationship().unwrap();
         assert_eq!(options.title(), "name");
         assert_eq!(options.search_columns(), ["name", "email"]);
-        assert_eq!(
-            options.modify_query(Vec::<String>::new(), &"ann".to_owned()).unwrap(),
-            ["team of ann"]
-        );
-        assert_eq!(
-            options.modify_query(Vec::<String>::new(), &1).unwrap_err().status(),
-            500
-        );
+        assert_eq!(options.modified(&"ann".to_owned()).unwrap(), ["team of ann"]);
+        assert!(options.modified(&1).is_none());
         let ann = json!({ "id": 7, "name": "Ann" });
-        assert_eq!(options.option(&User, &ann, "id").label, "Ann (ann@example.com)");
+        let user = ErasedRecord::new("users", &User);
+        assert_eq!(options.option(&user, &ann, "id").label, "Ann (ann@example.com)");
 
         let plain = Select::relationship(Post::ID, User::NAME);
         let plain = plain.spec.field.relationship().unwrap();
         assert_eq!(plain.search_columns(), ["name"]);
-        assert_eq!(plain.modify_query(vec!["kept".to_owned()], &1).unwrap(), ["kept"]);
-        assert_eq!(plain.option(&User, &ann, "id").label, "Ann");
+        assert!(!plain.modifies_query());
+        assert_eq!(plain.option(&user, &ann, "id").label, "Ann");
     }
 
     #[test]
@@ -414,7 +409,8 @@ mod tests {
             .options_limit(10);
         let options = select.spec.field.relationship().unwrap();
         assert_eq!(options.limit(), 10);
-        let option = options.option(&User, &json!({ "id": 7, "name": "Ann" }), "id");
+        let user = ErasedRecord::new("users", &User);
+        let option = options.option(&user, &json!({ "id": 7, "name": "Ann" }), "id");
         assert_eq!(
             serde_json::to_value(option).unwrap(),
             json!({
@@ -425,12 +421,11 @@ mod tests {
             })
         );
         let tree = Select::tree(Post::ID, Post::TITLE, Post::ID);
-        let option = tree
-            .spec
-            .field
-            .relationship()
-            .unwrap()
-            .option(&Post, &json!({ "id": 7, "title": "Rust" }), "id");
+        let option = tree.spec.field.relationship().unwrap().option(
+            &ErasedRecord::new("posts", &Post),
+            &json!({ "id": 7, "title": "Rust" }),
+            "id",
+        );
         assert_eq!(option.parent.as_deref(), Some("7"));
     }
 

@@ -7,7 +7,7 @@ use laravel::model::Model;
 
 use crate::model_database::quote_column;
 use crate::resource::TableQuery;
-use crate::resource::order::{collation_name, nulls_key};
+use crate::resource::engine::order::{collation_name, nulls_key};
 use crate::table::{Constraint, SortTarget, TableSpec};
 
 /// The default order of a list, and the indexes of its table that may hold it.

@@ -16,6 +16,8 @@ use super::{ColumnSpec, FilterSpec, MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, TableSp
 use crate::dev_mcp::ComponentAbility;
 use crate::form::{OPTIONS_LIMIT, json_schema};
 use crate::icon_nodes;
+use crate::resource::engine::query::ModelQuery;
+use crate::resource::engine::viewer::ErasedUser;
 use crate::resource::{ErasedRecord, RecordOptions, TableQuery};
 use crate::schema;
 use crate::schema::props::SortLevel;
@@ -680,17 +682,14 @@ impl TableSpec {
             .is_some_and(RecordOptions::modifies_query)
     }
 
-    /// `query`, a query of the related model of the relation `relation`, as its relationship
-    /// filter's [`query_with`](super::SelectFilter::query_with) narrows it for `user`.
-    ///
-    /// # Errors
-    ///
-    /// A `500` when the filter's `query_with` takes another query or user type.
-    pub fn relationship_query<Q, U>(&self, relation: &str, query: Q, user: &U) -> laravel::Result<Q>
-    where
-        Q: Send + 'static,
-        U: Send + Sync + 'static,
-    {
+    // `query`, a query of the related model of the relation `relation`, as its relationship filter's `query_with` narrows
+    // it for `user`.
+    pub(crate) fn relationship_query(
+        &self,
+        relation: &str,
+        query: ModelQuery,
+        user: ErasedUser<'_>,
+    ) -> laravel::Result<ModelQuery> {
         match self.relationship_filter(relation) {
             Some(options) => options.modify_query(query, user),
             None => Ok(query),

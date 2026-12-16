@@ -56,7 +56,7 @@
 //! resource lists, such as a help center's articles or a search service's index. Its results come as
 //! a group of their own under its label, after the resources' groups.
 
-use std::marker::PhantomData;
+use std::any::TypeId;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -148,6 +148,7 @@ pub(crate) fn safe_results(
 pub struct GlobalSearchColumn {
     name: &'static str,
     relation: Option<&'static str>,
+    is_text: bool,
 }
 
 impl GlobalSearchColumn {
@@ -156,6 +157,7 @@ impl GlobalSearchColumn {
         Self {
             name: column.name(),
             relation: None,
+            is_text: holds_text::<C::Value>(),
         }
     }
 
@@ -172,6 +174,7 @@ impl GlobalSearchColumn {
         Self {
             name: column.name(),
             relation: Some(name),
+            is_text: holds_text::<C::Value>(),
         }
     }
 
@@ -185,7 +188,12 @@ impl GlobalSearchColumn {
         self.relation
     }
 
-    fn table_name(&self) -> String {
+    pub(crate) fn is_text(&self) -> bool {
+        self.is_text
+    }
+
+    // The name of the table's column of the same column.
+    pub(crate) fn table_name(&self) -> String {
         match self.relation {
             Some(relation) => format!("{relation}__{}", self.name),
             None => self.name.to_owned(),
@@ -193,26 +201,20 @@ impl GlobalSearchColumn {
     }
 }
 
+fn holds_text<T: 'static>() -> bool {
+    [TypeId::of::<String>(), TypeId::of::<Option<String>>()].contains(&TypeId::of::<T>())
+}
+
 /// A resource's global search, which `#[halogen::resource]` builds from its arguments.
-pub struct GlobalSearch<M> {
+#[derive(Debug)]
+pub struct GlobalSearch {
     columns: Vec<GlobalSearchColumn>,
     results_limit: u64,
     sort: Option<i32>,
     split_terms: Option<bool>,
-    model: PhantomData<fn() -> M>,
 }
 
-impl<M> std::fmt::Debug for GlobalSearch<M> {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("GlobalSearch")
-            .field("results_limit", &self.results_limit)
-            .field("split_terms", &self.split_terms)
-            .finish_non_exhaustive()
-    }
-}
-
-impl<M: Send + Sync + 'static> GlobalSearch<M> {
+impl GlobalSearch {
     /// A search of `columns`, returning at most [`RESULTS_LIMIT`] records.
     pub fn new(columns: impl IntoIterator<Item = GlobalSearchColumn>) -> Self {
         Self {
@@ -220,7 +222,6 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
             results_limit: RESULTS_LIMIT,
             sort: None,
             split_terms: None,
-            model: PhantomData,
         }
     }
 
@@ -317,7 +318,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
     /// # Errors
     ///
     /// When an ability fails, and a `500` when one checks another user than `user`.
-    pub async fn visible_actions<U: Send + Sync + 'static>(
+    pub async fn visible_actions<M: Send + Sync + 'static, U: Send + Sync + 'static>(
         &self,
         actions: Vec<UrlAction<M>>,
         user: &U,
@@ -334,11 +335,10 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
     /// The result of `record` titled `title`, at `page`, the URL of the page that the policy lets the
     /// user open, or at `custom`, the resource's own URL for it, with the `details` and the URL
     /// `actions` the resource gives it. None when the custom URL has a scheme that the panel doesn't
-    /// link to, which is reported, as the resource of `slug` has a bug.
+    /// link to, which is reported, as the record's resource has a bug.
     pub fn result(
         &self,
-        slug: &str,
-        record: &M,
+        record: &ErasedRecord<'_>,
         title: String,
         (page, custom): (String, Option<String>),
         details: Vec<(Label, String)>,
@@ -349,13 +349,13 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
             Some(url) if is_safe_url(&url) => url,
             Some(_) => {
                 laravel::report(laravel::Error::msg(format!(
-                    "the `global_search_result_url` of the resource `{slug}` returned a URL whose scheme the panel \
-                     doesn't link to, so the record isn't a result"
+                    "the `global_search_result_url` of the resource `{}` returned a URL whose scheme the panel \
+                     doesn't link to, so the record isn't a result",
+                    record.resource(),
                 )));
                 return None;
             }
         };
-        let record = ErasedRecord::new(slug, record);
         Some(schema::GlobalSearchResult {
             title,
             url,
@@ -369,7 +369,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
             actions: actions
                 .iter()
                 .filter_map(|action| {
-                    let entry = action.on_record(&record)?;
+                    let entry = action.on_record(record)?;
                     Some(schema::GlobalSearchResultAction {
                         name: entry.action.name,
                         label: entry.action.label,
@@ -493,7 +493,7 @@ mod tests {
     use crate::model_column::fixtures::{Post, User};
     use crate::table::{SearchMode, Table, TextColumn};
 
-    fn search() -> GlobalSearch<Post> {
+    fn search() -> GlobalSearch {
         GlobalSearch::new([
             GlobalSearchColumn::new(Post::TITLE),
             GlobalSearchColumn::new(Post::BODY),
@@ -507,6 +507,8 @@ mod tests {
         assert_eq!((author.name(), author.relation()), ("name", Some("user")));
         assert_eq!(author.table_name(), "user__name");
         assert_eq!(GlobalSearchColumn::new(Post::TITLE).table_name(), "title");
+        assert!(author.is_text() && GlobalSearchColumn::new(Post::BODY).is_text());
+        assert!(!GlobalSearchColumn::new(Post::ID).is_text());
     }
 
     struct Viewer {
@@ -557,12 +559,12 @@ mod tests {
                 .searchable((Post::ID,))
                 .search_mode(mode)
                 .into();
-            crate::macro_support::index_full_text(&mut table, is_text);
+            table.index_full_text(is_text);
             table
         };
         let full_text = || table(TextColumn::new(Post::BODY).searchable(), SearchMode::FullText);
         let index = |columns: &[GlobalSearchColumn], table: &TableSpec| {
-            GlobalSearch::<Post>::new(columns.iter().copied()).full_text_columns(table, is_text)
+            GlobalSearch::new(columns.iter().copied()).full_text_columns(table, is_text)
         };
 
         // The index's columns, in the table's order, beside the search's key and relationship.
@@ -612,8 +614,7 @@ mod tests {
     fn a_custom_url_with_a_script_scheme_drops_the_result() {
         let result = |custom: Option<&str>| {
             search().result(
-                "posts",
-                &Post,
+                &ErasedRecord::new("posts", &Post),
                 "Hello".into(),
                 ("/admin/posts/1/edit".into(), custom.map(str::to_owned)),
                 vec![("Author".into(), "Ann".into())],
@@ -644,8 +645,7 @@ mod tests {
         .map(UrlAction::into_spec);
         let result = search()
             .result(
-                "posts",
-                &Post,
+                &ErasedRecord::new("posts", &Post),
                 "Hello".into(),
                 ("/p".into(), None),
                 Vec::new(),

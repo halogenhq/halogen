@@ -10,9 +10,9 @@ use laravel::workflow::RunId;
 use serde_json::{Map, Value};
 
 use super::{
-    BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
-    PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility,
-    SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update,
+    BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, Labels, ModelQuery,
+    Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering,
+    ResourceAbility, SavedRecord, SchemaAnswer, TableActions, TableAnswer, TableQuery, Update,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -33,7 +33,7 @@ use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
 use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
-use crate::relation_manager::{ModelQuery, RelationManager};
+use crate::relation_manager::RelationManager;
 use crate::schema::{self, Icon, props::ColumnSummaries};
 use crate::tenancy::TenantOwnership;
 use crate::widgets::WidgetConfiguration;
