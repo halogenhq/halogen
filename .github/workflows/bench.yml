@@ -2,10 +2,10 @@ name: bench
 
 # The panel's benchmark, weekly and by hand (D73): the Rust edition's (rust/examples/demo/benches/panel) on each
 # production engine, the Go edition's (go/examples/demo/bench) on PostgreSQL and SQLite with the same cases on the same
-# rows, both side by side, and what the posts list and the bell's reload spend their CPU time and their allocations on.
-# Each report is compared with the previous passing one of its edition and engine, and the run fails where a case's
-# queries or sizes grew past the tolerances of report.rs and report_test.go; times are reported alone. A dispatch
-# without the comparison makes the next baseline after an intended cost.
+# rows, both side by side, and what the posts list, a second visit to it and the bell's reload spend their CPU time and
+# their allocations on. Each report is compared with the previous passing one of its edition and engine, and the run
+# fails where a case's queries, policy calls or sizes grew past the tolerances of report.rs and report_test.go; times
+# are reported alone. A dispatch without the comparison makes the next baseline after an intended cost.
 
 on:
   schedule:
@@ -222,23 +222,26 @@ jobs:
               $rust[0].scales[] as $scale
               | ($go[0].scales[] | select(.rows == $scale.rows).cases) as $cases
               | "### Rust and Go on \($rust[0].engine) at \($scale.rows) rows\n",
-                "| Case | p50, Rust | Go | Queries, Rust | Go | Payload, Rust | Go | Allocations, Rust | Go | Allocated, Rust | Go |",
-                "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|",
+                "| Case | p50, Rust | Go | CPU, Rust | Go | Queries, Rust | Go | Policy calls, Rust | Go | Payload, Rust | Go | Allocations, Rust | Go | Allocated, Rust | Go |",
+                "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|",
                 ($scale.cases[] as $case
                   | [$case, ($cases | map(select(.name == $case.name))[0])] as $both
                   | "| \($case.name) | " + ([
                       ($both[] | column("\(.p50_ms) ms")),
+                      ($both[] | column("\(.cpu_ms) ms")),
                       ($both[] | column("\(.queries)")),
+                      ($both[] | column("\(.policy_calls)")),
                       ($both[] | column(.bytes | size)),
-                      ($both[] | column("\(.allocations)")),
+                      ($both[] | column("\(.allocations)" + (if .allocations_per_row then ", \(.allocations_per_row) a row" else "" end))),
                       ($both[] | column(.allocated_kb * 1024 | size))
                     ] | join(" | ")) + " |"),
                 ""
             ' >> "$GITHUB_STEP_SUMMARY"
           done
 
-  # Where the list and the bell spend their time and their allocations, by function. The summary shows the heaviest, and
-  # the artifacts hold the whole profiles: a .perf file opens in the Firefox Profiler, a heaptrack one in heaptrack.
+  # Where the list, its second visit and the bell spend their time and their allocations, by function. The summary shows
+  # the heaviest, and the artifacts hold the whole profiles: a .perf file opens in the Firefox Profiler, a heaptrack one
+  # in heaptrack.
   profile:
     name: profile
     needs: copies
@@ -286,7 +289,7 @@ jobs:
           GITHUB_STEP_SUMMARY='' BENCH_SAMPLES=1 BENCH_CASES='posts: list' cargo bench -p halogen-demo --bench panel --locked
       - name: Profile the CPU
         run: |
-          for case in list 'bell reload'; do
+          for case in list 'list again' 'bell reload'; do
             file="$PROFILES/posts-${case// /-}"
             CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="perf record -e cpu-clock:u -F 499 --call-graph fp -o $file.data --" \
               GITHUB_STEP_SUMMARY='' BENCH_REUSE=1 BENCH_CASE_SECONDS=30 BENCH_CASES="posts: $case" \
@@ -305,7 +308,7 @@ jobs:
           done
       - name: Profile the allocations
         run: |
-          for case in list 'bell reload'; do
+          for case in list 'list again' 'bell reload'; do
             file="$PROFILES/posts-${case// /-}.heaptrack"
             CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="heaptrack --record-only -o $file" \
               GITHUB_STEP_SUMMARY='' BENCH_REUSE=1 BENCH_CASE_SECONDS=10 BENCH_CASES="posts: $case" \
@@ -376,7 +379,7 @@ jobs:
             go tool pprof -top -nodecount 80 "${@:2}"
             printf '```\n\n</details>\n\n'
           }
-          for case in list 'bell reload'; do
+          for case in list 'list again' 'bell reload'; do
             file="$PROFILES/posts-${case// /-}"
             profile() {
               GITHUB_STEP_SUMMARY='' BENCH_REUSE=1 go test -tags bench ./bench -o "$RUNNER_TEMP/bench.test" \

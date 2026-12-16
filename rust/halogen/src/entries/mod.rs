@@ -55,6 +55,12 @@ pub trait Entry<M>: Send + Sync {
         Box::pin(async { Ok(true) })
     }
 
+    /// The policy method of the entry's `visible_for`, which `halogen:mcp` names.
+    #[cfg(feature = "dev-mcp")]
+    fn visible_for_method(&self) -> Option<&'static str> {
+        None
+    }
+
     /// Whether the entry shows on `record`, by its `visible_with` closure. A record it hides sends
     /// neither the entry nor its value.
     fn is_visible_on(&self, record: &M) -> bool {
@@ -407,6 +413,11 @@ impl<M> EntryBase<M> {
         }
     }
 
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn visible_for_method(&self) -> Option<&'static str> {
+        self.visible_for.as_ref().map(FieldAbility::method)
+    }
+
     pub(crate) fn is_visible_on(&self, record: &M) -> bool {
         self.visible.as_ref().is_none_or(|visible| visible(record))
     }
@@ -677,6 +688,11 @@ macro_rules! entry_component {
                 user: ::core::option::Option<&'a (dyn ::std::any::Any + Send + Sync)>,
             ) -> $crate::macro_support::BoxFuture<'a, bool> {
                 ::std::boxed::Box::pin($crate::entries::EntryKind::base(self).is_visible_for(user))
+            }
+
+            #[cfg(feature = "dev-mcp")]
+            fn visible_for_method(&self) -> ::core::option::Option<&'static str> {
+                $crate::entries::EntryKind::base(self).visible_for_method()
             }
 
             fn is_visible_on(&self, record: &M) -> bool {

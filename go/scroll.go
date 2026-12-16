@@ -79,8 +79,8 @@ func rowProps(page *pages.ResourcesIndex) []*inertia.Prop {
 	return props
 }
 
-func scrollProps(resource schema.Resource, rows func() (indexRows, error), page *pages.ResourcesIndex) {
-	if !optional.Value(resource.Table.InfiniteScroll) {
+func scrollProps(table schema.Table, keyName string, rows func() (indexRows, error), page *pages.ResourcesIndex) {
+	if !optional.Value(table.InfiniteScroll) {
 		return
 	}
 	page.Records = inertia.Scroll(func(context.Context) (any, error) {
@@ -89,7 +89,7 @@ func scrollProps(resource schema.Resource, rows func() (indexRows, error), page 
 			return nil, err
 		}
 		return scrollPage{read.listing.Records.Cursor, read.listing.scroll}, nil
-	}).MatchOn("data." + resource.RecordRouteKeyName)
+	}).MatchOn("data." + keyName)
 	if page.RecordURLs == nil {
 		page.RecordURLs = inertia.Lazy(func(context.Context) (schema.RecordURLs, error) { return nil, nil })
 	}

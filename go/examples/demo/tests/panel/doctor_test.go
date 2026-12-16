@@ -37,8 +37,8 @@ func TestTheForgesTablesMatchItsResources(t *testing.T) {
 			Resources []struct {
 				Slug   string `json:"slug"`
 				Policy []struct {
-					Ability  string `json:"ability"`
-					Function string `json:"function"`
+					Ability string `json:"ability"`
+					Method  string `json:"method"`
 				} `json:"policy"`
 			} `json:"resources"`
 		} `json:"panels"`
@@ -53,33 +53,14 @@ func TestTheForgesTablesMatchItsResources(t *testing.T) {
 		t.Fatalf("the report is %+v", report)
 	}
 	posts := report.Panels[0].Resources[0]
-	if posts.Slug != "posts" || posts.Policy[0].Ability != "viewAny" || posts.Policy[0].Function != "policies.ViewAnyPosts" {
+	if posts.Slug != "posts" || posts.Policy[0].Ability != "view_any" || posts.Policy[0].Method != "policies.ViewAnyPosts" {
 		t.Fatalf("the posts' report is %+v", posts)
 	}
 }
 
 func TestAWritersPostsWithoutAnIndexAreFlagged(t *testing.T) {
 	client := tests.New(t)
-	// A migration that drops the index which the writer's posts and drafts
-	// read. MySQL keeps a foreign key's index, so the key goes too, but
-	// SQLite changes a key only by rebuilding the table.
-	ctx := client.Context()
-	restoreAfter(t, client, func(ctx context.Context) error {
-		return schema.Alter(ctx, "posts", func(table *schema.Blueprint) {
-			table.Index("user_id", "published")
-			table.Foreign("user_id").References("users").CascadeOnDelete()
-		})
-	})
-	err := schema.Alter(ctx, "posts", func(table *schema.Blueprint) {
-		if db.From(ctx).Dialect() != db.SQLite {
-			table.DropForeign("posts_user_id_foreign")
-		}
-		table.DropIndex("posts_user_id_published_index")
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
+	dropWritersIndex(t, client)
 	flagged := "`posts.user_id` is a relation's key with no index"
 	client.Command("halogen:doctor").AssertSuccessful().AssertErrorOutputContains(flagged)
 	client.Command("halogen:doctor --strict").AssertExitCode(1).AssertErrorOutputContains(flagged)
@@ -115,6 +96,28 @@ func TestTheImportsTablesAreFlaggedWhenTheDatabaseLacksThem(t *testing.T) {
 		AssertExitCode(1).
 		AssertErrorOutputContains("The database has no imported_rows table, which the `posts` import records its written rows in: run `halogen:install --imports` and migrate.").
 		AssertErrorOutputContains("The database has no `workflow_waits` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.")
+}
+
+// A migration that drops the index which the writer's posts and drafts read. MySQL keeps a foreign key's index, so the
+// key goes too, but SQLite changes a key only by rebuilding the table.
+func dropWritersIndex(t *testing.T, client *laraveltest.Client) {
+	t.Helper()
+	ctx := client.Context()
+	restoreAfter(t, client, func(ctx context.Context) error {
+		return schema.Alter(ctx, "posts", func(table *schema.Blueprint) {
+			table.Index("user_id", "published")
+			table.Foreign("user_id").References("users").CascadeOnDelete()
+		})
+	})
+	err := schema.Alter(ctx, "posts", func(table *schema.Blueprint) {
+		if db.From(ctx).Dialect() != db.SQLite {
+			table.DropForeign("posts_user_id_foreign")
+		}
+		table.DropIndex("posts_user_id_published_index")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 // A schema change commits the test's transaction on MySQL and MariaDB, so what the test drops would outlive it in the

@@ -48,15 +48,16 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
         async fn form_record(
             resource: &#resource,
             user: &#user,
-            model: &ResourceModel,
+            read: &::halogen::macro_support::ReadRecord,
             operation: ::halogen::form::Operation,
             can_view: bool,
         ) -> ::laravel::Result<::halogen::macro_support::FormRecord> {
+            let model = read.record().downcast_ref::<ResourceModel>()?;
             let attributes = match to_json(model)? {
                 Value::Object(attributes) => attributes,
                 _ => Map::new(),
             };
-            let (mut record, entries, infolist) = match (operation, &resource.infolist) {
+            let (mut record, entries, infolist, lazy_sections) = match (operation, &resource.infolist) {
                 (::halogen::form::Operation::View, ::core::option::Option::Some(infolist)) => {
                     let access = infolist_access(resource, user, model, infolist).await?;
                     let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
@@ -66,7 +67,8 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                         .filter_map(|key| ::core::option::Option::Some((key.into(), attributes.get(key)?.clone())))
                         .collect();
                     let entries = infolist.entry_states(model, &attributes, &access).await?;
-                    (Value::Object(record), entries, ::core::option::Option::Some(infolist.to_schema_for(&access)))
+                    let lazy_sections = infolist.lazy_sections(&access);
+                    (Value::Object(record), entries, ::core::option::Option::Some(access), lazy_sections)
                 }
                 _ => {
                     let entries = resource.form.entry_states(operation, model, &attributes)?;
@@ -75,7 +77,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                     #add_version
                     #link_record
                     #mutate_before_fill
-                    (record, entries, ::core::option::Option::None)
+                    (record, entries, ::core::option::Option::None, ::std::vec::Vec::new())
                 }
             };
             if let Value::Object(record) = &mut record {
@@ -104,8 +106,9 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
         /// the record, and no action, since a guest runs none.
         async fn guest_record(
             resource: &#resource,
-            model: &ResourceModel,
+            read: &::halogen::macro_support::ReadRecord,
         ) -> ::laravel::Result<::halogen::macro_support::FormRecord> {
+            let model = read.record().downcast_ref::<ResourceModel>()?;
             let infolist = resource.infolist.as_ref().ok_or_else(|| ::laravel::abort(403))?;
             let attributes = match to_json(model)? {
                 Value::Object(attributes) => attributes,
@@ -124,6 +127,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 record.insert(::halogen::schema::RECORD_TITLE.into(), Value::String(title));
             }
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
+                model: ::core::clone::Clone::clone(read),
                 key: attributes
                     .get(<ResourceModel as ::laravel::model::Model>::META.key.name())
                     .cloned()
@@ -134,7 +138,8 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 action_states: ::std::collections::BTreeMap::new(),
                 can_view: true,
                 locked_form: ::core::option::Option::None,
-                infolist: ::core::option::Option::Some(infolist.to_schema_for(&access)),
+                lazy_sections: infolist.lazy_sections(&access),
+                infolist: ::core::option::Option::Some(access),
             })
         }
 
@@ -152,7 +157,6 @@ pub(super) fn edit_record(resource: &Ident, edit_record_of: &TokenStream) -> Tok
     quote! {
         /// The record, projected to the attributes that the edit and View pages show.
         fn edit_record(resource: &#resource, model: &ResourceModel) -> ::laravel::Result<Value> {
-            let record = to_json(model)?;
             resource.form.format_states(#edit_record_of)
         }
     }

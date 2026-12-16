@@ -566,6 +566,9 @@ pub(crate) trait Members<U>: Send + Sync {
 
     fn memberships<'a>(&'a self, user: &'a U, attribute: Option<&'a str>) -> BoxFuture<'a, Vec<Membership>>;
 
+    #[cfg(feature = "dev-mcp")]
+    fn default_tenant<'a>(&'a self, user: &'a U, attribute: Option<&'a str>) -> BoxFuture<'a, Option<Identified>>;
+
     // Checked again before a discussion's delivery under that tenant.
     fn membership<'a>(
         &'a self,
@@ -598,6 +601,16 @@ impl<U: PanelUser + HasTenants<T>, T: Tenant> Members<U> for TenantsOf<T> {
         Box::pin(async move {
             match user.default_tenant().await? {
                 Some(tenant) if user.can_access_tenant(&tenant).await? => Ok(Some(segment(&tenant, attribute)?)),
+                _ => Ok(None),
+            }
+        })
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    fn default_tenant<'a>(&'a self, user: &'a U, attribute: Option<&'a str>) -> BoxFuture<'a, Option<Identified>> {
+        Box::pin(async move {
+            match user.default_tenant().await? {
+                Some(tenant) if user.can_access_tenant(&tenant).await? => Ok(Some(Identified::of(&tenant, attribute)?)),
                 _ => Ok(None),
             }
         })

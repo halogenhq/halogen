@@ -12,10 +12,5 @@ fn main() -> ExitCode {
     HttpCases::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../conformance/http"))
         .except("smoke")
         .acting_as_first(User::role)
-        .run(|| {
-            app::testing::configure()
-                // Encrypts the seed's secrets the same in every run that reads a seeded copy of the database.
-                .with_env("APP_KEY", "base64:dGhlLWZvcmdlLWNvbmZvcm1hbmNlLWNhc2VzLWtleSE=")
-                .seed_once(app::seeders::database)
-        })
+        .run(app::testing::seeded)
 }

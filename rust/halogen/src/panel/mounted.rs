@@ -5,6 +5,8 @@ use super::AnyPanel;
 use crate::PanelUser;
 use crate::boot::short_name;
 use crate::console::{PanelDoctor, PanelFiles, PanelSsr};
+#[cfg(feature = "dev-mcp")]
+use crate::dev_mcp::DevelopmentPanel;
 use crate::discussions::notifications::PanelDiscussions;
 use crate::panel_id::PanelKey;
 use crate::plugin::InstalledPlugin;
@@ -38,6 +40,8 @@ struct Mounted {
     discussions: Option<PanelDiscussions>,
     openapi: Option<OpenApiDocument>,
     ssr: Arc<dyn Fn() -> Option<PanelSsr> + Send + Sync>,
+    #[cfg(feature = "dev-mcp")]
+    development: Arc<dyn DevelopmentPanel>,
 }
 
 pub(crate) type OpenApiDocument = Arc<dyn Fn() -> laravel::Result<String> + Send + Sync>;
@@ -97,6 +101,8 @@ impl Panels {
             },
             plugins: panel.installed_plugins.clone(),
             notifications,
+            #[cfg(feature = "dev-mcp")]
+            development: Arc::clone(&panel) as Arc<dyn DevelopmentPanel>,
             panel,
         });
         Ok(())
@@ -113,6 +119,12 @@ impl Panels {
             .iter()
             .map(|panel| (panel.key.id, panel.doctor.clone()))
             .collect()
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn development(&self) -> Vec<Arc<dyn DevelopmentPanel>> {
+        let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        panels.iter().map(|panel| Arc::clone(&panel.development)).collect()
     }
 
     pub(crate) fn openapi(&self) -> Vec<(&'static str, OpenApiDocument)> {

@@ -81,7 +81,7 @@ func (t *Table) DefaultOrder(ctx context.Context, key, deletedAt string) (*Defau
 func (t *Table) defaultOrder(d db.Dialect, key, deletedAt string) *DefaultOrder {
 	query := ParseQuery("", t)
 	// The order alone: a search and a page change nothing of it.
-	terms, _ := t.order(d, schema.TableQuery{Sort: query.Sort, Group: query.Group}, key, nil)
+	terms := t.order(d, schema.TableQuery{Sort: query.Sort, Group: query.Group}, key, nil)
 	order := &DefaultOrder{dialect: d, key: key}
 	if deletedAt != "" {
 		order.null = []string{deletedAt}
@@ -89,7 +89,7 @@ func (t *Table) defaultOrder(d db.Dialect, key, deletedAt string) *DefaultOrder 
 	table := strings.ToLower(TableOf(t.Model)) + "."
 	for _, term := range terms {
 		sql := comparable(term.sql + term.column)
-		if term.sub != nil || term.count != "" || term.named != nil || term.values != nil || strings.Contains(sql, "select ") {
+		if term.join != nil || term.sub != nil || term.count != "" || term.named != nil || term.values != nil {
 			return nil
 		}
 		part := newOrderPart(d, strings.TrimPrefix(sql, table), term.descending)

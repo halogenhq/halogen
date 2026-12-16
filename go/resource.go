@@ -24,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -157,6 +158,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	keyColumn    string
 	routeKey     string
 	declared     schema.Resource
+	revision     string
 	inputs       []bind.Input
 	adjustments  []bind.Adjustment
 	disabledWhen *schema.Expr
@@ -622,11 +624,10 @@ func (r *Resource[M, U]) recordTitle(record any) (string, error) {
 	if r.titleColumn == "" {
 		return "", nil
 	}
-	stored, err := wireRecord(record)
+	value, err := wire.NewWriter().Attribute(record, r.titleColumn)
 	if err != nil {
 		return "", err
 	}
-	value := stored[r.titleColumn]
 	var title string
 	if json.Unmarshal(value, &title) == nil {
 		return title, nil
@@ -638,13 +639,14 @@ func (r *Resource[M, U]) recordTitle(record any) (string, error) {
 	return string(value), nil
 }
 
-func (r *Resource[M, U]) fillForm(ctx context.Context, form schema.Form, fill map[string]any) (schema.Form, error) {
+// The defaults, by column, of the create page whose URL fills it with fill.
+func (r *Resource[M, U]) filledWith(ctx context.Context, fill map[string]any) (map[string]jsontext.Value, error) {
 	if len(fill) == 0 {
-		return form, nil
+		return nil, nil
 	}
-	access, err := bind.ResolveAccess(ctx, r.inputs)
+	access, err := r.fieldAccess(ctx)
 	if err != nil {
-		return schema.Form{}, err
+		return nil, err
 	}
 	values := map[string]jsontext.Value{}
 	for _, input := range r.inputs {
@@ -658,7 +660,7 @@ func (r *Resource[M, U]) fillForm(ctx context.Context, form schema.Form, fill ma
 		}
 	}
 
-	return bind.Fill(form, values), nil
+	return values, nil
 }
 
 func fillValue(t reflect.Type, value any) (jsontext.Value, bool) {
@@ -1005,8 +1007,14 @@ func (r *Resource[M, U]) bootProblems() []error {
 	if r.records != nil {
 		problems = append(problems, r.bootStore(table)...)
 	}
+	if len(problems) > 0 {
+		return problems
+	}
+	if r.revision, err = r.declaration().revision(); err != nil {
+		return []error{fmt.Errorf("its schema doesn't encode as JSON: %w", err)}
+	}
 
-	return problems
+	return nil
 }
 
 // As Laravel for Go's model.RouteKey reads it.
@@ -1117,6 +1125,14 @@ func (r *Resource[M, U]) bootedKey(record *M) (string, error) {
 	return r.routeKeyOf(record)
 }
 
+func (r *Resource[M, U]) namingColumns() []string {
+	if r.titleColumn == "" {
+		return []string{r.routeKey}
+	}
+
+	return []string{r.routeKey, r.titleColumn}
+}
+
 func (r *Resource[M, U]) routeKeyOf(record any) (string, error) {
 	if r.records != nil {
 		return r.storedKey(record.(*M))
@@ -1141,64 +1157,25 @@ func (r *Resource[M, U]) isSimple() bool {
 	return r.simple
 }
 
-func (r *Resource[M, U]) declaredFor(ctx context.Context) (schema.Resource, error) {
-	access, err := bind.ResolveAccess(ctx, r.inputs)
-	if err != nil {
-		return schema.Resource{}, err
-	}
-	declared := r.declared
-	labels := r.labels.In(ctx)
-	declared.ModelLabel, declared.PluralModelLabel, declared.NavigationLabel = labels.ModelLabel, labels.PluralModelLabel, labels.NavigationLabel
-	if err := r.declareActions(ctx, &declared); err != nil {
-		return schema.Resource{}, err
-	}
-	if declared.Table, err = bind.AdjustTable(ctx, r.list.Adjustments, declared.Table); err != nil {
-		return schema.Resource{}, err
-	}
-	list, withheld, err := r.list.For(ctx)
-	if err != nil {
-		return schema.Resource{}, err
-	}
-	declared.Table = list.Withhold(declared.Table, withheld)
-	if accountflows.IsGuest(ctx) {
-		return accountflows.GuestSchema(declared), nil
-	}
-	if r.list.Reorder != nil {
-		allowed, err := isAllowed(authorizeWith(ctx, grantedWith(ctx, r.ability("reorder", false), r.policy.Reorder)))
-		if err != nil {
-			return schema.Resource{}, err
-		}
-		if !allowed {
-			declared.Table.Reorderable = nil
-		}
-	}
-	if err := r.readOnly(ctx, &declared.Table); err != nil {
-		return schema.Resource{}, err
-	}
-	r.declareTransfers(ctx, &declared, withheld)
-	declared.Form, err = r.formFor(ctx, access)
-
-	return declared, err
-}
-
-func (r *Resource[M, U]) formFor(ctx context.Context, access bind.Access) (schema.Form, error) {
-	form, err := bind.Adjust(ctx, r.adjustments, r.declared.Form)
-	if err != nil {
-		return schema.Form{}, err
-	}
-	if form, err = bind.Defaults(ctx, r.inputs, access.Form(form)); err != nil {
-		return schema.Form{}, err
-	}
-
-	return r.grantOptionForms(ctx, access, form)
-}
-
 func (r *Resource[M, U]) lockedForm(ctx context.Context, record any) (*schema.Form, error) {
+	lock, err := r.formLock(ctx, record)
+	if err != nil || lock == nil {
+		return nil, err
+	}
+	form, err := lock.form(r.declared.Form)
+	if err != nil {
+		return nil, err
+	}
+
+	return &form, nil
+}
+
+func (r *Resource[M, U]) formLock(ctx context.Context, record any) (*formLock, error) {
 	reason, err := r.formLockReason(ctx, record)
 	if err != nil {
 		return nil, err
 	}
-	stored, err := wireRecord(record)
+	stored, err := wire.Record(record)
 	if err != nil {
 		return nil, err
 	}
@@ -1206,24 +1183,12 @@ func (r *Resource[M, U]) lockedForm(ctx context.Context, record any) (*schema.Fo
 	if err != nil || reason == "" && !disabled {
 		return nil, err
 	}
-	access, err := bind.ResolveAccess(ctx, r.inputs)
+	answer, err := r.schemaAnswer(ctx)
 	if err != nil {
 		return nil, err
-	}
-	form, err := r.formFor(ctx, access.LockAll(r.inputs))
-	if err != nil {
-		return nil, err
-	}
-	form.Locked = new(true)
-	if reason != "" {
-		notice, err := schema.ComponentOf(schema.BuiltinComponent{Callout: &schema.Callout{Heading: reason, Status: schema.StatusWarning}})
-		if err != nil {
-			return nil, err
-		}
-		form.Components = append([]schema.Component{notice}, form.Components...)
 	}
 
-	return &form, nil
+	return &formLock{Reason: reason, Form: answer.Form.locked(r.inputs)}, nil
 }
 
 func (r *Resource[M, U]) isDisabledFor(stored schema.ResourceRecord) (bool, error) {
@@ -1240,10 +1205,6 @@ func (r *Resource[M, U]) isDisabledFor(stored schema.ResourceRecord) (bool, erro
 	}
 
 	return r.disabledWhen.Evaluate(values), nil
-}
-
-func (r *Resource[M, U]) fieldAccess(ctx context.Context) (bind.Access, error) {
-	return bind.ResolveAccess(ctx, r.inputs)
 }
 
 // The tenant's records first, then the resource's scope.
@@ -1310,17 +1271,18 @@ func (r *Resource[M, U]) listRecords(req *web.Request, query schema.TableQuery) 
 }
 
 func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query schema.TableQuery, limit int) (recordList, error) {
-	list, withheld, err := r.list.For(req)
+	seen, err := r.tableFor(req)
 	if err != nil {
 		return recordList{}, err
 	}
-	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
+	list := seen.list
+	query = seen.sorted(query)
 	filtered := r.aggregateQueries(req, list.Aggregates)
 	listing, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.keyColumn, filtered)
 	if err != nil {
 		return recordList{}, err
 	}
-	columns := slices.DeleteFunc(slices.Clone(r.indexColumns), func(column string) bool { return slices.Contains(withheld, column) })
+	columns := slices.DeleteFunc(slices.Clone(r.indexColumns), func(column string) bool { return slices.Contains(seen.hidden, column) })
 	indicators, err := r.filterIndicators(req, list, query)
 	if err != nil {
 		return recordList{}, err
@@ -1337,28 +1299,35 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 			return recordList{}, err
 		}
 		simple := pagination.NewSimple(found, page)
-		paginator, items = simple, simple.Items()
+		paginator, items = simple.Map(bind.BlankRow[M]), simple.Items()
 	case r.list.Cursor:
 		cursor, err := r.cursorPage(req, listing.Ordered(), page, query)
 		if err != nil {
 			return recordList{}, err
 		}
-		paginator, items, scroll = cursor.WithQueryString(), cursor.Items(), cursor.ScrollMetadata()
+		paginator, items, scroll = cursor.WithQueryString().Map(bind.BlankRow[M]), cursor.Items(), cursor.ScrollMetadata()
 	case r.list.Simple:
 		found, err := listing.Get(req, page.Offset(), page.Size+1)
 		if err != nil {
 			return recordList{}, err
 		}
 		simple := pagination.NewSimple(found, page)
-		paginator, items = simple.WithQueryString(), simple.Items()
+		paginator, items = simple.WithQueryString().Map(bind.BlankRow[M]), simple.Items()
 	default:
 		counted, err := r.paginate(req, listing, page, query.Total)
 		if err != nil {
 			return recordList{}, err
 		}
-		paginator, items = counted.WithQueryString(), counted.Items()
+		paginator, items = counted.WithQueryString().Map(bind.BlankRow[M]), counted.Items()
 	}
-	records, rows, err := r.listed(req, filtered, list, columns, paginator, items)
+	if err := r.loadAggregates(req, items, list.Aggregates, filtered); err != nil {
+		return recordList{}, err
+	}
+	rows := make([]any, len(items))
+	for i := range items {
+		rows[i] = &items[i]
+	}
+	records, err := rowWriter{list: list, columns: columns, whole: r.wholeRecords, title: r.addTitle}.write(paginator, rows)
 
 	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }
@@ -1432,41 +1401,16 @@ func (r *Resource[M, U]) tabCounts(ctx context.Context) (map[string]int64, error
 }
 
 func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) (*model.Builder[M], error) {
-	list, _, err := r.list.For(ctx)
+	table, err := r.tableFor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	builder, _, err := bind.Searches(ctx, r.trashScope(ctx, query), list, query)
+	builder, _, err := bind.Searches(ctx, r.trashScope(ctx, query), table.list, query)
 	if err != nil {
 		return nil, err
 	}
 
-	return bind.Narrow(ctx, builder, list, query)
-}
-
-func (r *Resource[M, U]) listed(ctx context.Context, filtered map[string]*db.Query, list *bind.Table, columns []string, paginator json.Marshaler, items []M) (schema.Records, []any, error) {
-	if err := r.loadAggregates(ctx, items, list.Aggregates, filtered); err != nil {
-		return schema.Records{}, nil, err
-	}
-	records, data, err := bind.PageRecords(paginator)
-	if err != nil {
-		return schema.Records{}, nil, err
-	}
-	for i, record := range data {
-		if err := toWire(record); err != nil {
-			return schema.Records{}, nil, err
-		}
-		data[i] = list.Row(&items[i], record, r.rowColumns(record, columns))
-		if err := r.addTitle(data[i], &items[i]); err != nil {
-			return schema.Records{}, nil, err
-		}
-	}
-	rows := make([]any, len(items))
-	for i := range items {
-		rows[i] = &items[i]
-	}
-
-	return records, rows, nil
+	return bind.Narrow(ctx, builder, table.list, query)
 }
 
 func project(record schema.ResourceRecord, columns []string) schema.ResourceRecord {
@@ -1518,7 +1462,7 @@ func (v routeValue) PathValue(string) string {
 
 // A key past JavaScript's exact integers travels as its text.
 func (r *Resource[M, U]) attributes(ctx context.Context, record any) (schema.ResourceRecord, error) {
-	access, err := bind.ResolveAccess(ctx, r.inputs)
+	access, err := r.fieldAccess(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -1531,7 +1475,7 @@ func (r *Resource[M, U]) attributes(ctx context.Context, record any) (schema.Res
 		return nil, err
 	}
 	// A save compares the stored record's version, whatever the page shows.
-	version, err := r.versionOf(stored, attributes)
+	version, err := r.recordVersion(ctx, stored)
 	if err != nil {
 		return nil, err
 	}
@@ -1562,25 +1506,22 @@ func (r *Resource[M, U]) attributes(ctx context.Context, record any) (schema.Res
 	return attributes, nil
 }
 
-func (r *Resource[M, U]) addTitle(attributes schema.ResourceRecord, record *M) error {
+func (r *Resource[M, U]) addTitle(attributes schema.ResourceRecord, record any) error {
 	if r.titleFunc == nil {
 		return nil
 	}
-	encoded, err := json.Marshal(r.titleFunc(record))
+	encoded, err := json.Marshal(r.titleFunc(record.(*M)))
 	attributes[schema.RecordTitle] = encoded
 
 	return err
 }
 
 func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error) {
-	all, err := wireRecord(record)
+	all, err := wire.Record(record)
 	if err != nil {
 		return nil, err
 	}
-	columns := []string{r.routeKey}
-	if r.titleColumn != "" {
-		columns = append(columns, r.titleColumn)
-	}
+	columns := r.namingColumns()
 	for _, input := range r.inputs {
 		columns = append(columns, input.Field.Column)
 	}

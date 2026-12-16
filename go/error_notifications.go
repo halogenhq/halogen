@@ -59,16 +59,13 @@ func (p *Panel[U]) WithoutErrorNotifications() *Panel[U] {
 	return p
 }
 
-func (p *Panel[U]) shareErrorNotifications(ctx context.Context, panel *schema.Panel) {
-	if len(p.errorNotifications.statuses) > 0 {
-		panel.ErrorNotifications = make(map[string]schema.ErrorNotification, len(p.errorNotifications.statuses))
-		for status, worded := range p.errorNotifications.statuses {
-			panel.ErrorNotifications[strconv.Itoa(status)] = schema.ErrorNotification{Title: worded.title.Message(ctx), Body: new(worded.body.Message(ctx))}
-		}
+func (n errorNotifications) worded(ctx context.Context) map[string]schema.ErrorNotification {
+	toasts := make(map[string]schema.ErrorNotification, len(n.statuses))
+	for status, worded := range n.statuses {
+		toasts[strconv.Itoa(status)] = schema.ErrorNotification{Title: worded.title.Message(ctx), Body: new(worded.body.Message(ctx))}
 	}
-	if p.errorNotifications.disabled {
-		panel.WithoutErrorNotifications = new(true)
-	}
+
+	return toasts
 }
 
 // A server's error is reported, and its toast tells its message only under APP_DEBUG.

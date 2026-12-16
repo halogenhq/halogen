@@ -377,9 +377,10 @@ type pageScene struct {
 type resource = halogen.PanelResource[models.User]
 
 func TestEachPreviewedSampleDrawsItsPreview(t *testing.T) {
+	ctx := tests.New(t).Context()
 	for id, build := range scenes {
 		t.Run(id, func(t *testing.T) {
-			declared := halogentest.ResourceSchema(t, context.Background(), build())
+			declared := halogentest.ResourceSchema(t, ctx, build())
 			var scene struct {
 				Form     any `json:"form"`
 				Actions  any `json:"actions"`
@@ -456,9 +457,10 @@ func TestEachPreviewedPageDrawsItsPreview(t *testing.T) {
 // draws them as an empty Create form in the resource's default columns, which
 // an action's modal doesn't carry: the test compares the fields alone.
 func TestEachPreviewedInputSampleDrawsItsPreviewsFields(t *testing.T) {
+	ctx := tests.New(t).Context()
 	for id, build := range inputScenes {
 		t.Run(id, func(t *testing.T) {
-			declared := halogentest.ResourceSchema(t, context.Background(), build())
+			declared := halogentest.ResourceSchema(t, ctx, build())
 			var scene struct {
 				Form struct {
 					Components any `json:"components"`

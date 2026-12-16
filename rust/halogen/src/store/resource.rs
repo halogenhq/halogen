@@ -4,6 +4,7 @@
 use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::future::Future;
+use std::sync::Arc;
 
 use laravel::auth::Access;
 use laravel::pagination::Paginator;
@@ -17,25 +18,29 @@ use crate::action::{
 };
 use crate::activity_log::{ActivityReach, key_text};
 use crate::cluster::ClusterInfo;
-use crate::entries::Infolist;
+use crate::entries::{Infolist, InfolistAccess};
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
 use crate::form::{Field, FieldAccess, FileRules, Form, FormData, ItemKeys, Operation, StoredFiles};
 use crate::i18n::Label;
-use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, dispatch, form_for, to_wire, written_by};
+use crate::macro_support::{
+    FormActionEntry, FormInput, TimeBudget, dispatch, form_access, table_for, to_wire, written_by,
+};
 use crate::navigation::{Badge, NavigationParent};
 use crate::relation_manager::{ModelQuery, RelationManager};
+use crate::resource::attributes::{attribute_of, attributes_of};
+use crate::resource::decisions::{ReadRecord, reading};
 use crate::resource::finders::record_object;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders,
-    RecordOptions, SavedRecord, TableActions, TableQuery, Update, edit_attributes, index_attributes, project,
-    version_token,
+    RecordOptions, Revisions, SavedRecord, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery,
+    Update, edit_attributes, index_attributes, version_token,
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
     ResourceSchema, ResourceTenancy, ResourceWrites,
 };
 use crate::schema::{self, BuiltinActionName, Icon, Version, Width, props::ColumnSummaries};
-use crate::table::{LazyStates, RecordUrl, Row, SortDirection, SourceQuery, Table, TableSource};
+use crate::table::{LazyStates, RecordUrl, Row, SortDirection, SourceQuery, Table, TableAccess, TableSource};
 use crate::trace::Trace;
 use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage};
 
@@ -57,6 +62,15 @@ pub trait StoreResource: ModelResource<User: PanelUser, Model: Row + Clone> + Si
 
     /// Whether the policy's `view_any` lets `user` list the records.
     fn check_view_any(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
+
+    /// Each ability with the policy method that decides it, for `halogen:mcp`.
+    #[cfg(feature = "dev-mcp")]
+    fn policy_methods() -> Vec<(&'static str, String)>;
+
+    /// The panel's user whose key is `key`, or none when the users' type isn't a model, for
+    /// `halogen:mcp`.
+    #[cfg(feature = "dev-mcp")]
+    fn user_by_key(key: &str) -> BoxFuture<'_, Option<Self::User>>;
 }
 
 /// The pages of a store-backed resource besides its list, each of which needs its store to be able
@@ -151,6 +165,7 @@ pub struct StoreParts<R: StoreResource> {
     edit_actions: Actions<R>,
     view_actions: Actions<R>,
     problems: Vec<String>,
+    revisions: Revisions,
 }
 
 impl<R: StoreResource> std::fmt::Debug for StoreParts<R> {
@@ -212,6 +227,7 @@ impl<R: StoreResource> StoreParts<R> {
             edit_actions,
             view_actions,
             problems: Vec::new(),
+            revisions: Revisions::default(),
             declaration,
         };
         parts.problems = parts.check();
@@ -325,13 +341,14 @@ impl<R: StoreResource> StoreParts<R> {
         let Some(name) = self.declaration.record_title_attribute else {
             return Ok(None);
         };
-        Ok(crate::macro_support::option_text(&to_json(record)?[name]))
+        Ok(crate::macro_support::option_text(&attribute_of(record, name)?))
     }
 
     fn edit_record(&self, record: &R::Model, schema: &schema::Resource) -> laravel::Result<Value> {
         let names = edit_attributes(schema);
-        let projected = project(to_json(record)?, names.iter().map(String::as_str), &names);
-        self.form().format_states(Value::Object(projected))
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        self.form()
+            .format_states(Value::Object(attributes_of(record, &names, Map::new())?))
     }
 
     fn version(
@@ -379,17 +396,18 @@ impl<R: StoreResource> StoreParts<R> {
         &self,
         user: &R::User,
         store: &R::Store,
-        record: &R::Model,
+        read: &ReadRecord,
         operation: Operation,
         can_view: bool,
     ) -> laravel::Result<FormRecord> {
+        let record = read.record().downcast_ref::<R::Model>()?;
         let schema = self.schema();
         let attributes = match to_json(record)? {
             Value::Object(attributes) => attributes,
             _ => Map::new(),
         };
         let version = self.version(store, record, &schema)?;
-        let (mut shown, entries, infolist) = match (operation, &self.declaration.infolist) {
+        let (mut shown, entries, infolist, lazy_sections) = match (operation, &self.declaration.infolist) {
             (Operation::View, Some(infolist)) => {
                 let access = infolist
                     .access_on(
@@ -406,7 +424,8 @@ impl<R: StoreResource> StoreParts<R> {
                     .filter_map(|key| Some((key.to_owned(), attributes.get(key)?.clone())))
                     .collect();
                 let entries = infolist.entry_states(record, &attributes, &access).await?;
-                (Value::Object(shown), entries, Some(infolist.to_schema_for(&access)))
+                let lazy_sections = infolist.lazy_sections(&access);
+                (Value::Object(shown), entries, Some(access), lazy_sections)
             }
             _ => {
                 let entries = self.form().entry_states(operation, record, &attributes)?;
@@ -414,7 +433,7 @@ impl<R: StoreResource> StoreParts<R> {
                 if let (Some(version), Value::Object(shown)) = (&version, &mut shown) {
                     shown.insert("version".to_owned(), version.clone());
                 }
-                (shown, entries, None)
+                (shown, entries, None, Vec::new())
             }
         };
         if let Value::Object(shown) = &mut shown {
@@ -433,18 +452,37 @@ impl<R: StoreResource> StoreParts<R> {
             actions.set_version(&mut action_states, version);
         }
         Ok(FormRecord {
+            model: read.clone(),
             key: key_value(record)?,
             record: shown,
             entry_urls: entries.urls,
-            header_actions: actions.to_schema_for(user).await?,
+            header_actions: actions.schema_for(user).await?,
             action_states,
             can_view,
             locked_form,
             infolist,
+            lazy_sections,
         })
     }
 
     fn schema(&self) -> schema::Resource {
+        schema::Resource {
+            form: self.form().to_schema(),
+            infolist: self.declaration.infolist.as_ref().map(Infolist::to_schema),
+            table: schema::Table {
+                record_actions: self.record_actions.to_schema(),
+                toolbar_actions: self.toolbar_actions.to_schema(),
+                ..self.table_schema(self.table())
+            },
+            ..self.settings()
+        }
+    }
+
+    fn table_schema(&self, table: &Table<R::Model>) -> schema::Table {
+        crate::macro_support::resource_table(table, self.declaration.record_title_attribute)
+    }
+
+    fn settings(&self) -> schema::Resource {
         let declaration = &self.declaration;
         schema::Resource {
             v: Version,
@@ -454,13 +492,6 @@ impl<R: StoreResource> StoreParts<R> {
             navigation_label: self.labels.navigation_label.text(),
             record_route_key_name: <R::Model as Row>::KEY.to_owned(),
             record_title_attribute: declaration.record_title_attribute.map(str::to_owned),
-            form: self.form().to_schema(),
-            infolist: declaration.infolist.as_ref().map(Infolist::to_schema),
-            table: schema::Table {
-                record_actions: self.record_actions.to_schema(),
-                toolbar_actions: self.toolbar_actions.to_schema(),
-                ..crate::macro_support::resource_table(self.table(), declaration.record_title_attribute)
-            },
             max_content_width: declaration.max_content_width,
             form_actions_are_sticky: declaration.form_actions_are_sticky,
             autosave: declaration.autosave,
@@ -475,7 +506,7 @@ impl<R: StoreResource> StoreParts<R> {
         query: TableQuery,
         limit: Option<u64>,
     ) -> laravel::Result<IndexRecords> {
-        let table = self.table().for_user(Some(user)).await?;
+        let table = table_for(self.table(), Some(user)).await?;
         let query = client_query(&table, query);
         let mut asked = SourceQuery::new(&table, &query);
         if let Some(limit) = limit {
@@ -484,8 +515,9 @@ impl<R: StoreResource> StoreParts<R> {
         let page = store.records(&asked, user).await?;
         let mut schema = self.schema();
         // The columns that the user may see, those with a visibility check included, as the page shows them.
-        schema.table = crate::macro_support::resource_table(&table, self.declaration.record_title_attribute);
+        schema.table = self.table_schema(&table);
         let shown = index_attributes(&schema);
+        let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
         let mut rows = Vec::with_capacity(page.rows.len());
         let mut index = IndexRecords {
             records: Value::Null,
@@ -504,7 +536,7 @@ impl<R: StoreResource> StoreParts<R> {
         };
         for record in &page.rows {
             let key = record_key(record)?;
-            let mut row = project(to_json(record)?, shown.iter().map(String::as_str), &shown);
+            let mut row = attributes_of(record, &shown, Map::new())?;
             row.extend(table.computed_states(record, LazyStates::Inline));
             match table.record_url_of(record) {
                 RecordUrl::Page => {}
@@ -523,12 +555,16 @@ impl<R: StoreResource> StoreParts<R> {
             } else {
                 None
             };
-            let mut states = self.record_actions.states(user, record).await?;
+            let (mut states, allowed, can) = reading(Some(user), record, async {
+                let states = self.record_actions.states(user, record).await?;
+                let allowed = self.toolbar_actions.allowed(user, record).await?;
+                Ok::<_, laravel::Error>((states, allowed, self.abilities(user, record).await?))
+            })
+            .await?;
             if let Some(version) = version.as_ref().filter(|_| self.record_actions.requires_version()) {
                 self.record_actions.set_version(&mut states, version);
             }
             index.record_actions.insert(key.clone(), states);
-            let allowed = self.toolbar_actions.allowed(user, record).await?;
             let selectable = !allowed.is_empty();
             if selectable {
                 index.bulk_actions.insert(key.clone(), allowed);
@@ -538,7 +574,7 @@ impl<R: StoreResource> StoreParts<R> {
             {
                 index.record_versions.insert(key.clone(), version);
             }
-            index.can.insert(key, self.abilities(user, record).await?);
+            index.can.insert(key, can);
             rows.push(row);
         }
         let full = rows.len() as u64 >= asked.per_page;
@@ -573,7 +609,7 @@ impl<R: StoreResource> StoreParts<R> {
         query: &TableQuery,
         mut keep: impl FnMut(String) -> bool,
     ) -> laravel::Result<()> {
-        let table = self.table().for_user(Some(user)).await?;
+        let table = table_for(self.table(), Some(user)).await?;
         let mut asked = SourceQuery::new(&table, query);
         asked.sort = vec![(<R::Model as Row>::KEY, SortDirection::Asc)];
         asked.per_page = READ_PAGE;
@@ -686,6 +722,49 @@ impl<R: StoreResource> Resource<R::User> for R {
     fn activity_log(&self) -> Option<&dyn ResourceActivityLog<R::User>> {
         self.parts().declaration.activity_log.then_some(self)
     }
+
+    #[cfg(feature = "dev-mcp")]
+    fn development(&self) -> Option<&dyn crate::ResourceDevelopment<R::User>> {
+        Some(self)
+    }
+}
+
+#[cfg(feature = "dev-mcp")]
+impl<R: StoreResource> crate::ResourceDevelopment<R::User> for R {
+    fn model_name(&self) -> &'static str {
+        crate::boot::short_name::<R::Model>()
+    }
+
+    fn policy(&self) -> Vec<(&'static str, String)> {
+        R::policy_methods()
+    }
+
+    fn declaration(&self) -> crate::dev_mcp::ResourceDeclaration {
+        let parts = self.parts();
+        let actions = crate::resource::ExposedActions {
+            records: &[&parts.record_actions, &parts.edit_actions, &parts.view_actions],
+            toolbar: &parts.toolbar_actions,
+        };
+        crate::dev_mcp::resource_declaration(
+            parts.form(),
+            parts.table(),
+            parts.declaration.infolist.as_ref(),
+            actions,
+            parts.declaration.record_title_attribute,
+        )
+    }
+
+    fn find_user<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Option<R::User>> {
+        R::user_by_key(key)
+    }
+
+    fn has_edit_page(&self) -> bool {
+        self.parts().declaration.pages.edit
+    }
+
+    fn has_view_page(&self) -> bool {
+        self.parts().declaration.pages.view
+    }
 }
 
 impl<R: StoreResource> ResourceIdentity<R::User> for R {
@@ -730,6 +809,14 @@ impl<R: StoreResource> ResourceIdentity<R::User> for R {
 
     fn has_transactions(&self) -> bool {
         false
+    }
+
+    fn record_route_key_name(&self) -> &'static str {
+        <R::Model as Row>::KEY
+    }
+
+    fn record_title_attribute(&self) -> Option<&'static str> {
+        self.parts().declaration.record_title_attribute
     }
 
     fn record_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<String> {
@@ -789,8 +876,76 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
         self.parts().schema()
     }
 
-    fn form_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, (schema::Form, FieldAccess)> {
-        Box::pin(form_for(self, self.parts().form(), user))
+    fn revision(&self) -> laravel::Result<Arc<str>> {
+        let parts = self.parts();
+        parts.revisions.current(|| {
+            // `schema` leaves out the columns that a policy decides.
+            let every_column = parts.table().for_access(&TableAccess::default());
+            (parts.schema(), parts.table_schema(&every_column))
+        })
+    }
+
+    fn table_answer<'a>(&'a self, user: Option<&'a R::User>) -> BoxFuture<'a, TableAnswer> {
+        Box::pin(async move {
+            let table = table_for(self.parts().table(), user).await?;
+            Ok(TableAnswer {
+                access: table.seen().clone(),
+                ..TableAnswer::default()
+            })
+        })
+    }
+
+    fn schema_answer<'a>(&'a self, user: Option<&'a R::User>) -> BoxFuture<'a, SchemaAnswer> {
+        Box::pin(async move {
+            let parts = self.parts();
+            Ok(SchemaAnswer {
+                slug: parts.labels.slug.clone(),
+                table: self.table_answer(user).await?,
+                // A guest runs no action.
+                actions: match user {
+                    Some(user) => Some(TableActionsAccess {
+                        record_actions: parts.record_actions.access(user).await?,
+                        toolbar_actions: parts.toolbar_actions.access(user).await?,
+                    }),
+                    None => None,
+                },
+                infolist: match &parts.declaration.infolist {
+                    Some(infolist) => infolist.access(user).await?,
+                    None => InfolistAccess::default(),
+                },
+                ..SchemaAnswer::default()
+            })
+        })
+    }
+
+    fn table_schema_for(&self, answer: &TableAnswer) -> schema::Table {
+        let parts = self.parts();
+        parts.table_schema(&parts.table().for_access(&answer.access))
+    }
+
+    fn schema_for(&self, answer: &SchemaAnswer) -> schema::Resource {
+        let parts = self.parts();
+        let mut table = self.table_schema_for(&answer.table);
+        if let Some(actions) = &answer.actions {
+            table.record_actions = parts.record_actions.to_schema_for(&actions.record_actions);
+            table.toolbar_actions = parts.toolbar_actions.to_schema_for(&actions.toolbar_actions);
+        }
+        let infolist = parts.declaration.infolist.as_ref();
+        schema::Resource {
+            slug: answer.slug.clone(),
+            breadcrumbs: answer.breadcrumbs.clone(),
+            infolist: infolist.map(|infolist| infolist.to_schema_for(&answer.infolist)),
+            table,
+            ..parts.settings()
+        }
+    }
+
+    fn form_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Arc<FieldAccess>> {
+        Box::pin(form_access(self, self.parts().form(), user))
+    }
+
+    fn form_schema_for(&self, access: &FieldAccess) -> schema::Form {
+        self.parts().form().to_schema_for(access)
     }
 
     fn form_fields(&self) -> Vec<&Field> {
@@ -804,8 +959,8 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
     fn table_actions_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, TableActions> {
         Box::pin(async move {
             Ok(TableActions {
-                record_actions: self.parts().record_actions.to_schema_for(user).await?,
-                toolbar_actions: self.parts().toolbar_actions.to_schema_for(user).await?,
+                record_actions: self.parts().record_actions.schema_for(user).await?,
+                toolbar_actions: self.parts().toolbar_actions.schema_for(user).await?,
             })
         })
     }
@@ -825,34 +980,8 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
             .any(|actions| actions.offers_impersonation())
     }
 
-    fn index_schema<'a>(
-        &'a self,
-        user: Option<&'a R::User>,
-        related: &'a [(&'a str, &'a dyn Resource<R::User>)],
-    ) -> BoxFuture<'a, schema::Resource> {
-        let _ = related;
-        Box::pin(async move {
-            let parts = self.parts();
-            let table = parts.table().for_user(user).await?;
-            let actions = match user {
-                Some(user) => self.table_actions_for(user).await?,
-                None => TableActions::default(),
-            };
-            let mut schema = parts.schema();
-            schema.table = schema::Table {
-                record_actions: actions.record_actions,
-                toolbar_actions: actions.toolbar_actions,
-                ..crate::macro_support::resource_table(&table, parts.declaration.record_title_attribute)
-            };
-            if let Some(infolist) = &parts.declaration.infolist {
-                schema.infolist = Some(infolist.to_schema_for(&infolist.access(user).await?));
-            }
-            Ok(schema)
-        })
-    }
-
     fn is_table_read_only<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, bool> {
-        Box::pin(async move { Ok(self.parts().table().for_user(Some(user)).await?.is_read_only()) })
+        Box::pin(async move { Ok(table_for(self.parts().table(), Some(user)).await?.is_read_only()) })
     }
 
     fn relation_managers(&self) -> &[RelationManager<R::User>] {
@@ -966,7 +1095,7 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let trace = Trace::new(self.slug(), "index");
             trace.authorize(R::check_view_any(user)).await?.authorize()?;
             let parts = self.parts();
-            let table = parts.table().for_user(Some(user)).await?;
+            let table = table_for(parts.table(), Some(user)).await?;
             let store = laravel::resolve::<R::Store>().await?;
             let mut counts = BTreeMap::new();
             for tab in tabs {
@@ -1017,7 +1146,7 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let trace = Trace::new(self.slug(), "index");
             trace.authorize(R::check_view_any(user)).await?.authorize()?;
             let parts = self.parts();
-            let table = parts.table().for_user(Some(user)).await?;
+            let table = table_for(parts.table(), Some(user)).await?;
             let query = client_query(&table, crate::macro_support::validate_filters(&table, query).await?);
             let store = laravel::resolve::<R::Store>().await?;
             let mut keys = Vec::new();
@@ -1049,11 +1178,16 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let trace = Trace::new(self.slug(), "view");
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
-            trace
-                .authorize(R::check(user, &record, RecordAbility::View))
-                .await?
-                .authorize()?;
-            parts.form_record(user, &store, &record, Operation::View, true).await
+            let read = ReadRecord::new(ErasedRecord::owned(self.slug(), record));
+            let record = read.record().downcast_ref::<R::Model>()?;
+            read.reading(Some(user), async {
+                trace
+                    .authorize(R::check(user, record, RecordAbility::View))
+                    .await?
+                    .authorize()?;
+                parts.form_record(user, &store, &read, Operation::View, true).await
+            })
+            .await
         })
     }
 
@@ -1091,7 +1225,7 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             // The expansion belongs to the list, so it shows what the list may.
             let trace = Trace::new(self.slug(), "index");
             trace.authorize(R::check_view_any(user)).await?.authorize()?;
-            let table = self.parts().table().for_user(Some(user)).await?;
+            let table = table_for(self.parts().table(), Some(user)).await?;
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
             let Value::Object(attributes) = to_json(&record)? else {
@@ -1110,18 +1244,21 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
             let trace = Trace::new(self.slug(), "edit");
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
-            trace
-                .authorize(R::check(user, &record, RecordAbility::Update))
-                .await?
-                .authorize()?;
-            let can_view = parts.declaration.pages.view
-                && trace
-                    .authorize(R::check(user, &record, RecordAbility::View))
+            let read = ReadRecord::new(ErasedRecord::owned(self.slug(), record));
+            let record = read.record().downcast_ref::<R::Model>()?;
+            read.reading(Some(user), async {
+                trace
+                    .authorize(R::check(user, record, RecordAbility::Update))
                     .await?
-                    .allowed();
-            parts
-                .form_record(user, &store, &record, Operation::Edit, can_view)
-                .await
+                    .authorize()?;
+                let can_view = parts.declaration.pages.view
+                    && trace
+                        .authorize(R::check(user, record, RecordAbility::View))
+                        .await?
+                        .allowed();
+                parts.form_record(user, &store, &read, Operation::Edit, can_view).await
+            })
+            .await
         })
     }
 }
@@ -1550,16 +1687,17 @@ impl<R: StoreResource> ResourceTenancy for R {
 
 impl<R: StoreResource> ResourceActivityLog<R::User> for R {
     /// The record's key, when the policy's `view` lets `user` see its timeline.
-    fn activity_subject<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, Option<String>> {
+    fn activity_subject<'a>(
+        &'a self,
+        user: &'a R::User,
+        record: &'a ErasedRecord<'a>,
+    ) -> BoxFuture<'a, Option<String>> {
         Box::pin(async move {
-            let store = laravel::resolve::<R::Store>().await?;
-            let Some(record) = store.find(key, user).await? else {
-                return Ok(None);
-            };
-            if !R::check(user, &record, RecordAbility::View).await?.allowed() {
+            let record = record.downcast_ref::<R::Model>()?;
+            if !R::check(user, record, RecordAbility::View).await?.allowed() {
                 return Ok(None);
             }
-            Ok(Some(key_text(&key_value(&record)?)))
+            Ok(Some(key_text(&key_value(record)?)))
         })
     }
 
@@ -1597,7 +1735,7 @@ fn to_json<M: Row>(record: &M) -> laravel::Result<Value> {
 }
 
 fn key_value<M: Row>(record: &M) -> laravel::Result<Value> {
-    Ok(to_json(record)?.get(M::KEY).cloned().unwrap_or(Value::Null))
+    attribute_of(record, M::KEY)
 }
 
 fn changes<M: Row>(before: Option<&M>, after: Option<&M>) -> laravel::Result<Vec<FieldChange>> {

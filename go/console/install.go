@@ -1,7 +1,9 @@
 package console
 
 import (
+	"bytes"
 	"context"
+	_ "embed"
 	"flag"
 	"fmt"
 	"go/token"
@@ -23,12 +25,23 @@ import (
 // their saved views of the lists (--saved-views), the activity log
 // (--activity-log), the discussions of records and pages (--discussions),
 // the collaborative fields' drafts (--collaboration), and the tables that
-// run the imports (--imports).
+// run the imports (--imports). --agents writes the halogen agent skill to
+// .agents/skills/halogen and prints the command that a coding agent starts
+// the development server with.
 type Install struct {
 	dir      string
 	renderer string
 	stores   map[string]*bool
+	agents   bool
 }
+
+const (
+	skillFile     = ".agents/skills/halogen/SKILL.md"
+	serverCommand = "go run -tags halogen_dev_mcp . halogen:mcp"
+)
+
+//go:embed agents/halogen/SKILL.md
+var skill []byte
 
 // Name returns the command's name.
 func (*Install) Name() string { return "halogen:install" }
@@ -45,6 +58,7 @@ func (i *Install) Flags(flags *flag.FlagSet) {
 	for _, store := range stores {
 		i.stores[store.flag] = flags.Bool(store.flag, false, store.usage)
 	}
+	flags.BoolVar(&i.agents, "agents", false, "Write the agent skill, and print the command that a coding agent starts the development server with")
 }
 
 type store struct {
@@ -164,6 +178,11 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 	} else if !exists(err) {
 		return err
 	}
+	if i.agents {
+		if err := installSkill(c, base); err != nil {
+			return err
+		}
+	}
 	if created != nil {
 		return nil
 	}
@@ -229,6 +248,27 @@ func (i *Install) installStore(ctx context.Context, c *console.Console, base, mo
 		return err
 	}
 	c.Successf("Created `%s`. Add `{Name: %q, Run: %s}` to `All` in `database/migrations/migrations.go`, then run `migrate`.", filepath.ToSlash(migration), name, store.function)
+
+	return nil
+}
+
+func installSkill(c *console.Console, base string) error {
+	path := filepath.Join(base, filepath.FromSlash(skillFile))
+	switch err := create(path, skill); {
+	case err == nil:
+		c.Successf("Created `%s`, the skill that points coding agents at Halogen's documentation.", skillFile)
+	case !exists(err):
+		return err
+	default:
+		written, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(written, skill) {
+			c.Warnf("Left `%s` as it is, which differs from this Halogen's. Delete it and run `halogen:install --agents` again to replace it.", skillFile)
+		}
+	}
+	c.Note("Register the server `halogen` with your coding agent, to start from the application's root", serverCommand)
 
 	return nil
 }

@@ -11,7 +11,7 @@ import (
 )
 
 func TestAFormLeavesOutTheFieldsThatAccessHidesAndLocksTheReadOnlyOnes(t *testing.T) {
-	deny := func(context.Context) (bool, error) { return false, nil }
+	deny := &bind.Ability{Allows: func(context.Context) (bool, error) { return false, nil }}
 	access, err := bind.ResolveAccess(t.Context(), []bind.Input{
 		{Field: bind.Field{Column: "fee"}, VisibleFor: deny},
 		{Field: bind.Field{Column: "published"}, EditableFor: deny},
@@ -45,7 +45,7 @@ func TestAFormLeavesOutTheFieldsThatAccessHidesAndLocksTheReadOnlyOnes(t *testin
 }
 
 func TestAListsItemsLeaveOutTheFieldsAndValuesThatAccessHides(t *testing.T) {
-	deny := func(context.Context) (bool, error) { return false, nil }
+	deny := &bind.Ability{Allows: func(context.Context) (bool, error) { return false, nil }}
 	speakers := []bind.Input{{Field: bind.Field{Column: "name"}}, {Field: bind.Field{Column: "email"}, VisibleFor: deny}}
 	sponsor := []bind.Input{{Field: bind.Field{Column: "name"}}, {Field: bind.Field{Column: "fee"}, VisibleFor: deny}}
 	access, err := bind.ResolveAccess(t.Context(), []bind.Input{
@@ -117,11 +117,11 @@ func TestAFormStartsWithTheDefaultsThatTheRequestGives(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"components":[{"component":"Section","children":[{"component":"DateTimePicker","name":"sends_at"}]}]}`), &form); err != nil {
 		t.Fatal(err)
 	}
-	form, err := bind.Defaults(t.Context(), inputs, form)
+	defaults, err := bind.ResolveDefaults(t.Context(), inputs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := json.Marshal(form.Components)
+	got, err := json.Marshal(bind.Fill(form, defaults).Components)
 	if err != nil {
 		t.Fatal(err)
 	}

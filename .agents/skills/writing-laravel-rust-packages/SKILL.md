@@ -1,6 +1,6 @@
 ---
 name: writing-laravel-rust-packages
-description: Writes Laravel for Rust package code for Halogen's crates, on laravel-rust 0.4.x. Covers the panel as a ServiceProvider (register, boot checks, panels as types, plugins), the Renderer trait and the halogen-react crate, the panel's own middleware stack and routes, the MCP, API and probe routes outside it, tenants and billing, the request's hidden context and queued work's Workplace, Inertia from a package (root view, shared props, typed pages, once and lazy props, toasts), request validation, the guest pages, embedded assets, themes and asset modules, Cargo features, console commands, generators and their stubs. Use when editing rust/halogen outside its form, table, entry and widget builders, when editing rust/halogen-react, when adding a package-level feature such as a route, a middleware, a command or a shared prop, or when a framework API behaves unexpectedly.
+description: Writes Laravel for Rust package code for Halogen's crates, on laravel-rust 0.4.x. Covers the panel as a ServiceProvider (register, boot checks, panels as types, plugins), the Renderer trait and the halogen-react crate, the panel's own middleware stack and routes, the MCP, API and probe routes outside it, tenants and billing, the request's hidden context and queued work's Workplace, Inertia from a package (root view, shared props, typed pages, once and lazy props, toasts), what a request answers once (a resource's schema and its key, the policy's answers about a record), request validation, the guest pages, embedded assets, themes and asset modules, Cargo features, console commands, generators and their stubs. Use when editing rust/halogen outside its form, table, entry and widget builders, when editing rust/halogen-react, when adding a package-level feature such as a route, a middleware, a command or a shared prop, or when a framework API behaves unexpectedly.
 ---
 
 # Building Halogen's packages on Laravel for Rust
@@ -239,7 +239,26 @@ A visit computes the props it asks for and no others (D33):
 - **Closures.** A prop that reads more than the panel and the user is `inertia::lazy`, `optional` or `defer`. What authorizes the page still runs in the handler, so a partial reload of a page that the user may not see fails too.
 - **A prop that the URL asks for** is lazy when the URL opens it and optional otherwise, as a simple resource's `recordModal` under `?create=1` or `?edit={key}` (`record_modal_prop` in `http/handlers/resources.rs`).
 - **One value for several props** goes through `http::memo::once`, on the framework's `laravel::once_for`.
-- **`once` props** hold what the browser keeps between visits: the navigation, the user menu and a resource's schema, each under a hash of its contents (`hash.rs`), never a value of the process, so that every instance of a deploy agrees on the key. The navigation's are built to be hashed, in `ShareNavigation`, which runs inside the tenant's and the access checks and leaves a partial reload alone (`navigation/props.rs`). Records never go in one.
+- **`once` props** hold what the browser keeps between visits: the navigation, the user menu and a resource's schema, each under a hash (`hash.rs`), never a value of the process, so that every instance of a deploy agrees on the key. Records never go in one.
+  - The navigation's are built to be hashed, in `ShareNavigation`, which runs inside the tenant's and the access checks and leaves a partial reload alone (`navigation/props.rs`).
+  - A schema is hashed before it is built, by what decides it (below).
+
+### What a request answers once
+
+A resource's schema depends on its declaration and on what the request may see of it. `ResourceSchema` (`resource/capabilities.rs`) keeps the two apart, so that a reload of the bell builds no schema and no policy is asked twice:
+
+1. **The answer.** `table_answer` and `schema_answer` ask the policies and run each closure that reads the user or the request. What they find is data: `TableAnswer` and `SchemaAnswer` in `resource/answer.rs`. The request keeps it, so the list, its counts, its exports, its actions, the HTTP API and MCP read one answer. A reader of the table's rows takes the `UserTable` and never asks for a column's access itself.
+2. **The schema.** `table_schema_for`, `schema_for` and `form_schema_for` build from an answer and the declaration. They take no user and read nothing of the request but its panel and locale.
+
+A page's `PageAnswer` adds the form's access, what the record hides of the infolist and whether the list is live. `schema_prop` (`http/handlers/resources.rs`) sends the schema under `PageAnswer::key`, a hash of the resource's `revision` (the declared schema), the panel, the locale, the form's defaults and the answer, and builds it only for a browser that lacks the key.
+
+**Whatever shapes the schema is in the declaration or in the answer.** A closure that `schema_for` ran would show one user's schema to another under the same key. When an input has no value that names it, put its output in the answer. `rust/examples/demo/tests/panel/schema_keys.rs` proves the rule over The Forge's personas and locales.
+
+A record is read once too:
+
+- **`reading(user, &record, future)`** (`resource/decisions.rs`) keeps what the policy says of that record to that user while `future` runs. `decided` is the check that looks there first, and the generated `allows` goes through it.
+- **`ReadRecord`** is the record that a page read, with those answers. `FormRecord::model` hands it to the page's other props, the relation managers, the sub-navigation, the heading, the timeline and the discussion. None finds the record again, and one that asks the policy does so inside `ReadRecord::reading`.
+- **A write asks again.** It finds its record under the lock, outside any reading, since the record may have changed.
 
 ### Toasts
 

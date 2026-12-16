@@ -26,6 +26,7 @@ Cargo runs in `rust/`, Go in `go/` or the module that the row names, and npm at 
 |---|---|---|
 | Pure logic | `#[cfg(test)]` modules, adjacent `_test.go` files, `*.test.ts` | `cargo test -p <crate> --lib <name>`, `go test ./<package>` |
 | What both editions answer | `conformance/http/<area>/` | `cargo test -p halogen-demo --test conformance -- <area>/`, `go test ./tests/conformance` in the Go Forge |
+| What the development server answers | `conformance/dev-mcp/cases.json`, and `search.json` for the docs search | `cargo test -p halogen-demo --test panel dev_mcp`, `go test ./tests/panel` in the Go Forge |
 | A builder's JSON | `conformance/corpus/v1/` and each language's declarations | `cargo test -p halogen --test parity`, `go test ./halogentest/parity` |
 | The wire types | `contract/v1`, the corpus and `conformance/contract` | `npm test --workspace @halogenhq/conformance`, `cargo test -p halogen-schema --test contract`, `go test ./schema` |
 | Expressions, field states, wire names | `conformance/vectors/` | Each backend's and core's unit tests |
@@ -51,9 +52,9 @@ An agent runs the targeted check of the files it changed: a formatter, a linter,
 |---|---|
 | `frontend` | `npm run copies`, `npm run copies:check`, `npm run check`, `npm run types:check`, `npm test`, `npm run size --workspace @halogenhq/react` |
 | `rust-lint` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings`, `cargo machete`, `cargo deny check advisories licenses sources`, the bans of `halogen`'s own graph, `cargo doc` with `-D warnings` and `cargo package` |
-| `rust-test` | `cargo nextest run -p <crate> --cargo-profile ci --locked --no-fail-fast`, a leg each for the crates with Redirects, Shop with its docs crates, and The Forge on PostgreSQL 19; the crates' doctests with `cargo test --doc` |
+| `rust-test` | `cargo nextest run -p <crate> --cargo-profile ci --locked --no-fail-fast`, a leg each for the crates with Redirects, Shop with its docs crates, and The Forge on PostgreSQL 19; `halogen`'s unit tests again with `--features dev-mcp`, since the compile-fail cases expect the default features' errors; the crates' doctests with `cargo test --doc` |
 | `go-lint` | In `go/`, Go Shop, the Go Forge and its Redirects: `gofmt -l .`, `go generate ./schema` with no change, `go mod tidy -diff`, golangci-lint and govulncheck, as `go tool -modfile=<go/tools/go.mod>` |
-| `go-test` | `go test ./...` in each module, the applications on SQLite and PostgreSQL 19 |
+| `go-test` | `go test ./...` in each module, `go test -tags halogen_dev_mcp ./console`, the applications on SQLite and PostgreSQL 19 |
 | `docs` | lychee offline, and `cargo test -p halogen-shop --test docs_pages` |
 | `e2e` | The browser suite and its trace, when the pull request carries the `e2e` label |
 
@@ -122,7 +123,7 @@ A case is `conformance/http/<area>/<name>.json`, in the format of `conformance/h
 
 - **The case** has a `description`, a `persona` (a value of The Forge's `Role`, or nobody for a guest), an `env` that the application starts with, and ordered `steps`.
 - **A request** has a `method` and a `path`, in which `{renderer}` stands for the ID of the renderer that drew the case's last page, and what it needs of `query`, `headers`, `from`, `json` or `form`, `files`, `inertia`, `version`, `keepsOnceProps`, `partial`, `followRedirects` and a `persona` of its own. `keepsOnceProps` names the once props of the case's last page, as the renderer does, and the server leaves out those that are still the same.
-- **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`. `"$any"` matches any value, `"$absent"` a key that isn't there, `"$etc": true` allows more keys, a `null` header is absent, and everything else matches exactly.
+- **A response** has a `status` and what matters of `headers`, `redirect`, `component`, `props`, `flash`, `errors` and `json`. `"$any"` matches any value, `"$absent"` a key that isn't there, `"$etc": true` allows more keys, `{"$contains": [..]}` a list that holds an item for each of its own, a `null` header is absent, and everything else matches exactly.
 - **A difference on purpose** is the response's `rust` or `go`, with `replace` and a `note`.
 
 The runners keep each persona's cookies, send the asset version of the last page, and validate every page against the contract. An Inertia `GET` therefore comes after a full visit. A request that only reads the session asserts `"headers": { "set-cookie": null }`, one that saves it `"$any"` there, and a page that leaves a toast for another `"flash": {}`.
@@ -136,6 +137,10 @@ The runners keep each persona's cookies, send the asset version of the last page
 - `walks/` takes one resource at a time through its list, its pages and its writes, and through the refusals of the roles that its policy keeps out. `resources/posts-as-<role>.json` pins what each role sees of a post.
 - The Go Forge's `known-missing.json` lists `{case, phase}`. A listed case that passes fails the run.
 - A new resource of The Forge brings its walk.
+
+## The development server
+
+`conformance/dev-mcp/cases.json` holds calls of `halogen:mcp`'s tools on The Forge's seed. A case has a `tool`, its `arguments`, and the `answer` or the `error`, in the HTTP cases' matchers. Its `persona` fills the argument `as` with the key of the staff member who first took that role. `halogen::testing::DevMcp` and `halogentest.NewDevMCP` run them, and check every answer against the tool's output schema in `server.json` and against the contract. A policy's method is named as its language spells it, so it differs through `go.replace`.
 
 ## Programs that compile or don't
 
@@ -237,7 +242,13 @@ Run the job as the worker would, rather than the code inside it:
 - **Events and the log** have `assert_write_event`, `assert_security_event`, and `assert_activity_logged` on the test panel.
 - **Parties with keys.** `FakeAuthenticator` answers passkeys and `FakeIdentityProvider` signs identity assertions, behind the `testing` feature.
 
-The generated write futures stay behind `halogen::macro_support::boxed`, since a debug build's frames can overflow the 2 MiB stack of a test. Lower `RUST_MIN_STACK` to measure an overflow. Raising it hides one.
+### The stack of a debug build
+
+A test and a server's worker thread each have 2 MiB of stack, and a panel's request nests some twenty-five middlewares on it. A debug build keeps room in each of them for every future it awaits, so:
+
+- **A middleware, a handler and the generated code** hold a large future by pointer, with `halogen::macro_support::boxed`: the user that a middleware reads, the page that a handler builds, a write, an event.
+- **A dispatch** goes through `halogen::macro_support::enqueue`, which gives a job that the `sync` queue runs inline a task of its own.
+- **To measure an overflow,** lower `RUST_MIN_STACK`. Raising it hides one.
 
 ## Before you finish
 

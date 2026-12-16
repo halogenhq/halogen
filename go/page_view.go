@@ -16,8 +16,8 @@ import (
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
-	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -148,7 +148,7 @@ func recordAdjustments(ctx context.Context, adjustments []bind.Adjustment, recor
 	resolved := slices.Clone(adjustments)
 	for _, adjustment := range adjustments {
 		if adjustment.VisibleOn != nil && !adjustment.VisibleOn(record) {
-			resolved = append(resolved, bind.Adjustment{Path: adjustment.Path, VisibleFor: func(context.Context) (bool, error) { return false, nil }})
+			resolved = append(resolved, bind.Adjustment{Path: adjustment.Path, VisibleFor: &bind.Ability{Allows: func(context.Context) (bool, error) { return false, nil }}})
 			continue
 		}
 		if len(adjustment.Header) == 0 {
@@ -221,7 +221,7 @@ func (r *Resource[M, U]) statesOf(ctx context.Context, record any, all []bind.En
 
 func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.EntryStates, error) {
 	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
-	attributes, err := wireRecord(record)
+	attributes, err := wire.Record(record)
 	if err != nil {
 		return states, err
 	}
@@ -400,7 +400,7 @@ func hiddenEntries(ctx context.Context, all []bind.Entry, record any) (map[strin
 		if entry.VisibleFor == nil {
 			continue
 		}
-		visible, err := entry.VisibleFor(ctx)
+		visible, err := entry.VisibleFor.Allows(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -428,20 +428,10 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, page *pages.
 		maps.Copy(page.Record, shown.values)
 		return nil
 	}
-	declared, err := pg.resource.declaredFor(r)
-	if err != nil {
-		return err
-	}
-	declared.Infolist = shown.infolist
-	if page.Resource, err = pg.panel.onceSchema(declared); err != nil {
-		return err
-	}
-	kept := schema.ResourceRecord{}
-	for _, column := range []string{declared.RecordRouteKeyName, optional.Value(declared.RecordTitleAttribute)} {
-		if value, ok := page.Record[column]; ok && column != "" {
-			kept[column] = value
-		}
-	}
+	page.Resource = schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
+		return schemaChanges{Infolist: shown.infolist}, nil
+	})
+	kept := project(page.Record, pg.resource.namingColumns())
 	maps.Copy(kept, shown.values)
 	page.Record = kept
 	// Only the form reads its selects' labels and its file fields' URLs.
@@ -464,7 +454,8 @@ func (pg *resourcePages[U]) recordView(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := trace.authorize(r, func(r *web.Request) error { return pg.resource.authorize(r, schema.RecordAbilityView, record) }); err != nil {
+	pg = pg.reading()
+	if err := trace.authorize(r, func(r *web.Request) error { return pg.authorize(r, schema.RecordAbilityView, record) }); err != nil {
 		return web.Fail(err)
 	}
 	view, err := pg.recordViewOf(r, record)
@@ -500,7 +491,11 @@ func (pg *resourcePages[U]) recordViewOf(r *web.Request, record any) (schema.Rec
 		if view.Resource, err = pg.resource.declaredFor(r); err != nil {
 			return view, err
 		}
-		if view.Resource.Form, err = pg.resource.guestForm(r); err != nil {
+		var form formAnswer
+		if form, err = answerForm(r, pg.resource); err != nil {
+			return view, err
+		}
+		if view.Resource.Form, err = form.form(pg.resource.declaration().schema.Form); err != nil {
 			return view, err
 		}
 		view.OptionLabels, err = pg.resource.guestOptionLabels(r, record, func(model reflect.Type) (bool, error) {
@@ -511,8 +506,11 @@ func (pg *resourcePages[U]) recordViewOf(r *web.Request, record any) (schema.Rec
 			return isAllowed(related.authorizeViewAny(r))
 		})
 	} else {
-		if view.Resource, err = pg.declared(r); err != nil {
+		if view.Resource, err = pg.resource.declaredFor(r); err != nil {
 			return view, err
+		}
+		if crumb := pg.clusterCrumb(r); crumb != nil {
+			view.Resource.Breadcrumbs = append([]schema.Breadcrumb{*crumb}, view.Resource.Breadcrumbs...)
 		}
 		view.OptionLabels, err = pg.optionLabels(r, record)
 	}
@@ -530,12 +528,7 @@ func (pg *resourcePages[U]) infolistView(r *web.Request, record any, reads entry
 		return view, err
 	}
 	declared.Infolist = shown.infolist
-	kept := schema.ResourceRecord{}
-	for _, column := range []string{declared.RecordRouteKeyName, optional.Value(declared.RecordTitleAttribute)} {
-		if value, ok := view.Record[column]; ok && column != "" {
-			kept[column] = value
-		}
-	}
+	kept := project(view.Record, pg.resource.namingColumns())
 	maps.Copy(kept, shown.values)
 	view.Resource, view.Record = declared, kept
 	for _, section := range shown.lazy {

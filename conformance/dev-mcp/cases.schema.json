@@ -1,0 +1,59 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://halogenhq.dev/conformance/dev-mcp/cases.schema.json",
+    "title": "Development server cases",
+    "description": "The calls of the development server's tools that conformance/dev-mcp/cases.json holds, with what each answers or refuses. Expected values match exactly, but \"$any\", which matches any value, \"$absent\", for a key that its object doesn't have, an object's \"$etc\": true, which allows keys that it doesn't name, and { \"$contains\": [..] }, which matches a list that holds an item for each of its own.",
+    "type": "object",
+    "required": ["description", "cases"],
+    "additionalProperties": false,
+    "properties": {
+        "$schema": { "type": "string" },
+        "description": { "type": "string", "minLength": 1 },
+        "cases": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/case" } }
+    },
+    "$defs": {
+        "case": {
+            "type": "object",
+            "required": ["description", "tool", "arguments"],
+            "additionalProperties": false,
+            "oneOf": [
+                { "required": ["answer"], "properties": { "answer": true } },
+                { "required": ["error"], "properties": { "error": true } }
+            ],
+            "properties": {
+                "description": { "type": "string", "minLength": 1, "description": "What the case shows." },
+                "tool": { "type": "string", "description": "The tool's name in server.json." },
+                "persona": {
+                    "type": "string",
+                    "description": "A role of the app's policies. The call's `as` is the key of the seeded staff member who first took it.",
+                    "pattern": "^[a-z][a-z_]*$"
+                },
+                "arguments": {
+                    "type": "object",
+                    "description": "The call's arguments, as a client sends them."
+                },
+                "answer": { "type": "object", "description": "The tool's structured answer." },
+                "error": {
+                    "type": "string",
+                    "description": "What the tool tells the agent is wrong with the call."
+                },
+                "rust": { "$ref": "#/$defs/accepted" },
+                "go": { "$ref": "#/$defs/accepted" }
+            }
+        },
+        "accepted": {
+            "type": "object",
+            "description": "A difference that one language has on purpose: the values that take the place of the case's, by JSON pointer from the case, and why.",
+            "required": ["replace", "note"],
+            "additionalProperties": false,
+            "properties": {
+                "replace": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "propertyNames": { "pattern": "^/(answer|error)(/|$)" }
+                },
+                "note": { "type": "string", "minLength": 1 }
+            }
+        }
+    }
+}

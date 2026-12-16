@@ -5,12 +5,15 @@ import (
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -80,6 +83,12 @@ func allowAll[M any]() halogen.Policy[M, staff] {
 	return halogen.Policy[M, staff]{ViewAny: everyone, Create: everyone, Update: each, Delete: each}
 }
 
+func schemaOf(t testing.TB, resource halogen.PanelResource[staff]) schema.Resource {
+	t.Helper()
+
+	return halogentest.ResourceSchema(t, laraveltest.New(t, laravel.Options{}).Context(), resource)
+}
+
 // Its slug and labels derive from its model's name by the contract's naming rule.
 func resourceNames(t testing.TB) []halogentest.Parts {
 	resource := halogen.NewResource[HTTPLogEntry, staff]().
@@ -92,6 +101,6 @@ func resourceNames(t testing.TB) []halogentest.Parts {
 		WithoutStickyFormActions()
 
 	return []halogentest.Parts{
-		{Resource: new(halogentest.ResourceSchema(t, t.Context(), resource))},
+		{Resource: new(schemaOf(t, resource))},
 	}
 }

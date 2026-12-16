@@ -12,10 +12,11 @@ A setting that the deployment decides is a field of a struct that derives `larav
 | `generators` | yes | `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands |
 | `passkeys` | yes | Passkeys as a second factor |
 | `search` | no | `Table::search_engine`, through laravel-rust's `search` |
+| `dev-mcp` | no | `halogen:mcp`, the docs that it searches and the test kit's `DevMcp` |
 | `contract-checks` | no | The test kit's validation of every page against the contract, and `assert_custom_props` |
 | `testing` | no | The test kit's `FakeIdentityProvider`, and with `passkeys` its `FakeAuthenticator` |
 
-A host enables the last two in its dev-dependencies. A command, its dependency and its code sit behind the feature. Check the crate without its defaults too (`cargo clippy -p halogen --no-default-features --lib --tests`), which CI runs.
+A host enables the last two in its dev-dependencies, and `dev-mcp` on the command that starts the server. A command, its dependency and its code sit behind the feature. Check the crate without its defaults too (`cargo clippy -p halogen --no-default-features --lib --tests`), which CI runs.
 
 ## Commands
 
@@ -28,6 +29,7 @@ The commands are `#[command]` functions in `rust/halogen/src/console/`, which th
 | `halogen:ssr` | Writes the renderer's `ssr.js`, the panels' messages and their versions to `bootstrap/ssr`, for the panels with `Panel::ssr` |
 | `halogen:openapi` | Writes an API's OpenAPI document (`--panel`, `--output`) |
 | `halogen:down`, `halogen:up` | Hold the panels' requests and let them in again, through a marker in the cache |
+| `halogen:mcp` | Serves the docs, the declarations and the doctor to a coding agent over stdio, where `APP_ENV` is `local` or `testing` |
 | `halogen:install` | Writes the admin panel, the user command, the agents' skill and the features that its flags name |
 | `halogen:stubs` | Copies Halogen's and the renderer's templates to `stubs/halogen` |
 | `make:halogen-*` | One per `console/make_*.rs` |
@@ -36,6 +38,7 @@ The commands are `#[command]` functions in `rust/halogen/src/console/`, which th
 - `halogen` registers no migration. `halogen:install` copies each optional feature's migration and models into the host (`console/install/features.rs`).
 - `halogen:ssr` keeps an `app.js` that the application wrote, whose server hands Halogen's pages to `halogen.js`. The doctor compares what it wrote with the panel's version, messages and renderer.
 - `halogen:down` refuses a cache store that other processes can't read.
+- `halogen:mcp` runs each call in an `Application::scope` of its own. The tools are in `dev_mcp/`, over each panel's `DevelopmentPanel`, and the macro writes `ResourceDevelopment` only under the feature. Their names, schemas and messages are `conformance/dev-mcp`'s, the same in Go.
 
 ## Generators
 

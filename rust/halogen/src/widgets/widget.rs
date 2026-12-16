@@ -687,6 +687,11 @@ impl<U, F> WidgetConfiguration<U, F> {
         &self.options.pages
     }
 
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn component(&self) -> &'static str {
+        self.component
+    }
+
     pub(crate) fn custom_component(&self) -> Option<&'static str> {
         self.custom.then_some(self.component)
     }

@@ -16,6 +16,18 @@ func match(want, actual any, at string, problems *[]string) {
 	}
 	switch want := want.(type) {
 	case map[string]any:
+		if items, ok := want["$contains"].([]any); ok {
+			list, isList := actual.([]any)
+			if !isList {
+				break
+			}
+			for _, item := range items {
+				if !slices.ContainsFunc(list, func(held any) bool { return matches(item, held) }) {
+					*problems = append(*problems, fmt.Sprintf("%s holds no %s", at, encode(item)))
+				}
+			}
+			return
+		}
 		object, ok := actual.(map[string]any)
 		if !ok {
 			break
@@ -57,6 +69,13 @@ func match(want, actual any, at string, problems *[]string) {
 	if !reflect.DeepEqual(want, actual) {
 		*problems = append(*problems, fmt.Sprintf("%s is %s, not %s", at, encode(actual), encode(want)))
 	}
+}
+
+func matches(want, actual any) bool {
+	var problems []string
+	match(want, actual, "", &problems)
+
+	return len(problems) == 0
 }
 
 func difference(expected, actual any, path string) (string, bool) {

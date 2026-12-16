@@ -174,7 +174,7 @@ func (p *Panel[U]) discussionFindings(ctx context.Context) []string {
 func tableFinding(ctx context.Context, hasTable func(context.Context) (bool, error), rows, use string) []string {
 	exists, err := hasTable(ctx)
 	if err != nil {
-		return []string{"The table of " + rows + " can't be read: " + err.Error()}
+		return []string{failedFinding(ctx, "The table of "+rows+" can't be read", err)}
 	}
 	if !exists {
 		return []string{"The database has no table of " + rows + ", which " + use + ": run its migration."}

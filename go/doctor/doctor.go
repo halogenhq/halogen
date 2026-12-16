@@ -29,6 +29,26 @@ type Report struct {
 	Resources []Resource `json:"resources"`
 }
 
+// PanelReport is the report of the panel whose ID is ID.
+type PanelReport struct {
+	ID string `json:"id"`
+	Report
+}
+
+// Reports are the reports of an application's panels, as halogen:doctor
+// --json prints them.
+type Reports struct {
+	Panels []PanelReport `json:"panels"`
+	// Problems is how many problems the panels' reports hold together.
+	Problems int `json:"problems"`
+}
+
+// Add adds the report of the panel whose ID is id.
+func (r *Reports) Add(id string, report Report) {
+	r.Panels = append(r.Panels, PanelReport{ID: id, Report: report})
+	r.Problems += report.Count()
+}
+
 // Plugin is one of the panel's plugins, which a plugin's issue template asks
 // for first.
 type Plugin struct {
@@ -78,11 +98,11 @@ type Resource struct {
 	Findings []string `json:"findings"`
 }
 
-// Policy is the function that decides one of a resource's abilities, such
-// as viewAny and policies.ViewAnyPosts.
+// Policy is the policy's function that decides one of a resource's
+// abilities, such as view_any and policies.ViewAnyPosts.
 type Policy struct {
-	Ability  string `json:"ability"`
-	Function string `json:"function"`
+	Ability string `json:"ability"`
+	Method  string `json:"method"`
 }
 
 // Inspection is what halogen:doctor reads of a resource: how the resource
