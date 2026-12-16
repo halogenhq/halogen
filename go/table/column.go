@@ -29,6 +29,10 @@ type column[C any] struct {
 	state    func(record any) any
 	sortBy   []any
 	searchBy []any
+	// A join row's column: the join row's struct, and a function that returns a new one with a pointer to the field
+	// that the column shows.
+	joinRow   reflect.Type
+	joinField func() (row, field any)
 
 	label                  string
 	labelKey               *i18n.Label
@@ -84,6 +88,8 @@ const (
 	kindAvg
 	// What a function computes from it.
 	kindComputed
+	// A column of the join row that links it to a relation manager's owner.
+	kindJoinRow
 )
 
 // As Laravel for Go's model tags name them.
@@ -375,6 +381,7 @@ type source struct {
 	related   *bind.RelatedColumn
 	aggregate *bind.Aggregate
 	computed  *bind.Computed
+	joinRow   *bind.JoinRowColumn
 	sortBy    []string
 	searchBy  []string
 }
@@ -386,6 +393,8 @@ func (c *column[C]) source(probe *bind.Probe) (source, error) {
 		return source{field: field}, err
 	case kindComputed:
 		return c.computedSource(probe)
+	case kindJoinRow:
+		return c.joinRowSource()
 	}
 	relation, err := probe.Relation(c.ptr)
 	if err != nil {
@@ -484,6 +493,27 @@ func (c *column[C]) computedSource(probe *bind.Probe) (source, error) {
 	}
 
 	return shown, errors.Join(problems...)
+}
+
+func (c *column[C]) ofJoinRow(row reflect.Type, field func() (any, any)) {
+	c.kind, c.joinRow, c.joinField = kindJoinRow, row, field
+}
+
+// The list's query reads the related model's table, which holds none of the join row's columns.
+func (c *column[C]) joinRowSource() (source, error) {
+	if c.joinRow.Kind() != reflect.Struct {
+		return source{}, fmt.Errorf("its join row is a %s: take a struct with a field for each column of the join table that it shows", c.joinRow)
+	}
+	row, ptr := c.joinField()
+	field, err := bind.ProbeOf(row).Resolve(ptr)
+	if err != nil {
+		return source{}, fmt.Errorf("its join row: %w", err)
+	}
+	if c.sortable || c.searchable {
+		return source{}, fmt.Errorf("the %s column shows a column of the join row %s, which the list neither sorts nor searches by: leave Sortable and Searchable off", field.Column, c.joinRow.Name())
+	}
+
+	return source{field: field, joinRow: &bind.JoinRowColumn{Row: c.joinRow, Field: field}}, nil
 }
 
 func (c *column[C]) sortableBy(fields []any) {

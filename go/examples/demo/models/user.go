@@ -154,6 +154,15 @@ type User struct {
 	Publications []Publication `json:"publications,omitzero" model:"belongs_to_many"`
 }
 
+// Beat is a staff member's beat, the row of category_user that links them to
+// a section they cover.
+type Beat struct {
+	// LeadEditor is whether they lead the section's editors.
+	LeadEditor bool `json:"lead_editor"`
+	// Since is when they started covering it.
+	Since *date.Date `json:"since"`
+}
+
 var _ auth.MustVerifyEmail = User{}
 
 // AuthIdentifier returns the staff member's ID, which the session keeps.

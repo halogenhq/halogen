@@ -23,6 +23,14 @@ func ProductsManager() *halogen.RelationManager[models.Supplier, models.Product,
 			return table.New(
 				table.NewTextColumn(&p.Name).Description(&p.SKU).Searchable(),
 				table.NewTextColumn(&p.Stock).Numeric(0),
+				table.NewJoinRowIconColumn(func(s *models.Supply) *bool { return &s.Preferred }).Boolean(),
+				table.NewJoinRowTextColumn(func(s *models.Supply) **int32 { return &s.LeadTimeDays }).Suffix(" days"),
+			)
+		}).
+		JoinRowForm(func(s *models.Supply) *form.Form {
+			return form.New(
+				form.NewToggle(&s.Preferred),
+				form.NewTextInput(&s.LeadTimeDays).Integer().MinValue(0).Suffix("days"),
 			)
 		}).
 		// The team knows a product by its SKU as often as by its name.
