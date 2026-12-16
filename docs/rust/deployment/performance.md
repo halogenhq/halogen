@@ -14,11 +14,11 @@ Measure a slow panel visit before changing it. Use [request traces](observabilit
 
 ## Find the slow part
 
-Run [the doctor](doctor.md) on representative data. Check the resource and action on slow spans. At 100,000 rows the doctor calls out searches and exact counts. Inspect the database plan yourself to see which indexes the query actually uses.
+Run [the doctor](doctor.md) on representative data. Check the resource and action on slow spans. At 100,000 rows the doctor calls out searches, exact counts and a default order that no index serves. Inspect the database plan yourself to see which indexes the query actually uses.
 
 ## Index what the lists sort and look up
 
-Cover foreign keys used by counts and relationship filters. Check the default ordering as well as user-selectable sorts. For lists scoped by tenant and parent, put those equality columns ahead of the sort column. Compare the plan for an unfiltered list with the filters users choose most often.
+Cover foreign keys used by counts and relationship filters. Check the default ordering as well as user-selectable sorts. For lists scoped by tenant and parent, put those equality columns ahead of the sort columns, and give every level of the default order its place, with the record's key last. A nullable level needs the [order of its missing values](../reference/databases.md#sorting) too. Compare the plan for an unfiltered list with the filters users choose most often.
 
 ## Count large lists with a limit
 
@@ -44,7 +44,7 @@ A B-tree can still leave a contains search scanning rows. Match the search mode 
 | Mode | Query behavior |
 |---|---|
 | `SearchMode::Trigram` | The order list above can use a PostgreSQL trigram index for substring matches. Other engines use contains matching. |
-| `SearchMode::FullText` | Use the engine's full-text index and relevance ordering until the user chooses a sort. |
+| `SearchMode::FullText` | Use the engine's full-text index and relevance ordering until the user chooses a sort. Columns and relationships beside the index are read through their own. |
 | `SearchMode::Engine` | Retrieve up to 1,000 keys through the model's search engine before applying resource scope. |
 
 ## Send only what a page shows

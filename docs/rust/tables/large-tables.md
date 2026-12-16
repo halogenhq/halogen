@@ -17,7 +17,7 @@ A long order history can spend more time counting matches than fetching a page. 
 
 ## Know where the time goes
 
-Time the count and records queries separately. Include the deferred count for each tab with a badge. [Relationship columns](relationship-columns.md) and aggregates use subqueries or a separate query for the page when the list joins another table. They avoid a lookup per row.
+Time the count and records queries separately. Include what loads after the rows: the query that counts every tab with a badge, and the [summaries](summaries.md) of every match. [Relationship columns](relationship-columns.md) and aggregates use subqueries or a separate query for the page when the list joins another table. They avoid a lookup per row.
 
 Check the search plan too. A leading wildcard in a substring search prevents a B-tree prefix lookup. [Where a panel spends its time](../concepts/performance.md) covers measurement.
 
@@ -27,7 +27,7 @@ Match the index to the query. In the orders migration, `placed_at` supports a ch
 
 ::include[../../../rust/examples/shop/database/migrations/0001_01_01_000006_create_orders_table.rs#tables/large-tables/1]{meta='title="database/migrations/0001_01_01_000006_create_orders_table.rs"'}
 
-Check indexes on foreign keys and on the keys used to find related records. `halogen:doctor` reports missing foreign-key and sort indexes. It flags searched columns on tables with at least 100,000 rows.
+Check indexes on foreign keys and on the keys used to find related records. `halogen:doctor` reports missing foreign-key and sort indexes. On tables with at least 100,000 rows it flags searched columns and [names the index](../deployment/doctor.md#a-large-list-with-no-index-in-its-default-order) that the list's whole default order lacks, with the column of its tenant or parent first.
 
 ## Stop the count early
 
@@ -51,7 +51,7 @@ For PostgreSQL, make the customer's email searchable and select `SearchMode::Tri
 
 ::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/4]
 
-Choose `FullText` for indexed words or `Engine` for an indexed model. The engine supplies at most 1,000 keys before scope and filters apply. A related search switches to a subquery beyond 1,000 foreign keys.
+Choose `FullText` for indexed words, with a [stored search vector](search.md#fulltext) when a search matches many long texts on PostgreSQL, or `Engine` for an indexed model. The engine supplies at most 1,000 keys before scope and filters apply. A related search switches to a subquery beyond 1,000 foreign keys.
 
 ## Show the list before its records
 

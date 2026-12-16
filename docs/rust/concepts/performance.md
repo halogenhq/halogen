@@ -17,7 +17,7 @@ The [benchmark](#the-benchmark) measures the server at 10,000 and 1,000,000 reco
 
 Every protected request runs middleware and checks access. Halogen builds page props with closures so a partial reload can skip unrelated work. The bell asks for the unread count. Its compressed response is 0.2 kB. The posts list sends 21.1 kB, including records, query state and row abilities.
 
-Tab counts arrive later. Each count runs its own query without loading models. Eager widgets arrive with the page. A chart can wait until it enters the viewport. A lazy computed column can fetch values for the rows in view.
+Tab counts arrive later. One query counts every tab with a badge, without loading models. The [summaries](../tables/summaries.md) of every matching record arrive in another request, so the rows wait for neither. Eager widgets arrive with the page. A chart can wait until it enters the viewport. A lazy computed column can fetch values for the rows in view.
 
 A [lazy list](../tables/large-tables.md#show-the-list-before-its-records) draws the page before fetching its records. Check the partial reload when measuring the list query. In the subscriber case a page of 50 records takes four queries and 2.2 kB compressed.
 
@@ -74,42 +74,26 @@ Aggregate
                     ->  Bitmap Index Scan on subscribers_publication_id_status_created_at_index
 ```
 
-Without an explicit sort, [full-text search](../tables/search.md#fulltext) puts the highest-scoring matches first. The page query joins scores by key. A post found only through its author's name follows the ranked posts in list order. The count skips scoring.
+Without an explicit sort, [full-text search](../tables/search.md#fulltext) puts the highest-scoring matches first. The server reads such a search as a union of key sets, one for the full-text index and one for each column or relationship beside it. It scores only what the index finds. A post found through its author's name alone follows the ranked posts in list order, and the count skips scoring.
 
-This PostgreSQL plan combines the full-text and author indexes, then joins the scores for text matches.
-
-```text
-Limit
-  ->  Gather Merge
-        ->  Sort
-              ->  Parallel Hash Left Join
-                    ->  Parallel Bitmap Heap Scan on posts
-                          ->  BitmapOr
-                                ->  Bitmap Index Scan on posts_title_slug_excerpt_content_fulltext
-                                ->  Bitmap Index Scan on posts_user_id_published_index
-                    ->  Parallel Hash
-                          ->  Parallel Bitmap Heap Scan on posts posts_1
-                                ->  Bitmap Index Scan on posts_title_slug_excerpt_content_fulltext
+```sql
+select posts.id
+from posts
+left join (/* the keys that the full-text index finds, with their scores */) ranked on ranked.id = posts.id
+where posts.publication_id = ?
+  and posts.id in (
+    select id from posts where /* the full-text index matches */
+    union
+    select id from posts where user_id in (/* the authors whose name matches */)
+  )
+order by /* the score, then the list's order */
 ```
 
-The author matched 142,567 posts. With `work_mem` at 4 MB, the bitmap couldn't keep an exact set of rows for every block. PostgreSQL had to recheck rows on those blocks, parsing text with `to_tsvector` again.
+Each set starts from its own index, and the plan of neither depends on the other. Reading both indexes into one bitmap costs PostgreSQL far more once a search matches many rows. With `work_mem` at 4 MB, the bitmap of an author's 142,567 posts couldn't keep an exact set of rows for 33,075 of its 66,564 blocks. PostgreSQL rechecked every row on those blocks and parsed its text with `to_tsvector` again, which took a count to 21.6 seconds. With 32 MB all blocks stayed exact and the same count took 137 ms. Check [server settings](../deployment/performance.md) against your workload before changing them.
 
-A separate `EXPLAIN ANALYZE` of the count without parallel workers found 33,075 such blocks out of 66,564. Rechecking 358,644 rows took the count to 21.6 seconds. With 32 MB all blocks stayed exact and the count took 137 ms. Check [server settings](../deployment/performance.md) against your workload before changing them.
+Ranking parses the text of each match on PostgreSQL too. A [stored search vector](../tables/search.md#fulltext) holds the parsed words in a column that your migration adds.
 
-SQLite materializes an FTS5 subquery with the `rank` values once, then joins it by key.
-
-```text
-MATERIALIZE halogen_ranked
-  SCAN posts_fts VIRTUAL TABLE INDEX 0:M4
-SEARCH posts USING INDEX posts_publication_id_updated_at_index (publication_id=?)
-LIST SUBQUERY 2
-  SCAN posts_fts VIRTUAL TABLE INDEX 0:M4
-  CREATE BLOOM FILTER
-SCAN halogen_ranked LEFT-JOIN
-USE TEMP B-TREE FOR ORDER BY
-```
-
-MySQL and MariaDB compute relevance with `MATCH … AGAINST` on the full-text index. They explain a statement only with its values in place, so copy it from the slow query log when you inspect its plan.
+On SQLite, an FTS5 subquery gives the `rank` values once and the search joins them by key. MySQL and MariaDB compute relevance with `MATCH … AGAINST` on the full-text index. They explain a statement only with its values in place, so copy it from the slow query log when you inspect its plan.
 
 ## Exports
 
@@ -145,6 +129,8 @@ Each case reports median and 99th-percentile latency, query count, compressed pa
 | SQLite | 3.54.1 in the driver, with write-ahead logging |
 
 The machine also ran other work. Each run began below a one-minute load average of 7.5. At a million rows, load moved from 7.3 to 15.7 for PostgreSQL, 7.4 to 52.5 for MariaDB and 6.7 to 5.9 for SQLite.
+
+That commit joins the scores of a search to its other matches in one pass, sorts missing values by an expression and sums every match before it sends the rows. Measure your own build before you compare the searches, the posts list and its filter with these figures.
 
 MySQL 8.4.13 ran separately on a GitHub-hosted `ubuntu-26.04` runner at commit `6c97208e0`. The [CI report](https://github.com/halogenhq/halogen/actions/runs/48934892953) supplies the cases whose queries match the local run.
 
@@ -260,8 +246,8 @@ The bundle of `2dc91ff34`. Each row counts the files that one page and its layou
 
 - Compare the posts list with its bell reload. At a million records every engine returned the bell's p99 in under 5 ms.
 - Check the rows each query reads. The capped subscriber list took 2.4 ms at the median on PostgreSQL and 935 ms on SQLite. SQLite used the default filter's index and a temporary B-tree for the sort.
-- Check ordering expressions. The posts list orders by stage and publication date, placing unpublished posts last with `published_at is null`. PostgreSQL used the stage index and incremental sorting for a 138 ms median. MariaDB sorted the full set in 2.6 seconds. Filtering took 7.4 seconds on MariaDB and 166 seconds on the separate MySQL runner.
-- Compare a direct text search with a relationship match. PostgreSQL took 631 ms for the posts search and 12.3 seconds for the author search at the median. The bitmap rechecks explain why a similar query count can hide much more work.
+- Check ordering expressions. The posts list orders by stage and publication date with unpublished posts last, which the measured commit writes as `published_at is null`. No index serves that expression: PostgreSQL used the stage index and incremental sorting for a 138 ms median, and MariaDB sorted the full set in 2.6 seconds. Filtering took 7.4 seconds on MariaDB and 166 seconds on the separate MySQL runner. Where an engine's own order puts missing values in place, [the column alone sorts them](../tables/sort.md), and an index over the whole order spares the sort.
+- Compare a direct text search with a relationship match. PostgreSQL took 631 ms for the posts search and 12.3 seconds for the author search at the median, read into one bitmap. The rechecks explain why a similar query count can hide much more work.
 - Search for **pho** to exercise accent matching on **Phở**. The three local medians ranged from 2.9 to 166 ms.
 - Inspect outliers alongside machine load. The PostgreSQL deep page had a median of 65.3 ms and a p99 of 13.3 seconds.
 
@@ -284,7 +270,7 @@ Against a baseline, the run fails when a case's queries, payload or heap grow, o
 
 The query listener sees placeholders without their bound values. PostgreSQL supplies generic plans and SQLite runs `EXPLAIN QUERY PLAN` with null placeholders. For MySQL and MariaDB, the benchmark turns on the server's slow query log during one request of each case and reads the statements with their values from it. It runs them again under `EXPLAIN ANALYZE` on MySQL and `ANALYZE FORMAT=JSON` on MariaDB. Those runs share a limit of 20 minutes, past which the report shows the server's estimate. Open the folded block for a case to see its three slowest plans.
 
-Missing expected plan nodes fail the run. Checks include the full-text index, the author search's `BitmapOr`, the backward scan on the last page and SQLite's `posts_fts` scan. At 100,000 subscribers and above the count must use the trigram indexes.
+Missing expected plan nodes fail the run. Checks include the full-text index, an author search without a `BitmapOr`, SQLite's `posts_fts` scan, and an index that serves the whole order of the posts list, its filter and its last page without a sort. At 100,000 subscribers and above the count must use the trigram indexes.
 
 Compare runs with equivalent data, build settings and database state. Measure network and browser time separately.
 
