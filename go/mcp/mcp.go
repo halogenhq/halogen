@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/mcpserver"
 )
 
 // MCP is the settings of a panel's MCP server, which Panel.MCP serves at the
@@ -26,7 +27,7 @@ type MCP struct {
 //
 //	panel.AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).MCP(mcp.New())
 func New() *MCP {
-	return &MCP{bind.MCP{RateLimit: rate.PerMinute(120), WriteRateLimit: rate.PerMinute(30)}}
+	return &MCP{bind.MCP{RateLimit: rate.PerMinute(120), WriteRateLimit: rate.PerMinute(30), Serve: mcpserver.Serve}}
 }
 
 // AllowedOrigins lets pages of origins, such as "https://claude.ai", call the

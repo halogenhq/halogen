@@ -1,6 +1,7 @@
 package bind
 
 import (
+	"net/http"
 	"reflect"
 	"slices"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"go.laravel.com/rate"
 
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/internal/mcpwire"
 	"halogenhq.dev/halogen/internal/names"
 )
 
@@ -218,6 +220,9 @@ type MCP struct {
 	// Actions are the actions of the panel and of its pages that the server
 	// opens.
 	Actions []ActionRef
+	// Serve answers a request with server, over the transport that only a
+	// host with an MCP server links.
+	Serve func(w http.ResponseWriter, r *http.Request, server mcpwire.Server)
 }
 
 // API is the settings of a panel's HTTP API.
@@ -277,9 +282,9 @@ func (p *Probe) KeptOut(fields []any) (*KeptOut, error) {
 			kept.Fields = append(kept.Fields, name)
 		}
 	}
-	for relation, foreignKey := range belongsTo(p.Type()) {
-		if slices.Contains(kept.Fields, foreignKey) && !slices.Contains(kept.relations, relation) {
-			kept.relations = append(kept.relations, relation)
+	for relation := range BelongsTo(p.Type()) {
+		if slices.Contains(kept.Fields, relation.ForeignKey) && !slices.Contains(kept.relations, relation.Name) {
+			kept.relations = append(kept.relations, relation.Name)
 		}
 	}
 
