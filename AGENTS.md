@@ -93,6 +93,7 @@ One check, `ci`, is required, and a pull request merges by auto-merge once it pa
 - **`full.yml`** runs each night and on a release branch: every engine, each framework's latest patch, the browser suite with WebKit, and a first install on each edition's skeleton.
 - **`laravel-next.yml`** runs each day on the frameworks' `0.x` branches. Red means that the next minor's port can start, and it holds no release.
 - **`bench.yml`** compares the benchmarks each week with the last passing report.
+- **`database-images.yml`** copies the database images of CI's services from Docker Hub to `ghcr.io/halogenhq/ci` each week.
 
 ## Rules
 

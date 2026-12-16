@@ -65,6 +65,7 @@ Read `ci.yml` for the exact flags. The other workflows:
 - **`bench.yml`**, weekly and by hand: the Rust edition's bench on every engine and the Go edition's, with the same cases and rows, on PostgreSQL and SQLite. Each report is compared with the previous passing one of its edition and engine, and the run fails when queries or sizes grew past the tolerances of `rust/examples/demo/benches/panel/report.rs` or `go/examples/demo/bench/report_test.go`. Times are reported and never fail it. After an intended cost, a dispatch with `compare` off makes the next baseline. Its `profile` jobs put the functions behind the list's and the bell's CPU time and allocations in the summary. A case added to one edition's bench goes into the other's under the same name.
 - **`trace.yml`**, by hand on any branch: the browser suite's trace alone, whose tables and JSON files compare two commits.
 - **`snapshots.yml`**, on the `update snapshots` label: retakes the screenshots that differ and commits them to the branch.
+- **`database-images.yml`**, weekly and by hand: copies the database images of CI's services from Docker Hub to `ghcr.io/halogenhq/ci`. A new engine or version is added there first, since a job can't start an image that has no copy.
 
 `rust-test` installs cargo-nextest, and the lints cargo-deny and cargo-machete, at the versions that `ci.yml` pins. Go's tools are in `go/tools/go.mod`.
 

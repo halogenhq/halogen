@@ -95,7 +95,7 @@ jobs:
       # PostgreSQL's Debian image, whose database orders text by its en_US.utf8 locale, as a production server's UTF-8
       # database does and as the Forge's sorts expect (D41); the Alpine image's musl orders it by byte.
       postgres:
-        image: ${{ matrix.engine == 'postgres' && 'public.ecr.aws/docker/library/postgres:19' || '' }}
+        image: ${{ matrix.engine == 'postgres' && 'ghcr.io/halogenhq/ci/postgres:19' || '' }}
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_demo
@@ -103,7 +103,7 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
       # MySQL or MariaDB, whose image reads the MYSQL_ variables too.
       mysql:
-        image: ${{ matrix.engine == 'mysql' && 'public.ecr.aws/docker/library/mysql:9.7' || matrix.engine == 'mariadb' && 'public.ecr.aws/docker/library/mariadb:12.3' || '' }}
+        image: ${{ matrix.engine == 'mysql' && 'ghcr.io/halogenhq/ci/mysql:9.7' || matrix.engine == 'mariadb' && 'ghcr.io/halogenhq/ci/mariadb:12.3' || '' }}
         env:
           MYSQL_ROOT_PASSWORD: password
           MYSQL_DATABASE: halogen_demo
@@ -185,7 +185,7 @@ jobs:
         backend: [rust, go]
     services:
       postgres:
-        image: public.ecr.aws/docker/library/postgres:19
+        image: ghcr.io/halogenhq/ci/postgres:19
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_demo
