@@ -3,8 +3,8 @@ package halogen
 import (
 	"context"
 	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"fmt"
+	"reflect"
 	"slices"
 	"sync"
 
@@ -127,10 +127,10 @@ func (d declaration) revision() (string, error) {
 		return "", err
 	}
 	// Another version of Halogen may draw another schema from the same declaration.
-	encoded, err := json.Marshal(struct {
+	encoded, err := canonical(struct {
 		Version string
 		Schema  schema.Resource
-	}{ownVersion(), declared}, json.Deterministic(true))
+	}{ownVersion(), declared})
 
 	return bundle.ContentHash(encoded), err
 }
@@ -428,6 +428,10 @@ func schemaProp(ctx context.Context, live *panelBroadcasting, resource anyResour
 		changes, err := change()
 		if err != nil {
 			return nil, err
+		}
+		// A record that shows every entry has the list's schema, which the browser keeps.
+		if reflect.DeepEqual(changes.Infolist, answer.declaration.schema.Infolist) {
+			changes.Infolist = nil
 		}
 		key, err := schemaKey(live, answer, changes)
 		if err != nil {

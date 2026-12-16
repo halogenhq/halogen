@@ -392,12 +392,17 @@ func keptProp[T any](name string, compute func() (T, error)) *inertia.Prop {
 }
 
 func onceKey(name string, value any) (string, error) {
-	encoded, err := json.Marshal(value, json.Deterministic(true))
+	encoded, err := canonical(value)
 	if err != nil {
 		return "", err
 	}
 
 	return "halogen." + name + "." + bundle.ContentHash(encoded), nil
+}
+
+// A schema holds raw JSON encoded from maps, whose members come in any order.
+func canonical(value any) ([]byte, error) {
+	return json.Marshal(value, json.Deterministic(true), jsontext.ReorderRawObjects(true))
 }
 
 func propsOf(panel schema.Panel) (inertia.Props, error) {
