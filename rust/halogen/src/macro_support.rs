@@ -32,7 +32,7 @@ pub use crate::resource::order::{collation_name, nulls_key};
 pub use crate::resource::pages::replicated;
 pub use crate::resource::query::{Relevance, found, full_text_match, ranked, relevance};
 pub use crate::resource::trash::{DeletedAt, trashed_scope, untrashed};
-pub use crate::resource::writes::{SaveTransactions, database_transactions, takes_files};
+pub use crate::resource::writes::{SaveTransactions, database_transactions, linked_change, takes_files};
 pub use crate::resource::{
     Abilities, BoxFuture, ExposedActions, ExposedSchema, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
     PageHeader, PageHeaders, RecordLessPage, RecordOptions, Reordering, ResourcePolicy, SavedRecord, TableActions,
