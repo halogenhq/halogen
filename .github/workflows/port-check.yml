@@ -1,0 +1,63 @@
+name: port-check
+
+# The lane's compiler. Its last commit deletes this file.
+on:
+  push:
+    branches: [phase/p75-examples]
+
+permissions: {}
+
+concurrency:
+  group: port-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: go (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: SQLite
+            url: 'sqlite::memory:'
+          - name: PostgreSQL 19
+            postgres: postgres:19
+            url: postgres://postgres:password@127.0.0.1:5432/halogen
+    services:
+      postgres:
+        image: ${{ matrix.postgres || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: ${{ matrix.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-go
+      - if: matrix.name == 'SQLite'
+        run: |
+          status=0
+          for module in go/examples/shop go/examples/demo go/examples/demo/plugins/redirects; do
+            (cd "$module" && go mod tidy -diff) || status=1
+            (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...) || status=1
+          done
+          exit "$status"
+      - if: ${{ !cancelled() }}
+        run: go test ./...
+        working-directory: go/examples/shop
+      - if: ${{ !cancelled() }}
+        run: go test ./...
+        working-directory: go/examples/demo
+      - if: ${{ !cancelled() }}
+        run: go test ./...
+        working-directory: go/examples/demo/plugins/redirects
