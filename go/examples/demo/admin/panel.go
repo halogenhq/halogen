@@ -67,7 +67,7 @@ func Panel() *halogen.Panel[models.User] {
 
 	renderer := react.New()
 
-	return halogen.NewPanel("admin", policies.ViewPanel).
+	panel := halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(renderer).
 		BrandLogo("/logo.svg").
 		DarkModeBrandLogo("/logo-dark.svg").
@@ -91,6 +91,7 @@ func Panel() *halogen.Panel[models.User] {
 		AuthMiddleware(middleware.CacheHeaders{Private: true, NoStore: true}).
 		// Staff reset their password, which is how an invitee sets theirs,
 		// and verify their email before they use the panel.
+		Login(staffLogin()).
 		PasswordReset().
 		EmailVerification().
 		EmailChangeVerification().Impersonation().SocialLogin(accounts.NewProvider("github")).
@@ -158,9 +159,6 @@ func Panel() *halogen.Panel[models.User] {
 		Dashboards(dashboards(comments, meetups)...).
 		Pages(SettingsPage()).
 		Profile(ProfilePage()).
-		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
-			App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).
-			RequiredFor(func(u *models.User) bool { return u.Role.CanEdit() })).
 		CustomPages(Calendar(posts, meetups)).
 		// The asset module that the Rust edition's Vite config builds from
 		// resources/js/halogen, and the theme that Tailwind compiles from its
@@ -177,6 +175,16 @@ func Panel() *halogen.Panel[models.User] {
 		// publication's settings, and its link to Search Console under the
 		// cluster's desk.
 		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website))
+
+	// The visitors of a public deployment share its account, where one
+	// visitor's second factor would lock the others out.
+	if _, _, shared := sharedAccount(); !shared {
+		panel.MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
+			App(accounts.NewAppAuthentication().Recoverable()).Email(accounts.NewEmailAuthentication()).
+			RequiredFor(func(u *models.User) bool { return u.Role.CanEdit() }))
+	}
+
+	return panel
 }
 
 func avatar(u *models.User) *string {
