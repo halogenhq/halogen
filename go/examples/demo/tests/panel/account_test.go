@@ -140,8 +140,8 @@ func TestAStaffMemberResetsAForgottenPasswordByTheLinkMailedToThem(t *testing.T)
 	}
 	token := strings.Split(strings.Trim(link.Path, "/"), "/")[1]
 	opened := guest.Get(link.Path + "?" + link.RawQuery).AssertOK()
-	if opened.Prop[bool]("isExpired") || opened.Prop[string]("login") != "author@example.com" || opened.Prop[string]("token") != token {
-		t.Fatalf("the link opens an expired page or another login's")
+	if opened.Prop[bool]("isExpired") || opened.Prop[string]("email") != "author@example.com" || opened.Prop[string]("token") != token {
+		t.Fatalf("the link opens an expired page or another address's")
 	}
 
 	reset := map[string]any{"email": "author@example.com", "token": token, "password": "new-password", "password_confirmation": "new-password"}

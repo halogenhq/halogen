@@ -78,9 +78,9 @@ async fn a_reset_link_request_and_a_reset_are_security_events(app: Application) 
         .await
         .assert_redirect();
     assert_security_event::<PasswordResetRequested>(&events, |event| {
-        event.login == "ada@example.test" && event.ip == "10.0.3.1"
+        event.email == "ada@example.test" && event.ip == "10.0.3.1"
     });
-    assert_security_event::<PasswordResetRequested>(&events, |event| event.login == "nobody@example.test");
+    assert_security_event::<PasswordResetRequested>(&events, |event| event.email == "nobody@example.test");
 
     let token = mail.queued::<ResetPasswordEmail>()[0].mailable().token.clone();
     app.post("/admin/reset-password")

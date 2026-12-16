@@ -78,8 +78,13 @@ func (p *Panel[U]) requestPasswordResetURL(ctx context.Context) schema.Nullable[
 }
 
 func (p *Panel[U]) loginForm(ctx context.Context) schema.Form {
-	login := p.loginInputSchema(ctx)
-	login.Autofocus = new(true)
+	login := &schema.TextInput{
+		FieldBase:    schema.FieldBase{Name: p.loginField, Label: p.loginLabel(ctx), Required: true, Autofocus: new(true)},
+		Autocomplete: schema.AutocompleteUsername,
+	}
+	if p.loginField == "email" {
+		login.Type = schema.TextInputTypeEmail
+	}
 	password := &schema.TextInput{
 		FieldBase:    schema.FieldBase{Name: "password", Label: p.trans(ctx, "auth.login.fields.password", nil), Required: true},
 		Autocomplete: schema.AutocompleteCurrentPassword,

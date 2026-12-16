@@ -307,6 +307,9 @@ func TestAResetThatThePanelRefusesLeavesNoTraceOfALink(t *testing.T) {
 	client.Client.NewBrowser().WithoutRedirects().WithHeader("Referer", page).
 		PostJSON(page, map[string]any{"email": "eve@example.com"}).AssertRedirect(page)
 
+	if asked := events.Dispatched[halogen.PasswordResetRequested](); len(asked) != 1 || asked[0].Email != "eve@example.com" {
+		t.Errorf("the requests are %+v", asked)
+	}
 	emails.AssertQueuedTimes[auth.ResetPasswordEmail](0)
 	events.AssertNotDispatched[auth.PasswordResetLinkSent[colleague]]()
 	client.AssertNothingReported()

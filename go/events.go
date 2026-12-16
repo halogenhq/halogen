@@ -164,7 +164,7 @@ func (e LoggedOut) log(ctx context.Context) {
 }
 
 func (e PasswordResetRequested) log(ctx context.Context) {
-	slog.InfoContext(ctx, "Panel password reset requested", "panel", e.Panel, "login", e.Login, "ip", e.IP)
+	slog.InfoContext(ctx, "Panel password reset requested", "panel", e.Panel, "email", e.Email, "ip", e.IP)
 }
 
 func (e PasswordReset) log(ctx context.Context) {

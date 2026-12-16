@@ -8,7 +8,9 @@ use std::sync::{Mutex, PoisonError};
 
 use halogen::auth::social::Provider;
 use halogen::auth::{HasSocialLogin, NewAccount, Registration};
-use halogen::events::{AuthorizationDenied, LoggedIn, PasswordConfirmationFailed, PasswordConfirmed};
+use halogen::events::{
+    AuthorizationDenied, LoggedIn, PasswordConfirmationFailed, PasswordConfirmed, PasswordResetRequested,
+};
 use halogen::testing::prelude::*;
 use halogen::{Panel, PanelId};
 use laravel::auth::{Authenticatable, ResetPasswordEmail, UserProvider, events as laravel_events, social};
@@ -378,6 +380,10 @@ async fn a_reset_that_the_panel_refuses_leaves_no_trace_of_a_link(app: Applicati
         .json(json!({ "email": "eve@example.com" }))
         .await
         .assert_redirect();
+    assert_eq!(
+        events.dispatched::<PasswordResetRequested>()[0].email,
+        "eve@example.com"
+    );
     assert!(mail.queued::<ResetPasswordEmail>().is_empty());
     events.assert_not_dispatched::<laravel_events::PasswordResetLinkSent<Member>>();
 

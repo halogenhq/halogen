@@ -3,7 +3,6 @@ package halogen
 import (
 	"context"
 	"errors"
-	"reflect"
 	"strings"
 	"time"
 
@@ -12,7 +11,6 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 	"go.laravel.com/urls"
-	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
@@ -27,13 +25,16 @@ import (
 // A minute, as Filament's RequestPasswordReset and ResetPassword allow.
 var passwordResetLimit = rate.PerMinute(2)
 
+// Laravel forgets the token of a link that its callback refused, and tells no listener that one was sent.
+var errResetDenied = errors.New("halogen: the panel denies the user of a password reset")
+
 // PasswordResetRequested is a guest's request for a password reset link
-// for a login, which the panel answers alike whether or not an account has
-// it.
+// for an email address, which the panel answers alike whether or not an
+// account has it.
 type PasswordResetRequested struct {
 	Panel string
-	// Login is the login as the form sent it.
-	Login string
+	// Email is the address as the form sent it.
+	Email string
 	IP    string
 }
 
@@ -47,11 +48,12 @@ type PasswordReset struct {
 
 // PasswordReset lets users who forgot their password reset it, from a
 // "Forgot password?" link on the login page: {panel}/forgot-password emails
-// a link to {panel}/reset-password/{token}, with the login in its query
-// string, to the user who logs in with the login given, when the panel's access ability lets them in. Every request
-// gets the same answer, after the same time, so the page tells no one who
-// has an account, and a failure to queue the email is reported rather than
-// answered.
+// a link to {panel}/reset-password/{token}, with the address in its query
+// string, to the user with the address given, when the panel's access
+// ability lets them in. Both pages ask for an email address, whatever
+// LoginField the users log in with. Every request gets the same answer,
+// after the same time, so the page tells no one who has an account, and a
+// failure to queue the email is reported rather than answered.
 //
 // The email is Laravel for Go's auth.ResetPasswordEmail, which the queue
 // sends, so a worker must run, and the user type must be a
@@ -104,9 +106,9 @@ func (p *Panel[U]) resetLinkPath() string {
 }
 
 func (p *Panel[U]) showRequestPasswordReset(r *web.Request) *web.Response {
-	login := p.loginInputSchema(r)
-	login.Autofocus = new(true)
-	form := accountForm(p.account.requestPasswordReset, authForm(login))
+	email := p.emailInputSchema(r)
+	email.Autofocus = new(true)
+	form := accountForm(p.account.requestPasswordReset, authForm(email))
 
 	return pages.RenderInBrowser(r, pages.AuthRequestPasswordReset{
 		Form:      form,
@@ -116,12 +118,12 @@ func (p *Panel[U]) showRequestPasswordReset(r *web.Request) *web.Response {
 	})
 }
 
-// An unknown login, a denied user and a failed email get the same answer, after the timebox, as a link that was sent.
+// An unknown address, a denied user and a failed email get the same answer, after the timebox, as a link that was sent.
 func (p *Panel[U]) sendResetLink(r *web.Request) *web.Response {
 	started := time.Now()
 	if _, err := rate.Attempt(r, "halogen.password_reset.request:"+r.IP(), passwordResetLimit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Invalid(p.loginField, p.throttled(r, tooMany.RetryAfter))
+			return web.Invalid("email", p.throttled(r, tooMany.RetryAfter))
 		}
 		return web.Fail(err)
 	}
@@ -136,58 +138,58 @@ func (p *Panel[U]) sendResetLink(r *web.Request) *web.Response {
 }
 
 func (p *Panel[U]) requestResetLink(r *web.Request) error {
-	login, err := p.validatedLogin(r)
+	email, err := p.validatedEmail(r)
 	if err != nil {
 		return err
 	}
 	if err := checkAccount(r, p.account.requestPasswordReset); err != nil {
 		return err
 	}
-	dispatch(r, PasswordResetRequested{Panel: p.path, Login: login, IP: r.IP()})
-	err = auth.SendResetLinkWith(r, login, func(ctx context.Context, user *U, link string) error {
-		if allowed, err := isAllowed(auth.Authorize(auth.WithUser(ctx, user), p.access())); err != nil || !allowed {
+	dispatch(r, PasswordResetRequested{Panel: p.path, Email: email, IP: r.IP()})
+	err = auth.SendResetLinkWith(r, email, func(ctx context.Context, user *U, link string) error {
+		allowed, err := isAllowed(auth.Authorize(auth.WithUser(ctx, user), p.access()))
+		if err != nil {
 			return err
+		}
+		if !allowed {
+			return errResetDenied
 		}
 		recipient, _ := any(user).(mail.Recipient)
 
 		return mail.To(recipient).Queue(ctx, auth.ResetPasswordEmail{URL: link})
 	})
-	if err != nil {
+	if err != nil && !errors.Is(err, errResetDenied) {
 		r.Report(err)
 	}
 
 	return nil
 }
 
-func (p *Panel[U]) validatedLogin(r *web.Request) (string, error) {
-	input := reflect.New(reflect.StructOf([]reflect.StructField{
-		{Name: "Login", Type: reflect.TypeFor[string](), Tag: reflect.StructTag(`json:"` + p.loginField + `"`)},
-	}))
-	login := input.Elem().Field(0).Addr().Interface().(*string)
-	rules := []validation.Rule{rule.Required}
-	if p.loginField == "email" {
-		rules = append(rules, rule.Email)
+func (p *Panel[U]) validatedEmail(r *web.Request) (string, error) {
+	var input struct {
+		Email string `json:"email"`
 	}
-	if err := r.ValidateInto(input.Interface(), rule.Field(login, rules...).Label(strings.ToLower(p.loginLabel(r)))); err != nil {
+	label := strings.ToLower(p.trans(r, "auth.login.fields.email", nil))
+	if err := r.ValidateInto(&input, rule.Field(&input.Email, rule.Required, rule.Email).Label(label)); err != nil {
 		return "", err
 	}
 
-	return *login, nil
+	return input.Email, nil
 }
 
-// A link that was used, replaced or sent for another login, or whose user the panel denies, shows as expired.
+// A link that was used, replaced or sent for another address, or whose user the panel denies, shows as expired.
 func (p *Panel[U]) showResetPassword(r *web.Request) *web.Response {
 	token := r.PathValue("token")
-	login := r.URL.Query().Get("email")
+	email := r.URL.Query().Get("email")
 	valid := false
-	if user, err := auth.ValidateResetToken[U](r, login, token); err == nil && user != nil {
+	if user, err := auth.ValidateResetToken[U](r, email, token); err == nil && user != nil {
 		allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, user), p.access()))
 		if err != nil {
 			return web.Fail(err)
 		}
 		valid = allowed
 	}
-	field := p.loginInputSchema(r)
+	field := p.emailInputSchema(r)
 	field.Required = false
 	field.ReadOnly = new(true)
 	password := p.newPasswordSchema(r, "password", "auth.password_reset.reset.fields.password")
@@ -199,7 +201,7 @@ func (p *Panel[U]) showResetPassword(r *web.Request) *web.Response {
 		IconNodes:               icons.Prop(form),
 		URL:                     urls.To(r, p.path+"/"+p.resetPasswordSlug()),
 		Token:                   token,
-		Login:                   login,
+		Email:                   email,
 		IsExpired:               !valid,
 		RequestPasswordResetURL: urls.To(r, p.path+"/"+p.requestPasswordResetSlug()),
 	})
@@ -216,11 +218,11 @@ func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	sent, _ := body[p.loginField].(string)
+	sent, _ := body["email"].(string)
 	for _, key := range []string{"halogen.password_reset.reset:" + r.IP(), "halogen.password_reset.reset:" + accountflows.LoginKey(sent)} {
 		if _, err := rate.Attempt(r, key, passwordResetLimit); err != nil {
 			if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-				return web.Invalid(p.loginField, p.throttled(r, tooMany.RetryAfter))
+				return web.Invalid("email", p.throttled(r, tooMany.RetryAfter))
 			}
 			return web.Fail(err)
 		}
@@ -232,22 +234,22 @@ func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 	); err != nil {
 		return web.Fail(err)
 	}
-	login, err := p.validatedLogin(r)
+	email, err := p.validatedEmail(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if err := checkAccount(r, p.account.resetPassword); err != nil {
 		return web.Fail(err)
 	}
-	invalid := web.Invalid(p.loginField, p.trans(r, "auth.password_reset.reset.invalid", nil))
-	user, err := auth.ValidateResetToken[U](r, login, form.Token)
+	invalid := web.Invalid("email", p.trans(r, "auth.password_reset.reset.invalid", nil))
+	user, err := auth.ValidateResetToken[U](r, email, form.Token)
 	if err != nil || user == nil {
 		return invalid
 	}
 	if allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, user), p.access())); err != nil || !allowed {
 		return invalid
 	}
-	if user, err = auth.ResetPassword[U](r, login, form.Token, form.Password); err != nil {
+	if user, err = auth.ResetPassword[U](r, email, form.Token, form.Password); err != nil {
 		if _, ok := errors.AsType[*web.InputError](err); ok {
 			return invalid
 		}
@@ -259,16 +261,18 @@ func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 	return web.Redirect(p.loginURL(r))
 }
 
-func (p *Panel[U]) loginInputSchema(ctx context.Context) *schema.TextInput {
-	login := &schema.TextInput{
-		FieldBase:    schema.FieldBase{Name: p.loginField, Label: p.loginLabel(ctx), Required: true},
-		Autocomplete: schema.AutocompleteUsername,
+// A password manager fills the address as the login in a panel whose users log in with it.
+func (p *Panel[U]) emailInputSchema(ctx context.Context) *schema.TextInput {
+	email := &schema.TextInput{
+		FieldBase:    schema.FieldBase{Name: "email", Label: p.trans(ctx, "auth.login.fields.email", nil), Required: true},
+		Autocomplete: schema.AutocompleteEmail,
+		Type:         schema.TextInputTypeEmail,
 	}
 	if p.loginField == "email" {
-		login.Type = schema.TextInputTypeEmail
+		email.Autocomplete = schema.AutocompleteUsername
 	}
 
-	return login
+	return email
 }
 
 func (p *Panel[U]) newPasswordSchema(ctx context.Context, name, key string) *schema.TextInput {

@@ -38,7 +38,7 @@
 //! | [`Lockout`] | A login over the throttle of its login or of its address | `warn` |
 //! | [`LoggedIn`] | A login | `info` |
 //! | [`LoggedOut`] | A logout | `info` |
-//! | [`PasswordResetRequested`] | A request for a reset link, whether or not the login has an account | `info` |
+//! | [`PasswordResetRequested`] | A request for a reset link, whether or not the address has an account | `info` |
 //! | [`PasswordReset`] | A new password set through a reset link | `info` |
 //! | [`AuthorizationDenied`] | A `403` to a logged-in user, or a denied save that goes back to its form | `warn` |
 //! | [`ExportDownloaded`] | The download of a streamed export or of a queued export's file | `info` |
@@ -315,21 +315,21 @@ impl SecurityEvent for LoggedOut {
     }
 }
 
-/// A guest asked for a password reset link for a login, which the panel answers alike whether or not
-/// an account has it. Logged at `info`.
+/// A guest asked for a password reset link for an email address, which the panel answers alike whether
+/// or not an account has it. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct PasswordResetRequested {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
-    /// The login typed, such as an email address.
-    pub login: String,
+    /// The email address typed.
+    pub email: String,
     /// The client's IP address.
     pub ip: String,
 }
 
 impl SecurityEvent for PasswordResetRequested {
     fn log(&self) {
-        tracing::info!(panel = %self.panel, login = %self.login, ip = %self.ip, "Panel password reset requested");
+        tracing::info!(panel = %self.panel, email = %self.email, ip = %self.ip, "Panel password reset requested");
     }
 }
 

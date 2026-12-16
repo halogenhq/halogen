@@ -1,4 +1,4 @@
-use laravel::auth::{Authenticatable, Passwords, ResetPasswordEmail};
+use laravel::auth::{Passwords, ResetPasswordEmail};
 use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::mail::{self, Address};
@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use crate::auth::timebox::Timebox;
 use crate::auth::{
-    AuthSlugs, RequestPasswordReset, RequestPasswordResetFields, ResetPassword, ResetPasswordFields, login_key,
+    AuthSlugs, EMAIL, RequestPasswordReset, RequestPasswordResetFields, ResetPassword, ResetPasswordFields, login_key,
     validate,
 };
 use crate::events::{PasswordReset, PasswordResetRequested, dispatch_security};
@@ -75,10 +75,9 @@ where
     for<'a> &'a Q::User: Into<Address>,
 {
     let timebox = Timebox::start(panel.auth.timebox);
-    let field = <Q::User as Authenticatable>::LOGIN_FIELD;
     let key = format!("halogen.password_reset.request:{}", request.ip());
     if let Err(too_many) = rate_limit::attempt(&key, REQUEST_LIMIT).await? {
-        return Err(throttled(&panel, field, &too_many));
+        return Err(throttled(&panel, EMAIL, &too_many));
     }
     let requested = request_link::<Q>(&panel, &passwords, &mut request).await;
     timebox.wait().await;
@@ -102,21 +101,20 @@ where
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
     let (data, values) = validate(&request_form::<Q>(panel), input).await?;
-    let login = validated_login::<Q::User>(&values).await?;
+    let email = validated_email(&values).await?;
     Q::authenticate(data, request).await?;
     dispatch_security(PasswordResetRequested {
         panel: panel.path.to_string(),
-        login: login.to_owned(),
+        email: email.to_owned(),
         ip: request.ip().to_string(),
     })
     .await;
 
+    // A denial is an error, so that Laravel forgets the token and tells no listener of a link. It isn't reported.
     let sent = passwords
-        .send_reset_link_with(login, async |user, token| {
-            if !panel.access.rule.check(&user).await?.allowed() {
-                return Ok(());
-            }
-            let url = reset_url(panel, &token, login);
+        .send_reset_link_with(email, async |user, token| {
+            panel.access.rule.check(&user).await?.authorize()?;
+            let url = reset_url(panel, &token, email);
             mail::to(&user).queue(ResetPasswordEmail { url, token }).await
         })
         .await;
@@ -132,13 +130,12 @@ pub(crate) async fn show_reset_password<R: ResetPassword, I: PanelId>(
     Params(token): Params<String>,
     request: Request,
 ) -> laravel::Result<Page> {
-    let field = <R::User as Authenticatable>::LOGIN_FIELD;
     let query = request.uri().query().unwrap_or_default().as_bytes();
-    let login = form_urlencoded::parse(query)
-        .find(|(name, _)| name == field)
-        .map(|(_, login)| login.into_owned())
+    let email = form_urlencoded::parse(query)
+        .find(|(name, _)| name == EMAIL)
+        .map(|(_, email)| email.into_owned())
         .unwrap_or_default();
-    let is_valid = match passwords.validate(&login, &token).await? {
+    let is_valid = match passwords.validate(&email, &token).await? {
         Some(user) => panel.access.rule.check(&user).await?.allowed(),
         None => false,
     };
@@ -150,7 +147,7 @@ pub(crate) async fn show_reset_password<R: ResetPassword, I: PanelId>(
             form,
             url => panel.url(&format!("/{}", panel.auth.slugs.reset_password)),
             token,
-            login,
+            email,
             isExpired => !is_valid,
             requestPasswordResetUrl => request_url(&panel),
         },
@@ -163,34 +160,33 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
     passwords: Passwords<R::User>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
-    let field = <R::User as Authenticatable>::LOGIN_FIELD;
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
-    let login = input.get(field).and_then(Value::as_str).unwrap_or_default();
+    let email = input.get(EMAIL).and_then(Value::as_str).unwrap_or_default();
     for key in [
         format!("halogen.password_reset.reset:{}", request.ip()),
-        format!("halogen.password_reset.reset:{}", login_key(login)),
+        format!("halogen.password_reset.reset:{}", login_key(email)),
     ] {
         if let Err(too_many) = rate_limit::attempt(&key, RESET_LIMIT).await? {
-            return Err(throttled(&panel, field, &too_many));
+            return Err(throttled(&panel, EMAIL, &too_many));
         }
     }
     // Validated first, so that the passwords stay out of the input flashed back with the errors.
     let form: NewPassword = request.validate().await?;
-    // The login is read-only, so the form keeps none: it is the link's, as the token was made for it.
+    // The email is read-only, so the form keeps none: it is the link's, as the token was made for it.
     let (data, _) = validate(&reset_form::<R>(&panel), input.clone()).await?;
-    let login = validated_login::<R::User>(&input).await?;
+    let email = validated_email(&input).await?;
     R::authenticate(data, &request).await?;
 
-    let user = match passwords.validate(login, &form.token).await? {
+    let user = match passwords.validate(email, &form.token).await? {
         Some(user) if panel.access.rule.check(&user).await?.allowed() => user,
         _ => {
             return Err(InvalidInput::new()
-                .with(field, panel.trans("auth.password_reset.reset.invalid", &[]))
+                .with(EMAIL, panel.trans("auth.password_reset.reset.invalid", &[]))
                 .into());
         }
     };
-    passwords.reset(login, &form.token, &form.password).await?;
+    passwords.reset(email, &form.token, &form.password).await?;
     dispatch_security(PasswordReset {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
@@ -216,17 +212,17 @@ fn request_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     panel.url(&format!("/{}", panel.auth.slugs.request_password_reset))
 }
 
-async fn validated_login<U: PanelUser>(input: &Map<String, Value>) -> laravel::Result<&str> {
+async fn validated_email(input: &Map<String, Value>) -> laravel::Result<&str> {
     Rules::new()
-        .field(U::LOGIN_FIELD, [Rule::required(), Rule::string()])
+        .field(EMAIL, [Rule::required(), Rule::string()])
         .validate(input)
         .await?;
-    Ok(input.get(U::LOGIN_FIELD).and_then(Value::as_str).unwrap_or_default())
+    Ok(input.get(EMAIL).and_then(Value::as_str).unwrap_or_default())
 }
 
-fn reset_url<U: PanelUser>(panel: &AnyPanel<U>, token: &str, login: &str) -> String {
+fn reset_url<U: PanelUser>(panel: &AnyPanel<U>, token: &str, email: &str) -> String {
     let query = form_urlencoded::Serializer::new(String::new())
-        .append_pair(U::LOGIN_FIELD, login)
+        .append_pair(EMAIL, email)
         .finish();
     panel.url(&format!("/{}/{token}?{query}", panel.auth.slugs.reset_password))
 }

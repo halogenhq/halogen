@@ -40,7 +40,7 @@ pub use self::mfa::provider::{
     ProviderActions, attempt_challenge,
 };
 pub use self::multi_factor_authentication::MultiFactorAuthentication;
-pub(crate) use self::pages::{AuthRoutes, AuthSlugs, validate};
+pub(crate) use self::pages::{AuthRoutes, AuthSlugs, EMAIL, validate};
 pub use self::pages::{
     Login, LoginFields, PanelLogin, PanelRequestPasswordReset, PanelResetPassword, RequestPasswordReset,
     RequestPasswordResetFields, ResetPassword, ResetPasswordFields,

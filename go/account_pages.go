@@ -144,8 +144,8 @@ func (p *Panel[U]) accountPageProblems() []error {
 		fields []string
 	}{
 		{"login", p.account.login, []string{p.loginField, "password", "remember"}},
-		{"request-password-reset", p.account.requestPasswordReset, []string{p.loginField}},
-		{"reset-password", p.account.resetPassword, []string{p.loginField, "password", "password_confirmation", "token"}},
+		{"request-password-reset", p.account.requestPasswordReset, []string{"email"}},
+		{"reset-password", p.account.resetPassword, []string{"email", "password", "password_confirmation", "token"}},
 	} {
 		if page.page == nil {
 			continue
