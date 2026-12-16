@@ -15,10 +15,13 @@ package imports
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 
 	"halogenhq.dev/halogen/export"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/dialogoptions"
 )
 
 // MaxRows is how many rows a file holds at most, unless the import sets its
@@ -54,11 +57,15 @@ type Importer struct {
 	updateOnly   bool
 	fills        []fill
 	disk         string
+	options      func() (*bind.DialogOptions, error)
 }
 
 type fill struct {
 	field any
 	value any
+	// Of a value that reads the options, in place of value.
+	ofOptions func(options any) any
+	input     reflect.Type
 }
 
 // New returns an import that writes columns, in the dialog's order.
@@ -121,6 +128,38 @@ func (i *Importer) FillOnCreate[V any](field *V, value V) *Importer {
 	return i
 }
 
+// FillOnCreateFunc writes what value returns for the options that the user
+// chose in the import's dialog to field when a row creates a record, as
+// FillOnCreate does. field may point into the form's extra input too, which
+// a resource's ImportWithExtra hands its function.
+func (i *Importer) FillOnCreateFunc[V, I any](field *V, value func(options I) V) *Importer {
+	i.fills = append(i.fills, fill{
+		field:     field,
+		ofOptions: func(options any) any { return value(options.(I)) },
+		input:     reflect.TypeFor[I](),
+	})
+
+	return i
+}
+
+// Options asks the user for options in the import's dialog, under the file's
+// columns: build returns their fields over in, a probe of the input I, as an
+// action's modal takes them. FillOnCreateFunc and a column's CastOptionsFunc
+// read what the user chose:
+//
+//	imports.New(imports.NewColumn(&s.Email).RequiredMapping()).
+//		Options(func(in *SignUpOptions) []form.Component {
+//			return []form.Component{form.NewTextInput(&in.Meetup).Required()}
+//		}).
+//		FillOnCreateFunc(&s.Source, func(options SignUpOptions) string { return options.Meetup })
+//
+// The fields upload no file.
+func (i *Importer) Options[I any](build func(in *I) []form.Component) *Importer {
+	i.options = func() (*bind.DialogOptions, error) { return dialogoptions.Bind("import", "Import", build) }
+
+	return i
+}
+
 // FileDisk keeps the file and its failed rows on the disk named disk,
 // rather than the panel's files disk.
 func (i *Importer) FileDisk(disk string) *Importer {
@@ -140,6 +179,7 @@ func (i *Importer) BindImport(probe *bind.Probe) (bind.Importer, error) {
 		HeaderOffset:     i.headerOffset,
 		UpdateOnly:       i.updateOnly,
 		Fill:             map[string]any{},
+		FillOptions:      map[string]func(options any) any{},
 		Disk:             i.disk,
 		Line:             export.Line,
 	}
@@ -153,12 +193,24 @@ func (i *Importer) BindImport(probe *bind.Probe) (bind.Importer, error) {
 	if i.maxRows < 1 || i.chunkSize < 1 {
 		problems = append(problems, fmt.Errorf("the import holds %d rows in chunks of %d: give MaxRows and ChunkSize one row or more", i.maxRows, i.chunkSize))
 	}
+	if i.options != nil {
+		var err error
+		if bound.Options, err = i.options(); err != nil {
+			problems = append(problems, err)
+		}
+	}
+	reads := func(part string, input reflect.Type) {
+		if input != nil && (bound.Options != nil || i.options == nil) {
+			problems = append(problems, bound.Options.Problem(part, input))
+		}
+	}
 	for _, column := range i.columns {
 		own, err := column.bind(probe)
 		if err != nil {
 			problems = append(problems, err)
 			continue
 		}
+		reads("the import's "+own.Name+" column", column.castInput)
 		if slices.ContainsFunc(bound.Columns, func(other bind.ImportColumn) bool { return other.Name == own.Name }) {
 			problems = append(problems, fmt.Errorf("the import has two %s columns: keep one", own.Name))
 			continue
@@ -182,6 +234,11 @@ func (i *Importer) BindImport(probe *bind.Probe) (bind.Importer, error) {
 		field, err := probe.Resolve(fill.field)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("the import's FillOnCreate: %w", err))
+			continue
+		}
+		if fill.ofOptions != nil {
+			reads("the import's fill of "+field.Column, fill.input)
+			bound.FillOptions[field.Column] = fill.ofOptions
 			continue
 		}
 		bound.Fill[field.Column] = fill.value

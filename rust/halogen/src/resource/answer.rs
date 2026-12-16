@@ -120,6 +120,10 @@ pub struct TableAnswer {
     /// [`Panel::resources_with`](crate::Panel::resources_with)).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub added_columns: Vec<schema::Column>,
+    /// What the user may see and change of the options that the export's dialog asks for.
+    pub export_options: FieldAccess,
+    /// What the user may see and change of the options that the import's dialog asks for.
+    pub import_options: FieldAccess,
 }
 
 /// What one request shows of a resource's schema, which [`ResourceSchema::schema_answer`] finds:

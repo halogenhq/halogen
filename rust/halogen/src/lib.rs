@@ -24,6 +24,7 @@ pub mod custom;
 mod custom_elements;
 mod dashboard;
 mod database_notifications;
+mod dialog_options;
 #[cfg(feature = "dev-mcp")]
 pub(crate) mod dev_mcp;
 pub mod discussions;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { wordsOf } from '../test/words';
-import { errorDescription, refusedWriteToasts } from './errors';
+import { errorDescription, errorsUnder, refusedWriteToasts } from './errors';
 
 describe('refusedWriteToasts', () => {
     const t = wordsOf({
@@ -31,6 +31,13 @@ describe('refusedWriteToasts', () => {
         expect(refusedWriteToasts({ status: 500, data: '<html>' }, t)).toEqual([
             { status: 'danger', title: 'Server error', body: 'Please try again.' },
         ]);
+    });
+});
+
+describe('errorsUnder', () => {
+    it("names the fields under a name by their own, and leaves the others out", () => {
+        const errors = { columns: 'Choose one.', 'options.campaign': 'Too long.', 'options.links.0.url': 'Invalid.' };
+        expect(errorsUnder(errors, 'options')).toEqual({ campaign: 'Too long.', 'links.0.url': 'Invalid.' });
     });
 });
 

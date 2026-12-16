@@ -69,12 +69,22 @@ const exportChunk = 500
 // A minute, for one user.
 var exportLimit = rate.PerMinute(10)
 
+type exportBody struct {
+	Query   string   `json:"query,omitzero"`
+	Columns []string `json:"columns,omitzero"`
+	Format  string   `json:"format,omitzero"`
+	Keys    []string `json:"keys,omitzero"`
+	Except  []string `json:"except,omitzero"`
+}
+
 type exportRequest struct {
 	Query   string   `json:"query,omitzero"`
 	Columns []string `json:"columns,omitzero"`
 	Format  string   `json:"format,omitzero"`
 	Keys    []string `json:"keys,omitzero"`
 	Except  []string `json:"except,omitzero"`
+	// The valid options, as chosenOptions returns them.
+	Options jsontext.Value `json:"options,omitzero"`
 }
 
 type pendingStream struct {
@@ -109,10 +119,14 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 	if r.export == nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	body, err := req.Bind[exportRequest]()
+	if asked := p.optionsAsked(req, r.export.Options); asked != nil {
+		return asked
+	}
+	sent, err := req.Bind[exportBody]()
 	if err != nil {
 		return web.Fail(err)
 	}
+	body := exportRequest{Query: sent.Query, Columns: sent.Columns, Format: sent.Format, Keys: sent.Keys, Except: sent.Except}
 	if most := r.list.Schema.MaxSelectableRecords; int64(len(body.Keys)) > most || int64(len(body.Except)) > most {
 		return web.Abort(http.StatusUnprocessableEntity)
 	}
@@ -121,6 +135,9 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 		body.Query = namespacedQuery(body.Query, at.Relation)
 	}
 	if _, err := rate.Attempt(req, "halogen.exports:"+files.Owner(auth.ID(req)), exportLimit); err != nil {
+		return web.Fail(err)
+	}
+	if body.Options, err = chosenOptions(req, r.export.Options); err != nil {
 		return web.Fail(err)
 	}
 	sheet, format, err := r.chooseExport(req, p, body)
@@ -191,7 +208,7 @@ func (r *resource) chooseExport(ctx context.Context, p *panel, body exportReques
 	if !ok {
 		return nil, nil, exportInvalid("format", p.trans(ctx, "exports.format.unknown", nil))
 	}
-	sheet, err := r.userSheet(ctx)
+	sheet, err := r.userSheet(ctx, body.Options)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -213,7 +230,7 @@ func exportInvalid(field, message string) error {
 	return &web.InputError{Fields: invalid}
 }
 
-func (r *resource) userSheet(ctx context.Context) (bind.Sheet, error) {
+func (r *resource) userSheet(ctx context.Context, options jsontext.Value) (bind.Sheet, error) {
 	seen, err := r.tableFor(ctx)
 	if err != nil {
 		return nil, err
@@ -223,7 +240,12 @@ func (r *resource) userSheet(ctx context.Context) (bind.Sheet, error) {
 		return nil, err
 	}
 
-	return r.export.Sheet(seen.withheld.Table(table).Columns, r.export.Labels(ctx), seen.hidden), nil
+	export, err := exportWith(r.export, options)
+	if err != nil {
+		return nil, err
+	}
+
+	return export.Sheet(seen.withheld.Table(table).Columns, export.Labels(ctx), seen.hidden), nil
 }
 
 func (r *resource) exportKeys(ctx context.Context, body exportRequest, limit int) ([]any, error) {
@@ -655,7 +677,7 @@ func (r *resource) writeExportRange(ctx context.Context, p *panel, export *queue
 
 // A 403 once the user lost a column, since the file would mix two sets of columns under one header.
 func (r *resource) frozenSheet(ctx context.Context, export *queuedExport) (bind.Sheet, error) {
-	sheet, err := r.userSheet(ctx)
+	sheet, err := r.userSheet(ctx, export.Request.Options)
 	if err != nil {
 		return nil, err
 	}

@@ -2,6 +2,7 @@ package imports
 
 import (
 	"fmt"
+	"reflect"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -15,6 +16,9 @@ type Column struct {
 	label       i18n.Label
 	required    bool
 	cast        func(text string) string
+	castOptions func(text string, options any) string
+	// The type of the options that castOptions reads.
+	castInput   reflect.Type
 	separator   *string
 	ignoreBlank bool
 	guesses     []string
@@ -63,6 +67,18 @@ func (c *Column) RequiredMapping() *Column {
 // as a date written day first.
 func (c *Column) CastFunc(cast func(text string) string) *Column {
 	c.cast = cast
+	c.castInput, c.castOptions = nil, nil
+
+	return c
+}
+
+// CastOptionsFunc reads each cell through cast, as CastFunc does, with the
+// options that the user chose in the import's dialog, which its Options ask
+// for, such as the order that a partner writes its dates in.
+func (c *Column) CastOptionsFunc[I any](cast func(text string, options I) string) *Column {
+	c.castInput = reflect.TypeFor[I]()
+	c.castOptions = func(text string, options any) string { return cast(text, options.(I)) }
+	c.cast = nil
 
 	return c
 }
@@ -120,6 +136,7 @@ func (c *Column) bind(probe *bind.Probe) (bind.ImportColumn, error) {
 		Guesses:     c.guesses,
 		Example:     c.example,
 		Cast:        c.cast,
+		CastOptions: c.castOptions,
 		Separator:   c.separator,
 		IgnoreBlank: c.ignoreBlank,
 		Sensitive:   c.sensitive,
@@ -132,6 +149,9 @@ func (c *Column) bind(probe *bind.Probe) (bind.ImportColumn, error) {
 		}
 		if c.fallback != nil {
 			return column, fmt.Errorf("the import column %s has a fallback, which only a relationship's column takes", field.Column)
+		}
+		if field.Extra {
+			return column, fmt.Errorf("the import column %s is a field of the form's extra input, which no file holds: fill it with FillOnCreateFunc", field.Column)
 		}
 		column.Name, column.Type = field.Column, field.Type
 		return column, nil

@@ -277,6 +277,9 @@ func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 		for place := range places {
 			part.actions = append(part.actions, resource.boundActions(actionPlace(place))...)
 		}
+		for _, options := range resource.dialogOptions() {
+			part.actions = append(part.actions, bind.ActionItem{Action: options.Action})
+		}
 		parts = append(parts, part)
 	}
 	for i, resource := range p.resources {

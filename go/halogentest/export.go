@@ -21,12 +21,15 @@ import (
 // user chose, and the route keys of the selected records, or, with every
 // matching record selected, of those deselected since. Columns left nil
 // export those that the dialog starts with checked, and an empty list none.
+// Options is the input of the export's options, as
+// ReportOptions{Masked: true}, or a map of what a dialog can't send.
 type ExportChoice struct {
 	Query   string   `json:"query,omitzero"`
 	Columns []string `json:"columns,omitzero"`
 	Format  string   `json:"format,omitzero"`
 	Keys    []string `json:"keys,omitzero"`
 	Except  []string `json:"except,omitzero"`
+	Options any      `json:"options,omitzero"`
 }
 
 // Export starts an export of the resource whose list is at resource, such as

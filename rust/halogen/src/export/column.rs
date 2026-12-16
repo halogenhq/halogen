@@ -8,6 +8,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Number, Value};
 
 use super::ExportedColumn;
+use crate::action::Input;
+use crate::dialog_options::{FromOptions, Options, OptionsForm, Setting};
 use crate::i18n::Label;
 use crate::model_column::{HasRelation, Numeric, RelationKey, RelationSource, RelationValue, label_for};
 use crate::resource::{ErasedRecord, RecordFn};
@@ -44,8 +46,8 @@ pub(super) struct Column {
     relation: Option<RelationSource>,
     label: Option<Label>,
     is_protected: bool,
-    state: Option<RecordFn<Value>>,
-    format: Option<FormatFn>,
+    state: Option<Setting<RecordFn<Value>>>,
+    format: Option<Setting<FormatFn>>,
     prefix: Option<String>,
     suffix: Option<String>,
     limit: Option<usize>,
@@ -66,6 +68,11 @@ impl Column {
             limit: None,
             separator: None,
         }
+    }
+
+    pub(super) fn options_problem(&self, form: Option<&OptionsForm>) -> Option<String> {
+        let problem = self.state.as_ref().and_then(|state| state.problem(form));
+        problem.or_else(|| self.format.as_ref()?.problem(form))
     }
 
     #[track_caller]
@@ -174,9 +181,28 @@ impl<M, V> ExportColumn<M, V> {
     {
         let mut column = self.column;
         // A state that doesn't serialize, such as a map with non-string keys, writes nothing.
-        column.state = Some(RecordFn::new(move |record: &M| {
+        column.state = Some(Setting::Fixed(RecordFn::new(move |record: &M| {
             serde_json::to_value(state(record)).unwrap_or(Value::Null)
-        }));
+        })));
+        ExportColumn::of(column)
+    }
+
+    /// Writes what `state` computes from the record and the options that the user chose in the
+    /// export's dialog (see [`ExportAction::options`](super::ExportAction::options)), as in
+    /// `.state_with_options(|reader: &Subscriber, options: &ReportOptions| reader.address(options.masked))`.
+    /// The panel fails to boot when the export collects other options.
+    pub fn state_with_options<I: Input + Sync, S: Serialize>(
+        self,
+        state: impl Fn(&M, &I) -> S + Send + Sync + 'static,
+    ) -> ExportColumn<M, S>
+    where
+        M: 'static,
+    {
+        let (mut column, state) = (self.column, Arc::new(state));
+        column.state = Some(Setting::FromOptions(FromOptions::new(move |options: Arc<I>| {
+            let state = Arc::clone(&state);
+            RecordFn::new(move |record: &M| serde_json::to_value(state(record, &options)).unwrap_or(Value::Null))
+        })));
         ExportColumn::of(column)
     }
 
@@ -186,9 +212,32 @@ impl<M, V> ExportColumn<M, V> {
     where
         V: DeserializeOwned + 'static,
     {
-        self.column.format = Some(Arc::new(move |value| {
+        self.column.format = Some(Setting::Fixed(Arc::new(move |value| {
             serde_json::from_value::<V>(value.clone()).ok().map(&format)
-        }));
+        })));
+        self
+    }
+
+    /// Writes each value as `format` gives it with the options that the user chose in the export's
+    /// dialog (see [`ExportAction::options`](super::ExportAction::options)), as in
+    /// `.format_with_options(|price: Decimal, options: &PriceListOptions| options.price(price))`. The
+    /// panel fails to boot when the export collects other options.
+    pub fn format_with_options<I: Input + Sync>(
+        mut self,
+        format: impl Fn(V, &I) -> String + Send + Sync + 'static,
+    ) -> Self
+    where
+        V: DeserializeOwned + 'static,
+    {
+        let format = Arc::new(format);
+        self.column.format = Some(Setting::FromOptions(FromOptions::new(move |options: Arc<I>| {
+            let format = Arc::clone(&format);
+            let format: FormatFn = Arc::new(move |value| {
+                let value = serde_json::from_value::<V>(value.clone()).ok()?;
+                Some(format(value, &options))
+            });
+            format
+        })));
         self
     }
 
@@ -297,7 +346,7 @@ struct SheetColumn {
 
 impl Sheet {
     // An image column has no text to write.
-    pub(super) fn new(table: &TableSpec, overrides: &[Column], selected: bool) -> Self {
+    pub(super) fn new(table: &TableSpec, overrides: &[Column], selected: bool, options: Option<&Options>) -> Self {
         let mut columns: Vec<SheetColumn> = table
             .shown_columns()
             .filter_map(|column| {
@@ -345,8 +394,8 @@ impl Sheet {
                 shown.label = label.text();
             }
             shown.is_protected = column.is_protected;
-            shown.state.clone_from(&column.state);
-            shown.format.clone_from(&column.format);
+            shown.state = column.state.as_ref().and_then(|state| state.of(options));
+            shown.format = column.format.as_ref().and_then(|format| format.of(options));
             shown.prefix.clone_from(&column.prefix);
             shown.suffix.clone_from(&column.suffix);
             shown.limit = column.limit;
@@ -585,6 +634,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::dialog_options::fixtures::{Loudness, chosen, loudness};
     use crate::entries::tests::record as erased;
     use crate::export::csv;
     use crate::model_column::fixtures::{Comment, Post, Tag};
@@ -596,7 +646,7 @@ mod tests {
             .into_iter()
             .map(|column| column.column)
             .collect();
-        Sheet::new(&table.into(), &overrides, true)
+        Sheet::new(&table.into(), &overrides, true, None)
     }
 
     fn header(sheet: &Sheet) -> String {
@@ -736,7 +786,7 @@ mod tests {
         for column in &mut columns {
             column.name_relation(&keys());
         }
-        let sheet = Sheet::new(&Table::<Post>::new().into(), &columns, true);
+        let sheet = Sheet::new(&Table::<Post>::new().into(), &columns, true, None);
         assert_eq!(
             sheet.names(),
             ["title", "views", "tags__name", "comments_count", "comments_sum_votes"]
@@ -766,6 +816,30 @@ mod tests {
     }
 
     #[test]
+    fn a_column_reads_the_options_that_the_user_chose() {
+        let columns = (
+            ExportColumn::new(Post::TITLE).format_with_options(|title: String, options: &Loudness| options.of(&title)),
+            ExportColumn::new(Post::BODY).state_with_options(|_: &Post, options: &Loudness| options.of("a body")),
+        );
+        let columns: Vec<Column> = columns
+            .into_export_columns()
+            .into_iter()
+            .map(|column| column.column)
+            .collect();
+        let table = Table::<Post>::new().into();
+        let cells = |loud| {
+            let sheet = Sheet::new(&table, &columns, true, Some(&chosen(loud)));
+            sheet.cells(&erased(&Post), &json!({ "title": "Hello", "body": "ignored" }))
+        };
+        assert_eq!(cells(true), [json!("HELLO"), json!("A BODY")]);
+        assert_eq!(cells(false), [json!("Hello"), json!("a body")]);
+
+        let [title, _] = columns.as_slice() else { unreachable!() };
+        assert_eq!(title.options_problem(Some(&loudness())), None);
+        assert!(title.options_problem(None).unwrap().contains("`options::<Loudness>`"));
+    }
+
+    #[test]
     fn a_choice_of_columns_keeps_them_in_the_sheets_order() {
         let table = Table::<Post>::new().columns((
             TextColumn::new(Post::TITLE),
@@ -773,7 +847,7 @@ mod tests {
             TextColumn::new(Post::BODY),
         ));
         let table = TableSpec::from(table);
-        let sheet = || Sheet::new(&table, &[], true);
+        let sheet = || Sheet::new(&table, &[], true, None);
         assert_eq!(sheet().select(None).unwrap().names(), ["title", "body"]);
         let chosen = ["body".to_owned(), "views".to_owned()];
         assert_eq!(sheet().select(Some(&chosen)).unwrap().names(), ["views", "body"]);
@@ -782,7 +856,7 @@ mod tests {
             Some(Some("secret".to_owned()))
         );
         assert_eq!(sheet().select(Some(&[])).err(), Some(None));
-        assert_eq!(Sheet::new(&table, &[], false).select(None).err(), Some(None));
+        assert_eq!(Sheet::new(&table, &[], false, None).select(None).err(), Some(None));
         let offered: Vec<bool> = sheet().to_schema().iter().map(|column| column.selected).collect();
         assert_eq!(offered, [true, false, true]);
     }
