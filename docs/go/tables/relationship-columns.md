@@ -17,13 +17,13 @@ A relationship or aggregate column shows related data beside each record, read t
 
 ## Usage
 
-Inside the resource's `Table`, pass a pointer to the probe's field of a relationship, and the related model's column by name.
+In the resource's `Table`, pass a pointer to the probe's field of a relationship, and the related model's column by name.
 
 ::include[../../../go/examples/shop/docs/tables/relationship-columns/admin/orders.go#tables/relationship-columns/1]{meta='title="admin/orders.go"'}
 
 **Binds to:** a field of the model that Laravel for Go tags as a relationship (`model:"belongs_to"`, `model:"has_many"` and the others) and a column of its related model, or a function over the table's model.
 
-**Checked at boot:** the field is one of the model's relationships, the column one of the related model's, and each aggregate is held by a field of the model tagged for it, as `model:"count"`. A column's formats are checked against its value's type, as [text formatting](text-formatting.md#usage) describes. An aggregate column that sorts or searches stops the boot:
+**Checked at boot:** the field is one of the model's relationships, the column one of the related model's, and each aggregate is held by a field of the model tagged for it, as `model:"count"`. A column's formats are checked against its value's type, as [text formatting](text-formatting.md#usage) describes. An aggregate column that sorts or searches fails the boot:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's customers resource: its table: the table's column 1: the orders_sum_total column aggregates records, which the list neither sorts nor searches by: leave Sortable and Searchable off
@@ -33,25 +33,25 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Relationship values](#textcolumnrelationship) | `table.NewRelationshipTextColumn` | Relationship field and related column | Shows the related value, or the list of them. Searches it, and sorts by it through a belongs-to. |
-| [Related record count](#textcolumncount) | `table.NewCountTextColumn` | Relationship field | Shows a sortable count. |
-| [Related record presence](#textcolumnexists) | `table.NewExistsTextColumn` | Relationship field | Shows Yes or No. |
-| [Related value sum](#textcolumnsum) | `table.NewSumTextColumn` | Relationship field and numeric column | Shows a total, zero without contributions. |
-| [Related value average](#textcolumnavg) | `table.NewAvgTextColumn` | Relationship field and numeric column | Shows a mean, empty without contributions. |
-| [Computed values](#textcolumncomputed) | `table.NewComputedTextColumn` | Name and `func(*M) V` | Computes each row's value. |
-| [Values loaded after the rows](#lazy) | `Lazy` | Nothing | Computes a computed column's values as the rows show. |
+| [Relationship values](#textcolumnrelationship) | `table.NewRelationshipTextColumn` | A relationship's field and a related column | Shows the related value, or the list of them. Searches it, and sorts by it through a belongs-to. |
+| [Related record count](#textcolumncount) | `table.NewCountTextColumn` | A relationship's field | Shows a sortable count. |
+| [Related record presence](#textcolumnexists) | `table.NewExistsTextColumn` | A relationship's field | Shows **Yes** or **No**. |
+| [Related value sum](#textcolumnsum) | `table.NewSumTextColumn` | A relationship's field and a numeric column | Shows a total, zero without contributions. |
+| [Related value average](#textcolumnavg) | `table.NewAvgTextColumn` | A relationship's field and a numeric column | Shows a mean, empty without contributions. |
+| [Computed values](#textcolumncomputed) | `table.NewComputedTextColumn` | A name and a `func(*M) V` | Computes each row's value. |
+| [Values loaded after the rows](#lazy) | `Lazy` | None | Computes a computed column's values once the rows show. |
 
-The shared options of [TextColumn](text-column.md) apply too.
+The setters of [TextColumn](text-column.md) apply too.
 
 ## Relationship values [#textcolumnrelationship]
 
 Pass a pointer to the relationship's field and the related model's column. The column is named after both, `customer__name` here.
 
-Through a `belongs_to` relationship, whose foreign key the record holds, the list reads that column alone, as a subquery of the list's own query that matches the related key to the record's foreign key. A customer's password, token or long notes never leave the database for a list that shows their name. Any other relationship loads the related records with the page.
+Through a `belongs_to` relationship, whose foreign key the record holds, the list reads that column alone, in a subquery of the list's own query that matches the related key to the record's foreign key. A customer's password, token or long notes never leave the database for a list that shows their name. Any other relationship loads the related records with the page.
 
-A relationship to several records, such as `&p.Tags` over a `[]models.Tag` field tagged `model:"belongs_to_many"`, shows the list of their values, which [`List`, `Bulleted` and `LimitList`](text-formatting.md#lists) format. The boot checks the column's formats against a list of the related column's type, and a relationship to one record's against that type alone, so `Bulleted` on `customer__name` stops the boot.
+A relationship to several records, such as `&p.Tags` over a `[]models.Tag` field tagged `model:"belongs_to_many"`, shows the list of their values, which [`List`, `Bulleted` and `LimitList`](text-formatting.md#lists) format. The boot checks the column's formats against a list of the related column's type, and a relationship to one record's against that type alone, so `Bulleted` on `customer__name` fails the boot.
 
-Sorting needs `belongs_to`, and so does search: `Sortable` or `Searchable` over another kind of relationship stops the boot.
+[Sorting](sort.md) and [search](search.md) need a `belongs_to`: `Sortable` or `Searchable` over another kind of relationship fails the boot.
 
 ::include[../../../go/examples/shop/docs/tables/relationship-columns/admin/orders.go#tables/relationship-columns/2]{meta='title="admin/orders.go"'}
 
@@ -61,9 +61,9 @@ A record without a related record, its foreign key `NULL` or naming no record, s
 
 ## Related record count [#textcolumncount]
 
-`table.NewCountTextColumn` shows the number of related records under `{relationship}_count`, which the model holds in its field tagged `model:"count"`, as Laravel for Go loads a count. It sorts, except under cursor pagination, whose boot check refuses a count's sort.
+`table.NewCountTextColumn` shows the number of related records under `{relationship}_count`, which the model holds in its field tagged `model:"count"`, as Laravel for Go loads a count. It sorts, with no related records as 0, except on cursor pages, whose boot check refuses a count's sort.
 
-When the panel's resource of the related model soft-deletes its records, the count leaves those in the trash out: a customer whose cancelled order sits in the trash counts the orders that the store still shows. The same holds for [presence](#textcolumnexists), [sums](#textcolumnsum) and [averages](#textcolumnavg). A related model with no resource in the panel, or whose resource keeps no trash, counts every related record.
+When the panel's resource of the related model soft-deletes its records, the count leaves those in the trash out: a customer whose cancelled order sits in the trash counts the orders that the store still shows. The same holds for [presence](#textcolumnexists), [sums](#textcolumnsum) and [averages](#textcolumnavg). A related model with no resource in the panel, or whose resource keeps no trash, counts every related record. [Delete, trash and restore records](../resources/soft-deletes.md) sets the trash up.
 
 ::include[../../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/3]{meta='title="admin/customers.go"'}
 
@@ -71,7 +71,7 @@ When the panel's resource of the related model soft-deletes its records, the cou
 
 ## Related record presence [#textcolumnexists]
 
-`table.NewExistsTextColumn` shows `{relationship}_exists`, held in a field tagged `model:"exists=<relationship>"`, as **Yes** or **No** in the user's language. It doesn't sort. `table.NewExistsIconColumn` shows the same check as a check mark or a cross.
+`table.NewExistsTextColumn` shows `{relationship}_exists`, held in a field tagged `model:"exists=<relationship>"`, as **Yes** or **No** in the user's language. It doesn't sort. [`table.NewExistsIconColumn`](icon-column.md#iconcolumnexists) shows the same check as a check mark or a cross.
 
 ::include[../../../go/examples/shop/docs/tables/relationship-columns/admin/products.go#tables/relationship-columns/4]{meta='title="admin/products.go"'}
 
@@ -95,9 +95,9 @@ When the panel's resource of the related model soft-deletes its records, the cou
 
 ## Computed values [#textcolumncomputed]
 
-Give `table.NewComputedTextColumn` a name of its own, apart from the table's other columns and the model's attributes, and a function over the record. The function runs once for each row of the page, and a value that doesn't encode as JSON shows nothing.
+`table.NewComputedTextColumn` takes a name of its own, apart from the table's other columns and the model's attributes, and a function over the record. The function runs once for each row of the page, and a value that doesn't encode as JSON shows nothing.
 
-The type that the function returns is the column's, which the boot checks its formats against: a `time.Time` takes `Date`, a `[]string` takes `Bulleted`, and `any` takes neither. `SortableBy` names the stored columns that the column sorts by, in turn, and `SearchableBy` the columns that the search looks in. `Sortable` or `Searchable` on a computed column stops the boot, and a [client-side table](client-side.md) refuses `SortableBy` at boot, since the browser sorts the values it shows.
+The type that the function returns is the column's, which the boot checks its formats against: a `time.Time` takes `Date`, a `[]string` takes `Bulleted`, and `any` takes neither. `SortableBy` names the stored columns that the column sorts by, in turn, and `SearchableBy` the columns that the search looks in. `Sortable` or `Searchable` on a computed column fails the boot, and so does `SortableBy` on a [browser table](client-side.md), since the browser sorts the values that it shows.
 
 ::include[../../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/7]{meta='title="admin/customers.go"'}
 
@@ -105,13 +105,13 @@ The type that the function returns is the column's, which the boot checks its fo
 
 ### Values loaded after the rows [#lazy]
 
-`Lazy` keeps a computed column's values out of the list's rows, so that the rows don't wait for a slow function. The cell shows a pulsing placeholder, which a screen reader reads as **Loading Fraud risk…**. Once any part of the table is in view, the page asks for the `lazyStates` prop with the route keys of the rows that wait, as `lazy[]=10263&lazy[]=10264`. The server runs the function for those records alone, a page's worth at a time, and the page's URL stays as it is. The values render as the rows' own would, Markdown and HTML sanitized. `Lazy` on a column that isn't computed stops the boot.
+`Lazy` keeps a computed column's values out of the list's rows, so the rows don't wait for a slow function. The cell shows a pulsing placeholder, which a screen reader reads as **Loading Fraud risk…**. Once any part of the table is in view, the page asks for the `lazyStates` prop with the route keys of the rows that wait, as `lazy[]=10263&lazy[]=10264`. The server runs the function for those records alone, a page's worth at a time, and the page's URL stays as it is. The values render as the rows' own would, Markdown and HTML sanitized. `Lazy` on a column that isn't computed fails the boot.
 
-A row waits again whenever it arrives anew: the next rows of a list that scrolls infinitely, another page or search, and a refresh, a poll, a live update or a cell's write that brings the row back. Each asks for its own rows' values, so a value never outlives the row it was computed for.
+A row waits again whenever it arrives anew: the next rows of a list that scrolls infinitely, another page or search, and a refresh, a poll, a live update or a cell's write that brings the row back. Each asks for its own rows' values, so a value never outlives the row that it was computed for.
 
 ::include[../../../go/examples/shop/docs/tables/relationship-columns/admin/fraud_risk.go#tables/relationship-columns/8]{meta='title="admin/orders.go"'}
 
-The function runs on the request, as every computed column's does. A relation manager's and a table widget's rows carry the value with them.
+The function runs on the request, as every computed column's does. A relation manager's and a table widget's rows carry the value with them. [Keep large tables fast](large-tables.md#show-the-list-before-its-records) weighs `Lazy` against the list's other loads.
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Lazy)
 
@@ -125,7 +125,8 @@ A lazy column is absent from `records.data`. Open the list with `lazy[]=<route k
 
 ## See also
 
-- Reference: [TextColumn](text-column.md)
+- How-to: [Keep large tables fast](large-tables.md)
+- Reference: [IconColumn](icon-column.md)
 - How-to: [Sort a table](sort.md)
-- How-to: [Paginate and count](pagination.md)
+- How-to: [Delete, trash and restore records](../resources/soft-deletes.md)
 - Testing: [Test tables](../testing/tables.md)

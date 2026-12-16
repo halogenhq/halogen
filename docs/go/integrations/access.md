@@ -27,7 +27,7 @@ The store takes the name of its table, which the generated migration creates:
 
 A row holds a ULID, its owner, a name, the secret's SHA-256 hash and the scopes. The timestamps keep the expiry, the last use and the revocation, and Halogen records a use at most once a minute. Deleting a user deletes their tokens.
 
-Two panels may share the table when they have the same user type. The second panel of another type fails to boot, since a token names its user by the key alone.
+Two panels may share the table when they have the same user type. A second panel of another type fails to boot, since a token names its user by the key alone.
 
 An MCP server needs a credential to accept. Without `AccessTokens` or [`OAuth`](oauth.md), the panel's `Register` returns an error:
 
@@ -52,7 +52,7 @@ The grant holds `read:orders` and `read:products`. A bare `read` covers every re
 
 ## How a grant meets the policies
 
-A grant belongs to one user, who chooses it within what the panel offers them, and the account page shows it beside each token.
+A grant belongs to one user, who chooses it within what the panel offers them, and the account page shows it beside each token. A call needs the resource to open the operation to AI clients, the grant to cover it and the user's policy to allow it, and the resource's and the tenant's scopes bound the records that it reaches.
 
 Users manage their own grants. Managing another user's access needs `RevokeAIAccess` in the [policy of the users' resource](../users-and-access/policies.md#resource-abilities), which denies it when left out.
 
@@ -62,7 +62,7 @@ Place `form.NewAIAccess()` after the inputs of the [profile page](../users-and-a
 
 ::include[../../../go/examples/shop/admin/profile.go#integrations/access/4]{meta='title="admin/profile.go"'}
 
-The section lists the personal tokens, each row with its creation, last use, expiry and **Revoke**. With an OAuth server, it lists the connected clients too.
+The section lists the personal tokens, each row with its creation, last use, expiry and **Revoke**. With an [OAuth server](oauth.md), it lists the connected clients too.
 
 To create a token, the user enters a name and chooses its scopes, resources and expiry, from the choices allowed to them. The lifetimes are 7, 30 and 90 days, up to `MaxLifetime`, so this panel offers the first two. The server checks the choice again and answers a wrong one with a `422`.
 
@@ -70,7 +70,7 @@ Creating a token needs a recent [password confirmation](../users-and-access/pass
 
 ## Send the bearer credential
 
-A client sends the credential in the `Authorization` header.
+A client sends the credential in the `Authorization` header:
 
 ```text
 Authorization: Bearer shop_01jf8z7w2m3k4q5r6s7t8v9w0x...
@@ -78,7 +78,7 @@ Authorization: Bearer shop_01jf8z7w2m3k4q5r6s7t8v9w0x...
 
 A token is a prefix, a ULID, a random secret and a checksum. Halogen parses it from the end, so a changed prefix leaves the existing tokens working. It refuses a malformed value before any lookup, and compares hashes in constant time.
 
-A missing, expired or revoked token gets a `401` challenge, which names the metadata of the panel's MCP server.
+A missing, expired or revoked token gets a `401` challenge, which names the metadata of the panel's MCP server:
 
 ```text
 WWW-Authenticate: Bearer resource_metadata="https://shop.example.com/.well-known/oauth-protected-resource/admin/mcp", scope="read"
@@ -96,7 +96,7 @@ The member's View page offers revocation alone, under the reserved slugs `access
 
 ## Follow token and client events
 
-Halogen logs these [security events](../reference/events.md#security-events) through `log/slog` before it dispatches them. They live in `halogenhq.dev/halogen/ai`, and none holds a secret. A refused grant records its reason without the assertion.
+Halogen logs these [security events](../reference/events.md#security-events) through `log/slog` before it dispatches them. They live in `halogenhq.dev/halogen/ai`, and none holds a secret. A refused grant records its reason without the assertion. The [activity log](../resources/activity-log.md) keeps none of them, so listen to them where you need a record.
 
 | Event | Dispatched when | Fields beside `Panel` | Level |
 |---|---|---|---|

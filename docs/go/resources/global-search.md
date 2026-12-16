@@ -20,7 +20,7 @@ A resource joins the search once `GloballySearchableAttributes` returns its colu
 
 ::include[../../../go/examples/shop/docs/resources/global-search/admin/customers.go#resources/global-search/1]{meta='title="admin/customers.go"'}
 
-The palette groups the results under the resource's navigation label, and each shows its record title. A result opens the View page when the policy's `View` allows the user, and the Edit page otherwise, which takes `Update`.
+The palette groups the results under the resource's navigation label, and each shows its record title. A result opens the View page when the policy's `View` allows the user, and else the Edit page, which takes `Update`.
 
 The boot refuses a pointer that isn't one of the probe's fields, an empty list and the tenant's column, which every record of a tenant shares.
 
@@ -50,7 +50,7 @@ These two setters of the orders title a result **Order #10263** and lead it to t
 
 ::include[../../../go/examples/shop/docs/resources/global-search/titles/orders.go#resources/global-search/5]{meta='title="admin/orders.go"'}
 
-An empty string keeps the default page. The user must still be able to view or update the record. The URL is relative or has the `http`, `https`, `mailto` or `tel` scheme. Halogen reports any other and leaves the result out.
+An empty string keeps the default page. The user must still be able to view or update the record. The URL is relative or has the `http`, `https`, `mailto` or `tel` scheme, and Halogen reports any other and leaves the result out.
 
 `GlobalSearchResultActionsFunc` adds links beside each result. **Email** writes to the customer that the search found.
 
@@ -66,7 +66,7 @@ A group shows up to ten records. `GlobalSearchResultsLimit` sets another limit o
 
 Three rules order the records of a group, each one settling the ties of the rule before it:
 
-1. A full-text search of the list puts the most relevant records first.
+1. A [full-text search](../tables/search.md#fulltext) of the list puts the most relevant records first.
 2. An `OrderBy` that `ModifyGlobalSearchQueryFunc` adds comes next.
 3. The highest primary key comes first, so the newest records lead where keys grow.
 
@@ -85,7 +85,7 @@ The search runs as the resource's list does, for the user who types:
 - A column that the table withholds from the user isn't searched, so a match never reveals its value. With none left, the resource has no group.
 - A result needs the policy's `View` or `Update` on its record. The browser receives the title, the details and the links, never the record.
 
-The list's search settings decide how the words match. Every word or quoted phrase must occur in one of the columns, and past 50 of them the input is searched as one piece. The panel's `WithoutSplitGlobalSearchTerms` searches for the whole input in every resource, and a resource's `WithoutSplitGlobalSearchTerms` or `SplitGlobalSearchTerms` overrides the panel for its own group. A full-text search serves the palette when the table's full-text columns are all among the searched ones. Otherwise each term matches as a substring, and so does a table searched by an engine when the user can't see one of its columns.
+The list's [search settings](../tables/search.md) decide how the words match. Every word or quoted phrase must occur in one of the columns, and past 50 of them the input is searched as one piece. The panel's `WithoutSplitGlobalSearchTerms` searches for the whole input in every resource, and a resource's `WithoutSplitGlobalSearchTerms` or `SplitGlobalSearchTerms` overrides the panel for its own group. A full-text search serves the palette when the table's full-text columns are all among the searched ones. Otherwise each term matches as a substring, and so does a table searched by an engine when the user can't see one of its columns.
 
 ## Search your own sources
 
@@ -150,6 +150,6 @@ When a record that you expect is missing, look at the column's visibility and th
 ## See also
 
 - How-to: [Nest a resource under its parent](nested-resources.md)
-- How-to: [Scope a resource's records](scoping.md)
+- How-to: [Search a table](../tables/search.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

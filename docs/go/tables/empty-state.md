@@ -12,39 +12,43 @@ prerequisites:
 filament: emptyState
 ---
 
-Give an empty catalog a useful explanation and an authorized action that can populate it.
-
-Before you start, declare a resource and its table as described in [Tables, queries and filters](index.md).
+Give users a way to fill an empty catalog, and a way back to the list when a search hides every product. The [List page](../resources/list-page.md#explain-an-empty-list) shows the empty state where the rows would be.
 
 ## What every empty list shows
 
-An unfiltered list with no rows shows **No products**, using the resource's label, and **New product** when creation is allowed. Searches and filters with no matches show **No products match** and **Reset**. An empty tab uses the ordinary empty state. No empty state displays a pager.
+An empty product list shows **No products**, from the resource's label, and **New product** when the policy allows creation. An empty tab uses the same wording. A search or a filter with no results shows **No products match** and **Reset**. Neither shows a pager.
 
 ## Word it for your list
 
-Set `EmptyStateHeading`, `EmptyStateDescription` and `EmptyStateIcon` in the resource's table. These settings apply to ordinary emptiness; the no-match state keeps its translated recovery wording.
+In the products' `Table`, pair `EmptyStateHeading` and `EmptyStateDescription` with `EmptyStateIcon(schema.IconPackageOpen)`. The description tells staff who adds the first product.
 
 ::include[../../../go/examples/shop/docs/tables/empty-state/admin/products.go#tables/empty-state/1]{meta='title="admin/products.go"'}
 
+The wording takes words or a catalog's label. A search with no results keeps its translated way back.
+
 ## Offer the action that fills the list
 
-Call `EmptyStateAction[A]()` with the type of a list-header action, and give the resource that action in `IndexHeaderActions`. An empty state's action that the header doesn't hold stops the boot:
+`EmptyStateAction[A]()` takes the type of an action of the list's header, which the resource holds in `IndexHeaderActions`. An empty state's action that the header doesn't hold fails the boot:
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table's empty state offers the admin.SyncSupplierCatalog action, which isn't one of its IndexHeaderActions: add it there
 ```
 
-The action is an `action.Resource`, which runs on no record, wrapped by `action.NewResourceAction`, where `Label` and `Icon` set its button. Its `Authorize` still runs, so a member of the staff, whom `CreateProduct` denies, sees no **Sync supplier catalog**.
+`SyncSupplierCatalog` is an `action.Resource`, which runs on no record, wrapped by `action.NewResourceAction`, whose `Label` and `Icon` set its button. Its `Authorize` checks `CreateProduct` before it syncs the supplier's catalog and reports the number of drafts, so a member of the staff sees no **Sync supplier catalog**. A read-only table hides the button too.
 
 ::include[../../../go/examples/shop/docs/tables/empty-state/action/products.go#tables/empty-state/2]{meta='title="admin/products.go"'}
 
 ## Draw it with your own component
 
-Declare the props of a render hook's component, and pass the component's name and its props to `Table.EmptyState`. Props that don't encode as JSON stop the boot. The component's registration belongs in the asset module, and [Insert content with render hooks](../extending/render-hooks.md) explains that contract.
+For a setup guide, declare the props of a [render hook's component](../extending/render-hooks.md). `CatalogEmptyProps` encodes `GuideURL` as `guideUrl`, and props that don't encode as JSON fail the boot.
 
 ::include[../../../go/examples/shop/docs/tables/empty-state/component/catalog_empty.go#tables/empty-state/3]{meta='title="admin/catalog_empty.go"'}
 
+Pass the component's name and its props to `Table.EmptyState` in the products' `Table`.
+
 ::include[../../../go/examples/shop/docs/tables/empty-state/component/catalog_empty.go#tables/empty-state/4]{meta='title="admin/products.go"'}
+
+Register the same name in the asset module. The imported component receives the address in its props.
 
 ```ts {title="resources/js/halogen-extensions.ts"}
 import { registerHalogenComponent } from '@halogenhq/core/registry';
@@ -56,7 +60,7 @@ registerHalogenComponent('CatalogEmpty', () =>
 
 ## See also
 
+- How-to: [Customize the List page](../resources/list-page.md)
 - How-to: [Insert content with render hooks](../extending/render-hooks.md)
-- Reference: [Filter basics](filter-basics.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
 - Testing: [Test tables](../testing/tables.md)
