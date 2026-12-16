@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -39,7 +40,7 @@ func (p reportsPlugin) CheckSettings() error {
 	}
 	return nil
 }
-func (p reportsPlugin) Boot(panel halogen.PanelInfo) error {
+func (p reportsPlugin) Boot(_ *laravel.Registrar, panel halogen.PanelInfo) error {
 	*p.calls = append(*p.calls, "reports"+panel.Path)
 	return nil
 }

@@ -879,10 +879,6 @@ In both editions, each place waits for the task that brings its feature:
 - **A token's or a consent's limit to some titles,** a post's tags opened to agents through their manager, and an action's own input for agents (P55 T55.8).
 - **The assistant** (P56): the summary of a post's review notes, a suggested excerpt beside an unsaved draft, and a moderator's pending comments in the conversation.
 
-The Go column names the task that brings each row to the Go edition. These places wait for more than one row:
-
-- **The plugin's settings checked for every panel that adds it** (T70.41).
-
 ### Not placed
 
 The magazine has no use for these features, in either edition unless an entry names one. Unit tests, the schema corpus and the renderer's tests cover them.

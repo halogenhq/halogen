@@ -278,6 +278,31 @@ func TestAPostPathThatTheWebsiteCantServeStopsTheStartup(t *testing.T) {
 	}
 }
 
+func TestEachPanelThatAddsThePluginChecksThePostPathAgainstItsOwn(t *testing.T) {
+	start := func(postPath string) error {
+		renderer := halogentest.NewFixtureRenderer()
+		allow := func() auth.Ability[user] { return func(context.Context, *user) error { return nil } }
+		admin, website := posts(), posts()
+		app := options()
+		app.Packages = []laravel.Package{
+			halogen.NewPanel("admin", allow).Renderer(renderer).Resources(admin).Plugins(redirects.New[user](admin, links{})),
+			halogen.NewPanel("website", allow).Renderer(renderer).Resources(website).Plugins(redirects.New[user](website, links{})),
+		}
+		app.Env = config.NewEnv(map[string]string{"DATABASE_URL": "sqlite::memory:", "REDIRECTS_POST_PATH": postPath})
+		_, err := laravel.New(app)
+
+		return err
+	}
+	// The admin panel's value installs, and the website panel's reads the same setting.
+	want := `the website panel's redirects plugin: REDIRECTS_POST_PATH "/website/posts/" is under the panel's path "/website"`
+	if err := start("/website/posts/"); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a post path under the second panel's starts with %v, want %q", err, want)
+	}
+	if err := start("/posts/"); err != nil {
+		t.Errorf("a post path outside both panels doesn't start: %v", err)
+	}
+}
+
 func TestALinkIsCheckedByItsPath(t *testing.T) {
 	for link, want := range map[string]string{
 		" https://theforge.example/posts/a-headline/?utm_source=mail#comments ": "/posts/a-headline",

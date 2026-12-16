@@ -368,7 +368,7 @@ func (p *panel) register(app *laravel.Registrar) error {
 	p.schedulePrune(app)
 	p.registerTransfers(app)
 
-	return p.bootExtensions()
+	return p.bootExtensions(app)
 }
 
 // An application lists its panels alone, so each one adds what it is drawn and kept with.
