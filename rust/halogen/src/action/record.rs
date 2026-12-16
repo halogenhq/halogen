@@ -175,14 +175,18 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
                 }
             })
             .collect();
+        // `to_schema` refuses what reads a record, which these do.
+        let per_record = std::mem::take(&mut definition.per_record);
+        let record_modal = std::mem::take(&mut definition.record_modal);
+        let selected_records = definition.selected_records.take();
         let words = definition.words();
         let mut schema = definition.to_schema(name);
-        schema.modal_content = definition.record_modal.content_schema();
+        schema.modal_content = record_modal.content_schema();
         // The modal loads its footer actions' states on its record, which hide or disable them.
-        schema.record_modal = fill.is_some() || definition.record_modal.is_set() || !footers.is_empty();
+        schema.record_modal = fill.is_some() || record_modal.is_set() || !footers.is_empty();
         schema.extra_footer_actions = footers.iter().map(|footer| footer.action.schema.clone()).collect();
         schema.modal_width = definition.modal.width().or_else(|| schema.default_modal_width());
-        schema.selected_records_field = definition.selected_records.map(str::to_owned);
+        schema.selected_records_field = selected_records.map(str::to_owned);
         Self {
             schema,
             source: Cow::Borrowed(declared.source),
@@ -190,11 +194,11 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
             visible: definition.visible,
             disabled: definition.disabled,
             authorization: definition.authorization,
-            per_record: definition.per_record,
+            per_record,
             rate_limit: definition.rate_limit,
             fill,
-            record_modal: definition.record_modal,
-            selected_records: definition.selected_records,
+            record_modal,
+            selected_records,
             kind: Kind::Run(Box::new(Run {
                 runner: declared.runner,
                 form: definition.form,
