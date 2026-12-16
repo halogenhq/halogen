@@ -9,6 +9,7 @@ use halogen::table::{Table, TextColumn};
 use halogen::testing::ImportMapping;
 use halogen::testing::prelude::*;
 use halogen::{Notification, Status};
+use laravel::foundation::Providers;
 use laravel::testing::TestRun;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -56,6 +57,16 @@ impl halogen::RelationManagerHooks for SeasonRelationManager {
     }
 }
 
+fn with_seasons() -> Application {
+    app::testing::configure()
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().resource::<SeasonVenueResource>());
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
 /// Moves `organiser` to the newsroom until `run` has stopped, which books no meetup for an author.
 async fn stop(app: &Application, run: &TestRun, organiser: &mut User) -> laravel::Result<()> {
     organiser.update().role(Role::Author).await?;
@@ -71,9 +82,8 @@ async fn stop(app: &Application, run: &TestRun, organiser: &mut User) -> laravel
 /// An organiser moves to the newsroom while a venue's season imports, so the run stops. Back on the
 /// community team, they try it again from its notification, and from their runs once it has stopped
 /// again, at the venue that it fills and no other.
-#[laravel::test]
+#[laravel::test(app = with_seasons)]
 async fn a_venues_season_that_stopped_goes_on_into_its_venue(app: Application) -> laravel::Result<()> {
-    app.swap(app::admin::panel().resource::<SeasonVenueResource>());
     let forge = forge().await?;
     let mut organiser = staff(Role::Moderator).await?;
     let loft = Venue::factory().create().await?;
