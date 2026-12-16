@@ -1,0 +1,244 @@
+// Package admin holds the samples of the Go edition's page "TextEntry"
+// (docs/go/infolists/text-entry.md) that a panel's package holds.
+package admin
+
+//#region infolists/text-entry/1
+import (
+	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
+
+	"shop/models"
+)
+
+// OrderInfolist shows an order's number as a heading over its status, its
+// customer, its total, how long ago it was placed and its notes.
+func OrderInfolist(o *models.Order) *entries.Infolist {
+	var labels []schema.ValueLabel
+	var colors []schema.ValueColor
+	for _, status := range models.OrderStatuses {
+		labels = append(labels, table.ValueLabel(status, status.Label()))
+		colors = append(colors, table.ValueColor(status, status.Color()))
+	}
+	return entries.New(
+		entries.NewTextEntry(&o.Number).
+			HiddenLabel().
+			Prefix("#").
+			Size(schema.TextSizeLG).
+			Weight(schema.FontWeightSemibold).
+			ColumnSpanFull(),
+		entries.NewTextEntry(&o.Status).
+			Badge().
+			Labels(labels...).
+			Colors(colors...),
+		entries.NewRelationshipTextEntry(&o.Customer, "name").
+			Label("Customer"),
+		entries.NewTextEntry(&o.Total).Money("USD"),
+		entries.NewTextEntry(&o.PlacedAt).
+			Label("Placed").
+			Since().
+			DateTimeTooltip(),
+		entries.NewTextEntry(&o.Notes).
+			LineClamp(4).
+			Placeholder("No notes").
+			ColumnSpanFull(),
+	)
+}
+
+//#endregion infolists/text-entry/1
+
+//#region infolists/text-entry/2
+
+// InvalidDate shows the boot's problem with a date on a string.
+func InvalidDate(o *models.Order) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&o.Number).DateTime())
+}
+
+//#endregion infolists/text-entry/2
+
+// NumberInfolist shows the order number after a number sign.
+func NumberInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/4
+		entries.NewTextEntry(&o.Number).Prefix("#"),
+		//#endregion infolists/text-entry/4
+	)
+}
+
+//#region infolists/text-entry/8
+
+// NotesLineInfolist shows the first line of the notes in one column.
+func NotesLineInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&o.Notes).LineClamp(1).ColumnSpan(1))
+}
+
+//#endregion infolists/text-entry/8
+
+// ShipsToInfolist puts a map pin before the destination.
+func ShipsToInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/11
+		entries.NewTextEntry(&o.ShippingCountry).
+			Label("Ships to").
+			Icon(schema.IconMapPin),
+		//#endregion infolists/text-entry/11
+	)
+}
+
+//#region infolists/text-entry/12
+
+// GreenPinInfolist colors the destination's pin.
+func GreenPinInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&o.ShippingCountry).
+		Icon(schema.IconMapPin).
+		IconColor(schema.ColorSuccess))
+}
+
+//#endregion infolists/text-entry/12
+
+//#region infolists/text-entry/13
+
+// PinAfterInfolist puts the pin after the destination.
+func PinAfterInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&o.ShippingCountry).
+		Icon(schema.IconMapPin).
+		IconPosition(schema.IconPositionAfter))
+}
+
+//#endregion infolists/text-entry/13
+
+// StatusInfolist shows the status as a badge in its color.
+func StatusInfolist(o *models.Order) *entries.Infolist {
+	var labels []schema.ValueLabel
+	var colors []schema.ValueColor
+	for _, status := range models.OrderStatuses {
+		labels = append(labels, table.ValueLabel(status, status.Label()))
+		colors = append(colors, table.ValueColor(status, status.Color()))
+	}
+	return entries.New(
+		//#region infolists/text-entry/14
+		entries.NewTextEntry(&o.Status).
+			Badge().
+			Labels(labels...).
+			Colors(colors...),
+		//#endregion infolists/text-entry/14
+	)
+}
+
+//#region infolists/text-entry/16
+
+// PlacedDayInfolist shows the day the order was placed.
+func PlacedDayInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&o.PlacedAt).Date())
+}
+
+//#endregion infolists/text-entry/16
+
+// ShippedInfolist shows when the order shipped.
+func ShippedInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/17
+		entries.NewTextEntry(&o.ShippedAt).
+			DateTime().
+			Placeholder("Not shipped yet"),
+		//#endregion infolists/text-entry/17
+	)
+}
+
+//#region infolists/text-entry/18
+
+// PlacedTimeInfolist shows the time of day the order was placed.
+func PlacedTimeInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&o.PlacedAt).Time())
+}
+
+//#endregion infolists/text-entry/18
+
+//#region infolists/text-entry/19
+
+// LongDateInfolist spells out the month of the day placed.
+func LongDateInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&o.PlacedAt).
+		Date().
+		DateStyle(schema.DateStyleLong))
+}
+
+//#endregion infolists/text-entry/19
+
+//#region infolists/text-entry/20
+
+// SecondsInfolist shows the time placed with its seconds.
+func SecondsInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&o.PlacedAt).
+		Time().
+		TimeStyle(schema.DateStyleMedium))
+}
+
+//#endregion infolists/text-entry/20
+
+// PlacedAgoInfolist shows how long ago the order was placed, with the exact
+// time on hover.
+func PlacedAgoInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/21
+		entries.NewTextEntry(&o.PlacedAt).Since().DateTimeTooltip(),
+		//#endregion infolists/text-entry/21
+	)
+}
+
+// WarehouseTimeInfolist shows the shipment in the warehouse's time.
+func WarehouseTimeInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/22
+		entries.NewTextEntry(&o.ShippedAt).
+			Label("Shipped, warehouse time").
+			DateTime().
+			Timezone("America/Chicago"),
+		//#endregion infolists/text-entry/22
+	)
+}
+
+// TotalInfolist shows the total in dollars.
+func TotalInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		//#region infolists/text-entry/25
+		entries.NewTextEntry(&o.Total).Money("USD"),
+		//#endregion infolists/text-entry/25
+	)
+}
+
+//#region infolists/text-entry/26
+
+// USTotalInfolist writes the total as US English does, whatever the
+// viewer's language.
+func USTotalInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&o.Total).Money("USD").Locale("en-US"))
+}
+
+//#endregion infolists/text-entry/26
+
+//#region infolists/text-entry/31
+
+// MarkdownNotesInfolist renders the notes' Markdown across the grid.
+func MarkdownNotesInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(entries.NewTextEntry(&o.Notes).Markdown().ColumnSpanFull())
+}
+
+//#endregion infolists/text-entry/31
+
+//#region infolists/text-entry/36
+
+// LinesInfolist counts an order's lines and units, averages their prices and
+// says whether it has any.
+func LinesInfolist(o *models.Order) *entries.Infolist {
+	return entries.New(
+		entries.NewCountTextEntry(&o.Items).Label("Order lines"),
+		entries.NewSumTextEntry(&o.Items, "quantity").Label("Units"),
+		entries.NewAvgTextEntry(&o.Items, "unit_price").
+			Label("Average line price").
+			Money("USD"),
+		entries.NewExistsTextEntry(&o.Items).Label("Has items"),
+	)
+}
+
+//#endregion infolists/text-entry/36
