@@ -7540,6 +7540,10 @@
                     "$ref": "#/$defs/Infolist",
                     "description": "What the View page shows of a record, when the resource has an infolist, rather than its\nform read-only."
                 },
+                "lens": {
+                    "description": "The name of the lens whose table the list shows in place of the resource's own, such as\n`top-writers`: present on the lens's page alone. What the list asks for goes under\n`{slug}/lenses/{lens}`, and the pages of its records stay under `slug`.",
+                    "type": "string"
+                },
                 "maxContentWidth": {
                     "$ref": "#/$defs/Width",
                     "description": "How wide the content of the resource's pages is at most, or the panel's `maxContentWidth`."

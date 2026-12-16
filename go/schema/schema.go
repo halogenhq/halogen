@@ -1352,6 +1352,10 @@ type Resource struct {
 	// Infolist is what the View page shows of a record, when the resource has an infolist, rather than
 	// its form read-only.
 	Infolist *Infolist `json:"infolist,omitzero"`
+	// Lens is the name of the lens whose table the list shows in place of the resource's own, such as
+	// `top-writers`: present on the lens's page alone. What the list asks for goes under
+	// `{slug}/lenses/{lens}`, and the pages of its records stay under `slug`.
+	Lens string `json:"lens,omitzero"`
 	// MaxContentWidth is how wide the content of the resource's pages is at most, or the panel's
 	// `maxContentWidth`.
 	MaxContentWidth Width `json:"maxContentWidth,omitzero"`

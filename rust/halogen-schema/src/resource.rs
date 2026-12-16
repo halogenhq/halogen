@@ -38,6 +38,10 @@ pub struct Resource {
     /// How many milliseconds the edit page waits after the user's last change before it saves the
     /// form on its own, when the resource autosaves.
     pub autosave: Option<u32>,
+    /// The name of the lens whose table the list shows in place of the resource's own, such as
+    /// `top-writers`, on the lens's page alone. What the list asks for goes under
+    /// `{slug}/lenses/{lens}`, and the pages of its records stay under `slug`.
+    pub lens: Option<String>,
     /// The pages above a nested resource's own, which its breadcrumbs start with: its parent's list
     /// and its parent record. A nested resource's `slug` is then its path under the panel, below its
     /// parent record's, such as `meetups/12/agenda-items`.

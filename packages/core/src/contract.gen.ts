@@ -3472,7 +3472,8 @@ export type ResourcesIndexProps = SharedProps & {
     simple?: boolean;
     /**
      * The sub-navigation of the page: a nested resource's parent record's, whose page the list is,
-     * or the cluster's that the resource joins.
+     * the cluster's that the resource joins, with its members' lenses, or else the list itself and the
+     * resource's lenses, when it has any.
      */
     subNavigation?: SubNavigationItem[];
     /**
@@ -12293,6 +12294,12 @@ export interface Resource {
      * form read-only.
      */
     infolist?: Infolist;
+    /**
+     * The name of the lens whose table the list shows in place of the resource's own, such as
+     * `top-writers`: present on the lens's page alone. What the list asks for goes under
+     * `{slug}/lenses/{lens}`, and the pages of its records stay under `slug`.
+     */
+    lens?: string;
     /**
      * How wide the content of the resource's pages is at most, or the panel's `maxContentWidth`.
      */

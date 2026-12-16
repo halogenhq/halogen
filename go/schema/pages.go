@@ -936,7 +936,8 @@ type ResourcesIndexProps struct {
 	// it has no create or edit pages.
 	Simple *bool `json:"simple,omitzero"`
 	// SubNavigation is the sub-navigation of the page: a nested resource's parent record's, whose page
-	// the list is, or the cluster's that the resource joins.
+	// the list is, the cluster's that the resource joins, with its members' lenses, or else the list
+	// itself and the resource's lenses, when it has any.
 	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
 	// SubNavigationBadges is the badges of the sub-navigation, by item URL, which the page loads
 	// after it shows: a nested resource's parent record's are those of the resources nested under that

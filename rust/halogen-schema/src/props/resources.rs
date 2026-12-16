@@ -169,7 +169,8 @@ pub struct ResourcesIndexProps {
     #[serde(default, skip_serializing_if = "PageHeading::is_empty")]
     pub heading: PageHeading,
     /// The sub-navigation of the page: a nested resource's parent record's, whose page the list is,
-    /// or the cluster's that the resource joins.
+    /// the cluster's that the resource joins, with its members' lenses, or else the list itself and the
+    /// resource's lenses, when it has any.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_navigation: Vec<SubNavigationItem>,
     /// The badges of the sub-navigation, by item URL, which the page loads after it shows: a nested

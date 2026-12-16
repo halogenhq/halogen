@@ -23,6 +23,7 @@ pub(crate) fn resource() -> Resource {
     Resource {
         v: Version,
         slug: "users".into(),
+        lens: None,
         model_label: "user".into(),
         plural_model_label: "users".into(),
         navigation_label: "Users".into(),
