@@ -2,6 +2,7 @@ use laravel::http::middleware::{PreventRequestForgery, TokenMismatch};
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
+use crate::macro_support::boxed;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
 // An expired session's save goes back with a toast, so that its form stays.
@@ -10,7 +11,7 @@ pub(crate) struct PageExpired<U, P: PanelId = Admin>(pub Panel<U, P>);
 impl<U: PanelUser, P: PanelId> Middleware for PageExpired<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let visit = request.header("x-inertia").is_some() && !request.is_attempting_precognition();
-        match PreventRequestForgery::new().handle(request, next).await {
+        match boxed(|| PreventRequestForgery::new().handle(request, next)).await {
             Err(error) if visit && error.is::<TokenMismatch>() => {
                 // Halogen's own wording: the panel's wording of a `403` tells of a denial.
                 let Some(toast) = self.0.notifications.errors.message(self.0.trans("errors.expired", &[])) else {
