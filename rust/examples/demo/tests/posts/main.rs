@@ -38,6 +38,7 @@ mod sub_navigation;
 mod table;
 mod uploads;
 mod view;
+mod website;
 mod widgets;
 mod write_events;
 
