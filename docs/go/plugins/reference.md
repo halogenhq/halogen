@@ -68,11 +68,11 @@ A plugin's resources and pages are values that the plugin configures before it a
 
 ## Reading the plugin [#reading-the-plugin]
 
-A plugin's page, handler, render hook or job reads the value that the request's panel listed with `halogen.PluginOf[P](ctx)`, as Filament's `Plugin::get()` does. Outside a panel's request, it reads the value of the first of the application's panels that registered with the plugin:
+A plugin's page, handler and render hook read the value that the request's panel listed with `halogen.PluginOf[P](ctx)`, as Filament's `Plugin::get()` does. A job reads the value of the panel whose request dispatched it, since the job carries that panel's ID. Anywhere else, such as in a command, `PluginOf` reads the value of the first of the application's panels that registered with the plugin:
 
 ::include[../../../go/examples/shop/docs/plugins/reference/reading/catalog_links.go#plugins/reference/2]{meta='title="admin/plugins/catalog_links.go"'}
 
-It fails when the request's panel lacks the plugin, or outside a request, when every panel does:
+It fails when the panel of the request or the job lacks the plugin, or elsewhere, when every panel does:
 
 ```text
 halogen: no panel of the application has a plugin of type *plugins.CatalogLinks
@@ -279,6 +279,7 @@ A plugin listens to the resources' write events with the listeners that its `Ins
 | A module's embedded file, stylesheet or namespace | The module and the path |
 | A resource without tenant ownership | The resource |
 | A value that `CheckSettings` refuses | The panel, the plugin and the error |
+| A `Boot` method of another signature than `PluginBooter`'s, which the panel couldn't call | The panel and the plugin |
 | A problem of what the plugin adds | The plugin, then the problem |
 
 The panel reports every problem of the check at once, joined with `errors.Join`. `Install` and `Boot` run once the check passes, and their errors stop the startup with the panel's and the plugin's names. [Diagnose a failed boot](../reference/boot-errors.md) lists the diagnostics.
