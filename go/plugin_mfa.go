@@ -137,7 +137,9 @@ func (p *panel) factorManagement(challenged *routing.Router) {
 	}
 	// One route per provider: a {provider} segment would meet the tenant's.
 	for _, provider := range p.factors.Providers() {
-		precognitive(challenged).Post(factorPath+"/"+provider.ID()+"/actions/{action}", p.runFactorAction(provider.ID()))
+		path := factorPath + "/" + provider.ID() + "/actions/{action}"
+		precognitive(challenged).Post(path, p.runFactorAction(provider.ID()))
+		reading(challenged).Post(path+"/form-state", modalState(p.runFactorAction(provider.ID())))
 	}
 }
 

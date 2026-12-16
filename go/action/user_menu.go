@@ -44,19 +44,19 @@ func NewUserMenuAction[U, I any](action UserMenu[U, I]) *UserMenuAction[U, I] {
 }
 
 // BindMenuAction binds the action for the user menu, whose target names
-// its user alone. The menu has no resource of the records that a
-// relationship select would choose, and no endpoint for uploads, so its
-// modal may show neither.
+// its user alone. The menu has no form that finds a select's options, and
+// no endpoint for uploads, so its modal may show neither a file field nor a
+// select of a relationship, of OptionsFunc or of SearchResultsFunc.
 func (a *UserMenuAction[U, I]) BindMenuAction(target bind.ActionTarget) (*bind.Action, error) {
 	bound, inputs, err := bindRecordLess[U, I](target, a.action, a.action.Definition)
 	if err != nil {
 		return nil, err
 	}
+	if err := unansweredSelect(bound.Schema.Name, "the user menu", inputs); err != nil {
+		return nil, err
+	}
 	for _, input := range inputs {
-		switch {
-		case input.Related != nil:
-			return nil, fmt.Errorf("the %s action can't show the relationship select %s: the user menu has no resource of its records", bound.Schema.Name, input.Field.Column)
-		case input.Upload != nil || input.Items != nil && hasUploads(input.Items):
+		if input.Upload != nil || input.Items != nil && hasUploads(input.Items) {
 			return nil, fmt.Errorf("the %s action can't show the upload %s: the user menu's actions take no uploads", bound.Schema.Name, input.Field.Column)
 		}
 	}

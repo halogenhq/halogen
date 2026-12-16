@@ -202,6 +202,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 - **From T70.6.** `go/internal/validate`, Halogen's rule runner keyed by path, for an action's modal, the first form with no struct (LG2), which filter forms and repeaters then take; and the resource's `FormLocked`, the reason that locks a record's edit form, checked again on the locked row inside the update's transaction.
 - **From T70.7.** A section's header and footer actions, and a callout's and the content's actions, which `forms/layout-options` keeps two cases for: Publish now beside the post's Publishing heading.
 - **Modal validation.** The validator reads a struct of the fields' wire types. The panel checks relationship targets at boot. A run checks the related scope and field constraints, and prefilled choices include labels. The Forge covers Change author and its scope in `tests/actions`.
+- **A modal's live fields (T7.6)** post to `{action URL}/form-state`, authorized as the run. A bulk action's asks for the list's access alone, since the request names no record. **A modal's selects** ask the form's, so the boot refuses one that the form lacks until T7.7.
 - **Remaining work.** Confirm passwords on privileged actions, check `CurrentPassword` on form inputs and exercise wizard steps in a modal. The Forge still needs Submit for review, Feature, Copy category, Preview post, the author's notification and Add comment. The tour action exercises atomic writes. Email selected subscribers needs the queued collection handler.
 
 **T70.10 notes**
@@ -504,6 +505,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 - **The HTTP cases** of the MCP server that Y5 wrote pass against The Forge in Go.
 
 **T70.51 notes**
+- **The version of a record** that the API and the MCP server give and compare is the edit page's (`resource.formVersion` in `go/writes.go`), which covers the records of a has-many repeater. Both the read and the write use it, as Rust's do since #367. A cell and an undo compare the record's own.
 - **P59 in Go:** the HTTP API's routes, its OpenAPI document, its reads and writes over the JSON Schemas and access check that T70.50 builds, its tokens from P54, and API-only panels with no renderer, each as Rust's; stable. Its HTTP cases pass in both editions.
 
 **T70.53 notes**

@@ -218,8 +218,9 @@ fn ended_key(run: &str) -> String {
     format!("halogen.queued-run.{run}.outcome")
 }
 
-/// The names of the [queued](ActionDefinition::queued) actions of `places`, each a list's actions as
-/// the schema has them, whose runs tell their user how they went in a database notification.
+/// The names of the [queued](super::ActionDefinition::queued) actions of `places`, each a list's
+/// actions as the schema has them, whose runs tell their user how they went in a database
+/// notification.
 pub fn queued_actions(places: &[Vec<schema::ActionItem>]) -> Vec<String> {
     places
         .iter()

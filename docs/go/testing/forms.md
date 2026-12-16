@@ -24,9 +24,17 @@ Hidden, disabled and read-only fields submit differently. Check their states wit
 
 ## Change a live field
 
-`halogentest.ResourceAt(url).FormState(state)` builds a change of a live field from the form's state. `Set` names the field and its value, `Record(key)` makes it a change on the edit page, and `Send` posts it as a browser. `AssertSet`, `AssertNotSet` and `Patch` read what the field's `AfterStateUpdated` changed; nothing is saved.
+A live field posts the form's state as the user changes it, and the answer holds what its `AfterStateUpdated` changed. Build that request from the form that holds the field:
 
-The route answers `403` when the user may not save the form or change the field, and `404` for a field with no `AfterStateUpdated`, an edit without a record or a record outside the resource's scope. It shares the live validation's rate limit. A slug derived in the browser needs a browser test, since `DeriveFrom` runs there.
+| The field is in | Start from |
+|---|---|
+| A resource's or a page's form | `halogentest.ResourceAt(url).FormState(state)`, and `Record(key)` for a resource's edit page |
+| A relation manager's form | `FormState(state)` of the manager that `halogentest.NewRelationManager` returns |
+| An action's modal | `halogentest.ActionFormState(url, state)`, with the address that runs the action |
+
+`Set` names the field and its value, or an item's field by its path, as `items.0.product_id`. `Send` posts the change as a browser. `AssertSet`, `AssertNotSet` and `Patch` read what the hook changed, and nothing is saved.
+
+The route answers `403` when the user may not save the form, run the action or change the field. A field with no `AfterStateUpdated`, an edit without a record and a record outside the resource's scope answer `404`. The route shares the live validation's rate limit. A slug derived in the browser needs a browser test, since `DeriveFrom` runs there.
 
 ## Fetch a relationship select's options
 

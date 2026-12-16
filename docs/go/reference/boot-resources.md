@@ -176,6 +176,18 @@ Add a relationship select to the resource's form with the same column and the sa
 halogen: the admin panel's products resource's change-category action's category_id select: the panel has no resource of Category, whose policy and scope bound the records it chooses: register one
 ```
 
+A modal asks the resource's form for the options that the server finds, with `OptionsFunc` or `SearchResultsFunc`. So the form needs a select at the same path, over the same parents:
+
+```text
+halogen: the admin panel's customers resource: its form has no select of the same path and parents as the move action's city, and a modal asks the form's for the options that the server finds: add it to the form, or list the choices with Options
+```
+
+A relation manager's action asks the manager's own form, and the message names the manager. An action of a page or of the user menu has no form to ask, so it lists its choices with `Options`:
+
+```text
+the move-store action can't show the select city, whose options the server finds: a page has no form that answers for it: list the choices with Options
+```
+
 ### A relationship select over a column no relation holds
 
 ```text
@@ -239,7 +251,7 @@ A record's own paths take `create`, `edit`, `action-modal`, `expansion`, `record
 A record page answers its show, its save and its fields' options, with no route for form state or form actions. So its form can't have a field's `AfterStateUpdated` or a server form action, whether the page has a `SubmitFunc` or not:
 
 ```text
-halogen: the admin panel's products resource: its shelf record page: its form can't run the AfterStateUpdated of aisle: only the forms of a resource and of a schema page that submits send their state
+halogen: the admin panel's products resource: its shelf record page: its form can't run the AfterStateUpdated of aisle: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state
 ```
 
 Without a `SubmitFunc`, the message says `its read-only form`. A field of a list's items is named by its path, as `aisles.number`. Move the live field or the action to the resource's edit form. [Form actions outside a form that runs them](boot-actions.md#form-actions-outside-a-form-that-runs-them) quotes the form actions' message.

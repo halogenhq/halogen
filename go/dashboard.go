@@ -294,7 +294,7 @@ func (d *dashboard) boot() error {
 			case input.Unique:
 				problems = append(problems, fmt.Errorf("its filters can't have the unique rule of %s, which needs a table", input.Field.Column))
 			case input.StateUpdated != nil:
-				problems = append(problems, fmt.Errorf("its filters can't have the AfterStateUpdated of %s, which only a resource's form runs", input.Field.Column))
+				problems = append(problems, fmt.Errorf("its filters can't run the AfterStateUpdated of %s: only the forms of a resource, of a relation manager and of a schema page that submits, and an action's modal, send their state", input.Field.Column))
 			case upload.TakesUploads(input):
 				problems = append(problems, fmt.Errorf("its filters can't upload files, as %s does", input.Field.Column))
 			}
@@ -347,7 +347,9 @@ func (d *dashboard) routes(route *routing.Router, panel *panel) {
 		route.Get(d.path(), func(r *web.Request) *web.Response { return d.show(r, panel) }).Name("dashboards." + d.slug)
 	}
 	reading(route).Get(d.path()+"/fields/{field}/options", func(r *web.Request) *web.Response { return d.options(r, panel) }).Name(name + "fields.options")
-	precognitive(route).Post(d.path()+"/actions/{action}", func(r *web.Request) *web.Response { return d.runAction(r, panel) }).Name(name + "actions")
+	run := func(r *web.Request) *web.Response { return d.runAction(r, panel) }
+	precognitive(route).Post(d.path()+"/actions/{action}", run).Name(name + "actions")
+	reading(route).Post(d.path()+"/actions/{action}/form-state", modalState(run)).Name(name + "actions.form-state")
 }
 
 func (d *dashboard) authorize(ctx context.Context) error {
@@ -641,9 +643,8 @@ func (d *dashboard) runAction(r *web.Request, panel *panel) *web.Response {
 	if err := pg.offers(r, action, nil); err != nil {
 		return web.Fail(err)
 	}
-	if _, ok := precognitionOf(r); ok {
-		_, err := action.Prepare(r)
-		return prepared(r, err)
+	if answer := pg.asked(r, action); answer != nil {
+		return answer
 	}
 	if err := pg.throttle(r, action.RateLimit, "dashboards/"+d.slug+"|"+action.Schema.Name); err != nil {
 		return web.Fail(err)
