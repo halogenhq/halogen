@@ -64,6 +64,8 @@ type anyResource interface {
 	Labels() Labels
 	modelType() reflect.Type
 	boot() error
+	// The same for a resource and its clones.
+	registration() any
 
 	// Its records' keys and pages.
 	routeKeyName() string

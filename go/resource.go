@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -152,6 +153,9 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// A catalog's label derives neither the plural nor the navigation label, so the host sets both.
 	pluralSet, navigationSet bool
 
+	// The resource that Clone copied, nil on one that is no copy.
+	source *Resource[M, U]
+
 	// What Boot resolves, once.
 	booted       bool
 	bootErr      error
@@ -203,15 +207,21 @@ func (r *Resource[M, U]) Slug(slug string) *Resource[M, U] {
 //		QueryFunc(onlyArchived).WithoutCreatePage()
 //
 // Set the copy's own settings after Clone: what the resource sets later
-// stays its own.
+// stays its own. The panel's global search finds the records once, under the
+// registration that comes first.
 func (r *Resource[M, U]) Clone() *Resource[M, U] {
 	clone := *r
+	clone.source = r.registered()
 	clone.booted, clone.bootErr = false, nil
 	clone.managers = slices.Clip(r.managers)
 	clone.rules = slices.Clip(r.rules)
 
 	return &clone
 }
+
+func (r *Resource[M, U]) registered() *Resource[M, U] { return cmp.Or(r.source, r) }
+
+func (r *Resource[M, U]) registration() any { return r.registered() }
 
 // WithoutCreatePage keeps the resource from creating records: its list
 // offers no create, and its create page and its store answer a 404.
