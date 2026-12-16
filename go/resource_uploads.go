@@ -59,7 +59,7 @@ func (pg *resourcePages) formOnRecord(r *web.Request, key, slug string) (*record
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := bound.resource.authorize(r, schema.RecordAbilityView, record); err != nil {
+	if err := bound.resource.decide(r, schema.RecordAbilityView, record); err != nil {
 		return nil, nil, err
 	}
 	frame := recordFrame{resource: bound.resource}

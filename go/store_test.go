@@ -456,6 +456,49 @@ func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
 	}
 }
 
+// WithoutViewPage leaves out one page. The policy's View still opens the record's own pages, as it does over the API.
+func TestARecordsOwnPagesAnswerWithoutItsViewPage(t *testing.T) {
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}},
+		versions:  map[string]string{"hanoi.png": "7:1024"},
+	}
+	note := halogen.For[staffer]().NewRecordPage[clippingNote, clipping]("Note").
+		Form(func(n *clippingNote) *form.Form { return form.New(form.NewTextInput(&n.Note)) }).
+		SubmitFunc(func(_ context.Context, _ *staffer, _ *clipping, data clippingNote) (*halogen.Notification, error) {
+			store.rows[0].Note = data.Note
+			return nil, nil
+		})
+	policy := clippingPolicy()
+	policy.View = func(*clipping) auth.Ability[staffer] { return stamps }
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).
+		Resources(clippingResource(store).Policy(policy).RecordTitleAttribute(func(c *clipping) *string { return &c.Name }).
+			WithoutCreatePage().WithoutViewPage().RecordActions(action.NewEditAction()).EditHeaderActions().
+			RecordSubNavigation(halogen.For[staffer]().NewSubNavigation[clipping]().View().Edit().Page(note)))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	member, other := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
+	const page = "/admin/clippings/hanoi.png/note"
+
+	member.Get("/admin/clippings/hanoi.png").AssertNotFound()
+	read := member.Get(page).AssertOK().
+		AssertProp("breadcrumbs.1.title", "hanoi.png").
+		AssertPropMissing("breadcrumbs.1.url")
+	var urls []string
+	for _, item := range read.Prop[[]schema.SubNavigationItem]("subNavigation") {
+		urls = append(urls, item.URL)
+	}
+	if want := []string{"/admin/clippings/hanoi.png/edit", page}; !slices.Equal(urls, want) {
+		t.Errorf("the record's pages are %v, not %v", urls, want)
+	}
+	other.Get(page).AssertForbidden()
+
+	other.From(page).PatchJSON(page, map[string]any{"note": "Not theirs", "version": "7:1024"}).AssertForbidden()
+	member.From(page).PatchJSON(page, map[string]any{"note": "Hoàn Kiếm", "version": "7:1024"})
+	if store.rows[0].Note != "Hoàn Kiếm" {
+		t.Errorf("the page saved %q", store.rows[0].Note)
+	}
+}
+
 // A store that lists and finds, and changes none.
 type foundClippings struct{ clippings }
 

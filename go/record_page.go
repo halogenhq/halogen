@@ -245,7 +245,7 @@ func (rp *recordPage) lock(r *web.Request, sent string) (*web.Request, error) {
 		return nil, err
 	}
 	r = onRecord(r, locked)
-	if err := frame.resource.authorize(r, schema.RecordAbilityView, locked); err != nil {
+	if err := frame.resource.decide(r, schema.RecordAbilityView, locked); err != nil {
 		return nil, err
 	}
 	if err := rp.allows(r); err != nil {
@@ -306,7 +306,7 @@ func (pg *resourcePages) recordPage(r *web.Request, record, slug string, update 
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.authorize(r, schema.RecordAbilityView, found); err != nil {
+	if err := pg.authorizeReading(r, found); err != nil {
 		return web.Fail(err)
 	}
 	frame, err := pg.recordFrame(r, found, record, slug, page.pageTitle(r))
@@ -345,7 +345,7 @@ func (pg *resourcePages) recordFrame(r *web.Request, record any, key, active, ti
 		return recordFrame{}, err
 	}
 	if recordTitle != "" {
-		crumbs = append(crumbs, schema.Breadcrumb{Title: recordTitle, URL: new(base + "/" + path)})
+		crumbs = append(crumbs, pg.resource.recordCrumb(recordTitle, base+"/"+path))
 	}
 	crumbs = append(crumbs, schema.Breadcrumb{Title: title})
 	items, badges, err := pg.recordNavigation(r, record, key, active)
@@ -354,6 +354,14 @@ func (pg *resourcePages) recordFrame(r *web.Request, record any, key, active, ti
 	}
 
 	return recordFrame{resource: pg.resource, path: path + "/" + active, title: title, breadcrumbs: crumbs, items: items, badges: badges}, nil
+}
+
+func (r *resource) recordCrumb(title, url string) schema.Breadcrumb {
+	if r.withoutView {
+		return schema.Breadcrumb{Title: title}
+	}
+
+	return schema.Breadcrumb{Title: title, URL: &url}
 }
 
 // The download of an export's file, {exports}/{file}, shares the shape of {record}/{page}.

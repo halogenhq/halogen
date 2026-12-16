@@ -59,6 +59,17 @@ func (pg *resourcePages) authorize(r *web.Request, ability schema.RecordAbility,
 	return pg.decisions.of(record, string(ability), func() error { return pg.resource.authorize(r, ability, record) })
 }
 
+// authorizeReading asks the policy alone whether the user may view record. A
+// record's own pages, its relations' and the resources nested under it are
+// there without a View page too.
+func (pg *resourcePages) authorizeReading(r *web.Request, record any) error {
+	if !pg.resource.withoutView {
+		return pg.authorize(r, schema.RecordAbilityView, record)
+	}
+
+	return pg.decisions.of(record, "read", func() error { return pg.resource.decide(r, schema.RecordAbilityView, record) })
+}
+
 // viewsByUpdate reports whether the policy's Update answers for View, as it
 // does for a user when the policy has no View of its own.
 func (r *resource) viewsByUpdate(ctx context.Context) bool {

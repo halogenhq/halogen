@@ -136,7 +136,7 @@ func (r *resource) nestUnder(ctx context.Context, base, key string) (*resource, 
 	if err != nil {
 		return nil, err
 	}
-	if err := parent.authorize(ctx, schema.RecordAbilityView, record); err != nil {
+	if err := parent.decide(ctx, schema.RecordAbilityView, record); err != nil {
 		return nil, err
 	}
 	owner, err := r.nested.owner(record, r.nested.ownerKey)
@@ -164,7 +164,7 @@ func (r *resource) nestUnder(ctx context.Context, base, key string) (*resource, 
 	bound.declared.Slug = bound.labels.Slug
 	bound.declared.Breadcrumbs = []schema.Breadcrumb{{Title: labels.NavigationLabel, URL: new(base + "/" + labels.Slug)}}
 	if title != "" {
-		bound.declared.Breadcrumbs = append(bound.declared.Breadcrumbs, schema.Breadcrumb{Title: title, URL: new(base + "/" + path)})
+		bound.declared.Breadcrumbs = append(bound.declared.Breadcrumbs, parent.recordCrumb(title, base+"/"+path))
 	}
 	if c := clusterOf(parent); c != nil {
 		bound.declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(ctx, base)}, bound.declared.Breadcrumbs...)

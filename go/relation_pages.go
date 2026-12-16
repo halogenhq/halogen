@@ -58,12 +58,11 @@ func (pg *resourcePages) owner(r *web.Request, key string, page ownerPage) (any,
 	if err != nil {
 		return nil, err
 	}
-	ability := schema.RecordAbilityUpdate
 	if page == recordView {
-		ability = schema.RecordAbilityView
+		return record, pg.authorizeReading(r, record)
 	}
 
-	return record, pg.authorize(r, ability, record)
+	return record, pg.authorize(r, schema.RecordAbilityUpdate, record)
 }
 
 func (pg *resourcePages) relatedOf(r *web.Request, manager *relationManager) (*resource, error) {

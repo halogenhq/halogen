@@ -44,7 +44,7 @@ func (r *resource) forParent(ctx context.Context, record any) (*resource, error)
 	if owner.IsNil() {
 		return nil, nil
 	}
-	if ok, err := isAllowed(r.nested.parent.authorize(ctx, schema.RecordAbilityView, owner.Interface())); !ok {
+	if ok, err := isAllowed(r.nested.parent.decide(ctx, schema.RecordAbilityView, owner.Interface())); !ok {
 		return nil, err
 	}
 	key, err := r.nested.parent.routeKeyOf(owner.Interface())

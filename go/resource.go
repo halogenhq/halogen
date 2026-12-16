@@ -260,7 +260,8 @@ func (r *Resource[M, U]) WithoutCreatePage() *Resource[M, U] {
 }
 
 // WithoutViewPage leaves out the records' View page: its route answers a
-// 404, and the list and the edit page link to no View page.
+// 404, and the list and the edit page link to no View page. The policy's View
+// still opens a record's other pages and the resources nested under it.
 func (r *Resource[M, U]) WithoutViewPage() *Resource[M, U] {
 	r.engine.withoutView = true
 
