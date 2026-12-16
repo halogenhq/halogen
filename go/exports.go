@@ -504,7 +504,7 @@ func (p *Panel[U]) schedulePrune(app *laravel.Registrar) {
 		s.Call("halogen:"+p.id+":prune", func(ctx context.Context) error {
 			_, err := p.Prune(ctx)
 			return err
-		}).Hourly().WithoutOverlapping()
+		}).Hourly().OnOneRunner().WithoutOverlappingFor(6 * time.Hour)
 	})
 }
 

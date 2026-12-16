@@ -7,12 +7,14 @@ package files
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
+	"io/fs"
 	"math"
 	"path"
 	"strings"
@@ -389,7 +391,8 @@ func Prune(ctx context.Context, files Storage) (int, error) {
 
 // PruneOlder deletes the files in directory of the files disk, at any
 // depth, last written more than lifetime ago, and returns how many it
-// deleted.
+// deleted. A file that went since the listing, as a finished import's do, is
+// passed over.
 func PruneOlder(ctx context.Context, files Storage, directory string, lifetime time.Duration) (int, error) {
 	disk := files.Use(ctx)
 	cutoff := date.Now(ctx).Add(-lifetime)
@@ -399,6 +402,9 @@ func PruneOlder(ctx context.Context, files Storage, directory string, lifetime t
 			return 0, err
 		}
 		modified, err := disk.LastModified(ctx, path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			return 0, err
 		}
