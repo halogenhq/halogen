@@ -313,7 +313,7 @@ jobs:
 
           server = start(16384)
           author, moderator = Browser("author@example.com"), Browser("moderator@example.com")
-          post = query("select p.id from posts p join users u on u.id = p.user_id join publications b on b.id = p.publication_id where b.slug = 'forge' and u.email = 'author@example.com' and p.deleted_at is null limit 1")
+          post = query("select p.id from posts p join users u on u.id = p.user_id join publications b on b.id = p.publication_id where b.slug = 'forge' and u.email = 'author@example.com' limit 1")
           comments = iter(query("select c.id from comments c join posts p on p.id = c.post_id join publications b on b.id = p.publication_id where b.slug = 'forge' and c.status = 'pending' and c.deleted_at is null").split())
           server.kill(), server.wait()
           for kib in [None, 1792, 1536, 1280, 1024, 768, 512, 384, 256]:
