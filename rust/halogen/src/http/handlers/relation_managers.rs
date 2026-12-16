@@ -13,7 +13,7 @@ use super::action_runs::{ModalQuery, sent_version};
 use super::bulk_action_runs::{
     BulkActionRun, bulk_response, bulk_undo, queued_response, refuses_all, selected_up_to, succeeded,
 };
-use super::resources::{default_labels, form_schema, hide_fields, option_labels, respond, respond_with};
+use super::resources::{default_labels, hide_fields, option_labels, respond, respond_with};
 use crate::action::{MAX_QUEUED_RECORDS, QueuedRun, undo};
 use crate::broadcast::gathered;
 use crate::http::precognition::{self, Precognition};
@@ -23,13 +23,14 @@ use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, bind, bind_on, prop_name,
     scoped_query,
 };
-use crate::resource::pages::summarizes;
+use crate::resource::decisions::ReadRecord;
+use crate::resource::pages::{offer_related, summarizes};
 use crate::resource::{FormRecord, IndexRecords, Narrowing, SavedRecord, TableQuery, Update};
 use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
 use crate::tenancy::{FiveSegments, Segments};
-use crate::{ActionResult, Notification, Panel, Resource, ResourcePage};
+use crate::{ActionResult, Notification, Panel, Resource};
 use crate::{PanelId, PanelUser};
 
 // The badges are one deferred prop, so that counting doesn't hold up the visit (D33).
@@ -37,7 +38,7 @@ pub(super) async fn manager_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
-    key: &str,
+    owner: &ReadRecord,
     query_string: &str,
     page: Operation,
 ) -> laravel::Result<(Vec<RelationManagerTab>, Props)> {
@@ -61,14 +62,8 @@ pub(super) async fn manager_props<U: PanelUser>(
         if !related.authorization().can_view_any(Some(user)).await? {
             continue;
         }
-        if manager.has_visibility() {
-            let owner = resource
-                .authorization()
-                .owner(user, ResourcePage::of_record(page, key))
-                .await?;
-            if !manager.bind(owner, &**related)?.is_visible() {
-                continue;
-            }
+        if manager.has_visibility() && !manager.bind(owner.record(), &**related)?.is_visible() {
+            continue;
         }
         combined |= registered.is_combined_with_form_tabs();
         let name = manager.relationship();
@@ -80,27 +75,22 @@ pub(super) async fn manager_props<U: PanelUser>(
         let eager = registered.is_eager()
             || open.as_deref() == Some(name)
             || group.is_some_and(|group| open.as_deref() == Some(group.name.as_str()));
-        let (panel, user, resource, registered) =
-            (panel.clone(), user.clone(), Arc::clone(resource), registered.clone());
-        let (key, query_string) = (key.to_owned(), query_string.to_owned());
+        let (panel, user, owner, registered) = (panel.clone(), user.clone(), owner.clone(), registered.clone());
+        let query_string = query_string.to_owned();
         let table = inertia::lazy(async move || {
             let manager = registered.manager();
-            let owner = resource
-                .authorization()
-                .owner(&user, ResourcePage::of_record(page, &key))
-                .await?;
             let related = crate::relation_manager::related_for(&panel, &user, manager.related_model()).await?;
-            let bound = manager.bind(owner, related)?;
+            let bound = manager.bind(owner.record(), related)?;
             manager_page(&panel, &user, &*bound, &scoped_query(&query_string, name), page).await
         });
         let table = if eager { table } else { table.optional() };
         props.insert(prop_name(name), table);
     }
     if !badged.is_empty() {
-        let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
+        let (panel, user, owner) = (panel.clone(), user.clone(), owner.clone());
         props.insert(
             "relationManagerBadges",
-            inertia::defer(async move || badges(&panel, &user, &*resource, &key, page, &badged).await),
+            inertia::defer(async move || badges(&panel, &user, &owner, &badged).await),
         );
     }
     if combined {
@@ -112,20 +102,14 @@ pub(super) async fn manager_props<U: PanelUser>(
 async fn badges<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
-    resource: &dyn Resource<U>,
-    key: &str,
-    page: Operation,
+    owner: &ReadRecord,
     managers: &[RelationManager<U>],
 ) -> laravel::Result<BTreeMap<String, schema::NavigationBadge>> {
     let mut badges = BTreeMap::new();
     for registered in managers {
         let manager = registered.manager();
-        let owner = resource
-            .authorization()
-            .owner(user, ResourcePage::of_record(page, key))
-            .await?;
         let related = crate::relation_manager::related_for(panel, user, manager.related_model()).await?;
-        if let Some(badge) = manager.bind(owner, related)?.badge().await? {
+        if let Some(badge) = manager.bind(owner.record(), related)?.badge().await? {
             badges.insert(manager.relationship().to_owned(), badge.into_schema());
         }
     }
@@ -175,22 +159,18 @@ pub(super) async fn manager_page<U: PanelUser>(
     query_string: &str,
     page: Operation,
 ) -> laravel::Result<ManagerPage> {
-    let mut related = Vec::new();
-    for (column, _) in manager.identity().relationships() {
-        if let Some(resource) = panel.related(user, manager, column).await? {
-            related.push((column, resource));
-        }
-    }
-    let (form, access) = manager.schema().form_for(user).await?;
+    let access = manager.schema().form_access(user).await?;
+    let answer = manager.schema().schema_answer(Some(user)).await?;
     let mut schema = schema::Resource {
-        form,
-        ..manager.schema().index_schema(Some(user), &related).await?
+        form: manager.schema().form_schema_for(&access),
+        ..manager.schema().schema_for(&answer)
     };
+    offer_related(panel, user, manager, &mut schema.table).await?;
     let read_only = page == Operation::View;
     let option_labels = if read_only {
         Map::new()
     } else {
-        default_labels(panel, user, manager, &schema, &access).await?
+        default_labels(panel, user, manager, &access).await?
     };
     schema.table.header_actions = if read_only {
         Vec::new()
@@ -334,9 +314,9 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
         } = manager.reads().edit_record(&user, &related_key).await?;
         (record, Operation::Edit, locked_form)
     };
-    let (schema, access) = form_schema(&*manager, &user).await?;
+    let access = manager.schema().form_access(&user).await?;
     hide_fields(&access, &mut record);
-    let option_labels = option_labels(&panel, &user, &*manager, &schema, &record, operation).await?;
+    let option_labels = option_labels(&panel, &user, &*manager, &record, operation).await?;
     let mut modal = serde_json::json!({ "record": record, "optionLabels": option_labels });
     if let Some((form, _)) = locked {
         modal["lockedForm"] = serde_json::to_value(form)?;
@@ -376,7 +356,8 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     let saved = match updated {
         Ok(Update::Saved(saved)) => Ok(saved),
         Ok(Update::Conflict(mut conflict)) => {
-            manager.schema().form_for(&user).await?.1.hide_in(&mut conflict.theirs);
+            let access = manager.schema().form_access(&user).await?;
+            access.hide_in(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;
             return Ok(Redirect::back().into_response());
         }
@@ -637,7 +618,7 @@ pub(crate) mod form_states {
             }
             (Save::Update, None) => return Err(laravel::abort(404)),
         };
-        let (_, access) = manager.schema().form_for(&user).await?;
+        let access = manager.schema().form_access(&user).await?;
         let patch = update_state(
             &manager.schema().form_fields(),
             &access,
@@ -668,7 +649,7 @@ pub(crate) mod field_options {
         request: Request,
     ) -> laravel::Result<Json<Vec<schema::SelectOption>>> {
         let manager = bind(&panel, &user, &slug, &key, &relation).await?;
-        let (_, access) = manager.schema().form_for(&user).await?;
+        let access = manager.schema().form_access(&user).await?;
         if access.is_hidden(&field) {
             return Err(laravel::abort(403));
         }

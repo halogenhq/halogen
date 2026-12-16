@@ -93,6 +93,7 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 		Table(func(m *models.Meetup) *table.Table {
 			return table.New(
 				table.NewTextColumn(&m.Title).Sortable().Searchable(),
+				table.NewRelationshipTextColumn(&m.Venue, "name").Label("Venue").Sortable().Searchable(),
 				table.NewTextColumn(&m.StartsAt).DateTime().Timezone(meetupZone).Sortable(),
 			)
 		}).

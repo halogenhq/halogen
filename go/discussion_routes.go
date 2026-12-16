@@ -49,12 +49,12 @@ type messageInput struct {
 
 // childRoutes registers the post and the mention picker, which share the shape of a record's other routes.
 func (p *Panel[U]) discussionRoutes(route *routing.Router, pages *resourcePages[U]) {
-	if !p.hasRecordDiscussions(pages.resource) {
+	if !p.discusses(pages.resource) {
 		return
 	}
 	in := func(handle func(*web.Request, func() (*discussionContext, error)) *web.Response) web.Handler {
 		return func(r *web.Request) *web.Response {
-			return handle(r, func() (*discussionContext, error) { return p.recordContext(r, pages.resource) })
+			return handle(r, func() (*discussionContext, error) { return p.routedDiscussion(r, pages.resource) })
 		}
 	}
 	route = reading(route)
@@ -69,12 +69,8 @@ func isDiscussion(r *web.Request) bool {
 	return r.PathValue("child") == discussionSegment || r.PathValue("downloads") == discussionSegment
 }
 
-func (p *Panel[U]) hasRecordDiscussions(resource anyResource) bool {
-	return p.discussions.store != nil && resource.hasDiscussions() && !resource.isNested()
-}
-
 func (p *Panel[U]) discussionChild(r *web.Request, pages *resourcePages[U], rest string) *web.Response {
-	resolve := func() (*discussionContext, error) { return p.recordContext(r, pages.resource) }
+	resolve := func() (*discussionContext, error) { return p.routedDiscussion(r, pages.resource) }
 	switch {
 	case r.Method == http.MethodPost && rest == "":
 		return p.postMessage(r, resolve)
@@ -85,7 +81,7 @@ func (p *Panel[U]) discussionChild(r *web.Request, pages *resourcePages[U], rest
 	return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 }
 
-func (p *Panel[U]) recordContext(r *web.Request, resource anyResource) (*discussionContext, error) {
+func (p *Panel[U]) routedDiscussion(r *web.Request, resource anyResource) (*discussionContext, error) {
 	discussed, err := p.recordDiscussion(r, resource, DiscussionKey{Route: r.PathValue("record")})
 	if err == nil && discussed == nil {
 		err = web.Errorf(http.StatusNotFound, "Not Found")

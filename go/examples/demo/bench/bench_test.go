@@ -13,7 +13,8 @@
 // of BENCH_ROWS in turn, 10000 by default. BENCH_REUSE=1 keeps the database that
 // an earlier run left. The tables go to stdout, and to the job's summary on
 // GitHub Actions. BENCH_OUT names the JSON report, and BENCH_BASELINE an earlier
-// one, against which the run fails where a case's queries or payload grew.
+// one, against which the run fails where a case's queries, policy calls or
+// payload grew.
 package bench
 
 import (
@@ -24,6 +25,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
 	"net/http"
 	"os"
@@ -33,6 +35,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -109,6 +113,7 @@ type suite struct {
 	ctx              context.Context
 	conn             *db.DB
 	queries          *queryLog
+	policyCalls      *atomic.Int64
 	publication      int64
 	version          string
 	admin, moderator *webtest.Client
@@ -127,6 +132,16 @@ func open(b *testing.B, rows int, isFresh bool) *suite {
 	options := bootstrap.Options()
 	options.Logger = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
 	options.QueryListener = queries.listen
+	policyCalls := &atomic.Int64{}
+	for _, pkg := range options.Packages {
+		if panel, ok := pkg.(*halogen.Panel[models.User]); ok && panel.ID() == "admin" {
+			// It runs before each policy check of the panel, and leaves the answer to the policy.
+			panel.AuthorizeFunc(func(context.Context, *models.User, halogen.PolicyAbility) (*bool, error) {
+				policyCalls.Add(1)
+				return nil, nil
+			})
+		}
+	}
 	client := laraveltest.New(b, options, laraveltest.FakeDisk("local", "public"), laraveltest.Env(map[string]string{
 		"APP_BASE_PATH": filepath.Dir(filepath.Dir(file)),
 		"APP_NAME":      "The Forge",
@@ -164,6 +179,7 @@ func open(b *testing.B, rows int, isFresh bool) *suite {
 		ctx:         ctx,
 		conn:        db.From(ctx),
 		queries:     queries,
+		policyCalls: policyCalls,
 		publication: forge.ID,
 		version:     dashboard.Version,
 		admin:       admin,
@@ -175,6 +191,7 @@ func open(b *testing.B, rows int, isFresh bool) *suite {
 type inertiaPage struct {
 	Version       string              `json:"version"`
 	DeferredProps map[string][]string `json:"deferredProps"`
+	OnceProps     map[string]any      `json:"onceProps"`
 }
 
 // The list loads its records after its page, so each visit is the partial
@@ -279,7 +296,18 @@ func (s *suite) deleteReadersAfter(b *testing.B, last int64) int64 {
 }
 
 func (s *suite) posts() {
-	s.visit("posts: list", s.admin, postsURL)
+	short := s.visit("posts: list", s.admin, postsURL)
+	// A page of 40 rows more, whose allocations above the first page's are those rows'.
+	if long := s.visit("posts: list of 50", s.admin, postsURL+"?per_page=50"); short != nil && long != nil {
+		long.AllocationsPerRow = (max(long.Allocations, short.Allocations) - short.Allocations) / 40
+	}
+	// A visit back to the list, whose schema and sidebar the browser keeps from the one before.
+	var before inertiaPage
+	if err := json.Unmarshal([]byte(s.inertia(s.admin).Get(postsURL).Body), &before); err != nil {
+		s.b.Fatal(err)
+	}
+	kept := strings.Join(slices.Sorted(maps.Keys(before.OnceProps)), ",")
+	s.visit("posts: list again", s.admin.WithHeader("X-Inertia-Except-Once-Props", kept), postsURL)
 	// The fees of every post, which the list asks for after its page.
 	s.visit("posts: summaries", s.admin.
 		WithHeader("X-Inertia-Partial-Component", "Halogen/Resources/Index").
@@ -311,6 +339,7 @@ func (s *suite) posts() {
 	// The oldest posts, on the list's last page, which the list reads from its end.
 	s.visit("posts: last page", s.admin, fmt.Sprintf("%s?page=%d&total=%d", postsURL, (total+9)/10, total))
 	s.visit("posts: sort by title", s.admin, postsURL+"?sort=title")
+	s.visit("posts: sort by author", s.admin, postsURL+"?sort=user__name")
 	s.visit("posts: filter", s.admin, postsURL+"?filter[published]=true")
 	s.visit("posts: bell reload", s.admin.
 		WithHeader("X-Inertia-Partial-Component", "Halogen/Resources/Index").
@@ -404,8 +433,12 @@ func (s *suite) fatalf(b *testing.B, format string, arguments ...any) {
 	b.Fatal(s.why)
 }
 
-func (s *suite) visit(name string, browser *webtest.Client, url string) {
-	s.run(name, func(b *testing.B) { s.page(b, name, browser, url) })
+// visit returns nil for a case that -bench leaves out or that failed.
+func (s *suite) visit(name string, browser *webtest.Client, url string) *benchCase {
+	var measured *benchCase
+	s.run(name, func(b *testing.B) { measured = s.page(b, name, browser, url) })
+
+	return measured
 }
 
 func (s *suite) page(b *testing.B, name string, browser *webtest.Client, url string) *benchCase {
@@ -455,27 +488,31 @@ func (s *suite) measure(b *testing.B, name string, prepare func(n int) attempt) 
 		first.then()
 	}
 
-	var took []time.Duration
-	var queries []int64
+	var took, cpu []time.Duration
+	var queries, policyCalls []int64
 	var allocations, allocated []uint64
 	var body string
 	var before, after runtime.MemStats
 	for b.Loop() {
 		b.StopTimer()
 		next := prepare(len(took) + 1)
-		ran := s.queries.ran.Load()
+		ran, asked := s.queries.ran.Load(), s.policyCalls.Load()
 		runtime.ReadMemStats(&before)
 		b.StartTimer()
+		used := s.cpuTime(b)
 		started := time.Now()
 		response := next.send()
 		if next.then != nil {
 			next.then()
 		}
 		elapsed := time.Since(started)
+		used = s.cpuTime(b) - used
 		b.StopTimer()
 		runtime.ReadMemStats(&after)
 		took = append(took, elapsed)
+		cpu = append(cpu, used)
 		queries = append(queries, s.queries.ran.Load()-ran)
+		policyCalls = append(policyCalls, s.policyCalls.Load()-asked)
 		allocations = append(allocations, after.Mallocs-before.Mallocs)
 		allocated = append(allocated, after.TotalAlloc-before.TotalAlloc)
 		body = response.Body
@@ -487,7 +524,9 @@ func (s *suite) measure(b *testing.B, name string, prepare func(n int) attempt) 
 		Samples:     len(took),
 		P50:         milliseconds(percentile(took, 50)),
 		P99:         milliseconds(percentile(took, 99)),
+		CPU:         milliseconds(percentile(cpu, 50)),
 		Queries:     percentile(queries, 50),
+		PolicyCalls: new(percentile(policyCalls, 50)),
 		Bytes:       len(body),
 		GzipBytes:   gzipped(b, body),
 		Allocations: percentile(allocations, 50),
@@ -498,6 +537,16 @@ func (s *suite) measure(b *testing.B, name string, prepare func(n int) attempt) 
 	s.scale.Cases = append(s.scale.Cases, measured)
 
 	return measured
+}
+
+// cpuTime is the process's, in every thread, the garbage collector's among them.
+func (s *suite) cpuTime(b *testing.B) time.Duration {
+	var used syscall.Rusage
+	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &used); err != nil {
+		s.fatalf(b, "%v", err)
+	}
+
+	return time.Duration(used.Utime.Nano() + used.Stime.Nano())
 }
 
 // By nearest rank.

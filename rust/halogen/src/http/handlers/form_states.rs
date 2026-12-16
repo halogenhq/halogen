@@ -39,7 +39,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let resource = &panel.resource_at(&user, &slug).await?;
     let (update, _) = input.into_parts();
     let (operation, _) = authorize_save(&**resource, &user, update.action, update.key.as_deref()).await?;
-    let (_, access) = resource.schema().form_for(&user).await?;
+    let access = resource.schema().form_access(&user).await?;
     let patch = update_state(
         &resource.schema().form_fields(),
         &access,

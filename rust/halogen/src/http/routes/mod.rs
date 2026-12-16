@@ -203,7 +203,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(SessionEnded::<U>::new())
         .with(SetLocale(panel.clone()))
         .with(HandleAppearance(panel.branding.theme))
-        .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
+        .with(inertia::middleware(HandleInertiaRequests::new(panel.clone())))
         .with(ShareNavigation(panel.clone()))
         .with(RenderMaintenance(panel.clone()))
         .with(PageExpired(panel.clone()))

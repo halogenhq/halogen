@@ -19,6 +19,7 @@ Run the panel's commands through the application's console: `laravel <command>`,
 | Generate a resource and related code | [`make:halogen-resource`](#makehalogen-resource) and the generators below |
 | Inspect a release or remove expired data | [`halogen:doctor`](#halogendoctor), [`halogen:prune`](#halogenprune) |
 | Write the files that render pages on the server | [`halogen:ssr`](#halogenssr) |
+| Inspect an application from a coding agent | [`halogen:mcp`](#halogenmcp) |
 | Hold traffic during a release | [The load balancer](#halogendown), with no command |
 
 ## The flags every generator shares
@@ -53,6 +54,7 @@ laravel halogen:install --renderer halogenhq.dev/halogen/react
 | `--discussions` | The store and migration of [discussions](../realtime/discussions.md) on records and pages |
 | `--collaboration` | The store and migration of the [collaborative fields'](../realtime/collaborative-editing.md) drafts |
 | `--imports` | The migration of the `imported_rows` table that the imports record their rows in, and the line that adds the workflow tables with `workflow.CreateTables` |
+| `--agents` | The [agent skill](../getting-started/coding-agents.md#install-the-skill) in `.agents/skills/halogen`. It also prints the command that starts the development server. |
 
 ## User creation [#makehalogen-user]
 
@@ -292,6 +294,18 @@ laravel halogen:doctor --strict
 |---|---|
 | `--strict` | Exits with `1` when it finds a problem. Without it, the doctor only advises and exits with `0`. |
 | `--json` | Prints the report as one JSON document on the standard output: `panels`, each with its `id`, `findings`, `plugins` and `resources`, and `problems`, the count of findings |
+
+## Coding agents [#halogenmcp]
+
+`halogen:mcp`
+
+The command serves the documentation of the installed version, the listed panels' declarations and the doctor's findings to a [coding agent](../getting-started/coding-agents.md), as an MCP server over the standard input and output. It takes no flags and runs until the agent closes the input.
+
+```shell
+go run -tags halogen_dev_mcp . halogen:mcp
+```
+
+Only a build with the `halogen_dev_mcp` tag has the command. The server lists no tool where `APP_ENV` isn't `local` or `testing`. It exits with `1` when the application writes its log to the standard output.
 
 ## Retention cleanup [#halogenprune]
 

@@ -74,11 +74,22 @@ type ImportRefusal struct {
 
 func (r *ImportRefusal) Error() string { return "halogen: the import refuses the file: " + r.Reason }
 
-// Schema returns the import as its dialog offers it in the locale of ctx.
-func (i *Importer) Schema(ctx context.Context) schema.Importer {
+// Labels returns the labels of the import's columns in the locale of ctx.
+func (i *Importer) Labels(ctx context.Context) []string {
+	labels := make([]string, len(i.Columns))
+	for at, column := range i.Columns {
+		labels[at] = column.Label.Message(ctx)
+	}
+
+	return labels
+}
+
+// Schema returns the import as its dialog offers it under labels, its
+// columns' as Labels returns them.
+func (i *Importer) Schema(labels []string) schema.Importer {
 	importer := schema.Importer{Columns: make([]schema.ImportColumn, 0, len(i.Columns)), MaxRows: int64(i.MaxRows)}
-	for _, column := range i.Columns {
-		shown := schema.ImportColumn{Name: column.Name, Label: column.Label.Message(ctx), Example: column.Example, Guesses: column.Guesses}
+	for at, column := range i.Columns {
+		shown := schema.ImportColumn{Name: column.Name, Label: labels[at], Example: column.Example, Guesses: column.Guesses}
 		if column.Required {
 			shown.RequiredMapping = new(true)
 		}

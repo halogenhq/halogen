@@ -116,7 +116,7 @@ func tableLayout(t testing.TB) []halogentest.Parts {
 
 func placedOf(t testing.TB, build func(p *post) *table.Table, place func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff]) schema.Resource {
 	t.Helper()
-	built := halogentest.ResourceSchema(t, t.Context(), place(halogen.NewResource[post, staff]().Policy(allowAll[post]()).Table(build)))
+	built := schemaOf(t, place(halogen.NewResource[post, staff]().Policy(allowAll[post]()).Table(build)))
 	shown := listOf(t, build)
 	shown.Table.RecordActions, shown.Table.ToolbarActions = built.Table.RecordActions, built.Table.ToolbarActions
 

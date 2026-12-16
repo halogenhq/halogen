@@ -10,20 +10,20 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{Exposure, Narrowing, SavedRecord, TableQuery, Update};
+use super::{Exposure, Narrowing, SavedRecord, SchemaAnswer, TableQuery, Update, UserTable};
 use crate::action::{
     ActionName, ActionResult, Actions, BulkActions, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
     Selection, version_text,
 };
 use crate::broadcast::gathered;
 use crate::form::input::save_alone;
-use crate::form::{Form, Operation};
+use crate::form::{FieldAccess, Form, Operation};
 use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::resource::pages::{self, Run};
 use crate::schema::RECORD_TITLE;
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
-use crate::table::{FilterValue, PaginationMode, Table};
+use crate::table::{FilterValue, PaginationMode};
 use crate::{ModelResource, PanelUser, Resource, ResourcePage};
 
 /// The most records that one page of a client's list holds, whatever the table's page sizes.
@@ -197,22 +197,22 @@ pub struct FoundRecord {
 }
 
 /// The [`ExposedSchema`] of a resource of `R`, for `user` through an interface that opens
-/// `exposure`, which the code that `#[halogen::resource]` generates calls with its form, table and
-/// action lists.
+/// `exposure`, which the code that `#[halogen::resource]` generates calls with its form, what the user
+/// may do with its fields, the table as they see it and its action lists.
 ///
 /// # Errors
 ///
-/// Fails when a field's or a column's visibility, or an action's input, can't be checked.
+/// Fails when an action's input can't be checked.
 pub async fn exposed_schema<R: ModelResource>(
     form: &Form<R::Model>,
-    table: &Table<R::Model>,
+    access: &FieldAccess,
+    table: &UserTable<R::Model>,
     actions: ExposedActions<'_, R>,
     user: &R::User,
     exposure: &Exposure,
 ) -> laravel::Result<ExposedSchema> {
     let excluded = exposure.excluded_fields();
-    let access = form.access(user).await?;
-    let table = table.for_user(Some(user)).await?.withholding(excluded);
+    let table = table.without(excluded);
     let fields = form
         .fields()
         .filter(|field| {
@@ -221,17 +221,17 @@ pub async fn exposed_schema<R: ModelResource>(
         .map(|field| ExposedField {
             name: field.name(),
             label: field.label(),
-            schema: field.json_schema_for(Operation::Edit, &access).to_value(),
+            schema: field.json_schema_for(Operation::Edit, access).to_value(),
         })
         .collect();
-    let mut create_requires = form.required_uploads(Operation::Create, &access);
+    let mut create_requires = form.required_uploads(Operation::Create, access);
     let create = write_schema(
-        form.json_schema(Operation::Create, &access).to_value(),
+        form.json_schema(Operation::Create, access).to_value(),
         excluded,
         &mut create_requires,
     );
     let update = write_schema(
-        form.json_schema(Operation::Edit, &access).to_value(),
+        form.json_schema(Operation::Edit, access).to_value(),
         excluded,
         &mut Vec::new(),
     );
@@ -270,7 +270,7 @@ fn write_schema(mut schema: Value, excluded: &[&'static str], requires: &mut Vec
     schema
 }
 
-fn without_required(mut schema: Value) -> Value {
+pub(crate) fn without_required(mut schema: Value) -> Value {
     if let Some(object) = schema.as_object_mut() {
         object.remove("required");
     }
@@ -617,8 +617,9 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     async fn withheld(&self) -> laravel::Result<BTreeSet<String>> {
         let schema = self.resource.schema();
         let declared = schema.declared();
-        let (form, _) = schema.form_for(self.user).await?;
-        let shown = schema.index_schema(Some(self.user), &[]).await?;
+        let access = schema.form_access(self.user).await?;
+        let form = schema.form_schema_for(&access);
+        let shown = schema.schema_for(&schema.schema_answer(Some(self.user)).await?);
         let mut withheld = names(&serde_json::to_value((
             &declared.form,
             &declared.table.columns,
@@ -670,25 +671,31 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     }
 
     pub(crate) async fn read(&self, key: &str) -> laravel::Result<ExposedRecord> {
-        let owner = self
-            .resource
-            .authorization()
-            .owner(self.user, ResourcePage::View(key))
-            .await?;
-        let version = self.resource.reads().record_version(&owner)?;
         let entries = self.panel.entry_resources(self.resource);
         let record = self
             .resource
             .reads()
             .view_record(Some(self.user), key, &entries)
             .await?;
+        let owner = record.model.record();
+        let version = self.resource.reads().record_version(owner)?;
         let declared = self.resource.schema().declared();
         let labels = match (self.interface.labels_values(), &record.infolist) {
             (false, _) => Map::new(),
-            (true, Some(infolist)) => entry_labels(infolist)?,
+            (true, Some(infolist)) => {
+                let schema = self.resource.schema();
+                let answer = SchemaAnswer {
+                    infolist: infolist.clone(),
+                    ..schema.schema_answer(Some(self.user)).await?
+                };
+                match &schema.schema_for(&answer).infolist {
+                    Some(infolist) => entry_labels(infolist)?,
+                    None => Map::new(),
+                }
+            }
             (true, None) => field_labels(&self.schema().await?.fields),
         };
-        let projected = match self.exposure().represent(&owner).transpose()? {
+        let projected = match self.exposure().represent(owner).transpose()? {
             Some(represented) => Value::Object(without(represented, &self.withheld().await?)),
             None => record.record,
         };
@@ -702,13 +709,13 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         if version.is_some() {
             attributes.remove("version");
         }
-        let title = self.resource.identity().record_title(&owner).ok();
+        let title = self.resource.identity().record_title(owner).ok();
         let key = attributes
             .get(&declared.record_route_key_name)
             .and_then(text)
             .unwrap_or_else(|| key.to_owned());
         let attributes = shaped(attributes, self.exposure().excluded_fields(), &labels);
-        let related = self.related(&owner).await?;
+        let related = self.related(owner).await?;
         Ok(ExposedRecord {
             key,
             title,
@@ -782,7 +789,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 Ok(Updated::Saved(saved))
             }
             Update::Conflict(mut conflict) => {
-                let (_, access) = self.resource.schema().form_for(self.user).await?;
+                let access = self.resource.schema().form_access(self.user).await?;
                 access.hide_in(&mut conflict.theirs);
                 let excluded = self.exposure().excluded_fields();
                 conflict.theirs.retain(|name, _| !is_excluded(name, excluded));

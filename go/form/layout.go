@@ -2,7 +2,6 @@ package form
 
 import (
 	"cmp"
-	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -22,7 +21,7 @@ type visibility struct {
 	hiddenOn    []schema.Operation
 	visibleWhen *schema.Expr
 	hiddenWhen  *schema.Expr
-	visibleFor  []func(ctx context.Context) (bool, error)
+	visibleFor  []*bind.Ability
 	// The checks of its layouts' VisibleFunc over the record that an infolist shows.
 	visibleOn []func(record any) bool
 	adjusting *adjusting
@@ -110,7 +109,7 @@ func shownWithin(component schema.Component, inputs []bind.Input, outer visibili
 	}
 	for i := range inputs {
 		input := &inputs[i]
-		input.VisibleFor = allowedBy(append([]func(ctx context.Context) (bool, error){input.VisibleFor}, outer.visibleFor...)...)
+		input.VisibleFor = bind.AllOf(append([]*bind.Ability{input.VisibleFor}, outer.visibleFor...)...)
 		input.HiddenOn = appendNew(slices.Clone(input.HiddenOn), outer.hiddenOn...)
 		input.Unwritten = appendNew(input.Unwritten, outer.hiddenOn...)
 		input.Conditions.VisibleWhen = joined(schema.ExprOpAnd, input.Conditions.VisibleWhen, outer.visibleWhen)
@@ -157,7 +156,7 @@ func bindChildren(probe *bind.Probe, outer visibility, what string, components [
 
 func gate(child *schema.Component, component any, outer visibility) {
 	gated, ok := component.(interface {
-		audienceCheck() (func(ctx context.Context) (bool, error), func(record any) bool)
+		audienceCheck() (*bind.Ability, func(record any) bool)
 	})
 	if !ok {
 		return
@@ -168,12 +167,12 @@ func gate(child *schema.Component, component any, outer visibility) {
 }
 
 type audience struct {
-	visibleFor   func(ctx context.Context) (bool, error)
+	visibleFor   *bind.Ability
 	visibleOn    func(record any) bool
 	visibleModel reflect.Type
 }
 
-func (a *audience) audienceCheck() (func(ctx context.Context) (bool, error), func(record any) bool) {
+func (a *audience) audienceCheck() (*bind.Ability, func(record any) bool) {
 	return a.visibleFor, a.visibleOn
 }
 
@@ -195,10 +194,6 @@ func (a *audience) restrict(probe *bind.Probe, shown visibility, what string) (v
 	return shown, nil
 }
 
-func allows[U any](ability func() auth.Ability[U]) func(ctx context.Context) (bool, error) {
-	return func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) }
-}
-
 type layout[C any] struct {
 	placed[C]
 	audience
@@ -209,7 +204,7 @@ type layout[C any] struct {
 // VisibleFor does. For any other user the pages leave it out, and the panel
 // neither validates nor writes its fields.
 func (l *layout[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
-	l.visibleFor = allows(ability)
+	l.visibleFor = bind.AbilityOf(ability)
 
 	return l.self
 }
@@ -240,7 +235,7 @@ type pane[C any] struct {
 // VisibleFor shows it, with the components it holds, only to the users whom
 // ability allows, as a layout's VisibleFor does.
 func (p *pane[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
-	p.visibleFor = allows(ability)
+	p.visibleFor = bind.AbilityOf(ability)
 
 	return p.self
 }

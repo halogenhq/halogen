@@ -125,6 +125,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
     ]
     .map(|(method, takes_record)| policy_check(method, takes_record));
     let view = quote!(view_access(::core::option::Option::Some(user), record, #update));
+    let development = cfg!(feature = "dev-mcp").then(|| crate::resource::development::store_methods(policy, user));
     let view_items =
         crate::resource::view_policy::view_items(policy, &quote!(#user), &quote!(check_record(self, user, record)));
     let store_spanned = quote_spanned!(store.span()=> <#store as ::halogen::table::TableSource<#user>>::Row);
@@ -208,15 +209,20 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                     record: &ResourceModel,
                     ability: ::halogen::RecordAbility,
                 ) -> ::laravel::Result<::laravel::auth::Access> {
-                    match ability {
-                        ::halogen::RecordAbility::View => #view.await,
-                        ::halogen::RecordAbility::Update => #update.await,
-                        ::halogen::RecordAbility::Delete => #delete.await,
-                        // A store deletes its records for good.
-                        ::halogen::RecordAbility::Restore | ::halogen::RecordAbility::ForceDelete => {
-                            ::core::result::Result::Ok(::laravel::auth::Access::deny_as_not_found())
+                    let ability = answering(::core::marker::PhantomData::<#user>, ability);
+                    let ask = async move {
+                        match ability {
+                            ::halogen::RecordAbility::View => #view.await,
+                            ::halogen::RecordAbility::Update => #update.await,
+                            ::halogen::RecordAbility::Delete => #delete.await,
+                            // A store deletes its records for good.
+                            ::halogen::RecordAbility::Restore | ::halogen::RecordAbility::ForceDelete => {
+                                ::core::result::Result::Ok(::laravel::auth::Access::deny_as_not_found())
+                            }
                         }
-                    }
+                    };
+                    ::halogen::macro_support::decided::<Self, _, _>(::core::option::Option::Some(user), record, ability, ask)
+                        .await
                 }
 
                 async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
@@ -246,6 +252,8 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                 async fn check_view_any(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
                     #view_any.await
                 }
+
+                #development
             }
 
             /// The name of the record's field `field`, which a column of another type doesn't compile as.

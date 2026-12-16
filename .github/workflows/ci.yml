@@ -63,6 +63,7 @@ jobs:
               - 'packages/**'
               - 'package.json'
               - 'package-lock.json'
+              - 'scripts/**'
             cargo:
               - 'rust/**'
             gomod:
@@ -74,6 +75,7 @@ jobs:
               - 'packages/**'
               - 'package.json'
               - 'package-lock.json'
+              - 'scripts/**'
               - 'rust/examples/demo/resources/**'
               - 'rust/examples/demo/vite.halogen.config.ts'
               - 'rust/halogen-react/stubs/**'
@@ -87,8 +89,8 @@ jobs:
               - 'rust/examples/shop/**'
               - 'go/examples/shop/**'
 
-  # The npm workspaces' checks, and the copies of the bundle, the catalogs and the stubs that every backend job below
-  # tests with, built once from this commit's sources.
+  # The npm workspaces' checks, and the copies of the bundle, the catalogs, the stubs and the docs that every backend job
+  # below tests with, built once from this commit's sources.
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
@@ -152,9 +154,9 @@ jobs:
         run: cargo deny check advisories licenses sources
       - if: ${{ !cancelled() }}
         run: cargo deny --manifest-path halogen/Cargo.toml --all-features --exclude-dev --config deny.toml check bans
-      # The published crates, packaged together so that each verifies against the others of this commit.
+      # The published crates. A package drops the patch that holds Laravel's 0.x, so none can build until its tag (P75).
       - if: ${{ !cancelled() }}
-        run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --features laravel-rust/database-postgres
+        run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --no-verify
 
   # Each leg builds the tests of its own packages: one build of the whole workspace's tests outgrows a hosted runner, and
   # the Shop leg builds its docs crates one at a time. The backends' tests run whatever the frontend's checks find, since
@@ -174,6 +176,7 @@ jobs:
           - name: the crates
             packages: -p halogen -p halogen-macros -p halogen-schema -p halogen-react -p halogen-redirects
             doc: true
+            dev-mcp: true
             postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
           - name: Shop and its docs samples
@@ -216,6 +219,9 @@ jobs:
           fallback: none
       # trybuild's compile-fail cases run here too, on the toolchain that rust-toolchain.toml pins.
       - run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast
+      # The compile-fail cases expect the errors of the default features, which leave out the development server.
+      - if: ${{ !cancelled() && matrix.dev-mcp }}
+        run: cargo nextest run -p halogen --lib --features dev-mcp --cargo-profile ci --locked --no-fail-fast
       - if: ${{ !cancelled() && matrix.doc }}
         run: cargo test $PACKAGES --doc --profile ci --locked
       # Shop's docs crates expand up to about 20 resources each, which together outgrow a hosted runner, so each builds
@@ -299,6 +305,10 @@ jobs:
       # The module's own tests register no driver and open no database.
       - if: matrix.name == 'SQLite'
         run: go test ./...
+        working-directory: go
+      # Only a build with the tag has the command.
+      - if: ${{ !cancelled() && matrix.name == 'SQLite' }}
+        run: go test -tags halogen_dev_mcp ./console
         working-directory: go
       - if: ${{ !cancelled() }}
         run: go test ./...

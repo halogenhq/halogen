@@ -11,7 +11,7 @@ use crate::{Panel, PanelUser};
 
 async fn editor<U: PanelUser>(panel: &AnyPanel<U>, user: &U, slug: &str, field: &str) -> laravel::Result<Content> {
     let resource = panel.resource_at(user, slug).await?;
-    let (_, access) = resource.schema().form_for(user).await?;
+    let access = resource.schema().form_access(user).await?;
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }

@@ -42,15 +42,6 @@ type recordLocks interface {
 	matchingKeys(ctx context.Context, query schema.TableQuery, except []string, most int) ([]string, bool, error)
 }
 
-func (r *Resource[M, U]) recordVersion(_ context.Context, record any) (schema.RecordVersion, error) {
-	attributes, err := r.editAttributes(record.(*M))
-	if err != nil {
-		return schema.RecordVersion{}, err
-	}
-
-	return r.versionOf(record.(*M), attributes)
-}
-
 func (r *Resource[M, U]) lockRecord(ctx context.Context, record any) (any, error) {
 	if r.records != nil {
 		// A store's record has no row to lock: its store reads it again.
@@ -159,15 +150,15 @@ func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action,
 		if _, ok := pg.resource.(replicates); !ok {
 			return auth.DenyAsNotFound()
 		}
-		return pg.resource.authorizeCreate(r)
+		return pg.decisions.of(nil, "create", func() error { return pg.resource.authorizeCreate(r) })
 	}
 	// A page's action runs through pages of no resource.
 	if pg.resource != nil {
 		switch action.Builtin {
 		case bind.BuiltinRestore:
-			return pg.resource.authorizeRestore(r, record)
+			return pg.decisions.of(record, "restore", func() error { return pg.resource.authorizeRestore(r, record) })
 		case bind.BuiltinForceDelete:
-			return pg.resource.authorizeForceDelete(r, record)
+			return pg.decisions.of(record, "force_delete", func() error { return pg.resource.authorizeForceDelete(r, record) })
 		case bind.BuiltinDelete:
 			if pg.resource.isTrashed(record) {
 				return auth.Allow(false)
@@ -186,14 +177,14 @@ func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action,
 		if err := action.Authorize(r, record); err != nil || pg.manager == nil {
 			return err
 		}
-		return pg.resource.authorize(r, schema.RecordAbilityUpdate, record)
+		return pg.authorize(r, schema.RecordAbilityUpdate, record)
 	case ability == "":
 		return nil
 	case pg.resource == nil:
 		return auth.DenyAsNotFound()
 	}
 
-	return pg.resource.authorize(r, ability, record)
+	return pg.authorize(r, ability, record)
 }
 
 func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {
@@ -937,11 +928,7 @@ func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.
 }
 
 func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) ([]string, error) {
-	declared, err := pg.resource.declaredFor(r)
-	if err != nil {
-		return nil, err
-	}
-	most := int(declared.Table.MaxSelectableRecords)
+	most := int(pg.resource.declaration().schema.Table.MaxSelectableRecords)
 	if queued {
 		most = maxQueuedRecords
 	}
@@ -960,6 +947,7 @@ func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) (
 		if !ok || pg.resource.isStored() {
 			return nil, web.Errorf(http.StatusNotFound, "Not Found")
 		}
+		var err error
 		keys, fits, err = locks.matchingKeys(r, pg.resource.tableQuery(r), run.Except, most)
 		if err != nil {
 			return nil, err

@@ -8,14 +8,14 @@
 //!
 //! The bench empties the database `DATABASE_URL` names with `migrate:fresh --seed`, so the name must contain `bench`.
 //! It then grows the subscribers, the posts and the comments to each scale of `BENCH_ROWS` in turn, and at each
-//! measures the cases of `cases.rs`: each request's latency (p50 and p99), its queries, its payload and the heap it
-//! takes, with the plans of its queries (`plans.rs`) and, on MySQL and MariaDB, the rows they read, and fails a case
-//! whose page or count plans without an index it counts on. Build it with the engine's feature, as
-//! `--no-default-features --features mysql` for MySQL and MariaDB, where `DATABASE_URL`'s user needs the right to
-//! `SET GLOBAL` (`mysql.rs`).
+//! measures the cases of `cases.rs`: each request's latency (p50 and p99), its CPU time, its queries, its policy calls,
+//! its payload and the heap it takes, with the plans of its queries (`plans.rs`) and, on MySQL and MariaDB, the rows
+//! they read, and fails a case whose page or count plans without an index it counts on. Build it with the engine's
+//! feature, as `--no-default-features --features mysql` for MySQL and MariaDB, where `DATABASE_URL`'s user needs the
+//! right to `SET GLOBAL` (`mysql.rs`).
 //!
-//! Against a baseline, the run fails where a case's queries, payload or heap grew. A slower median is reported
-//! and fails nothing, since it depends on the machine.
+//! Against a baseline, the run fails where a case's queries, policy calls, payload or heap grew. A slower median is
+//! reported and fails nothing, since it depends on the machine.
 //!
 //! | Variable | Default | |
 //! |---|---|---|
@@ -49,6 +49,9 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
+use app::models::User;
+use halogen::PolicyAbility;
+use laravel::foundation::Providers;
 use laravel::testing::prelude::*;
 
 use crate::plans::Planner;
@@ -64,6 +67,16 @@ static HEAP: heap::Counting<std::alloc::System> = heap::Counting::new(std::alloc
 
 /// The queries the application ran since a sample started.
 static QUERIES: AtomicUsize = AtomicUsize::new(0);
+
+/// What the admin panel asked its policies since a sample started.
+static POLICY_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+/// Runs before each policy check of the panel, and leaves the answer to the policy. Its future is one allocation of a
+/// case's for each call.
+async fn count_policy_call(_user: &User, _ability: PolicyAbility) -> laravel::Result<Option<bool>> {
+    POLICY_CALLS.fetch_add(1, Ordering::Relaxed);
+    Ok(None)
+}
 
 pub struct Settings {
     database_url: String,
@@ -116,6 +129,11 @@ async fn run(settings: Settings) -> laravel::Result<bool> {
             ("LOG_LEVEL", "error"),
             ("QUEUE_CONNECTION", "sync"),
         ])
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(app::admin::panel().authorize_with(count_policy_call));
+            providers.add(app::write::panel());
+        })
         .create();
     app.scope(async || {
         laravel::db::listen(|query| {

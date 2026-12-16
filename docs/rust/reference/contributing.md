@@ -23,6 +23,7 @@ Cargo runs in `rust/` and npm at the repository root. A change that crosses the 
 | `conformance/parity` | The corpus files a language doesn't build yet, in `known-missing.json`, and the differences it keeps on purpose, in `accepted.json` |
 | `conformance/contract`, `conformance/vectors` | Absent and null values, expressions, field states and naming cases |
 | `conformance/http` | The HTTP cases that both Forges answer, and Shop's `smoke/` cases |
+| `conformance/dev-mcp` | The development server's tools, the calls that both Forges answer, and the cases of its docs search |
 | `conformance/previews` | The frozen scene of each previewed docs sample, by region, which both editions compare their samples with |
 | `conformance/browser` | Playwright scenarios, accessibility and screenshots |
 | `rust/halogen` | Builders, HTTP handlers, middleware, commands, test kit and `Renderer` trait |
@@ -81,6 +82,7 @@ A published crate carries only its own directory, so the backends hold copies of
 | `packages/react/stubs` | The generator stubs in `rust/halogen-react/stubs` and `go/react/stubs` |
 | `packages/core/lang/en.json` | The catalog in `rust/halogen/resources/lang/en.json` and `go/lang/en.json` |
 | The Forge's `resources/lang/halogen` | The Go Forge's catalogs |
+| `docs` | The documentation that `halogen:mcp` searches, `docs.json` in `rust/halogen/resources/dev-mcp` and `go/internal/devmcp/resources` |
 | The Forge's theme and components | Its stylesheet and asset module in `rust/examples/demo/public/build` |
 
 Edit a stub in `packages/react/stubs`, never in a crate. Check the copies' paths for unrelated edits, then put the committed ones back before you commit.
@@ -89,7 +91,7 @@ Edit a stub in `packages/react/stubs`, never in a crate. Check the copies' paths
 npm run copies:restore
 ```
 
-A contract change is the exception: it includes matching copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1`. `npm run copies:check` compares both with `contract/v1`, as CI does.
+A contract change is the exception: it includes matching copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1`. A change to `conformance/dev-mcp/server.json` includes its two copies in the same way. `npm run copies:check` compares them all with their sources, as CI does.
 
 ## Review generated files
 

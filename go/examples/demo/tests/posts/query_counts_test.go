@@ -143,3 +143,26 @@ func TestTheGroupsOfAPageAreSummedInOneQuery(t *testing.T) {
 		t.Errorf("the grouped page ran %d queries, and %d without groups: %q", len(grouped), len(plain), grouped)
 	}
 }
+
+// The authors join the posts once, whatever the title holds, and the page's posts are then read by their keys.
+func TestASortByTheAuthorJoinsTheAuthors(t *testing.T) {
+	log, listen := listening()
+	client := tests.New(t, listen)
+	editor := tests.As(t, client, models.RoleEditor)
+	editor.Get("/admin/forge/posts").AssertOK()
+	log.take()
+
+	editor.Get("/admin/forge/posts?per_page=50").AssertOK()
+	plain := log.take()
+	for _, page := range []string{"?per_page=50&sort=user__name", "?per_page=50&sort=-user__name&page=2"} {
+		editor.Get("/admin/forge/posts" + page).AssertOK()
+		sorted := log.take()
+		if len(sorted) > len(plain)+1 {
+			t.Errorf("%s ran %d queries, and the list by its default sort %d: %q", page, len(sorted), len(plain), sorted)
+		}
+		joins := slices.DeleteFunc(slices.Clone(sorted), func(sql string) bool { return !strings.Contains(sql, "left join (select id as halogen_related_key") })
+		if len(joins) != 1 || !strings.HasPrefix(joins[0], "select posts.id from posts") {
+			t.Errorf("%s reads the keys of its page through %q", page, joins)
+		}
+	}
+}

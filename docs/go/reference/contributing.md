@@ -86,13 +86,13 @@ npm test
 
 ## Leave the build output to CI
 
-Build locally to test a frontend change. `npm run copies` builds the workspaces and copies `packages/react/dist/panel` into `go/react/dist` as real files, since a Go module's zip drops symbolic links, `packages/core/lang/en.json` into `go/lang`, the generators' stubs into `go/react/stubs` and The Forge's catalogs into the Go Forge, beside the Rust edition's copies. The build workflow commits them after the merge, so put the committed ones back before you commit.
+Build locally to test a frontend change. `npm run copies` builds the workspaces and copies `packages/react/dist/panel` into `go/react/dist` as real files, since a Go module's zip drops symbolic links, `packages/core/lang/en.json` into `go/lang`, the generators' stubs into `go/react/stubs`, the docs that `halogen:mcp` searches into `go/internal/devmcp/resources` and The Forge's catalogs into the Go Forge, beside the Rust edition's copies. The build workflow commits them after the merge, so put the committed ones back before you commit.
 
 ```shell
 npm run copies:restore
 ```
 
-The contract works the other way: a change to it commits its copy under `go/schema/contract/v1` in the same change, made with `rm -rf go/schema/contract/v1 && cp -R contract/v1 go/schema/contract/v1`. `npm run copies:check`, which CI runs, fails on any difference.
+The contract works the other way: a change to it commits its copy under `go/schema/contract/v1` in the same change, made with `rm -rf go/schema/contract/v1 && cp -R contract/v1 go/schema/contract/v1`. A change to `conformance/dev-mcp/server.json` commits its copy in `go/internal/devmcp/resources` too. `npm run copies:check`, which CI runs, fails on any difference.
 
 ## Review generated files
 

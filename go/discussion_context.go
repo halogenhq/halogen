@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/broadcast"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/discussions"
 	"halogenhq.dev/halogen/schema"
@@ -71,36 +72,42 @@ func (r *Resource[M, U]) discussion(ctx context.Context, key DiscussionKey) (*Re
 	if err != nil {
 		return nil, err
 	}
-	canView, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, &record))
+
+	return r.discussionOn(ctx, &record, func(ability schema.RecordAbility) error { return r.authorize(ctx, ability, &record) })
+}
+
+// A page that has read the record passes what the policy said of it as may.
+func (r *Resource[M, U]) discussionOn(ctx context.Context, record any, may func(schema.RecordAbility) error) (*RecordDiscussion, error) {
+	canView, err := isAllowed(may(schema.RecordAbilityView))
 	if err != nil {
 		return nil, err
 	}
 	if !canView {
-		if canUpdate, err := isAllowed(r.authorize(ctx, schema.RecordAbilityUpdate, &record)); !canUpdate || err != nil {
+		if canUpdate, err := isAllowed(may(schema.RecordAbilityUpdate)); !canUpdate || err != nil {
 			return nil, err
 		}
 	}
 	canPost := true
 	if r.policy.Discuss != nil {
-		if canPost, err = isAllowed(auth.Authorize(ctx, r.policy.Discuss(&record))); err != nil {
+		if canPost, err = isAllowed(auth.Authorize(ctx, r.policy.Discuss(record.(*M)))); err != nil {
 			return nil, err
 		}
 	}
 	canModerate := false
 	if r.policy.ModerateDiscussion != nil {
-		if canModerate, err = isAllowed(auth.Authorize(ctx, r.policy.ModerateDiscussion(&record))); err != nil {
+		if canModerate, err = isAllowed(auth.Authorize(ctx, r.policy.ModerateDiscussion(record.(*M)))); err != nil {
 			return nil, err
 		}
 	}
-	primary, err := r.recordKeyOf(&record)
+	primary, err := r.recordKeyOf(record)
 	if err != nil {
 		return nil, err
 	}
-	routeKey, err := r.routeKeyOf(&record)
+	routeKey, err := r.routeKeyOf(record)
 	if err != nil {
 		return nil, err
 	}
-	title, err := r.recordTitle(&record)
+	title, err := r.recordTitle(record)
 	if err != nil {
 		return nil, err
 	}
@@ -153,14 +160,23 @@ func (c *discussionContext) ref(panel string) discussions.ContextRef {
 	return discussions.ContextRef{Panel: panel, ContextType: c.contextType, Key: c.key}
 }
 
+func (p *Panel[U]) discusses(resource anyResource) bool {
+	return p.discussions.store != nil && resource.hasDiscussions() && !resource.isNested()
+}
+
 func (p *Panel[U]) recordDiscussion(ctx context.Context, resource anyResource, key DiscussionKey) (*discussionContext, error) {
-	if p.discussions.store == nil || !resource.hasDiscussions() || resource.isNested() {
+	if !p.discusses(resource) {
 		return nil, nil
 	}
 	record, err := resource.discussion(ctx, key)
 	if err != nil || record == nil {
 		return nil, err
 	}
+
+	return p.recordContext(ctx, resource, record)
+}
+
+func (p *Panel[U]) recordContext(ctx context.Context, resource anyResource, record *RecordDiscussion) (*discussionContext, error) {
 	verb := "edit"
 	if record.CanView {
 		verb = "show"
@@ -299,18 +315,22 @@ func (p *Panel[U]) mayRead(ctx context.Context, user *U, discussion *discussionC
 	return reached != nil, err
 }
 
-func (p *Panel[U]) recordDiscussionProp(ctx context.Context, resource anyResource, routeKey string) (*inertia.Prop, error) {
-	shown, err := p.recordDiscussion(ctx, resource, DiscussionKey{Route: routeKey})
-	if err != nil || shown == nil {
+func (pg *resourcePages[U]) discussionProp(r *web.Request, record any) (*inertia.Prop, error) {
+	p := pg.panel
+	if !p.discusses(pg.resource) {
+		return nil, nil
+	}
+	discussion, err := pg.resource.discussionOn(r, record, func(ability schema.RecordAbility) error {
+		return pg.authorize(r, ability, record)
+	})
+	if err != nil || discussion == nil {
 		return nil, err
 	}
-	prop := inertia.Lazy(func(ctx context.Context) (*schema.Discussion, error) {
-		current, err := p.recordDiscussion(ctx, resource, DiscussionKey{Route: routeKey})
-		if err != nil {
-			return nil, err
-		}
-		return p.discussionOf(ctx, current)
-	})
+	shown, err := p.recordContext(r, pg.resource, discussion)
+	if err != nil {
+		return nil, err
+	}
+	prop := inertia.Lazy(func(ctx context.Context) (*schema.Discussion, error) { return p.discussionOf(ctx, shown) })
 
 	return p.liveDiscussion(prop, shown), nil
 }
@@ -329,18 +349,6 @@ func (p *Panel[U]) pageDiscussionProp(ctx context.Context, page discussedPage) (
 	})
 
 	return p.liveDiscussion(prop, shown), nil
-}
-
-func (p *Panel[U]) recordPageDiscussion(ctx context.Context, resource anyResource, record any) (*inertia.Prop, error) {
-	if p.discussions.store == nil || !resource.hasDiscussions() {
-		return nil, nil
-	}
-	routeKey, err := resource.routeKeyOf(record)
-	if err != nil {
-		return nil, err
-	}
-
-	return p.recordDiscussionProp(ctx, resource, routeKey)
 }
 
 func (p *Panel[U]) discussionOf(ctx context.Context, discussion *discussionContext) (*schema.Discussion, error) {

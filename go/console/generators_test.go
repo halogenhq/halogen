@@ -168,6 +168,31 @@ func TestInstallKeepsTheUsersNotificationsWithNotifications(t *testing.T) {
 		AssertErrorOutputContains("The notifications table has its migration at `database/migrations/")
 }
 
+func TestInstallWritesTheAgentSkillOnceAndKeepsAnEditedOne(t *testing.T) {
+	client, base := application(t)
+	const register = "go run -tags halogen_dev_mcp . halogen:mcp"
+
+	client.Command("halogen:install --renderer example.com/renderer --agents").AssertSuccessful().
+		AssertErrorOutputContains("Created `.agents/skills/halogen/SKILL.md`").
+		AssertErrorOutputContains(register)
+	written := read(t, base, skillFile)
+	assertHolds(t, written, "name: halogen\n", register, "https://halogenhq.dev/llms.mdx/go/docs/main/llms.txt")
+
+	client.Command("halogen:install --renderer example.com/renderer --agents").AssertSuccessful().
+		AssertErrorOutputMissing("SKILL.md").
+		AssertErrorOutputContains(register)
+
+	edited := written + "\n## Our conventions\n\nPosts are articles.\n"
+	if err := os.WriteFile(filepath.Join(base, skillFile), []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("halogen:install --renderer example.com/renderer --agents").AssertSuccessful().
+		AssertErrorOutputContains("Left `.agents/skills/halogen/SKILL.md` as it is")
+	if kept := read(t, base, skillFile); kept != edited {
+		t.Errorf("the edited skill was written again:\n%s", kept)
+	}
+}
+
 func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
 	client, base := application(t)
 	if err := os.MkdirAll(filepath.Join(base, "models"), 0o755); err != nil {

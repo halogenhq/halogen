@@ -793,6 +793,10 @@ fn writes_the_agent_skill_once_and_keeps_an_edited_one() {
             .any(|note| matches!(note, Note::Done(done) if done.starts_with(&format!("Created {SKILL},")))),
         "{notes:?}"
     );
+    assert!(
+        matches!(notes.last(), Some(Note::Snippet(_, command)) if command == SERVER_COMMAND),
+        "{notes:?}"
+    );
 
     let notes = install(
         &project,
@@ -815,7 +819,8 @@ fn writes_the_agent_skill_once_and_keeps_an_edited_one() {
     );
     assert_eq!(project.read(SKILL), edited);
     assert!(
-        matches!(&notes[..], [Note::Warn(warning)] if warning.starts_with(&format!("Left {SKILL} as it is"))),
+        matches!(&notes[..], [Note::Warn(warning), Note::Snippet(..)]
+            if warning.starts_with(&format!("Left {SKILL} as it is"))),
         "{notes:?}"
     );
 }

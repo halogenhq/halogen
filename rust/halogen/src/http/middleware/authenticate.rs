@@ -42,7 +42,7 @@ impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
                 return Ok(laravel::inertia::location(request.full_url())?.into_response());
             }
             if self.0.auth.login.is_none() || request.expects_json() {
-                return laravel::auth::Authenticate.handle(request, next).await;
+                return boxed(|| laravel::auth::Authenticate.handle(request, next)).await;
             }
             let login = self.0.redirect_to_own_page(self.0.login_url(), StatusCode::FOUND)?;
             return detour(&request, login);

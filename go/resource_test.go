@@ -47,10 +47,11 @@ func entries(t *testing.T, policy halogen.Policy[entry, user]) *halogen.Resource
 
 func TestARecordsKeyPastJavaScriptsIntegersReachesThePageAsItsRouteKey(t *testing.T) {
 	resource := entries(t, open[entry]())
+	ctx := laraveltest.New(t, laravel.Options{}).Context()
 	// Two adjacent keys, which a JavaScript number can't tell apart.
 	for _, id := range []int64{9007199254740992, 9007199254740993} {
 		record := &entry{ID: id, Title: "Ledger"}
-		attributes, err := hooks(resource).Attributes(t.Context(), record)
+		attributes, err := hooks(resource).Attributes(ctx, record)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -63,7 +64,7 @@ func TestARecordsKeyPastJavaScriptsIntegersReachesThePageAsItsRouteKey(t *testin
 		}
 	}
 
-	attributes, err := hooks(resource).Attributes(t.Context(), &entry{ID: 42, Title: "Ledger"})
+	attributes, err := hooks(resource).Attributes(ctx, &entry{ID: 42, Title: "Ledger"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +335,7 @@ func TestAnAutosavingResourceTellsTheEditPageItsPauseAndRefusesANegativeOne(t *t
 	if err := hooks(resource).Boot(); err != nil {
 		t.Fatal(err)
 	}
-	declared, err := hooks(resource).Declared(t.Context())
+	declared, err := hooks(resource).Declared(laraveltest.New(t, laravel.Options{}).Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -362,7 +363,8 @@ func TestAFillHookChangesTheEditPageAndNotTheRecord(t *testing.T) {
 	if err := hooks(resource).Boot(); err != nil {
 		t.Fatal(err)
 	}
-	declared, err := hooks(resource).Declared(t.Context())
+	ctx := laraveltest.New(t, laravel.Options{}).Context()
+	declared, err := hooks(resource).Declared(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +373,7 @@ func TestAFillHookChangesTheEditPageAndNotTheRecord(t *testing.T) {
 	}
 
 	record := &entry{ID: 4, Title: "Ledger"}
-	attributes, err := hooks(resource).Attributes(t.Context(), record)
+	attributes, err := hooks(resource).Attributes(ctx, record)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,8 +397,9 @@ func TestAListsLabelsFromACatalogReadInTheRequestsLocale(t *testing.T) {
 	if err := hooks(resource).Boot(); err != nil {
 		t.Fatal(err)
 	}
+	ctx := laraveltest.New(t, laravel.Options{}).Context()
 	for locale, want := range map[string]string{"en": `"Entry"`, "vi": `"Bút toán"`} {
-		declared, err := hooks(resource).Declared(i18n.WithLocale(t.Context(), locale))
+		declared, err := hooks(resource).Declared(i18n.WithLocale(ctx, locale))
 		if err != nil {
 			t.Fatal(err)
 		}

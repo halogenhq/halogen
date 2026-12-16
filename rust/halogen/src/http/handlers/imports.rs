@@ -11,6 +11,7 @@ use crate::export::{owner, place};
 use crate::http::handlers::exports::files::is_id;
 use crate::http::throttle;
 use crate::import::{MAX_COLUMNS, QueuedImport, Refused, import_run, is_kept, retry_path, work_of};
+use crate::macro_support::enqueue;
 use crate::panel::AnyPanel;
 use crate::relation_manager::Managed;
 use crate::relation_manager::bind;
@@ -190,8 +191,7 @@ async fn resume<U: PanelUser>(
         return not_resumed(panel);
     }
     let is_resumed = match run.status {
-        // The `sync` queue runs the whole run inside the retry, so it gets a stack apart from the request.
-        RunStatus::Failed if laravel::task::spawn(laravel::workflow::retry(run.id)).await?? => {
+        RunStatus::Failed if enqueue(laravel::workflow::retry(run.id)).await? => {
             let label = resource.schema().declared().navigation_label;
             let label = panel.trans("imports.progress", &[("label", &label)]);
             let retry = panel.url(&retry_path(place, import));

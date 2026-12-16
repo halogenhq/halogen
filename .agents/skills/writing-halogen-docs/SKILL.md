@@ -28,7 +28,9 @@ A subject goes in Shared only when both editions would write every sentence of i
 
 The Rust edition describes the full design in the present tense. For work still to be built, read the owning spec in `roadmap/phases/` and the decisions in `roadmap/decisions.md`, and settle uncertain signatures before writing. The prose never mentions availability: `roadmap` in the front matter records unfinished work, and only the samples that need it are frozen.
 
-D60 puts AI access and OAuth (P54), the MCP server (P55), the assistant (P56), dev-time MCP (P57) and the HTTP API (P59) in v1 for both editions. P70 brings them to Go: dev-time MCP in G11, access and the two server interfaces in G12, the assistant in G13. Until Go has a feature, its headings stay on that feature's own pages, and a page that both editions need, such as policies, profile or testing, links the feature in prose.
+D60 puts AI access and OAuth (P54), the MCP server (P55), the assistant (P56) and the HTTP API (P59) in v1 for both editions. P70 brings them to Go: access and the two server interfaces in G12, the assistant in G13. Until Go has a feature, its headings stay on that feature's own pages, and a page that both editions need, such as policies, profile or testing, links the feature in prose.
+
+`halogen:mcp` searches these pages, so each build writes them as Markdown with their samples into both backends (`scripts/docs.mjs`). A page's path, its headings and its `description` are what an agent finds it by. Its includes are resolved and its front matter left out.
 
 ## Files and navigation
 

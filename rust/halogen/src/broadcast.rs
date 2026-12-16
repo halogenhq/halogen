@@ -46,6 +46,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::events::{ActionRan, BulkActionRan, RecordCreated, RecordDeleted, RecordUpdated};
+use crate::macro_support::enqueue;
 use crate::panel::AnyPanel;
 use crate::schema::props::PresenceMember;
 use crate::tenancy::Segments;
@@ -212,7 +213,7 @@ fn events_of(changes: Vec<RecordsChanged>) -> Vec<RecordsChanged> {
 // A broadcast that fails is reported, and the writes, which committed, stand.
 async fn send(events: Vec<RecordsChanged>) {
     for event in events {
-        if let Err(error) = broadcast::event(event).to_others().await {
+        if let Err(error) = enqueue(broadcast::event(event).to_others()).await {
             laravel::report(error);
         }
     }

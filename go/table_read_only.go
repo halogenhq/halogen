@@ -16,18 +16,15 @@ type readOnlyTables interface {
 }
 
 func (r *Resource[M, U]) isTableReadOnly(ctx context.Context) (bool, error) {
-	if r.list.ReadOnlyFor == nil {
-		return false, nil
+	table, err := r.tableFor(ctx)
+	if err != nil {
+		return false, err
 	}
 
-	return r.list.ReadOnlyFor(ctx)
+	return table.readOnly, nil
 }
 
-func (r *Resource[M, U]) readOnly(ctx context.Context, table *schema.Table) error {
-	readOnly, err := r.isTableReadOnly(ctx)
-	if err != nil || !readOnly {
-		return err
-	}
+func readOnlyTable(table schema.Table) schema.Table {
 	table.ReadOnly = new(true)
 	table.RecordActions, table.ToolbarActions, table.HeaderActions = []schema.ActionItem{}, []schema.ActionItem{}, []schema.ActionItem{}
 	table.EmptyStateActions = nil
@@ -42,7 +39,7 @@ func (r *Resource[M, U]) readOnly(ctx context.Context, table *schema.Table) erro
 	}
 	table.Columns = columns
 
-	return nil
+	return table
 }
 
 func (r *Resource[M, U]) emptyStateActions() ([]string, []error) {

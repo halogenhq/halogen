@@ -50,9 +50,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                                 run: run.id(),
                                 batch,
                             });
-                        // On the `sync` queue the batch's jobs run inside this step, so the step
-                        // holds its dispatch by pointer.
-                        ::halogen::macro_support::boxed(|| ::core::future::IntoFuture::into_future(pending)).await
+                        ::halogen::macro_support::enqueue(pending).await
                     })
                     .await?;
                     import.wait_for_batch(run, batch, queued).await?;
@@ -176,7 +174,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                     match resolved {
                         ::core::option::Option::Some(record) => {
                             // The update writes the file's columns alone, and the record keeps the rest.
-                            let key = route_key(&to_json(&record)?)?;
+                            let key = route_key_of(&record)?;
                             let names: ::std::vec::Vec<::std::string::String> = input.keys().cloned().collect();
                             let imported: ::std::vec::Vec<&str> =
                                 names.iter().map(::std::string::String::as_str).collect();
@@ -265,9 +263,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                 };
                 let start = ::laravel::workflow::Workflow::start(workflow).unique(import.unique_key());
                 let start = import.tokens().into_iter().fold(start, |start, token| start.claim(token));
-                // The sync queue runs the entire workflow inline, so give it a stack apart from the HTTP request.
-                let started = ::laravel::task::spawn(async move { start.await }).await??;
-                match started {
+                match ::halogen::macro_support::enqueue(start).await? {
                     ::laravel::workflow::Started::Existing(_) => {
                         import.discard().await?;
                         ::core::result::Result::Err(::halogen::import::QueuedImport::already_running::<#user>().await?)

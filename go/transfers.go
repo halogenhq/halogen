@@ -16,7 +16,6 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/registry"
-	"halogenhq.dev/halogen/schema"
 )
 
 // ExportSchema is a resource's export, such as an *export.Exporter, which
@@ -129,19 +128,6 @@ func (r *Resource[M, U]) defaultTransfers(place actionPlace) []bind.ActionItem {
 	}
 
 	return items
-}
-
-func (r *Resource[M, U]) declareTransfers(ctx context.Context, declared *schema.Resource, withheld []string) {
-	if r.export != nil {
-		declared.Table.Exporter = new(r.export.Schema(r.sheet(ctx, declared.Table, withheld)))
-	}
-	if r.imports != nil {
-		declared.Table.Importer = new(r.imports.Schema(ctx))
-	}
-}
-
-func (r *Resource[M, U]) sheet(ctx context.Context, table schema.Table, withheld []string) bind.Sheet {
-	return bind.NewSheet(ctx, table.Columns, r.export.Columns, !r.export.Unselected, withheld)
 }
 
 func (r *Resource[M, U]) authorizeExport(ctx context.Context) error {

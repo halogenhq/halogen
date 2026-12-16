@@ -5,9 +5,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"reflect"
-	"runtime"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -124,10 +124,17 @@ func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 	}
 	findings = append(findings, p.importFindings(ctx)...)
 	if err := probeFilesDisk(ctx, p.files()); err != nil {
-		findings = append(findings, fmt.Sprintf("The panel's files disk `%s` can't be written to: %v", cmp.Or(p.filesDisk, cfg.Filesystems.Default), err))
+		findings = append(findings, failedFinding(ctx, fmt.Sprintf("The panel's files disk `%s` can't be written to", cmp.Or(p.filesDisk, cfg.Filesystems.Default)), err))
 	}
 
 	return findings, nil
+}
+
+// An error may hold a connection's values, which only the log keeps.
+func failedFinding(ctx context.Context, what string, err error) string {
+	slog.WarnContext(ctx, what, "error", err)
+
+	return what + ": the application's log has the error."
 }
 
 type schemaVersioned interface {
@@ -217,7 +224,7 @@ func (p *Panel[U]) importFindings(ctx context.Context) []string {
 	exists, err := db.From(ctx).Schema().HasTable(ctx, importedRowsTable)
 	switch {
 	case err != nil:
-		findings = append(findings, "The imported_rows table can't be read: "+err.Error())
+		findings = append(findings, failedFinding(ctx, "The imported_rows table can't be read", err))
 	case !exists:
 		findings = append(findings, fmt.Sprintf("The database has no imported_rows table, which %s records its written rows in: run `halogen:install --imports` and migrate.", imports[0]))
 	}
@@ -238,7 +245,7 @@ func (p *Panel[U]) importFindings(ctx context.Context) []string {
 		exists, err := db.From(workflow).Schema().HasTable(workflow, table)
 		switch {
 		case err != nil:
-			findings = append(findings, fmt.Sprintf("The `%s` table can't be read: %v", table, err))
+			findings = append(findings, failedFinding(ctx, fmt.Sprintf("The `%s` table can't be read", table), err))
 		case !exists:
 			findings = append(findings, fmt.Sprintf("The database has no `%s` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.", table))
 		}
@@ -346,18 +353,24 @@ func (r *Resource[M, U]) policyFunctions() []doctor.Policy {
 	abilities := []struct {
 		name     string
 		function any
+		asked    bool
 	}{
-		{"viewAny", r.policy.ViewAny}, {"create", r.policy.Create}, {"view", view}, {"update", r.policy.Update},
-		{"delete", r.policy.Delete}, {"export", r.policy.Export}, {"import", r.policy.Import},
+		{"view_any", r.policy.ViewAny, true},
+		{"create", r.policy.Create, true},
+		{"view", view, true},
+		{"update", r.policy.Update, true},
+		{"delete", r.policy.Delete, true},
+		{"restore", r.policy.Restore, r.hasSoftDeletes()},
+		{"force_delete", r.policy.ForceDelete, r.hasSoftDeletes()},
+		{"export", r.policy.Export, r.export != nil},
+		{"import", r.policy.Import, r.imports != nil},
+		{"reorder", r.policy.Reorder, r.list.Reorder != nil},
 	}
-	var policy []doctor.Policy
+	policy := []doctor.Policy{}
 	for _, ability := range abilities {
-		value := reflect.ValueOf(ability.function)
-		if value.IsNil() {
-			continue
+		if ability.asked && !reflect.ValueOf(ability.function).IsNil() {
+			policy = append(policy, doctor.Policy{Ability: ability.name, Method: bind.FunctionName(ability.function)})
 		}
-		name := runtime.FuncForPC(value.Pointer()).Name()
-		policy = append(policy, doctor.Policy{Ability: ability.name, Function: name[strings.LastIndex(name, "/")+1:]})
 	}
 
 	return policy

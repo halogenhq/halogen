@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -48,30 +49,18 @@ func (pg *resourcePages[U]) relatedPage(r *web.Request, manager relationManaging
 	if err != nil {
 		return web.Fail(err)
 	}
-	resource, err := pg.schemaProp(r)
+	owner, err := wire.Record(mp.owner)
 	if err != nil {
 		return web.Fail(err)
-	}
-	owner, err := wireRecord(mp.owner)
-	if err != nil {
-		return web.Fail(err)
-	}
-	declared, err := pg.resource.declaredFor(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	columns := []string{declared.RecordRouteKeyName}
-	if declared.RecordTitleAttribute != nil {
-		columns = append(columns, *declared.RecordTitleAttribute)
 	}
 	page := pages.ResourcesRelated{
 		Title:               tab.Label,
-		Record:              project(owner, columns),
+		Record:              project(owner, pg.resource.namingColumns()),
 		Relation:            tab,
 		Breadcrumbs:         frame.breadcrumbs,
 		SubNavigation:       frame.items,
 		SubNavigationBadges: frame.badges,
-		Resource:            resource,
+		Resource:            pg.schemaProp(r),
 		IconNodes:           icons.Prop(tab, frame.items),
 	}
 	return pages.Render(page, inertia.Props{managerPrefix + tab.Name: inertia.Lazy(func(context.Context) (schema.RelationManagerTable, error) {

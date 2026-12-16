@@ -12,6 +12,8 @@ use super::group::{GroupOrder, GroupSpec};
 use super::sort::{DefaultLevel, SortTarget};
 use super::tab::Tab;
 use super::{MAX_SEARCH_LENGTH, MAX_SEARCH_TERMS, Table, TableColumn, TableFilter};
+#[cfg(feature = "dev-mcp")]
+use crate::dev_mcp::ComponentAbility;
 use crate::form::{OPTIONS_LIMIT, json_schema};
 use crate::icon_nodes;
 use crate::resource::{RecordOptions, TableQuery};
@@ -23,6 +25,27 @@ impl<M: 'static> Table<M> {
         self.columns
             .iter()
             .filter(|column| self.visibility_checked || !column.column().has_visibility_check())
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn declared(&self) -> Self {
+        Self {
+            visibility_checked: true,
+            ..self.clone()
+        }
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    pub(crate) fn abilities<U: Send + Sync + 'static>(&self) -> Vec<ComponentAbility> {
+        let columns = self.columns.iter().filter_map(|column| {
+            let column = column.column();
+            Some(ComponentAbility::column(
+                column.name(),
+                column.visible_for_method::<U>()?,
+            ))
+        });
+        let entries = self.expansion.iter().flat_map(|infolist| infolist.abilities());
+        columns.chain(entries).collect()
     }
 
     /// The columns the table shows.
@@ -626,10 +649,11 @@ impl<M: 'static> Table<M> {
             let props = &mut filter_schema.props;
             let is_set = |key: &str| props.get(key) == Some(&Value::Bool(true));
             let preloads = !is_set("searchable") || is_set("preload");
-            if filter.filter().column() == Some(relation)
-                && props.contains_key("relationship")
-                && preloads
-                && !props.contains_key("options")
+            let is_empty = match props.get("options") {
+                Some(options) => options.as_object().is_some_and(Map::is_empty),
+                None => true,
+            };
+            if filter.filter().column() == Some(relation) && props.contains_key("relationship") && preloads && is_empty
             {
                 props.insert("options".into(), Value::Object(labels.clone()));
                 if searches {

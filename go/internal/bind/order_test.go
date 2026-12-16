@@ -38,7 +38,7 @@ func dispatches() *Table {
 
 func orderOf(t *testing.T, d db.Dialect, query schema.TableQuery) []string {
 	t.Helper()
-	terms, _ := dispatches().order(d, query, "id", nil)
+	terms := dispatches().order(d, query, "id", nil)
 	order := make([]string, len(terms))
 	for i, term := range terms {
 		order[i] = term.sql + term.column
@@ -140,14 +140,18 @@ func TestASortComparesAnEnumAsTheDatabaseStoresIt(t *testing.T) {
 func TestOnlyAFullTextSearchReadsScores(t *testing.T) {
 	search, optional := "rust", "the of"
 	table := dispatches()
-	if _, scores := table.order(db.Postgres, schema.TableQuery{Search: &search}, "id", nil); scores == nil {
+	reads := func(d db.Dialect, search string) bool {
+		_, scores := joined(db.Table("dispatches"), table.order(d, schema.TableQuery{Search: &search}, "id", nil))
+		return scores
+	}
+	if !reads(db.Postgres, search) {
 		t.Error("a full-text search reads no scores")
 	}
-	if _, scores := table.order(db.MySQL, schema.TableQuery{Search: &optional}, "id", nil); scores == nil {
+	if !reads(db.MySQL, optional) {
 		t.Error("a search of words that MySQL's index may hold reads no scores")
 	}
 	table.SearchMode = schema.SearchModeContains
-	if _, scores := table.order(db.Postgres, schema.TableQuery{Search: &search}, "id", nil); scores != nil {
+	if reads(db.Postgres, search) {
 		t.Error("a search of what the columns contain reads scores")
 	}
 }

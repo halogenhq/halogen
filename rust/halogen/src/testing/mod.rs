@@ -69,6 +69,8 @@ mod contract;
 #[cfg(feature = "contract-checks")]
 mod custom_props;
 mod database_notifications;
+#[cfg(feature = "dev-mcp")]
+mod dev_mcp;
 mod discussions;
 mod email_change;
 mod events;
@@ -118,6 +120,8 @@ pub use self::collaboration::AssertsCollaboration;
 #[cfg(feature = "contract-checks")]
 pub use self::custom_props::assert_custom_props;
 pub use self::database_notifications::AssertsDatabaseNotifications;
+#[cfg(feature = "dev-mcp")]
+pub use self::dev_mcp::DevMcp;
 pub use self::discussions::{
     AssertsDiscussionBroadcasts, AssertsDiscussionMail, AssertsDiscussionNotifications, MessageInput,
 };

@@ -1,9 +1,10 @@
 package halogen
 
 import (
-	"maps"
-	"slices"
+	"encoding/json/v2"
 
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -23,7 +24,7 @@ func (r *Resource[M, U]) whole(record *M, attributes schema.ResourceRecord) (sch
 	if !r.wholeRecords {
 		return attributes, nil
 	}
-	all, err := wireRecord(record)
+	all, err := wire.Record(record)
 	if err != nil {
 		return nil, err
 	}
@@ -36,10 +37,46 @@ func (r *Resource[M, U]) whole(record *M, attributes schema.ResourceRecord) (sch
 	return attributes, nil
 }
 
-func (r *Resource[M, U]) rowColumns(record schema.ResourceRecord, columns []string) []string {
-	if r.wholeRecords {
-		return slices.Sorted(maps.Keys(record))
+// rowWriter writes a page of a list's records from the columns that the
+// list shows, or from every column when whole is set.
+type rowWriter struct {
+	list    *bind.Table
+	columns []string
+	whole   bool
+	// title adds the record's title to its row.
+	title func(row schema.ResourceRecord, record any) error
+}
+
+// write fills paginator's rows, in the order of records, pointers to the model's structs.
+func (w rowWriter) write(paginator json.Marshaler, records []any) (schema.Records, error) {
+	page, rows, err := bind.PageRecords(paginator)
+	if err != nil {
+		return schema.Records{}, err
+	}
+	writer := wire.NewWriter()
+	for i := range rows {
+		if rows[i], err = w.row(writer, records[i]); err != nil {
+			return schema.Records{}, err
+		}
 	}
 
-	return columns
+	return page, nil
+}
+
+func (w rowWriter) row(writer *wire.Writer, record any) (schema.ResourceRecord, error) {
+	var row schema.ResourceRecord
+	var err error
+	if w.whole {
+		row, err = wire.Record(record)
+	} else {
+		row, err = writer.Attributes(record, w.columns)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := w.list.Row(writer, record, row); err != nil {
+		return nil, err
+	}
+
+	return row, w.title(row, record)
 }

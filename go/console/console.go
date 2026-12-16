@@ -18,9 +18,11 @@
 // the panels, halogen:doctor, which checks the panels against the database
 // and lists their plugins, halogen:ssr, which writes what Inertia's SSR
 // server renders the panels with, and halogen:prune, which deletes the
-// panels' stale files. The application lists New, for its user type, among
-// its packages beside its panels, whose renderers the generators write for,
-// which halogen:doctor checks, halogen:ssr writes and halogen:prune cleans:
+// panels' stale files. A build with the tag halogen_dev_mcp has
+// halogen:mcp too, which answers a coding agent. The application lists New,
+// for its user type, among its packages beside its panels, whose renderers
+// the generators write for, which halogen:doctor checks, halogen:ssr writes
+// and halogen:prune cleans:
 //
 //	Packages: []laravel.Package{console.New[models.User](), admin.Panel()},
 package console
@@ -86,6 +88,7 @@ func (*Console[U]) Register(app *laravel.Registrar) error {
 		&SSR{},
 		&Prune{},
 	)
+	app.Commands(developmentCommands()...)
 
 	return nil
 }

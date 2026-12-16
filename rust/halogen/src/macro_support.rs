@@ -15,17 +15,21 @@ pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::auth::app_authentication::remaining_recovery_codes;
 pub use crate::console::default_order::{DefaultOrder, default_order};
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
+#[cfg(feature = "dev-mcp")]
+pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, policy_methods, resource_declaration};
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::model_database::{connection, is_null, quote_column, settle, text_matches, transaction};
 pub use crate::page::nested_problems;
+pub use crate::resource::attributes::{attribute_of, attributes_of};
 pub use crate::resource::conditions::{
     FilterColumns, Filtered, TypedLiteral, UntypedLiteral, column, condition, qualified, untyped,
 };
+pub use crate::resource::decisions::{Decisions, ReadRecord, decided, reading};
 pub use crate::resource::finders::{
     find_record, finds_every_key, first_record, key_value, offered_page, record_json, record_object, required_columns,
-    route_key, route_keys, select_options,
+    route_key, route_key_of, route_keys, select_options,
 };
 pub use crate::resource::list::{ListOrder, counts, cursor_page, numbered_page, simple_page};
 pub use crate::resource::order::{collation_name, nulls_key};
@@ -35,9 +39,10 @@ pub use crate::resource::trash::{DeletedAt, trashed_scope, untrashed};
 pub use crate::resource::writes::{SaveTransactions, database_transactions};
 pub use crate::resource::{
     Abilities, BoxFuture, ExposedActions, ExposedSchema, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
-    PageHeader, PageHeaders, RecordLessPage, RecordOptions, Reordering, ResourcePolicy, SavedRecord, TableActions,
-    TableQuery, Update, bound_slug, configured_labels, decode_key, edit_attributes, exposed_schema, index_attributes,
-    nested_parent, parse_key, project, registration_slug, version_token,
+    PageHeader, PageHeaders, RecordLessPage, RecordOptions, Reordering, ResourcePolicy, Revisions, SavedRecord,
+    SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, UserTable, bound_slug,
+    configured_labels, decode_key, edit_attributes, exposed_schema, index_attributes, nested_parent, parse_key,
+    registration_slug, version_token,
 };
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::check_written_cell;
@@ -51,15 +56,20 @@ pub use crate::trace::Trace;
 
 use std::any::Any;
 use std::pin::Pin;
+use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
+use laravel::config::queue::ConnectionConfig;
 use serde_json::{Map, Value};
 
 use crate::events::{Origin, PANEL};
 use crate::form::{FieldAccess, Form, FormData, FormValue, Operation, OptionFormGrant};
+use crate::http::memo;
 use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
+use crate::resource::Asker;
 use crate::schema;
+use crate::table::Table;
 use crate::{PanelUser, Resource};
 
 /// The future that `make` returns, built in a call of its own and kept on the heap, since an
@@ -74,6 +84,27 @@ where
 /// Dispatches `event`, with the listeners' futures on the heap, as [`boxed`] keeps them.
 pub fn dispatch<E: Send + Sync + 'static>(event: E) -> BoxFuture<'static, ()> {
     boxed(|| laravel::event::dispatch(event))
+}
+
+/// Awaits `dispatch`. The `sync` queue runs the job inside it, so there it takes a task of its own, whose
+/// stack isn't the request's and which a client that leaves doesn't cancel halfway.
+pub async fn enqueue<T, D>(dispatch: D) -> laravel::Result<T>
+where
+    T: Send + 'static,
+    D: IntoFuture<Output = laravel::Result<T>, IntoFuture: Send + 'static>,
+{
+    if runs_jobs_inline() {
+        return laravel::task::spawn(dispatch.into_future()).await?;
+    }
+    dispatch.await
+}
+
+fn runs_jobs_inline() -> bool {
+    let config = laravel::config();
+    matches!(
+        config.queue.connections.get(&config.queue.default),
+        Some(ConnectionConfig::Sync)
+    )
 }
 
 // `boxed` for a future that can't be named as `Send`, such as an async closure's.
@@ -192,14 +223,14 @@ pub async fn locked_form<M: 'static, U: Send + Sync + 'static>(
 
 /// How `table`'s search matches its searchable columns for the user who sees it: as its
 /// `search_mode` set it, but `Contains` for a full-text search that can't read its index.
-pub fn search_mode<M: 'static>(table: &crate::table::Table<M>) -> crate::table::SearchMode {
+pub fn search_mode<M: 'static>(table: &Table<M>) -> crate::table::SearchMode {
     table.matching_search_mode()
 }
 
 /// Gives `table` the text columns of its full-text index: its searchable columns that `is_text`
 /// tells are text, but those that the search doesn't fold, as a user who sees every column searches
 /// them.
-pub fn index_full_text<M: 'static>(table: &mut crate::table::Table<M>, is_text: impl Fn(&str) -> bool) {
+pub fn index_full_text<M: 'static>(table: &mut Table<M>, is_text: impl Fn(&str) -> bool) {
     table.index_full_text(is_text);
 }
 
@@ -210,7 +241,7 @@ pub fn milliseconds(delay: impl Into<laravel::time::ZonedDateTimeArithmetic>) ->
 
 /// The schema of a resource's `table`, whose records' title is the column `title`, which heads each
 /// record's card unless the table places its columns on the card itself.
-pub fn resource_table<M: 'static>(table: &crate::table::Table<M>, title: Option<&str>) -> schema::Table {
+pub fn resource_table<M: 'static>(table: &Table<M>, title: Option<&str>) -> schema::Table {
     table.to_titled_schema(title)
 }
 
@@ -232,9 +263,35 @@ pub async fn form_for<M: 'static, U: PanelUser>(
     form: &Form<M>,
     user: &U,
 ) -> laravel::Result<(schema::Form, FieldAccess)> {
-    let mut access = form.access(user).await?;
-    grant_option_forms(resource, form, user, &mut access).await?;
-    Ok((form.to_schema_for(&access), access))
+    let access = form_access(resource, form, user).await?;
+    Ok((form.to_schema_for(&access), FieldAccess::clone(&access)))
+}
+
+/// What `user` may do with the fields of `form`, the form of `resource`, with the option forms of its
+/// relationship selects that the related models' resources let them open. The policies answer once
+/// per request.
+pub async fn form_access<M: 'static, U: PanelUser>(
+    resource: &dyn Resource<U>,
+    form: &Form<M>,
+    user: &U,
+) -> laravel::Result<Arc<FieldAccess>> {
+    let access = async {
+        let mut access = form.access(user).await?;
+        grant_option_forms(resource, form, user, &mut access).await?;
+        Ok::<_, laravel::Error>(Arc::new(access))
+    };
+    memo::once_borrowed((form.id, Asker::of(Some(user))?), access).await
+}
+
+/// `table` as `user`, or a guest when `user` is `None`, sees it. The policies answer once per request,
+/// so the page's schema, its records, their counts, keys and files, and the actions on them all read
+/// one table.
+pub async fn table_for<M: Send + Sync + 'static, U: PanelUser>(
+    table: &Table<M>,
+    user: Option<&U>,
+) -> laravel::Result<Arc<UserTable<M>>> {
+    let seen = async { Ok::<_, laravel::Error>(Arc::new(UserTable::new(table, table.access(user).await?))) };
+    memo::once_borrowed((table.id, Asker::of(user)?), seen).await
 }
 
 /// `form`, a create option form's (see
@@ -249,19 +306,19 @@ pub fn form_of<M: 'static>(form: &(dyn Any + Send + Sync)) -> laravel::Result<&F
     })
 }
 
-/// The create page's form of `resource` as `user` may see it, as [`form_for`] gives it, starting
-/// with the values of `fill`, by field, which its URL's `fill[..]` sets: each value that `decode`
-/// reads as its column's, for a field that a create writes and that the user may see and change.
-/// Any other value is left out.
-pub async fn fill_form<M: 'static, U: PanelUser>(
+/// What `user` may do with the fields of `form` on the create page of `resource`, as [`form_access`]
+/// gives it, starting with the values of `fill`, by field, which the page's URL's `fill[..]` sets:
+/// each value that `decode` reads as its column's, for a field that a create writes and that the user
+/// may see and change. Any other value is left out.
+pub async fn fill_access<M: 'static, U: PanelUser>(
     resource: &dyn Resource<U>,
     form: &Form<M>,
     user: &U,
     fill: Map<String, Value>,
     decode: fn(&str, Value) -> Option<Value>,
-) -> laravel::Result<(schema::Form, FieldAccess)> {
-    let mut access = form.access(user).await?;
-    grant_option_forms(resource, form, user, &mut access).await?;
+) -> laravel::Result<FieldAccess> {
+    let shown = form_access(resource, form, user).await?;
+    let mut access = FieldAccess::clone(&shown);
     for (name, value) in fill {
         let mut fields = form.fields().filter(|field| field.name() == name).peekable();
         let Some(column) = fields.peek().map(|field| field.name()) else {
@@ -277,7 +334,7 @@ pub async fn fill_form<M: 'static, U: PanelUser>(
             access.fill(column, value);
         }
     }
-    Ok((form.to_schema_for(&access), access))
+    Ok(access)
 }
 
 /// Grants `user` the option forms of the relationship selects of `form` that they may change, as
@@ -378,17 +435,81 @@ fn query_text(value: Value) -> String {
 
 /// `query` with the custom filters' values that their forms' rules accept, which every read of the
 /// list validates before it filters by them.
-pub async fn validate_filters<M: 'static>(
-    table: &crate::table::Table<M>,
-    mut query: TableQuery,
-) -> laravel::Result<TableQuery> {
+pub async fn validate_filters<M: 'static>(table: &Table<M>, mut query: TableQuery) -> laravel::Result<TableQuery> {
     query.filters = table.validate_filters(query.filters).await?;
     Ok(query)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use laravel::task;
+    use laravel::testing::prelude::*;
+    use tokio::sync::Notify;
+
     use super::*;
+
+    fn on(connection: &str) -> Application {
+        Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("QUEUE_CONNECTION", connection)
+            .create()
+    }
+
+    fn sync() -> Application {
+        on("sync")
+    }
+
+    fn database() -> Application {
+        on("database")
+    }
+
+    // Drops the dispatch once its work has started, as the server drops the request of a client that left, and
+    // answers whether the work went on to its end.
+    async fn ends_without_its_request() -> bool {
+        let (started, resume) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+        let ended = Arc::new(AtomicBool::new(false));
+        let work = {
+            let (started, resume, ended) = (Arc::clone(&started), Arc::clone(&resume), Arc::clone(&ended));
+            async move {
+                started.notify_one();
+                resume.notified().await;
+                ended.store(true, Ordering::SeqCst);
+                started.notify_one();
+                Ok(())
+            }
+        };
+        task::select! {
+            _ = enqueue(work) => panic!("the dispatch waits for its work"),
+            () = started.notified() => {}
+        }
+        resume.notify_one();
+        let _ = task::timeout(1.seconds(), started.notified()).await;
+        ended.load(Ordering::SeqCst)
+    }
+
+    #[laravel::test(app = sync)]
+    async fn a_job_that_sync_runs_ends_after_its_client_left(_app: Application) {
+        assert!(ends_without_its_request().await);
+    }
+
+    #[laravel::test(app = database)]
+    async fn a_dispatch_to_a_worker_takes_no_task(_app: Application) {
+        assert!(!ends_without_its_request().await);
+    }
+
+    #[laravel::test(app = sync)]
+    async fn a_job_that_sync_runs_has_the_requests_context_and_answers_its_error(_app: Application) {
+        laravel::context::add_hidden("halogen.test", "the request's");
+        let read: Option<String> = enqueue(async { Ok(laravel::context::get_hidden("halogen.test")) })
+            .await
+            .expect("the work's answer");
+        assert_eq!(read.as_deref(), Some("the request's"));
+
+        let failed = enqueue(async { Err::<(), _>(laravel::abort_with(409, "The export failed.")) }).await;
+        assert_eq!(failed.expect_err("the work's error").status(), 409);
+    }
 
     #[test]
     fn a_create_option_form_of_another_model_names_the_form_it_was_read_as() {

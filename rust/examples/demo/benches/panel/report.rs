@@ -47,8 +47,14 @@ pub struct Case {
     pub samples: usize,
     pub p50_ms: f64,
     pub p99_ms: f64,
+    /// The median request's CPU time.
+    #[serde(default)]
+    pub cpu_ms: f64,
     /// The median request's queries.
     pub queries: usize,
+    /// How often the median request asked the panel's policies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_calls: Option<usize>,
     /// The rows that the server read for the queries of one request, on MySQL and MariaDB.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rows_read: Option<u64>,
@@ -62,6 +68,9 @@ pub struct Case {
     pub allocations: usize,
     #[serde(default)]
     pub allocated_kb: usize,
+    /// What each row of a longer page allocates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allocations_per_row: Option<usize>,
     /// The rows an export wrote.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rows: Option<u64>,
@@ -94,8 +103,8 @@ impl Report {
         Ok(())
     }
 
-    /// Where this run costs more than `baseline` on the same engine: more queries, a payload more than 5% larger, or a
-    /// heap more than 25% larger.
+    /// Where this run costs more than `baseline` on the same engine: more queries or policy calls, a payload more than
+    /// 5% larger, or a heap more than 25% larger.
     pub fn regressions(&self, baseline: &Self) -> Vec<String> {
         let mut regressions = Vec::new();
         if baseline.engine != self.engine {
@@ -104,6 +113,11 @@ impl Report {
         for (at, case, was) in self.beside(baseline) {
             if case.queries > was.queries {
                 regressions.push(format!("{at}: {} queries, up from {}", case.queries, was.queries));
+            }
+            if let (Some(calls), Some(before)) = (case.policy_calls, was.policy_calls)
+                && calls > before
+            {
+                regressions.push(format!("{at}: {calls} policy calls, up from {before}"));
             }
             if grew(case.bytes, was.bytes, SIZE_TOLERANCE) {
                 regressions.push(format!("{at}: {} bytes, up from {}", case.bytes, was.bytes));
@@ -162,23 +176,30 @@ impl Report {
                 server.join(", "),
             );
             text.push_str(
-                "| Case | Samples | p50 | p99 | Queries | Rows read | Payload | gzip | Peak heap | Allocations \
-                 | Slowest query |\n",
+                "| Case | Samples | p50 | p99 | CPU | Queries | Policy calls | Rows read | Payload | gzip | Peak heap \
+                 | Allocations | Slowest query |\n",
             );
-            text.push_str("|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|\n");
+            text.push_str("|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|---|\n");
             for case in &scale.cases {
                 let rows = case
                     .rows
                     .map(|rows| format!(" ({} rows)", thousands(rows)))
                     .unwrap_or_default();
+                let per_row = case
+                    .allocations_per_row
+                    .map(|allocations| format!(", {} a row", thousands(allocations as u64)))
+                    .unwrap_or_default();
                 let _ = writeln!(
                     text,
-                    "| {}{rows} | {} | {:.1} ms | {:.1} ms | {} | {} | {} | {} | {} | {} ({}) | {} |",
+                    "| {}{rows} | {} | {:.1} ms | {:.1} ms | {:.1} ms | {} | {} | {} | {} | {} | {} \
+                     | {} ({}){per_row} | {} |",
                     case.name,
                     case.samples,
                     case.p50_ms,
                     case.p99_ms,
+                    case.cpu_ms,
                     case.queries,
+                    case.policy_calls.map(|calls| calls.to_string()).unwrap_or_default(),
                     case.rows_read.map(thousands).unwrap_or_default(),
                     kilobytes(case.bytes),
                     kilobytes(case.gzip_bytes),
