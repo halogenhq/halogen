@@ -128,7 +128,7 @@ const RecordCard = memo(
                             onMouseUp={click}
                             onClick={click}
                             className={cn(
-                                '@container flex min-w-0 flex-col gap-2 rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-primary-subtle data-[state=selected]:bg-primary-subtle',
+                                '@container flex min-w-0 flex-col gap-2 rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-inset data-[state=selected]:border-primary',
                                 rows.tint(record, 0),
                                 state.clicks && 'cursor-pointer',
                             )}

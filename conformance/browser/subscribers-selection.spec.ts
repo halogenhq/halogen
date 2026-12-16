@@ -23,14 +23,14 @@ test('Unsubscribe on every reader that an Email search matches but one runs on t
     await expect(bar, 'a column search clears the selection').toBeHidden();
 
     await page.getByRole('checkbox', { name: 'Select page' }).check();
-    const selectAll = bar.getByRole('button', { name: /^Select all \d+ subscribers matching$/ });
+    const selectAll = bar.getByRole('button', { name: /^Select all \d+ subscribers$/ });
     const matching = Number((await selectAll.innerText()).match(/\d+/)![0]);
     await selectAll.click();
-    await expect(bar.getByRole('status')).toHaveText(`All ${matching} subscribers matching are selected.`);
+    await expect(bar.getByRole('status')).toHaveText(`All ${matching} subscribers selected`);
     const kept = await readers.first().getByRole('cell').nth(1).innerText();
     await readers.first().getByRole('checkbox', { name: 'Select row' }).uncheck();
     const run = matching - 1;
-    await expect(bar.getByRole('status')).toHaveText(`${run} of ${matching} subscribers matching are selected.`);
+    await expect(bar.getByRole('status')).toHaveText(`${run} of ${matching} subscribers selected`);
 
     await bar.getByRole('button', { name: 'Unsubscribe' }).click();
     const confirmation = page.getByRole('alertdialog', { name: `Unsubscribe (${run} subscribers)` });

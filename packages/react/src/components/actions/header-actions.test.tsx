@@ -492,8 +492,8 @@ describe('DataTableBulkBar', () => {
         expect(data).toEqual({ all: true, except: [], input: {} });
     });
 
-    it('takes the bulk actions into the selection bar, in a toolbar whose “More” menu takes those that don’t fit', () => {
-        const bulk = ['Approve', 'Mark as spam', 'Archive', 'Delete'].map((label): Action => ({
+    it('takes the bulk actions into the selection bar, outlined and destructive last, with a “More” menu for the rest', () => {
+        const bulk = ['Delete', 'Approve', 'Mark as spam', 'Archive'].map((label): Action => ({
             name: label.toLowerCase(),
             label,
             requiresConfirmation: false,
@@ -507,6 +507,7 @@ describe('DataTableBulkBar', () => {
                 .getAllByRole('button')
                 .map((button) => button.textContent || button.ariaLabel),
         ).toEqual(['Approve', 'Mark as spam', 'Archive', 'Delete selected', 'More']);
+        expect(within(actions).getByRole('button', { name: 'Approve' }).dataset.halogenButton).toBe('outline');
         expect(within(bar).getByRole('button', { name: 'Clear selection' })).not.toBeNull();
     });
 });

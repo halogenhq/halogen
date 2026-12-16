@@ -14,7 +14,7 @@ import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-me
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
 import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
-import { useResourceActions } from '@/components/actions/header-actions';
+import { isDestructive, useResourceActions } from '@/components/actions/header-actions';
 import { SelectionBar } from '@/components/patterns/selection-bar';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
@@ -168,12 +168,17 @@ export function DataTableBulkBar({
         total <= maxSelectableRecords &&
         isPageSelected;
 
-    // A toolbar's action is the row's height, and a bulk action the small one, which the selection bar pads.
+    // A toolbar's action is the row's height, and a bulk action the small one, which the selection bar pads. A bulk
+    // action is outlined, as a page's secondary actions are, and its confirmation is what fills the danger color.
     const actionItem = (action: Action, state: RecordActionState, bulk: boolean): ToolbarItem => ({
         key: action.name,
         control: (
             <ActionTrigger
-                action={{ ...action, size: action.size ?? (bulk ? 'sm' : 'md') }}
+                action={
+                    bulk
+                        ? { ...action, size: action.size ?? 'sm', outlined: true }
+                        : { ...action, size: action.size ?? 'md' }
+                }
                 state={state}
                 view="button"
                 bulk={bulk}
@@ -236,9 +241,14 @@ export function DataTableBulkBar({
         );
     }
 
-    const bulkActions = actionsOf(resource.table.toolbarActions).filter(
+    const offered = actionsOf(resource.table.toolbarActions).filter(
         (action) => !action.resourceAction && isOfferedOnPage(builtinName(action), action.name, allowed),
     );
+    // The destructive actions come last, as in a page's header.
+    const bulkActions = [
+        ...offered.filter((action) => !isDestructive(action)),
+        ...offered.filter((action) => isDestructive(action)),
+    ];
     return (
         <>
             <SelectionBar
