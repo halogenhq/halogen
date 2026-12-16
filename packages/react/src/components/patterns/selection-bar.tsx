@@ -1,6 +1,7 @@
 import { XIcon } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -36,7 +37,8 @@ export function SelectionBar({
                     {selectAll.label}
                 </Button>
             )}
-            <Toolbar items={actions} label={t('table.actions.open_bulk')} size="sm" className="flex-1 justify-end" />
+            {actions.length > 0 && <Separator orientation="vertical" className="my-1.5" />}
+            <Toolbar items={actions} label={t('table.actions.open_bulk')} size="sm" className="flex-1" />
             <Button
                 variant="ghost"
                 size="icon-sm"

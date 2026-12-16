@@ -103,6 +103,7 @@
                 ["ring", "sidebar"],
                 ["ring", "primary-subtle"],
                 ["primary", "primary-subtle"],
+                ["primary", "inset"],
                 ["primary", "card"],
                 ["success", "card"],
                 ["info", "card"],
