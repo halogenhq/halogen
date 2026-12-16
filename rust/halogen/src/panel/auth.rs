@@ -125,9 +125,13 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
 
     /// Lets users who forgot their password reset it, from a "Forgot password?" link on the login
     /// page: `{panel}/forgot-password` emails a link to `{panel}/reset-password/{token}` to the user
-    /// who logs in as the address given, when the panel's access rule lets them in. Every request
-    /// gets the same answer, so the page doesn't tell who has an account, and a failure to queue the
-    /// email is reported rather than answered.
+    /// with the address given, when the panel's access rule lets them in. Every request gets the same
+    /// answer, so the page doesn't tell who has an account, and a failure to queue the email is reported
+    /// rather than answered.
+    ///
+    /// Both pages ask for an email address, whatever the users log in with. Laravel finds the user with
+    /// `UserProvider::find_by_email`, which a provider of the application's own implements when its
+    /// `LOGIN_FIELD` isn't `email`.
     ///
     /// The email is laravel-rust's `ResetPasswordEmail`, which the queue sends, so a worker must run,
     /// and the user type must convert into a mail [`Address`]. A link works once, for 60 minutes, and
@@ -173,8 +177,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// login page. The sign-up logs the new user in; with
     /// [`email_verification`](Self::email_verification), it sends them a link and keeps them on the
     /// prompt, so they open the panel only once their address is verified. Two sign-ups a minute from
-    /// one address, and two for one login, are allowed, and each dispatches
-    /// [`Registered`](crate::events::Registered).
+    /// one address, and two for one login, are allowed, and each dispatches Laravel's own `Registered`
+    /// and [`Registered`](crate::events::Registered).
     pub fn registration<P: Registration<User = U>>(mut self) -> Self {
         self.checks.sets("registration");
         self.auth.registration = Some(routes::registration::<P, I>);
@@ -219,8 +223,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// ```
     ///
     /// Each provider's button shows once its client ID and secret are configured, and leads to
-    /// `{panel}/auth/{provider}/redirect`; the provider sends the user back to
-    /// `{panel}/auth/{provider}/callback`, which its `*_REDIRECT_URI` names. The user type's
+    /// `{panel}/auth/{provider}/redirect`; the provider sends the user back to the panel's own
+    /// `{panel}/auth/{provider}/callback`, which its OAuth app must allow. The user type's
     /// [`HasSocialLogin`] links the provider's profile to a user, then the panel's access rule and the
     /// user's second factor follow, as after a password, throttled as the login is.
     ///

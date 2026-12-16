@@ -20,7 +20,7 @@ func TestASecurityEventIsLoggedAtItsKindsLevel(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
 	for i, want := range []string{
 		`level=WARN msg="Panel login failed" panel=/admin login=an@example.com ip=203.0.113.7`,
-		`level=INFO msg="Panel login" panel=/admin actor=7 ip=203.0.113.7`,
+		`level=INFO msg="Panel login" panel=/admin actor=7 ip=203.0.113.7 remembered=false`,
 		`level=WARN msg="Panel authorization denied" panel=/admin actor=7 method=PATCH path=/admin/posts/42`,
 	} {
 		if i >= len(lines) || !strings.HasSuffix(lines[i], want) {

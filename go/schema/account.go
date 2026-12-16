@@ -28,7 +28,7 @@ type AuthRegisterProps struct {
 type AuthRequestPasswordResetProps struct {
 	SharedProps
 
-	// Form is the form, which asks for the login unless the page sets other fields.
+	// Form is the form, which asks for the email address unless the page sets other fields.
 	Form Form `json:"form"`
 	// LoginURL is the login page, which the page links back to.
 	LoginURL string `json:"loginUrl"`
@@ -41,13 +41,13 @@ type AuthRequestPasswordResetProps struct {
 type AuthResetPasswordProps struct {
 	SharedProps
 
-	// Form is the form: the login, read-only, the new password and its confirmation, unless the page
-	// sets other fields.
+	// Email is the email address that the link was sent to, from the link.
+	Email string `json:"email"`
+	// Form is the form: the email address, read-only, the new password and its confirmation, unless
+	// the page sets other fields.
 	Form Form `json:"form"`
 	// IsExpired is whether the link no longer works: it was used, replaced or is over an hour old.
 	IsExpired bool `json:"isExpired"`
-	// Login is the login of the account that the link resets, from the link.
-	Login string `json:"login"`
 	// RequestPasswordResetURL is the page that asks for a new link, which an expired link's page
 	// offers.
 	RequestPasswordResetURL string `json:"requestPasswordResetUrl"`

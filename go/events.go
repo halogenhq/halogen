@@ -15,6 +15,14 @@ import (
 // with the panel, the user's key or the login typed, and the address, but
 // never a password or a record's values. halogentest's AssertWriteEvent and
 // AssertSecurityEvent assert them on Laravel's event fake.
+//
+// Beside them, the panel dispatches Laravel's own events of package auth,
+// once for each login, sign-up and reset, so that a listener of the
+// application's hears the panel's as it hears the website's. A login attempt
+// dispatches auth.AttemptingLogin, then auth.LoggedIn or auth.LoginFailed,
+// and one over the throttle auth.LoginThrottled alone. A sign-up dispatches
+// auth.Registered, then auth.LoggedIn. An impersonation dispatches none of
+// them, since nobody logged in.
 
 var masked = jsontext.Value(`"[redacted]"`)
 
@@ -95,11 +103,15 @@ type Lockout struct {
 	IP    string
 }
 
-// LoggedIn is a user who logged in to the panel.
+// LoggedIn is a user who logged in to the panel, or who came back to it with
+// a remember cookie after their session ended.
 type LoggedIn struct {
 	Panel string
 	Actor string
 	IP    string
+	// Remembered is whether a remember cookie logged the user in. It is
+	// false for the login that asked for the cookie.
+	Remembered bool
 }
 
 // LoggedOut is a user who logged out of the panel.
@@ -156,7 +168,7 @@ func (e Lockout) log(ctx context.Context) {
 }
 
 func (e LoggedIn) log(ctx context.Context) {
-	slog.InfoContext(ctx, "Panel login", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
+	slog.InfoContext(ctx, "Panel login", "panel", e.Panel, "actor", e.Actor, "ip", e.IP, "remembered", e.Remembered)
 }
 
 func (e LoggedOut) log(ctx context.Context) {
@@ -164,7 +176,7 @@ func (e LoggedOut) log(ctx context.Context) {
 }
 
 func (e PasswordResetRequested) log(ctx context.Context) {
-	slog.InfoContext(ctx, "Panel password reset requested", "panel", e.Panel, "login", e.Login, "ip", e.IP)
+	slog.InfoContext(ctx, "Panel password reset requested", "panel", e.Panel, "email", e.Email, "ip", e.IP)
 }
 
 func (e PasswordReset) log(ctx context.Context) {

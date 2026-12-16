@@ -1162,9 +1162,11 @@ pub(super) async fn option_labels<U: PanelUser>(
         let Some(value) = record.get(name) else {
             continue;
         };
-        if fields
+        // A form may declare the column twice, such as a hidden field that fills it on create beside the select that
+        // shows it on edit.
+        if !fields
             .iter()
-            .any(|field| field.name() == name && field.is_hidden_on(operation))
+            .any(|field| field.name() == name && !field.is_hidden_on(operation))
         {
             continue;
         }
@@ -1367,7 +1369,7 @@ pub(super) fn respond_with<U: PanelUser, T>(
                 Some(detail) => toast.body(detail),
                 None => toast,
             }),
-        _ => notifications.message(error.to_string()),
+        _ => notifications.message(laravel::errors::public_message(&error)),
     };
     let Some(toast) = toast else {
         return Err(error);

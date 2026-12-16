@@ -1,11 +1,13 @@
 use laravel::auth::{Auth, social};
+use laravel::config::social::Credentials;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 
 use crate::auth::HasSocialLogin;
 use crate::auth::multi_factor_authentication;
 use crate::auth::social::Provider;
-use crate::events::{Lockout, LoggedIn, LoginFailed, dispatch_security};
+use crate::events::{LoggedIn, dispatch_security};
+use crate::http::handlers::auth::Attempt;
 use crate::http::handlers::{dashboard, multi_factor_challenge};
 use crate::panel::AnyPanel;
 use crate::{Notification, Panel, Status};
@@ -23,7 +25,7 @@ pub(crate) async fn redirect<U: HasSocialLogin, I: PanelId>(
     Params(provider): Params<String>,
 ) -> laravel::Result<Redirect> {
     let provider = offered(&panel, &provider)?;
-    social::provider(provider.name().to_owned())
+    login_with(&panel, provider)
         .scopes(provider.scopes.iter().cloned())
         .redirect()
 }
@@ -36,7 +38,7 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
 ) -> laravel::Result<Redirect> {
     let provider = offered(&panel, &provider)?;
     let login = panel.login_url();
-    let profile = match social::user(provider.name().to_owned()).await {
+    let profile = match login_with(&panel, provider).user().await {
         Ok(profile) => profile,
         Err(social::Error::Denied) => {
             notify(&panel, "auth.social.cancelled")?;
@@ -46,35 +48,30 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
     };
     let ip = request.ip().to_string();
     let account = format!("{}:{}", profile.provider, profile.id);
-    let path = panel.path.to_string();
+    let attempt = Attempt {
+        panel: &panel.path,
+        login: &account,
+        ip: request.ip(),
+    };
     let buckets = [
         (format!("halogen.login:{account}|{ip}"), LOGIN_LIMIT),
         (format!("halogen.login.ip:{ip}"), panel.auth.login_rate_limit),
     ];
     for (key, limit) in &buckets {
-        if rate_limit::check(key, *limit).await?.is_err() {
-            dispatch_security(Lockout {
-                panel: path.clone(),
-                login: account.clone(),
-                ip: ip.clone(),
-            })
-            .await;
+        if let Err(too_many) = rate_limit::check(key, *limit).await? {
+            attempt.lock_out(&too_many).await;
             notify(&panel, "auth.social.throttled")?;
             return Ok(Redirect::to(login));
         }
     }
+    attempt.begin(false).await;
     let user = match U::find_for_social_login(&profile).await? {
         Some(user) if panel.access.rule.check(&user).await?.allowed() => user,
-        _ => {
+        denied => {
             for (key, limit) in &buckets {
                 rate_limit::hit(key, *limit).await?;
             }
-            dispatch_security(LoginFailed {
-                panel: path,
-                login: account,
-                ip,
-            })
-            .await;
+            attempt.fail(denied).await;
             notify(&panel, "auth.social.failed")?;
             return Ok(Redirect::to(login));
         }
@@ -89,9 +86,10 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
     }
     auth.login(&user).await?;
     dispatch_security(LoggedIn {
-        panel: path,
+        panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
         ip,
+        remembered: false,
     })
     .await;
     Ok(Redirect::intended(dashboard::show::<U, I>, ()))
@@ -104,6 +102,19 @@ fn offered<'a, U: PanelUser>(panel: &'a AnyPanel<U>, name: &str) -> laravel::Res
         .as_ref()
         .and_then(|social| social.providers.iter().find(|provider| provider.name() == name))
         .ok_or_else(|| laravel::abort(404))
+}
+
+// The panel names its own callback, so that each panel may offer the same provider. Without a client, Laravel answers
+// with a `404` and logs the variables to set.
+fn login_with<U: PanelUser>(panel: &AnyPanel<U>, provider: &Provider) -> social::PendingRedirect {
+    let login = social::provider(provider.name().to_owned());
+    match laravel::config().social.client(provider.name()) {
+        Some(client) => login.client(Credentials {
+            redirect: Some(panel.url(&format!("/auth/{}/callback", provider.name()))),
+            ..client.clone()
+        }),
+        None => login,
+    }
 }
 
 fn notify<U: PanelUser>(panel: &AnyPanel<U>, key: &str) -> laravel::Result<()> {

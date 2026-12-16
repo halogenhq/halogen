@@ -159,7 +159,7 @@ The body repeats the URL as `{ "run": "..." }`. `GET` at that URL reads the run:
 
 ## Errors
 
-Every error is RFC 9457's `application/problem+json`, with the status's reason as its `title` and, for a client error, a `detail`:
+Every error is RFC 9457's `application/problem+json`, with the status's reason as its `title` and the error's public message, as Laravel words it, in `detail`:
 
 ```json
 {
@@ -169,6 +169,8 @@ Every error is RFC 9457's `application/problem+json`, with the status's reason a
   "errors": [{ "detail": "The shipping country field is required.", "pointer": "/shipping_country" }]
 }
 ```
+
+The public message is what the error's author wrote for the user, without the context that a developer added to it. A server's failure tells its message only under `APP_DEBUG`, or when it was raised for the user with a message of its own, so in production it has no `detail`. A detail that would only repeat the status's reason is left out.
 
 A `422` holds one entry per failed input, its `pointer` a JSON Pointer (RFC 6901) into the body: `/shipping_country`, an action's `/input/note`, a selection's `/selection/filters/status`. An entry without a pointer is a failure of the request as a whole. A `412` carries `record`.
 

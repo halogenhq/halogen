@@ -445,3 +445,27 @@ pub mod plugins_add_providers {
     }
     //#endregion upgrade/0-4/plugin-providers-after
 }
+
+pub mod resets_go_by_email {
+    //#region upgrade/0-4/password-resets-after
+    use halogen::auth::{ResetPassword, ResetPasswordFields};
+    use halogen::form::Form;
+
+    use crate::models::User;
+
+    pub struct NewPassword;
+
+    impl ResetPassword for NewPassword {
+        type User = User;
+        type Data = ();
+
+        fn form(form: Form<()>, fields: ResetPasswordFields<()>) -> Form<()> {
+            form.components((
+                fields.email,
+                fields.password.helper_text("Choose a strong password."),
+                fields.password_confirmation,
+            ))
+        }
+    }
+    //#endregion upgrade/0-4/password-resets-after
+}

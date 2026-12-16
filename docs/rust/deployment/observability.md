@@ -45,9 +45,9 @@ Use the panel and the actor or login to connect events. Configure [proxy trust](
 |---|---|---|---|
 | `LoginFailed` | Credentials, admission or custom authentication refused | Login, IP | `warn` |
 | `Lockout` | Login or address throttle reached | Login, IP | `warn` |
-| `LoggedIn` | Sign-in succeeded | Actor, IP | `info` |
+| `LoggedIn` | Sign-in succeeded, or a remember cookie brought the user back | Actor, IP, `remembered` | `info` |
 | `LoggedOut` | User signed out | Actor | `info` |
-| `PasswordResetRequested` | Reset link requested, even for an unknown account | Login, IP | `info` |
+| `PasswordResetRequested` | Reset link requested, even for an unknown address | Email, IP | `info` |
 | `PasswordReset` | Reset link used | Actor, IP | `info` |
 | `PasswordConfirmed` | Identity confirmed | Actor, IP | `info` |
 | `PasswordConfirmationFailed` | Password, code or passkey refused | Actor, IP | `warn` |

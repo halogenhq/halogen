@@ -731,11 +731,11 @@
                 },
                 {
                     "const": "requestPasswordResetFormBefore",
-                    "description": "Above the form that asks for the login whose password to reset."
+                    "description": "Above the form that asks for the email address whose password to reset."
                 },
                 {
                     "const": "requestPasswordResetFormAfter",
-                    "description": "Below the form that asks for the login whose password to reset."
+                    "description": "Below the form that asks for the email address whose password to reset."
                 },
                 {
                     "const": "resetPasswordFormBefore",

@@ -36,9 +36,9 @@
 //! |---|---|---|
 //! | [`LoginFailed`] | A login with a wrong password or an unknown login, or by a user the panel denies | `warn` |
 //! | [`Lockout`] | A login over the throttle of its login or of its address | `warn` |
-//! | [`LoggedIn`] | A login | `info` |
+//! | [`LoggedIn`] | A login, or a remember cookie that logged its user in again | `info` |
 //! | [`LoggedOut`] | A logout | `info` |
-//! | [`PasswordResetRequested`] | A request for a reset link, whether or not the login has an account | `info` |
+//! | [`PasswordResetRequested`] | A request for a reset link, whether or not the address has an account | `info` |
 //! | [`PasswordReset`] | A new password set through a reset link | `info` |
 //! | [`AuthorizationDenied`] | A `403` to a logged-in user, or a denied save that goes back to its form | `warn` |
 //! | [`ExportDownloaded`] | The download of a streamed export or of a queued export's file | `info` |
@@ -58,6 +58,18 @@
 //!
 //! They run their listeners as they are dispatched, outside any transaction. A listener that fails
 //! is reported, and the request goes on.
+//!
+//! Beside them, the panel dispatches Laravel's own events, `laravel::auth::events`, once for each
+//! login, sign-up and reset, so that a listener of the application's hears the panel's as it hears the
+//! website's:
+//!
+//! - A login attempt dispatches `AttemptingLogin`, then `LoggedIn` or `LoginFailed`, and one over the
+//!   throttle dispatches `LoginThrottled` alone. A login through a provider carries the provider's ID
+//!   for the user, such as `github:1234`. `LoginFailed` names its user only when the panel's access rule
+//!   denied one, since Laravel doesn't tell a package whose password was wrong.
+//! - A sign-up dispatches `Registered`, then `LoggedIn`.
+//! - Starting and stopping an impersonation dispatch `LoggedIn`, as any use of Laravel's guard does.
+//!   The hidden context holds [`ACTOR`] then, and at no other login of the panel's.
 
 use laravel::context::Context;
 use laravel::event::Event;
@@ -283,7 +295,8 @@ impl SecurityEvent for Lockout {
     }
 }
 
-/// A user logged in to the panel. Logged at `info`.
+/// A user logged in to the panel, or came back to it with a remember cookie after their session ended.
+/// Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct LoggedIn {
     /// The path of the panel, such as `/admin`.
@@ -292,11 +305,20 @@ pub struct LoggedIn {
     pub actor: Value,
     /// The client's IP address.
     pub ip: String,
+    /// Whether a remember cookie logged the user in. It is `false` for the login that asked for the
+    /// cookie.
+    pub remembered: bool,
 }
 
 impl SecurityEvent for LoggedIn {
     fn log(&self) {
-        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel login");
+        tracing::info!(
+            panel = %self.panel,
+            actor = %self.actor,
+            ip = %self.ip,
+            remembered = self.remembered,
+            "Panel login"
+        );
     }
 }
 
@@ -315,21 +337,21 @@ impl SecurityEvent for LoggedOut {
     }
 }
 
-/// A guest asked for a password reset link for a login, which the panel answers alike whether or not
-/// an account has it. Logged at `info`.
+/// A guest asked for a password reset link for an email address, which the panel answers alike whether
+/// or not an account has it. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct PasswordResetRequested {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
-    /// The login typed, such as an email address.
-    pub login: String,
+    /// The email address typed.
+    pub email: String,
     /// The client's IP address.
     pub ip: String,
 }
 
 impl SecurityEvent for PasswordResetRequested {
     fn log(&self) {
-        tracing::info!(panel = %self.panel, login = %self.login, ip = %self.ip, "Panel password reset requested");
+        tracing::info!(panel = %self.panel, email = %self.email, ip = %self.ip, "Panel password reset requested");
     }
 }
 
@@ -760,9 +782,13 @@ impl SecurityEvent for AiGrantRefused {
     }
 }
 
-// A listener that fails is reported, so that the request goes on.
 pub(crate) async fn dispatch_security<E: SecurityEvent>(event: E) {
     event.log();
+    dispatch_reported(event).await;
+}
+
+// A listener that fails is reported, so that the request goes on.
+pub(crate) async fn dispatch_reported<E: Send + Sync + 'static>(event: E) {
     if let Err(error) = dispatch(event).await {
         laravel::report(error);
     }

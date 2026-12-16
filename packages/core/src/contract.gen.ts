@@ -2806,7 +2806,7 @@ export type AuthRegisterProps = SharedProps & {
     url: string;
 };
 /**
- * The props of the page that asks for the login of the account whose password to reset,
+ * The props of the page that asks for the email address of the account whose password to reset,
  * `Halogen/Auth/RequestPasswordReset`.
  *
  * This interface was referenced by `HalogenContractV1Pages`'s JSON-Schema
@@ -2814,7 +2814,7 @@ export type AuthRegisterProps = SharedProps & {
  */
 export type AuthRequestPasswordResetProps = SharedProps & {
     /**
-     * The form, which asks for the login unless the page sets other fields.
+     * The form, which asks for the email address unless the page sets other fields.
      */
     form: Form;
     /**
@@ -2834,18 +2834,18 @@ export type AuthRequestPasswordResetProps = SharedProps & {
  */
 export type AuthResetPasswordProps = SharedProps & {
     /**
-     * The form: the login, read-only, the new password and its confirmation, unless the page sets
-     * other fields.
+     * The email address that the link was sent to, from the link.
+     */
+    email: string;
+    /**
+     * The form: the email address, read-only, the new password and its confirmation, unless the page
+     * sets other fields.
      */
     form: Form;
     /**
      * Whether the link no longer works: it was used, replaced or is over an hour old.
      */
     isExpired: boolean;
-    /**
-     * The login of the account that the link resets, from the link.
-     */
-    login: string;
     /**
      * The page that asks for a new link, which an expired link's page offers.
      */

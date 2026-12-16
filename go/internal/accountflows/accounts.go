@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -16,6 +17,7 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
+	"go.laravel.com/str"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/accounts"
@@ -60,8 +62,8 @@ type Services[U auth.Authenticatable] struct {
 	Notify           func(ctx context.Context, toast schema.Notification)
 	PasswordField    func(ctx context.Context, name, key string) *schema.TextInput
 	AfterPassword    func(r *web.Request, user *U, remember bool) *web.Response
-	LoginFailed      func(r *web.Request, login string)
-	Lockout          func(r *web.Request, login string)
+	LoginFailed      func(r *web.Request, login string, user *U)
+	LockedOut        func(r *web.Request, login string, retryAfter time.Duration)
 	Verification     bool
 	Verify           func(r *web.Request)
 	RedirectIntended func(r *web.Request) *web.Response
@@ -157,7 +159,18 @@ func limitLink(r *web.Request, scope, panel, id string) error {
 
 func dispatch(r *web.Request, e any) {
 	slog.InfoContext(r, "Panel account event", "event", fmt.Sprintf("%T", e), "details", e)
+	dispatchUnlogged(r, e)
+}
+
+// An event of Laravel's may hold the user, whose password hash the log never sees.
+func dispatchUnlogged(r *web.Request, e any) {
 	if err := event.Dispatch(r, e); err != nil {
 		r.Report(err)
 	}
+}
+
+// LoginKey is what a throttle counts a login by, as Laravel's does, so that
+// the other spellings of a login that a database matches share its limit.
+func LoginKey(login string) string {
+	return strings.ToLower(str.ASCII(strings.TrimSpace(login)))
 }
