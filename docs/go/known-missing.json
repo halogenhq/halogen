@@ -82,17 +82,9 @@
       "phase": "P70"
     },
     {
-      "page": "infolists/entry-basics",
-      "phase": "P70"
-    },
-    {
-      "page": "infolists/image-entry",
-      "phase": "P70"
-    },
-    {
       "page": "infolists/text-entry",
       "phase": "P70",
-      "reason": "a relationship entry loads with no related resource's scope or view_any, which no task owns yet"
+      "reason": "TextEntry has no FileAttachmentsDisk or FileAttachmentsVisibility, which resolve the images that a rich text's data-id names on the View page (T70.14)"
     },
     {
       "page": "integrations/access",

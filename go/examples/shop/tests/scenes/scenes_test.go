@@ -60,6 +60,7 @@ import (
 	validation "shop/docs/forms/validation/admin"
 	codeentry "shop/docs/infolists/code-entry/admin"
 	colorentry "shop/docs/infolists/color-entry/admin"
+	entrybasics "shop/docs/infolists/entry-basics/admin"
 	iconentry "shop/docs/infolists/icon-entry/admin"
 	keyvalueentry "shop/docs/infolists/key-value-entry/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
@@ -237,6 +238,12 @@ var scenes = map[string]func() resource{
 	"forms/validation/2":            order(validation.ShippedAtForm),
 	"infolists/code-entry/1":        productInfolist(codeentry.StructuredDataInfolist),
 	"infolists/color-entry/1":       productInfolist(colorentry.ColorsInfolist),
+	"infolists/entry-basics/1":      productInfolist(entrybasics.ProductInfolist),
+	"infolists/entry-basics/2":      productInfolist(entrybasics.SKUInfolist),
+	"infolists/entry-basics/4":      productInfolist(entrybasics.NameBesidePriceInfolist),
+	"infolists/entry-basics/5":      productInfolist(entrybasics.NameInSecondColumnInfolist),
+	"infolists/entry-basics/6":      productInfolist(entrybasics.NameFirstInfolist),
+	"infolists/entry-basics/16":     productInfolist(entrybasics.ThreeColumnsInfolist),
 	"infolists/icon-entry/1":        productInfolist(iconentry.StatusInfolist),
 	"infolists/icon-entry/4":        productInfolist(iconentry.FeaturedInfolist),
 	"infolists/icon-entry/5":        productInfolist(iconentry.StarredInfolist),
