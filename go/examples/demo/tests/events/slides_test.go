@@ -76,7 +76,7 @@ func TestUploadedSlidesJoinTheMeetupsUnderTheirOwnNames(t *testing.T) {
 	edit := organiser.Get("/admin/forge/meetups/" + itoa(rust.ID) + "/edit").AssertOK()
 	link := func(prop string) string { return edit.Prop[map[string]map[string]string](prop)["slides"][path] }
 	client.Get(link("downloadUrls")).AssertOK().AssertDownload("Async Rust.pdf").AssertHeader("Content-Type", "application/pdf")
-	client.Get(link("fileUrls")).AssertOK().AssertHeaderMissing("Content-Disposition")
+	client.Get(link("fileUrls")).AssertOK().AssertHeaderContains("Content-Disposition", "inline")
 }
 
 func TestAnActionsUploadServesThatActionAlone(t *testing.T) {

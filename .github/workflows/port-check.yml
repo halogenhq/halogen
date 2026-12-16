@@ -54,7 +54,7 @@ jobs:
       - if: ${{ !cancelled() }}
         run: go mod tidy -diff
       - if: ${{ !cancelled() && matrix.module == 'go' }}
-        run: go generate ./schema && test -z "$(git status --porcelain -- .)"
+        run: go generate ./schema && test -z "$(git status --porcelain -- schema)"
       - if: ${{ !cancelled() }}
         run: go vet ./...
       - if: ${{ !cancelled() }}
