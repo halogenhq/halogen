@@ -2,7 +2,7 @@
 //! the action stands: a record's row, the modal it opens from, the list's selection, a dashboard and
 //! the user menu. Each request is authorized as the run is, runs nothing and writes no session.
 
-use halogen::action::{Actions, BulkActions, FooterAction, PageAction, PageActions, UserMenuAction};
+use halogen::action::{Actions, BulkActions, FooterAction, PageAction, PageActions, PanelAction};
 use halogen::form::{Form, FormState, TextInput};
 use halogen::i18n::Label;
 use halogen::store::{Capability, RecordStore};
@@ -171,7 +171,7 @@ impl PageAction<Desk> for Stamp {
     }
 }
 
-impl UserMenuAction<User> for Stamp {
+impl PanelAction<User> for Stamp {
     type Input = StampInput;
 
     fn definition(definition: ActionDefinition<(), StampInput>) -> ActionDefinition<(), StampInput> {

@@ -91,9 +91,10 @@ impl Api {
         self
     }
 
-    /// Serves the header action `A` of one of the panel's pages at `POST {panel}/api/actions/{name}`,
-    /// under the page's access check and the action's own. The panel fails to boot when no page of
-    /// its runs `A`, or when several do.
+    /// Serves at `POST {panel}/api/actions/{name}` the action `A` that the panel adds with
+    /// [`Panel::action`](crate::Panel::action), or the one of a page's header, under the page's access
+    /// check and the action's own. The panel fails to boot when neither has `A`, or when several places
+    /// do.
     #[must_use]
     pub fn action<A: ActionName>(mut self) -> Self {
         if !self.actions.contains(&A::NAME) {

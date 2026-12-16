@@ -127,12 +127,12 @@ type Provider interface {
 	Verify(ctx context.Context, challenge Challenge, answer string) (bool, error)
 	// Actions binds the actions with which the provider manages itself, none
 	// for a provider without any.
-	Actions() []MenuAction
+	Actions() []PanelAction
 }
 
-// MenuAction is an action of the user menu's kind.
-type MenuAction interface {
-	BindMenuAction(target bind.ActionTarget) (*bind.Action, error)
+// PanelAction is an action of the panel, which runs for the logged-in user.
+type PanelAction interface {
+	BindPanelAction(target bind.ActionTarget) (*bind.Action, error)
 }
 
 // Challenge is the accounts.Challenge of a user that the panel holds.

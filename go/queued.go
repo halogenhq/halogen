@@ -219,45 +219,36 @@ func endedRunKey(run string) string {
 	return names.CacheKey("halogen.queued-run.ended", run)
 }
 
-// programRun is where a run stands, as a program reads it.
-type programRun struct {
-	ID       string                 `json:"id"`
-	Action   string                 `json:"action"`
-	Status   string                 `json:"status"`
-	Progress int                    `json:"progress"`
-	Records  []schema.RecordOutcome `json:"records,omitzero"`
-}
-
 // findRun answers the run of the batch id that the request's user started in the request's panel and tenant, and
 // false for any other.
-func (p *panel) findRun(r *web.Request, id string) (programRun, bool, error) {
+func (p *panel) findRun(r *web.Request, id string) (schema.RunStatus, bool, error) {
 	started, ok, err := cache.Get[startedRun](r, startedRunKey(id))
 	if err != nil || !ok {
-		return programRun{}, false, err
+		return schema.RunStatus{}, false, err
 	}
 	if started.Owner != auth.ID(r) || started.Workplace != originOf(r, p, "").workplace() {
-		return programRun{}, false, nil
+		return schema.RunStatus{}, false, nil
 	}
 	records, ended, err := cache.Get[[]schema.RecordOutcome](r, endedRunKey(started.Run))
 	if err != nil {
-		return programRun{}, false, err
+		return schema.RunStatus{}, false, err
 	}
 	batch, found, err := queue.FindBatch(r, queue.BatchID(id))
 	if err != nil {
-		return programRun{}, false, err
+		return schema.RunStatus{}, false, err
 	}
 	cancelled := found && batch.CancelledAt != nil
-	state := programRun{ID: id, Action: started.Action, Status: "finished", Progress: 100}
+	state := schema.RunStatus{ID: id, Action: started.Action, Status: schema.RunStateFinished, Progress: 100}
 	switch {
 	case ended || !found:
 		if cancelled {
-			state.Status = "cancelled"
+			state.Status = schema.RunStateCancelled
 		}
 		state.Records = records
 	case cancelled:
-		state.Status, state.Progress = "cancelled", batch.Progress()
+		state.Status, state.Progress = schema.RunStateCancelled, batch.Progress()
 	default:
-		state.Status, state.Progress = "queued", batch.Progress()
+		state.Status, state.Progress = schema.RunStateQueued, batch.Progress()
 	}
 
 	return state, true, nil

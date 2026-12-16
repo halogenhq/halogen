@@ -96,7 +96,7 @@ A denied submit leaves the page read-only and skips its handler. Restrict page a
 |---|---|
 | `Action<R>` | User and record |
 | `BulkAction<R>`, `BulkCollectionAction<R>` | User and each selected record |
-| `ResourceAction<R>`, `PageAction<P>`, `UserMenuAction<U>` | User |
+| `ResourceAction<R>`, `PageAction<P>`, `PanelAction<U>` | User |
 | `FormAction<M>` | User and optional record, absent on Create |
 
 Each trait above requires authorization. Execution checks scoped records again. Bulk actions handle denied records according to their contract.

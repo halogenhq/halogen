@@ -6,7 +6,7 @@
 
 use std::sync::{LazyLock, Mutex};
 
-use halogen::action::UserMenuAction;
+use halogen::action::PanelAction;
 use halogen::auth::{
     Challenge, ChallengeInput, MultiFactorAuthentication, MultiFactorAuthenticationProvider, Prepared, ProviderActions,
 };
@@ -86,7 +86,7 @@ struct SmsCode {
 #[derive(Action)]
 struct SetUpSms;
 
-impl UserMenuAction<User> for SetUpSms {
+impl PanelAction<User> for SetUpSms {
     type Input = SmsCode;
 
     fn definition(definition: ActionDefinition<(), SmsCode>) -> ActionDefinition<(), SmsCode> {
@@ -118,7 +118,7 @@ impl UserMenuAction<User> for SetUpSms {
 #[derive(Action)]
 struct DisableSms;
 
-impl UserMenuAction<User> for DisableSms {
+impl PanelAction<User> for DisableSms {
     type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {

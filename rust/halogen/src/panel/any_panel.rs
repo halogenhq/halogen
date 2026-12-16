@@ -531,6 +531,7 @@ impl<U> Clone for AnyPanel<U> {
             resource_slugs: self.resource_slugs.clone(),
             pages: self.pages.clone(),
             page_actions: self.page_actions.clone(),
+            actions: self.actions.clone(),
             dashboard: self.dashboard.clone(),
             widgets: self.widgets.clone(),
             home_url: self.home_url.clone(),

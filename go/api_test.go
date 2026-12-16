@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/halogentest"
@@ -49,6 +50,48 @@ func TestAPanelWithoutUIServesAProgramAndNothingThatABrowserOpens(t *testing.T) 
 	} {
 		t.Run(name, func(t *testing.T) {
 			if message := boot(t, test.panel.WithoutUI()); !strings.Contains(message, "halogen: the admin panel: "+test.want) {
+				t.Errorf("the boot doesn't say %q:\n%s", test.want, message)
+			}
+		})
+	}
+}
+
+type recount struct{}
+
+func (recount) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d
+}
+
+func (recount) Authorize(context.Context, *user) error { return nil }
+
+func (recount) Handle(context.Context, *user, struct{}) (*action.Result, error) { return nil, nil }
+
+func TestAPanelsActionRunsOnceAndForAProgramAlone(t *testing.T) {
+	own := action.NewPanelAction(recount{})
+	onPage := halogen.NewPage[struct{}]("Counts", everyone).HeaderActions(action.NewPageAction(recount{}))
+	for name, test := range map[string]struct {
+		panel *halogen.Panel[user]
+		want  string
+	}{
+		"opened by nothing": {
+			scripted().Actions(own),
+			"it adds the action recount, which neither its API nor its MCP server opens: open it with Action on one of them, or show it in the user menu with navigation.NewActionMenuItem",
+		},
+		"added twice": {
+			scripted().Actions(own, own).API(api.New().Action[recount]()),
+			"it adds the action recount twice, or two actions of that name: add each once",
+		},
+		"never added": {
+			scripted().API(api.New().Action[recount]()),
+			"its API serves the recount action, which no page of the panel runs and the panel doesn't add: add it to a page's HeaderActions, or to the panel with Actions",
+		},
+		"a page's too": {
+			scripted().Renderer(halogentest.NewFixtureRenderer()).Pages(onPage).Actions(own).API(api.New().Action[recount]()),
+			"its API serves the recount action, which the page counts runs and the panel adds: keep it in one of them",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if message := boot(t, test.panel); !strings.Contains(message, "halogen: the admin panel: "+test.want) {
 				t.Errorf("the boot doesn't say %q:\n%s", test.want, message)
 			}
 		})

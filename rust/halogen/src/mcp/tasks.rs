@@ -10,8 +10,9 @@ use serde_json::{Value, json};
 use super::server::Caller;
 use super::tools::Answer;
 use crate::PanelUser;
-use crate::action::queued::{self, RunState};
+use crate::action::queued;
 use crate::panel::AnyPanel;
+use crate::schema::RunState;
 
 const TTL_MS: u64 = 24 * 60 * 60 * 1000;
 

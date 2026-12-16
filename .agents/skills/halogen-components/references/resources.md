@@ -16,7 +16,7 @@ An attribute or a derive goes on a trait's `impl`, so the compiler refuses a mis
 | A custom page, a dashboard | `impl halogen::PanelPage` for what every page declares, beside `impl halogen::CustomPage` or `impl halogen::Dashboard` |
 | A cluster | `#[derive(halogen::Cluster)]` with `#[cluster(navigation_icon = .., navigation_group = ..)]` |
 | A widget | `#[derive(Widget)]` beside `impl Widget`, whose `Content` is the stats, the chart, the table or a `CustomWidget` |
-| An action | `#[derive(Action)]` for its name, beside `impl Action<R>`, `BulkAction<R>`, `BulkCollectionAction<R>`, `ResourceAction<R>`, `FormAction<M>`, `PageAction<P>` or `UserMenuAction<U>` |
+| An action | `#[derive(Action)]` for its name, beside `impl Action<R>`, `BulkAction<R>`, `BulkCollectionAction<R>`, `ResourceAction<R>`, `FormAction<M>`, `PageAction<P>` or `PanelAction<U>` |
 | A model's optional store | A derive on the host's model, such as `#[derive(halogen::SavedViewStore)]` |
 
 The panel registers each by type: `.resource::<PostResource>()`, `.page::<P>()`, `.custom_page::<P>()`, `.dashboard::<D>()`, `.widget::<W>()`. A cluster joins with its first member.
