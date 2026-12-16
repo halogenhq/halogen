@@ -227,7 +227,7 @@ func exposedPageSize(offered []int, asked string) int {
 
 // page answers a page of the records as the list's paginator writes it, with the groups beside it for a grouped list
 // and the summaries for a program that asked.
-func (e exposed) page(r *web.Request) (map[string]any, error) {
+func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
 	r = e.within(r)
 	seen, err := e.resource.tableFor(r)
 	if err != nil {
@@ -241,12 +241,12 @@ func (e exposed) page(r *web.Request) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	page, err := asObject(listing.Records)
-	if err != nil {
+	page := &schema.RecordPage{}
+	if err := remarshal(listing.Records, &page.Page); err != nil {
 		return nil, err
 	}
 	var rows []schema.ResourceRecord
-	if err := remarshal(page["data"], &rows); err != nil {
+	if err := json.Unmarshal(page.Page["data"], &rows); err != nil {
 		return nil, err
 	}
 	shown := make([]schema.ResourceRecord, 0, len(rows))
@@ -265,13 +265,17 @@ func (e exposed) page(r *web.Request) (map[string]any, error) {
 		}
 		shown = append(shown, e.shaped(represented))
 	}
-	page["data"] = shown
+	if page.Page["data"], err = json.Marshal(shown); err != nil {
+		return nil, err
+	}
 	if query.Group != nil {
 		groups, err := e.resource.recordGroups(r, query, listing.Rows)
 		if err != nil {
 			return nil, err
 		}
-		page["groups"] = groups
+		if of, ok := groups.Value(); ok {
+			page.Groups = append([]schema.RecordGroup{}, of...)
+		}
 	}
 	if summaries {
 		ofPage, err := e.resource.pageSummaries(r, query, listing)
@@ -282,19 +286,12 @@ func (e exposed) page(r *web.Request) (map[string]any, error) {
 		if err != nil {
 			return nil, err
 		}
-		page["summaries"] = nil
 		if len(all) > 0 {
-			page["summaries"] = map[string]schema.ColumnSummaries{"page": ofPage, "all": all}
+			page.Summaries = &schema.TableSummaries{All: all, Page: ofPage}
 		}
 	}
 
 	return page, nil
-}
-
-func asObject(value any) (map[string]any, error) {
-	object := map[string]any{}
-
-	return object, remarshal(value, &object)
 }
 
 func remarshal(value, into any) error {
