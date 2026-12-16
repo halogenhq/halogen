@@ -21,7 +21,7 @@ The module is `halogenhq.dev/halogen`, and its root package is `halogen`. Each o
 |---|---|
 | `halogen` | Panel registration, resources, pages and integration with Laravel |
 | `react` | The renderer package and its embedded assets, which `Renderer(react.New())` chooses on the panel |
-| `schema` | The versioned document types, shared props, page props, enums such as `Operation`, `Status` and `IconAlias`, and `Nullable[T]` for values that distinguish absence from null |
+| `schema` | The versioned document types, shared props, page props, enums such as `Operation`, `Status`, `IconAlias` and `FileVisibility`, and `Nullable[T]` for values that distinguish absence from null |
 | `console` | Halogen's commands, which `console.New` registers as a package |
 
 ## Server modules [#modules-of-halogen]
@@ -39,7 +39,7 @@ Each path below is relative to the module. Application code imports these public
 | `doctor` | The report returned by a panel checkup |
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | Export columns, CSV and workbook output |
-| `form` | [Fields](../forms/index.md), layouts, expressions, validation rules, `FileVisibility` and `FormData`, the record and input that the write hooks receive |
+| `form` | [Fields](../forms/index.md), layouts, expressions, validation rules and `FormData`, the record and input that the write hooks receive |
 | `halogentest` | [Feature test helpers](../testing/index.md), the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema` and `AssertStoreConforms` |
 | `i18n` | [Catalogs and labels](../panels/languages.md), `Words`, which a setter of shown text takes, the request's locale and [time zone](../panels/time-zones.md) |
 | `imports` | Column mapping and validation for imported records |

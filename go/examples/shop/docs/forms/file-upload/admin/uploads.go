@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -17,7 +18,7 @@ func PublicPhotos(p *models.Product) *form.FileUpload {
 		Image().
 		Disk("s3").
 		Directory("products").
-		Visibility(form.FileVisibilityPublic)
+		Visibility(schema.FileVisibilityPublic)
 }
 
 //#endregion forms/file-upload/3

@@ -394,8 +394,8 @@ func (e *RichEditor) FileAttachmentsDirectory(directory string) *RichEditor {
 // FileAttachmentsVisibility sets whether the content keeps the images'
 // public URLs, or the editor shows them through signed URLs that last 30
 // minutes.
-func (e *RichEditor) FileAttachmentsVisibility(visibility FileVisibility) *RichEditor {
-	e.upload.Storage.Visibility = string(visibility)
+func (e *RichEditor) FileAttachmentsVisibility(visibility schema.FileVisibility) *RichEditor {
+	e.upload.Storage.Visibility = visibility
 
 	return e
 }

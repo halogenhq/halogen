@@ -13,6 +13,7 @@ import (
 	"golang.org/x/net/html/atom"
 
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/schema"
 )
 
 // Renderer renders stored rich content as the HTML that a page shows:
@@ -95,8 +96,8 @@ func (r *Renderer) FileAttachmentsDisk(disk string) *Renderer {
 
 // FileAttachmentsVisibility sets whether the attachments' URLs are public or
 // signed for 30 minutes, as the editor's FileAttachmentsVisibility.
-func (r *Renderer) FileAttachmentsVisibility(visibility FileVisibility) *Renderer {
-	r.storage.Visibility = string(visibility)
+func (r *Renderer) FileAttachmentsVisibility(visibility schema.FileVisibility) *Renderer {
+	r.storage.Visibility = visibility
 
 	return r
 }

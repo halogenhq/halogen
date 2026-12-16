@@ -16,6 +16,7 @@ import (
 	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -176,7 +177,7 @@ func TestAnHTMLEntryShowsItsImagesByTheURLsOfTheirDisk(t *testing.T) {
 		t.Errorf("the private disk's image shows as %s", private)
 	}
 	signed := show(func(c *clipping) *infolist.TextEntry {
-		return infolist.NewTextEntry(&c.Note).HTML().FileAttachmentsDisk("public").FileAttachmentsVisibility(form.FileVisibilityPrivate)
+		return infolist.NewTextEntry(&c.Note).HTML().FileAttachmentsDisk("public").FileAttachmentsVisibility(schema.FileVisibilityPrivate)
 	})
 	if !strings.Contains(signed, "signature=") {
 		t.Errorf("the private files of the public disk show as %s", signed)

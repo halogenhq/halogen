@@ -3,7 +3,6 @@ package entries
 import (
 	"context"
 
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/textformat"
@@ -155,8 +154,8 @@ func (e *TextEntry) FileAttachmentsDisk(disk string) *TextEntry {
 // FileAttachmentsVisibility sets whether the URLs of the HTML's images are
 // public, or signed URLs that last 30 minutes. An entry with a visibility
 // and no FileAttachmentsDisk reads the images from the default disk.
-func (e *TextEntry) FileAttachmentsVisibility(visibility form.FileVisibility) *TextEntry {
-	e.attachmentsOf().Visibility = string(visibility)
+func (e *TextEntry) FileAttachmentsVisibility(visibility schema.FileVisibility) *TextEntry {
+	e.attachmentsOf().Visibility = visibility
 
 	return e
 }
