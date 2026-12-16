@@ -382,24 +382,7 @@ fn is_exact_average(aggregate: Aggregate) -> bool {
 pub(crate) fn decimal_average(sum: Option<Decimal>, count: i64) -> Option<Decimal> {
     let sum = sum.filter(|_| count > 0)?;
     let scale = sum.fractional_digit_count().max(0);
-    Some(round_half_even(&sum / Decimal::from(count), scale))
-}
-
-// laravel-rust's `Decimal::round` breaks a tie to the even digit in 0.3.0 and away from zero on its 0.x branch.
-fn round_half_even(value: Decimal, scale: i64) -> Decimal {
-    let toward_zero = value.with_scale(scale);
-    let twice = &value + &value;
-    // A tie lies halfway between two values of the scale, so its double is a value of the scale.
-    if toward_zero == value || twice.with_scale(scale) != twice {
-        return value.round(scale);
-    }
-    let away = (&twice - &toward_zero).with_scale(scale);
-    let step = (&away - &toward_zero).abs();
-    if (&toward_zero / (&step + &step)).is_integer() {
-        toward_zero
-    } else {
-        away
-    }
+    Some((&sum / Decimal::from(count)).round(scale))
 }
 
 async fn exact_average(query: Builder, column: Expr) -> laravel::Result<Option<Decimal>> {
@@ -634,7 +617,7 @@ impl<M: Aggregates> StatAggregate<M> {
     }
 
     /// The average of `column` over the query's rows: a float, but a `Decimal` column's is divided
-    /// exactly and rounded half-even to the column's scale, and sent as text.
+    /// exactly and rounded to the column's scale, a tie away from zero, and sent as text.
     pub fn avg<C>(self, column: C) -> BoxFuture<'static, Stat>
     where
         C: ModelColumn<M>,
