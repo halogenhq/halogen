@@ -541,6 +541,15 @@ async fn change_runs(key: &str, change: impl FnOnce(&mut Vec<Followed>)) -> lara
         .await
 }
 
+// An import that its user tries again before a page showed that it stopped is followed already.
+async fn follow<U: Authenticatable>(user: &U, followed: Followed) -> laravel::Result<()> {
+    change_runs(&runs_key(&crate::export::owner(user)), |runs| {
+        runs.retain(|run| run.source != followed.source);
+        runs.push(followed);
+    })
+    .await
+}
+
 /// Follows the run `run`, whose batch is `batch`, among the runs of `user` that the panel's pages
 /// show.
 ///
@@ -562,7 +571,7 @@ pub async fn follow_run<U: Authenticatable>(user: &U, run: &QueuedRun, batch: Ba
         records: run.keys.len() as u64,
         retry: None,
     };
-    change_runs(&runs_key(&crate::export::owner(user)), |runs| runs.push(followed)).await
+    follow(user, followed).await
 }
 
 pub(crate) async fn follow_import<U: Authenticatable>(
@@ -582,7 +591,7 @@ pub(crate) async fn follow_import<U: Authenticatable>(
         records: rows,
         retry: Some(retry),
     };
-    change_runs(&runs_key(&crate::export::owner(user)), |runs| runs.push(followed)).await
+    follow(user, followed).await
 }
 
 struct Progress {

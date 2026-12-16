@@ -579,9 +579,10 @@ func queuedRunsKey(owner string) string {
 	return "halogen.queued-runs." + owner
 }
 
+// An import that its user tries again before a page showed that it stopped is followed already.
 func followRun(ctx context.Context, run followedRun) error {
 	return changeRuns(ctx, queuedRunsKey(files.Owner(auth.ID(ctx))), func(runs []followedRun) []followedRun {
-		return append(runs, run)
+		return append(slices.DeleteFunc(runs, func(followed followedRun) bool { return followed.id() == run.id() }), run)
 	})
 }
 
