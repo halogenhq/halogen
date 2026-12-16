@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Go: a resource with `WithoutViewPage` serves its records' own pages, their relation pages and the resources nested under them to whom the policy's `View` allows. Each answered a `404`. Its list and edit page show the private images and files of those records too.
+
 ## [0.4.0] - 2026-12-17
 
 [Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).

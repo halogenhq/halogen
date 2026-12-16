@@ -59,7 +59,7 @@ func can(r *web.Request, c *caller, res *resource, operation interfaceOperation,
 		case bind.OperationDelete:
 			ability = schema.RecordAbilityDelete
 		}
-		err = res.decide(r, ability, record)
+		err = res.authorize(r, ability, record)
 	}
 	if allowedByPolicy, failed := isAllowed(err); failed != nil || allowedByPolicy {
 		return verdict{}, failed
