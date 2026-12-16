@@ -667,28 +667,36 @@ func (r *resource) retryImport(p *panel, req *web.Request) *web.Response {
 	return web.Back()
 }
 
-// Another click that retried the run meanwhile resumed it too, and a run that the store purged can't be.
+// Another click that retried the run meanwhile resumed it too, and a run that the store purged can't be. One that waits
+// for another import into its list stays among the user's runs.
 func (p *panel) retryImportRun(req *web.Request, im queuedImport, run importRun, label string) (bool, error) {
-	retried, err := workflow.Retry(req, run.id)
-	if err != nil {
+	var retried, waits bool
+	err := im.inTurn(req, func(ctx context.Context, going workflow.RunID) (err error) {
+		retried, waits = going == run.id, going != "" && going != run.id
+		if going == "" {
+			retried, err = workflow.Retry(ctx, run.id)
+		}
+		return err
+	})
+	if err != nil || !retried && !waits {
 		return false, err
-	}
-	if !retried {
-		again, found, err := findImportRun(req, im.ID)
-		return found && !again.status.Ended(), err
 	}
 	retry, err := p.importRetryURL(req, im.Origin, im.ID)
 	if err != nil {
 		return false, err
 	}
-
-	return true, followRun(req, followedRun{
+	err = followRun(req, followedRun{
 		Import:  im.ID,
 		Run:     string(run.id),
 		Label:   p.trans(req, "imports.progress", map[string]string{"label": label}),
 		Records: run.rows,
 		Retry:   retry,
 	})
+	if err == nil && waits {
+		err = refuseFile(p.trans(req, "imports.file.running", nil))
+	}
+
+	return retried, err
 }
 
 func (r *resource) importFailures(p *panel, req *web.Request) *web.Response {

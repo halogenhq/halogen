@@ -37,12 +37,20 @@ const importBatchCheck = 10 * time.Minute
 const importMarker = "halogen.import"
 
 // The run's attributes, by which "Try again" in the panel finds a failed run, checks that it is the user's, and
-// follows it again.
+// follows it again, and by which an import finds another one of the user's into the list.
 const (
 	importAttribute      = "import"
 	importRowsAttribute  = "rows"
 	importFilesAttribute = "files"
+	importListAttribute  = "list"
 )
+
+// How long a start or a retry holds its list, and waits for another one's.
+const importTurn = 5 * time.Second
+
+// The newest runs into a list among which one that goes on is looked for: one that was tried again may be older than
+// the runs since.
+const importListRuns = 1000
 
 type importStart struct {
 	Panel  string `json:"panel"`
@@ -89,6 +97,25 @@ func (i *queuedImport) batchName() string {
 // One import of a user's into a list runs at a time, under one panel and tenant.
 func (i *queuedImport) uniqueKey() string {
 	return "halogen.import." + files.Owner(i.Origin.Owner) + "." + i.Origin.path()
+}
+
+// The store gives a run's unique key up once it fails, and a retry doesn't take it again. So a start and a retry take
+// turns, and each is given the user's run into the list that goes on, if there is one.
+func (i *queuedImport) inTurn(ctx context.Context, start func(ctx context.Context, going workflow.RunID) error) error {
+	list := i.uniqueKey()
+
+	return cache.Lock(list+":lock", importTurn).BlockRun(ctx, importTurn, func(ctx context.Context) error {
+		runs, err := workflow.Runs(ctx, workflow.Filter{Attributes: map[string]string{importListAttribute: list}, Limit: importListRuns})
+		if err != nil {
+			return err
+		}
+		for _, run := range runs {
+			if !run.Status.Ended() {
+				return start(ctx, run.ID)
+			}
+		}
+		return start(ctx, "")
+	})
 }
 
 func (i *queuedImport) storage() files.Storage {
@@ -153,7 +180,8 @@ func (p *panel) pruneImportedRows(ctx context.Context, imports []string) error {
 }
 
 func startImport(req *web.Request, p *panel, run queuedImport, label string) error {
-	start := workflow.Attribute("resource", run.Origin.Resource)
+	// A retry reads the list of a run that no worker has taken yet.
+	start := workflow.Attribute("resource", run.Origin.Resource).Attribute(importListAttribute, run.uniqueKey())
 	if run.Origin.Relation != "" {
 		start = start.Attribute("relation", run.Origin.Relation)
 	}
@@ -161,7 +189,13 @@ func startImport(req *web.Request, p *panel, run queuedImport, label string) err
 		start = start.ClaimToken(token)
 	}
 	marked := log.WithHidden(req, importMarker, importStart{Panel: run.Origin.Panel, Owner: run.Origin.Owner, Import: run.ID})
-	started, err := start.StartOnce(marked, run.uniqueKey(), p.jobs.importWorkflow(run))
+	started := workflow.Started{Outcome: workflow.StartedExisting}
+	err := run.inTurn(marked, func(ctx context.Context, going workflow.RunID) (err error) {
+		if going == "" {
+			started, err = start.StartOnce(ctx, run.uniqueKey(), p.jobs.importWorkflow(run))
+		}
+		return err
+	})
 	if err != nil {
 		return err
 	}
@@ -199,6 +233,7 @@ func (im *queuedImport) run(run *workflow.Run, jobs panelJobs) error {
 	run.SetAttribute(importAttribute, im.ID)
 	run.SetAttribute(importRowsAttribute, strconv.Itoa(im.Rows))
 	run.SetAttribute(importFilesAttribute, im.work())
+	run.SetAttribute(importListAttribute, im.uniqueKey())
 	batches, err := run.Step("plan", func(context.Context) ([][2]int, error) { return im.batches(), nil })
 	if err != nil {
 		return err

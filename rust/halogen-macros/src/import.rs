@@ -261,7 +261,10 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                     user: ::core::clone::Clone::clone(user),
                     import: ::core::clone::Clone::clone(&import),
                 };
-                let start = ::laravel::workflow::Workflow::start(workflow).unique(import.unique_key());
+                // A retry reads the list of a run that no worker has taken yet.
+                let start = ::laravel::workflow::Workflow::start(workflow)
+                    .unique(import.unique_key())
+                    .attribute(::halogen::import::LIST_ATTRIBUTE, import.unique_key());
                 let start = import.tokens().into_iter().fold(start, |start, token| start.claim(token));
                 match ::halogen::macro_support::enqueue(start).await? {
                     ::laravel::workflow::Started::Existing(_) => {

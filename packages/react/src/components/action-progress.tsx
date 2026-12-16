@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { usePolling } from '@/hooks/use-polling';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
+import { toastErrors } from '@/lib/writes';
 
 // How often the runs reload in a panel that doesn't broadcast, in milliseconds.
 const POLLING_INTERVAL = 3000;
@@ -41,8 +42,9 @@ function Run({ run }: { run: QueuedRun }) {
     const t = useTranslator();
     const going = !run.isFinished && !run.isCancelled;
     const retryUrl = run.retryUrl;
+    // Only an import that failed can be tried again.
     const state = run.isCancelled
-        ? t('actions.queued.stopped')
+        ? t(retryUrl ? 'imports.failed.state' : 'actions.queued.stopped')
         : run.isFinished
           ? t('actions.queued.done')
           : t('actions.queued.progress', { progress: run.progress });
@@ -79,7 +81,7 @@ function Run({ run }: { run: QueuedRun }) {
                     variant="ghost"
                     size="sm"
                     aria-label={t('actions.queued.retry', { label: run.label })}
-                    onClick={() => router.post(retryUrl, {}, { preserveScroll: true })}
+                    onClick={() => router.post(retryUrl, {}, { preserveScroll: true, onError: toastErrors })}
                 >
                     {t('imports.failed.retry')}
                 </Button>
