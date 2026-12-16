@@ -13,7 +13,7 @@ import (
 const (
 	passedKey   = "halogen.multi_factor_challenge_passed"
 	pendingKey  = "halogen.multi_factor_challenge"
-	preparedKey = "halogen.multi_factor_email_prepared"
+	preparedKey = "halogen.multi_factor_prepared"
 	setupKey    = "halogen.multi_factor_setup"
 )
 
@@ -49,14 +49,31 @@ func Forget(r *web.Request) {
 	r.Session().Forget(pendingKey, preparedKey, setupKey, passedKey)
 }
 
-// IsPrepared reports whether this challenge already sent its code by email.
-func IsPrepared(r *web.Request, user auth.Authenticatable) bool {
-	return r.Session().Get(preparedKey) == user.AuthIdentifier()
+// The providers that got a challenge of the user ready in this session, by
+// their IDs, with whether each sent a code.
+type preparedFactors struct {
+	User      string
+	CodesSent map[string]bool
 }
 
-// MarkPrepared keeps a page reload from sending another code.
-func MarkPrepared(r *web.Request, user auth.Authenticatable) {
-	r.Session().Put(preparedKey, user.AuthIdentifier())
+func wasPrepared(r *web.Request, user auth.Authenticatable, id string) (codeSent, prepared bool) {
+	factors, _ := r.Session().Value[preparedFactors](preparedKey)
+	if factors.User != user.AuthIdentifier() {
+		return false, false
+	}
+	codeSent, prepared = factors.CodesSent[id]
+
+	return codeSent, prepared
+}
+
+// A reload of the page then sends no other code.
+func markPrepared(r *web.Request, user auth.Authenticatable, id string, codeSent bool) {
+	factors, _ := r.Session().Value[preparedFactors](preparedKey)
+	if factors.User != user.AuthIdentifier() {
+		factors = preparedFactors{User: user.AuthIdentifier(), CodesSent: map[string]bool{}}
+	}
+	factors.CodesSent[id] = codeSent
+	r.Session().Put(preparedKey, factors)
 }
 
 // Begin remembers a passed password without logging the user in.

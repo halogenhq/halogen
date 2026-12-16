@@ -88,12 +88,12 @@ func (f *FakeMultiFactorAuthenticationProvider[U]) Input() schema.MultiFactorCha
 }
 
 // Prepare records that a challenge of the user got ready.
-func (f *FakeMultiFactorAuthenticationProvider[U]) Prepare(_ context.Context, challenge accounts.Challenge[U]) error {
+func (f *FakeMultiFactorAuthenticationProvider[U]) Prepare(_ context.Context, challenge accounts.Challenge[U]) (accounts.Prepared, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.prepared = append(f.prepared, (*challenge.User).AuthIdentifier())
 
-	return nil
+	return accounts.Prepared{CodeSent: true}, nil
 }
 
 // Verify reports whether answer is the fixed code, and records that the
