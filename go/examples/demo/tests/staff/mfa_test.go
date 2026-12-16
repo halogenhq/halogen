@@ -275,7 +275,7 @@ func TestAPasskeyAnswersTheChallengeThatAskedForItAndNoEarlierOne(t *testing.T) 
 	options := passkeyOptions(browser, challenge)
 	answer(other, options, 1).AssertUnprocessable()
 	browser.WithHeader("Purpose", "prefetch").Get(challenge + "?provider=passkey").AssertOK().AssertPropMissing("passkeyOptions")
-	answer(browser, options, 1).AssertRedirect("/admin")
+	answer(browser, options, 1).AssertRedirect("/admin/forge")
 	browser.Get("/admin/forge").AssertOK()
 	author = tests.Staff(t, client.Context(), models.RoleAuthor)
 	if used := author.Passkeys.V[0].LastUsedAt; used == nil || !used.Equal(client.Now()) {

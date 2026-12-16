@@ -47,7 +47,7 @@ func TestAnAdminRegeneratesAStaffMembersAPITokenInTheForm(t *testing.T) {
 
 	submitted := page.Submitted()
 	submitted["api_token"] = token
-	admin.From(staffURL(leaving)+"/edit").PutJSON(staffURL(leaving), submitted).AssertFound()
+	admin.From(staffURL(leaving)+"/edit").PatchJSON(staffURL(leaving), submitted).AssertFound()
 	if saved := client.Find[models.User](leaving.ID).APIToken; saved == nil || *saved != token {
 		t.Errorf("the save wrote %v", saved)
 	}
@@ -69,7 +69,7 @@ func TestOnlyAdminsSeeRegenerateAndWriteAPITokens(t *testing.T) {
 	// A forged token is no field of the editor's, so it is neither validated, as short as it is, nor written.
 	forged := page.Submitted()
 	forged["api_token"] = "tok_forged"
-	editor.From(staffURL(writer)+"/edit").PutJSON(staffURL(writer), forged).AssertFound()
+	editor.From(staffURL(writer)+"/edit").PatchJSON(staffURL(writer), forged).AssertFound()
 	if kept := client.Find[models.User](writer.ID).APIToken; kept == nil || *kept != "tok_kept" {
 		t.Errorf("the editor's save left %v", kept)
 	}

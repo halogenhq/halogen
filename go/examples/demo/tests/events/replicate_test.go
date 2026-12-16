@@ -19,7 +19,7 @@ func TestAMeetupIsDuplicatedAsNextMonthsThroughItsForm(t *testing.T) {
 	ctx := client.Context()
 	startsAt := time.Date(2027, time.March, 4, 11, 0, 0, 0, time.UTC)
 	endsAt := startsAt.Add(2 * time.Hour)
-	march := models.Meetup{Title: "Rust Hanoi monthly", StartsAt: startsAt, EndsAt: &endsAt, Slides: db.JSON[[]string]{V: []string{"slides/march.pdf"}}}
+	march := models.Meetup{Title: "Rust Hanoi monthly", StartsAt: startsAt, EndsAt: &endsAt, Languages: db.NewJSON([]string{"vi"}), Slides: db.JSON[[]string]{V: []string{"slides/march.pdf"}}}
 	if err := model.Create(ctx, &march); err != nil {
 		t.Fatal(err)
 	}
