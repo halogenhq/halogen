@@ -66,19 +66,22 @@ pub(crate) async fn destroy<U: PanelUser>(
         let run = actions.run_bulk_action(&user, unlink, &keys, BTreeMap::new(), Map::new(), &related);
         gathered(run).await?.to_schema()
     } else {
-        let mut outcome = BulkOutcome::new(&keys);
-        for key in &keys {
-            let ran = actions.run_action(&user, key, unlink, Map::new(), None, &related).await;
-            let record = match ran {
-                Ok(_) => RecordOutcome::Succeeded,
-                Err(error) if error.status().is_client_error() => {
-                    RecordOutcome::Rejected(Some(laravel::errors::public_message(&error)))
-                }
-                Err(error) => return Err(error),
-            };
-            outcome.set(key, None, record);
-        }
-        outcome.to_schema()
+        let run = async {
+            let mut outcome = BulkOutcome::new(&keys);
+            for key in &keys {
+                let ran = actions.run_action(&user, key, unlink, Map::new(), None, &related).await;
+                let record = match ran {
+                    Ok(_) => RecordOutcome::Succeeded,
+                    Err(error) if error.status().is_client_error() => {
+                        RecordOutcome::Rejected(Some(laravel::errors::public_message(&error)))
+                    }
+                    Err(error) => return Err(error),
+                };
+                outcome.set(key, None, record);
+            }
+            Ok(outcome)
+        };
+        gathered(run).await?.to_schema()
     };
     Ok(Json(json!({ "records": records, "data": null })).into_response())
 }
