@@ -14,8 +14,6 @@ use super::relationships::Relationships;
 use super::result::ActionResult;
 use super::{Action, Footer};
 use crate::PanelUser;
-#[cfg(feature = "dev-mcp")]
-use crate::form::FieldAccess;
 use crate::form::input::stop_precognition_after_step;
 use crate::form::state::live_fields_problem;
 use crate::form::{
