@@ -49,7 +49,7 @@ These types also live in the root package. Each includes `Panel`. Halogen logs f
 | `ExportDownloaded` | Export downloaded | `Resource`, `Actor`, `File` (empty for a stream) |
 | `ImportStarted` | Import queued | `Resource`, `Actor`, `Rows` as an integer |
 
-`Remembered` is false for the login that asked for the cookie.
+`Remembered` is false for the login that asked for the cookie. The events of access tokens and AI clients live in package `ai`: see [scoped access](../integrations/access.md#follow-token-and-client-events).
 
 Laravel for Go's own events of package `auth` fire beside these, each once. They name the user and the login, and no panel.
 

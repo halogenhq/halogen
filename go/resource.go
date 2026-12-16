@@ -76,6 +76,10 @@ type Policy[M any, U auth.Authenticatable] struct {
 	// ModerateDiscussion decides who edits and deletes the others'
 	// messages in a record's discussion, nobody unless set.
 	ModerateDiscussion func(record *M) auth.Ability[U]
+	// RevokeAIAccess decides, on the resource of the panel's users, who sees
+	// another user's access tokens and connected AI clients on their View
+	// page and revokes them, nobody unless set.
+	RevokeAIAccess func(record *M) auth.Ability[U]
 }
 
 // Resource is a model's pages in a panel: its list, its View page, and its
@@ -122,6 +126,7 @@ type resource struct {
 	title               func(probe *bind.Probe) (bind.Field, error)
 	exporter            func(probe *bind.Probe) (bind.Exporter, error)
 	importer            func(probe *bind.Probe) (bind.Importer, error)
+	accesses            [bind.Interfaces]func(probe *bind.Probe) (bind.Exposure, error)
 	rules               []columnRules
 	// The pointer to a new extra input of the form, whose fields no column holds.
 	newExtra           func() any
@@ -192,6 +197,7 @@ type resource struct {
 	updatedAt    *bind.Field
 	actions      resourceActions
 	entries      resourceEntries
+	exposures    [bind.Interfaces]bind.Exposure
 	export       *bind.Exporter
 	imports      *bind.Importer
 }
@@ -1091,6 +1097,7 @@ func (r *resource) bootProblems() []error {
 	problems = append(problems, r.bootWidgets()...)
 	problems = append(problems, r.bootEntries(probe, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
+	problems = append(problems, r.bootExposures(probe)...)
 	if r.records != nil {
 		problems = append(problems, r.bootStore(table)...)
 	}

@@ -53,6 +53,7 @@ For orders, the record argument is a `*models.Order`. The resource finds it with
 | `ViewActivity` | Yes | Restrict the activity timeline beyond read access. |
 | `Discuss` | Yes | Post to a discussion. Defaults to read access. |
 | `ModerateDiscussion` | Yes | Moderate other authors' messages. Denied by default. |
+| `RevokeAIAccess` | Yes | On the resource of the panel's users, see and revoke another user's [tokens and AI clients](../integrations/access.md#revoke-a-token). Denied by default. |
 
 ### Related records
 

@@ -24,8 +24,10 @@ type Profile struct {
 }
 
 // {{.Page}} returns the logged-in user's profile, which leads the user
-// menu, with the form that changes their password below it. Add any other
-// column of the user to Profile, the form and the update. List it with
+// menu, with the form that changes their password below it, and their AI
+// access: the personal access tokens and the AI clients that act as them,
+// once the panel keeps tokens with AccessTokens. Add any other column of the
+// user to Profile, the form and the update. List it with
 // `.Profile({{.Page}}())` on the panel.
 func {{.Page}}() *halogen.Page[Profile, models.User] {
 	return halogen.NewPage[Profile]("Profile", viewPanel).
@@ -34,6 +36,7 @@ func {{.Page}}() *halogen.Page[Profile, models.User] {
 				form.NewTextInput(&p.Name).Required().MaxLength(255),
 				form.NewTextInput(&p.Email).Email().Required().MaxLength(255),
 				form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword().Hint("Needed to change your email address."),
+				form.NewAIAccess(),
 			)
 		}).
 		MountFunc(func(_ context.Context, user *models.User) (*Profile, error) {

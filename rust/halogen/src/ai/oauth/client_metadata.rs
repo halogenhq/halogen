@@ -66,7 +66,8 @@ pub struct ClientMetadata {
     /// The client's terms of service.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tos_uri: Option<String>,
-    /// The URIs that an authorization response may go to, each compared by simple string comparison.
+    /// The one to ten URIs that an authorization response may go to, each HTTPS or HTTP on the
+    /// loopback address, compared by simple string comparison.
     #[serde(default)]
     pub redirect_uris: Vec<String>,
     /// The grant types the client uses, `authorization_code` alone when the document names none.
@@ -152,6 +153,12 @@ impl ClientMetadata {
         }
         if self.jwks.is_some() && self.jwks_uri.is_some() {
             return Some("the document holds both jwks and jwks_uri");
+        }
+        if !super::has_redirect_uris(&self.redirect_uris) {
+            return Some(
+                "the document's redirect_uris aren't one to ten URIs, each HTTPS or HTTP on the loopback address, \
+                 without a fragment",
+            );
         }
         None
     }
@@ -621,6 +628,10 @@ mod tests {
             json!({ "token_endpoint_auth_methods_supported": ["none", "client_secret_post"] }),
             json!({ "jwks": { "keys": [] }, "jwks_uri": "https://claude.ai/jwks.json" }),
             json!({ "redirect_uris": "https://claude.ai/callback" }),
+            json!({ "redirect_uris": [] }),
+            json!({ "redirect_uris": ["javascript:alert(document.cookie)"] }),
+            json!({ "redirect_uris": ["https://claude.ai/callback", "http://evil.example/callback"] }),
+            json!({ "redirect_uris": vec!["https://claude.ai/callback"; 11] }),
         ] {
             assert!(
                 matches!(invalid(problem.clone()).await, ClientMetadataError::Invalid(_)),

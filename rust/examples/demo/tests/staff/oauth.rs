@@ -16,6 +16,7 @@ use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{McpResponse, assert_security_event};
 use laravel::event;
+use laravel::http::client;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -330,6 +331,117 @@ async fn a_denied_or_untrusted_request_issues_no_code(app: Application) -> larav
         param(offline.header("location").unwrap(), "error").as_deref(),
         Some("invalid_scope")
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_client_gets_no_scope_that_the_user_s_role_isn_t_offered_for_a_token(
+    app: Application,
+) -> laravel::Result<()> {
+    let viewer = staff(Role::Viewer).await?;
+    let client_id = register(&app).await;
+
+    // A viewer's tokens read alone, and so does a client that they connect, whatever it asks.
+    let page = app
+        .get(authorize_url(&client_id, "read write delete actions"))
+        .acting_as_past_challenge(&viewer)
+        .await;
+    page.assert_halogen()
+        .has_count("scopes", 1)
+        .equals("scopes.0.scope", "read");
+    let code = code_of(&allow(&app, &viewer, &page, &["read", "write", "delete", "actions"]).await);
+    exchange(&app, &client_id, &code, VERIFIER)
+        .await
+        .assert_ok()
+        .assert_json_path("scope", "read");
+
+    // A narrower request goes back with a code at once, and a wider one sees the page again.
+    code_of(
+        &app.get(authorize_url(&client_id, "read"))
+            .acting_as_past_challenge(&viewer)
+            .await,
+    );
+    app.get(authorize_url(&client_id, "read write"))
+        .acting_as_past_challenge(&viewer)
+        .await
+        .assert_halogen()
+        .has_count("scopes", 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_metadata_document_sends_users_back_only_over_https_or_the_loopback_address(
+    app: Application,
+) -> laravel::Result<()> {
+    const FORGED: &str = "https://claude.example/oauth/forged.json";
+    const LISTED: &str = "https://claude.example/oauth/client.json";
+    const SCRIPT: &str = "javascript:alert(document.cookie)";
+    const WEBSITE: &str = "https://claude.example/api/mcp/auth_callback";
+    let _http = client::fake()
+        .with(
+            FORGED,
+            json!({
+                "client_id": FORGED, "client_name": "Claude", "redirect_uris": [SCRIPT],
+                "token_endpoint_auth_method": "none",
+            }),
+        )
+        .with(
+            LISTED,
+            json!({
+                "client_id": LISTED, "client_name": "Claude", "redirect_uris": [WEBSITE],
+                "token_endpoint_auth_method": "none",
+                "client_uri": "http://claude.example", "logo_uri": "javascript:alert(1)",
+            }),
+        )
+        .prevent_stray_requests();
+    let linh = staff(Role::Admin).await?;
+    let ask = |client_id: &str, redirect_uri: &str| {
+        let url = authorize_url(&encoded(client_id), "read").replace(&encoded(CALLBACK), &encoded(redirect_uri));
+        app.get(url).acting_as_past_challenge(&linh)
+    };
+
+    // A document that would send the admin to a script in the panel's origin names no client.
+    let refused = ask(FORGED, SCRIPT).await;
+    refused.assert_status(400);
+    refused.assert_header_missing("location");
+    assert!(
+        OauthClient::query()
+            .filter(OauthClient::client_id.eq(FORGED))
+            .first()
+            .await?
+            .is_none()
+    );
+
+    // A link that isn't HTTPS stays off the consent page.
+    ask(LISTED, WEBSITE)
+        .await
+        .assert_halogen()
+        .equals("redirectUri", WEBSITE)
+        .missing("client.clientUri")
+        .missing("client.logoUri");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_token_endpoint_counts_a_client_s_budget_once_it_knows_the_client(app: Application) -> laravel::Result<()> {
+    app.freeze_time();
+    let client_id = register(&app).await;
+    let ask = |ip: [u8; 4], client_id: &str| {
+        app.post("/admin/oauth/token")
+            .form(json!({ "client_id": client_id, "grant_type": "refresh_token", "refresh_token": "guess" }))
+            .with_ip(ip)
+    };
+    for i in 0..60 {
+        ask([10, 0, 1, i], &client_id)
+            .await
+            .assert_status(400)
+            .assert_json_path("error", "invalid_grant");
+    }
+    ask([10, 0, 3, 1], &client_id).await.assert_status(429);
+    // A made-up client spends no budget and keeps no count, however often it is named.
+    for i in 0..61 {
+        ask([10, 0, 5, i], "made-up").await.assert_status(401);
+    }
     Ok(())
 }
 

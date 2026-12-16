@@ -37,7 +37,7 @@ Client setup and the token exchange belong to the shared [connection guide](../.
 
 ## Match the assertion to a user
 
-Identity consists of issuer, tenant and subject. A stored identity link resolves to the panel user. Establishing that link requires an email matching an existing account with a verified address. An assertion never creates a panel account.
+Identity consists of issuer, tenant and subject. A stored identity link resolves to the panel user. Establishing that link requires an `email` matching an existing account with a verified address, and an `email_verified` claim of `true`: an address that the provider didn't verify links no one. An assertion never creates a panel account.
 
 The resolved user must still pass panel admission. Disabled access in the application therefore remains a refusal even when the identity provider approved the client.
 
@@ -54,6 +54,7 @@ The resolved user must still pass panel admission. Disabled access in the applic
 | `iat`, `nbf` | Not in the future |
 | `jti` | Not used before |
 | `resource` | Panel MCP URL, if supplied |
+| `email`, `email_verified` | An address and `true`, for an identity not yet linked |
 
 Time checks allow 60 seconds of skew. The server remembers assertion IDs until expiry to reject replay and caches issuer keys. Unknown or invalid signatures don't fall back to email authentication.
 

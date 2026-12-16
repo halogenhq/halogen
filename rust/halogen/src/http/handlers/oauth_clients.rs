@@ -6,10 +6,8 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::oauth_consents::server;
-use crate::ai::oauth::{OauthClientRow, OauthError, host_of};
+use crate::ai::oauth::{OauthClientRow, OauthError, has_redirect_uris, host_of, https_only};
 use crate::{Panel, PanelId, PanelUser};
-
-const MAX_REDIRECT_URIS: usize = 10;
 
 #[derive(Deserialize)]
 struct Registration {
@@ -32,10 +30,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         Some(Ok(registration)) => registration,
         _ => return Ok(invalid_metadata("the body isn't a client's JSON metadata")),
     };
-    if registration.redirect_uris.is_empty()
-        || registration.redirect_uris.len() > MAX_REDIRECT_URIS
-        || !registration.redirect_uris.iter().all(|uri| is_redirect_uri(uri))
-    {
+    if !has_redirect_uris(&registration.redirect_uris) {
         return Ok(OauthError::new(
             "invalid_redirect_uri",
             "a client registers one to ten redirect URIs, each HTTPS or HTTP on the loopback address, without a fragment",
@@ -69,7 +64,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     {
         return Ok(invalid_metadata("the server issues authorization codes alone"));
     }
-    let https = |uri: Option<String>| uri.filter(|uri| uri.starts_with("https://"));
     let name = registration
         .client_name
         .filter(|name| !name.trim().is_empty())
@@ -79,8 +73,8 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         .register(OauthClientRow {
             client_id: String::new(),
             name,
-            client_uri: https(registration.client_uri),
-            logo_uri: https(registration.logo_uri),
+            client_uri: https_only(registration.client_uri),
+            logo_uri: https_only(registration.logo_uri),
             redirect_uris: registration.redirect_uris,
             is_registered: true,
         })
@@ -99,32 +93,4 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 
 fn invalid_metadata(description: &str) -> Response {
     OauthError::new("invalid_client_metadata", description).into_response()
-}
-
-fn is_redirect_uri(uri: &str) -> bool {
-    let host = host_of(uri);
-    !uri.contains('#')
-        && !uri.chars().any(char::is_whitespace)
-        && !host.is_empty()
-        && match uri.split_once("://").map(|(scheme, _)| scheme) {
-            Some("https") => true,
-            Some("http") => matches!(host.as_str(), "127.0.0.1" | "::1" | "localhost"),
-            _ => false,
-        }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_redirect_uri_is_https_or_on_the_loopback_address() {
-        assert!(is_redirect_uri("https://chatgpt.com/connector_platform_oauth_redirect"));
-        assert!(is_redirect_uri("http://127.0.0.1:3000/callback"));
-        assert!(is_redirect_uri("http://localhost:6274/oauth/callback"));
-        assert!(!is_redirect_uri("http://evil.test/callback"));
-        assert!(!is_redirect_uri("https://claude.ai/callback#fragment"));
-        assert!(!is_redirect_uri("javascript:alert(1)"));
-        assert!(!is_redirect_uri("/relative"));
-    }
 }

@@ -186,7 +186,7 @@ pub struct IdentityAssertion {
     pub tenant: Option<String>,
     /// The user's subject identifier at the identity provider.
     pub subject: String,
-    /// The user's email address, as the identity provider asserts it.
+    /// The user's email address, when the identity provider asserts that it verified it.
     pub email: Option<String>,
     /// The client that the identity provider let act as the user.
     pub client_id: String,
@@ -601,6 +601,9 @@ struct Claims {
     tenant: Option<String>,
     #[serde(default)]
     email: Option<String>,
+    // An address that the provider didn't verify may belong to anyone, so it links no account.
+    #[serde(default)]
+    email_verified: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -693,7 +696,9 @@ fn verify(
             issuer: claims.iss,
             tenant: claims.tenant,
             subject: claims.sub,
-            email: claims.email,
+            email: claims
+                .email
+                .filter(|_| claims.email_verified == Some(serde_json::Value::Bool(true))),
             client_id: claims.client_id,
             grant,
             expires_at,
@@ -809,6 +814,7 @@ mod tests {
             "iss": ISSUER,
             "sub": "U019488227",
             "email": "linh@forge.test",
+            "email_verified": true,
             "aud": AUTHORIZATION_SERVER,
             "resource": MCP,
             "client_id": CLIENT,
@@ -878,6 +884,20 @@ mod tests {
         assert_eq!(assertion.client_id, CLIENT);
         assert_eq!(assertion.grant.to_string(), "read write:posts");
         assert_eq!(assertion.expires_at.as_second(), NOW + 300);
+    }
+
+    #[test]
+    fn an_address_that_the_provider_didn_t_verify_names_nobody() {
+        let key = SigningKey::generate("k1");
+        let keys = JwkSet {
+            keys: vec![key.jwk.clone()],
+        };
+        for verified in [Value::Null, json!(false), json!("true")] {
+            let mut claims = claims();
+            claims["email_verified"] = verified.clone();
+            let assertion = check(&trusted(), &keys, &key.sign(id_jag_header("k1"), &claims)).unwrap();
+            assert_eq!(assertion.email, None, "email_verified: {verified}");
+        }
     }
 
     #[test]

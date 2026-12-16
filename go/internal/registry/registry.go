@@ -21,10 +21,11 @@ type Panel interface {
 
 // Panels are the panels of one application.
 type Panels struct {
-	panels  []Panel
-	mounts  map[mount]string
-	plugins []string
-	stores  map[reflect.Type]store
+	panels      []Panel
+	mounts      map[mount]string
+	plugins     []string
+	stores      map[reflect.Type]store
+	credentials map[string]credentials
 }
 
 type mount struct{ domain, path string }
@@ -32,6 +33,11 @@ type mount struct{ domain, path string }
 type store struct {
 	owner string
 	value laravel.Package
+}
+
+type credentials struct {
+	owner string
+	users reflect.Type
 }
 
 // For returns the panels of the application that app registers.
@@ -112,6 +118,22 @@ func (p *Panels) Keep(owner string, value laravel.Package) error {
 		p.stores = map[reflect.Type]store{}
 	}
 	p.stores[kind] = store{owner: owner, value: value}
+
+	return nil
+}
+
+// Credentials records that owner, such as the admin panel, keeps the access
+// tokens of its users, of the type users, in table. A row names its user by
+// the key alone, so it fails when another panel keeps those of another type
+// there: a token of one would act as the user of the other with the same key.
+func (p *Panels) Credentials(owner, table string, users reflect.Type) error {
+	if other, ok := p.credentials[table]; ok && other.users != users {
+		return fmt.Errorf("halogen: %s and %s keep the access tokens of %s and of %s in %s, where a token of one would act as a user of the other: give each its own table", other.owner, owner, other.users, users, table)
+	}
+	if p.credentials == nil {
+		p.credentials = map[string]credentials{}
+	}
+	p.credentials[table] = credentials{owner: owner, users: users}
 
 	return nil
 }

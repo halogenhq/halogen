@@ -150,6 +150,25 @@ func (a *Accounts) RequireConfirmation(r *web.Request, next web.Next) *web.Respo
 	return next(r)
 }
 
+// ConfirmBefore refuses r, whose answer is JSON and so follows no redirect,
+// unless the user confirmed their password recently. The renderer opens the
+// confirm page, which leads back to the page that sent r, with query added.
+func (a *Accounts) ConfirmBefore(r *web.Request, query string) error {
+	if isPasswordConfirmed(r) {
+		return nil
+	}
+	if scope := accountsession.From(r); scope != nil {
+		page := returnTo(a.services.Path, r.Referer(), r.URL.Path, "", "")
+		separator := "?"
+		if strings.Contains(page, "?") {
+			separator = "&"
+		}
+		scope.Destination = urls.To(r, page+separator+query)
+	}
+
+	return web.Errorf(http.StatusLocked, "%s", a.services.Trans(r, "auth.password_confirmation.required", nil))
+}
+
 func returnTo(panel, referer, run, action, record string) string {
 	page, err := url.Parse(referer)
 	if err != nil || (page.Path != panel && !strings.HasPrefix(page.Path, panel+"/")) || path.Clean(page.Path) != page.Path || strings.Contains(page.Path, "\\") {

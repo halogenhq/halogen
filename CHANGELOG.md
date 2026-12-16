@@ -55,6 +55,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go's `FormWithExtra` adds fields that no column stores to a resource's or a relation manager's form, and `form.Extra` gives them to its hooks.
 - Go: a field's `AfterStateUpdated` runs in an action's modal and in a relation manager's form. `halogentest.ActionFormState` and `RelationManager.FormState` test it, and `FormState.Set` takes the path of an item's field.
 - Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
+- Go: personal access tokens, which a panel keeps with `AccessTokens(ai.NewAccessTokens("halogen_access_tokens"))`, each with scopes, resources and an expiry of 90 days at most.
+- Go: an OAuth 2.1 authorization server for AI clients, which `OAuth(ai.NewOAuthServer("halogen_oauth"))` turns on: PKCE, Client ID Metadata Documents, dynamic registration, a consent page, rotating refresh tokens and an identity provider's grants from `HALOGEN_MCP_IDP_ISSUER`.
+- Go: `form.NewAIAccess` places a user's tokens and AI clients on a page, and a policy's `RevokeAIAccess` lets an admin revoke a colleague's.
+- Go: `halogen:install --ai` writes the stores and migrations of the tokens and the OAuth server, `halogen:prune` deletes what ended more than a day ago, and `halogen:doctor` reports a missing table.
+- Go: `halogentest.CreateAccessToken` and `halogentest.ReadAIAccess`, and `AssertSecurityEvent` takes the events of package `ai`.
 - Go: `halogentest.NewFakeIdentityProvider` signs ID-JAGs and gives its JWK set, and `halogentest.NewFakeExportFormat` records the files that an export writes with it.
 - Go's `entries.TextEntry` and `richcontent.Renderer` take `FileAttachmentsDisk` and `FileAttachmentsVisibility`, and show the images that a rich editor stored by their disk's URLs, signed on a private disk. `richcontent.ShowAttachments` does it for any HTML.
 - The confirm page takes a recovery code, as the challenge does. A user with neither a password nor a second factor confirms with a recent login, and the page offers to log in again after that.
@@ -280,6 +285,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a save checks the choice of a dependent select in a repeater's item or a builder's block against the options of its own item, where any value passed.
 - Go: the panel refuses to boot with a `Unique` in an action's modal, which checked nothing.
 - Rust: a save keeps an unchanged choice in an item of a has-many repeater when the user may not edit the field that its options depend on, or when the options don't list it, where it refused the whole form.
+- Rust: an OAuth client's metadata document lists one to ten redirect URIs, each HTTPS or HTTP on the loopback address, as a registration does. A document could name a `javascript:` URI, which the consent page then sent the user to in the panel's origin.
+- Rust: the consent page sends the user back only to an HTTPS or loopback redirect URI, and shows only a client's HTTPS links.
+- Rust: the token endpoint counts a client's budget once it knows the client, so a made-up `client_id` spends none and leaves no count in the cache.
+- Rust: an identity assertion links an account by its `email` only when its `email_verified` is `true`.
+- Rust: a client's consent offers and grants only the scopes that a personal access token of the user may cover, where it granted what the client asked.
 
 ## [0.4.0] - 2026-12-16
 

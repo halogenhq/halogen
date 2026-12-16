@@ -89,6 +89,7 @@ One server runs each panel's pruning every hour, and skips an hour while the las
 | Activity log entries | Past the panel's `ActivityLogRetention`, when it's set. Otherwise they stay. |
 | Discussion messages | Once their record is deleted. |
 | [Collaborative drafts](../realtime/collaborative-editing.md) | Past the panel's `CollaborationDraftRetention` without an edit, 30 days by default. |
+| [Access tokens](../integrations/access.md) and the [OAuth server](../integrations/oauth.md)'s codes and tokens | More than a day after they expired or were revoked. |
 
 The command prints how many files it deleted. An error while listing or deleting stops the pass, and the command exits with `1`. The next run deletes what's left. A failed prune never fails a user's request.
 
