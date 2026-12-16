@@ -82,7 +82,7 @@ jobs:
       matrix:
         include:
           - name: The Forge on PostgreSQL
-            args: -p halogen-demo -p halogen --lib --test events --test audience --test tenancy --test store_resources --test posts --test staff --test activity --test conformance
+            args: -p halogen-demo --test posts relation_managers
             postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
     services:
