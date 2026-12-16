@@ -10,11 +10,11 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-A panel's queued work finishes on queue workers, and its scheduled pruning removes the working data that outlives it. Laravel for Go's [queue guide](https://laravel.com/go/docs/0.x/queues#running-the-worker) and [scheduling guide](https://laravel.com/go/docs/0.x/scheduling) cover the commands themselves.
+A panel's queued work finishes on queue workers that run beside the [application server](deployment.md), and its scheduled tasks resume stalled imports and delete the working data that outlives them. Laravel for Go's [queue guide](https://laravel.com/go/docs/0.x/queues#running-the-worker) and [scheduling guide](https://laravel.com/go/docs/0.x/scheduling) cover the commands themselves.
 
 ## Run a queue worker
 
-Use a queue that workers read, such as the `database` connection, and supervise `queue:work`. Restart the workers on every release. A `sync` queue runs the work inside the request, which `halogen:doctor` reports outside development. An export plans its records' keys on a worker before it dispatches its jobs.
+Use a queue that workers read, such as the `database` connection, supervise `queue:work`, and restart the workers with each release. A `sync` queue runs every job inside the request that queues it, and [`halogen:doctor`](doctor.md) reports it outside development.
 
 ```shell
 laravel queue:work
@@ -22,72 +22,79 @@ laravel queue:work
 
 | Panel work | What the worker runs |
 |---|---|
-| Account mail | Password reset and email verification messages. |
-| [Queued actions](../actions/queued-actions.md) | A queue batch of jobs of 100 records, or of one job for an atomic action's whole selection, then a job that sends the database notification that sums the run up. |
-| Queued and Excel exports | A job that plans the export by freezing the keys of its records, then a queue batch with a job for each range of 10,000 records, then the file's assembly and its notification. |
-| Imports | A durable workflow that dispatches queue batches of jobs, each writing a chunk of rows, waits for each batch, then notifies the user. |
-| [Broadcasting](realtime.md) | The delivery of events after committed writes, and of the progress of each user's queued runs, an import's end included. |
+| Account mail | Password reset links, verification links, address change links and notices, and email codes. |
+| [Queued actions](../actions/queued-actions.md) | A batch of jobs of 100 records, or one job for an atomic action's whole selection, then a job that sends the database notification that sums the run up. |
+| Queued and Excel exports | A job that freezes the keys of the export's records, a batch with a job for each range of 10,000 records, then the file's assembly and its notification. |
+| Imports | A durable workflow that dispatches batches of jobs, each writing a chunk of rows, waits for each batch, then notifies the user. |
+| [Broadcasting](realtime.md) | The events of committed writes, one for up to 100 records, and the progress of each user's queued runs. |
+| [Discussions](../realtime/discussions.md) | The emails of a discussion's notifications, on a panel that mails them. |
 
-A relation manager's export and import run the same jobs as a resource's, over its owner's related records.
+A relation manager's exports and imports run the same jobs as a resource's, over its owner's related records.
 
 ## Check access when jobs run
 
-A job enters the panel, the tenant, the locale and the time zone of the request that queued it. Actions, exports and imports check the panel's access ability and the tenant's membership again, and queued actions authorize each record again. A relation manager's run binds the manager to its owner record again, as the owner's edit page does. An export's frozen keys keep a record from moving between the file's ranges while others write.
+A job enters the panel, the tenant, the locale and the time zone of the request that queued it. Actions, exports and imports check the panel's access ability and the tenant's membership again, and a queued action authorizes each record again. A relation manager's run binds the manager to its owner record, as the owner's edit page does.
 
-A denial or a missing record fails a job for good, with no retry. Any other error lets the queue retry the job, or a workflow retry its step.
+A denial or a missing record fails a job for good, with no retry. Any other error lets the queue retry the job, or the workflow retry its step. An export's frozen keys keep a record in its range while other writes go on.
 
 ## Give imports their tables
 
-An import runs in the workflow tables and records each written row in the `imported_rows` table. Add both migrations to your application's migrations. An import also needs the job batch tables, which the queue's `queue.CreateTables` migration creates, and the panel's [database notifications](../notifications/database.md). Run `migrate` before you enable an import:
+An import runs in the workflow tables and records each row it writes in the `imported_rows` table. The installer writes the `imported_rows` migration and says what to add to `All` in `database/migrations/migrations.go`:
+
+```shell
+laravel halogen:install --imports
+```
+
+The workflow tables come from Laravel for Go's `workflow.CreateTables`, which the installer leaves out when `migrations.go` already names it:
+
+::include[../../../go/examples/shop/database/migrations/migrations.go#deployment/workers/3]{meta='title="database/migrations/migrations.go"'}
+
+`imported_rows` takes the import's ID and the row's line as its primary key:
+
+::include[../../../go/examples/shop/database/migrations/migrations.go#deployment/workers/4]{meta='title="database/migrations/migrations.go"'}
+
+Each row commits with its receipt, so a chunk that runs again skips the rows it wrote. An import also needs the job batch tables, which a new application's jobs migration creates with `queue.CreateTables`, and the panel's [database notifications](../notifications/database.md), which `halogen:install --notifications` writes. Run `migrate` before you enable an import:
 
 ```shell
 laravel migrate
 ```
 
-The workflow tables come from Laravel for Go's `workflow.CreateTables`:
-
-::include[../../../go/examples/shop/database/migrations/migrations.go#deployment/workers/3]{meta='title="database/migrations/migrations.go"'}
-
-The `imported_rows` table holds each row that a running import has written, by the import's ID and the row's line:
-
-::include[../../../go/examples/shop/database/migrations/migrations.go#deployment/workers/4]{meta='title="database/migrations/migrations.go"'}
-
-Each row commits with its receipt, so a chunk that runs again skips the rows it wrote.
-
 ## Resume a stopped import
 
 An import whose run fails keeps its files and receipts, and its user gets an **Import stopped** notification. **Try again** there, or among the user's queued runs, resumes the run at the step that failed, after the rows it wrote. Only the user who started the import can resume it, in the panel and tenant it started in, until pruning deletes its files. While another import of theirs into the same list runs, the retry is refused as a second import is, and the stopped one stays among their runs.
 
-A batch's callback resumes the run. The queue runs that callback once and logs its error, so the run also reads its batch every ten minutes and goes on once the batch has finished or was pruned. An import whose callback was lost finishes at most ten minutes late.
+A batch's callback moves the run on. The queue runs that callback once and logs its error, so the run also reads its batch every ten minutes and goes on once the batch has finished or was pruned. An import whose callback was lost finishes at most ten minutes late.
 
-An operator works on any run by its ID. The workflow is named `halogen.import:` and the panel's user type, such as `halogen.import:models.User`, with the resource's slug in its `resource` attribute and a relation manager's relation in its `relation` attribute. Its `list` attribute is `halogen.import.{user}/{panel}/{tenant}/{list}`, with each key percent-encoded, and one over 255 characters is its first 190, a dot and its SHA-256. A cancelled run dispatches no more chunks, and a chunk that is running may finish.
+An operator follows and cancels any run by its ID. An import's workflow is named `halogen.import:` and the panel's user type, such as `halogen.import:models.User`, with the resource's slug in its `resource` attribute and a relation manager's relation in its `relation` attribute. Its `list` attribute is `halogen.import.{user}/{panel}/{tenant}/{list}`, with each key percent-encoded, and one over 255 characters is stored as its first 190, a dot and its SHA-256. A cancelled run dispatches no more chunks, and a chunk that's running may finish.
 
 ```shell
 laravel workflow:list --name halogen.import:models.User --attribute resource=customers
 laravel workflow:cancel 01K7XRWX0E4CMFRGZ8F5T0XFJN
-laravel workflow:retry 01K7XRWX0E4CMFRGZ8F5T0XFJN
 ```
+
+Resume an import from the panel rather than with `workflow:retry`. The console command checks neither the user's other import into the list nor whether pruning deleted the run's files.
 
 ## Scheduled pruning [#schedule-halogenprune]
 
-Run `schedule:run` every minute, or `schedule:work` as a process. Each panel schedules its own pruning every hour, with no code of yours. Schedule the workflows' recovery every five minutes and their pruning daily, in the function that `laravel.Options.Schedule` names:
+Run `schedule:run` every minute, or `schedule:work` as a process of its own. Each panel schedules its own pruning every hour, with no code of yours. Schedule the recovery of stranded workflow runs every five minutes and the pruning of the workflows' history daily, in the function that `laravel.Options.Schedule` names:
 
 ::include[../../../go/examples/shop/bootstrap/schedule.go#deployment/workers/6]{meta='title="bootstrap/schedule.go"'}
 
-One server runs each panel's pruning every hour, and skips an hour while the last run is still going. `halogen:prune` runs every listed panel's pruning at once, one command at a time: a second one prints that the command is already running and exits with `0`. Both hold a lock in the application's default cache store, which outlives a process that dies by six hours at most. Servers share the locks through a shared store such as `database` or `redis`, while the `memory` store only locks within one process.
+One server runs each panel's pruning every hour, and skips an hour while the last run is still going. `halogen:prune` runs every listed panel's pruning at once, one command at a time: a second one prints that the command is already running and exits with `0`. Both hold a lock in the application's default cache store, which outlives a process that dies by six hours at most. Servers share the locks through a shared store such as `database` or `redis`, while the `memory` store locks within one process alone.
 
-The command reports how many files it deleted. An error while listing or deleting stops the pass, which it reports with an exit code of `1`, and the next run deletes what is left. A failed cleanup never fails a user's request.
-
-| Data | Removal rule |
+| Data | When pruning deletes it |
 |---|---|
-| Unclaimed uploads | Older than one day. |
-| Export and import files, abandoned work files included | Older than the panel's `ExportsRetention`, seven days by default. The row receipts of the panel's imports that started as long ago go with them, and another panel's stay for as long as its own retention says. |
-| Activity log entries | Older than the panel's `ActivityLogRetention`, when it is set; otherwise they stay. |
+| Uploads that no save took | After one day. |
+| Export and import files, abandoned working files included | Past the panel's `ExportsRetention`, seven days by default. An import's receipts go first, then its files, and another panel's imports keep theirs for as long as that panel's retention says. |
+| Activity log entries | Past the panel's `ActivityLogRetention`, when it's set. Otherwise they stay. |
+| Discussion messages | Once their record is deleted. |
+| [Collaborative drafts](../realtime/collaborative-editing.md) | Past the panel's `CollaborationDraftRetention` without an edit, 30 days by default. |
+
+The command prints how many files it deleted. An error while listing or deleting stops the pass, and the command exits with `1`. The next run deletes what's left. A failed prune never fails a user's request.
 
 ## See also
 
 - How-to: [Run long actions in the background](../actions/queued-actions.md)
+- How-to: [Check a release with halogen:doctor](doctor.md)
 - How-to: [Run realtime in production](realtime.md)
-- How-to: [Configure Content Security Policy](csp.md)
-- How-to: [Keep database notifications](../notifications/database.md)
 - Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
