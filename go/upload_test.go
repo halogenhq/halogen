@@ -38,6 +38,21 @@ func TestAListKeepsAMissingImageAsItIsStored(t *testing.T) {
 	}
 }
 
+func TestAListReadsTheAbilitiesOfARecordWithALargeKey(t *testing.T) {
+	r := &resource{model: rows.ModelOf[story](), users: users.Of[storyUser](), routeKey: "id"}
+	r.list.Images = []bind.ImageColumn{{Name: "cover", Storage: files.Storage{Disk: "local"}}}
+	row := schema.ResourceRecord{"id": jsontext.Value(`1234567`), "cover": jsontext.Value(`""`)}
+	records := &schema.Records{Simple: &schema.SimplePaginator{Data: []schema.ResourceRecord{row}}}
+
+	if err := r.imageURLs(context.Background(), records, schema.RecordAbilities{"1234567": {schema.RecordAbilityView}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := string(row["cover"]); got != `""` {
+		t.Errorf("the private cover of a record that the user may view reads %s, as if they may not", got)
+	}
+}
+
 func TestAPublicFilesDiskStopsTheBootWithoutItsOptIn(t *testing.T) {
 	filesystems := config.Filesystems{Default: "local", Disks: map[string]config.Disk{
 		"local":     config.LocalDisk{Root: "storage/app/private"},

@@ -60,6 +60,17 @@ func (p *panel) resourceOf(model reflect.Type) (*resource, bool) {
 	return nil, false
 }
 
+func narrowingProblems(inputs []bind.Input, user reflect.Type) []error {
+	var problems []error
+	for path, input := range bind.FieldsOf(inputs, "") {
+		if input.NarrowsFor != nil && input.NarrowsFor != user {
+			problems = append(problems, fmt.Errorf("its %s field's QueryFunc narrows the options for a *%s, but the panel's users are %s: write it over *%s", path, input.NarrowsFor.Name(), user.Name(), user.Name()))
+		}
+	}
+
+	return problems
+}
+
 func optionFields(inputs []bind.Input) iter.Seq2[string, bind.Input] {
 	return func(yield func(string, bind.Input) bool) {
 		for path, input := range bind.FieldsOf(inputs, "") {

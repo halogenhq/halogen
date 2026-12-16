@@ -212,6 +212,12 @@ func TestADashboardReadsItsFiltersFromTheQuery(t *testing.T) {
 		AssertProp("filters.from", "2026-11-01").
 		AssertProp("optionLabels.category_id", category.Name).
 		AssertPropCount("filterErrors", 0)
+	garden := models.Category{ID: 1_234_567, Name: "Garden", Slug: "garden"}
+	if err := model.Create(client.Context(), &garden); err != nil {
+		t.Fatal(err)
+	}
+	browser.Get(dashboard+"?filters[category_id]=1234567").AssertOK().
+		AssertProp("optionLabels.category_id", garden.Name)
 	refused := browser.Get(dashboard + "?" + url.Values{"filters[from]": {"soon"}}.Encode()).AssertOK()
 	if errs := refused.Prop[map[string]string]("filterErrors"); errs["from"] == "" {
 		t.Errorf("the dashboard refuses the first day soon with %v", errs)

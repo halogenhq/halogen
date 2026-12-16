@@ -979,12 +979,10 @@ func (r *resource) bootProblems() []error {
 			r.updatedAt = &bind.Field{Column: field.Column, Index: field.Index}
 		}
 	}
+	problems = append(problems, narrowingProblems(form.Inputs, r.users.Type())...)
 	for _, input := range form.Inputs {
 		if input.Field.Column == "version" && !r.withoutVersionCheck {
 			problems = append(problems, fmt.Errorf("its form has a field named version, the key that a save's version takes: rename its column, or opt out with WithoutVersionCheck"))
-		}
-		if user := r.users.Type(); input.NarrowsFor != nil && input.NarrowsFor != user {
-			problems = append(problems, fmt.Errorf("its %s field's QueryFunc narrows the options for a *%s, but the panel's users are %s: write it over *%s", input.Field.Column, input.NarrowsFor.Name(), user.Name(), user.Name()))
 		}
 		if input.UniqueWhere != nil && input.UniqueIn != modelType {
 			problems = append(problems, fmt.Errorf("its %s field's UniqueWhere narrows a query of another model than %s: write it over *model.Builder[%s]", input.Field.Column, modelType.Name(), modelType.Name()))
