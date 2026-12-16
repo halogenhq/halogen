@@ -29,7 +29,7 @@ Each Halogen minor runs on the Laravel for Rust minor of the same number: Haloge
 
 Install `halogen` and `halogen-react` of the same release. Each of Halogen's crates requires the others at its own exact version, so Cargo refuses a mix of releases. `halogen` re-exports the schema's types and the macros, so your application declares neither crate. Commit `Cargo.lock` to record the versions that the build resolves.
 
-The repository tests Laravel for Rust at Halogen's minimum, at its latest patch release and on its `0.x` branch, where the next minor takes shape. Before 1.0, a minor release may change public APIs, and only the latest minor receives fixes. Read the [upgrade guides](../upgrade/index.md) before moving between minors, with Laravel for Rust's own [upgrade guide](https://laravel.com/rust/docs/0.x/upgrade) for the framework's changes, and the [changelog](../../shared/changelog.md) for each release's changes.
+The repository tests Laravel for Rust at Halogen's minimum, at its latest patch release and on its `0.x` branch, where the next minor takes shape. Before 1.0, a minor release may change public APIs, and only the latest minor receives fixes. Read the [upgrade guides](../upgrade/index.md) before moving between minors, with Laravel for Rust's own [upgrade guide](https://laravel.com/rust/docs/upgrading) for the framework's changes, and the [changelog](../../shared/changelog.md) for each release's changes.
 
 ### Security support [#security-fixes]
 
@@ -53,7 +53,7 @@ The panel runs in a browser with JavaScript enabled. Encrypted history needs a s
 
 The browser suite in `conformance/browser` runs Chromium, and WebKit each night. It doesn't establish a tested matrix of browsers and versions. A feature that depends on the browser, such as passkeys, needs checks on the devices you deploy to.
 
-[Laravel for Rust's installation guide](https://laravel.com/rust/docs/0.x/installation) covers development on macOS, Linux and Windows. Build the production binary for its target operating system and architecture, with its database driver and TLS configuration.
+[Laravel for Rust's installation guide](https://laravel.com/rust/docs/installation) covers development on macOS, Linux and Windows. Build the production binary for its target operating system and architecture, with its database driver and TLS configuration.
 
 ## Node and optional capabilities
 

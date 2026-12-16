@@ -58,7 +58,7 @@ func TestAnOrderThatLeftWithoutATimeShowsItsPlacement(t *testing.T) {
 		order.Status = models.OrderStatusShipped
 	}))
 
-	page := halogentest.ReadFormPage(t, client.ActingAs(&manager).Client.Get("/admin/orders/"+shipped.Number+"/edit"))
+	page := halogentest.ReadFormPage(t, client.ActingAs(&manager).Get("/admin/orders/"+shipped.Number+"/edit"))
 	if page.Submitted()["shipped_at"] == nil {
 		t.Error("the edit page starts the shipment time empty")
 	}
