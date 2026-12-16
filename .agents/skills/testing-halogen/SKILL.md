@@ -52,7 +52,7 @@ An agent runs the targeted check of the files it changed: a formatter, a linter,
 |---|---|
 | `frontend` | `npm run copies`, `npm run copies:check`, `npm run check`, `npm run types:check`, `npm test`, `npm run size --workspace @halogenhq/react` |
 | `rust-lint` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings`, `cargo machete`, `cargo deny check advisories licenses sources`, the bans of `halogen`'s own graph, `cargo doc` with `-D warnings` and `cargo package` |
-| `rust-test` | `cargo nextest run -p <crate> --cargo-profile ci --locked --no-fail-fast`, a leg each for the crates with Redirects, Shop with its docs crates, and The Forge on PostgreSQL 19; the crates' doctests with `cargo test --doc` |
+| `rust-test` | `cargo nextest run -p <crate> --cargo-profile ci --locked --no-fail-fast`, a leg each for the crates with Redirects, Shop with its docs crates, and The Forge on PostgreSQL 19; `halogen`'s unit tests again with `--features dev-mcp`, since the compile-fail cases expect the default features' errors; the crates' doctests with `cargo test --doc` |
 | `go-lint` | In `go/`, Go Shop, the Go Forge and its Redirects: `gofmt -l .`, `go generate ./schema` with no change, `go mod tidy -diff`, golangci-lint and govulncheck, as `go tool -modfile=<go/tools/go.mod>` |
 | `go-test` | `go test ./...` in each module, `go test -tags halogen_dev_mcp ./console`, the applications on SQLite and PostgreSQL 19 |
 | `docs` | lychee offline, and `cargo test -p halogen-shop --test docs_pages` |
