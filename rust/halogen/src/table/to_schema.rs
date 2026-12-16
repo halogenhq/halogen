@@ -15,10 +15,6 @@ impl TableSpec {
         self.to_titled_schema(None)
     }
 
-    pub(crate) fn groups_schema(&self) -> Vec<schema::TableGroup> {
-        self.shown_groups().map(GroupSpec::to_schema).collect()
-    }
-
     pub(crate) fn to_titled_schema(&self, title: Option<&str>) -> schema::Table {
         let layout = self.filters_layout.unwrap_or_default();
         let mut table =
