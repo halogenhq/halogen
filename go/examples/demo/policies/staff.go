@@ -54,6 +54,23 @@ func UpdateStaffMember(member *models.User) auth.Ability[models.User] {
 	}
 }
 
+// RevokeAIAccess lets admins see and revoke a colleague's AI access from
+// their Staff page: the personal access tokens and the AI clients that act as
+// them, such as a token that a contributor forgot. Staff manage their own on
+// their profile.
+func RevokeAIAccess(member *models.User) auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		switch {
+		case member.ID == user.ID:
+			return auth.Deny("Manage your own on your profile.")
+		case user.IsAdmin():
+			return nil
+		}
+
+		return auth.Deny("Only admins revoke a colleague's AI access.")
+	}
+}
+
 // ManageAPITokens lets admins see and rotate the staff's tokens of the
 // magazine's own API, such as a departing writer's.
 func ManageAPITokens() auth.Ability[models.User] {

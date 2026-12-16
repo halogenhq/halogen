@@ -20,14 +20,9 @@ const backends = {
         // `go build` names the binary after the module.
         console: fileURLToPath(new URL('../../go/examples/demo/demo', import.meta.url)),
         catalogs: fileURLToPath(new URL('../../go/examples/demo/resources/lang/halogen', import.meta.url)),
-        // P54's AI access with its OAuth consent and P55's MCP server come to Go with wave G12, and T70.55 empties this
-        // list. A pattern reads the project, the file, the run's E2E_TAG and then the title.
-        missing: [
-            /^\S+ ai-access\.spec\.ts /,
-            /^\S+ mcp\.spec\.ts /,
-            /^\S+ oauth-consent\.spec\.ts /,
-            /^\S+ form-layout\.spec\.ts (?:@\S+ )*the profile's AI access is one card/,
-        ],
+        // P55's MCP server comes to Go with T70.50, and T70.55 empties this list. A pattern reads the project, the file,
+        // the run's E2E_TAG and then the title.
+        missing: [/^\S+ mcp\.spec\.ts /],
     },
 };
 

@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 	"halogenhq.dev/halogen/widgets"
@@ -46,6 +47,12 @@ func Comments() *Resource[models.Comment] {
 		NavigationBadgeFunc(waiting).
 		Policy(Policy[models.Comment]{
 			ViewAny: policies.ViewAnyComments, Create: policies.CreateComment, Update: policies.ModerateComment, Delete: policies.ModerateComment, Restore: policies.RestoreComment, ForceDelete: policies.ForceDeleteComment,
+		}).
+		// A moderator clears the pending queue with an AI client, approving
+		// and flagging comments a page at a time, and deleting the spam once
+		// they confirm.
+		MCP(func(*models.Comment) *mcp.Access {
+			return mcp.NewReadAccess().Update().Delete().BulkAction[ApproveSelected]().BulkAction[MarkSelectedAsSpam]()
 		}).
 		// A comment reads with its post, which its title names.
 		QueryFunc(func(query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {

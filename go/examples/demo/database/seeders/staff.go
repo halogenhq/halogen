@@ -4,8 +4,11 @@ import (
 	"context"
 
 	"go.laravel.com/crypt"
+	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/ai"
 
 	"demo/models"
 )
@@ -104,7 +107,33 @@ func staff(ctx context.Context) error {
 		}
 	}
 
-	return nil
+	return forgottenToken(ctx)
+}
+
+// The SHA-256 of a secret that the seed never knew, so that no request authenticates with the token.
+const forgottenTokenHash = "792817c2ec3a4359de8f47ce781aa6d992369476f0cdbc5901ae72380b09d4db"
+
+// The token that Bao Le, a freelance contributor, made for a script on his old laptop and forgot, which can still write
+// his posts for ten more days, and which an admin revokes from his Staff page. It writes the table's row itself, with
+// the ULID of the moment it was created, as The Forge's Rust edition does.
+func forgottenToken(ctx context.Context) error {
+	bao, err := member(ctx, "contributor@example.com")
+	if err != nil {
+		return err
+	}
+	createdAt := at(ctx, -80, 8, 0)
+
+	return db.Table("halogen_access_tokens").Insert(ctx, db.Values{
+		"id":           ulidAt(createdAt),
+		"user_id":      bao.ID,
+		"name":         "Old laptop script",
+		"token_hash":   forgottenTokenHash,
+		"scopes":       db.NewJSON(ai.NewGrant(ai.ScopeRead, ai.ScopeWrite).Only("posts")),
+		"expires_at":   at(ctx, 10, 8, 0),
+		"last_used_at": at(ctx, -61, 23, 40),
+		"revoked_at":   nil,
+		"created_at":   createdAt,
+	})
 }
 
 func optional(value string) *string {

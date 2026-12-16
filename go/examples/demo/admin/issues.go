@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -41,6 +42,9 @@ func Issues() *Resource[models.Issue] {
 			Update:  policies.UpdateIssue,
 			Delete:  policies.DeleteIssue,
 		}).
+		// An editor has an AI client send the issue they approved and follows
+		// the send to the end.
+		MCP(func(*models.Issue) *mcp.Access { return mcp.NewReadAccess().Action[SendIssue]() }).
 		FormLockedFunc(func(_ context.Context, issue *models.Issue) (string, error) {
 			if issue.Status == models.IssueStatusSent {
 				return "This issue has been sent, so it can't change.", nil
