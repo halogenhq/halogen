@@ -18,6 +18,7 @@ pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
 #[cfg(feature = "dev-mcp")]
 pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, policy_methods, resource_declaration};
 pub use crate::entries::infolist::InfolistSpec;
+pub use crate::form::fields::relation::RelatedKeys;
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::spec::FormSpec;
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};

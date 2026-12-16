@@ -251,8 +251,8 @@ impl FormSpec {
 }
 
 /// The value of a field of a `#[belongs_to_many]` relation: the keys of the records it links, which
-/// the browser sends as a list of text or numbers, as text. A resource's save reads each one as the
-/// related model's key.
+/// the browser sends as a list of text or numbers, as text. `#[halogen::resource]` reads each one as
+/// the related model's key.
 #[derive(Debug, Clone, Copy)]
 pub struct RelatedKeys;
 
