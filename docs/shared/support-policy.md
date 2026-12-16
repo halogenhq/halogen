@@ -14,7 +14,7 @@ Halogen releases its backend and frontend packages as one product, at one versio
 
 ## Supported lines
 
-Before 1.0, only the latest minor line receives bug and security fixes. A minor release may change public APIs, and its upgrade guide lists the edits that an application makes. A patch release keeps compatibility within its line.
+Before 1.0, only the latest minor line receives bug and security fixes. A minor release may change public APIs, and its upgrade guide lists the edits that an application makes. A patch release keeps compatibility within its line, with [one kind of addition](#what-a-patch-release-may-add) to allow for in Rust.
 
 | Line | Laravel for Rust | First release | Fix coverage |
 |---|---|---|---|
@@ -25,6 +25,14 @@ Before 1.0, only the latest minor line receives bug and security fixes. A minor 
 
 The Go module has no release of its own before Go parity, so a Go application follows `main`, which runs on the Laravel for Go minor of the line it leads to. The [changelog](changelog.md) records each release. Each edition's [compatibility reference](../rust/getting-started/compatibility.md) lists the compiler, framework and database versions it supports. The languages, the Laravel editions and the database vendors set their own support periods, and Halogen's coverage doesn't extend them.
 
+## What a patch release may add
+
+A patch may add an optional field to a struct of `halogen::schema`, as [the contract](schema.md) gains it. End a literal of one with `..Default::default()`, and your code compiles with the field as without it. Nothing else in a patch may stop an application's code from compiling.
+
+A struct without `Default`, such as `Notification` or `UploadRequest`, holds a required value that has no neutral choice. A patch adds no field to these, so a literal that names every field stays complete within its line.
+
+Go needs no such ending: a literal that names its fields takes a new one as its zero value.
+
 ## Laravel versions [#laravel-versions]
 
 Each Halogen minor runs on the Laravel minor of the same number, in both editions: Halogen 0.4 on Laravel 0.4, and Halogen 0.5 on Laravel 0.5.
@@ -32,7 +40,7 @@ Each Halogen minor runs on the Laravel minor of the same number, in both edition
 - **One Laravel minor per Halogen minor.** Halogen 0.4 requires `laravel-rust` 0.4 and `go.laravel.com` v0.4.0. A range over two minors could resolve two copies of Laravel whose types don't match, and Laravel's types are part of Halogen's public API.
 - **A new Laravel minor is a new Halogen minor,** never a patch. Your application takes Laravel's changes and Halogen's in the same step, with both upgrade guides.
 - **A Laravel patch release needs no Halogen release.** The repository tests each edition at its minimum, at the framework's latest patch release and on its `0.x` branch, which shows the next minor's changes before Laravel tags it.
-- **Between two Laravel minors, Halogen ships patch releases.** A change that would break an application waits for the next minor.
+- **Between two Laravel minors, Halogen ships patch releases.** Any other change that would break an application waits for the next minor.
 
 ## One version for every package
 
@@ -68,7 +76,7 @@ Tags never move. A later release corrects a bad one, and a later release's `go.m
 
 Every resource and schema page carries the schema version as `v: 1`. It's an integer of its own, apart from the product version: every release up to 0.4 writes schema version 1.
 
-Before 1.0, schema version 1 stays open. A minor release may rename or remove a property within it, as 0.3 [renamed several flags](../rust/upgrade/0-3.md#schema-flags), and its upgrade guide lists each change. At 1.0, the version 1 corpus freezes. From then on, optional properties and additional built-ins stay within a schema version. Removing or renaming a property, making it required, narrowing its type or changing its meaning needs the next schema version, which belongs to a product major and starts a contract directory of its own, such as `contract/v2/`.
+Before 1.0, schema version 1 stays open. A patch release adds optional properties at most. A minor release may rename or remove a property within it, as 0.3 [renamed several flags](../rust/upgrade/0-3.md#schema-flags), and its upgrade guide lists each change. At 1.0, the version 1 corpus freezes. From then on, optional properties and additional built-ins stay within a schema version. Removing or renaming a property, making it required, narrowing its type or changing its meaning needs the next schema version, which belongs to a product major and starts a contract directory of its own, such as `contract/v2/`.
 
 A renderer reads its own schema version and the one before it, whose frozen corpus stays in its conformance suite. A plugin reads only the version it declares. At boot, the panel compares the renderer's, each plugin's and each asset module's declared version with the backend's and refuses a mismatch. The [schema reference](schema.md#versioning) gives the wire rules.
 
