@@ -152,10 +152,10 @@ async fn an_attach_that_loses_a_race_finds_the_tag_attached(app: Application) ->
         .tenant(&forge)
         .relation_manager::<PostResource, TagsRelationManager>(post.id);
 
-    // Another editor's attach locks the tag, which this one finds unlinked and waits for, and links it first. Its
-    // wait leaves this request, in a debug build, the time to reach the lock.
-    let locked = Notify::new();
-    let theirs = db::transaction(async |_| {
+    // Another editor's attach, on a connection of its own as on a server, locks the tag, which this one finds unlinked
+    // and waits for, and links it first. Its wait leaves this request, in a debug build, the time to reach the lock.
+    let (locked, outside) = (Notify::new(), db::default_connection()?.outside_transaction());
+    let theirs = outside.transaction(async |_| {
         Tag::query()
             .filter(Tag::id.eq(rust.id))
             .lock_for_update()
