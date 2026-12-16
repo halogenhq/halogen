@@ -35,6 +35,8 @@ type resourcePages[U auth.Authenticatable] struct {
 	resource resourceFor[U]
 	// Nil for a resource's own pages.
 	manager relationManaging
+	// Nil but while a page is read.
+	decisions *recordDecisions
 }
 
 // The records are lazy props over one read, so a partial reload of a badge or a widget reads no record.
@@ -213,6 +215,7 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 	if err != nil {
 		return indexRows{}, err
 	}
+	pg = pg.reading()
 	read := indexRows{listing: listing, can: schema.RecordAbilities{}, recordURLs: schema.RecordURLs{}, recordActions: schema.RecordActionStates{}, bulkActions: schema.BulkActionNames{}}
 	keys := make([]string, 0, len(listing.Rows))
 	for _, row := range listing.Rows {
@@ -528,7 +531,8 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := trace.authorize(r, func(r *web.Request) error { return pg.resource.authorize(r, schema.RecordAbilityView, record) }); err != nil {
+	pg = pg.reading()
+	if err := trace.authorize(r, func(r *web.Request) error { return pg.authorize(r, schema.RecordAbilityView, record) }); err != nil {
 		return web.Fail(err)
 	}
 	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
@@ -604,6 +608,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	pg = pg.reading()
 	if err := trace.authorize(r, func(r *web.Request) error {
 		_, err := pg.writes(r, record, schema.RecordAbilityUpdate)
 		return err
@@ -631,7 +636,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	canView := sync.OnceValues(func() (bool, error) {
-		return isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
+		return isAllowed(pg.authorize(r, schema.RecordAbilityView, record))
 	})
 	actionStates := sync.OnceValues(func() (map[string]schema.RecordActionState, error) {
 		return pg.actionStates(r, pg.placed(placeEditHeader), record)
@@ -857,7 +862,7 @@ func (pg *resourcePages[U]) writes(r *web.Request, record any, ability schema.Re
 		return pg.resource, pg.resource.authorizeCreate(r)
 	}
 
-	return pg.resource, pg.resource.authorize(r, ability, record)
+	return pg.resource, pg.authorize(r, ability, record)
 }
 
 func (pg *resourcePages[U]) canCreate(r *web.Request) (bool, error) {
@@ -867,7 +872,7 @@ func (pg *resourcePages[U]) canCreate(r *web.Request) (bool, error) {
 func (pg *resourcePages[U]) abilities(r *web.Request, record any) ([]schema.RecordAbility, error) {
 	abilities := []schema.RecordAbility{}
 	for _, ability := range []schema.RecordAbility{schema.RecordAbilityView, schema.RecordAbilityUpdate, schema.RecordAbilityDelete} {
-		allowed, err := isAllowed(pg.resource.authorize(r, ability, record))
+		allowed, err := isAllowed(pg.authorize(r, ability, record))
 		if err != nil {
 			return nil, err
 		}

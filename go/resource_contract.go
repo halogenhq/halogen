@@ -133,6 +133,7 @@ type anyResource interface {
 	authorizeViewAny(ctx context.Context) error
 	authorizeCreate(ctx context.Context) error
 	authorize(ctx context.Context, ability schema.RecordAbility, record any) error
+	viewsByUpdate(ctx context.Context) bool
 	authorizeExport(ctx context.Context) error
 	authorizeImport(ctx context.Context) error
 	authorizeTransfer(ctx context.Context, builtin bind.Builtin) error

@@ -150,15 +150,15 @@ func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action,
 		if _, ok := pg.resource.(replicates); !ok {
 			return auth.DenyAsNotFound()
 		}
-		return pg.resource.authorizeCreate(r)
+		return pg.decisions.of(nil, "create", func() error { return pg.resource.authorizeCreate(r) })
 	}
 	// A page's action runs through pages of no resource.
 	if pg.resource != nil {
 		switch action.Builtin {
 		case bind.BuiltinRestore:
-			return pg.resource.authorizeRestore(r, record)
+			return pg.decisions.of(record, "restore", func() error { return pg.resource.authorizeRestore(r, record) })
 		case bind.BuiltinForceDelete:
-			return pg.resource.authorizeForceDelete(r, record)
+			return pg.decisions.of(record, "force_delete", func() error { return pg.resource.authorizeForceDelete(r, record) })
 		case bind.BuiltinDelete:
 			if pg.resource.isTrashed(record) {
 				return auth.Allow(false)
@@ -177,14 +177,14 @@ func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action,
 		if err := action.Authorize(r, record); err != nil || pg.manager == nil {
 			return err
 		}
-		return pg.resource.authorize(r, schema.RecordAbilityUpdate, record)
+		return pg.authorize(r, schema.RecordAbilityUpdate, record)
 	case ability == "":
 		return nil
 	case pg.resource == nil:
 		return auth.DenyAsNotFound()
 	}
 
-	return pg.resource.authorize(r, ability, record)
+	return pg.authorize(r, ability, record)
 }
 
 func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {

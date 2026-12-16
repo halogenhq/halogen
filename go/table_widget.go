@@ -79,7 +79,7 @@ func (p *Panel[U]) tableData(r *web.Request, model reflect.Type, defaults bind.T
 		return schema.TableWidgetData{}, err
 	}
 	// The related resource is the panel's, of its users.
-	pg := &resourcePages[U]{panel: p, resource: resource.(resourceFor[U])}
+	pg := (&resourcePages[U]{panel: p, resource: resource.(resourceFor[U])}).reading()
 	data := schema.TableWidgetData{
 		Resource:      declared,
 		Records:       listing.Records,

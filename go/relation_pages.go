@@ -293,15 +293,16 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 			table.Summaries = &schema.TableSummaries{All: all, Page: shown}
 		}
 	}
+	reading := mp.reading()
 	for _, row := range listing.Rows {
 		key, err := resource.routeKeyOf(row)
 		if err != nil {
 			return schema.RelationManagerTable{}, err
 		}
-		if table.Can[key], err = mp.abilities(r, row); err != nil {
+		if table.Can[key], err = reading.abilities(r, row); err != nil {
 			return schema.RelationManagerTable{}, err
 		}
-		states, err := mp.actionStates(r, mp.placed(placeRecord), row)
+		states, err := reading.actionStates(r, mp.placed(placeRecord), row)
 		if err != nil {
 			return schema.RelationManagerTable{}, err
 		}
@@ -318,7 +319,7 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 		if readOnly {
 			continue
 		}
-		if table.BulkActions[key], err = mp.bulkNames(r, row); err != nil {
+		if table.BulkActions[key], err = reading.bulkNames(r, row); err != nil {
 			return schema.RelationManagerTable{}, err
 		}
 	}
