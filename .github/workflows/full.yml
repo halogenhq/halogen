@@ -335,6 +335,7 @@ jobs:
             -e 's|console.Commands\[models.User\]()\.\.\.),$|console.Commands[models.User](panel)...),\n\t\tPackages: []laravel.Package{react.New(), panel},|' \
             bootstrap/app.go
           grep 'Packages:' bootstrap/app.go
+      - run: go mod tidy
       - run: go run . make:halogen-user --name "Olivia Martin" --email admin@example.com --password "correct horse 7 battery" --verified
       - run: go run . halogen:doctor
       - run: go vet ./...
