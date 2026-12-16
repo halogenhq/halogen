@@ -40,8 +40,12 @@ let current: Partial<SharedProps> = {};
 // The server writes `<html lang dir>` on the first page only.
 function followLocale({ detail: { page } }: { detail: { page: Page<SharedPageProps> } }) {
     current = page.props;
-    document.documentElement.lang = page.props.panel?.locale ?? 'en';
-    document.documentElement.dir = directionOf(translator(page.props));
+    const root = document.documentElement;
+    const lang = page.props.panel?.locale ?? 'en';
+    const dir = directionOf(translator(page.props));
+    // Each answer comes here, and a write styles the whole document again even when the value stays.
+    if (root.lang !== lang) root.lang = lang;
+    if (root.dir !== dir) root.dir = dir;
 }
 initializeAppearance();
 trackVisits();

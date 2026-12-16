@@ -36,7 +36,7 @@
 | T74.22 | **Nothing large travels raw or uncached.** A host's compiled theme (The Forge's is 261 kB) goes out compressed and immutable under its hashed `?id=` in both editions, and Go compresses its documents and JSON as Rust does | S | E2 | done |
 | T74.11 | **Fields bind to their own state.** The session publishes per field and per item; a keystroke renders its field and what depends on it | L | E3 | done |
 | T74.12 | **One tooltip, menu and shortcut registry per table** | M | E3 | done |
-| T74.23 | **The list's main thread.** A profile of The Forge's posts list by component, as it opens, as a row is selected and as a badge arrives, then the fix of what leads each | M | E3 | in progress |
+| T74.23 | **The list's main thread.** A profile of The Forge's posts list by component, as it opens, as a row is selected and as a badge arrives, then the fix of what leads each | M | E3 | done |
 | T74.13 | **Server rendering as an opt-in.** See the notes | L | E3 | done |
 | T74.14 | **A search is a union of key sets,** one per index, ranking only the full-text matches (T38.12). The stored vector is the second half of T38.12 | M | E4 | done |
 | T74.15 | **Each engine's own nulls order,** by the analysis's table (R2), with the indexes that serve The Forge's lists and a `doctor` check of a list's whole default order | M | E4 | done |
@@ -142,6 +142,13 @@ After E5 the traces and benches run again on the same machine, and `docs/*/conce
 - Charts, editors and a host's or a plugin's components keep their place in the server's page and are drawn by the browser. The guest pages, the error page and a host's own pages stay the browser's, as does a page whose render fails.
 - The page's content is `inert` until the browser has hydrated it, so nothing that a user types is lost.
 - Left for the first trace: the milliseconds in the docs, the budgets of the server's page and the memory of the Node process.
+
+**T74.23.** A profile of the demo's posts list at a processor four times slower, by what led each number:
+
+- **A badge response:** 40 % was the page's chart drawn again, and 25 to 50 % the whole document styled again, since the renderer wrote `lang` and `dir` with every answer. Both are gone.
+- **A selected row:** 47 % was Playwright finding the checkbox, which the trace's clicks leave out from here on. Of the rest, the row's colour transition leads, then the selection bar's measuring. A selection rendered its row alone already.
+- **The first visit:** the first render is 28 %, the chart 16 %, `lang` and `dir` 9 %, the toolbars' measuring 8 % and the pinned columns' offsets 5 %. The list drew four times more than it had to, once for each late prop, and draws once.
+- Recharts draws a chart in five commits, and the fonts that arrive late lay the page out again: both stay.
 
 **T74.14 to T74.17** (#280). The bench at a million rows, before them and after (run 49682111534 at `bac79db8c`):
 
