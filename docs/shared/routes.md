@@ -56,7 +56,7 @@ The authentication slugs below are defaults, which configured slugs replace.
 | PUT | `{panel}/password` | Profile password change |
 | GET | `{panel}/impersonation/{user}` | Signed impersonation start |
 | DELETE | `{panel}/impersonation` | Stop impersonation |
-| GET, POST | `{panel}/confirm-password` | Password or second-factor confirmation |
+| GET, POST | `{panel}/confirm-password` | Confirmation with a password, a second factor or a recovery code |
 | POST | `{panel}/confirm-password/codes` | Send confirmation code |
 | POST | `{panel}/access-tokens` | Create personal credential, reveal secret once |
 | DELETE | `{panel}/access-tokens/{id}`, `{panel}/ai-clients/{id}` | Revoke own credential or client |
@@ -81,6 +81,8 @@ All paths in this table begin with `{panel}/multi-factor-authentication`. `{prov
 | POST | `/passkeys` | Register passkey |
 | DELETE | `/passkeys/{id}` | Remove passkey |
 | POST | `/{provider}/actions/{action}` | Run a provider's management action, such as its setup |
+
+The challenge and the setup page aside, every route of this table needs a recent confirmation. Without one it returns `423`, or redirects an Inertia visit to `{panel}/confirm-password`.
 
 A provider's management action runs for the logged-in user with its modal's input as the JSON body. An unknown provider or action returns `404`, a denied one `403` and invalid input `422`.
 

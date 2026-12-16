@@ -49,7 +49,7 @@ If you save an address directly, clear `email_verified_at`. The verified-address
 
 ## Manage second factors
 
-The profile lists each configured provider and its enrollment state. Users confirm an authenticator app with a code and see recovery codes once. Email setup requires a mailed code. Passkey controls let users add, name and remove authenticators.
+The profile lists each configured provider and its enrollment state. Users prove an authenticator app with a code and see recovery codes once. Email setup requires a mailed code. Passkey controls let users add, name and remove authenticators. Every change asks for a [recent confirmation](mfa.md#confirm-before-a-factor-changes) first.
 
 A panel offering [multi-factor authentication](mfa.md) needs a profile to pass the boot check.
 

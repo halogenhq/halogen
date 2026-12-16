@@ -21,9 +21,25 @@ Require an admin to confirm their identity before cancelling an open order. Star
 
 Register the action in the resource's record actions. Only an admin can cancel a pending or processing order. The handler saves `OrderStatus::Cancelled` and returns the order number in a success message.
 
-Without recent confirmation, the handler does no work. JSON requests get `423`. Browser requests go to `{panel}/confirm-password`, even from a tenant page. Users answer with an enabled [second factor](mfa.md) when they have one, or with their password.
+Without recent confirmation, the handler does no work. JSON requests get `423`. Browser requests go to `{panel}/confirm-password`, even from a tenant page.
 
 Success returns users to the originating page. A record action opened from a list reopens its modal. The user submits again to run it.
+
+The panel protects two operations of its own in the same way: every [change of a second factor](mfa.md#confirm-before-a-factor-changes) and the creation of a personal token.
+
+## What counts as a confirmation
+
+The confirm page asks for the best proof that the user has:
+
+| The user has | They confirm with |
+|---|---|
+| A [second factor](mfa.md) | Its code, a passkey or a recovery code. The password doesn't pass. |
+| A password and no second factor | The password |
+| Neither, as after [social login](social-login.md) | Their last login, for as long as a confirmation lasts |
+
+A login counts for the last group alone, whose `auth_password()` is `None`. Once it's too old, the confirm page offers to log in again. Anyone else confirms even right after a login, since a stolen session holds that login too. The one exception is the [set-up that the panel requires](mfa.md#confirm-before-a-factor-changes).
+
+A return with a remember cookie isn't a login here, and neither is an impersonation. An application with its [own login page](customize-auth-pages.md#delegate-login-to-the-application) records its logins itself.
 
 ## Choose a timeout
 
@@ -37,7 +53,7 @@ Use a positive fixed span. Months, years and nonpositive durations panic during 
 
 Each user and IP pair gets five answers per minute, and a right one clears the count. An answer counts before the panel checks it, so requests sent at once get no more tries. Wrong answers also count against the shared [IP login limit](login.md#limit-failed-logins). Over either limit, the answer field shows the wait.
 
-`PasswordConfirmed` and `PasswordConfirmationFailed` record the user and client IP. Personal token creation also requires recent confirmation. Each operation still checks its own authorization.
+`PasswordConfirmed` and `PasswordConfirmationFailed` record the user and client IP. Each operation still checks its own authorization.
 
 ## Test the requirement
 

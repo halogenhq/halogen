@@ -50,13 +50,21 @@ A valid answer completes login. An expired challenge, a password change or remov
 
 A user required to enroll who has no active provider goes to `{panel}/multi-factor-authentication/set-up`. The challenge, setup and logout routes stay available.
 
+## Confirm before a factor changes
+
+Every change of a second factor needs a [recent confirmation](password-confirmation.md#what-counts-as-a-confirmation): turning one on or off, replacing the recovery codes, adding or removing a passkey, and the actions of your own provider. Someone who finds an unlocked session can neither turn yours off nor add one of theirs.
+
+Users with a factor confirm with it or with a recovery code, and the others with their password. A change without a confirmation leads to the confirm page and back to the profile, and answers a script with `423`.
+
+The set-up that the panel requires asks for nothing more. The login that led there stands for the confirmation, until the confirmation's timeout passes or the user has a factor. A user who returned with a remember cookie confirms first.
+
 ## Configure authenticator codes
 
 Pass `app_codes()` to `MultiFactorAuthentication::app` to show **Shop admin** as the issuer and issue ten recovery codes.
 
 ::include[../../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/4]{meta='title="src/admin/mod.rs"'}
 
-The app uses six-digit SHA-1 TOTP codes with 30-second periods. Halogen accepts one period on either side and conditionally stores the accepted step. Concurrent submissions can't spend the same step twice.
+The app uses six-digit SHA-1 TOTP codes with 30-second periods. Halogen accepts one period on either side and conditionally stores the accepted step. Concurrent submissions can't spend the same step twice. A first code proves that the app holds the secret before the panel turns it on.
 
 `recoverable()` issues eight single-use codes by default. Change the count with `recovery_code_count`. Users see the codes once and should store them safely. Call `without_recovery_code_regeneration()` to remove the replacement control.
 
@@ -65,6 +73,8 @@ The app uses six-digit SHA-1 TOTP codes with 30-second periods. Halogen accepts 
 Email codes contain six digits and expire after four minutes. `EmailAuthentication::code_expiry` takes another length of time, such as `code_expiry(10.minutes())` with `laravel::time::ToSpan` imported. The cached hash belongs to the user, panel and browser session. A successful check spends the code.
 
 Requesting another code replaces the earlier one, at most twice per minute per user. Run a queue worker to deliver `EmailAuthenticationCode` to the model's mail address. The message tells the user how many minutes the code lasts.
+
+Turning email codes on takes a mailed code, which proves that the address works.
 
 ## Offer passkeys
 
@@ -92,11 +102,11 @@ Scope state saved by `prepare` to the user, panel and session in `Challenge`. A 
 
 ### Setting it up from the profile
 
-The profile and setup page show the provider's label and enrollment state. Add [user menu actions](../panels/user-menu.md#add-links-and-actions) to `ProviderActions` in display order. Each runs for the signed-in user without a record.
+The profile and setup page show the provider's label and enrollment state. Add [user menu actions](../panels/user-menu.md#add-links-and-actions) to `ProviderActions` in display order. Each runs for the signed-in user without a record, and requires a recent confirmation without a setter of yours.
 
 Use `authorize` to show setup while the factor is off and removal while it's on. A setup modal can collect the code with [`OneTimeCodeInput`](../forms/one-time-code-input.md). In `handle`, verify it before saving enrollment or return a field error.
 
-Buttons post to `{panel}/multi-factor-authentication/{provider}/actions/{action}`. Unknown providers or actions return `404`, denials return `403` and invalid input returns `422`. After success the page shows the toast and refreshes enrollment. A built-in action name or a modal that can't submit fails boot.
+Buttons post to `{panel}/multi-factor-authentication/{provider}/actions/{action}`. Unknown providers or actions return `404`, denials return `403`, a missing confirmation `423` and invalid input `422`. After success the page shows the toast and refreshes enrollment. A built-in action name or a modal that can't submit fails boot.
 
 ## Reset a user's factors
 
@@ -114,7 +124,7 @@ Fake mail and enable email authentication for Olivia. The test submits her passw
 
 The final request opens Orders with `acting_as_past_challenge(&olivia)`. It skips the login and carries the session that a passed challenge leaves, as the tests of the rest of your panel do.
 
-Test required enrollment, invalid and replayed answers, expiry and removal too. `FakeAuthenticator` registers and answers [a passkey](../testing/accounts.md#answer-the-challenge) for the panel's origin. For a provider of your own, `FakeMultiFactorAuthenticationProvider` accepts a fixed code for enabled users and records prepared challenges and accepted answers.
+Test required enrollment, invalid and replayed answers, expiry and removal too. A request that changes a factor adds [`with_password_confirmed`](../testing/accounts.md#confirm-the-password). `FakeAuthenticator` registers and answers [a passkey](../testing/accounts.md#answer-the-challenge) for the panel's origin. For a provider of your own, `FakeMultiFactorAuthenticationProvider` accepts a fixed code for enabled users and records prepared challenges and accepted answers.
 
 ## See also
 

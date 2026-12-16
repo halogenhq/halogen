@@ -55,6 +55,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a field's `AfterStateUpdated` runs in an action's modal and in a relation manager's form. `halogentest.ActionFormState` and `RelationManager.FormState` test it, and `FormState.Set` takes the path of an item's field.
 - Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
 - Go: `halogentest.NewFakeIdentityProvider` signs ID-JAGs and gives its JWK set, and `halogentest.NewFakeExportFormat` records the files that an export writes with it.
+- The confirm page takes a recovery code, as the challenge does. A user with neither a password nor a second factor confirms with a recent login, and the page offers to log in again after that.
+- `halogen::auth::record_login`, and Go's `accounts.RecordLogin`, record a login that the application's own login page did, for the confirmations that a login stands for.
+- `@halogenhq/core` exports `isConfirmationRequired`, which tells the `423` of a missing confirmation from a lock's.
 
 ### Changed
 
@@ -186,6 +189,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go: the panel refuses to boot with a modal's select whose options the server finds and that the resource's form lacks, which showed no option.
 - **Breaking:** Go: an action's run and a schema page's submit check what a dependent or searched select chose against its options.
 - The selection bar lies on the card's surface, with its bulk actions outlined beside the count, the destructive ones last, and a selected row is grey with a bar in the primary at its start, as a selected card has a border in the primary.
+- **Breaking:** every change of a second factor requires a recent confirmation on the confirm page: an authenticator app, its recovery codes, emailed codes, a passkey and the actions of a provider of the application's own. Turning off an app or emailed codes and replacing the recovery codes take no code of their own, and a passkey was added and removed without any proof. The login stands for the confirmation only in the set-up that the panel requires.
+- **Breaking:** the contract's `AuthConfirmPasswordProps` requires `hasPassword` and `hasRecovery`, and `MultiFactorAuthenticationState` the `confirmUrl` that its controls visit.
 
 ### Fixed
 
