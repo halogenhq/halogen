@@ -24,7 +24,7 @@ func admins(_ context.Context, user *models.User) error {
 
 // Coupons are the selected store's discount codes, which its admins write.
 func Coupons() *halogen.Resource[models.Coupon, models.User] {
-	return halogen.NewResource[models.Coupon, models.User]().
+	return panels.NewResource[models.Coupon]().
 		Policy(halogen.Policy[models.Coupon, models.User]{
 			ViewAny: func() auth.Ability[models.User] { return everyone },
 			Create:  func() auth.Ability[models.User] { return admins },
@@ -48,3 +48,5 @@ func Coupons() *halogen.Resource[models.Coupon, models.User] {
 }
 
 //#endregion tenancy/ownership/2
+
+var panels = halogen.For[models.User]()

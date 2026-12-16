@@ -39,26 +39,26 @@ type pin struct {
 }
 
 func shelves(managers ...halogen.RelationManagerItem) *halogen.Resource[shelf, user] {
-	return halogen.NewResource[shelf, user]().
+	return panels.NewResource[shelf]().
 		Policy(open[shelf]()).
 		Table(func(s *shelf) *table.Table { return table.New(table.NewTextColumn(&s.Name)) }).
 		RelationManagers(managers...)
 }
 
 func books() *halogen.Resource[book, user] {
-	return halogen.NewResource[book, user]().
+	return panels.NewResource[book]().
 		Policy(open[book]()).
 		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) })
 }
 
 func TestAPanelRefusesAManagerWhoseLinksDontFitItsRelation(t *testing.T) {
-	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
 		HeaderActions(action.NewAttachAction()).
 		RecordActions(action.NewDetachAction())
-	pins := halogen.NewRelationManager[user](func(s *shelf) *[]pin { return &s.Pins }).
+	pins := panels.NewRelationManager(func(s *shelf) *[]pin { return &s.Pins }).
 		RecordActions(action.NewDissociateAction())
 
-	plaque := halogen.NewHasOneRelationManager[user](func(s *shelf) **pin { return &s.Plaque }).
+	plaque := panels.NewHasOneRelationManager(func(s *shelf) **pin { return &s.Plaque }).
 		RecordActions(action.NewDetachAction())
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf, pins, plaque), books()))
@@ -75,7 +75,7 @@ func TestAPanelRefusesAManagerWhoseLinksDontFitItsRelation(t *testing.T) {
 }
 
 func TestAPanelRefusesAManagerWithoutTheResourceOfItsRecords(t *testing.T) {
-	pins := halogen.NewRelationManager[user](func(s *shelf) *[]pin { return &s.Pins })
+	pins := panels.NewRelationManager(func(s *shelf) *[]pin { return &s.Pins })
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(pins), books()))
 	if want := "the admin panel's shelves resource's pins relation manager: the panel has no resource of pin"; !strings.Contains(message, want) {
@@ -84,7 +84,7 @@ func TestAPanelRefusesAManagerWithoutTheResourceOfItsRecords(t *testing.T) {
 }
 
 func TestAResourceRefusesAPickerWithoutATitle(t *testing.T) {
-	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
 		HeaderActions(action.NewAssociateAction())
 
 	err := hooks(shelves(bookshelf)).Boot()
@@ -95,7 +95,7 @@ func TestAResourceRefusesAPickerWithoutATitle(t *testing.T) {
 
 func TestAResourceRefusesAManagerAddedTwice(t *testing.T) {
 	bookshelf := func() halogen.RelationManagerItem {
-		return halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books })
+		return panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books })
 	}
 
 	err := hooks(shelves(bookshelf(), halogen.NewRelationGroup("Shelved", bookshelf()))).Boot()
@@ -139,7 +139,7 @@ func TestAResourceRefusesUploadsInABulkActionsModal(t *testing.T) {
 }
 
 func TestAPanelRefusesUploadsInAManagersModal(t *testing.T) {
-	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
 		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).
 		RecordActions(action.NewRecordAction(photograph{}))
 
@@ -163,7 +163,7 @@ func (receipt) Handle(context.Context, *book, *user, struct{}) (*action.Result, 
 }
 
 func TestAPanelRefusesADownloadInAManagersRows(t *testing.T) {
-	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
 		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).
 		RecordActions(action.NewRecordAction(receipt{}))
 
@@ -174,7 +174,7 @@ func TestAPanelRefusesADownloadInAManagersRows(t *testing.T) {
 }
 
 func TestAPanelRefusesAReorderableManager(t *testing.T) {
-	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
 		Table(func(b *book) *table.Table {
 			return table.New(table.NewTextColumn(&b.Title)).WithoutPagination().DefaultSortBy(table.NewSort(&b.ID, table.SortDirectionAsc)).Reorderable(&b.ID)
 		})
@@ -189,7 +189,7 @@ func TestAPanelRefusesAReorderableManager(t *testing.T) {
 }
 
 func TestAPanelRefusesAManagersExportOrImportThatItHasNot(t *testing.T) {
-	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
 		HeaderActions(action.NewExportAction(), action.NewImportAction())
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf), books()))
@@ -251,7 +251,7 @@ func TestAResourceRefusesAFormActionInAnActionsModal(t *testing.T) {
 }
 
 func TestAPanelRefusesAFormActionInAManagersForm(t *testing.T) {
-	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
 		Form(func(b *book) *form.Form {
 			return form.New(form.NewTextInput(&b.Title).Required().SuffixAction(action.NewFormAction(retitle{})))
 		}).
@@ -264,7 +264,7 @@ func TestAPanelRefusesAFormActionInAManagersForm(t *testing.T) {
 }
 
 func TestAPanelRefusesAManagerThatLoadsItsTableAfterItsTab(t *testing.T) {
-	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
 		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)).LazyLoaded() })
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf), books()))

@@ -13,7 +13,7 @@ import (
 )
 
 func TestMultiFactorAuthenticationChecksTheProfileAndUserAtBoot(t *testing.T) {
-	m := accounts.NewMultiFactorAuthentication[member]().App(accounts.NewAppAuthentication().Recoverable().RecoveryCodeCount(0)).
+	m := accounts.NewMultiFactorAuthentication().App(accounts.NewAppAuthentication().Recoverable().RecoveryCodeCount(0)).
 		Email(accounts.NewEmailAuthentication()).Email(accounts.NewEmailAuthentication().CodeExpiry(0))
 	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).
 		Renderer(halogentest.NewFixtureRenderer()).MultiFactorAuthentication(m)

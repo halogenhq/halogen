@@ -28,7 +28,7 @@ func keptLinks[U linkKeeper]() *halogen.Resource[post, U] {
 	}
 	each := func(*post) auth.Ability[U] { return keeps() }
 
-	return halogen.NewResource[post, U]().Slug("kept-links").
+	return halogen.For[U]().NewResource[post]().Slug("kept-links").
 		Policy(halogen.Policy[post, U]{ViewAny: keeps, Create: keeps, Update: each, Delete: each}).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 }

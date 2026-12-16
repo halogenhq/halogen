@@ -32,7 +32,7 @@ func (pg *Page[D, U]) HeaderActions(items ...action.Item) *Page[D, U] {
 // HeadingFunc sets the page's heading for the user and the data that its
 // mount gave them, nil without one, in place of its title.
 func (pg *Page[D, U]) HeadingFunc(heading func(user *U, data *D) string) *Page[D, U] {
-	pg.engine.heading = func(ctx context.Context, data any) string { return heading(auth.User[U](ctx), rows.As[D](data)) }
+	pg.engine.heading = textOver(heading)
 
 	return pg
 }
@@ -40,7 +40,7 @@ func (pg *Page[D, U]) HeadingFunc(heading func(user *U, data *D) string) *Page[D
 // SubheadingFunc sets the line under the page's heading for the user and
 // the data that its mount gave them, nil without one, or none for "".
 func (pg *Page[D, U]) SubheadingFunc(subheading func(user *U, data *D) string) *Page[D, U] {
-	pg.engine.subheadingFunc = func(ctx context.Context, data any) string { return subheading(auth.User[U](ctx), rows.As[D](data)) }
+	pg.engine.subheadingFunc = textOver(subheading)
 
 	return pg
 }
@@ -49,7 +49,7 @@ func (pg *Page[D, U]) SubheadingFunc(subheading func(user *U, data *D) string) *
 // and the data that its mount gave them, nil without one, or the page's
 // SubmitLabel for "".
 func (pg *Page[D, U]) SubmitLabelFunc(label func(user *U, data *D) string) *Page[D, U] {
-	pg.engine.submitLabelFunc = func(ctx context.Context, data any) string { return label(auth.User[U](ctx), rows.As[D](data)) }
+	pg.engine.submitLabelFunc = textOver(label)
 
 	return pg
 }
@@ -68,6 +68,26 @@ func (pg *Page[D, U]) FooterWidgets(widgets ...WidgetItem) *Page[D, U] {
 	pg.engine.widgets[1] = widgets
 
 	return pg
+}
+
+// A host's function over the request's user and a page's data, as the engine holds it, and nil without one.
+
+func textOver[D, U any](text func(user *U, data *D) string) func(ctx context.Context, data any) string {
+	if text == nil {
+		return nil
+	}
+
+	return func(ctx context.Context, data any) string { return text(auth.User[U](ctx), rows.As[D](data)) }
+}
+
+func submittedOver[D, U, V any](submitted func(ctx context.Context, user *U, data D) (V, error)) func(ctx context.Context, data any) (V, error) {
+	if submitted == nil {
+		return nil
+	}
+
+	return func(ctx context.Context, data any) (V, error) {
+		return submitted(ctx, auth.User[U](ctx), *rows.As[D](data))
+	}
 }
 
 func (pg *schemaPage) bootParts(form bind.Form) []error {

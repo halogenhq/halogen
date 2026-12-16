@@ -29,7 +29,7 @@ func ReadReports() auth.Ability[models.User] {
 
 // ReportsDashboard is the shop's results, for the admins who run it.
 func ReportsDashboard() *halogen.Dashboard[models.User, struct{}] {
-	return halogen.NewDashboard[models.User, struct{}]("reports").
+	return panels.NewDashboard[struct{}]("reports").
 		Title("Reports").
 		NavigationIcon(schema.IconChartLine).
 		NavigationGroup("Sales").
@@ -42,3 +42,5 @@ func ReportsDashboard() *halogen.Dashboard[models.User, struct{}] {
 }
 
 //#endregion widgets/dashboards/3
+
+var panels = halogen.For[models.User]()

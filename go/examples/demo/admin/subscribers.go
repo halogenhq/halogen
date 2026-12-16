@@ -25,13 +25,13 @@ import (
 // looks up for support and adds one after another from support requests, so
 // a create returns to the list. Its writes skip the panel's transaction,
 // since the double opt-in mail that a create sends mustn't wait on one.
-func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
-	return halogen.NewResource[models.Subscriber, models.User]().
+func Subscribers() *Resource[models.Subscriber] {
+	return panels.NewResource[models.Subscriber]().
 		TenantOwnershipRelationship(func(s *models.Subscriber) *int64 { return &s.PublicationID }).
 		WithoutDatabaseTransactions().
 		GloballySearchableAttributes(func(p *models.Subscriber) []any { return []any{&p.Email, &p.FirstName, &p.LastName} }).
 		RecordTitleAttribute(func(s *models.Subscriber) *string { return &s.Email }).
-		Policy(halogen.Policy[models.Subscriber, models.User]{
+		Policy(Policy[models.Subscriber]{
 			ViewAny: policies.ManageSubscribers,
 			Create:  policies.ManageSubscribers,
 			View:    policies.ViewSubscriber,

@@ -15,7 +15,7 @@ import (
 // shippedMessage tells the packer where the parcel goes, and the office who
 // it's for.
 func shippedMessage(ctx context.Context, order *models.Order) string {
-	if panel := halogen.CurrentPanel[models.User](ctx); panel != nil && panel.ID() == "warehouse" {
+	if panel := panels.CurrentPanel(ctx); panel != nil && panel.ID() == "warehouse" {
 		return fmt.Sprintf("Order #%s is on its way to %s.", order.Number, order.ShippingCountry)
 	}
 
@@ -23,3 +23,5 @@ func shippedMessage(ctx context.Context, order *models.Order) string {
 }
 
 //#endregion panels/multiple-panels/8
+
+var panels = halogen.For[models.User]()

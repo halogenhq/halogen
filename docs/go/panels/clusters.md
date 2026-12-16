@@ -44,7 +44,7 @@ Give each resource and schema page the cluster with its `Cluster`:
 
 ::include[../../../go/examples/shop/docs/panels/clusters/admin/products.go#panels/clusters/2]{meta='title="admin/products.go"'}
 
-A schema page joins the same way, with `halogen.NewPage[Settings, models.User]("Settings", ability).Cluster(CatalogCluster)`. The panel registers a cluster when one of its registered members joins it. It serves Products at `/admin/catalog/products`, and the URL helpers carry the prefix. Opening `/admin/catalog` redirects to the first member that the user may open, or answers `403` when they may open none. The sidebar shows one **Catalog** item, active on every member's page, and each member's page starts its breadcrumbs with **Catalog**.
+A schema page joins the same way, with `halogen.NewPage[Settings]("Settings", ability).Cluster(CatalogCluster)`. The panel registers a cluster when one of its registered members joins it. It serves Products at `/admin/catalog/products`, and the URL helpers carry the prefix. Opening `/admin/catalog` redirects to the first member that the user may open, or answers `403` when they may open none. The sidebar shows one **Catalog** item, active on every member's page, and each member's page starts its breadcrumbs with **Catalog**.
 
 ## Add a custom page or a dashboard
 
@@ -86,7 +86,7 @@ The cluster's own item takes a badge of its own when the panel places it with `n
 
 ::include[../../../go/examples/shop/docs/panels/clusters/counts/panel.go#panels/clusters/6]{meta='title="admin/panel.go"'}
 
-The item keeps the cluster's label, icon, group and sort unless it sets its own, and shows to the users who may open one of the members. Its badge counts what you count: the cluster adds up none of its members' badges. A user who opens no member sees neither the item nor its badge. `NavigationFunc` places a cluster the same way, with `navigation.NewClusterItem[models.User](CatalogCluster)` among a builder's items.
+The item keeps the cluster's label, icon, group and sort unless it sets its own, and shows to the users who may open one of the members. Its badge counts what you count: the cluster adds up none of its members' badges. A user who opens no member sees neither the item nor its badge. `NavigationFunc` places a cluster the same way, with `navigation.NewClusterItem(CatalogCluster)` among a builder's items.
 
 ## Keep the boundary valid
 

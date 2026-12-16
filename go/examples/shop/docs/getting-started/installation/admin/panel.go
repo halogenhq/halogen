@@ -16,6 +16,16 @@ import (
 	"shop/models"
 )
 
+// panels declares what this package's panel shows its users.
+var panels = halogen.For[models.User]()
+
+type (
+	// Resource is a resource of the records M in this package's panel.
+	Resource[M any] = halogen.Resource[M, models.User]
+	// Policy is what the panel's users may do with the records M.
+	Policy[M any] = halogen.Policy[M, models.User]
+)
+
 // Panel returns the admin panel at /admin, which react draws.
 // List it in Packages in bootstrap/app.go.
 func Panel() *halogen.Panel[models.User] {

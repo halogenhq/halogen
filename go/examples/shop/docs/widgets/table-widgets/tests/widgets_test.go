@@ -43,7 +43,7 @@ func serve(t *testing.T) *laraveltest.Client {
 	t.Helper()
 
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		packing := halogen.NewDashboard[models.User, struct{}]("packing").
+		packing := halogen.For[models.User]().NewDashboard[struct{}]("packing").
 			Title("Packing").
 			Widgets(widgets.New(samples.OrdersToPack{}), widgets.New(latest{}), widgets.New(large{}))
 		options.Packages = []laravel.Package{admin.Panel().Dashboards(packing)}

@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
@@ -114,9 +113,9 @@ func tableLayout(t testing.TB) []halogentest.Parts {
 	}
 }
 
-func placedOf(t testing.TB, build func(p *post) *table.Table, place func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff]) schema.Resource {
+func placedOf(t testing.TB, build func(p *post) *table.Table, place func(r *Resource[post]) *Resource[post]) schema.Resource {
 	t.Helper()
-	built := schemaOf(t, place(halogen.NewResource[post, staff]().Policy(allowAll[post]()).Table(build)))
+	built := schemaOf(t, place(panels.NewResource[post]().Policy(allowAll[post]()).Table(build)))
 	shown := listOf(t, build)
 	shown.Table.RecordActions, shown.Table.ToolbarActions = built.Table.RecordActions, built.Table.ToolbarActions
 
@@ -129,7 +128,7 @@ func tableChrome(t testing.TB) []halogentest.Parts {
 			return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Status)).RecordActionsPosition(position)
 		}
 	}
-	place := func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+	place := func(r *Resource[post]) *Resource[post] {
 		return r.RecordActions(action.NewEditAction()).ToolbarActions(action.NewDeleteBulkAction())
 	}
 
@@ -170,7 +169,7 @@ func tableOptions(t testing.TB) []halogentest.Parts {
 			ColumnBorders()
 	}
 	return []halogentest.Parts{
-		{Resource: new(placedOf(t, grouped, func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+		{Resource: new(placedOf(t, grouped, func(r *Resource[post]) *Resource[post] {
 			return r.RecordActions(action.NewRecordAction(Archive{})).ToolbarActions()
 		}))},
 		{Resource: new(listOf(t, func(p *post) *table.Table {

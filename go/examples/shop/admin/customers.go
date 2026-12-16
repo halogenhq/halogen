@@ -4,7 +4,6 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -21,9 +20,9 @@ import (
 // the whole team saves, and an import of a sheet of customers. A customer's
 // View page reads how to reach them, their orders as the rows of a table and
 // the addresses they ship to as cards.
-func Customers() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
-		Policy(halogen.Policy[models.Customer, models.User]{
+func Customers() *Resource[models.Customer] {
+	return panels.NewResource[models.Customer]().
+		Policy(Policy[models.Customer]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
 			Update:  policies.UpdateCustomer,

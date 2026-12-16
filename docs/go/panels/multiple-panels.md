@@ -73,7 +73,7 @@ A panel cannot combine a home dashboard with `HomeURL` or `HomeURLFunc`. The lat
 
 ## Use the active panel in application code
 
-An action can branch on the panel that serves the request, which `halogen.CurrentPanel` returns:
+An action can branch on the panel that serves the request, which `panels.CurrentPanel` returns:
 
 ::include[../../../go/examples/shop/docs/panels/multiple-panels/actions/shipped.go#panels/multiple-panels/8]{meta='title="admin/mark_as_shipped.go"'}
 

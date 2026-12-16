@@ -2,7 +2,6 @@ package admin
 
 //#region tutorial/view-page/4
 import (
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
 
@@ -13,10 +12,10 @@ import (
 // OrderItems is the orders' lines: which product, how many of it and the
 // price the customer paid for each, on which order. The team reaches them
 // under their order, so they have no place in the navigation.
-func OrderItems() *halogen.Resource[models.OrderItem, models.User] {
-	return halogen.NewResource[models.OrderItem, models.User]().
+func OrderItems() *Resource[models.OrderItem] {
+	return panels.NewResource[models.OrderItem]().
 		WithoutNavigation().
-		Policy(halogen.Policy[models.OrderItem, models.User]{
+		Policy(Policy[models.OrderItem]{
 			ViewAny: policies.ViewAnyOrderItems,
 			Create:  policies.CreateOrderItem,
 			Update:  policies.UpdateOrderItem,

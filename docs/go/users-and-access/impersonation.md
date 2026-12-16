@@ -28,7 +28,7 @@ halogen: Impersonation needs a user implementing accounts.HasImpersonation
 
 ## Enable the action and feature
 
-Call `Panel.Impersonation` and add `accounts.NewImpersonateAction[models.User]()` to the user resource. The example imports Halogen's `accounts` package beside Laravel for Go's authorization package, `auth`.
+Call `Panel.Impersonation` and add `accounts.NewImpersonateAction()` to the user resource. The example imports Halogen's `accounts` package beside Laravel for Go's authorization package, `auth`.
 
 ::include[../../../go/examples/shop/docs/users-and-access/impersonation/admin/team.go#users-and-access/impersonation/2]{meta='title="admin/team.go"'}
 

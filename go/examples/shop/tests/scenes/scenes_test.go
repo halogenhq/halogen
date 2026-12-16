@@ -100,6 +100,13 @@ import (
 	"shop/tests"
 )
 
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)
+
 // The previewed samples' frozen schemas, by their regions' IDs, read where they live.
 var previews = filepath.Join("..", "..", "..", "..", "..", "conformance", "previews")
 
@@ -298,7 +305,7 @@ var scenes = map[string]func() resource{
 	},
 	"tables/pagination/1": orderTable(pagination.OrdersTable),
 	"tables/pagination/6": func() resource {
-		return halogen.NewResource[models.Category, models.User]().Policy(halogen.Policy[models.Category, models.User]{
+		return panels.NewResource[models.Category]().Policy(Policy[models.Category]{
 			ViewAny: policies.ViewAnyCategories, Create: policies.CreateCategory, Update: policies.UpdateCategory, Delete: policies.DeleteCategory,
 		}).Form(func(c *models.Category) *form.Form { return form.New(form.NewTextInput(&c.Name)) }).Table(pagination.CategoriesTable)
 	},
@@ -558,8 +565,8 @@ func read(t *testing.T, path string, value any) {
 
 func category(build func(c *models.Category) *form.Form) func() resource {
 	return func() resource {
-		return halogen.NewResource[models.Category, models.User]().
-			Policy(halogen.Policy[models.Category, models.User]{
+		return panels.NewResource[models.Category]().
+			Policy(Policy[models.Category]{
 				ViewAny: policies.ViewAnyCategories,
 				Create:  policies.CreateCategory,
 				Update:  policies.UpdateCategory,
@@ -570,9 +577,9 @@ func category(build func(c *models.Category) *form.Form) func() resource {
 	}
 }
 
-func customers() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
-		Policy(halogen.Policy[models.Customer, models.User]{
+func customers() *Resource[models.Customer] {
+	return panels.NewResource[models.Customer]().
+		Policy(Policy[models.Customer]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
 			Update:  policies.UpdateCustomer,
@@ -605,9 +612,9 @@ func customerTable(build func(c *models.Customer) *table.Table) func() resource 
 	}
 }
 
-func products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
-		Policy(halogen.Policy[models.Product, models.User]{
+func products() *Resource[models.Product] {
+	return panels.NewResource[models.Product]().
+		Policy(Policy[models.Product]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
 			Update:  policies.UpdateProduct,
@@ -640,9 +647,9 @@ func productTable(build func(p *models.Product) *table.Table) func() resource {
 	}
 }
 
-func orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
-		Policy(halogen.Policy[models.Order, models.User]{
+func orders() *Resource[models.Order] {
+	return panels.NewResource[models.Order]().
+		Policy(Policy[models.Order]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
 			Update:  policies.UpdateOrder,

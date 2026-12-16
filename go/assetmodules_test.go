@@ -27,7 +27,7 @@ type banner struct {
 func (banner) ID() string  { return "banner" }
 func (banner) Schema() int { return schema.VersionNumber }
 func (b banner) Register(panel *halogen.Panel[user]) {
-	panel.RenderHooks(halogen.NewRenderHook[user](schema.RenderHookBodyEnd, "BannerNotice").Props(map[string]string{"text": "Moved"}))
+	panel.RenderHooks(panels.NewRenderHook(schema.RenderHookBodyEnd, "BannerNotice").Props(map[string]string{"text": "Moved"}))
 	panel.AssetModules(b.modules...)
 }
 
@@ -103,8 +103,8 @@ func TestTheBootRefusesWhatTheAssetModulesCantLoad(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	other := otherRenderer{halogentest.NewFixtureRenderer()}
 	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).
-		RenderHooks(halogen.NewRenderHook[user](schema.RenderHookBodyEnd, "ForgeBanner")).
-		Pages(halogen.NewPage[preferences, user]("Preferences", everyone).Form(func(p *preferences) *form.Form {
+		RenderHooks(panels.NewRenderHook(schema.RenderHookBodyEnd, "ForgeBanner")).
+		Pages(halogen.NewPage[preferences]("Preferences", everyone).Form(func(p *preferences) *form.Form {
 			return form.New(infolist.NewCustomEntry(&p.Theme, "ThemeSwatch"))
 		})).
 		AssetModules(

@@ -21,7 +21,7 @@ import (
 // Orders lets the whole team set an order's status, but only an admin
 // cancels one.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
+	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,

@@ -19,7 +19,7 @@ func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("shops", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Store]().
-		TenantMenuItems(navigation.NewMenuItem[models.User]("Storefront").
+		TenantMenuItems(navigation.NewMenuItem("Storefront").
 			URL("https://shop.example.com").
 			OpenURLInNewTab().
 			Icon(schema.IconStore))

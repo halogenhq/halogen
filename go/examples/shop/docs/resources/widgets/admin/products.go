@@ -9,7 +9,6 @@ import (
 
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -46,9 +45,9 @@ func (StockLevels) Content(ctx context.Context, c *widgets.Context[models.User, 
 }
 
 // Products is the catalog, with its stock levels above the list.
-func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
-		Policy(halogen.Policy[models.Product, models.User]{
+func Products() *Resource[models.Product] {
+	return panels.NewResource[models.Product]().
+		Policy(Policy[models.Product]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
 			Update:  policies.UpdateProduct,

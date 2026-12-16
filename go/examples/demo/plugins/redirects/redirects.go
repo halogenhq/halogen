@@ -180,7 +180,7 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 	p.panel = panel.ID()
 	resource, page := redirectResource[U](), checkLinkPage[U]()
-	searchConsole := navigation.NewItem[U]("Search Console").
+	searchConsole := navigation.NewItem("Search Console").
 		URLFunc(func(ctx context.Context, _ *U) (string, error) {
 			return "https://search.google.com/search-console/index?resource_id=" + configOf(ctx).SearchConsoleProperty, nil
 		}).
@@ -203,13 +203,13 @@ func (p *Plugin[U]) Register(panel *halogen.Panel[U]) {
 		Pages(page).
 		NavigationItems(searchConsole).
 		RenderHooks(
-			halogen.NewRenderHook[U](schema.RenderHookPageHeaderHeadingAfter, "RedirectsNotice").
+			halogen.For[U]().NewRenderHook(schema.RenderHookPageHeaderHeadingAfter, "RedirectsNotice").
 				PropsFunc(func(ctx context.Context, _ *U, page halogen.HookPage) (any, error) {
 					return p.notice(ctx, page)
 				}).
 				Resources(p.posts).
 				Pages(schema.PageComponentResourcesEdit),
-			halogen.NewRenderHook[U](schema.RenderHookSidebarNavEnd, "BrokenLinksNotice").
+			halogen.For[U]().NewRenderHook(schema.RenderHookSidebarNavEnd, "BrokenLinksNotice").
 				PropsFunc(func(ctx context.Context, _ *U, _ halogen.HookPage) (any, error) {
 					return p.brokenLinksNotice(ctx)
 				}).

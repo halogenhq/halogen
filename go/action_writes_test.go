@@ -16,7 +16,7 @@ func rename(context.Context, *post, db.Values) error { return nil }
 
 func TestAnEditOfTheEditPageTakesNoSaveFunc(t *testing.T) {
 	posts := func() *halogen.Resource[post, user] {
-		return halogen.NewResource[post, user]().Policy(open[post]()).
+		return panels.NewResource[post]().Policy(open[post]()).
 			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 			RecordActions(action.NewEditAction().SaveFunc(rename))
 	}
@@ -27,7 +27,7 @@ func TestAnEditOfTheEditPageTakesNoSaveFunc(t *testing.T) {
 	if err := hooks(posts().Simple()).Boot(); err != nil {
 		t.Errorf("a simple resource's Edit with a SaveFunc boots with %v", err)
 	}
-	wrong := halogen.NewResource[post, user]().Policy(open[post]()).Simple().
+	wrong := panels.NewResource[post]().Policy(open[post]()).Simple().
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 		RecordActions(action.NewDeleteAction().DeleteFunc(func(context.Context, *user) error { return nil }))
 	if err := hooks(wrong).Boot(); err == nil || !strings.Contains(err.Error(), "its DeleteFunc's write is of type func(context.Context, *halogen_test.user) error: the records are post") {
@@ -36,11 +36,11 @@ func TestAnEditOfTheEditPageTakesNoSaveFunc(t *testing.T) {
 }
 
 func TestAResourcesURLActionOpensFromAHeaderOnNoRecord(t *testing.T) {
-	pending := func() *action.ResourceURLAction[user] {
-		return action.NewResourceURLAction[user]("Pending").URLFunc(func(context.Context, *user) (string, error) { return "/admin/posts", nil })
+	pending := func() *action.ResourceURLAction {
+		return action.NewResourceURLAction("Pending").URLFunc(func(context.Context, *user) (string, error) { return "/admin/posts", nil })
 	}
 	posts := func() *halogen.Resource[post, user] {
-		return halogen.NewResource[post, user]().Policy(open[post]()).
+		return panels.NewResource[post]().Policy(open[post]()).
 			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 	}
 

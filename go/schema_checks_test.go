@@ -13,7 +13,7 @@ import (
 )
 
 func colored(color schema.Color, icon schema.Icon) *halogen.Resource[book, user] {
-	return halogen.NewResource[book, user]().
+	return panels.NewResource[book]().
 		Policy(open[book]()).
 		Table(func(b *book) *table.Table {
 			return table.New(table.NewTextColumn(&b.Title).Color(color).Icon(icon))
@@ -45,7 +45,7 @@ func TestAPanelRefusesAColorItDoesntRegisterAndAnIconItCantDraw(t *testing.T) {
 }
 
 func TestAPanelRefusesAnIconItCantDrawBesideAFieldsHint(t *testing.T) {
-	books := halogen.NewResource[book, user]().
+	books := panels.NewResource[book]().
 		Policy(open[book]()).
 		Form(func(b *book) *form.Form {
 			return form.New(form.NewTextInput(&b.Title).HintIcon("not-a-lucide-icon"))
@@ -100,7 +100,7 @@ func TestAPanelRefusesAnActionWithoutALabel(t *testing.T) {
 }
 
 func TestAPanelRefusesASelectOfRecordsThatItHasNoResourceOf(t *testing.T) {
-	plaques := halogen.NewResource[plaque, user]().
+	plaques := panels.NewResource[plaque]().
 		Policy(open[plaque]()).
 		Form(func(p *plaque) *form.Form {
 			return form.New(form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, "name"))

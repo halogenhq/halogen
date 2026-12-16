@@ -27,7 +27,7 @@ Shop dashboard
 
 ## Page and content
 
-A dashboard names the panel's user type, its URL and its filters. It lists its widgets in display order:
+A dashboard names its URL and its filters. It lists its widgets in display order:
 
 ::include[../../../go/examples/shop/admin/dashboard.go#widgets/index/2]{meta='title="admin/dashboard.go"'}
 

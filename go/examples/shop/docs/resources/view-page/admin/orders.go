@@ -4,7 +4,6 @@ package admin
 
 //#region resources/view-page/1
 import (
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -16,9 +15,9 @@ import (
 
 // Orders reads each order on its View page: who placed it, where it stands,
 // what it holds and where it goes.
-func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
-		Policy(halogen.Policy[models.Order, models.User]{
+func Orders() *Resource[models.Order] {
+	return panels.NewResource[models.Order]().
+		Policy(Policy[models.Order]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
 			Update:  policies.UpdateOrder,

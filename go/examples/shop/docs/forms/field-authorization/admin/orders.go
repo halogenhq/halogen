@@ -24,9 +24,9 @@ func setsStatus() auth.Ability[models.User] {
 }
 
 // Orders returns the shop's order resource.
-func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
-		Policy(halogen.Policy[models.Order, models.User]{
+func Orders() *Resource[models.Order] {
+	return panels.NewResource[models.Order]().
+		Policy(Policy[models.Order]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
 			Update:  policies.UpdateOrder,
@@ -92,9 +92,9 @@ func Placement(o *models.Order) *form.Form {
 //#region forms/field-authorization/5
 
 // LockDeliveredOrders returns the shop's order resource.
-func LockDeliveredOrders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
-		Policy(halogen.Policy[models.Order, models.User]{
+func LockDeliveredOrders() *Resource[models.Order] {
+	return panels.NewResource[models.Order]().
+		Policy(Policy[models.Order]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
 			Update:  policies.UpdateOrder,
@@ -122,3 +122,10 @@ func LockDeliveredOrders() *halogen.Resource[models.Order, models.User] {
 }
 
 //#endregion forms/field-authorization/5
+
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)

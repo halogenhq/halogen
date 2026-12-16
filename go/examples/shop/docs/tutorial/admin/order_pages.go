@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
@@ -11,7 +10,7 @@ import (
 )
 
 // Orders adds shipping and an order summary to the list.
-func Orders() *halogen.Resource[models.Order, models.User] {
+func Orders() *Resource[models.Order] {
 	orders := OrderList()
 	//#region tutorial/view-page/1
 	orders.Infolist(func(o *models.Order) *entries.Infolist {

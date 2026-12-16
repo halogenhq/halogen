@@ -44,7 +44,7 @@ type StoreResource[R any, U auth.Authenticatable] struct {
 // selection of every matching record read a model's table, which the
 // resource refuses at boot.
 func NewStoreResource[R any, U auth.Authenticatable, K any](store TableSource[R, U], key func(p *R) *K) *StoreResource[R, U] {
-	r := NewResource[R, U]()
+	r := For[U]().NewResource[R]()
 	r.engine.records = storeOf(store, func(probe *bind.Probe, p *R) (bind.Field, error) { return probe.Resolve(key(p)) })
 	// The list offers the bulk actions that the host gives it alone.
 	r.engine.placeActions(placeToolbar, nil)

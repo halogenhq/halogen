@@ -17,12 +17,12 @@ type memberAccess struct {
 }
 
 func accessPage() *halogen.RecordPage[memberAccess, models.User, models.User] {
-	return halogen.NewRecordPage[memberAccess, models.User, models.User]("Access").NavigationIcon(schema.IconShieldCheck).
+	return panels.NewRecordPage[memberAccess, models.User]("Access").NavigationIcon(schema.IconShieldCheck).
 		Form(func(p *memberAccess) *form.Form {
 			return form.New(form.NewKeyValue(&p.Abilities).Label("What their role may do").KeyLabel("Ability").ValueLabel("Their role").WithoutAdding().WithoutDeleting().WithoutEditingKeys().WithoutEditingValues())
 		}).
 		MountFunc(func(ctx context.Context, _ *models.User, member *models.User) (*memberAccess, error) {
-			panel := halogen.CurrentPanel[models.User](ctx)
+			panel := panels.CurrentPanel(ctx)
 			answers := map[string]string{}
 			for _, ability := range panel.Abilities() {
 				allowed, err := panel.Allows(ctx, member, ability)

@@ -42,8 +42,8 @@ func TestTheShippingAndCountingManagersBoot(t *testing.T) {
 	serve(t, customers(badge.OrdersManager()), shop.Orders(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 }
 
-func customers(manager halogen.RelationManagerItem) *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
+func customers(manager halogen.RelationManagerItem) *Resource[models.Customer] {
+	return panels.NewResource[models.Customer]().
 		Policy(halogen.Policy[models.Customer, models.User]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,

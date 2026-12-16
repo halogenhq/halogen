@@ -22,7 +22,7 @@ import (
 	"shop/tests"
 )
 
-func products() *halogen.Resource[models.Product, models.User] {
+func products() *Resource[models.Product] {
 	return shop.Products().
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required(), admin.StockStepper(&p.Stock))

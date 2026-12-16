@@ -24,7 +24,7 @@ func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Resources(orders).
-		NavigationItems(navigation.NewItem[models.User]("Packing table").
+		NavigationItems(navigation.NewItem("Packing table").
 			URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 				return orders.IndexURLIn(ctx, packing)
 			}).

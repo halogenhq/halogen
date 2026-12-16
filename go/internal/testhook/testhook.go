@@ -99,11 +99,11 @@ type Resource struct {
 
 var (
 	// ResourceOf returns what halogentest reads of resource, a value that
-	// halogen.NewResource or halogen.NewStoreResource returned, and false
+	// NewResource or halogen.NewStoreResource returned, and false
 	// for any other value.
 	ResourceOf func(resource any) (Resource, bool)
 	// TenantIsolationTargets returns what reaches the records of resource,
-	// a value that halogen.NewResource or halogen.NewStoreResource
+	// a value that NewResource or halogen.NewStoreResource
 	// returned, in the panel whose ID is panel in the application of ctx.
 	TenantIsolationTargets func(ctx context.Context, panel string, resource any) (IsolationTargets, error)
 	// ImportRow writes one row of the import of the resource whose slug is

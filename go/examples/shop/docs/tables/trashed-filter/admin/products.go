@@ -16,7 +16,7 @@ import (
 
 // Products keeps deleted products until an admin removes them permanently.
 func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny:     policies.ViewAnyProducts,
 			View:        policies.ViewProduct,
@@ -49,3 +49,5 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 
 //#endregion tables/trashed-filter/1
+
+var panels = halogen.For[models.User]()

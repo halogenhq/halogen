@@ -31,7 +31,7 @@ type New{{.Tenant}} struct {
 // form and the create. List it with `.TenantRegistration({{.Page}}())` on
 // the panel.
 func {{.Page}}() *halogen.Page[New{{.Tenant}}, models.User] {
-	return halogen.NewPage[New{{.Tenant}}, models.User]("Register {{.TenantTitle}}", policies.Create{{.Tenant}}).
+	return halogen.NewPage[New{{.Tenant}}]("Register {{.TenantTitle}}", policies.Create{{.Tenant}}).
 		Slug("new").
 		Form(func(p *New{{.Tenant}}) *form.Form {
 			return form.New(

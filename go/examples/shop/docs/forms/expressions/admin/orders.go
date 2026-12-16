@@ -16,9 +16,9 @@ import (
 
 // Orders is the customers' orders, whose form shows the ship date once the
 // order has shipped, and requires it while the order is shipped.
-func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
-		Policy(halogen.Policy[models.Order, models.User]{
+func Orders() *Resource[models.Order] {
+	return panels.NewResource[models.Order]().
+		Policy(Policy[models.Order]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
 			Update:  policies.UpdateOrder,
@@ -126,3 +126,10 @@ func ClosedOrderForm(o *models.Order) *form.Form {
 }
 
 //#endregion forms/expressions/9
+
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)

@@ -6,10 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/routing"
-
-	"halogenhq.dev/halogen/internal/rows"
 )
 
 // TenantRegistration adds page, a schema page, as the page that registers a
@@ -87,9 +84,7 @@ func (pg *schemaPage) tenantSubscription() *bool { return pg.subscription }
 //		return tenancy.URL(ctx, &models.Publication{Slug: data.Slug})
 //	})
 func (pg *Page[D, U]) RedirectFunc(redirect func(ctx context.Context, user *U, data D) (string, error)) *Page[D, U] {
-	pg.engine.redirect = func(ctx context.Context, data any) (string, error) {
-		return redirect(ctx, auth.User[U](ctx), *rows.As[D](data))
-	}
+	pg.engine.redirect = submittedOver(redirect)
 
 	return pg
 }
@@ -186,7 +181,10 @@ func (p *panel) tenancyProblems() []error {
 		}
 	}
 
-	return append(problems, p.bindTenantMenu()...)
+	actions, unbound := bindMenuItems("the "+p.id+" panel's tenant menu", p.users.Type(), p.tenantOptions.menuItems)
+	p.tenantOptions.menuActions = actions
+
+	return append(problems, unbound...)
 }
 
 func (p *panel) subscriptionOverrides() []string {

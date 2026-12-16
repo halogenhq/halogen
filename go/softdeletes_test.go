@@ -18,7 +18,7 @@ type discarded struct {
 
 func TestTrashRequiresAColumnAndRecoveryPolicy(t *testing.T) {
 	resource := func() *halogen.Resource[discarded, user] {
-		return halogen.NewResource[discarded, user]().Policy(open[discarded]()).Table(func(d *discarded) *table.Table {
+		return panels.NewResource[discarded]().Policy(open[discarded]()).Table(func(d *discarded) *table.Table {
 			return table.New(table.NewTextColumn(&d.Title)).Filters(table.NewTrashedFilter())
 		})
 	}

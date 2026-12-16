@@ -18,7 +18,7 @@ import (
 // the lists of the resources nested under it. Each item shows to the users
 // who may open its page.
 //
-//	halogen.NewSubNavigation[models.Meetup, models.User]().View().Edit().Resource(agendaItems)
+//	panels.NewSubNavigation[models.Meetup]().View().Edit().Resource(agendaItems)
 type SubNavigation[M any, U auth.Authenticatable] struct {
 	engine *subNavigation
 }
@@ -34,7 +34,7 @@ type subPage struct {
 
 // NewSubNavigation returns a sub-navigation of the records of the model M
 // with no pages.
-func NewSubNavigation[M any, U auth.Authenticatable]() *SubNavigation[M, U] {
+func (Typed[U]) NewSubNavigation[M any]() *SubNavigation[M, U] {
 	return &SubNavigation[M, U]{&subNavigation{}}
 }
 

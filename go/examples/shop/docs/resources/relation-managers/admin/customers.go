@@ -15,7 +15,7 @@ import (
 
 // OrdersManager lists a customer's orders under the customer.
 func OrdersManager() *halogen.RelationManager[models.Customer, models.Order, models.User] {
-	return halogen.NewRelationManager[models.User](func(c *models.Customer) *[]models.Order { return &c.Orders }).
+	return panels.NewRelationManager(func(c *models.Customer) *[]models.Order { return &c.Orders }).
 		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
 		Icon(schema.IconShoppingCart).
 		Form(func(o *models.Order) *form.Form {
@@ -40,9 +40,9 @@ func OrdersManager() *halogen.RelationManager[models.Customer, models.Order, mod
 }
 
 // Customers shows each customer's orders on the customer's pages.
-func Customers() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
-		Policy(halogen.Policy[models.Customer, models.User]{
+func Customers() *Resource[models.Customer] {
+	return panels.NewResource[models.Customer]().
+		Policy(Policy[models.Customer]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
 			Update:  policies.UpdateCustomer,
@@ -79,3 +79,10 @@ func statusColors() []schema.ValueColor {
 }
 
 //#endregion resources/relation-managers/3
+
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)

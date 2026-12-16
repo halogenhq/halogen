@@ -178,7 +178,7 @@ func planningPanels(t *testing.T, store *memoryDiscussions) (func(who staffer) *
 	renderer := halogentest.NewFixtureRenderer()
 	notifications := databasenotifications.New("notifications")
 	page := func() *halogen.Page[planning, staffer] {
-		return halogen.NewPage[planning, staffer]("Planning", below(5)).
+		return halogen.NewPage[planning]("Planning", below(5)).
 			Form(func(p *planning) *form.Form { return form.New(form.NewTextInput(&p.Note)) }).
 			Discussions().
 			ModerateDiscussionFor(below(2))

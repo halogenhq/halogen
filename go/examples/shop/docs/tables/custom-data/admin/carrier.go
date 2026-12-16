@@ -60,7 +60,7 @@ func ShippingRatesPage(fetch CarrierRates) *halogen.Page[struct{}, models.User] 
 			).DefaultSort(&r.Price, table.SortDirectionAsc).Paginated(2, 10, 25)
 		},
 	)
-	return halogen.NewPage[struct{}, models.User]("Shipping rates", policies.ViewPanel).Table(source)
+	return halogen.NewPage[struct{}]("Shipping rates", policies.ViewPanel).Table(source)
 }
 
 //#endregion tables/custom-data/2

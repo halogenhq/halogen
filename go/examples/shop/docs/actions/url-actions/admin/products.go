@@ -16,8 +16,8 @@ import (
 
 // Drafts opens products, the panel's products resource, filtered to the
 // drafts, with how many there are.
-func Drafts(products *halogen.Resource[models.Product, models.User]) *action.ResourceURLAction[models.User] {
-	return action.NewResourceURLAction[models.User]("Drafts").
+func Drafts(products *halogen.Resource[models.Product, models.User]) *action.ResourceURLAction {
+	return action.NewResourceURLAction("Drafts").
 		Icon(schema.IconPencil).
 		Badge().
 		Color(schema.ColorGray).

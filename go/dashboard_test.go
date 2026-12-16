@@ -27,7 +27,7 @@ func (tally) Content(context.Context, *widgets.Context[user, struct{}]) (*widget
 }
 
 func TestAPanelRefusesAWidgetThatAPageShowsInItsHeaderAndItsFooter(t *testing.T) {
-	posts := halogen.NewResource[post, user]().Policy(open[post]()).
+	posts := panels.NewResource[post]().Policy(open[post]()).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 		HeaderWidgets(widgets.New(tally{}).On(widgets.PageIndex, widgets.PageView)).
 		FooterWidgets(widgets.New(tally{}).On(widgets.PageView))
@@ -39,7 +39,7 @@ func TestAPanelRefusesAWidgetThatAPageShowsInItsHeaderAndItsFooter(t *testing.T)
 }
 
 func TestAPanelRefusesADashboardWithoutATitleAndAWidgetPlacedOnAResourcesPage(t *testing.T) {
-	desk := halogen.NewDashboard[user, struct{}]("desk").Widgets(widgets.New(tally{}).On(widgets.PageIndex))
+	desk := panels.NewDashboard[struct{}]("desk").Widgets(widgets.New(tally{}).On(widgets.PageIndex))
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(desk))
 	for _, problem := range []string{
@@ -69,8 +69,8 @@ func (count) Content(context.Context, *widgets.Context[user, struct{}]) (*widget
 }
 
 func TestAPanelRefusesTwoWidgetsOfOneNameAndAWidgetPlacedTwice(t *testing.T) {
-	desk := halogen.NewDashboard[user, struct{}]("desk").Title("Desk").Widgets(widgets.New(tally{}), widgets.New(count{}))
-	home := halogen.NewDashboard[user, struct{}]("").Widgets(widgets.New(tally{}), widgets.New(tally{}))
+	desk := panels.NewDashboard[struct{}]("desk").Title("Desk").Widgets(widgets.New(tally{}), widgets.New(count{}))
+	home := panels.NewDashboard[struct{}]("").Widgets(widgets.New(tally{}), widgets.New(tally{}))
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(home, desk))
 	for _, problem := range []string{
@@ -98,7 +98,7 @@ func (tidy) Handle(context.Context, *user, struct{}) (*action.Result, error) {
 
 func TestADashboardRefusesHeaderActionsThatClashOrRepeat(t *testing.T) {
 	p := action.NewKeyBinding(action.KeyP)
-	desk := halogen.NewDashboard[user, struct{}]("desk").Title("Desk").HeaderActions(
+	desk := panels.NewDashboard[struct{}]("desk").Title("Desk").HeaderActions(
 		action.NewPageAction(sweep{p}),
 		action.NewPageAction(tidy{p}),
 		action.NewPageAction(sweep{action.NewKeyBinding(action.KeyK).Primary()}),
@@ -117,7 +117,7 @@ func TestADashboardRefusesHeaderActionsThatClashOrRepeat(t *testing.T) {
 }
 
 func TestADashboardsColumnsFollowTheContainersSize(t *testing.T) {
-	desk := halogen.NewDashboard[user, struct{}]("desk").Title("Desk").
+	desk := panels.NewDashboard[struct{}]("desk").Title("Desk").
 		ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeMD, 2).From(schema.ContainerSize2XL, 3))
 
 	declared, err := desk.Declared(context.Background())
@@ -128,11 +128,11 @@ func TestADashboardsColumnsFollowTheContainersSize(t *testing.T) {
 		t.Errorf("the dashboard lays out in %v columns, not %v", declared.Columns, want)
 	}
 
-	none := halogen.NewDashboard[user, struct{}]("none").Title("None").ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeXL, 0))
+	none := panels.NewDashboard[struct{}]("none").Title("None").ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeXL, 0))
 	if message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(none)); !strings.Contains(message, "its grid has 0 columns from xl: give ResponsiveColumns 1 to 255 at each size") {
 		t.Errorf("the boot error doesn't refuse a size without columns:\n%s", message)
 	}
-	wide := halogen.NewDashboard[user, struct{}]("wide").Title("Wide").Columns(256)
+	wide := panels.NewDashboard[struct{}]("wide").Title("Wide").Columns(256)
 	if message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(wide)); !strings.Contains(message, "its grid has 256 columns") {
 		t.Errorf("the boot error doesn't refuse too many columns:\n%s", message)
 	}
@@ -152,7 +152,7 @@ func homeClient(t *testing.T, panel *halogen.Panel[staffer], renderer *halogente
 }
 
 func TestAPanelWhoseHomeIsAnotherPageLeadsThereAndItsLogoToo(t *testing.T) {
-	reports := halogen.NewDashboard[staffer, struct{}]("reports").Title("Reports").Widgets(widgets.New(figures{}))
+	reports := halogen.For[staffer]().NewDashboard[struct{}]("reports").Title("Reports").Widgets(widgets.New(figures{}))
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Dashboards(reports).HomeURL("/admin/reports")
 	client, member := homeClient(t, panel, halogentest.NewFixtureRenderer())
 
@@ -181,8 +181,8 @@ func (clean) Handle(context.Context, *staffer, struct{}) (*action.Result, error)
 }
 
 func TestAHeadersBadgeLoadsAfterItsDashboard(t *testing.T) {
-	reports := halogen.NewDashboard[staffer, struct{}]("reports").Title("Reports").Widgets(widgets.New(figures{})).HeaderActions(action.NewPageAction(clean{}))
-	plain := halogen.NewDashboard[staffer, struct{}]("plain").Title("Plain").Widgets(widgets.New(figures{}))
+	reports := halogen.For[staffer]().NewDashboard[struct{}]("reports").Title("Reports").Widgets(widgets.New(figures{})).HeaderActions(action.NewPageAction(clean{}))
+	plain := halogen.For[staffer]().NewDashboard[struct{}]("plain").Title("Plain").Widgets(widgets.New(figures{}))
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Dashboards(reports, plain).HomeURL("/admin/reports")
 	_, member := homeClient(t, panel, halogentest.NewFixtureRenderer())
 
@@ -197,7 +197,7 @@ func TestAHeadersBadgeLoadsAfterItsDashboard(t *testing.T) {
 func TestAPanelsHomeURLFuncBuildsTheHomeForTheMemberAlone(t *testing.T) {
 	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	each := func(*post) auth.Ability[staffer] { return all() }
-	posts := halogen.NewResource[post, staffer]().
+	posts := halogen.For[staffer]().NewResource[post]().
 		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 	panel := halogen.NewPanel("admin", all).Resources(posts).
@@ -209,7 +209,7 @@ func TestAPanelsHomeURLFuncBuildsTheHomeForTheMemberAlone(t *testing.T) {
 }
 
 func TestAPanelRefusesAHomeDashboardBesideAHomeURL(t *testing.T) {
-	home := halogen.NewDashboard[user, struct{}]("").Widgets(widgets.New(tally{}))
+	home := panels.NewDashboard[struct{}]("").Widgets(widgets.New(tally{}))
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(home).HomeURL("/admin/reports"))
 	if want := "halogen: the admin panel has a home dashboard and a HomeURL, which both claim the panel's own path: give the dashboard a slug, or drop the HomeURL"; !strings.Contains(message, want) {
@@ -218,8 +218,8 @@ func TestAPanelRefusesAHomeDashboardBesideAHomeURL(t *testing.T) {
 }
 
 func TestOnlyTheHomeDashboardLeavesOutThePanelsWidgets(t *testing.T) {
-	home := halogen.NewDashboard[user, struct{}]("").WithoutPanelWidgets("tally", "uptime")
-	desk := halogen.NewDashboard[user, struct{}]("desk").Title("Desk").WithoutPanelWidgets("tally")
+	home := panels.NewDashboard[struct{}]("").WithoutPanelWidgets("tally", "uptime")
+	desk := panels.NewDashboard[struct{}]("desk").Title("Desk").WithoutPanelWidgets("tally")
 	message := boot(t, halogen.NewPanel("admin", everyone).Dashboards(home, desk).Widgets(widgets.New(tally{})))
 	for _, want := range []string{
 		`the admin panel's dashboard at "/desk" leaves out the panel's widget tally, which only the home dashboard shows: drop its WithoutPanelWidgets`,

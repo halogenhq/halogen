@@ -66,7 +66,7 @@ func hooked(t testing.TB, resource any) testhook.Resource {
 	t.Helper()
 	hook, ok := testhook.ResourceOf(resource)
 	if !ok {
-		t.Fatalf("%T isn't a resource that halogen.NewResource or halogen.NewStoreResource returned", resource)
+		t.Fatalf("%T isn't a resource that NewResource or halogen.NewStoreResource returned", resource)
 	}
 
 	return hook

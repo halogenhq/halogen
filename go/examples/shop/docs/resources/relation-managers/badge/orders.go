@@ -33,8 +33,10 @@ func OrdersBadge(ctx context.Context, c *models.Customer) (*schema.NavigationBad
 
 // OrdersManager shows OrdersBadge on its tab.
 func OrdersManager() *halogen.RelationManager[models.Customer, models.Order, models.User] {
-	return halogen.NewRelationManager[models.User](func(c *models.Customer) *[]models.Order { return &c.Orders }).
+	return panels.NewRelationManager(func(c *models.Customer) *[]models.Order { return &c.Orders }).
 		BadgeFunc(OrdersBadge).
 		Form(func(o *models.Order) *form.Form { return form.New(form.NewTextInput(&o.Number)) }).
 		Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) })
 }
+
+var panels = halogen.For[models.User]()

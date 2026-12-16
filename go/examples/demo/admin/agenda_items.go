@@ -6,7 +6,6 @@ import (
 
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -20,8 +19,8 @@ import (
 // meetup: its Agenda page lists them at /meetups/{meetup}/agenda-items, and
 // each slot's pages follow, under the meetup's breadcrumbs, and the
 // agenda's policy authorizes each slot.
-func AgendaItems(meetups *halogen.Resource[models.Meetup, models.User]) *halogen.Resource[models.AgendaItem, models.User] {
-	return halogen.NewResource[models.AgendaItem, models.User]().
+func AgendaItems(meetups *Resource[models.Meetup]) *Resource[models.AgendaItem] {
+	return panels.NewResource[models.AgendaItem]().
 		WithoutTenantScope().
 		ParentResource(meetups, func(a *models.AgendaItem) **models.Meetup { return &a.Meetup }).
 		NavigationLabel("Agenda").
@@ -35,7 +34,7 @@ func AgendaItems(meetups *halogen.Resource[models.Meetup, models.User]) *halogen
 		NavigationIcon(schema.IconListOrdered).
 		GloballySearchableAttributes(func(p *models.AgendaItem) []any { return []any{&p.Title} }).GlobalSearchResultDetailsFunc(searchAgendaItemDetails).
 		RecordTitleAttribute(func(a *models.AgendaItem) *string { return &a.Title }).
-		Policy(halogen.Policy[models.AgendaItem, models.User]{
+		Policy(Policy[models.AgendaItem]{
 			ViewAny: policies.ViewAnyAgendaItems,
 			Create:  policies.CreateAgendaItem,
 			Update:  policies.UpdateAgendaItem,

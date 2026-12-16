@@ -198,7 +198,28 @@ Components are open `{ component, ...props }` objects, so plugins can add compon
 
 ### D3: Resource user type
 
-A resource is generic over the panel's user type, which defaults to the skeleton's user model. In Rust: `#[halogen::resource(model, policy, user = User)]`, where `user` defaults to `crate::models::User`. In Go: a type parameter of the resource, spelled as the Go spike settles (P69 T69.12).
+A resource is generic over the panel's user type, which defaults to the skeleton's user model. In Rust: `#[halogen::resource(model, policy, user = User)]`, where `user` defaults to `crate::models::User`. In Go: a type parameter of the resource, which a host writes once for its panel (D77).
+
+### D77: A Go panel's user type is written once
+
+On 2026-12-16 the maintainer decided that a Go host names the type of its panel's users once in each panel's package, from 0.4.0, where every constructor named it:
+
+```go
+var panels = halogen.For[models.User]()
+```
+
+- **`For[U]()` returns an empty `Typed[U]`,** whose methods are the constructors that carry `U` and can't infer it: `panels.NewResource[models.Product]()`, `panels.NewDashboard[Filters]("sales")`. Go can't fix one type argument of a function and leave the others, and a generic method can (Go 1.27).
+- **A constructor that infers `U` stays a function,** as `NewPanel` and `NewPage`, which take the panel's ability.
+- **The package's aliases** `Resource[M]` and `Policy[M]` stand beside `panels`. `halogen:install` writes the three, and the other generators use them.
+- **One way only (D36).** `halogen.NewResource[M, U]` and the others went in the same change.
+
+**One check moved from compile time to boot.** A navigation or menu item, a resource's URL action and the second factor's settings carried `U` for their functions alone. They have no type parameter, so the compiler no longer refuses an item of another panel's users. The panel compares the type that each function takes with its own:
+- at boot for what the panel lists, with a message that names the item, the panel and both types;
+- in the request for an item that `NavigationFunc` builds, which fails with the same message.
+
+It never fails open: a function handed a user of another type returns an error, never "visible" or "allowed".
+
+Why: the parameter said nothing that the panel didn't know, on every item of every panel. What opens records keeps its check at compile time: a resource, a page, a dashboard or a render hook of another user type doesn't compile (D74).
 
 ### D11: Browser payload projection
 

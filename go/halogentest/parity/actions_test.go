@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
@@ -172,14 +171,14 @@ func (ShortenTitle) Definition(d *action.Definition[post, struct{}]) *action.Def
 	return d.Label("Shorten").Link()
 }
 
-func actionsOf(t testing.TB, place func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff]) schema.Resource {
+func actionsOf(t testing.TB, place func(r *Resource[post]) *Resource[post]) schema.Resource {
 	t.Helper()
 
 	return placedOf(t, func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }, place)
 }
 
-func onRows(items ...action.Item) func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
-	return func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+func onRows(items ...action.Item) func(r *Resource[post]) *Resource[post] {
+	return func(r *Resource[post]) *Resource[post] {
 		return r.RecordActions(items...).ToolbarActions()
 	}
 }
@@ -224,8 +223,8 @@ func actionPresentation(t testing.TB) []halogentest.Parts {
 }
 
 func toolbarActions(t testing.TB) []halogentest.Parts {
-	onToolbar := func(items ...action.Item) func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
-		return func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+	onToolbar := func(items ...action.Item) func(r *Resource[post]) *Resource[post] {
+		return func(r *Resource[post]) *Resource[post] {
 			return r.RecordActions().ToolbarActions(items...)
 		}
 	}
@@ -238,7 +237,7 @@ func toolbarActions(t testing.TB) []halogentest.Parts {
 
 func optimisticActions(t testing.TB) []halogentest.Parts {
 	return []halogentest.Parts{
-		{Resource: new(actionsOf(t, func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+		{Resource: new(actionsOf(t, func(r *Resource[post]) *Resource[post] {
 			return r.RecordActions().ToolbarActions(action.NewBulkAction(DraftSelected{}))
 		}))},
 	}
@@ -315,7 +314,7 @@ func layoutOptionsWithActions(t testing.TB) []halogentest.Parts {
 
 func managerOf(t testing.TB, header []action.Item, rows []action.Item) schema.Resource {
 	t.Helper()
-	shown := actionsOf(t, func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+	shown := actionsOf(t, func(r *Resource[post]) *Resource[post] {
 		return r.RecordActions(rows...).ToolbarActions()
 	})
 	translator, err := i18n.NewTranslator()

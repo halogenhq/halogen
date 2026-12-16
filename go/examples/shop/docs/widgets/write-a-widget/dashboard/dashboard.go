@@ -15,7 +15,7 @@ import (
 
 // ShopDashboard shows the shop's figures, its revenue to the admins alone.
 func ShopDashboard() *halogen.Dashboard[models.User, struct{}] {
-	return halogen.NewDashboard[models.User, struct{}]("").
+	return panels.NewDashboard[struct{}]("").
 		Widgets(
 			halogenwidgets.New(widgets.ShopOverview{}).Eager().VisibleFor(policies.ViewRevenue),
 			halogenwidgets.New(widgets.RevenuePerWeek{}).VisibleFor(policies.ViewRevenue),
@@ -24,3 +24,5 @@ func ShopDashboard() *halogen.Dashboard[models.User, struct{}] {
 }
 
 //#endregion widgets/write-a-widget/6
+
+var panels = halogen.For[models.User]()

@@ -21,9 +21,9 @@ import (
 
 // Orders is the orders, whose pages are the order, its editing and its
 // lines.
-func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
-		Policy(halogen.Policy[models.Order, models.User]{
+func Orders() *Resource[models.Order] {
+	return panels.NewResource[models.Order]().
+		Policy(Policy[models.Order]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
 			Update:  policies.UpdateOrder,
@@ -43,8 +43,8 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 
 // OrderItems is the lines of an order, under the order's URL and
 // breadcrumbs.
-func OrderItems(orders *halogen.Resource[models.Order, models.User]) *halogen.Resource[models.OrderItem, models.User] {
-	return halogen.NewResource[models.OrderItem, models.User]().
+func OrderItems(orders *Resource[models.Order]) *Resource[models.OrderItem] {
+	return panels.NewResource[models.OrderItem]().
 		ParentResource(orders, func(i *models.OrderItem) **models.Order { return &i.Order }).
 		NavigationLabel("Items").
 		ParentNavigationBadgeFunc(func(ctx context.Context, _ *models.User, order *models.Order) (*schema.NavigationBadge, error) {
@@ -54,7 +54,7 @@ func OrderItems(orders *halogen.Resource[models.Order, models.User]) *halogen.Re
 			}
 			return &schema.NavigationBadge{Label: strconv.Itoa(lines)}, nil
 		}).
-		Policy(halogen.Policy[models.OrderItem, models.User]{
+		Policy(Policy[models.OrderItem]{
 			ViewAny: policies.ViewAnyOrderItems,
 			Create:  policies.CreateOrderItem,
 			Update:  policies.UpdateOrderItem,
@@ -82,12 +82,19 @@ func OrderItems(orders *halogen.Resource[models.Order, models.User]) *halogen.Re
 
 // OrdersWithItems returns the orders and their lines, which the panel
 // registers together, with the lines on each order's sub-navigation.
-func OrdersWithItems() (*halogen.Resource[models.Order, models.User], *halogen.Resource[models.OrderItem, models.User]) {
+func OrdersWithItems() (*Resource[models.Order], *Resource[models.OrderItem]) {
 	orders := Orders()
 	items := OrderItems(orders)
-	orders.RecordSubNavigation(halogen.NewSubNavigation[models.Order, models.User]().View().Edit().Resource(items))
+	orders.RecordSubNavigation(panels.NewSubNavigation[models.Order]().View().Edit().Resource(items))
 
 	return orders, items
 }
 
 //#endregion resources/nested-resources/1
+
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)

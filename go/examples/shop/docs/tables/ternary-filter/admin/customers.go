@@ -15,7 +15,7 @@ import (
 // Customers is the people who buy from the shop, whom the team narrows to
 // those who have ordered or those who never have.
 func Customers() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
+	return panels.NewResource[models.Customer]().
 		Policy(halogen.Policy[models.Customer, models.User]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
@@ -47,3 +47,5 @@ func hasOrders(query *model.Builder[models.Customer], _ *models.User, value bool
 }
 
 //#endregion tables/ternary-filter/4
+
+var panels = halogen.For[models.User]()
