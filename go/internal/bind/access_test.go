@@ -141,3 +141,35 @@ func equal(a, b any) bool {
 
 	return err == nil && string(x) == string(y)
 }
+
+func TestALensWithholdsWhatItsResourcesTableWithholdsUnlessItHasTheColumn(t *testing.T) {
+	deny := &bind.Ability{Allows: func(context.Context) (bool, error) { return false, nil }}
+	shows := func(names ...string) *bind.Table {
+		table := &bind.Table{}
+		for _, name := range names {
+			encoded, err := json.Marshal(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			table.Schema.Columns = append(table.Schema.Columns, schema.Column{Component: "TextColumn", Props: map[string]jsontext.Value{"name": encoded}})
+		}
+
+		return table
+	}
+	own := shows("title", "fee", "cost")
+	own.VisibleFor = map[string]*bind.Ability{"fee": deny, "cost": deny}
+	lens := shows("title", "cost")
+	lens.Filters = []bind.Filter{{Name: "paid", Column: "fee"}, {Name: "cheap", Column: "cost"}}
+	lens.WithholdAs(own)
+
+	seen, withheld, err := lens.For(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(withheld) != 1 || withheld[0] != "fee" {
+		t.Errorf("the lens withholds %v", withheld)
+	}
+	if len(seen.Filters) != 1 || seen.Filters[0].Name != "cheap" {
+		t.Errorf("the lens offers the filters %+v", seen.Filters)
+	}
+}

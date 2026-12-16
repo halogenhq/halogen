@@ -38,7 +38,7 @@ func TestAResourceRefusesALensThatItCantList(t *testing.T) {
 		longReads("unnamed").Label(" "),
 		halogen.For[editor]().NewLens[article]("bare"),
 		halogen.For[editor]().NewLens[article]("ranked").Table(func(a *article) *table.Table {
-			return table.New(table.NewTextColumn(&a.Title)).Reorderable(&a.Words)
+			return table.New(table.NewTextColumn(&a.Title)).Reorderable(&a.Words).DefaultSortBy(table.NewSort(&a.Words, table.SortDirectionAsc))
 		}),
 	)).Boot()
 	if err == nil {

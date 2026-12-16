@@ -51,6 +51,8 @@ The lens's label is the page's heading, under a breadcrumb back to the list. A l
 
 Whoever passes the policy's `view_any` opens the resource's lenses. A lens's query starts from the records that the resource's [scope](scoping.md) and the tenant let the user reach, so it never shows more of them. Each row's links and actions ask the policy about its record. [Guests](../users-and-access/guest-access.md) who may read the list don't reach its lenses.
 
+A column that `visible_for` hides in the resource's `table` stays out of its lenses too, with the filters, the groups and the `export` columns over it. A lens that declares the column itself decides for itself, so give it the same `visible_for`.
+
 :::warning
 A lens's query shapes a list and protects nothing. A product with 40 units isn't on the lens, and its page still opens for whoever the policy allows. Put a limit on access in the resource's `query`.
 :::

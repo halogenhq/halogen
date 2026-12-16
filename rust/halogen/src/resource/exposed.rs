@@ -572,25 +572,22 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
 
     pub(crate) async fn page(&self, mut request: ListRequest, page: Option<u64>) -> laravel::Result<ExposedRecords> {
         let lens = self.lens(&mut request.read);
-        self.over(lens.as_ref()).numbered_page(request, page).await
-    }
-
-    async fn numbered_page(&self, request: ListRequest, page: Option<u64>) -> laravel::Result<ExposedRecords> {
-        let schema = self.schema().await?;
+        let list = self.over(lens.as_ref());
+        let schema = list.schema().await?;
         let (summaries, cursor) = (request.summaries, request.cursor.clone());
-        let declared = self.resource.schema().declared();
+        let declared = list.resource.schema().declared();
         let mut query = client_query(&schema, &declared.table, request)?;
         (query.page, query.cursor) = (page, cursor);
         let kept_out = self.kept_out();
         let narrowing = Narrowing::of_client(self.interface, kept_out.fields.to_vec(), MAX_PER_PAGE);
         let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
-        let index = self
+        let index = list
             .resource
             .reads()
             .index(Some(self.user), query.clone(), narrowing)
             .await?;
         let summaries = if summaries {
-            self.summaries(query, index.page_summaries).await?
+            list.summaries(query, index.page_summaries).await?
         } else {
             None
         };

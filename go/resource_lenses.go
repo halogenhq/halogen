@@ -183,6 +183,7 @@ func (r *resource) bootLenses(declared resource) []error {
 		if list.list.Reorder != nil {
 			refuse(errors.New("it can't reorder its records, which are some of those that the order holds: reorder them in the resource's own Table, and drop the lens's Reorderable"))
 		}
+		list.list.WithholdAs(&r.list)
 		if named == nil {
 			r.lensLists = append(r.lensLists, &list)
 		}

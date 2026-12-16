@@ -129,6 +129,8 @@ pub struct TableSpec {
     pub(super) plural_model_label: Option<Label>,
     pub(super) columns: Vec<Arc<dyn ColumnSpec>>,
     pub(super) withheld: Vec<&'static str>,
+    // Of a lens's table, the columns of its resource's own that show to some users alone and that it lacks.
+    pub(super) unshown: Vec<Arc<dyn ColumnSpec>>,
     pub(super) visibility_checked: bool,
     pub(super) relation_keys: Vec<RelationKey>,
     // Of the model's `#[belongs_to]` relations, each with its foreign key.
@@ -200,6 +202,7 @@ impl Default for TableSpec {
             plural_model_label: None,
             columns: Vec::new(),
             withheld: Vec::new(),
+            unshown: Vec::new(),
             visibility_checked: false,
             relation_keys: Vec::new(),
             foreign_keys: Vec::new(),
@@ -271,6 +274,7 @@ impl Clone for TableSpec {
             plural_model_label: self.plural_model_label.clone(),
             columns: self.columns.clone(),
             withheld: self.withheld.clone(),
+            unshown: self.unshown.clone(),
             visibility_checked: self.visibility_checked,
             relation_keys: self.relation_keys.clone(),
             foreign_keys: self.foreign_keys.clone(),

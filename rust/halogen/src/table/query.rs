@@ -74,7 +74,9 @@ impl TableSpec {
     /// not visible to the user, and no other column shows it. The page receives no value of a
     /// withheld column, and can't search, sort, filter or group by it.
     pub fn is_withheld(&self, name: &str) -> bool {
-        self.withheld.contains(&name) && !self.iter_columns().any(|column| column.name() == name)
+        let is_unchecked =
+            || !self.visibility_checked && self.unshown.iter().any(|column| column.column().name() == name);
+        (self.withheld.contains(&name) || is_unchecked()) && !self.iter_columns().any(|column| column.name() == name)
     }
 
     // A relation tells what its foreign key holds.
@@ -537,7 +539,7 @@ impl TableSpec {
     ) -> Vec<Constraint> {
         let lens = self.lens_query.iter();
         let mut constraints: Vec<Constraint> = lens
-            .map(|(name, query)| Constraint::Query(query.bind(*name, Argument::None)))
+            .map(|(name, query)| Constraint::Query(query.bind(name, Argument::None)))
             .collect();
         let mut set: Vec<&str> = Vec::new();
         for (name, value) in values {

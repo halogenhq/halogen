@@ -244,16 +244,16 @@ func exposedPageSize(offered []int, asked string) int {
 // and the summaries for a program that asked.
 func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
 	r = e.within(r)
-	e, asked := e.listFor(r.URL.Query())
-	seen, err := e.resource.tableFor(r)
+	list, asked := e.listFor(r.URL.Query())
+	seen, err := list.resource.tableFor(r)
 	if err != nil {
 		return nil, err
 	}
-	query, summaries, err := e.clientQuery(seen.list, asked)
+	query, summaries, err := list.clientQuery(seen.list, asked)
 	if err != nil {
 		return nil, err
 	}
-	listing, err := e.resource.listRecords(r, query)
+	listing, err := list.resource.listRecords(r, query)
 	if err != nil {
 		return nil, err
 	}
@@ -285,7 +285,7 @@ func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
 		return nil, err
 	}
 	if query.Group != nil {
-		groups, err := e.resource.recordGroups(r, query, listing.Rows)
+		groups, err := list.resource.recordGroups(r, query, listing.Rows)
 		if err != nil {
 			return nil, err
 		}
@@ -294,11 +294,11 @@ func (e exposed) page(r *web.Request) (*schema.RecordPage, error) {
 		}
 	}
 	if summaries {
-		ofPage, err := e.resource.pageSummaries(r, query, listing)
+		ofPage, err := list.resource.pageSummaries(r, query, listing)
 		if err != nil {
 			return nil, err
 		}
-		all, err := e.resource.allSummaries(r, query)
+		all, err := list.resource.allSummaries(r, query)
 		if err != nil {
 			return nil, err
 		}

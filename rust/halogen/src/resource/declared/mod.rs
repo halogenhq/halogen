@@ -53,7 +53,10 @@ enum Place<'a, U> {
 
 impl<'a, U: PanelUser> DeclaredResource<'a, U> {
     /// The resource of `parts`, whose model `typed` reads.
-    pub fn new(parts: ResourceParts<U>, typed: impl TypedResource<U> + 'a) -> Self {
+    pub fn new(mut parts: ResourceParts<U>, typed: impl TypedResource<U> + 'a) -> Self {
+        for lens in &mut parts.lenses {
+            lens.table.withhold_as(&parts.table);
+        }
         Self {
             parts: Arc::new(parts),
             typed: Arc::new(typed),
