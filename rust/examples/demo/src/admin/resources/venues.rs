@@ -13,7 +13,7 @@ use halogen::table::{
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{HasIcon, HasOptions, Icon};
 
-use crate::admin::actions::{LocateOnMap, ScheduleMeetup};
+use crate::admin::actions::{LocateOnMap, ScheduleMeetup, meetups_nearby};
 use crate::admin::components::{LocationColumn, LocationEntry, LocationProps, MapPicker, MapPickerProps};
 use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::MeetupsRelationManager;
@@ -207,9 +207,12 @@ impl halogen::ResourceHooks for VenueResource {
             .client_side()
     }
 
-    /// An organiser reading about a venue plans the next night there.
+    /// An organiser reading about a venue plans the next night there, once nothing else is on around it.
     fn view_header_actions(actions: action::Actions<Self>) -> action::Actions<Self> {
-        actions.add::<ScheduleMeetup>().add::<EditAction>()
+        actions
+            .add::<ScheduleMeetup>()
+            .add_url(meetups_nearby())
+            .add::<EditAction>()
     }
 
     /// An organiser reading about a venue sees what it has hosted, under the venue's View page.

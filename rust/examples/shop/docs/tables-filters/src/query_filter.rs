@@ -116,14 +116,13 @@ pub mod schema {
                     // Either bound may be left open.
                     .query_with(
                         |query: Builder<Product>, _user: &User, range: &PriceRange| {
-                            let query = match range.min.clone() {
-                                Some(min) => query.filter(Product::price.ge(min)),
-                                None => query,
-                            };
-                            match range.max.clone() {
-                                Some(max) => query.filter(Product::price.le(max)),
-                                None => query,
-                            }
+                            query
+                                .when_some(range.min.clone(), |query, min| {
+                                    query.filter(Product::price.ge(min))
+                                })
+                                .when_some(range.max.clone(), |query, max| {
+                                    query.filter(Product::price.le(max))
+                                })
                         },
                     )
                     .indicators_with(|range: &PriceRange| {

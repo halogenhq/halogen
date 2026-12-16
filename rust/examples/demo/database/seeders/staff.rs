@@ -1,6 +1,6 @@
 use halogen::ai::{Grant, Scope};
 use halogen::auth::AppAuthentication;
-use laravel::db::{Json, seeder};
+use laravel::db::seeder;
 use laravel::model::create;
 use laravel::storage;
 
@@ -168,7 +168,7 @@ async fn forgotten_token() -> laravel::Result<()> {
         user_id: bao.id,
         name: "Old laptop script",
         token_hash: FORGOTTEN_TOKEN_HASH,
-        scopes: Json(Grant::new([Scope::Read, Scope::Write]).only(["posts"])),
+        scopes: Grant::new([Scope::Read, Scope::Write]).only(["posts"]),
         expires_at: at(10, 8, 0)?,
         last_used_at: Some(at(-61, 23, 40)?),
         created_at,

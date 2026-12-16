@@ -66,6 +66,5 @@ impl halogen::Page for EditPublicationProfilePage {
 
 /// The title that the request's URL names, which the panel checked the user belongs to.
 async fn current() -> laravel::Result<Publication> {
-    let key = halogen::tenancy::key::<Publication>()?;
-    Publication::find(key).await?.ok_or_else(|| laravel::abort(404))
+    Publication::find_or_fail(halogen::tenancy::key::<Publication>()?).await
 }

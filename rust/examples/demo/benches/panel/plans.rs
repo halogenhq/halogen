@@ -350,7 +350,7 @@ impl Indexes {
 }
 
 /// The index of the order that the posts list opens in, and the one of its published posts, on every engine.
-const POSTS_ORDER: &str = "posts_publication_id_stage_published_at_id_index";
+const POSTS_ORDER: &str = "posts_publication_id_stage_published_at_id_published_index";
 const PUBLISHED_ORDER: &str = "posts_publication_id_published_stage_published_at_id_index";
 
 /// What a case's plan must show: the plan of the statement that `reads` names and that holds `holds`, with every node

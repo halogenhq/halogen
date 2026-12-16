@@ -4,37 +4,26 @@ import { circleMarker, map as leafletMap, tileLayer, type CircleMarker, type Map
 import { useEffect, useRef, useState } from 'react';
 import type { Location, MapPickerProps } from '../map-picker.schema';
 
-/** What the latitude's and the longitude's inputs hold, which may be text that reads as no number yet. */
+// Text that may read as no number yet.
 type Coordinates = Record<keyof Location, string>;
 
-/** OpenStreetMap's tiles, which the panel's CSP lets the page load (`src/admin/mod.rs`), with the credit they ask for. */
+// The panel's CSP lets the page load the tiles (`src/admin/mod.rs`).
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-/** Six decimals place a point to about ten centimetres, closer than an organiser can click. */
+// Six decimals place a point to about ten centimeters, closer than an organizer can click.
 const round = (degrees: number) => Math.round(degrees * 1e6) / 1e6;
 
-/** The number that an input's text reads as, or `null` for empty or unreadable text. */
 function degrees(text: string): number | null {
     const number = text.trim() === '' ? Number.NaN : Number(text);
     return Number.isFinite(number) ? number : null;
 }
 
-/** The inputs' text of `location`, empty for none. */
 const coordinates = (location: Location | null): Coordinates => ({
     lat: location?.lat.toString() ?? '',
     lng: location?.lng.toString() ?? '',
 });
 
-/**
- * The control of a venue's location: a map of OpenStreetMap's tiles, drawn by Leaflet, on which a click places the
- * venue, and its latitude and longitude, which an organiser can also type. It writes the server's `Location` once both
- * coordinates read as numbers and `null` once both are empty; with one alone, the field keeps its last value and the
- * other input is marked invalid, since the server refuses half a point. The map starts at the venue, or at the center
- * that the server's `MapPickerProps` give, at their zoom, and a button goes back to that center. The map's own
- * container stacks its panes, so that they never rise over the form's sticky action bar, and it is measured again
- * whenever its region's width changes, as in a form that moves its aside.
- */
 export default function MapPicker({
     component,
     value,
@@ -46,7 +35,8 @@ export default function MapPicker({
     disabled,
 }: CustomFieldProps<MapPickerProps, Location>) {
     const { center, zoom } = component.props;
-    const placed = value ? ([value.lat, value.lng] as [number, number]) : null;
+    // A list's filter reads its value from the query string, as text.
+    const placed = value ? ([Number(value.lat), Number(value.lng)] as [number, number]) : null;
     const [text, setText] = useState(() => coordinates(value));
     const element = useRef<HTMLDivElement>(null);
     const view = useRef<{ map: LeafletMap; marker: CircleMarker } | null>(null);
@@ -140,7 +130,8 @@ export default function MapPicker({
             <div
                 ref={element}
                 role="region"
-                aria-label="Map: click to place the venue"
+                aria-label="Map: click to place the pin"
+                // `isolate` keeps the map's panes under the form's sticky action bar.
                 className="isolate h-64 overflow-hidden rounded-lg border @xl:h-80"
             />
             <div className="grid gap-3 @md:grid-cols-2">

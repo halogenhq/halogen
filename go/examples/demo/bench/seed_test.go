@@ -147,7 +147,9 @@ func subscriber(publication int64, index uint64, now int64) models.Subscriber {
 		Source:        "website",
 		CreatedAt:     joined,
 	}
-	switch place := hash % 20; {
+	// Not the name's bits: each status would fill a stretch of the index by
+	// address, which starts with the name.
+	switch place := (hash >> 32) % 20; {
 	case place < 2:
 		reader.Status = models.SubscriberStatusUnsubscribed
 	case place < 5:

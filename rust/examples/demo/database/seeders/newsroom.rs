@@ -1,6 +1,6 @@
 use halogen::schema::props::TableState;
 use halogen_redirects::{Redirect, RedirectStatus, RedirectsConfig};
-use laravel::db::{Json, seeder};
+use laravel::db::seeder;
 use laravel::model::{IntoRow, create, joined, row};
 use laravel::storage;
 use laravel::str::{Str, Ulid};
@@ -357,7 +357,8 @@ pub async fn newsroom() -> laravel::Result<()> {
         panel: format!("/admin/{}", forge.id),
         resource: "comments",
         name: "My spam sweep",
-        state: Json(TableState {
+        // Without the parentheses, `create!` reads the literal as a related model.
+        state: (TableState {
             query: "tab=spam&group=".to_owned(),
             layout: None,
         }),
@@ -373,7 +374,7 @@ pub async fn newsroom() -> laravel::Result<()> {
         panel: format!("/admin/{}", forge.id),
         resource: "posts",
         name: "This week's tutorials",
-        state: Json(TableState {
+        state: (TableState {
             query: format!("group=stage&filter%5Bcategory%5D={tutorials}"),
             layout: None,
         }),
@@ -527,7 +528,7 @@ async fn message(
         context_key: post.id.to_string(),
         parent_id,
         body,
-        mentions: Json(mentioned.iter().map(|user| json!(user.id)).collect::<Vec<_>>()),
+        mentions: mentioned.iter().map(|user| json!(user.id)).collect::<Vec<_>>(),
         created_at,
     })
     .await

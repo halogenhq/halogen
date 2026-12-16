@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use laravel::db::{Json, seeder};
+use laravel::db::seeder;
 use laravel::model::create;
 use laravel::storage;
 use laravel::time::Timestamp;
@@ -388,15 +388,13 @@ pub async fn events() -> laravel::Result<()> {
                 place.city.to_lowercase().replace(' ', "-")
             ),
             capacity: place.capacity,
-            amenities: Json(place.amenities.to_vec()),
-            details: Json(details),
-            photos: Json(
-                place
-                    .photos
-                    .iter()
-                    .map(|(path, _)| path.to_string())
-                    .collect::<Vec<_>>()
-            ),
+            amenities: place.amenities.to_vec(),
+            details,
+            photos: place
+                .photos
+                .iter()
+                .map(|(path, _)| path.to_string())
+                .collect::<Vec<_>>(),
             location: place.location,
         })
         .await?;
@@ -422,22 +420,22 @@ pub async fn events() -> laravel::Result<()> {
             reserved_seats: event.reserved_seats,
             paid: event.price.is_some(),
             price: event.price,
-            topics: Json(strings(event.topics)),
+            topics: strings(event.topics),
             keywords: event.keywords,
-            languages: Json(strings(event.languages)),
-            audiences: Json(event.audiences.to_vec()),
+            languages: strings(event.languages),
+            audiences: event.audiences.to_vec(),
             description: description(event.blurb),
-            slides: Json(if index == 0 {
+            slides: if index == 0 {
                 vec![SLIDES.0.to_owned()]
             } else {
                 Vec::new()
-            }),
-            slide_names: Json(if index == 0 {
+            },
+            slide_names: if index == 0 {
                 BTreeMap::from([(SLIDES.0.to_owned(), SLIDES_NAME.to_owned())])
             } else {
                 BTreeMap::new()
-            }),
-            speakers: Json(event.speakers.iter().map(speaker).collect::<Vec<_>>()),
+            },
+            speakers: event.speakers.iter().map(speaker).collect::<Vec<_>>(),
             created_at: at(event.days.min(0) - 45, 2, 0)?,
         })
         .await?;

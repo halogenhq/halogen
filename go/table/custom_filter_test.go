@@ -79,3 +79,22 @@ func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
 		t.Error("a custom filter without a query binds")
 	}
 }
+
+func TestACustomFilterIgnoresANumberThatJSONCantHold(t *testing.T) {
+	type within struct {
+		Km float64 `json:"km"`
+	}
+	bound, err := bindTable(t, func(*story) *table.Table {
+		return table.New().Filters(table.NewCustomFilter[within]("near", "VenueRadius").
+			QueryFunc(func(query *model.Builder[story], _ *staff, _ *within) *model.Builder[story] { return query }))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for km, scoped := range map[string]bool{"2.5": true, "NaN": false, "Inf": false, "1e999": false} {
+		constraints, err := bound.Filters[0].Constrain(context.Background(), schema.FilterValue{Fields: map[string]schema.FilterValue{"km": {Value: km}}})
+		if err != nil || (len(constraints) == 1) != scoped {
+			t.Errorf("the filter keeps %+v for %s (%v)", constraints, km, err)
+		}
+	}
+}

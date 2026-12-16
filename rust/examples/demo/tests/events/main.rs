@@ -16,6 +16,7 @@ mod reactivity;
 mod selects;
 mod slides;
 mod speakers;
+mod venue_import;
 mod venues;
 
 use app::models::Meetup;

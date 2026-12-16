@@ -97,8 +97,7 @@ pub mod read_selected_store {
     /// The store that the request's URL names, which the panel checked the user belongs
     /// to.
     pub async fn current_store() -> laravel::Result<Store> {
-        let key = halogen::tenancy::key::<Store>()?;
-        Store::find(key).await?.ok_or_else(|| laravel::abort(404))
+        Store::find_or_fail(halogen::tenancy::key::<Store>()?).await
     }
     //#endregion tenancy/set-up/4
 }
