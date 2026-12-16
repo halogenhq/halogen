@@ -210,6 +210,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Go: `halogen.PluginOf` in a job reads the plugin of the panel whose request dispatched it, as Rust's `plugin` does, where it read the first panel's.
 - Rust: a Precognition request to a `DeleteAction` with `delete_with` stops before the write. It ran the write, so checking the delete deleted the record.
 - Rust: an action that requires a version compares a selected row of a relation manager with the version that the row showed, where it compared the related resource's.
 - Rust: a resource with a `Repeater::has_many` saves an editable cell, an undo and an update through the HTTP API or the MCP server, each of which always conflicted. The version that the API and the MCP server give covers the repeater's records, so a change to one is a change of the record.
