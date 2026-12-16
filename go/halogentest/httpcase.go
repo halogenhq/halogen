@@ -247,10 +247,11 @@ func (c *HTTPCase) Check(client *laraveltest.Client, actAs ActAs) error {
 		browser, ok := browsers[persona]
 		if !ok {
 			browser = client.Client.NewBrowser()
-			if persona != "" {
-				browser = actAs(browser, persona)
-			}
 			browsers[persona] = browser
+		}
+		if persona != "" {
+			// Again at each step, since a login reads its user as the steps before it left them.
+			browser = actAs(browser, persona)
 		}
 		request, err := step.Request.build(root, last, renderer)
 		if err != nil {

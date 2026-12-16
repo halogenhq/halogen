@@ -28,7 +28,8 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     await openDashboard(page);
 
     // The navigation carries its icons' drawings: the Newsroom's shows instead of its items' own.
-    await expect(navigation(page).locator('svg.lucide-newspaper').first()).toBeVisible();
+    const newsroom = navigation(page).getByRole('button', { name: 'Newsroom', exact: true });
+    await expect(newsroom.getByRole('img', { includeHidden: true }).first()).toHaveClass(/lucide-newspaper/);
     await page.waitForLoadState('networkidle');
     expect(
         scripts.filter((path) => /\/(newspaper|dynamic)-[\w-]{8}\.js$/.test(path)),

@@ -150,6 +150,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::IconElement;
     use crate::tests::round_trip;
 
     #[test]

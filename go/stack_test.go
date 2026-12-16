@@ -314,7 +314,10 @@ func TestASessionLockLastsASecondAtLeast(t *testing.T) {
 }
 
 // A user who counts how often a request writes them as JSON.
-type countedUser struct{ encoded *atomic.Int32 }
+type countedUser struct {
+	ID      int64
+	encoded *atomic.Int32
+}
 
 func (countedUser) AuthIdentifier() string    { return "1" }
 func (countedUser) AuthPassword() string      { return "" }
@@ -348,14 +351,14 @@ func TestARequestDecidesThePanelsAccessAndReadsTheUserOnce(t *testing.T) {
 		return browser.WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, user) })
 	}
 
-	as(&countedUser{&encoded}).Get("/admin/held").AssertOK().AssertProp("auth.user.name", "An Pham")
+	as(&countedUser{ID: 1, encoded: &encoded}).Get("/admin/held").AssertOK().AssertProp("auth.user.name", "An Pham")
 	if asked.Load() != 1 || encoded.Load() != 1 {
 		t.Errorf("the page asked for the access %d times and encoded the user %d times, want once each", asked.Load(), encoded.Load())
 	}
 
 	// The answer is the request's own: the next one asks again.
 	asked.Store(0)
-	as(&countedUser{}).Get("/admin/held").AssertForbidden()
+	as(&countedUser{ID: 1}).Get("/admin/held").AssertForbidden()
 	if asked.Load() != 1 {
 		t.Errorf("the denial asked for the access %d times, want once", asked.Load())
 	}
