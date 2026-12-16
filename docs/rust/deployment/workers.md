@@ -10,11 +10,11 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-A panel's queued work finishes on queue workers that run beside the [application server](deployment.md), and its scheduled tasks resume stalled imports and delete the working data that outlives them. Laravel for Rust's [queue guide](https://laravel.com/rust/docs/0.x/queues) and [scheduling guide](https://laravel.com/rust/docs/0.x/scheduling) cover the commands themselves.
+A panel's queued work finishes on queue workers that run beside the [application server](deployment.md). Its scheduled tasks resume stalled imports and delete the working data that outlives them. Laravel for Rust's [queue guide](https://laravel.com/rust/docs/0.x/queues) and [scheduling guide](https://laravel.com/rust/docs/0.x/scheduling) cover the commands themselves.
 
 ## Run a queue worker
 
-Supervise `queue:work` from the release binary, on the queue connection that the application uses, and restart the workers with each release. A `sync` connection runs every job inside the request that queues it, and [`halogen:doctor`](doctor.md) reports it outside development.
+Supervise `queue:work` from the release binary, on the queue connection that the application uses. Restart the workers with each release. A `sync` connection runs every job inside the request that queues it, and [`halogen:doctor`](doctor.md) reports it outside development.
 
 ```shell
 ./halogen-shop queue:work
@@ -89,7 +89,7 @@ One prune runs at a time. `halogen:prune` holds a lock in the application's defa
 | [Personal access tokens](../integrations/access.md) | More than a day after they expired or were revoked. |
 | OAuth codes and tokens | With an OAuth store, more than a day after they expired or were revoked. |
 
-Each panel prunes its own files, and panels that share a disk leave each other's alone. The command prints what it deleted. An error while listing or deleting is reported and the rest is still deleted, and the command then exits with `1`. A file whose import receipts couldn't be deleted stays until the next run. A failed prune never fails a user's request.
+Each panel prunes its own files, and panels that share a disk leave each other's alone. The command prints what it deleted. An error while listing or deleting is reported, the rest is still deleted, and the command then exits with `1`. A file whose import receipts couldn't be deleted stays until the next run. A failed prune never fails a user's request.
 
 ## See also
 
