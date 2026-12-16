@@ -96,11 +96,6 @@
       "reason": "the resource has no lens declaration or lens query (T70.27)"
     },
     {
-      "page": "resources/lifecycle-hooks",
-      "phase": "P70",
-      "reason": "a resource's hooks take no extra input (T70.45)"
-    },
-    {
       "page": "resources/relation-managers",
       "phase": "P70",
       "reason": "it shows join-row columns, which T70.11 left and no later task owns yet, and picking from the related table, which waits on P9 and T70.41 ports"

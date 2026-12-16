@@ -16,6 +16,7 @@
     "nested-resources",
     "global-search",
     "widgets",
+    "lifecycle-hooks",
     "stale-saves",
     "soft-deletes",
     "record-stores",
