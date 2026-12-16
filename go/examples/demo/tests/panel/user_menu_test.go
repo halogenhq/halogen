@@ -1,15 +1,20 @@
 package panel
 
 import (
+	"context"
 	"strings"
 	"testing"
+	"time"
 
+	"go.laravel.com/config"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/bootstrap"
 	"demo/models"
 	"demo/tests"
 )
@@ -53,6 +58,64 @@ func TestAWriterClearsTheirDraftsFromTheUserMenu(t *testing.T) {
 		if exists, err := model.Query[models.Post]().WhereEq("id", kept.ID).Exists(ctx); err != nil || !exists {
 			t.Errorf("%s is gone: %v", kept.Title, err)
 		}
+	}
+}
+
+func TestADraftPublishedAsItsWriterClearsTheirDraftsStays(t *testing.T) {
+	// The editor's change is committed, so it is undone once the client has
+	// rolled back what it holds.
+	cleanup := func() {}
+	t.Cleanup(func() { cleanup() })
+	client := tests.New(t)
+	ctx := client.Context()
+	if db.From(ctx).Dialect() == db.SQLite {
+		t.Skip("each client's SQLite database is in memory, on one connection")
+	}
+	conn, err := db.Open(db.Config{URL: config.From(ctx).Database.URL}, bootstrap.Options().Drivers...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	editor := conn.Context(context.Background())
+	author := tests.Staff(t, ctx, models.RoleAuthor)
+	draft, err := model.Query[models.Post]().WhereEq("publication_id", tests.Forge(t, ctx).ID).
+		WhereEq("user_id", author.ID).WhereEq("published", false).OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := func() *db.Query { return db.Table("posts").WhereEq("id", draft.ID) }
+	cleanup = func() {
+		if _, err := row().Update(editor, db.Values{"published": false}); err != nil {
+			t.Error(err)
+		}
+		_ = conn.Close()
+	}
+
+	holds, published := make(chan struct{}), make(chan error, 1)
+	go func() {
+		published <- db.Transaction(editor, func(ctx context.Context) error {
+			defer close(holds)
+			if _, err := row().Update(ctx, db.Values{"published": true}); err != nil {
+				return err
+			}
+			holds <- struct{}{}
+			time.Sleep(500 * time.Millisecond)
+			return nil
+		})
+	}()
+	<-holds
+	client.ActingAs(author).WithoutRedirects().From("/admin/forge").
+		PostJSON("/admin/forge/user-menu/actions/clear-my-drafts", map[string]any{}).
+		AssertRedirect("/admin/forge")
+	if err := <-published; err != nil {
+		t.Fatal(err)
+	}
+
+	if exists, err := model.Query[models.Post]().WhereEq("id", draft.ID).Exists(ctx); err != nil || !exists {
+		t.Errorf("%s, published meanwhile, is gone: %v", draft.Title, err)
+	}
+	if left, err := model.Query[models.Post]().WhereEq("publication_id", draft.PublicationID).
+		WhereEq("user_id", author.ID).WhereEq("published", false).Count(ctx); err != nil || left != 0 {
+		t.Errorf("%d drafts are left: %v", left, err)
 	}
 }
 
