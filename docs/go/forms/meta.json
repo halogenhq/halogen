@@ -37,6 +37,7 @@
     "code-editor",
     "tags-input",
     "key-value",
-    "repeater"
+    "repeater",
+    "builder"
   ]
 }

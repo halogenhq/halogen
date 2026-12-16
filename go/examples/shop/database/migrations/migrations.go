@@ -42,6 +42,7 @@ var All = []db.Migration{
 	{Name: "2026_12_10_006006_add_stock_levels_to_products_table", Run: addStockLevelsToProductsTable},
 	{Name: "2026_12_10_007000_add_listing_details_to_products_table", Run: addListingDetailsToProductsTable},
 	{Name: "2026_12_10_007001_add_tags_and_addresses_to_customers_table", Run: addTagsAndAddressesToCustomersTable},
+	{Name: "2026_12_10_007002_add_page_to_categories_table", Run: addPageToCategoriesTable},
 	{Name: "2026_12_10_008000_add_position_to_categories_table", Run: addPositionToCategoriesTable},
 	{Name: "2026_12_10_009000_add_deleted_at_to_products_table", Run: addDeletedAtToProductsTable},
 	{Name: "2026_12_10_009001_add_colors_to_products_table", Run: addColorsToProductsTable},
@@ -334,6 +335,12 @@ func addTagsAndAddressesToCustomersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
 		table.JSON("tags").Nullable()
 		table.JSON("addresses").Nullable()
+	})
+}
+
+func addPageToCategoriesTable(ctx context.Context) error {
+	return schema.Alter(ctx, "categories", func(table *schema.Blueprint) {
+		table.JSON("page").Nullable()
 	})
 }
 

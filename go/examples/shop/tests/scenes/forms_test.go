@@ -6,6 +6,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/halogentest"
 
+	builder "shop/docs/forms/builder/admin"
 	checkbox "shop/docs/forms/checkbox/admin"
 	colorpicker "shop/docs/forms/color-picker/admin"
 	datetimepicker "shop/docs/forms/date-time-picker/admin"
@@ -26,6 +27,7 @@ import (
 
 func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 	for id, build := range map[string]func() resource{
+		"forms/builder/5":             category(builder.PickerForm),
 		"forms/checkbox/3":            order(checkbox.WrappedByDefault),
 		"forms/checkbox/4":            orderActions(action.NewRecordAction(checkbox.CancelOrder{})),
 		"forms/color-picker/3":        category(colorpicker.ThemeAccent),
