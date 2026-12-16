@@ -32,6 +32,8 @@ type Model interface {
 	LoadMissing(ctx context.Context, record any, relations ...string) error
 	AttachTo(ctx context.Context, record any, relation string, key any) error
 	AttachMissingTo(ctx context.Context, record any, relation string, key any) error
+	// AttachWith links key with values in the join row's columns.
+	AttachWith(ctx context.Context, record any, relation string, key any, values db.Values) error
 	// Sync reports whether it changed the links.
 	Sync(ctx context.Context, record any, relation string, keys []any) (bool, error)
 	DetachFrom(ctx context.Context, record any, relation string, key any) error
@@ -112,6 +114,10 @@ func (modelOf[M]) AttachMissingTo(ctx context.Context, record any, relation stri
 	_, err := model.AttachMissingTo(ctx, As[M](record), relation, key)
 
 	return err
+}
+
+func (modelOf[M]) AttachWith(ctx context.Context, record any, relation string, key any, values db.Values) error {
+	return model.AttachWith(ctx, As[M](record), map[any]db.Values{key: values}, relation)
 }
 
 func (modelOf[M]) Sync(ctx context.Context, record any, relation string, keys []any) (bool, error) {

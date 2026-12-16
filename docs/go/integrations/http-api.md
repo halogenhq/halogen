@@ -105,9 +105,9 @@ Only the user who started the run reads it, in the panel and tenant where it sta
 
 ## Link related records
 
-`RelationManager` opens what the relation manager offers its user. Shop's items manager needs an associate or a dissociate action before a script can link or unlink an item, and answers `403` without one.
+`RelationManager` opens what the [relation manager](../resources/relation-managers.md) offers its user. Shop's items manager needs an associate or a dissociate action before a script can link or unlink an item, and answers `403` without one.
 
-`POST /admin/api/orders/10263/relationships/items` with `keys` attaches or associates the records, under the order's `Update` and the related policy, and answers `204`. Go's link takes no join values, and refuses a member of `input`. `DELETE` with `keys` detaches or dissociates each record and answers each one's outcome.
+`POST /admin/api/orders/10263/relationships/items` with `keys` attaches or associates the records, under the order's `Update` and the related policy, and answers `204`. An attach whose manager has a `JoinRowForm` takes the join row's values in `input`, which the form validates as the attach modal does, with pointers such as `/input/lead_time_days`. Any other link refuses a member of `input`. `DELETE` with `keys` detaches or dissociates each record and answers each one's outcome.
 
 ## Shape what scripts read and write
 

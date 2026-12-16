@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -146,7 +147,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 			action.NewRecordAction(ChangeRole{}), accounts.NewImpersonateAction(),
 			action.NewDeleteAction(),
 		)).
-		RelationManagers(StaffPosts(posts), Reviews()).
+		RelationManagers(StaffPosts(posts), Reviews(), Beats()).
 		// A staff member's pages: their profile, its editing, and their
 		// contact details, which the newsroom keeps current on a page of
 		// their own.
@@ -305,6 +306,41 @@ func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
 			return query.Where("published", "=", false)
 		})).
 		RecordActions(action.NewViewAction(), action.NewDissociateAction())
+}
+
+// Beats is a staff member's beats: the sections they cover, each with
+// whether they lead its editors and since when they cover it, which the
+// beat's join row holds. An editor attaches a section from the title's
+// sections, saying both as it does, and detaches one, keeping the section
+// itself.
+func Beats() *halogen.RelationManager[models.User, models.Category, models.User] {
+	return panels.NewRelationManager(func(u *models.User) *[]models.Category { return &u.Categories }).
+		Title("Beats").
+		Icon(schema.IconFolder).
+		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
+		Form(func(c *models.Category) *form.Form {
+			return form.New(
+				form.NewTextInput(&c.Name).Required().MaxLength(255),
+				form.NewTextInput(&c.Slug).Required().MaxLength(255),
+			)
+		}).
+		Table(func(c *models.Category) *table.Table {
+			return table.New(
+				table.NewTextColumn(&c.Name).Sortable().Searchable(),
+				table.NewJoinRowIconColumn(func(b *models.Beat) *bool { return &b.LeadEditor }).Boolean().Label("Lead editor"),
+				table.NewJoinRowTextColumn(func(b *models.Beat) **date.Date { return &b.Since }).Date().Placeholder("Not recorded"),
+			)
+		}).
+		JoinRowForm(func(b *models.Beat) *form.Form {
+			return form.New(
+				form.NewToggle(&b.LeadEditor).Label("Lead editor"),
+				form.NewDatePicker(&b.Since).Label("Covering since"),
+			)
+		}).
+		// A title runs a few dozen sections, which the picker lists as it opens.
+		HeaderActions(action.NewAttachAction().Preload()).
+		RecordActions(action.NewDetachAction()).
+		ToolbarActions(action.NewDetachBulkAction())
 }
 
 func stageLabels() []schema.ValueLabel {
