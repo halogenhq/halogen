@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::form::FieldAccess;
 use crate::panel::AnyPanel;
-use crate::resource::{PageAnswer, PageForm, SavedRecord, TableAnswer, TableQuery, key_segment};
+use crate::resource::{PageAnswer, PageForm, RunsOn, SavedRecord, TableAnswer, TableQuery, key_segment};
 use crate::schema::{self, Status};
 use crate::table::{EMPTY_OPTION, FilterValue};
 use crate::{ActionResult, Notification, NotificationAction, PanelUser, RedirectPage, Resource};
@@ -137,28 +137,21 @@ pub(super) fn without_related_filters(table: &mut schema::Table) {
         .retain(|filter| !filter.props.contains_key("relationship"));
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Run {
-    Record,
-    NoRecord,
-    Selection,
-}
-
 pub(crate) async fn refuse_read_only<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
     action: &str,
-    run: Run,
+    on: RunsOn<'_>,
 ) -> laravel::Result<()> {
     if !resource.schema().is_table_read_only(user).await? {
         return Ok(());
     }
     let first = action.split('.').next().unwrap_or_default();
     let headers = resource.schema().page_headers();
-    let pages = match run {
-        Run::Record => vec![&headers.edit, &headers.view],
-        Run::NoRecord => vec![&headers.index, &headers.create, &headers.edit, &headers.view],
-        Run::Selection => Vec::new(),
+    let pages = match on {
+        RunsOn::Record(_) => vec![&headers.edit, &headers.view],
+        RunsOn::NoRecord => vec![&headers.index, &headers.create, &headers.edit, &headers.view],
+        RunsOn::Selection => Vec::new(),
     };
     let offered = pages
         .into_iter()

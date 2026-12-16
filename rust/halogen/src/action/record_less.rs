@@ -12,13 +12,12 @@ use super::badges::ReadBadge;
 use super::builtin::assert_not_builtin;
 use super::definition::{self, ActionSpec, Authorization, Denied, UserBadgeFn, Words};
 use super::run::{
-    ModalAccess, check_modal, input_json_schema, modal_access, modal_upload_rules, modal_with, throttle,
-    validated_with_files,
+    ModalAccess, check_modal, input_json_schema, modal_access, modal_with, throttle, validated_with_files,
 };
 use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit, Relationships};
 use crate::PanelUser;
-use crate::form::{FileRules, FormSpec};
+use crate::form::FormSpec;
 use crate::resource::{BoxAbility, BoxFuture, ErasedRecord, ModelResource, RecordFn};
 use crate::schema::{self, BuiltinActionName};
 use crate::url::is_safe_url;
@@ -337,11 +336,11 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         runner.authorize(user).await?.authorize()
     }
 
-    /// The rules of the file field at `path` of the action's modal, for which `user` uploads a file,
-    /// once it checks that the action is offered to them, as [`authorize`](Self::authorize) does.
-    pub async fn upload_rules(&self, user: &U, path: &str) -> laravel::Result<FileRules> {
+    /// The form of the action's modal, once it checks that the action is offered to `user`, as
+    /// [`authorize`](Self::authorize) does. An action without one is a `404`.
+    pub async fn form_for(&self, user: &U) -> laravel::Result<&FormSpec> {
         self.authorize(user).await?;
-        modal_upload_rules(self.form.as_ref(), user, path).await
+        self.form().ok_or_else(|| laravel::abort(404))
     }
 
     /// Validates `input` against the action's modal, checks its relationship selects against

@@ -12,7 +12,8 @@ use crate::http::throttle;
 use crate::macro_support::boxed;
 use crate::relation_manager::bind;
 use crate::relation_manager::{Managed, scoped_query};
-use crate::resource::{ResourceAbility, TableQuery};
+use crate::resource::pages::refuse_read_only;
+use crate::resource::{ResourceAbility, RunsOn, TableQuery};
 use crate::schema::Status;
 use crate::tenancy::{self, Segments};
 use crate::{Notification, Panel, Resource};
@@ -82,7 +83,7 @@ async fn start<U: PanelUser, I: PanelId>(
         return Err(laravel::abort(403));
     }
     let exports = resource.exports().ok_or_else(|| laravel::abort(404))?;
-    crate::resource::pages::refuse_read_only(resource, user, "export", crate::resource::pages::Run::NoRecord).await?;
+    refuse_read_only(resource, user, "export", RunsOn::NoRecord).await?;
     request.load_input().await?;
     let input: Map<String, Value> = request.parse()?;
     let input: StoreExport = serde_json::from_value(Value::Object(input))

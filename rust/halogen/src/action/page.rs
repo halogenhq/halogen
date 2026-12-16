@@ -14,7 +14,7 @@ use super::{
     ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin, assert_same_panel, overlaps,
     shows_in,
 };
-use crate::form::{FileRules, FormSpec};
+use crate::form::FormSpec;
 use crate::page::PanelPage;
 use crate::panel_id::PanelKey;
 use crate::resource::exposed::{ActionTarget, ExposedAction};
@@ -198,8 +198,8 @@ impl<P: PanelPage> PageActions<P> {
             .await
     }
 
-    pub(crate) async fn upload_rules(&self, user: &P::User, name: &str, path: &str) -> laravel::Result<FileRules> {
-        self.find(name)?.upload_rules(user, path).await
+    pub(crate) async fn form(&self, user: &P::User, name: &str) -> laravel::Result<&FormSpec> {
+        self.find(name)?.form_for(user).await
     }
 
     pub(crate) async fn exposed(&self, user: &P::User, name: &str) -> laravel::Result<ExposedAction> {

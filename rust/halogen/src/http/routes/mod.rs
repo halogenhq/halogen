@@ -19,10 +19,10 @@ use crate::http::handlers::{
     access_tokens, action_runs, activity, ai_clients, app_authentication, assets, auth, authorization_server,
     bulk_action_runs, column_updates, dashboard, database_notifications, discussions, email_authentication,
     email_authentication_codes, exports, field_options, filter_options, form_action_runs, form_states, global_search,
-    imports, locales, manifest, multi_factor_challenge, multi_factor_provider_actions, multi_factor_set_up,
-    oauth_clients, oauth_consents, oauth_tokens, page_action_runs, pages, password_confirmations, passwords,
-    protected_resource, recovery_codes, relation_managers, relation_pages, reorderings, resource_action_runs,
-    resources, saved_views, tenant_menu_actions, undo, uploads, user_menu_actions,
+    imports, locales, manifest, modal_form_states, multi_factor_challenge, multi_factor_provider_actions,
+    multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens, page_action_runs, pages, password_confirmations,
+    passwords, protected_resource, recovery_codes, relation_managers, relation_pages, reorderings,
+    resource_action_runs, resources, saved_views, tenant_menu_actions, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     AllowGuests, AllowRequiredSetUp, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
@@ -34,7 +34,7 @@ use crate::http::middleware::{
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
 use crate::navigation::SIDEBAR_COOKIE;
-use crate::page::{AnyPage, Page};
+use crate::page::{AnyPage, Page, PanelPage};
 use crate::public_file::PublicFile;
 use crate::renderer::namespace;
 use crate::rich_content;
@@ -121,6 +121,17 @@ pub(crate) fn dashboard_routes<D: Dashboard, I: PanelId>(route: &mut Router, pat
     route
         .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<D, I>)
         .middleware(HandlePrecognitiveRequests);
+    page_modal_routes::<D, I>(route, path);
+}
+
+fn page_modal_routes<P: PanelPage, I: PanelId>(route: &mut Router, path: &str) {
+    route
+        .post(
+            &format!("{path}/actions/{{action}}/form-state"),
+            modal_form_states::page_actions::store::<P, I>,
+        )
+        .middleware(precognition::throttle())
+        .without_middleware::<WriteSession>();
 }
 
 pub(crate) fn schema_page_routes<P: Page, I: PanelId>(route: &mut Router, path: &str) {
@@ -133,6 +144,7 @@ pub(crate) fn schema_page_routes<P: Page, I: PanelId>(route: &mut Router, path: 
     route
         .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P, I>)
         .middleware(HandlePrecognitiveRequests);
+    page_modal_routes::<P, I>(route, path);
     if P::HAS_SUBMIT {
         route.post(
             &format!("{path}/form-actions/{{action}}"),
@@ -566,6 +578,13 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                                 route
                                     .post("/tenant-menu/actions/{action}", tenant_menu_actions::store::<U, I>)
                                     .middleware(HandlePrecognitiveRequests);
+                                route
+                                    .post(
+                                        "/tenant-menu/actions/{action}/form-state",
+                                        modal_form_states::tenant_menu_actions::store::<U, I>,
+                                    )
+                                    .middleware(precognition::throttle())
+                                    .without_middleware::<WriteSession>();
                                 if let Some(billing) = &tenancy.billing {
                                     route.get(billing, crate::tenancy::show_billing::<U, I>);
                                 }
@@ -594,6 +613,13 @@ fn account_routes<U: PanelUser, I: PanelId>(
     route
         .post("/user-menu/actions/{action}", user_menu_actions::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
+    route
+        .post(
+            "/user-menu/actions/{action}/form-state",
+            modal_form_states::user_menu_actions::store::<U, I>,
+        )
+        .middleware(precognition::throttle())
+        .without_middleware::<WriteSession>();
     if has_profile {
         route.put("/password", passwords::update::<U, I>);
     }
@@ -812,6 +838,13 @@ impl MultiFactorRoutes {
                         multi_factor_provider_actions::store::<U, I>,
                     )
                     .middleware(HandlePrecognitiveRequests);
+                route
+                    .post(
+                        &format!("{base}/{{provider}}/actions/{{action}}/form-state"),
+                        modal_form_states::multi_factor_provider_actions::store::<U, I>,
+                    )
+                    .middleware(precognition::throttle())
+                    .without_middleware::<WriteSession>();
             });
         }
     }
@@ -908,6 +941,18 @@ fn collection_routes<U: PanelUser, I: PanelId>(
         route
             .post("/{resource}/form-state", form_states::store::<U, I>)
             .middleware(precognition::throttle());
+        route
+            .post(
+                "/{resource}/actions/{action}/form-state",
+                modal_form_states::resource_actions::store::<U, I>,
+            )
+            .middleware(precognition::throttle());
+        route
+            .post(
+                "/{resource}/bulk-actions/{action}/form-state",
+                modal_form_states::bulk_actions::store::<U, I>,
+            )
+            .middleware(precognition::throttle());
         route.get("/{resource}/fields/{field}/option-form", field_options::create::<U, I>);
         route.get(
             "/{resource}/fields/{field}/option-form/{key}",
@@ -1002,6 +1047,12 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
     // What the page's parts ask for, and what they write beside the session.
     route.without_middleware::<WriteSession>().group(|route| {
         route.get("/{resource}/{key}/action-modal", action_runs::modal::<U, I>);
+        route
+            .post(
+                "/{resource}/{key}/actions/{action}/form-state",
+                modal_form_states::record_actions::store::<U, I>,
+            )
+            .middleware(precognition::throttle());
         route.get(
             "/{resource}/{key}/fields/{field}/collaboration",
             collaboration::sync::show::<U, I>,
@@ -1022,6 +1073,18 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
             .post(
                 "/{resource}/{key}/relations/{relation}/form-state",
                 relation_managers::form_states::store::<U, I>,
+            )
+            .middleware(precognition::throttle());
+        route
+            .post(
+                "/{resource}/{key}/relations/{relation}/{related}/actions/{action}/form-state",
+                modal_form_states::relation_manager_actions::store::<U, I>,
+            )
+            .middleware(precognition::throttle());
+        route
+            .post(
+                "/{resource}/{key}/relations/{relation}/bulk-actions/{action}/form-state",
+                modal_form_states::relation_manager_bulk_actions::store::<U, I>,
             )
             .middleware(precognition::throttle());
         route.get(

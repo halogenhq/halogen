@@ -1,4 +1,4 @@
-use halogen::form::{Form, Repeater, TextInput};
+use halogen::form::{Form, FormState, Repeater, TextInput};
 use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Fail, Input};
 use laravel::auth::Access;
 use laravel::db::Json;
@@ -21,7 +21,11 @@ fn speakers() -> Repeater<AddSpeakersInput, Speaker> {
     Repeater::new(AddSpeakersInput::speakers)
         .schema(|speaker: Form<Speaker>| {
             speaker.columns(2).components((
-                TextInput::new(Speaker::name).required().max_length(100),
+                TextInput::new(Speaker::name)
+                    .required()
+                    .max_length(100)
+                    .live_on_blur()
+                    .after_state_updated(fill_talk),
                 TextInput::new(Speaker::topic).required(),
                 TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
             ))
@@ -32,6 +36,25 @@ fn speakers() -> Repeater<AddSpeakersInput, Speaker> {
         .max_items(LINEUP)
         // The speakers are appended, so their order in the modal doesn't matter.
         .without_reordering()
+}
+
+/// Gives a speaker who is in a lineup already the talk of their last meetup, unless the organiser
+/// wrote one.
+async fn fill_talk(state: &mut FormState<Speaker>, _user: &User) -> laravel::Result<()> {
+    let name = state.get(Speaker::name).unwrap_or_default();
+    if name.is_empty() || state.get(Speaker::topic).is_some_and(|topic| !topic.is_empty()) {
+        return Ok(());
+    }
+    let meetups = Meetup::query().latest(Meetup::starts_at).limit(50).get().await?;
+    let talk = meetups
+        .iter()
+        .flat_map(|meetup| meetup.speakers.iter())
+        .find(|speaker| speaker.name == name);
+    if let Some(talk) = talk {
+        state.set(Speaker::topic, talk.topic.clone());
+        state.set(Speaker::minutes, talk.minutes);
+    }
+    Ok(())
 }
 
 async fn add(meetup: &mut Meetup, speakers: &[Speaker]) -> laravel::Result<()> {
@@ -70,7 +93,8 @@ impl Action<MeetupResource> for AddSpeakers {
 
 /// Adds the same speakers to each selected meetup, such as a touring speaker's dates. A tour is
 /// announced whole, so the speakers go on every selected meetup or on none: a meetup whose lineup
-/// they would take past eight speakers fails the run, and the others keep theirs.
+/// they would take past eight speakers fails the run, and the others keep theirs. A speaker who is on
+/// tour already brings their talk.
 #[derive(Action)]
 pub struct AddSpeakersToSelected;
 

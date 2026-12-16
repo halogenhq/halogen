@@ -13,7 +13,7 @@ use super::relationships::Relationships;
 use super::run::ActionsAccess;
 use super::url::{ResourceUrlAction, UrlAction};
 use super::{Action, Definition};
-use crate::form::FileRules;
+use crate::form::FormSpec;
 use crate::panel_id::PanelKey;
 use crate::resource::{ErasedRecord, ModelResource};
 use crate::schema::BuiltinActionName;
@@ -325,54 +325,35 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
         input: Option<Map<String, Value>>,
         relationships: &Relationships<'_, U>,
     ) -> laravel::Result<schema::ActionModal> {
-        let (parent, footer) = match name.rsplit_once('.') {
-            Some((parent, footer)) => (Some(parent), footer),
-            None => (None, name),
+        let action = self.offered(user, record, name).await?;
+        let fill = match name.rsplit_once('.') {
+            Some((parent, footer)) => {
+                let input = input.unwrap_or_default();
+                let parent = self.find(parent)?;
+                Some(parent.footer_fill(footer, user, record, input, relationships).await?)
+            }
+            None => None,
         };
         let attributes = attributes.as_object().cloned().unwrap_or_default();
-        let Some(parent) = parent else {
-            let action = self.find(name)?;
-            action.authorize(user, record).await?;
-            return action.modal(user, record, &attributes, None, relationships).await;
-        };
-        let mut path = String::new();
-        for segment in parent.split('.') {
-            path = if path.is_empty() {
-                segment.to_owned()
-            } else {
-                format!("{path}.{segment}")
-            };
-            self.find(&path)?.authorize(user, record).await?;
-        }
-        let (parent, action) = (self.find(parent)?, self.find(name)?);
-        action.authorize(user, record).await?;
-        let fill = parent
-            .footer_fill(footer, user, record, input.unwrap_or_default(), relationships)
-            .await?;
-        action.modal(user, record, &attributes, Some(fill), relationships).await
+        action.modal(user, record, &attributes, fill, relationships).await
     }
 
-    /// The rules of the file field at `path` of the modal of the action named `name`, for which `user`
-    /// uploads a file on `record`. The action, and each action on the way to a footer action such as
-    /// `publish.schedule-post`, must be one that the record offers the user, as for its
-    /// [`modal`](Self::modal): a `403` otherwise, and a `404` for a path that names no file field.
-    pub async fn upload(
-        &self,
-        user: &U,
-        record: &ErasedRecord<'_>,
-        name: &str,
-        path: &str,
-    ) -> laravel::Result<FileRules> {
-        let mut prefix = String::new();
-        for segment in name.split('.') {
-            prefix = if prefix.is_empty() {
-                segment.to_owned()
-            } else {
-                format!("{prefix}.{segment}")
-            };
-            self.find(&prefix)?.authorize(user, record).await?;
+    /// The form of the modal of the action named `name`, which a request about the modal's fields
+    /// reads, such as an upload's. The action, and each action on the way to a footer action such as
+    /// `publish.schedule-post`, must be one that `record` offers `user`, as for its
+    /// [`modal`](Self::modal): a `403` otherwise, and a `404` for an action without a form.
+    pub async fn form(&self, user: &U, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<&FormSpec> {
+        self.offered(user, record, name).await?.form()
+    }
+
+    async fn offered(&self, user: &U, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<&RecordAction<U>> {
+        let parents = name.match_indices('.').map(|(end, _)| &name[..end]);
+        for parent in parents {
+            self.find(parent)?.authorize(user, record).await?;
         }
-        self.find(name)?.upload_rules(user, path).await
+        let action = self.find(name)?;
+        action.authorize(user, record).await?;
+        Ok(action)
     }
 
     /// What each action is on `record` for `user`, by name, as the page receives it beside the

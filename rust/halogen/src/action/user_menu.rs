@@ -140,7 +140,7 @@ impl<U: PanelUser> MenuAction<U> {
         self
     }
 
-    pub(crate) async fn run(&self, user: &U, input: Map<String, Value>) -> laravel::Result<ActionResult> {
+    async fn authorize(&self, user: &U) -> laravel::Result<()> {
         if !self.is_visible()
             || self
                 .disabled
@@ -149,7 +149,16 @@ impl<U: PanelUser> MenuAction<U> {
         {
             return Err(laravel::abort(403));
         }
-        self.runner.authorize(user).await?.authorize()?;
+        self.runner.authorize(user).await?.authorize()
+    }
+
+    pub(crate) async fn form_for(&self, user: &U) -> laravel::Result<&FormSpec> {
+        self.authorize(user).await?;
+        self.form.as_ref().ok_or_else(|| laravel::abort(404))
+    }
+
+    pub(crate) async fn run(&self, user: &U, input: Map<String, Value>) -> laravel::Result<ActionResult> {
+        self.authorize(user).await?;
         crate::auth::confirmation::require::<U>(&self.schema, None).await?;
         throttle(self.rate_limit.as_ref(), user, &format!("user-menu|{}", self.name())).await?;
         let values = validated(self.form.as_ref(), user, input, &Relationships::none()).await?;

@@ -5,8 +5,8 @@ use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceActions};
 use crate::action::actions::ActionsSpec;
-use crate::action::{ActionResult, QueuedRun, Relationships};
-use crate::form::{FileRules, Operation};
+use crate::action::{ActionResult, QueuedRun, RecordLessAction, Relationships};
+use crate::form::{FormSpec, Operation};
 use crate::macro_support::{
     ActionRun, BulkOutcome, FormRecord, RowAnswers, Selected, Trace, run_action, run_bulk, run_related_action,
 };
@@ -14,7 +14,7 @@ use crate::notification::NotificationAction;
 use crate::relation_manager::needs_update;
 use crate::resource::engine::finders::find;
 use crate::resource::writes::database_transactions;
-use crate::resource::{BoxFuture, ErasedRecord, RecordAbility};
+use crate::resource::{BoxFuture, ErasedRecord, RecordAbility, ResourceAuthorization as _, RunsOn};
 use crate::{PanelUser, Resource, schema};
 
 impl<U: PanelUser> DeclaredResource<'_, U> {
@@ -25,6 +25,47 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
             .into_iter()
             .find(|actions| actions.find(name).is_ok())
             .ok_or_else(|| laravel::abort(404))
+    }
+
+    // A page's header action or one of the toolbar's, on no record. A relation manager has none.
+    fn record_less_action(&self, name: &str) -> laravel::Result<&RecordLessAction<U>> {
+        if self.related_resource().is_some() {
+            return Err(laravel::abort(404));
+        }
+        let parts = &self.parts;
+        [
+            &parts.index_actions,
+            &parts.create_actions,
+            &parts.edit_actions,
+            &parts.view_actions,
+        ]
+        .into_iter()
+        .find_map(|actions| actions.find_record_less(name).ok())
+        .map_or_else(|| parts.toolbar_actions.find_record_less(name), Ok)
+    }
+
+    // The actions among which `name` is, and the record of `key` as the modal of `name` finds it.
+    async fn actions_on(
+        &self,
+        user: &U,
+        key: &str,
+        name: &str,
+    ) -> laravel::Result<(&ActionsSpec<U>, ErasedRecord<'static>)> {
+        let first = name.split('.').next().unwrap_or_default();
+        let trace = Trace::new(self.slug(), first);
+        if self.related_resource().is_none() {
+            let actions = self.record_actions_of(first)?;
+            let record = self.typed.find(&self.parts.labels.slug, user, key, false);
+            return Ok((actions, trace.query(record).await?));
+        }
+        let engine = self.engine(Some(user));
+        let record = trace.query(find(&*engine, key)).await?;
+        if needs_update(first) {
+            self.allows(Some(user), &record, RecordAbility::Update)
+                .await?
+                .authorize()?;
+        }
+        Ok((&self.parts.record_actions, record))
     }
 
     async fn database_transactions(&self) -> bool {
@@ -122,27 +163,11 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, ActionResult> {
-        if self.related_resource().is_some() {
-            return Box::pin(async { Err(laravel::abort(404)) });
-        }
         Box::pin(async move {
-            let parts = &self.parts;
-            let headers = [
-                &parts.index_actions,
-                &parts.create_actions,
-                &parts.edit_actions,
-                &parts.view_actions,
-            ];
-            let action = match headers
-                .into_iter()
-                .find_map(|actions| actions.find_record_less(action).ok())
-            {
-                Some(action) => action,
-                None => parts.toolbar_actions.find_record_less(action)?,
-            };
+            let action = self.record_less_action(action)?;
             let trace = Trace::new(self.slug(), action.name());
             trace.authorize(action.authorize(user)).await?;
-            action.throttle(user, &parts.labels.slug).await?;
+            action.throttle(user, &self.parts.labels.slug).await?;
             let relationships = Relationships::new(self, related).for_action(action.name());
             trace.write(action.run(user, input, &relationships)).await
         })
@@ -157,21 +182,7 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, schema::ActionModal> {
         Box::pin(async move {
-            let first = action.split('.').next().unwrap_or_default();
-            let trace = Trace::new(self.slug(), first);
-            let (actions, record) = if self.related_resource().is_some() {
-                let engine = self.engine(Some(user));
-                (&self.parts.record_actions, trace.query(find(&*engine, key)).await?)
-            } else {
-                let actions = self.record_actions_of(first)?;
-                let record = self.typed.find(&self.parts.labels.slug, user, key, false);
-                (actions, trace.query(record).await?)
-            };
-            if self.related_resource().is_some() && needs_update(first) {
-                self.allows(Some(user), &record, RecordAbility::Update)
-                    .await?
-                    .authorize()?;
-            }
+            let (actions, record) = self.actions_on(user, key, action).await?;
             let relationships = Relationships::new(self, related);
             let attributes = self.parts.model.json(&record)?;
             actions
@@ -180,41 +191,22 @@ impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
         })
     }
 
-    fn action_upload<'a>(
-        &'a self,
-        user: &'a U,
-        key: Option<&'a str>,
-        action: &'a str,
-        path: &'a str,
-    ) -> BoxFuture<'a, FileRules> {
-        if self.related_resource().is_some() {
-            return Box::pin(async { Err(laravel::abort(404)) });
-        }
+    fn action_form<'a>(&'a self, user: &'a U, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec> {
         Box::pin(async move {
-            let parts = &self.parts;
-            let Some(key) = key else {
-                let headers = [
-                    &parts.index_actions,
-                    &parts.create_actions,
-                    &parts.edit_actions,
-                    &parts.view_actions,
-                ];
-                let found = match headers
-                    .into_iter()
-                    .find_map(|actions| actions.find_record_less(action).ok())
-                {
-                    Some(found) => found,
-                    None => parts.toolbar_actions.find_record_less(action)?,
-                };
-                return found.upload_rules(user, path).await;
-            };
-            let first = action.split('.').next().unwrap_or_default();
-            let actions = self.record_actions_of(first)?;
-            let trace = Trace::new(self.slug(), first);
-            let record = trace
-                .query(self.typed.find(&self.parts.labels.slug, user, key, false))
-                .await?;
-            actions.upload(user, &record, action, path).await
+            match on {
+                RunsOn::Record(key) => {
+                    let (actions, record) = self.actions_on(user, key, action).await?;
+                    actions.form(user, &record, action).await
+                }
+                RunsOn::NoRecord => self.record_less_action(action)?.form_for(user).await,
+                RunsOn::Selection => {
+                    let form = self.parts.toolbar_actions.find(action)?.form()?;
+                    if !self.can_view_any(Some(user)).await? {
+                        return Err(laravel::abort(403));
+                    }
+                    Ok(form)
+                }
+            }
         })
     }
 
