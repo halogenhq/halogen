@@ -27,7 +27,7 @@ use laravel::time::ToSpan;
 use laravel::{broadcast, cache, notification, queue, storage, workflow};
 use rust_xlsxwriter::Workbook;
 
-use crate::support::{forge, staff};
+use crate::support::{anvil, forge, staff};
 
 /// The queue batch of a run's first chunks, whose dispatch the tests replace and which the queue
 /// doesn't keep.
@@ -344,6 +344,29 @@ async fn a_second_sheet_waits_until_the_first_has_been_imported(app: Application
     );
     // Another member's import runs beside it.
     import(&colleague).await.assert_redirect();
+    Ok(())
+}
+
+/// A moderator of both titles brings a meetup's sheet to each on the same evening.
+#[laravel::test]
+async fn a_sheet_under_way_at_one_title_holds_back_none_at_the_other(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    let moderator = staff(Role::Moderator).await?;
+    anvil.users().attach(&moderator).await?;
+    let _queue = queue::fake();
+    let import = async |title: &Publication| {
+        app.halogen()
+            .tenant(title)
+            .import::<SubscriberResource>(&readers(3), ImportMapping::new())
+            .acting_as_past_challenge(&moderator)
+            .header("accept", "application/json")
+            .await
+    };
+
+    import(&forge).await.assert_redirect();
+    import(&anvil).await.assert_redirect();
+    import(&forge).await.assert_unprocessable();
+    import(&anvil).await.assert_unprocessable();
     Ok(())
 }
 
