@@ -32,7 +32,7 @@ func (p *panel) declaredSchemas(booted map[*resource]bool) []declaredSchema {
 		}
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i)
 		owner := p.owner(resource.Labels().Slug+" resource", plugin)
-		declared = append(declared, declaredSchema{owner, resource.declaredSchema()})
+		declared = append(declared, declaredSchema{owner, resource.declaredSchema()}, navigationIcons(owner, resource.navigation.icon, resource.navigation.active))
 		for _, entry := range resource.relationManagers() {
 			related, ok := p.resourceOf(entry.manager.relatedModel())
 			if !ok || !booted[related] {
@@ -44,13 +44,25 @@ func (p *panel) declaredSchemas(booted map[*resource]bool) []declaredSchema {
 		}
 	}
 	for _, page := range p.pages {
-		declared = append(declared, declaredSchema{p.owner(page.path()+" page", ""), page.declared})
+		owner := p.owner(page.path()+" page", "")
+		declared = append(declared, declaredSchema{owner, page.declared}, navigationIcons(owner, page.navigation.icon, ""))
+	}
+	for _, page := range p.customPages {
+		declared = append(declared, navigationIcons(p.owner(page.slug+" page", ""), page.navigation.icon, page.navigation.active))
 	}
 	for _, dashboard := range p.dashboards {
-		declared = append(declared, declaredSchema{p.owner(dashboardName(dashboard), ""), dashboard.form.Schema})
+		owner := p.owner(dashboardName(dashboard), "")
+		declared = append(declared, declaredSchema{owner, dashboard.form.Schema}, navigationIcons(owner, dashboard.navigationIcon, ""))
+	}
+	for _, cluster := range p.clusters() {
+		declared = append(declared, navigationIcons(p.owner(cluster.slug+" cluster", ""), cluster.icon, ""))
 	}
 
 	return declared
+}
+
+func navigationIcons(owner string, icon, active schema.Icon) declaredSchema {
+	return declaredSchema{owner, schema.NavigationItem{Icon: icon, ActiveIcon: active}}
 }
 
 func dashboardName(dashboard *dashboard) string {
