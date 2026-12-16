@@ -9,7 +9,7 @@ This module is the Laravel Go edition: the panel, the resource builders and the 
 ## Install
 
 ```shell
-go get halogenhq.dev/halogen@main
+go get halogenhq.dev/halogen/console@main
 ```
 
 The Go edition is untagged until it matches the Rust edition. Pin the resolved pseudo-version for repeatable builds; the [support policy](https://halogenhq.dev/docs/main/shared/support-policy) describes how it joins tagged releases.

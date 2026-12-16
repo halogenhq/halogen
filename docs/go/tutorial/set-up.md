@@ -25,7 +25,7 @@ Create the application and install Halogen, including its renderer.
 ```shell
 laravel new shop --go
 cd shop
-go get halogenhq.dev/halogen
+go get halogenhq.dev/halogen/console
 ```
 
 Keep the application key the installer generated. Set the store name and your database connection in the application's environment.

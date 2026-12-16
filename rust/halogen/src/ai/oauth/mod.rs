@@ -38,7 +38,9 @@ use laravel::prelude::*;
 use laravel::time::{SignedDuration, ToSpan};
 use serde::Serialize;
 
-pub(crate) use authorization::{AuthorizationError, AuthorizationRequest, PendingAuthorization, redirect_with};
+pub(crate) use authorization::{
+    AuthorizationError, AuthorizationRequest, MALFORMED, PendingAuthorization, redirect_with,
+};
 pub(crate) use metadata::{authorization_server_metadata, protected_resource_metadata};
 pub use store::{
     AuthorizationCode, AuthorizationCodeRow, ConnectedClient, Consent, OauthClient, OauthClientRow, OauthCredential,

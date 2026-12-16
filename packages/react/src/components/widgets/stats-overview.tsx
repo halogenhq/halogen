@@ -9,7 +9,7 @@ import {
 } from '@halogenhq/core';
 import { comparisonChange } from '@halogenhq/core/chart';
 import { Link } from '@inertiajs/react';
-import { ChartNoAxesColumnIcon } from 'lucide-react';
+import { ChartNoAxesColumnIcon, TrendingDownIcon, TrendingUpIcon } from 'lucide-react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Icon } from '@/components/icon';
 import { EmptyState } from '@/components/patterns/empty-state';
@@ -98,14 +98,14 @@ function Comparison({ comparison }: { comparison: StatComparison }) {
     const change = comparisonChange(comparison, { locale: useFormattingLocale() });
     if (!change) return null;
     const color = { up: 'success', down: 'danger', flat: null } as const;
-    const icon = { up: 'trending-up', down: 'trending-down', flat: null } as const;
+    const icon = { up: TrendingUpIcon, down: TrendingDownIcon, flat: null } as const;
     const tone = color[change.direction];
-    const name = icon[change.direction];
+    const TrendIcon = icon[change.direction];
     return (
         <dd
             className={cn('flex items-center gap-1 text-sm', tone ? colorClass(tone, 'text') : 'text-muted-foreground')}
         >
-            {name && <Icon name={name} aria-hidden className="size-4" />}
+            {TrendIcon && <TrendIcon aria-hidden className="size-4" />}
             {t('widgets.stats.compared', { change: change.text, count: comparison.days })}
         </dd>
     );
