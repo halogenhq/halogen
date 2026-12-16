@@ -26,8 +26,8 @@
 | T75.2 | **The newest release of every tool (D76).** TypeScript 7, Node 26, syn 3, brotli 9, the databases' newest releases in CI, and Halogen's crates pinned to each other | M | L0 | done |
 | T75.3 | **Rust on 0.4.** See the notes | M | L1 | in progress |
 | T75.4 | **Go on 0.4.** See the notes | M | L1 | done |
-| T75.5 | **What a user reads of an error is what Laravel calls public.** `errors::public_message` wherever a toast, the API, MCP or an import's failed rows show an error | S | L2 | todo |
-| T75.6 | **Accounts.** Resets by email in both editions, a login key that ignores accents, a confirmation that counts before it verifies, Laravel's own events beside Halogen's, remembered logins in the trail, the panel's own social callback, the host's remember lifetime. See the notes | M | L2 | todo |
+| T75.5 | **What a user reads of an error is what Laravel calls public.** `errors::public_message` wherever a toast, the API, MCP or an import's failed rows show an error | S | L2 | done |
+| T75.6 | **Accounts.** Resets by email in both editions, a login key that ignores accents, a confirmation that counts before it verifies, Laravel's own events beside Halogen's, remembered logins in the trail, the panel's own social callback, the host's remember lifetime. See the notes | M | L2 | done |
 | T75.7 | **A write and its files end together.** SQLite's own write lock, a save whose listener fails after the commit, and copies deleted when an outer transaction rolls back, in both editions | M | L2 | todo |
 | T75.8 | **Downloads that download, under their name.** `downloadUrls` beside `fileUrls` in the contract, signed with the name, and an export's file through `disk.download` | M | L2 | todo |
 | T75.9 | **Exports, links and logs read once.** The streamed export's keys in one read, one query less per synced relation, attaches that can't race, the activity log by `ChunkByIDDesc`, `LoadMissing` on the View page, and the two queries per row that the research found | M | L2 | todo |
@@ -56,7 +56,8 @@
 **T75.6, accounts.**
 - The contract's page prop `login` of the reset pages becomes `email`.
 - A panel dispatches Laravel's `AttemptingLogin`, `LoginFailed`, `LoginThrottled` and `Registered` where it doesn't go through Laravel's guard. Halogen's events stay: they carry the panel and the address.
-- Impersonation fires no `LoggedIn` for the person impersonated, and a refused reset no `PasswordResetLinkSent`.
+- A refused reset fires no `PasswordResetLinkSent`, and in Go, which mutes the guard's events with `event.Muted`, impersonation fires no `LoggedIn` for the person impersonated.
+- In Rust impersonation still fires Laravel's `LoggedIn`. At `dc1a14e3`, `Auth::log_in` in `crates/http/src/auth/guard.rs` emits it on every login, the `PendingLogin` that `Auth::login` returns takes only `remember`, and `crates/events/src/event/mod.rs` has no public call that mutes an event outside a test's fake. A listener tells an impersonation by `halogen::events::ACTOR` in the request's hidden context, as the impersonation page's sample does.
 - In Rust, social login names its own callback, so two panels can offer one provider and `*_REDIRECT_URI` goes.
 
 **T75.10, packages.**
