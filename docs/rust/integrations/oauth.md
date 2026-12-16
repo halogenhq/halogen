@@ -48,7 +48,7 @@ A client without a metadata document needs `Mcp::dynamic_client_registration`, w
 
 ## Approve the requested access
 
-The user passes the panel's admission and any second factor that it asks for. The consent screen names the client, the destination and the requested scopes, and the user narrows the scopes and the resources before choosing **Allow** or **Deny**.
+The user passes the panel's admission and any second factor that it asks for. The consent screen names the client, the destination and the requested scopes that the user's own [token](access.md#let-users-create-tokens) could cover, and leaves out the rest. The user narrows the scopes and the resources before choosing **Allow** or **Deny**.
 
 A consent covers the grant that it accepted, and more access asks again. The user's policies apply on every call. The consent's response refuses framing and cross-site submissions.
 

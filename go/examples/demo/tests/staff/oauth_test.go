@@ -220,6 +220,24 @@ func TestLinhConnectsClaudeWithoutDeleteAndLaterAllowsItsStepUp(t *testing.T) {
 	claude.exchange(code).AssertOK().AssertJSONPath("scope", "read:posts write:posts actions:posts")
 }
 
+func TestAClientGetsNoScopeThatTheUsersRoleIsntOfferedForAToken(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleViewer)
+
+	// A viewer's tokens read alone, and so does a client that they connect, whatever it asks.
+	page := claude.ask("read write delete actions").AssertOK().
+		AssertPropCount("scopes", 1).
+		AssertProp("scopes.0.scope", "read")
+	claude.exchange(claude.answer(claude.allow(page, "read", "write", "delete", "actions")).Get("code")).AssertOK().
+		AssertJSONPath("scope", "read")
+
+	// A narrower request goes back with a code at once, and a wider one sees the page again.
+	if code := claude.answer(claude.ask("read")).Get("code"); code == "" {
+		t.Error("the consent doesn't answer a request within it")
+	}
+	claude.ask("read write").AssertOK().AssertPropCount("scopes", 1)
+}
+
 func TestAMetadataDocumentSendsUsersBackOnlyOverHTTPSOrTheLoopbackAddress(t *testing.T) {
 	client := tests.New(t)
 	const (

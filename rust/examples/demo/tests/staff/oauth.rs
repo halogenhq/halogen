@@ -335,6 +335,41 @@ async fn a_denied_or_untrusted_request_issues_no_code(app: Application) -> larav
 }
 
 #[laravel::test]
+async fn a_client_gets_no_scope_that_the_user_s_role_isn_t_offered_for_a_token(
+    app: Application,
+) -> laravel::Result<()> {
+    let viewer = staff(Role::Viewer).await?;
+    let client_id = register(&app).await;
+
+    // A viewer's tokens read alone, and so does a client that they connect, whatever it asks.
+    let page = app
+        .get(authorize_url(&client_id, "read write delete actions"))
+        .acting_as_past_challenge(&viewer)
+        .await;
+    page.assert_halogen()
+        .has_count("scopes", 1)
+        .equals("scopes.0.scope", "read");
+    let code = code_of(&allow(&app, &viewer, &page, &["read", "write", "delete", "actions"]).await);
+    exchange(&app, &client_id, &code, VERIFIER)
+        .await
+        .assert_ok()
+        .assert_json_path("scope", "read");
+
+    // A narrower request goes back with a code at once, and a wider one sees the page again.
+    code_of(
+        &app.get(authorize_url(&client_id, "read"))
+            .acting_as_past_challenge(&viewer)
+            .await,
+    );
+    app.get(authorize_url(&client_id, "read write"))
+        .acting_as_past_challenge(&viewer)
+        .await
+        .assert_halogen()
+        .has_count("scopes", 1);
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_metadata_document_sends_users_back_only_over_https_or_the_loopback_address(
     app: Application,
 ) -> laravel::Result<()> {

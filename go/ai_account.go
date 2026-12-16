@@ -60,8 +60,8 @@ func (r *resource) isOfUsers() bool {
 	return r.model != nil && r.model.Type() == r.users.Type()
 }
 
-// tokenOffer is what a new token of a user may cover. A token opens nothing by itself: each call still runs under its
-// interface's access and the user's policies.
+// tokenOffer is what a new token of a user may cover, and the scopes of what a client's consent may grant. A token
+// opens nothing by itself: each call still runs under its interface's access and the user's policies.
 type tokenOffer struct {
 	scopes    []ai.Scope
 	resources []schema.AIResourceOption
@@ -69,7 +69,17 @@ type tokenOffer struct {
 }
 
 func (p *panel) tokenOffer(ctx context.Context) (tokenOffer, error) {
-	offer := tokenOffer{resources: []schema.AIResourceOption{}, lifetimes: tokenLifetimes(p.ai.tokens.LongestLifetime())}
+	offer, err := p.aiOffer(ctx)
+	if err != nil {
+		return tokenOffer{}, err
+	}
+	offer.lifetimes = tokenLifetimes(p.ai.tokens.LongestLifetime())
+
+	return offer, nil
+}
+
+func (p *panel) aiOffer(ctx context.Context) (tokenOffer, error) {
+	offer := tokenOffer{resources: []schema.AIResourceOption{}}
 	offered := map[ai.Scope]bool{}
 	for _, resource := range p.resources {
 		exposures := p.openExposures(resource)

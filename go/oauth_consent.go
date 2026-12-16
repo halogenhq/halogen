@@ -64,7 +64,11 @@ func (p *panel) showConsent(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if given && pending.Grant.IsWithin(consent) {
+	offer, err := p.aiOffer(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if given && pending.Grant.IsWithin(consent) && offers(offer.scopes, pending.Grant) {
 		return p.authorized(r, pending, pending.Grant)
 	}
 
@@ -79,7 +83,7 @@ func (p *panel) showConsent(r *web.Request) *web.Response {
 	props := pages.OAuthAuthorize{
 		Client: schema.OAuthClientInfo{Name: client.Name, Host: client.Host(), LogoURI: client.LogoURI, ClientURI: client.ClientURI},
 		URL:    p.rootURL(r) + authorizePath, Request: id, RedirectURI: pending.RedirectURI, IsStepUp: given,
-		Scopes: p.consentScopes(r, pending.Grant, consent), Resources: resources, SelectedResources: []string{},
+		Scopes: p.consentScopes(r, pending.Grant, consent, offer.scopes), Resources: resources, SelectedResources: []string{},
 	}
 	for _, scope := range pending.Grant.Scopes() {
 		if scope.Resource != "" && !slices.Contains(props.SelectedResources, scope.Resource) {
@@ -116,7 +120,13 @@ func (p *panel) storeConsent(r *web.Request) *web.Response {
 	for i, resource := range resources {
 		slugs[i] = resource.Slug
 	}
-	grant := chosenGrant(pending.Grant, answer.Scopes, answer.Resources, slugs)
+	offer, err := p.aiOffer(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	// A forged answer may tick a scope that the page didn't show.
+	ticked := slices.DeleteFunc(slices.Clone(answer.Scopes), func(scope string) bool { return !slices.Contains(offer.scopes, ai.Scope(scope)) })
+	grant := chosenGrant(pending.Grant, ticked, answer.Resources, slugs)
 	if !answer.Allow || grant.IsEmpty() {
 		return sendBack(r, oauth.Answer(pending.RedirectURI, pending.State, p.rootURL(r), "error", "access_denied"))
 	}
@@ -206,12 +216,18 @@ func chosenGrant(asked ai.Grant, scopes, resources, listed []string) ai.Grant {
 	return ticked.Only(narrowed...)
 }
 
-func (p *panel) consentScopes(r *web.Request, asked, granted ai.Grant) []schema.ConsentScope {
+// Whether grant asks for nothing but the scopes that the user's role is offered for a personal access token: no
+// client gets more.
+func offers(offered []ai.Scope, grant ai.Grant) bool {
+	return !slices.ContainsFunc(grant.Scopes(), func(asked ai.ResourceScope) bool { return !slices.Contains(offered, asked.Scope) })
+}
+
+func (p *panel) consentScopes(r *web.Request, asked, granted ai.Grant, offered []ai.Scope) []schema.ConsentScope {
 	has := func(grant ai.Grant, scope ai.Scope) bool {
 		return slices.ContainsFunc(grant.Scopes(), func(held ai.ResourceScope) bool { return held.Scope == scope })
 	}
-	var scopes []schema.ConsentScope
-	for _, scope := range ai.Scopes() {
+	scopes := []schema.ConsentScope{}
+	for _, scope := range offered {
 		if has(asked, scope) {
 			scopes = append(scopes, schema.ConsentScope{Scope: string(scope), Label: p.trans(r, "oauth.scopes."+string(scope), nil), IsGranted: has(granted, scope)})
 		}
