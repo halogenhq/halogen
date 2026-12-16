@@ -108,7 +108,7 @@ func withRequestTransactions(_ testing.TB, options *laravel.Options) {
 
 func uploadPhoto(browser *webtest.Client, panel, resource string) string {
 	return token(browser.WithHeader("Accept", "application/json").
-		Upload(panel+"/uploads", url.Values{"resource": {resource}, "field": {"photos"}}, webtest.FakeImage("file", "hall.png", 64, 48)))
+		Upload(panel+"/uploads?"+url.Values{"resource": {resource}, "field": {"photos"}}.Encode(), nil, webtest.FakeImage("file", "hall.png", 64, 48)))
 }
 
 func filesOf(t *testing.T, ctx context.Context, disk, directory string) []string {

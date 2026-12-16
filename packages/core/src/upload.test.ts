@@ -24,14 +24,8 @@ describe('uploadFile', () => {
         });
         expect(token).toBe('t-1');
         const [{ url, data }] = request.mock.calls[0] as unknown as [{ url: string; data: FormData }];
-        expect(url).toBe('/admin/uploads');
-        expect(Object.fromEntries(data.entries())).toEqual({
-            resource: 'meetups',
-            record: '7',
-            action: 'upload-slides',
-            field: 'slides',
-            file: expect.any(File),
-        });
+        expect(url).toBe('/admin/uploads?resource=meetups&record=7&action=upload-slides&field=slides');
+        expect(Object.fromEntries(data.entries())).toEqual({ file: expect.any(File) });
     });
 
     it("sends a page's target without a resource", async () => {
@@ -43,8 +37,9 @@ describe('uploadFile', () => {
             field: 'avatar',
             file: new File([], 'me.png'),
         });
-        const [{ data }] = request.mock.calls[0] as unknown as [{ data: FormData }];
-        expect([...data.keys()]).toEqual(['page', 'field', 'file']);
+        const [{ url, data }] = request.mock.calls[0] as unknown as [{ url: string; data: FormData }];
+        expect(url).toBe('/admin/uploads?page=profile&field=avatar');
+        expect([...data.keys()]).toEqual(['file']);
     });
 
     it('tells that the session has ended, and still fails', async () => {

@@ -179,7 +179,7 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 		"name: test (${{ matrix.name }})",
 		"url: mariadb://root:password@127.0.0.1:3306/plugin",
 		"run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...",
-		"run: git diff --exit-code -- ../go/dist",
+		"changed=$(git status --porcelain --ignored --untracked-files=all -- ../go/dist)",
 		"run: npx --yes stylelint@18.2.0 --allow-empty-input '**/*.css'\n",
 	)
 	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),

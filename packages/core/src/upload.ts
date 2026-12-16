@@ -20,17 +20,19 @@ type Upload = {
 };
 
 // Uploads a file for a field to `{panel}/uploads`, which validates it with the field's rules, and returns the token
-// that the form or the modal submits in the file's place.
+// that the form or the modal submits in the file's place. What the upload is for goes in the query string, which the
+// server authorizes before it reads the file.
 export async function uploadFile({ panelPath, target, field, file, signal, onProgress }: Upload): Promise<string> {
     const request: UploadRequest = { ...target, field };
-    const data = new FormData();
+    const query = new URLSearchParams();
     for (const [key, value] of Object.entries(request)) {
-        if (typeof value === 'string') data.append(key, value);
+        if (typeof value === 'string') query.append(key, value);
     }
+    const data = new FormData();
     data.append('file', file);
     const { token } = await requestJson<UploadToken>({
         method: 'post',
-        url: `${panelPath}/uploads`,
+        url: `${panelPath}/uploads?${query.toString()}`,
         data,
         signal,
         onUploadProgress: (event) => onProgress?.(event.total ? Math.round((event.loaded / event.total) * 100) : 0),
