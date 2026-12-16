@@ -555,28 +555,34 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         } else {
             None
         };
-        let withheld = match self.exposure().representation {
-            Some(_) => self.withheld().await?,
-            None => BTreeSet::new(),
-        };
         let mut records = index.records;
         if let Some(Value::Array(rows)) = records.get_mut("data") {
-            let mut shown = Vec::with_capacity(rows.len());
-            for row in rows.drain(..) {
-                let row = row.as_object().cloned().unwrap_or_default();
-                let key = row.get(&declared.record_route_key_name).and_then(text);
-                match (self.exposure().representation.is_some(), key) {
-                    (true, Some(key)) => {
-                        // A record that the user may list but not view is left out of the page.
-                        if let Some(represented) = self.represented(&key).await? {
-                            let represented = without(represented, &withheld);
-                            shown.push(Value::Object(shaped(represented, excluded, &Map::new())));
-                        }
-                    }
-                    _ => shown.push(Value::Object(shaped(row, excluded, &Map::new()))),
+            let listed: Vec<Map<String, Value>> = rows
+                .drain(..)
+                .map(|row| match row {
+                    Value::Object(row) => row,
+                    _ => Map::new(),
+                })
+                .collect();
+            *rows = match self.exposure().representation {
+                Some(_) => {
+                    let withheld = self.withheld().await?;
+                    let keys: Vec<String> = listed
+                        .iter()
+                        .filter_map(|row| row.get(&declared.record_route_key_name).and_then(text))
+                        .collect();
+                    let mut represented = self.represented(&keys).await?;
+                    // A record that the user may list but not view is left out of the page.
+                    keys.iter()
+                        .filter_map(|key| represented.remove(key))
+                        .map(|value| Value::Object(shaped(without(value, &withheld), excluded, &Map::new())))
+                        .collect()
                 }
-            }
-            *rows = shown;
+                None => listed
+                    .into_iter()
+                    .map(|row| Value::Object(shaped(row, excluded, &Map::new())))
+                    .collect(),
+            };
         }
         Ok(ExposedRecords {
             page: records,
@@ -599,18 +605,15 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         Ok(all.map(|all| TableSummaries { page, all }))
     }
 
-    async fn represented(&self, key: &str) -> laravel::Result<Option<Value>> {
-        let owner = match self
-            .resource
-            .authorization()
-            .owner(self.user, ResourcePage::View(key))
-            .await
-        {
-            Ok(owner) => owner,
-            Err(error) if [403, 404].contains(&error.status().as_u16()) => return Ok(None),
-            Err(error) => return Err(error),
-        };
-        self.exposure().represent(&owner).transpose()
+    // The page's records are read in one query, by their keys, rather than one each.
+    async fn represented(&self, keys: &[String]) -> laravel::Result<BTreeMap<String, Value>> {
+        let mut represented = BTreeMap::new();
+        for (key, record) in self.resource.authorization().viewable(self.user, keys).await? {
+            if let Some(value) = self.exposure().represent(&record).transpose()? {
+                represented.insert(key, value);
+            }
+        }
+        Ok(represented)
     }
 
     // The host's type serializes the record whole, so its hidden attributes are taken out by name.

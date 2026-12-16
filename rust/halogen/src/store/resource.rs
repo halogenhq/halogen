@@ -1432,6 +1432,24 @@ impl<R: StoreResource> ResourceAuthorization<R::User> for R {
         self.parts().declaration.pages.create
     }
 
+    fn viewable<'a>(
+        &'a self,
+        user: &'a R::User,
+        keys: &'a [String],
+    ) -> BoxFuture<'a, Vec<(String, ErasedRecord<'static>)>> {
+        Box::pin(async move {
+            let mut viewable = Vec::new();
+            for key in keys {
+                match ResourceAuthorization::owner(self, user, ResourcePage::View(key.as_str())).await {
+                    Ok(record) => viewable.push((key.clone(), record)),
+                    Err(error) if [403, 404].contains(&error.status().as_u16()) => {}
+                    Err(error) => return Err(error),
+                }
+            }
+            Ok(viewable)
+        })
+    }
+
     fn owner<'a>(&'a self, user: &'a R::User, page: ResourcePage<'a, str>) -> BoxFuture<'a, ErasedRecord<'static>> {
         Box::pin(async move {
             let (key, ability) = match page {
