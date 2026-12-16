@@ -11,6 +11,7 @@
     "databases",
     "events",
     "routes",
+    "filament-map",
     "---Diagnostics---",
     "boot-errors",
     "boot-configuration",

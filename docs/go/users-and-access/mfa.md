@@ -23,7 +23,11 @@ Shop's team chooses between an authenticator app with recovery codes, emailed co
 
 `Required()` asks it of everyone, and without either setter a second factor is optional. The challenge offers a user's active providers in the order that you add them, and opens on the first.
 
-A panel without a profile, or with one provider twice, fails the boot.
+A panel without a profile fails the boot, and so does one with a provider twice:
+
+```text
+halogen: the admin panel needs a Profile where users manage multi-factor authentication
+```
 
 ## Add storage to the user model
 
@@ -54,9 +58,9 @@ A user who must have a factor and has none goes to `{panel}/multi-factor-authent
 
 ## Confirm before a factor changes
 
-Every change of a second factor needs a [recent confirmation](password-confirmation.md#what-counts-as-a-confirmation): turning one on or off, replacing the recovery codes, adding or removing a passkey, and the actions of a provider of your own. So someone who finds an unlocked session can neither turn off the user's factor nor add one of theirs.
+Every change of a second factor needs a [recent confirmation](password-confirmation.md#what-counts-as-a-confirmation): turning one on or off, replacing the recovery codes, adding or removing a passkey, and the actions of a provider of your own. Someone who finds an unlocked session can neither turn off the user's factor nor add one of theirs.
 
-A user with a factor confirms with it or with a recovery code, and any other with their password. A change without a confirmation leads to the confirm page and back to the profile, and answers a script with a `423`.
+A user with a factor confirms with it or with a recovery code, and any other user with their password. A change without a confirmation leads to the confirm page and back to the profile, and answers a script with a `423`.
 
 The set-up that the panel requires asks for nothing more. The login that led there stands for the confirmation, until the confirmation's timeout passes or the user has a factor. A user who returned with a remember cookie confirms first.
 
@@ -74,7 +78,7 @@ The codes are SHA-1 TOTP codes of six digits, one every 30 seconds. The panel al
 
 An emailed code has six digits and lasts four minutes, or the time that `CodeExpiry` gives it, such as `CodeExpiry(10 * time.Minute)`. The cache keeps its hash for this user, panel and browser, and a correct answer spends it.
 
-Turning emailed codes on takes one, which shows that the address works. At a login, the code goes out as the challenge opens on the email provider. Reloading the page sends no other. **Send a new code** replaces it, twice a minute per user at most. `accounts.EmailAuthenticationCode` is a queued mail, so production needs a [queue worker](../deployment/deployment.md).
+Turning emailed codes on takes one, which shows that the address works. At a login, the code goes out as the challenge opens on the email provider, and reloading the page sends no other. **Send a new code** replaces it, twice a minute per user at most. `accounts.EmailAuthenticationCode` is a queued mail, so production needs a [queue worker](../deployment/workers.md).
 
 ## Offer passkeys
 
@@ -96,8 +100,8 @@ A type of yours that implements [`accounts.MultiFactorAuthenticationProvider`](h
 
 | Method | Responsibility |
 |---|---|
-| `ID` | The provider's name in requests and URLs, in kebab case |
-| `Label` | Its name on the profile and the challenge |
+| `ID` | The provider's name in requests and URLs, in kebab case, other than `app`, `email` and `passkey` |
+| `Label` | Its name on the profile and the challenge, in the request's locale |
 | `IsEnabled` | Whether the user turned it on |
 | `Input` | What the challenge asks for: a code of a number of digits, or a passkey |
 | `Prepare` | Get the challenge ready, such as sending a code, and report what it did |
@@ -126,11 +130,11 @@ Call it from a [record action](../actions/write-an-action.md) whose `Authorize` 
 
 ## Test a challenge
 
-The test turns on emailed codes for an admin, logs in with the password, opens the challenge, which mails the code, and answers with it:
+The test turns on emailed codes for an admin, logs in with the password, opens the challenge, which mails the code, and answers with it, all from one browser:
 
 ::include[../../../go/examples/shop/docs/users-and-access/mfa/tests/multi_factor_authentication_test.go#users-and-access/mfa/6]{meta='title="tests/multi_factor_authentication_test.go"'}
 
-The last request acts as the admin with the challenge passed, which is how the tests of the rest of your panel start.
+The last request acts as the admin with the challenge passed, through `halogentest.WithMultiFactorChallengePassed`. The tests of the rest of your panel start the same way.
 
 Test the required set-up, a wrong answer and a code used twice as well. A request that changes a factor starts from [`halogentest.WithPasswordConfirmed`](../testing/accounts.md#confirm-the-password). `halogentest.NewFakeAuthenticator` adds a passkey and [answers with it](../testing/accounts.md#answer-the-challenge). `halogentest.NewFakeMultiFactorAuthenticationProvider` stands in for a provider of your own: it takes one fixed code, and records the challenges that it prepared and passed.
 

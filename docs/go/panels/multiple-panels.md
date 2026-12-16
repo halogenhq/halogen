@@ -73,11 +73,11 @@ A home dashboard can't share the panel root with `HomeURL` or `HomeURLFunc`. `Ho
 
 ## Use the active panel in application code
 
-An action can branch on the panel that serves the request, which `panels.CurrentPanel(ctx)` returns.
+Shared code can branch on the panel that serves the request or dispatched the job, which `panels.CurrentPanel(ctx)` returns. The `shippedMessage` helper adds the shipping country in its warehouse branch.
 
 ::include[../../../go/examples/shop/docs/panels/multiple-panels/actions/shipped.go#panels/multiple-panels/8]{meta='title="admin/mark_as_shipped.go"'}
 
-`CurrentPanel` returns nil outside a panel's request, such as in a queued job. Prefer a shared policy for shared access rules. Presentation that depends on the panel doesn't replace authorization.
+A queued job carries the ID of the panel whose request dispatched it, so `CurrentPanel` returns that panel in the job too. It returns nil elsewhere, such as in a command or a scheduled task. Prefer a shared policy for shared access rules. Presentation that depends on the panel doesn't replace authorization.
 
 Use [action placement](../actions/placing-actions.md) to offer an action in one panel. Its policy still decides who can run it.
 
