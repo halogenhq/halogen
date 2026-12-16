@@ -155,16 +155,18 @@ func policy[M any]() halogen.Policy[M, Editor] {
 	}
 }
 
+var panels = halogen.For[Editor]()
+
 func panel() *halogen.Panel[Editor] {
-	manager := halogen.NewRelationManager[Editor](func(c *Collection) *[]Book { return &c.Books }).
+	manager := panels.NewRelationManager(func(c *Collection) *[]Book { return &c.Books }).
 		Form(func(b *Book) *form.Form { return form.New(form.NewTextInput(&b.Title).Required()) }).
 		Table(func(b *Book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).
 		Import(func(b *Book) *imports.Importer { return imports.New(imports.NewColumn(&b.Title).RequiredMapping()) })
-	collections := halogen.NewResource[Collection, Editor]().WithoutTenantScope().Policy(policy[Collection]()).
+	collections := panels.NewResource[Collection]().WithoutTenantScope().Policy(policy[Collection]()).
 		Form(func(c *Collection) *form.Form { return form.New(form.NewTextInput(&c.Title).Required()) }).
 		Table(func(c *Collection) *table.Table { return table.New(table.NewTextColumn(&c.Title)) }).
 		RelationManagers(manager)
-	books := halogen.NewResource[Book, Editor]().WithoutCreatePage().WithoutTenantScope().Policy(policy[Book]()).
+	books := panels.NewResource[Book]().WithoutCreatePage().WithoutTenantScope().Policy(policy[Book]()).
 		Table(func(b *Book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) })
 
 	return halogen.NewPanel("admin", func() auth.Ability[Editor] { return anyEditor }).
