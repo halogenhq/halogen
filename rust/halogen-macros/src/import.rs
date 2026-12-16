@@ -124,7 +124,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
             };
             ::halogen::macro_support::import_row(
                 self.engine(::core::option::Option::Some(user)),
-                ::halogen::macro_support::Writing::new(user, related),
+                ::std::boxed::Box::new(::halogen::macro_support::Writing::new(user, related)),
                 import.importer(),
                 import.is_update_only(),
                 input,

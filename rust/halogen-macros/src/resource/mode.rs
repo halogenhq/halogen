@@ -467,7 +467,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     let record: &ResourceModel = record.downcast_ref()?;
                     let values = ::halogen::macro_support::record_object::<ResourceModel>(edit_record(self.resource, record)?)?;
                     let input = replica.input(values, record);
-                    let writer = ::halogen::macro_support::Writing::new(self.user, self.related);
+                    let writer = ::std::boxed::Box::new(::halogen::macro_support::Writing::new(self.user, self.related));
                     let engine = self.resource.engine(::core::option::Option::Some(self.user));
                     let form = &self.resource.form;
                     let saved = ::halogen::macro_support::store(engine, writer, form, input, ::core::option::Option::None, false).await?;

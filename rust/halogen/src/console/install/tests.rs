@@ -414,9 +414,7 @@ fn writes_the_access_tokens_model_and_migration_once() {
         },
     );
     let model = project.read("src/models/access_token.rs");
-    assert!(
-        model.contains("#[derive(halogen::AccessTokenStore)]\npub struct AccessToken {")
-    );
+    assert!(model.contains("#[derive(halogen::AccessTokenStore)]\npub struct AccessToken {"));
     assert!(model.contains("    pub user_id: Uuid,\n"));
     assert!(model.contains("use laravel::str::{Ulid, Uuid};\n"));
     assert!(model.contains("    #[serde(skip)]\n    pub token_hash: String,\n"));
@@ -625,10 +623,7 @@ fn writes_the_activity_log_model_and_migration_once() {
         },
     );
     let model = project.read("src/models/activity_entry.rs");
-    assert!(
-        model
-            .contains("#[derive(halogen::ActivityLogStore)]\npub struct ActivityEntry {")
-    );
+    assert!(model.contains("#[derive(halogen::ActivityLogStore)]\npub struct ActivityEntry {"));
     assert!(model.contains("    pub user_id: Option<i64>,\n"));
     assert!(model.contains("    pub origin: Option<Json<Origin>>,\n    pub changes: Json<Vec<FieldChange>>,\n"));
     assert_eq!(
@@ -668,11 +663,7 @@ fn writes_the_discussions_model_and_migration_once() {
         },
     );
     let model = project.read("src/models/discussion_message.rs");
-    assert!(
-        model.contains(
-            "#[derive(halogen::DiscussionStore)]\npub struct DiscussionMessage {"
-        )
-    );
+    assert!(model.contains("#[derive(halogen::DiscussionStore)]\npub struct DiscussionMessage {"));
     assert!(model.contains("    pub user_id: Option<i64>,\n"));
     assert!(model.contains("    pub parent_id: Option<Ulid>,\n"));
     assert_eq!(

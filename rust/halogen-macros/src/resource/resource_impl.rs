@@ -916,7 +916,7 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             input: Map<String, Value>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
-            let writer = ::halogen::macro_support::Writing::new(user, related);
+            let writer = ::std::boxed::Box::new(::halogen::macro_support::Writing::new(user, related));
             ::halogen::macro_support::store(self.engine(::core::option::Option::Some(user)), writer, &self.form, input, ::core::option::Option::None, true)
         }
 
@@ -927,7 +927,7 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             input: Map<String, Value>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
-            let writer = ::halogen::macro_support::Writing::new(user, related);
+            let writer = ::std::boxed::Box::new(::halogen::macro_support::Writing::new(user, related));
             ::halogen::macro_support::store(self.engine(::core::option::Option::Some(user)), writer, form, input, ::core::option::Option::None, true)
         }
 
@@ -938,7 +938,7 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             input: Map<String, Value>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Update> {
-            let writer = ::halogen::macro_support::Writing::new(user, related);
+            let writer = ::std::boxed::Box::new(::halogen::macro_support::Writing::new(user, related));
             ::halogen::macro_support::update(self.engine(::core::option::Option::Some(user)), writer, key, input, ::core::option::Option::None)
         }
 

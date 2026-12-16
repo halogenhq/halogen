@@ -82,8 +82,8 @@ pub struct Writing<'a, U> {
 
 impl<'a, U: PanelUser> Writing<'a, U> {
     /// The writer of `user`.
-    pub fn new(user: &'a U, related: &'a [(&'a str, &'a dyn Resource<U>)]) -> Box<dyn Writer + 'a> {
-        Box::new(Self { user, related })
+    pub fn new(user: &'a U, related: &'a [(&'a str, &'a dyn Resource<U>)]) -> Self {
+        Self { user, related }
     }
 }
 
