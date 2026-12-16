@@ -69,7 +69,7 @@ def write_crate(source, copies):
     modules = [f"resource_{index}" for index in range(copies)]
     for module in modules:
         (CRATE / "src" / f"{module}.rs").write_text(source)
-    lib = "#![allow(dead_code)]\n\n" + "".join(f"pub mod {module};\n" for module in modules)
+    lib = "#![allow(dead_code)]\n\npub use app::models;\n" + "".join(f"pub mod {module};\n" for module in modules)
     (CRATE / "src/lib.rs").write_text(lib)
     manifest = RUST / "Cargo.toml"
     text = manifest.read_text()
@@ -162,15 +162,19 @@ def halogen():
     }
 
 
+PARTS = {
+    "minimal": lambda: cost("minimal", minimal(), 1, 11),
+    "full": lambda: cost("full", full(), 1, 6),
+    "halogen": halogen,
+    "forge": forge,
+}
+
+
 def main():
     OUT.mkdir(exist_ok=True)
-    report = {
-        "minimal": cost("minimal", minimal(), 1, 11),
-        "full": cost("full", full(), 1, 6),
-        "halogen": halogen(),
-        "forge": forge(),
-    }
-    (OUT / "report.json").write_text(json.dumps(report, indent=2))
+    part = sys.argv[1]
+    report = {part: PARTS[part]()}
+    (OUT / f"{part}.json").write_text(json.dumps(report, indent=2))
     print(json.dumps(report, indent=2))
 
 
