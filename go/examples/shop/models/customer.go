@@ -51,6 +51,7 @@ func NewsletterDescriptions() map[string]string {
 }
 
 //#region infolists/repeatable-entry/3
+//#region forms/repeater/2
 
 // Address is an address that a customer ships to, one of the list on their
 // record.
@@ -65,6 +66,7 @@ type Address struct {
 	Primary bool `json:"primary"`
 }
 
+//#endregion forms/repeater/2
 //#endregion infolists/repeatable-entry/3
 
 // ContactChannel is a way the shop may contact a customer about their
