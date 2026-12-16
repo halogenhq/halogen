@@ -44,7 +44,7 @@ func (*ImpersonateAction[U]) BindAction(target bind.ActionTarget) (bind.ActionIt
 	if target.User != reflect.TypeFor[U]() || target.Model != target.User {
 		return bind.ActionItem{}, errors.New("halogen: ImpersonateAction belongs on the panel's user resource")
 	}
-	action := &bind.Action{Type: reflect.TypeFor[ImpersonateAction[U]](), Kind: bind.ActionRecord, Schema: schema.Action{Name: "impersonate", Label: "Impersonate", Icon: schema.IconVenetianMask}}
+	action := &bind.Action{Type: reflect.TypeFor[ImpersonateAction[U]](), Impersonates: true, Kind: bind.ActionRecord, Schema: schema.Action{Name: "impersonate", Label: "Impersonate", Icon: schema.IconVenetianMask}}
 	action.Prepare = func(*web.Request) (any, error) { return nil, nil }
 	action.Authorize = func(ctx context.Context, record any) error {
 		scope := accountsession.From(ctx)

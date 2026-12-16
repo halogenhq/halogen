@@ -50,13 +50,13 @@ const loginTurn = 10 * time.Second
 // other out. The address is the request's IP: behind a load balancer, the
 // application trusts it as a proxy, or every user shares its address.
 func (p *Panel[U]) LoginRateLimit(limit rate.Limit) *Panel[U] {
-	p.checks.sets("LoginRateLimit")
-	p.loginRateLimit = &limit
+	p.engine.checks.sets("LoginRateLimit")
+	p.engine.loginRateLimit = &limit
 
 	return p
 }
 
-func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
+func (p *panel) showLogin(r *web.Request) *web.Response {
 	page := pages.AuthLogin{
 		Form:                    accountForm(p.account.login, p.loginForm(r)),
 		URL:                     p.loginURL(r),
@@ -69,7 +69,7 @@ func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
 	return pages.RenderInBrowser(r, page)
 }
 
-func (p *Panel[U]) requestPasswordResetURL(ctx context.Context) schema.Nullable[string] {
+func (p *panel) requestPasswordResetURL(ctx context.Context) schema.Nullable[string] {
 	if !p.passwordReset {
 		return schema.Null[string]()
 	}
@@ -77,7 +77,7 @@ func (p *Panel[U]) requestPasswordResetURL(ctx context.Context) schema.Nullable[
 	return schema.NewNullable(urls.To(ctx, p.path+"/"+p.requestPasswordResetSlug()))
 }
 
-func (p *Panel[U]) loginForm(ctx context.Context) schema.Form {
+func (p *panel) loginForm(ctx context.Context) schema.Form {
 	login := &schema.TextInput{
 		FieldBase:    schema.FieldBase{Name: p.loginField, Label: p.loginLabel(ctx), Required: true, Autofocus: new(true)},
 		Autocomplete: schema.AutocompleteUsername,
@@ -105,7 +105,7 @@ func (p *Panel[U]) loginForm(ctx context.Context) schema.Form {
 	return schema.Form{Columns: grid.Columns(1), Components: components}
 }
 
-func (p *Panel[U]) loginLabel(ctx context.Context) string {
+func (p *panel) loginLabel(ctx context.Context) string {
 	if p.loginField == "email" {
 		return p.trans(ctx, "auth.login.fields.email", nil)
 	}
@@ -113,7 +113,7 @@ func (p *Panel[U]) loginLabel(ctx context.Context) string {
 	return str.UpperFirst(strings.ReplaceAll(p.loginField, "_", " "))
 }
 
-func (p *Panel[U]) loginInput() (input any, login, password *string, remember *bool) {
+func (p *panel) loginInput() (input any, login, password *string, remember *bool) {
 	t := reflect.StructOf([]reflect.StructField{
 		{Name: "Login", Type: reflect.TypeFor[string](), Tag: reflect.StructTag(`json:"` + p.loginField + `"`)},
 		{Name: "Password", Type: reflect.TypeFor[string](), Tag: `json:"password"`},
@@ -126,7 +126,7 @@ func (p *Panel[U]) loginInput() (input any, login, password *string, remember *b
 }
 
 // An attempt answers once the timebox has passed, whether or not the account exists, so that its time tells nothing.
-func (p *Panel[U]) login(r *web.Request) *web.Response {
+func (p *panel) login(r *web.Request) *web.Response {
 	started := time.Now()
 	input, login, password, remember := p.loginInput()
 	loginRules := []validation.Rule{rule.Required}
@@ -156,7 +156,7 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 		{"halogen.login:" + accountflows.LoginKey(*login) + "|" + r.IP(), loginLimit},
 		{"halogen.login.ip:" + r.IP(), *cmp.Or(p.loginRateLimit, &loginLimit)},
 	}
-	var user *U
+	var user auth.Authenticatable
 	var lockedOut, refused *web.Response
 	err = cache.Lock("halogen.login.turn:"+r.IP(), loginTurn).BlockRun(r, loginTurn, func(context.Context) error {
 		for _, bucket := range buckets {
@@ -182,14 +182,14 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 			refused = web.Fail(err)
 			return nil
 		}
-		found, err := auth.Validate[U](r, *login, *password)
+		found, err := p.users.Validate(r, *login, *password)
 		if err != nil {
 			return err
 		}
 		// A user whom the panel's access ability refuses fails as a wrong
 		// password does, so the login page tells no one who has an account.
 		if found != nil {
-			allowed, err := isAllowed(auth.Authorize(auth.WithUser(r, found), p.access()))
+			allowed, err := p.access.Allows(p.users.With(r, found))
 			if err != nil || allowed {
 				user = found
 				return err
@@ -222,24 +222,24 @@ func (p *Panel[U]) login(r *web.Request) *web.Response {
 }
 
 // Laravel's guard dispatches its events for a login of its own, and the panel checks the credentials apart from it.
-func (p *Panel[U]) lockedOut(r *web.Request, login string, retryAfter time.Duration) {
+func (p *panel) lockedOut(r *web.Request, login string, retryAfter time.Duration) {
 	dispatch(r, Lockout{Panel: p.path, Login: login, IP: r.IP()})
 	dispatch(r, auth.LoginThrottled{Login: login, IP: r.IP(), RetryAfter: retryAfter})
 }
 
 // The user is known only when the panel denied them, since Laravel tells no package whose password was wrong.
-func (p *Panel[U]) loginFailed(r *web.Request, login string, user *U) {
+func (p *panel) loginFailed(r *web.Request, login string, user auth.Authenticatable) {
 	dispatch(r, LoginFailed{Panel: p.path, Login: login, IP: r.IP()})
-	dispatch(r, auth.LoginFailed[U]{User: user, Login: login})
+	dispatch(r, p.users.LoginFailed(user, login))
 }
 
-func (p *Panel[U]) throttled(ctx context.Context, wait time.Duration) string {
+func (p *panel) throttled(ctx context.Context, wait time.Duration) string {
 	seconds := max((wait+time.Second-1)/time.Second, 1)
 
 	return p.transChoice(ctx, "auth.throttled", int(seconds))
 }
 
-func (p *Panel[U]) logout(r *web.Request) *web.Response {
+func (p *panel) logout(r *web.Request) *web.Response {
 	actor := auth.ID(r)
 	if err := auth.Logout(r); err != nil {
 		return web.Fail(err)
@@ -261,7 +261,7 @@ func dispatch(r *web.Request, e any) {
 }
 
 // The router takes /{tenant}/database-notifications and /database-notifications/{id} as equally specific.
-func (p *Panel[U]) accountRoutes(_ *routing.Router, member *routing.Router) {
+func (p *panel) accountRoutes(_ *routing.Router, member *routing.Router) {
 	p.userMenuRoute(member).Name("user-menu.actions")
 	if p.tenancy == nil {
 		p.ownRoutes(member)
@@ -275,14 +275,14 @@ func (p *Panel[U]) accountRoutes(_ *routing.Router, member *routing.Router) {
 	})
 }
 
-func (p *Panel[U]) ownRoutes(route *routing.Router) {
+func (p *panel) ownRoutes(route *routing.Router) {
 	p.passwordRoutes(route)
 	p.notificationRoutes(route)
 	p.queuedRunRoutes(route)
 	p.broadcastingRoutes(route)
 }
 
-func (p *Panel[U]) passwordRoutes(route *routing.Router) {
+func (p *panel) passwordRoutes(route *routing.Router) {
 	if p.profile != nil {
 		route.Put("/password", p.updatePassword)
 	}
@@ -296,7 +296,7 @@ type passwordUpdate struct {
 	Password        string `json:"password"`
 }
 
-func (p *Panel[U]) updatePassword(r *web.Request) *web.Response {
+func (p *panel) updatePassword(r *web.Request) *web.Response {
 	if _, err := rate.Attempt(r, currentPasswordKey(r), currentPasswordLimit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			p.throttledToast(r, tooMany)

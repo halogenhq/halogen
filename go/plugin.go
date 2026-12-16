@@ -54,6 +54,11 @@ type Plugin[U auth.Authenticatable] interface {
 	Register(panel *Panel[U])
 }
 
+type anyPlugin interface {
+	ID() string
+	Schema() int
+}
+
 // PluginInstaller is a plugin that brings the application what reaches past
 // its panels: its configuration, read from the environment, its
 // migrations, listeners, jobs, commands and services. The panel that first
@@ -88,13 +93,13 @@ type PluginInstaller interface {
 // application.
 func (p *Panel[U]) Plugins(plugins ...Plugin[U]) *Panel[U] {
 	for _, plugin := range plugins {
-		p.install(plugin)
+		p.engine.install(plugin, func() { plugin.Register(p) })
 	}
 
 	return p
 }
 
-func (p *Panel[U]) install(plugin Plugin[U]) {
+func (p *panel) install(plugin anyPlugin, register func()) {
 	id, name := plugin.ID(), reflect.TypeOf(plugin).String()
 	for _, other := range p.checks.plugins {
 		if other.id != id {
@@ -121,7 +126,7 @@ func (p *Panel[U]) install(plugin Plugin[U]) {
 	installed.resources[0], installed.hooks[0], installed.pages[0] = len(p.resources), len(p.renderHooks), len(p.customPages)
 	outer := p.checks.plugin
 	p.checks.plugin = &installedPlugin{id: id}
-	plugin.Register(p)
+	register()
 	p.checks.plugin = outer
 	installed = &p.checks.plugins[index]
 	installed.resources[1], installed.hooks[1], installed.pages[1] = len(p.resources), len(p.renderHooks), len(p.customPages)
@@ -130,7 +135,7 @@ func (p *Panel[U]) install(plugin Plugin[U]) {
 // HasPlugin reports whether the panel added a plugin of type P, as a plugin
 // that builds on another checks for it.
 func (p *Panel[U]) HasPlugin[P any]() bool {
-	_, ok := pluginIn[P](p.pluginValues())
+	_, ok := pluginIn[P](p.engine.pluginValues())
 
 	return ok
 }
@@ -138,6 +143,10 @@ func (p *Panel[U]) HasPlugin[P any]() bool {
 // PluginIDs returns the IDs of the panel's plugins, in the order they were
 // added.
 func (p *Panel[U]) PluginIDs() []string {
+	return p.engine.pluginIDs()
+}
+
+func (p *panel) pluginIDs() []string {
 	ids := make([]string, 0, len(p.checks.plugins))
 	for _, plugin := range p.checks.plugins {
 		ids = append(ids, plugin.id)
@@ -146,7 +155,7 @@ func (p *Panel[U]) PluginIDs() []string {
 	return ids
 }
 
-func (p *Panel[U]) pluginValues() []any {
+func (p *panel) pluginValues() []any {
 	values := make([]any, 0, len(p.checks.plugins))
 	for _, plugin := range p.checks.plugins {
 		values = append(values, plugin.value)

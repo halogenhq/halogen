@@ -10,7 +10,7 @@ import (
 )
 
 func panelURL(ctx context.Context, slug, verb string, params ...any) (string, error) {
-	panel, ok := ctx.Value(panelKey{}).(requestPanel)
+	panel, ok := ctx.Value(panelKey{}).(*panel)
 	if !ok {
 		return "", errors.New("halogen: a URL of the panel is in the panel of the request it serves, and the context carries none")
 	}

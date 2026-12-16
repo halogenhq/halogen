@@ -38,10 +38,10 @@ func TestEachCallAddsToTheSourcesBeforeIt(t *testing.T) {
 		ContentSecurityPolicy(DirectiveImgSrc, "https://cdn.example.com").
 		ContentSecurityPolicy(DirectiveImgSrc, "https://avatars.example.com").
 		ContentSecurityPolicy(DirectiveFontSrc, "https://fonts.example.com")
-	if problems := panel.setterProblems(); len(problems) > 0 {
+	if problems := panel.engine.setterProblems(); len(problems) > 0 {
 		t.Fatalf("three calls that add don't boot: %v", problems)
 	}
-	if policy := csp.Header(panel.csp.sources, "abc", ""); !strings.Contains(policy, "img-src 'self' data: blob: https://cdn.example.com https://avatars.example.com;") || !strings.Contains(policy, "font-src 'self' https://fonts.example.com;") {
+	if policy := csp.Header(panel.engine.csp.sources, "abc", ""); !strings.Contains(policy, "img-src 'self' data: blob: https://cdn.example.com https://avatars.example.com;") || !strings.Contains(policy, "font-src 'self' https://fonts.example.com;") {
 		t.Errorf("the policy lost a call's source: %s", policy)
 	}
 }
@@ -49,7 +49,7 @@ func TestEachCallAddsToTheSourcesBeforeIt(t *testing.T) {
 func TestAReportToTakesOneURL(t *testing.T) {
 	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } }).
 		ContentSecurityPolicyReportTo("https://reports.example.com/a, https://reports.example.com/b")
-	if problems := panel.setterProblems(); len(problems) != 1 || !strings.Contains(problems[0].Error(), "isn't one URL") {
+	if problems := panel.engine.setterProblems(); len(problems) != 1 || !strings.Contains(problems[0].Error(), "isn't one URL") {
 		t.Errorf("the problems are %v", problems)
 	}
 }

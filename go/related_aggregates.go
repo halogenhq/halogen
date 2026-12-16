@@ -14,7 +14,7 @@ import (
 
 // Only WithCountWhere accepts a constraint. Use the same subquery for a count's value and order.
 func (r *Resource[M, U]) aggregateQueries(ctx context.Context, aggregates []bind.Aggregate) map[string]*db.Query {
-	panel := CurrentPanel[U](ctx)
+	panel, _ := ctx.Value(panelKey{}).(*panel)
 	if panel == nil || len(aggregates) == 0 {
 		return nil
 	}
@@ -66,7 +66,7 @@ func (r *Resource[M, U]) entryAggregates(ctx context.Context, stored *M, aggrega
 	if len(aggregates) == 0 || r.records != nil {
 		return nil
 	}
-	panel, _ := ctx.Value(panelKey{}).(requestPanel)
+	panel, _ := ctx.Value(panelKey{}).(*panel)
 	filtered := map[string]*db.Query{}
 	var whole []bind.Aggregate
 	for _, a := range aggregates {

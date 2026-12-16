@@ -29,8 +29,8 @@ const billingSlug = "billing"
 // The panel fails to boot without Tenant, and when the provider bills
 // another model than the panel's tenants.
 func (p *Panel[U]) TenantBillingProvider[T any](provider tenancy.BillingProvider[T]) *Panel[U] {
-	p.checks.sets("TenantBillingProvider")
-	p.tenantOptions.billing = providedBilling[T]{provider: provider}
+	p.engine.checks.sets("TenantBillingProvider")
+	p.engine.tenantOptions.billing = providedBilling[T]{provider: provider}
 
 	return p
 }
@@ -40,11 +40,11 @@ func (p *Panel[U]) TenantBillingProvider[T any](provider tenancy.BillingProvider
 // to boot when slug isn't one path segment of letters, digits, - and _, or
 // is a resource's or a page's.
 func (p *Panel[U]) TenantBillingRouteSlug(slug string) *Panel[U] {
-	p.checks.sets("TenantBillingRouteSlug")
+	p.engine.checks.sets("TenantBillingRouteSlug")
 	if !isSegment(slug) {
-		p.checks.problem(fmt.Errorf("the tenants' billing route slug %q isn't one path segment of letters, digits, - and _", slug))
+		p.engine.checks.problem(fmt.Errorf("the tenants' billing route slug %q isn't one path segment of letters, digits, - and _", slug))
 	}
-	p.tenantOptions.billingSlug = slug
+	p.engine.tenantOptions.billingSlug = slug
 
 	return p
 }
@@ -60,12 +60,12 @@ func (p *Panel[U]) TenantBillingRouteSlug(slug string) *Panel[U] {
 // RequiresTenantSubscription requires one in a panel that doesn't. The
 // panel fails to boot without a TenantBillingProvider.
 func (p *Panel[U]) RequiresTenantSubscription() *Panel[U] {
-	p.tenantOptions.requires = true
+	p.engine.tenantOptions.requires = true
 
 	return p
 }
 
-func (p *Panel[U]) billingSlug() string {
+func (p *panel) billingSlug() string {
 	if p.tenantOptions.billingSlug != "" {
 		return p.tenantOptions.billingSlug
 	}
@@ -116,7 +116,7 @@ func (b providedBilling[T]) isSubscribed(ctx context.Context) (bool, error) {
 }
 
 // A provider's portal is no page of the panel, so an Inertia visit loads it in full.
-func (p *Panel[U]) showBilling(r *web.Request) *web.Response {
+func (p *panel) showBilling(r *web.Request) *web.Response {
 	res := p.tenantOptions.billing.billing(r)
 	location := res.Header.Get("Location")
 	if location != "" && res.Status >= 300 && res.Status < 400 && r.Header.Get("X-Inertia") != "" {
@@ -127,7 +127,7 @@ func (p *Panel[U]) showBilling(r *web.Request) *web.Response {
 }
 
 // Without a billing provider it lets every request through.
-func (p *Panel[U]) subscriptionGate(required func(r *web.Request) bool) web.Middleware {
+func (p *panel) subscriptionGate(required func(r *web.Request) bool) web.Middleware {
 	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 		billing := p.tenantOptions.billing
 		if billing == nil || !required(r) {
@@ -161,7 +161,7 @@ func (p *Panel[U]) subscriptionGate(required func(r *web.Request) bool) web.Midd
 }
 
 // A nil own follows the panel's.
-func (p *Panel[U]) requiresSubscription(own *bool) bool {
+func (p *panel) requiresSubscription(own *bool) bool {
 	if own != nil {
 		return *own
 	}
@@ -169,12 +169,12 @@ func (p *Panel[U]) requiresSubscription(own *bool) bool {
 	return p.tenantOptions.requires
 }
 
-func (p *Panel[U]) panelGate() web.Middleware {
+func (p *panel) panelGate() web.Middleware {
 	return p.subscriptionGate(func(*web.Request) bool { return p.tenantOptions.requires })
 }
 
 // The tenant's profile stays open.
-func (p *Panel[U]) pageGate(page any) web.Middleware {
+func (p *panel) pageGate(page any) web.Middleware {
 	own := subscriptionOf(page)
 	return p.subscriptionGate(func(*web.Request) bool {
 		return page != any(p.tenantOptions.profile) && page != any(p.profile) && p.requiresSubscription(own)
@@ -182,7 +182,7 @@ func (p *Panel[U]) pageGate(page any) web.Middleware {
 }
 
 // A route needs the subscription when any resource that it reaches does: a parent, a nested or a related one.
-func (p *Panel[U]) resourceGate(resource resourceFor[U]) web.Middleware {
+func (p *panel) resourceGate(resource anyResource) web.Middleware {
 	return p.subscriptionGate(func(r *web.Request) bool {
 		reached := []anyResource{resource}
 		if parent := resource.parent(); parent != nil {

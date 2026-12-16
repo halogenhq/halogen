@@ -151,7 +151,7 @@ func (r *Resource[M, U]) place(ctx context.Context, record *M, position int64) e
 	})
 }
 
-func (pg *resourcePages[U]) reorderings(r *web.Request) *web.Response {
+func (pg *resourcePages) reorderings(r *web.Request) *web.Response {
 	resource, ok := pg.resource.(reorderer)
 	if !ok {
 		return web.Abort(http.StatusNotFound)

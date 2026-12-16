@@ -138,7 +138,7 @@ func clusterOf(member any) *Cluster {
 	return nil
 }
 
-func (p *Panel[U]) clusters() []*Cluster {
+func (p *panel) clusters() []*Cluster {
 	var clusters []*Cluster
 	for _, member := range p.clusterMembers() {
 		if c := clusterOf(member); c != nil && !slices.Contains(clusters, c) {
@@ -149,7 +149,7 @@ func (p *Panel[U]) clusters() []*Cluster {
 	return clusters
 }
 
-func (p *Panel[U]) clusterMembers() []any {
+func (p *panel) clusterMembers() []any {
 	members := make([]any, 0, len(p.resources)+len(p.pages)+len(p.customPages))
 	for _, resource := range p.resources {
 		members = append(members, resource)
@@ -174,7 +174,7 @@ type subNavigationItem struct {
 	resource anyResource
 }
 
-func (p *Panel[U]) subNavigation(ctx context.Context, c *Cluster, base, active string) ([]subNavigationItem, error) {
+func (p *panel) subNavigation(ctx context.Context, c *Cluster, base, active string) ([]subNavigationItem, error) {
 	var items []subNavigationItem
 	for _, member := range p.clusterMembers() {
 		if clusterOf(member) != c {
@@ -195,7 +195,7 @@ func (p *Panel[U]) subNavigation(ctx context.Context, c *Cluster, base, active s
 					entry.badge, badged = member.navigationBadge, member
 				}
 			}
-		case *CustomPage[U]:
+		case *customPage:
 			entry, ok, err = member.navigationEntry(ctx, base)
 			if ok && member.badge != nil {
 				entry.badge = func(ctx context.Context) (*schema.NavigationBadge, error) {
@@ -233,7 +233,7 @@ func (p *Panel[U]) subNavigation(ctx context.Context, c *Cluster, base, active s
 	return items, nil
 }
 
-func (p *Panel[U]) clusterProps(r *web.Request, c *Cluster, path string) ([]schema.SubNavigationItem, *inertia.Prop, error) {
+func (p *panel) clusterProps(r *web.Request, c *Cluster, path string) ([]schema.SubNavigationItem, *inertia.Prop, error) {
 	base := p.base(r)
 	items, err := p.subNavigation(r, c, base, path)
 	if err != nil {
@@ -280,7 +280,7 @@ func subNavigationBadges(ctx context.Context, items []subNavigationItem) (map[st
 	return badges, nil
 }
 
-func (p *Panel[U]) clusterRoutes(route *routing.Router) {
+func (p *panel) clusterRoutes(route *routing.Router) {
 	for _, c := range p.clusters() {
 		route.Get("/"+c.slug, func(r *web.Request) *web.Response {
 			items, err := p.subNavigation(r, c, p.base(r), "")
@@ -295,7 +295,7 @@ func (p *Panel[U]) clusterRoutes(route *routing.Router) {
 	}
 }
 
-func (p *Panel[U]) clusterTarget(c *Cluster, base string) navigationTarget {
+func (p *panel) clusterTarget(c *Cluster, base string) navigationTarget {
 	return navigationTarget{value: c, name: "the " + c.slug + " cluster", group: c.group, own: true, entry: func(ctx context.Context) (navigationEntry, bool, error) {
 		items, err := p.subNavigation(ctx, c, base, "")
 		if err != nil || len(items) == 0 {
@@ -313,7 +313,7 @@ func (p *Panel[U]) clusterTarget(c *Cluster, base string) navigationTarget {
 	}}
 }
 
-func (p *Panel[U]) clusterProblems() []error {
+func (p *panel) clusterProblems() []error {
 	var problems []error
 	clusters := p.clusters()
 	for i, c := range clusters {
@@ -344,7 +344,7 @@ func (d *Dashboard[U, F]) Cluster(c *Cluster) *Dashboard[U, F] {
 
 func (d *Dashboard[U, F]) cluster() *Cluster { return d.in }
 
-func (d *Dashboard[U, F]) renderDashboard(r *web.Request, p *Panel[U], page pages.Dashboard, widgets inertia.Props) *web.Response {
+func (d *Dashboard[U, F]) renderDashboard(r *web.Request, p *panel, page pages.Dashboard, widgets inertia.Props) *web.Response {
 	if d.in != nil {
 		var err error
 		if page.SubNavigation, page.SubNavigationBadges, err = p.clusterProps(r, d.in, d.in.path(d.slug)); err != nil {

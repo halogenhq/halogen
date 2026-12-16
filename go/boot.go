@@ -55,6 +55,10 @@ func (c *bootChecks) pluginOf(kind func(plugin installedPlugin) [2]int, index in
 // nil when it boots: what Register fails with, before it installs anything.
 // halogentest.AssertPanelBoots runs it in a test.
 func (p *Panel[U]) Check() error {
+	return p.engine.check()
+}
+
+func (p *panel) check() error {
 	problems := append(p.problems(), p.notifications.problems(p.id)...)
 	problems = append(problems, p.pageProblems()...)
 	problems = append(problems, p.accountProblems()...)
@@ -80,7 +84,7 @@ func (p *Panel[U]) Check() error {
 	return errors.Join(problems...)
 }
 
-func (p *Panel[U]) owner(what, plugin string) string {
+func (p *panel) owner(what, plugin string) string {
 	if plugin != "" {
 		return fmt.Sprintf("the %s panel's %s plugin's %s", p.id, plugin, what)
 	}
@@ -88,7 +92,7 @@ func (p *Panel[U]) owner(what, plugin string) string {
 	return fmt.Sprintf("the %s panel's %s", p.id, what)
 }
 
-func (p *Panel[U]) setterProblems() []error {
+func (p *panel) setterProblems() []error {
 	problems := make([]error, 0, len(p.checks.problems)+len(p.csp.problems))
 	for _, problem := range p.checks.problems {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
@@ -101,7 +105,7 @@ func (p *Panel[U]) setterProblems() []error {
 }
 
 // Two resources of one slug are the resources' own problem.
-func (p *Panel[U]) slugProblems(resources [][2]string) []error {
+func (p *panel) slugProblems(resources [][2]string) []error {
 	var problems []error
 	taken := slices.Clone(resources)
 	for i, page := range p.customPages {

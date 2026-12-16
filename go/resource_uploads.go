@@ -28,7 +28,7 @@ type recordForm interface {
 
 func (rp *RecordPage[D, M, U]) recordForm() recordForm { return rp.page }
 
-func (p *Panel[U]) recordUpload(r *web.Request, path, field string) (bind.Input, files.Target, error) {
+func (p *panel) recordUpload(r *web.Request, path, field string) (bind.Input, files.Target, error) {
 	denied := web.Errorf(http.StatusNotFound, "Not Found")
 	parts := strings.Split(path, "/")
 	n := len(parts)
@@ -46,7 +46,7 @@ func (p *Panel[U]) recordUpload(r *web.Request, path, field string) (bind.Input,
 	if resource == nil || resource.isNested() && r.PathValue("parent") == "" {
 		return bind.Input{}, "", denied
 	}
-	pg := resourcePages[U]{panel: p, resource: resource}
+	pg := resourcePages{panel: p, resource: resource}
 	page, req, err := pg.formOnRecord(r, parts[n-2], parts[n-1])
 	if err != nil {
 		return bind.Input{}, "", err
@@ -55,7 +55,7 @@ func (p *Panel[U]) recordUpload(r *web.Request, path, field string) (bind.Input,
 	return input, files.PageTarget(path), err
 }
 
-func (pg *resourcePages[U]) formOnRecord(r *web.Request, key, slug string) (recordForm, *web.Request, error) {
+func (pg *resourcePages) formOnRecord(r *web.Request, key, slug string) (recordForm, *web.Request, error) {
 	bound, err := pg.resolve(r)
 	if err != nil {
 		return nil, nil, err
@@ -76,7 +76,7 @@ func (pg *resourcePages[U]) formOnRecord(r *web.Request, key, slug string) (reco
 	return page.recordForm(), onRecord(r, record), nil
 }
 
-func (pg *resourcePages[U]) recordOptions(r *web.Request) *web.Response {
+func (pg *resourcePages) recordOptions(r *web.Request) *web.Response {
 	page, r, err := pg.formOnRecord(r, r.PathValue("record"), r.PathValue("page"))
 	if err != nil {
 		return web.Fail(err)

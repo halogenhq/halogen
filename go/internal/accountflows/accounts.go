@@ -24,13 +24,15 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/internal/accountsession"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
 // Accounts is a panel's account flows: the settings that the panel's
 // setters write, and what Mount hands them of the panel.
-type Accounts[U auth.Authenticatable] struct {
-	Registration            *accounts.Registration[U]
+type Accounts struct {
+	Registration            *accountsession.Registration
 	ConfirmationTimeout     time.Duration
 	GuestAccess             bool
 	Impersonation           bool
@@ -39,33 +41,34 @@ type Accounts[U auth.Authenticatable] struct {
 	// social login.
 	SocialProviders []*accounts.Provider
 	// FindForSocialLogin finds the user of a provider's profile.
-	FindForSocialLogin func(ctx context.Context, profile *social.Profile) (*U, error)
+	FindForSocialLogin func(ctx context.Context, profile *social.Profile) (auth.Authenticatable, error)
 
-	services Services[U]
+	users    users.Users
+	services Services
 	reads    map[string]bool
 }
 
-// New returns the flows of a panel whose password confirmations last three
-// hours.
-func New[U auth.Authenticatable]() *Accounts[U] {
-	return &Accounts[U]{ConfirmationTimeout: 3 * time.Hour}
+// New returns the flows of a panel of users, whose password confirmations
+// last three hours.
+func New(users users.Users) *Accounts {
+	return &Accounts{users: users, ConfirmationTimeout: 3 * time.Hour}
 }
 
 // Services is what the flows take of the panel: its paths and session key,
 // its access ability, its second factors and login limit, its messages,
 // and the steps of its login that the flows share.
-type Services[U auth.Authenticatable] struct {
+type Services struct {
 	Path, Login, RegistrationSlug, LoginField, Intended string
-	Access                                              func() auth.Ability[U]
+	Access                                              users.Check
 	// Factors is the panel's second factors, nil without any.
-	Factors          *MultiFactor[U]
+	Factors          *MultiFactor
 	LoginLimit       rate.Limit
 	Trans            func(ctx context.Context, key string, replace map[string]string) string
 	Throttled        func(ctx context.Context, retry time.Duration) string
 	Notify           func(ctx context.Context, toast schema.Notification)
 	PasswordField    func(ctx context.Context, name, key string) *schema.TextInput
-	AfterPassword    func(r *web.Request, user *U, remember bool) *web.Response
-	LoginFailed      func(r *web.Request, login string, user *U)
+	AfterPassword    func(r *web.Request, user auth.Authenticatable, remember bool) *web.Response
+	LoginFailed      func(r *web.Request, login string, user auth.Authenticatable)
 	LockedOut        func(r *web.Request, login string, retryAfter time.Duration)
 	Verification     bool
 	Verify           func(r *web.Request)
@@ -75,7 +78,7 @@ type Services[U auth.Authenticatable] struct {
 // Mount registers the account routes on the panel's stack: guest's for
 // sign-up and social login, signedIn's for stopping an impersonation and
 // member's for the rest.
-func (a *Accounts[U]) Mount(route, guest, signedIn, member *routing.Router, services Services[U]) {
+func (a *Accounts) Mount(route, guest, signedIn, member *routing.Router, services Services) {
 	a.services = services
 	if a.Registration != nil {
 		guest.Get("/"+services.RegistrationSlug, a.showRegistration).Name("register")
@@ -102,7 +105,7 @@ func (a *Accounts[U]) Mount(route, guest, signedIn, member *routing.Router, serv
 
 // Problems returns what keeps the flows from working in a panel, with
 // tenants or not, whose users log in with login.
-func (a *Accounts[U]) Problems(tenants bool, login string) []error {
+func (a *Accounts) Problems(tenants bool, login string) []error {
 	problems := a.socialProblems()
 	if a.GuestAccess && tenants {
 		problems = append(problems, errors.New("halogen: a guest belongs to no tenant: drop GuestAccess from the panel with tenants"))
@@ -111,17 +114,17 @@ func (a *Accounts[U]) Problems(tenants bool, login string) []error {
 		problems = append(problems, errors.New("halogen: PasswordConfirmation needs a non-negative timeout"))
 	}
 	if a.EmailChangeVerification {
-		if _, ok := any(new(U)).(accounts.HasEmailChangeVerification); !ok {
+		if _, ok := a.users.New().(accounts.HasEmailChangeVerification); !ok {
 			problems = append(problems, errors.New("halogen: EmailChangeVerification needs a user implementing accounts.HasEmailChangeVerification"))
 		}
 	}
 	if a.Impersonation {
-		if _, ok := any(new(U)).(accounts.HasImpersonation); !ok {
+		if _, ok := a.users.New().(accounts.HasImpersonation); !ok {
 			problems = append(problems, errors.New("halogen: Impersonation needs a user implementing accounts.HasImpersonation"))
 		}
 	}
 	if a.Registration != nil {
-		if err := checkRegistration(a.Registration.BindRegistration(), login); err != nil {
+		if err := checkRegistration(a.Registration, login); err != nil {
 			problems = append(problems, fmt.Errorf("halogen: registration: %w", err))
 		}
 	}
@@ -129,7 +132,7 @@ func (a *Accounts[U]) Problems(tenants bool, login string) []error {
 	return problems
 }
 
-func (a *Accounts[U]) notify(ctx context.Context, title string, status schema.Status, persistent bool) {
+func (a *Accounts) notify(ctx context.Context, title string, status schema.Status, persistent bool) {
 	toast := schema.Notification{Title: title, Status: status}
 	if persistent {
 		toast.Duration = &schema.NotificationDurationPersistent
@@ -137,7 +140,7 @@ func (a *Accounts[U]) notify(ctx context.Context, title string, status schema.St
 	a.services.Notify(ctx, toast)
 }
 
-func (a *Accounts[U]) rateError(r *web.Request, field string, err error) *web.Response {
+func (a *Accounts) rateError(r *web.Request, field string, err error) *web.Response {
 	if limit, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		return web.Invalid(field, a.services.Throttled(r, limit.RetryAfter))
 	}

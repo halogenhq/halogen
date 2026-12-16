@@ -9,9 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
 
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/internal/users"
 )
 
 // Above the slowest path without the password, one bcrypt check at the default cost with the user's queries.
@@ -34,8 +36,8 @@ type accountOptions struct {
 // LoginRouteSlug sets the login page's path segment, login unless set, as
 // LoginRouteSlug("sign-in") serves it at {panel}/sign-in.
 func (p *Panel[U]) LoginRouteSlug(slug string) *Panel[U] {
-	p.checks.sets("LoginRouteSlug")
-	p.account.loginSlug = p.accountSlug(slug)
+	p.engine.checks.sets("LoginRouteSlug")
+	p.engine.account.loginSlug = p.engine.accountSlug(slug)
 
 	return p
 }
@@ -43,8 +45,8 @@ func (p *Panel[U]) LoginRouteSlug(slug string) *Panel[U] {
 // RequestPasswordResetRouteSlug sets the path segment of the page that asks
 // for a reset link, forgot-password unless set.
 func (p *Panel[U]) RequestPasswordResetRouteSlug(slug string) *Panel[U] {
-	p.checks.sets("RequestPasswordResetRouteSlug")
-	p.account.requestPasswordResetSlug = p.accountSlug(slug)
+	p.engine.checks.sets("RequestPasswordResetRouteSlug")
+	p.engine.account.requestPasswordResetSlug = p.engine.accountSlug(slug)
 
 	return p
 }
@@ -52,8 +54,8 @@ func (p *Panel[U]) RequestPasswordResetRouteSlug(slug string) *Panel[U] {
 // ResetPasswordRouteSlug sets the path segment of the page that sets a new
 // password, reset-password unless set: the link opens {panel}/{slug}/{token}.
 func (p *Panel[U]) ResetPasswordRouteSlug(slug string) *Panel[U] {
-	p.checks.sets("ResetPasswordRouteSlug")
-	p.account.resetPasswordSlug = p.accountSlug(slug)
+	p.engine.checks.sets("ResetPasswordRouteSlug")
+	p.engine.account.resetPasswordSlug = p.engine.accountSlug(slug)
 
 	return p
 }
@@ -61,8 +63,8 @@ func (p *Panel[U]) ResetPasswordRouteSlug(slug string) *Panel[U] {
 // RegistrationRouteSlug sets the path segment of the sign-up page that
 // Registration offers, register unless set.
 func (p *Panel[U]) RegistrationRouteSlug(slug string) *Panel[U] {
-	p.checks.sets("RegistrationRouteSlug")
-	p.account.registrationSlug = p.accountSlug(slug)
+	p.engine.checks.sets("RegistrationRouteSlug")
+	p.engine.account.registrationSlug = p.engine.accountSlug(slug)
 
 	return p
 }
@@ -78,11 +80,11 @@ func (p *Panel[U]) RegistrationRouteSlug(slug string) *Panel[U] {
 // time it took. A throttled attempt answers at once, since the throttle
 // counts by address and login whether or not the account exists.
 func (p *Panel[U]) Timebox(budget time.Duration) *Panel[U] {
-	p.checks.sets("Timebox")
+	p.engine.checks.sets("Timebox")
 	if budget < time.Millisecond {
-		p.checks.problem(fmt.Errorf("the timebox %s isn't positive: give Timebox a millisecond or more", budget))
+		p.engine.checks.problem(fmt.Errorf("the timebox %s isn't positive: give Timebox a millisecond or more", budget))
 	}
-	p.account.timebox = budget
+	p.engine.account.timebox = budget
 
 	return p
 }
@@ -91,7 +93,7 @@ func (p *Panel[U]) Timebox(budget time.Duration) *Panel[U] {
 // password, which the password inputs of the panel's own forms have: the
 // login, the new password of a reset and the profile's password update.
 func (p *Panel[U]) WithoutRevealablePasswords() *Panel[U] {
-	p.account.withoutRevealablePasswords = true
+	p.engine.account.withoutRevealablePasswords = true
 
 	return p
 }
@@ -103,7 +105,7 @@ func (p *Panel[U]) WithoutRevealablePasswords() *Panel[U] {
 // auth.RedirectIntended, as it returns any guest that auth.Authenticate
 // stopped.
 func (p *Panel[U]) WithoutLogin() *Panel[U] {
-	p.account.withoutLogin = true
+	p.engine.account.withoutLogin = true
 
 	return p
 }
@@ -112,8 +114,8 @@ func (p *Panel[U]) WithoutLogin() *Panel[U] {
 // RegistrationRouteSlug sets another path, with page's form and the two
 // password fields that the panel adds.
 func (p *Panel[U]) Registration(page *accounts.Registration[U]) *Panel[U] {
-	p.checks.sets("Registration")
-	p.accounts.Registration = page
+	p.engine.checks.sets("Registration")
+	p.engine.accounts.Registration = page.BindRegistration()
 
 	return p
 }
@@ -129,10 +131,12 @@ func (p *Panel[U]) SocialLogin[PU interface {
 	*U
 	accounts.HasSocialLogin[U]
 }](providers ...*accounts.Provider) *Panel[U] {
-	p.checks.sets("SocialLogin")
-	p.accounts.SocialProviders = append([]*accounts.Provider{}, providers...)
-	p.accounts.FindForSocialLogin = func(ctx context.Context, profile *social.Profile) (*U, error) {
-		return PU(new(U)).FindForSocialLogin(ctx, profile)
+	p.engine.checks.sets("SocialLogin")
+	p.engine.accounts.SocialProviders = append([]*accounts.Provider{}, providers...)
+	p.engine.accounts.FindForSocialLogin = func(ctx context.Context, profile *social.Profile) (auth.Authenticatable, error) {
+		user, err := PU(new(U)).FindForSocialLogin(ctx, profile)
+
+		return users.Held(user), err
 	}
 
 	return p
@@ -141,7 +145,7 @@ func (p *Panel[U]) SocialLogin[PU interface {
 // GuestAccess opens the resources' lists and View pages to guests, under
 // each resource's guest policies.
 func (p *Panel[U]) GuestAccess() *Panel[U] {
-	p.accounts.GuestAccess = true
+	p.engine.accounts.GuestAccess = true
 
 	return p
 }
@@ -150,7 +154,7 @@ func (p *Panel[U]) GuestAccess() *Panel[U] {
 // another user, through accounts.NewImpersonateAction's signed link, until
 // the banner's stop action returns them.
 func (p *Panel[U]) Impersonation() *Panel[U] {
-	p.accounts.Impersonation = true
+	p.engine.accounts.Impersonation = true
 
 	return p
 }
@@ -159,7 +163,7 @@ func (p *Panel[U]) Impersonation() *Panel[U] {
 // link that accounts.RequestEmailChange sends the new one, and sends the
 // old one a link that undoes the change.
 func (p *Panel[U]) EmailChangeVerification() *Panel[U] {
-	p.accounts.EmailChangeVerification = true
+	p.engine.accounts.EmailChangeVerification = true
 
 	return p
 }
@@ -167,13 +171,13 @@ func (p *Panel[U]) EmailChangeVerification() *Panel[U] {
 // PasswordConfirmation sets how long a user's password confirmation lasts,
 // three hours unless set, for the pages and actions that require one.
 func (p *Panel[U]) PasswordConfirmation(timeout time.Duration) *Panel[U] {
-	p.checks.sets("PasswordConfirmation")
-	p.accounts.ConfirmationTimeout = timeout
+	p.engine.checks.sets("PasswordConfirmation")
+	p.engine.accounts.ConfirmationTimeout = timeout
 
 	return p
 }
 
-func (p *Panel[U]) loginPath() string {
+func (p *panel) loginPath() string {
 	if p.account.withoutLogin {
 		return p.path
 	}
@@ -181,11 +185,11 @@ func (p *Panel[U]) loginPath() string {
 	return strings.TrimSuffix(p.path, "/") + "/" + p.loginSlug()
 }
 
-func (p *Panel[U]) loginURL(ctx context.Context) string {
+func (p *panel) loginURL(ctx context.Context) string {
 	return p.ownURL(ctx, p.loginPath())
 }
 
-func (p *Panel[U]) loginProblems() []error {
+func (p *panel) loginProblems() []error {
 	if !p.account.withoutLogin {
 		return nil
 	}
@@ -200,7 +204,7 @@ func (p *Panel[U]) loginProblems() []error {
 	return problems
 }
 
-func (p *Panel[U]) accountSlug(slug string) string {
+func (p *panel) accountSlug(slug string) string {
 	segment := slug != "" && strings.Trim(slug, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") == ""
 	if !segment {
 		p.checks.problem(fmt.Errorf("the login page's slug %q isn't one path segment of letters, digits, - and _", slug))
@@ -209,7 +213,7 @@ func (p *Panel[U]) accountSlug(slug string) string {
 	return slug
 }
 
-func (p *Panel[U]) loginSlug() string {
+func (p *panel) loginSlug() string {
 	if p.account.loginSlug == "" {
 		return "login"
 	}
@@ -217,7 +221,7 @@ func (p *Panel[U]) loginSlug() string {
 	return p.account.loginSlug
 }
 
-func (p *Panel[U]) requestPasswordResetSlug() string {
+func (p *panel) requestPasswordResetSlug() string {
 	if p.account.requestPasswordResetSlug == "" {
 		return "forgot-password"
 	}
@@ -225,7 +229,7 @@ func (p *Panel[U]) requestPasswordResetSlug() string {
 	return p.account.requestPasswordResetSlug
 }
 
-func (p *Panel[U]) resetPasswordSlug() string {
+func (p *panel) resetPasswordSlug() string {
 	if p.account.resetPasswordSlug == "" {
 		return "reset-password"
 	}
@@ -233,19 +237,19 @@ func (p *Panel[U]) resetPasswordSlug() string {
 	return p.account.resetPasswordSlug
 }
 
-func (p *Panel[U]) accountSlugs() []string {
+func (p *panel) accountSlugs() []string {
 	return []string{p.loginSlug(), p.requestPasswordResetSlug(), p.resetPasswordSlug(), p.registrationSlug()}
 }
 
-func (p *Panel[U]) registrationSlug() string {
+func (p *panel) registrationSlug() string {
 	return cmp.Or(p.account.registrationSlug, "register")
 }
 
-func (p *Panel[U]) accountProblems() []error {
+func (p *panel) accountProblems() []error {
 	return slices.Concat(p.passwordResetProblems(), p.emailVerificationProblems(), p.accountPageProblems(), p.loginProblems())
 }
 
-func (p *Panel[U]) revealable() *bool {
+func (p *panel) revealable() *bool {
 	if p.account.withoutRevealablePasswords {
 		return nil
 	}
@@ -253,7 +257,7 @@ func (p *Panel[U]) revealable() *bool {
 	return new(true)
 }
 
-func (p *Panel[U]) waitOut(ctx context.Context, started time.Time) {
+func (p *panel) waitOut(ctx context.Context, started time.Time) {
 	budget := p.account.timebox
 	if budget == 0 {
 		budget = defaultTimebox

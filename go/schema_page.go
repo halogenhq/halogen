@@ -247,15 +247,21 @@ type badgedPage interface {
 // PanelPage is a page that a panel registers beside its resources, such as
 // a *Page.
 type PanelPage[U auth.Authenticatable] interface {
+	panelPage(*Panel[U]) anyPage
+}
+
+type anyPage interface {
 	pageSlug() string
 	pageTitle(ctx context.Context) string
 	pageIcon() schema.Icon
 	boot() error
 	allows(ctx context.Context) error
 	navigationPage
-	routes(p *Panel[U], route *routing.Router)
+	routes(p *panel, route *routing.Router)
 	uploadField(ctx context.Context, path string) (bind.Input, error)
 }
+
+func (pg *Page[D, U]) panelPage(*Panel[U]) anyPage { return pg }
 
 func (pg *Page[D, U]) pageSlug() string { return pg.path() }
 
@@ -357,7 +363,7 @@ func (pg *Page[D, U]) navigationEntry(ctx context.Context, base string) (navigat
 	}}, true, nil
 }
 
-func (pg *Page[D, U]) routes(p *Panel[U], route *routing.Router) {
+func (pg *Page[D, U]) routes(p *panel, route *routing.Router) {
 	path, name := "/"+pg.path(), dotted(pg.path())
 	route.Get(path, func(r *web.Request) *web.Response { return pg.show(p, r) }).Name(name + ".show")
 	if pg.submit != nil {
@@ -387,7 +393,7 @@ func (pg *Page[D, U]) mounted(ctx context.Context) (*D, error) {
 }
 
 // A password's value never reaches the page.
-func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
+func (pg *Page[D, U]) show(p *panel, r *web.Request) *web.Response {
 	if err := pg.allows(r); err != nil {
 		return web.Fail(err)
 	}
@@ -440,7 +446,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		EntryURLs:    map[string]string{},
 		FileURLs:     schema.FileURLs{},
 		DownloadURLs: schema.FileURLs{},
-		IsProfile:    p.profile == PanelPage[U](pg),
+		IsProfile:    p.profile == anyPage(pg),
 	}
 	if err := p.profileFactors(r, &props); err != nil {
 		return web.Fail(err)
@@ -551,7 +557,7 @@ func (pg *Page[D, U]) showEntries(ctx context.Context, data *D, record schema.Re
 	return nil
 }
 
-func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
+func (pg *Page[D, U]) update(p *panel, r *web.Request) *web.Response {
 	if err := pg.allows(r); err != nil {
 		return web.Fail(err)
 	}
@@ -624,7 +630,7 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(p, r, err)
 	}
-	if PanelPage[U](pg) == p.profile {
+	if anyPage(pg) == p.profile {
 		p.askVerificationLink(r)
 	}
 	if notification == nil {
@@ -648,7 +654,7 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	return web.RedirectRoute(p.routeName(pg.path(), "show"), routeParams(r)...)
 }
 
-func (pg *Page[D, U]) failed(p *Panel[U], r *web.Request, err error) *web.Response {
+func (pg *Page[D, U]) failed(p *panel, r *web.Request, err error) *web.Response {
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		p.throttledToast(r, tooMany)
 		return web.Fail(err)
@@ -678,7 +684,7 @@ func (pg *Page[D, U]) uploadField(ctx context.Context, path string) (bind.Input,
 	return upload.FieldAt(ctx, pg.inputs, path, pg.operation(data != nil, true))
 }
 
-func (p *Panel[U]) throttledToast(ctx context.Context, tooMany *rate.TooManyAttemptsError) {
+func (p *panel) throttledToast(ctx context.Context, tooMany *rate.TooManyAttemptsError) {
 	seconds := strconv.FormatInt(int64(max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)), 10)
 	NewNotification(p.trans(ctx, "actions.throttled.title", nil)).
 		Body(p.trans(ctx, "actions.throttled.body", map[string]string{"seconds": seconds})).
@@ -689,7 +695,9 @@ func (p *Panel[U]) throttledToast(ctx context.Context, tooMany *rate.TooManyAtte
 // Pages adds the schema pages, each at its slug under the panel, with an
 // item in the sidebar unless it opts out.
 func (p *Panel[U]) Pages(pages ...PanelPage[U]) *Panel[U] {
-	p.pages = append(p.pages, pages...)
+	for _, page := range pages {
+		p.engine.pages = append(p.engine.pages, page.panelPage(p))
+	}
 
 	return p
 }
@@ -700,13 +708,13 @@ func (p *Panel[U]) Pages(pages ...PanelPage[U]) *Panel[U] {
 // user's password, which asks for the current one and logs the user out of
 // their other sessions.
 func (p *Panel[U]) Profile(page PanelPage[U]) *Panel[U] {
-	p.checks.sets("Profile")
-	p.profile = page
+	p.engine.checks.sets("Profile")
+	p.engine.profile = page.panelPage(p)
 
 	return p.Pages(page)
 }
 
-func (p *Panel[U]) pageProblems() []error {
+func (p *panel) pageProblems() []error {
 	var problems []error
 	taken := p.accountSlugs()
 	for _, resource := range p.resources {
@@ -727,13 +735,13 @@ func (p *Panel[U]) pageProblems() []error {
 	return problems
 }
 
-func (p *Panel[U]) pageRoutes(route *routing.Router) {
+func (p *panel) pageRoutes(route *routing.Router) {
 	for _, page := range p.pages {
 		page.routes(p, route)
 	}
 }
 
-func (p *Panel[U]) pageBySlug(slug string) PanelPage[U] {
+func (p *panel) pageBySlug(slug string) anyPage {
 	for _, page := range p.pages {
 		if page.pageSlug() == slug {
 			return page
@@ -743,7 +751,7 @@ func (p *Panel[U]) pageBySlug(slug string) PanelPage[U] {
 	return nil
 }
 
-func (p *Panel[U]) profileItem(ctx context.Context, base string) (schema.MenuItem, bool, error) {
+func (p *panel) profileItem(ctx context.Context, base string) (schema.MenuItem, bool, error) {
 	if p.profile == nil {
 		return schema.MenuItem{}, false, nil
 	}
@@ -756,6 +764,6 @@ func (p *Panel[U]) profileItem(ctx context.Context, base string) (schema.MenuIte
 }
 
 // The user menu leads to the profile, and the tenant menu to the tenant's pages.
-func (p *Panel[U]) sidebarPages() []PanelPage[U] {
-	return slices.DeleteFunc(slices.Clone(p.pages), func(page PanelPage[U]) bool { return page == p.profile || p.isTenantPage(page) })
+func (p *panel) sidebarPages() []anyPage {
+	return slices.DeleteFunc(slices.Clone(p.pages), func(page anyPage) bool { return page == p.profile || p.isTenantPage(page) })
 }

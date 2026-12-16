@@ -19,17 +19,17 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func (p *Panel[U]) profileFactors(r *web.Request, props *pages.PagesShow) error {
+func (p *panel) profileFactors(r *web.Request, props *pages.PagesShow) error {
 	if !props.IsProfile || p.factors == nil {
 		return nil
 	}
-	state, err := p.factorState(r, auth.User[U](r))
+	state, err := p.factorState(r, p.users.Current(r))
 	props.MultiFactorAuthentication = schema.NewNullable(state)
 
 	return err
 }
 
-func (p *Panel[U]) factorState(ctx context.Context, user *U) (schema.MultiFactorAuthenticationState, error) {
+func (p *panel) factorState(ctx context.Context, user auth.Authenticatable) (schema.MultiFactorAuthenticationState, error) {
 	state := p.factors.State(user)
 	providers, err := p.factorStates(ctx, user)
 	state.Providers = providers
@@ -37,8 +37,8 @@ func (p *Panel[U]) factorState(ctx context.Context, user *U) (schema.MultiFactor
 	return state, err
 }
 
-func (p *Panel[U]) showSetup(r *web.Request) *web.Response {
-	user := auth.User[U](r)
+func (p *panel) showSetup(r *web.Request) *web.Response {
+	user := p.users.Current(r)
 	state, err := p.factorState(r, user)
 	if err != nil {
 		return web.Fail(err)
@@ -58,13 +58,13 @@ func (p *Panel[U]) showSetup(r *web.Request) *web.Response {
 	return pages.RenderInBrowser(r, props)
 }
 
-func (p *Panel[U]) createAuthenticator(r *web.Request) *web.Response {
-	user := auth.User[U](r)
+func (p *panel) createAuthenticator(r *web.Request) *web.Response {
+	user := p.users.Current(r)
 	if p.factors.State(user).App.IsEnabled {
 		return web.Fail(web.Errorf(http.StatusConflict, "Conflict"))
 	}
 	account := auth.ID(r)
-	if recipient, ok := any(user).(mail.Recipient); ok {
+	if recipient, ok := user.(mail.Recipient); ok {
 		account = recipient.MailAddress().Email
 	}
 	secret, link, err := p.factors.AppSecret(p.brandName, account)
@@ -77,8 +77,8 @@ func (p *Panel[U]) createAuthenticator(r *web.Request) *web.Response {
 	return web.JSON(map[string]string{"secret": secret, "url": link}).WithHeader("Cache-Control", "no-store")
 }
 
-func (p *Panel[U]) manageAuthenticator(r *web.Request) *web.Response {
-	user := auth.User[U](r)
+func (p *panel) manageAuthenticator(r *web.Request) *web.Response {
+	user := p.users.Current(r)
 	state := p.factors.State(user).App
 	replace := strings.HasSuffix(r.URL.Path, "/recovery-codes")
 	disable := r.Method == http.MethodDelete
@@ -132,7 +132,7 @@ func (p *Panel[U]) manageAuthenticator(r *web.Request) *web.Response {
 		if !ok {
 			return p.invalidFactor(r, false)
 		}
-		accountflows.Pass(r, *user)
+		accountflows.Pass(r, user)
 	}
 	if len(codes) > 0 {
 		inertia.Flash(r, "recoveryCodes", codes)
@@ -141,24 +141,24 @@ func (p *Panel[U]) manageAuthenticator(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-func (p *Panel[U]) sendEmailCode(r *web.Request) *web.Response {
-	return p.mailCode(r, auth.User[U](r))
+func (p *panel) sendEmailCode(r *web.Request) *web.Response {
+	return p.mailCode(r, p.users.Current(r))
 }
 
-func (p *Panel[U]) mailCode(r *web.Request, user *U) *web.Response {
+func (p *panel) mailCode(r *web.Request, user auth.Authenticatable) *web.Response {
 	if err := p.factors.SendEmailCode(r, p.path, user); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			p.throttledToast(r, tooMany)
 		}
 		return web.Fail(err)
 	}
-	accountflows.MarkPrepared(r, *user)
+	accountflows.MarkPrepared(r, user)
 	NewNotification(p.trans(r, "auth.multi_factor.challenge.code_sent", nil)).Status(schema.StatusSuccess).send(r)
 	return web.Back()
 }
 
-func (p *Panel[U]) manageEmail(r *web.Request) *web.Response {
-	user := auth.User[U](r)
+func (p *panel) manageEmail(r *web.Request) *web.Response {
+	user := p.users.Current(r)
 	enable := r.Method != http.MethodDelete
 	if p.factors.State(user).Email.IsEnabled == enable {
 		return web.Back()
@@ -179,7 +179,7 @@ func (p *Panel[U]) manageEmail(r *web.Request) *web.Response {
 	}
 	key := "auth.multi_factor.email.disabled"
 	if enable {
-		accountflows.Pass(r, *user)
+		accountflows.Pass(r, user)
 		key = "auth.multi_factor.email.enabled"
 	}
 	NewNotification(p.trans(r, key, nil)).Status(schema.StatusSuccess).send(r)

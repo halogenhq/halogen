@@ -60,6 +60,10 @@ func (info PanelInfo) HasPlugin(id string) bool {
 // Info returns what a boot callback and the generators read of the panel,
 // with its locales once Check has resolved them.
 func (p *Panel[U]) Info() PanelInfo {
+	return p.engine.Info()
+}
+
+func (p *panel) Info() PanelInfo {
 	info := PanelInfo{
 		ID:        p.id,
 		Path:      p.path,
@@ -68,7 +72,7 @@ func (p *Panel[U]) Info() PanelInfo {
 		Renderer:  p.renderer,
 		Locale:    p.languages.panelLocale,
 		Resources: make([]Labels, len(p.resources)),
-		Plugins:   p.PluginIDs(),
+		Plugins:   p.pluginIDs(),
 	}
 	for i, resource := range p.resources {
 		info.Resources[i] = resource.Labels()
@@ -101,17 +105,17 @@ func (p *Panel[U]) Info() PanelInfo {
 // request's panel, or without one every panel of the application, has no
 // plugin of type P.
 func PluginOf[P any](ctx context.Context) (P, error) {
-	if panel, ok := ctx.Value(panelKey{}).(requestPanel); ok {
+	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
 		if plugin, ok := pluginIn[P](panel.pluginValues()); ok {
 			return plugin, nil
 		}
 		var none P
 
-		return none, fmt.Errorf("halogen: the %s panel has no plugin of type %s", panel.panelID(), reflect.TypeFor[P]())
+		return none, fmt.Errorf("halogen: the %s panel has no plugin of type %s", panel.id, reflect.TypeFor[P]())
 	}
-	for _, panel := range registry.From(ctx).All() {
-		if holder, ok := panel.(pluginHolder); ok {
-			if plugin, ok := pluginIn[P](holder.pluginValues()); ok {
+	for _, other := range registry.From(ctx).All() {
+		if registered, ok := other.(*panel); ok {
+			if plugin, ok := pluginIn[P](registered.pluginValues()); ok {
 				return plugin, nil
 			}
 		}
@@ -121,11 +125,7 @@ func PluginOf[P any](ctx context.Context) (P, error) {
 	return none, fmt.Errorf("halogen: no panel of the application has a plugin of type %s", reflect.TypeFor[P]())
 }
 
-type pluginHolder interface {
-	pluginValues() []any
-}
-
-func (p *Panel[U]) installPlugins(app *laravel.Registrar) error {
+func (p *panel) installPlugins(app *laravel.Registrar) error {
 	for _, plugin := range p.checks.plugins {
 		installer, ok := plugin.value.(PluginInstaller)
 		if !ok || !registry.For(app).Install(plugin.id) {

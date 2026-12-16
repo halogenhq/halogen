@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	laravel "go.laravel.com"
-	"go.laravel.com/auth"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -157,41 +156,41 @@ func (r *Resource[M, U]) authorizeTransfer(ctx context.Context, builtin bind.Bui
 	return r.authorizeExport(ctx)
 }
 
-type transfers[U auth.Authenticatable] interface {
-	storeExport(p *Panel[U], req *web.Request) *web.Response
-	streamExport(p *Panel[U], req *web.Request) *web.Response
-	downloadExport(p *Panel[U], req *web.Request) *web.Response
-	planExport(ctx context.Context, p *Panel[U], export *queuedExport) error
-	writeExportRange(ctx context.Context, p *Panel[U], export *queuedExport, index int) error
-	finishExport(ctx context.Context, p *Panel[U], export *queuedExport) error
-	importExample(p *Panel[U], req *web.Request) *web.Response
-	storeImport(p *Panel[U], req *web.Request) *web.Response
-	importFailures(p *Panel[U], req *web.Request) *web.Response
-	retryImport(p *Panel[U], req *web.Request) *web.Response
-	importChunk(ctx context.Context, p *Panel[U], run *queuedImport, chunk int) error
-	importOne(ctx context.Context, p *Panel[U], at origin, headers, cells []string, mapping map[string]*string) (bool, string, error)
-	finishImport(ctx context.Context, p *Panel[U], run *queuedImport) error
-	exportFiles(p *Panel[U]) files.Storage
+type transfers interface {
+	storeExport(p *panel, req *web.Request) *web.Response
+	streamExport(p *panel, req *web.Request) *web.Response
+	downloadExport(p *panel, req *web.Request) *web.Response
+	planExport(ctx context.Context, p *panel, export *queuedExport) error
+	writeExportRange(ctx context.Context, p *panel, export *queuedExport, index int) error
+	finishExport(ctx context.Context, p *panel, export *queuedExport) error
+	importExample(p *panel, req *web.Request) *web.Response
+	storeImport(p *panel, req *web.Request) *web.Response
+	importFailures(p *panel, req *web.Request) *web.Response
+	retryImport(p *panel, req *web.Request) *web.Response
+	importChunk(ctx context.Context, p *panel, run *queuedImport, chunk int) error
+	importOne(ctx context.Context, p *panel, at origin, headers, cells []string, mapping map[string]*string) (bool, string, error)
+	finishImport(ctx context.Context, p *panel, run *queuedImport) error
+	exportFiles(p *panel) files.Storage
 }
 
-func (p *Panel[U]) transferRoutes(route *routing.Router, pages *resourcePages[U]) {
+func (p *panel) transferRoutes(route *routing.Router, pages *resourcePages) {
 	resource := pages.resource
-	_, ok := resource.(transfers[U])
+	_, ok := resource.(transfers)
 	if !ok {
 		p.recordPageRoutes(route, pages, nil)
 		return
 	}
 	handle := pages.transferHandler(false)
 	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
-		route.Post("/exports", pages.refusingReadOnly(string(bind.BuiltinExport), handle(transfers[U].storeExport))).Name("store")
-		route.Get("/exports/streams/{token}", handle(transfers[U].streamExport)).Name("stream")
+		route.Post("/exports", pages.refusingReadOnly(string(bind.BuiltinExport), handle(transfers.storeExport))).Name("store")
+		route.Get("/exports/streams/{token}", handle(transfers.streamExport)).Name("stream")
 	})
-	p.recordPageRoutes(route, pages, handle(transfers[U].downloadExport))
+	p.recordPageRoutes(route, pages, handle(transfers.downloadExport))
 	route.Name(importsRoute + ".").Group(func(route *routing.Router) {
-		route.Get("/imports/example", handle(transfers[U].importExample)).Name("example")
-		p.importRoute(route.Post("/imports", handle(transfers[U].storeImport)).Name("store"), resource)
-		route.Get("/imports/{import}/failures", handle(transfers[U].importFailures)).Name("failures")
-		route.Post("/imports/retry/{import}", handle(transfers[U].retryImport)).Name("retry")
+		route.Get("/imports/example", handle(transfers.importExample)).Name("example")
+		p.importRoute(route.Post("/imports", handle(transfers.storeImport)).Name("store"), resource)
+		route.Get("/imports/{import}/failures", handle(transfers.importFailures)).Name("failures")
+		route.Post("/imports/retry/{import}", handle(transfers.retryImport)).Name("retry")
 	})
 }
 
@@ -200,7 +199,7 @@ const (
 	importsRoute = "imports"
 )
 
-func (p *Panel[U]) importRoute(route *routing.Route, resource anyResource) {
+func (p *panel) importRoute(route *routing.Route, resource anyResource) {
 	if limit := resource.importBytes(); limit > 0 {
 		route.Limits(web.Limits{Uploads: limit + 1<<20})
 	}
@@ -234,39 +233,37 @@ func (r *Resource[M, U]) importBytes() int64 {
 	return r.imports.MaxBytes
 }
 
-func (p *Panel[U]) registerTransfers(app *laravel.Registrar) {
-	app.Jobs(queuedRunChunk[U]{}, queuedRunFinished[U]{}, queuedRunFinish[U]{})
-	if !slices.ContainsFunc(p.resources, func(resource resourceFor[U]) bool { return resource.hasTransfers() }) {
-		return
+func (p *panel) registerTransfers(app *laravel.Registrar) {
+	p.jobs.register(app)
+	if slices.ContainsFunc(p.resources, func(resource anyResource) bool { return resource.hasTransfers() }) {
+		p.jobs.registerTransfers(app)
 	}
-	app.Jobs(exportPlan[U]{}, exportRange[U]{}, exportDone[U]{}, exportFinish[U]{}, importChunk[U]{}, importBatchFinished{})
-	app.Workflows(importWorkflow[U]{})
 }
 
 // The jobs of the queued work find their panel by its ID.
-func registeredPanel(ctx context.Context, id string) (registry.Panel, error) {
-	found, ok := registry.From(ctx).Find(id)
+func registeredPanel(ctx context.Context, id string) (*panel, error) {
+	found, _ := registry.From(ctx).Find(id)
+	p, ok := found.(*panel)
 	if !ok {
 		return nil, fmt.Errorf("halogen: the application has no %s panel", id)
-	}
-
-	return found, nil
-}
-
-func panelFor[U auth.Authenticatable](ctx context.Context, id string) (*Panel[U], error) {
-	found, err := registeredPanel(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	p, ok := found.(*Panel[U])
-	if !ok {
-		return nil, fmt.Errorf("halogen: the %s panel's users aren't %s", id, reflect.TypeFor[U]())
 	}
 
 	return p, nil
 }
 
-func (p *Panel[U]) transferRoute(at origin, verb string) string {
+func panelFor(ctx context.Context, id string, user reflect.Type) (*panel, error) {
+	p, err := registeredPanel(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if p.users.Type() != user {
+		return nil, fmt.Errorf("halogen: the %s panel's users aren't %s", id, user)
+	}
+
+	return p, nil
+}
+
+func (p *panel) transferRoute(at origin, verb string) string {
 	if at.Relation != "" {
 		verb = "relations." + verb
 	}
@@ -274,10 +271,8 @@ func (p *Panel[U]) transferRoute(at origin, verb string) string {
 	return p.routeName(at.Resource, verb)
 }
 
-func (p *Panel[U]) panelID() string { return p.id }
-
-func (p *Panel[U]) managerTransfers(at origin) (transfers[U], bool) {
-	pages := &resourcePages[U]{panel: p, resource: p.transferResource(at)}
+func (p *panel) managerTransfers(at origin) (transfers, bool) {
+	pages := &resourcePages{panel: p, resource: p.transferResource(at)}
 	if pages.resource == nil {
 		return nil, false
 	}
@@ -290,12 +285,12 @@ func (p *Panel[U]) managerTransfers(at origin) (transfers[U], bool) {
 	if !ok {
 		return nil, false
 	}
-	resource, ok := manager.unbound(related).(transfers[U])
+	resource, ok := manager.unbound(related).(transfers)
 
 	return resource, ok
 }
 
-func (pg *resourcePages[U]) managedTransfers(r *web.Request, relation string) (transfers[U], error) {
+func (pg *resourcePages) managedTransfers(r *web.Request, relation string) (transfers, error) {
 	mp, err := pg.bindManagerNamed(r, relation, recordEdit)
 	if err != nil {
 		return nil, err
@@ -311,16 +306,16 @@ func (r *Resource[M, U]) placeTransfers(at origin) {
 	r.relation.at = at
 }
 
-func (p *Panel[U]) relationTransferRoutes(route *routing.Router, pages *resourcePages[U]) {
+func (p *panel) relationTransferRoutes(route *routing.Router, pages *resourcePages) {
 	handle := pages.transferHandler(true)
 	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
-		route.Post("/exports", handle(transfers[U].storeExport)).Name("store")
-		route.Get("/exports/streams/{token}", handle(transfers[U].streamExport)).Name("stream")
-		route.Get("/{exports}/{file}", handle(transfers[U].downloadExport)).Name("show").Where("exports", routing.In("exports"))
+		route.Post("/exports", handle(transfers.storeExport)).Name("store")
+		route.Get("/exports/streams/{token}", handle(transfers.streamExport)).Name("stream")
+		route.Get("/{exports}/{file}", handle(transfers.downloadExport)).Name("show").Where("exports", routing.In("exports"))
 	})
 	route.Name(importsRoute + ".").Group(func(route *routing.Router) {
-		route.Get("/imports/example", handle(transfers[U].importExample)).Name("example")
-		store := route.Post("/imports", handle(transfers[U].storeImport)).Name("store")
+		route.Get("/imports/example", handle(transfers.importExample)).Name("example")
+		store := route.Post("/imports", handle(transfers.storeImport)).Name("store")
 		var largest int64
 		for _, entry := range pages.registeredManagers() {
 			if related, ok := p.resourceOf(entry.manager.relatedModel()); ok {
@@ -332,8 +327,8 @@ func (p *Panel[U]) relationTransferRoutes(route *routing.Router, pages *resource
 		if largest > 0 {
 			store.Limits(web.Limits{Uploads: largest + 1<<20})
 		}
-		route.Get("/imports/{import}/failures", handle(transfers[U].importFailures)).Name("failures")
-		route.Post("/imports/retry/{import}", handle(transfers[U].retryImport)).Name("retry")
+		route.Get("/imports/{import}/failures", handle(transfers.importFailures)).Name("failures")
+		route.Post("/imports/retry/{import}", handle(transfers.retryImport)).Name("retry")
 	})
 }
 

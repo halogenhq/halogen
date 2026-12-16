@@ -24,39 +24,30 @@ type PanelResource[U auth.Authenticatable] interface {
 	// Labels returns the resource's slug, the segment of its URLs, and its
 	// labels, whose In reads a catalog's in a request's locale.
 	Labels() Labels
-	panelResource() resourceFor[U]
+	panelResource(*Panel[U]) anyResource
 }
 
-func (r *Resource[M, U]) panelResource() resourceFor[U] {
+func (r *Resource[M, U]) panelResource(*Panel[U]) anyResource {
 	return r
 }
 
-type storedRuntime interface {
-	storedResource() anyResource
+// hostDeclared is what a host names a resource or a page by where a setter takes one of any type.
+type hostDeclared interface {
+	declared() any
+}
+
+func engineOf(value any) any {
+	if value, ok := value.(hostDeclared); ok {
+		return value.declared()
+	}
+
+	return value
 }
 
 func runtimeOf(value any) (anyResource, bool) {
-	switch value := value.(type) {
-	case anyResource:
-		return value, true
-	case storedRuntime:
-		return value.storedResource(), true
-	}
+	resource, ok := engineOf(value).(anyResource)
 
-	return nil, false
-}
-
-type resourceFor[U auth.Authenticatable] interface {
-	anyResource
-	subPages() []subPage[U]
-	recordPages() []anyRecordPage[U]
-	resourceChecks() []abilityCheck[U]
-	originAt(req *web.Request, p *Panel[U]) origin
-	transfers[U]
-	parent() resourceFor[U]
-	// A bound nested resource's parent, its record, the record's route key and the resource's own slug.
-	parentRecord() (resourceFor[U], any, string, string)
-	nestUnder(ctx context.Context, base, key string) (resourceFor[U], error)
+	return resource, ok
 }
 
 // A record crosses it as an any, which holds the resource's *M.
@@ -203,6 +194,16 @@ type anyResource interface {
 	developmentSchema(ctx context.Context) (schema.Resource, error)
 	infolistFor(ctx context.Context) (*schema.Infolist, error)
 	componentAbilities() []development.ComponentAbility
+
+	subPages() []subPage
+	recordPages() []anyRecordPage
+	resourceChecks() []abilityCheck
+	originAt(req *web.Request, p *panel) origin
+	transfers
+	parent() anyResource
+	// A bound nested resource's parent, its record, the record's route key and the resource's own slug.
+	parentRecord() (anyResource, any, string, string)
+	nestUnder(ctx context.Context, base, key string) (anyResource, error)
 }
 
 type recordList struct {

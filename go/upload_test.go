@@ -53,17 +53,17 @@ func TestAPublicFilesDiskStopsTheBootWithoutItsOptIn(t *testing.T) {
 	}
 
 	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
-	if problems := panel.filesDiskProblems(filesystems); len(problems) != 0 {
+	if problems := panel.engine.filesDiskProblems(filesystems); len(problems) != 0 {
 		t.Errorf("the default local disk fails the boot: %v", problems)
 	}
 	panel.FilesDisk("public")
-	if problems := panel.filesDiskProblems(filesystems); len(problems) != 1 || !strings.Contains(problems[0].Error(), "the panel's files disk is public, a public disk") {
+	if problems := panel.engine.filesDiskProblems(filesystems); len(problems) != 1 || !strings.Contains(problems[0].Error(), "the panel's files disk is public, a public disk") {
 		t.Errorf("the problems are %v", problems)
 	}
-	if problems := panel.AllowPublicFilesDisk().filesDiskProblems(filesystems); len(problems) != 0 {
+	if problems := panel.AllowPublicFilesDisk().engine.filesDiskProblems(filesystems); len(problems) != 0 {
 		t.Errorf("the opt-in leaves %v", problems)
 	}
-	if problems := panel.FilesDisk("archive").filesDiskProblems(filesystems); len(problems) != 1 || !strings.Contains(problems[0].Error(), "archive, which the configuration's Filesystems.Disks doesn't have") {
+	if problems := panel.FilesDisk("archive").engine.filesDiskProblems(filesystems); len(problems) != 1 || !strings.Contains(problems[0].Error(), "archive, which the configuration's Filesystems.Disks doesn't have") {
 		t.Errorf("the problems are %v", problems)
 	}
 }

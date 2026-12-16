@@ -20,7 +20,7 @@ func TestADeniedFormActionShowsItsDenialOnlyWhereItSaysSo(t *testing.T) {
 		{Schema: schema.FormAction{Action: schema.Action{Name: "clear"}}, Handle: nilHandle, Authorize: denied, Denied: bind.DeniedNotification},
 		{Schema: schema.FormAction{Action: schema.Action{Name: "check"}}, Handle: nilHandle, Authorize: denied},
 	}
-	pages := &resourcePages[storyUser]{resource: resource}
+	pages := &resourcePages{resource: resource}
 
 	states, err := pages.formActionStates(submit(http.MethodGet, ""), schema.OperationCreate, nil)
 	if err != nil {

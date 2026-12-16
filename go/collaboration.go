@@ -73,8 +73,8 @@ type panelCollaboration struct {
 // The prune deletes a draft left idle for 30 days, unless
 // CollaborationDraftRetention says otherwise.
 func (p *Panel[U]) CollaborationDrafts(drafts CollaborationDraftStore) *Panel[U] {
-	p.checks.sets("CollaborationDrafts")
-	p.collaboration.drafts = storeOrNone(drafts)
+	p.engine.checks.sets("CollaborationDrafts")
+	p.engine.collaboration.drafts = storeOrNone(drafts)
 
 	return p
 }
@@ -82,16 +82,16 @@ func (p *Panel[U]) CollaborationDrafts(drafts CollaborationDraftStore) *Panel[U]
 // CollaborationDraftRetention sets how long a draft stays without an edit
 // before the prune deletes it, 30 days unless set.
 func (p *Panel[U]) CollaborationDraftRetention(retention time.Duration) *Panel[U] {
-	p.checks.sets("CollaborationDraftRetention")
-	if p.collaboration.drafts == nil || retention <= 0 {
-		p.checks.problem(errors.New("CollaborationDraftRetention needs CollaborationDrafts and a positive duration"))
+	p.engine.checks.sets("CollaborationDraftRetention")
+	if p.engine.collaboration.drafts == nil || retention <= 0 {
+		p.engine.checks.problem(errors.New("CollaborationDraftRetention needs CollaborationDrafts and a positive duration"))
 	}
-	p.collaboration.retention = retention
+	p.engine.collaboration.retention = retention
 
 	return p
 }
 
-func (p *Panel[U]) collaborationProblems(booted map[anyResource]bool) []error {
+func (p *panel) collaborationProblems(booted map[anyResource]bool) []error {
 	if p.collaboration.drafts != nil {
 		return nil
 	}
@@ -108,7 +108,7 @@ func (p *Panel[U]) collaborationProblems(booted map[anyResource]bool) []error {
 	return problems
 }
 
-func (p *Panel[U]) pruneDrafts(ctx context.Context) error {
+func (p *panel) pruneDrafts(ctx context.Context) error {
 	if p.collaboration.drafts == nil {
 		return nil
 	}
@@ -195,7 +195,7 @@ func cmpError(err, fallback error) error {
 	return fallback
 }
 
-func (p *Panel[U]) joinDocument(ctx context.Context, resource anyResource, routeKey, field string) (collaboration.Document, error) {
+func (p *panel) joinDocument(ctx context.Context, resource anyResource, routeKey, field string) (collaboration.Document, error) {
 	if p.collaboration.drafts == nil {
 		return collaboration.Document{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
@@ -204,7 +204,7 @@ func (p *Panel[U]) joinDocument(ctx context.Context, resource anyResource, route
 	return collaboration.Document{Panel: p.path, Resource: resource.Labels().Slug, Key: key, Field: field}, err
 }
 
-func (p *Panel[U]) collaborationRoutes(route *routing.Router, pages *resourcePages[U]) {
+func (p *panel) collaborationRoutes(route *routing.Router, pages *resourcePages) {
 	if p.collaboration.drafts == nil || len(pages.resource.collaborativeFields()) == 0 {
 		return
 	}
@@ -226,7 +226,7 @@ func (p *Panel[U]) collaborationRoutes(route *routing.Router, pages *resourcePag
 	route.Post("/{record}/fields/{field}/collaboration", in(p.syncDraft)).Name("fields.collaboration.update")
 }
 
-func (p *Panel[U]) showDraft(r *web.Request, document collaboration.Document) *web.Response {
+func (p *panel) showDraft(r *web.Request, document collaboration.Document) *web.Response {
 	draft, err := p.collaboration.drafts.Find(r, document)
 	if err != nil {
 		return web.Fail(err)
@@ -252,7 +252,7 @@ func (p *Panel[U]) showDraft(r *web.Request, document collaboration.Document) *w
 	return web.JSON(schema.CollaborationSync{Update: new(base64.StdEncoding.EncodeToString(update))})
 }
 
-func (p *Panel[U]) syncDraft(r *web.Request, document collaboration.Document) *web.Response {
+func (p *panel) syncDraft(r *web.Request, document collaboration.Document) *web.Response {
 	sent, err := r.JSON[schema.CollaborationUpdate]()
 	if err != nil {
 		return web.Fail(drafts.InvalidUpdate())
@@ -281,7 +281,7 @@ func (p *Panel[U]) syncDraft(r *web.Request, document collaboration.Document) *w
 }
 
 // A relay that fails is reported, and the browsers catch up as they next sync.
-func (p *Panel[U]) relay(ctx context.Context, document collaboration.Document, update []byte) {
+func (p *panel) relay(ctx context.Context, document collaboration.Document, update []byte) {
 	relayed := schema.CollaborationUpdated{}
 	if len(update) <= maxRelayed {
 		relayed.Update = new(base64.StdEncoding.EncodeToString(update))
@@ -298,7 +298,7 @@ func collaborationChannel(path, tenant, slug, key, field string) string {
 }
 
 // A nested resource's channel names its path under the parent record, which the user must be able to view.
-func (p *Panel[U]) mayJoinChannel(r *web.Request) (bool, error) {
+func (p *panel) mayJoinChannel(r *web.Request) (bool, error) {
 	if !isCurrentTenant(r) {
 		return false, nil
 	}
@@ -328,7 +328,7 @@ func (p *Panel[U]) mayJoinChannel(r *web.Request) (bool, error) {
 	return err == nil && document.Key == r.PathValue("key"), err
 }
 
-func (p *Panel[U]) uploadDocument(r *web.Request, sent uploadRequest, field bind.Input) (string, error) {
+func (p *panel) uploadDocument(r *web.Request, sent uploadRequest, field bind.Input) (string, error) {
 	if _, onPage := sent.Page.Get(); !isCollaborative(field) || onPage || sent.Record == "" || sent.Action != "" {
 		return "", nil
 	}
@@ -342,7 +342,7 @@ func (p *Panel[U]) uploadDocument(r *web.Request, sent uploadRequest, field bind
 }
 
 // Swaps spent upload tokens for stored paths in each open editor; on failure the uploads stay for the next save.
-func (p *Panel[U]) settleAttachments(ctx context.Context, slug string, attached *upload.Attached) {
+func (p *panel) settleAttachments(ctx context.Context, slug string, attached *upload.Attached) {
 	for document, update := range drafts.Settle(ctx, p.collaboration.drafts, p.path, slug, attached) {
 		if p.broadcasting.isConnected() {
 			p.relay(ctx, document, update)

@@ -60,7 +60,7 @@ func TestAPanelsPruneKeepsTheFilesOfAnotherPanelOnTheSameDisk(t *testing.T) {
 	}
 	daysOld, archived := write("admin"), write("admin-archive")
 	prune := func() {
-		for _, panel := range []*Panel[storyUser]{daily, weekly} {
+		for _, panel := range []*panel{daily.engine, weekly.engine} {
 			if _, err := panel.Prune(ctx); err != nil {
 				t.Fatal(err)
 			}
@@ -149,15 +149,15 @@ func TestAFailedRowTellsTheUserWhatItsErrorsAuthorWroteForThem(t *testing.T) {
 	for _, debug := range []string{"false", "true"} {
 		client := laraveltest.New(t, laravel.Options{}, laraveltest.Env(map[string]string{"APP_DEBUG": debug}))
 		panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
-		if problems := panel.languages.boot(); len(problems) > 0 {
+		if problems := panel.engine.languages.boot(); len(problems) > 0 {
 			t.Fatal(problems)
 		}
 		req := submit(http.MethodPost, "{}").WithContext(client.Context())
 		resource := NewResource[story, storyUser]()
-		if reason, ok := resource.rowReason(req, panel, soldOut); !ok || reason != "Sold out" {
+		if reason, ok := resource.rowReason(req, panel.engine, soldOut); !ok || reason != "Sold out" {
 			t.Errorf("with APP_DEBUG=%s, a conflict's row tells %q", debug, reason)
 		}
-		if reason, ok := resource.rowReason(req, panel, locked); ok || strings.Contains(reason, "stock_levels") {
+		if reason, ok := resource.rowReason(req, panel.engine, locked); ok || strings.Contains(reason, "stock_levels") {
 			t.Errorf("with APP_DEBUG=%s, a server error's row tells %q", debug, reason)
 		}
 	}

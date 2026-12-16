@@ -152,7 +152,7 @@ func (r *Resource[M, U]) forceDelete(ctx context.Context, record any) error {
 	return r.dispatchDeleted(ctx, record.(*M), key)
 }
 
-func (pg *resourcePages[U]) recoverRecord(r *web.Request, a *bind.Action, record any) *web.Response {
+func (pg *resourcePages) recoverRecord(r *web.Request, a *bind.Action, record any) *web.Response {
 	err := db.Transaction(r, func(ctx context.Context) error {
 		current, err := pg.resource.(recordLocks).lockRecord(ctx, record)
 		if err != nil {
@@ -171,7 +171,7 @@ func (pg *resourcePages[U]) recoverRecord(r *web.Request, a *bind.Action, record
 	return web.Back()
 }
 
-func (pg *resourcePages[U]) runRecovery(ctx context.Context, a *bind.Action, record any, batch string) error {
+func (pg *resourcePages) runRecovery(ctx context.Context, a *bind.Action, record any, batch string) error {
 	before := snapshotOf(pg.resource, record)
 	var err error
 	if a.Builtin == bind.BuiltinRestore {
@@ -185,11 +185,11 @@ func (pg *resourcePages[U]) runRecovery(ctx context.Context, a *bind.Action, rec
 	return before.dispatch(ctx, record, pg.resource.Labels().Slug, "", a.Schema.Name, batch)
 }
 
-func (pg *resourcePages[U]) lockForRun(a *bind.Action) bool {
+func (pg *resourcePages) lockForRun(a *bind.Action) bool {
 	return a.Undoable || requiresVersion(a) || pg.resource != nil && pg.resource.hasSoftDeletes() && (a.Builtin == bind.BuiltinDelete || a.Builtin == bind.BuiltinRestore || a.Builtin == bind.BuiltinForceDelete)
 }
 
-func (pg *resourcePages[U]) deleteLocked(r *web.Request, writes anyResource, record any) error {
+func (pg *resourcePages) deleteLocked(r *web.Request, writes anyResource, record any) error {
 	if !pg.resource.hasSoftDeletes() {
 		return pg.transaction(r, func(r *web.Request) error { return pg.deleteWithEvent(r, writes, record, "delete", "") })
 	}

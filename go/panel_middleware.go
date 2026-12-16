@@ -11,7 +11,7 @@ import "go.laravel.com/web"
 // the CSRF check and the Content Security Policy, so it may read the
 // request's user, locale and nonce.
 func (p *Panel[U]) Middleware(middleware ...web.Middleware) *Panel[U] {
-	p.serving.middleware = append(p.serving.middleware, middleware...)
+	p.engine.serving.middleware = append(p.engine.serving.middleware, middleware...)
 
 	return p
 }
@@ -22,7 +22,7 @@ func (p *Panel[U]) Middleware(middleware ...web.Middleware) *Panel[U] {
 // panel with GuestAccess opens to guests. It runs inside the panel's
 // Middleware.
 func (p *Panel[U]) AuthMiddleware(middleware ...web.Middleware) *Panel[U] {
-	p.serving.authMiddleware = append(p.serving.authMiddleware, middleware...)
+	p.engine.serving.authMiddleware = append(p.engine.serving.authMiddleware, middleware...)
 
 	return p
 }

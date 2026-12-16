@@ -152,13 +152,13 @@ func (m *AssetModule) Stylesheets(paths ...string) *AssetModule {
 // none of the modules that it loads.
 func (p *Panel[U]) AssetModules(modules ...*AssetModule) *Panel[U] {
 	for _, module := range modules {
-		if p.checks.plugin != nil {
-			module.plugin = p.checks.plugin.id
+		if p.engine.checks.plugin != nil {
+			module.plugin = p.engine.checks.plugin.id
 		}
 		for _, problem := range module.problems() {
-			p.checks.problem(problem)
+			p.engine.checks.problem(problem)
 		}
-		p.look.modules = append(p.look.modules, module)
+		p.engine.look.modules = append(p.engine.look.modules, module)
 	}
 
 	return p
@@ -327,7 +327,7 @@ type panelAssets struct {
 	version          string
 }
 
-func (p *Panel[U]) loadedModules() []*AssetModule {
+func (p *panel) loadedModules() []*AssetModule {
 	if p.renderer == nil {
 		return p.look.modules
 	}
@@ -345,7 +345,7 @@ func (p *Panel[U]) loadedModules() []*AssetModule {
 	return loaded
 }
 
-func (p *Panel[U]) registerAssets(app *laravel.Registrar) error {
+func (p *panel) registerAssets(app *laravel.Registrar) error {
 	read, err := bundle.Read(p.rendererBundle.Assets, p.rendererBundle.Pages, p.rendererBundle.Extension)
 	if err != nil {
 		return fmt.Errorf("halogen: the %s panel's renderer %s: %w", p.id, p.rendererBundle.ID, err)
@@ -437,7 +437,7 @@ type renderedComponent struct {
 	plugin    string
 }
 
-func (p *Panel[U]) renderedComponents(booted map[anyResource]bool) []renderedComponent {
+func (p *panel) renderedComponents(booted map[anyResource]bool) []renderedComponent {
 	var rendered []renderedComponent
 	for i, resource := range p.resources {
 		if !booted[resource] {
@@ -486,7 +486,7 @@ func (m *AssetModule) lists(component string, isPage bool) bool {
 	return slices.Contains(m.components, component)
 }
 
-func (p *Panel[U]) moduleProblems(booted map[anyResource]bool) []error {
+func (p *panel) moduleProblems(booted map[anyResource]bool) []error {
 	var problems []error
 	for _, module := range p.look.modules {
 		if module.plugin != "" {
@@ -534,7 +534,7 @@ func (p *Panel[U]) moduleProblems(booted map[anyResource]bool) []error {
 	return problems
 }
 
-func (p *Panel[U]) pluginRenderProblems(rendered renderedComponent, method string) []error {
+func (p *panel) pluginRenderProblems(rendered renderedComponent, method string) []error {
 	var own []*AssetModule
 	for _, module := range p.look.modules {
 		if module.plugin == rendered.plugin {
@@ -561,7 +561,7 @@ func (p *Panel[U]) pluginRenderProblems(rendered renderedComponent, method strin
 	return []error{fmt.Errorf("halogen: %s renders the component %s, which none of the plugin's asset modules for the renderer %s or for custom elements lists: register it in one, and list it, as in NewAssetModule(renderer, url).%s(%q) or NewAssetModule(halogen.CustomElements{}, url).%s(%q)", rendered.owner, rendered.component, renderer, method, rendered.component, method, rendered.component)}
 }
 
-func (p *Panel[U]) listedTwice(loaded []*AssetModule) []error {
+func (p *panel) listedTwice(loaded []*AssetModule) []error {
 	var problems []error
 	seen := map[string]*AssetModule{}
 	for _, module := range loaded {
@@ -580,7 +580,7 @@ func (p *Panel[U]) listedTwice(loaded []*AssetModule) []error {
 	return problems
 }
 
-func (p *Panel[U]) moduleOwner(module *AssetModule) string {
+func (p *panel) moduleOwner(module *AssetModule) string {
 	if module.plugin != "" {
 		return module.plugin + " plugin's asset module " + module.name()
 	}

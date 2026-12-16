@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/cache"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -25,14 +26,14 @@ type emailCode struct {
 	ExpiresAt time.Time
 }
 
-func (m *MultiFactor[U]) emailKey(r *web.Request, panel string, user *U) string {
-	return fmt.Sprintf("halogen.email.code:%s:%s:%x", panel, (*user).AuthIdentifier(), sha256.Sum256([]byte(r.Session().ID())))
+func (m *MultiFactor) emailKey(r *web.Request, panel string, user auth.Authenticatable) string {
+	return fmt.Sprintf("halogen.email.code:%s:%s:%x", panel, user.AuthIdentifier(), sha256.Sum256([]byte(r.Session().ID())))
 }
 
 // SendEmailCode replaces the code of this browser alone, twice a minute per
 // user.
-func (m *MultiFactor[U]) SendEmailCode(r *web.Request, panel string, user *U) error {
-	if _, err := rate.Attempt(r, "halogen.email.send:"+panel+":"+(*user).AuthIdentifier(), rate.PerMinute(2)); err != nil {
+func (m *MultiFactor) SendEmailCode(r *web.Request, panel string, user auth.Authenticatable) error {
+	if _, err := rate.Attempt(r, "halogen.email.send:"+panel+":"+user.AuthIdentifier(), rate.PerMinute(2)); err != nil {
 		return err
 	}
 	n, err := rand.Int(rand.Reader, big.NewInt(1000000))
@@ -53,12 +54,12 @@ func (m *MultiFactor[U]) SendEmailCode(r *web.Request, panel string, user *U) er
 		if err := cache.Put(ctx, key, emailCode{digest, date.Now(ctx).Add(ttl)}, ttl); err != nil {
 			return err
 		}
-		return mail.To(any(user).(mail.Recipient)).Queue(ctx, accounts.EmailAuthenticationCode{Code: code, ExpiresInMinutes: minutes})
+		return mail.To(user.(mail.Recipient)).Queue(ctx, accounts.EmailAuthenticationCode{Code: code, ExpiresInMinutes: minutes})
 	})
 }
 
 // VerifyEmailCode spends a matching, unexpired code under its cache lock.
-func (m *MultiFactor[U]) VerifyEmailCode(r *web.Request, panel string, user *U, code string) (bool, error) {
+func (m *MultiFactor) VerifyEmailCode(r *web.Request, panel string, user auth.Authenticatable, code string) (bool, error) {
 	key := m.emailKey(r, panel, user)
 	var accepted bool
 	err := cache.Lock(key+":lock", 10*time.Second).BlockRun(r, 10*time.Second, func(ctx context.Context) error {
@@ -77,7 +78,7 @@ func (m *MultiFactor[U]) VerifyEmailCode(r *web.Request, panel string, user *U, 
 }
 
 // SaveEmailAuthentication saves the user's choice after a code passed.
-func (m *MultiFactor[U]) SaveEmailAuthentication(ctx context.Context, user *U, enabled bool) error {
+func (m *MultiFactor) SaveEmailAuthentication(ctx context.Context, user auth.Authenticatable, enabled bool) error {
 	_, err := m.row(user).Update(ctx, db.Values{emailColumn: enabled})
 
 	return err

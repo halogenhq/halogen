@@ -12,7 +12,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func (pg *resourcePages[U]) footerStates(r *web.Request, action *bind.Action, record any) (map[string]schema.RecordActionState, error) {
+func (pg *resourcePages) footerStates(r *web.Request, action *bind.Action, record any) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
 	for _, footer := range action.Footers {
 		state, err := pg.actionState(r, footer, record)
@@ -28,7 +28,7 @@ func (pg *resourcePages[U]) footerStates(r *web.Request, action *bind.Action, re
 }
 
 // footerModal checks input with the parent's modal first, as the parent's run would.
-func (pg *resourcePages[U]) footerModal(r *web.Request, footer *bind.Action, record any) (schema.ActionModal, error) {
+func (pg *resourcePages) footerModal(r *web.Request, footer *bind.Action, record any) (schema.ActionModal, error) {
 	body := r.URL.Query().Get("input")
 	if body == "" {
 		body = "{}"
