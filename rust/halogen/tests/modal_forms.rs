@@ -355,23 +355,20 @@ async fn a_select_of_every_actions_modal_answers_its_options_as_its_run_is_autho
 
 #[laravel::test(app = create)]
 async fn a_run_checks_the_choices_of_the_modals_selects(app: Application) {
-    let input = json!({ "carrier": "GHN", "number": "1", "service": "ems", "depot": "sg" });
-    for (url, body) in [
-        ("/admin/parcels/hanoi/actions/stamp", input.clone()),
-        ("/admin/parcels/hanoi/actions/stamp.stamp-instead", input.clone()),
-        (
-            "/admin/parcels/bulk-actions/stamp",
-            json!({ "keys": ["hanoi"], "input": input.clone() }),
-        ),
-        ("/admin/desk/actions/stamp", input.clone()),
-        ("/admin/user-menu/actions/stamp", input),
-    ] {
-        app.post(url)
-            .json(body)
-            .acting_as(&EDITOR)
-            .await
-            .assert_unprocessable()
-            .assert_invalid(&["service", "depot"]);
+    for url in ACTIONS {
+        for (service, depot, refused) in [("ems", "hn", "service"), ("express", "sg", "depot")] {
+            let input = json!({ "carrier": "GHN", "number": "1", "service": service, "depot": depot });
+            let body = match url {
+                "/admin/parcels/bulk-actions/stamp" => json!({ "keys": ["hanoi"], "input": input }),
+                _ => input,
+            };
+            app.post(url)
+                .json(body)
+                .acting_as(&EDITOR)
+                .await
+                .assert_unprocessable()
+                .assert_invalid(&[refused]);
+        }
     }
 }
 

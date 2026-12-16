@@ -624,9 +624,10 @@ pub struct Selected<'a> {
 }
 
 /// Runs `action` for `user` on the records that `selected` names, loading them a hundred at a time,
-/// once its input passes the action's modal. Each record gets its own transaction, which `database_transactions` turns off, unless the run is atomic
-/// or takes the records together. A run during the request stops between two records once it has
-/// spent its time, and the outcome tells what it didn't get to.
+/// once its input passes the action's modal. Each record gets its own transaction, which
+/// `database_transactions` turns off, unless the run is atomic or takes the records together. A run
+/// during the request stops between two records once it has spent its time, and the outcome tells what
+/// it didn't get to.
 pub fn run_bulk<'a, U: PanelUser>(
     engine: Box<dyn ResourceEngine + 'a>,
     user: &'a U,

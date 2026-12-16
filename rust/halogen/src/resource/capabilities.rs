@@ -967,8 +967,8 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
     }
 
     /// The form of the modal of the action named `action`, which a request about the modal's fields
-    /// reads, such as an upload's, a live field's or a select's options. The record and the action are found and
-    /// authorized as for [`run_action`](Self::run_action) and
+    /// reads, such as an upload's, a live field's or a select's options. The record and the action are
+    /// found and authorized as for [`run_action`](Self::run_action) and
     /// [`run_record_less_action`](Self::run_record_less_action). A bulk action's run asks the policy
     /// about each record, and such a request names none, so it needs `view_any` alone. An action
     /// without a form is a `404`.
