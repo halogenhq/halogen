@@ -29,7 +29,7 @@ Only error statuses qualify. Halogen reserves `422` for field errors. Trying to 
 `error_notification(422 Unprocessable Entity, ..)` words no toast: a toast tells of a failed request, other than `422`, whose fields show their errors
 ```
 
-A policy denial or `abort_with` can supply a message for the user. Production hides server error details behind a generic save failure. Debug mode includes the error and its source location.
+A policy denial or `abort_with` can supply a message for the user. The toast shows it as Laravel's `errors::public_message` gives it, without the context that `.context(..)` adds for the log, and so do an action's toast, a bulk or queued run's reasons, a failed import row, the HTTP API and the MCP server. Production hides server error details behind a generic save failure. Debug mode includes the error and its source location.
 
 ## Preserve input after a failure
 
