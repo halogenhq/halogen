@@ -505,8 +505,7 @@ type Publish struct {
 // Definition shows the action on the posts that aren't published yet, with
 // the headline that readers will see in its modal.
 func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
-	return d.Icon(schema.IconSend).
-		Color(schema.ColorSuccess).
+	return d.Color(schema.ColorSuccess).
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(post *models.Post) string {
 			return "Readers see “" + post.Title + "” on the website."

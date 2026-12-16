@@ -74,7 +74,7 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow().CardDescription(),
 				table.NewSelectColumn(&c.Status).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }).Width("8rem").CardMeta(),
 				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().DateTimeTooltip().Sortable().CardMeta(),
-			).Filters(
+			).RecordActionsPosition(schema.RecordActionsPositionBeforeColumns).Filters(
 				table.NewRelationshipSelectFilter(&c.Post, "title").Label("Post").Searchable(),
 				table.NewDateFilter(&c.CreatedAt).Label("Received").Time(),
 				table.NewTrashedFilter().Label("Deleted comments"),
