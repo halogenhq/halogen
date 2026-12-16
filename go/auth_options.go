@@ -13,16 +13,19 @@ import (
 	"go.laravel.com/auth/social"
 
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/users"
+	"halogenhq.dev/halogen/schema"
 )
 
 // Above the slowest path without the password, one bcrypt check at the default cost with the user's queries.
 const defaultTimebox = 500 * time.Millisecond
 
 type accountOptions struct {
-	login                      *accountPage
-	requestPasswordReset       *accountPage
-	resetPassword              *accountPage
+	login                      *accountsession.Page[accounts.LoginFields]
+	requestPasswordReset       *accountsession.Page[accounts.RequestPasswordResetFields]
+	resetPassword              *accountsession.Page[accounts.ResetPasswordFields]
+	pages                      accountPages
 	loginSlug                  string
 	requestPasswordResetSlug   string
 	resetPasswordSlug          string
@@ -251,12 +254,18 @@ func (p *panel) accountProblems() []error {
 	return slices.Concat(p.passwordResetProblems(), p.emailVerificationProblems(), p.accountPageProblems(), p.loginProblems())
 }
 
-func (p *panel) revealable() *bool {
-	if p.account.withoutRevealablePasswords {
-		return nil
+// The sign-up page's password fields, beside the host's own.
+func (p *panel) newPasswordSchema(ctx context.Context, name, key string) *schema.TextInput {
+	password := &schema.TextInput{
+		FieldBase:    schema.FieldBase{Name: name, Label: p.trans(ctx, key, nil), Required: true},
+		Autocomplete: schema.AutocompleteNewPassword,
+		Type:         schema.TextInputTypePassword,
+	}
+	if !p.account.withoutRevealablePasswords {
+		password.Revealable = new(true)
 	}
 
-	return new(true)
+	return password
 }
 
 func (p *panel) waitOut(ctx context.Context, started time.Time) {

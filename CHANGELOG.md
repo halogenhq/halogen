@@ -46,6 +46,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen::RendererId` names an asset module's renderer by its `ID`.
 - `halogen:doctor` lists each panel's themes with the theme contract's version that they target, as `themes` in `--json` and in the `doctor` tool of `halogen:mcp`.
 - The CI of a generated plugin or theme refuses a literal color in a stylesheet's rules, with stylelint.
+- Go: the login and password reset pages of the application's own arrange and change the panel's fields, and answer every invalid field at once.
+- Go's `i18n.Translator.Label` gives the label of a message, which each request reads in its locale.
 
 ### Changed
 
@@ -168,6 +170,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A save that syncs a belongs-to-many field reads its links once, and the activity page counts the records of its bulk runs in one query.
 - Rust: a user's connected applications are read in one query.
 - Go: the View page loads only the relations that its record lacks, so a relation that the resource's query loads stays as the query loaded it.
+- **Breaking:** Go: `accounts.NewLogin`, `NewRequestPasswordReset` and `NewResetPassword` take the place of `halogen.NewAccountPage`. `Form` receives the panel's fields and returns the whole form, and `AuthenticateFunc` receives the request in place of its context.
+- Go: the account pages lay their forms out in one column unless the form sets its own, as Rust's do.
 - The selection bar lies on the card's surface, with its bulk actions outlined beside the count, the destructive ones last, and a selected row is grey with a bar in the primary at its start, as a selected card has a border in the primary.
 
 ### Fixed
@@ -236,6 +240,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: an action's modal content leaves out the entries and layouts that `visible_for` hides from the user, where it sent each of them.
 - Go: a View page with an infolist, and its record in a modal, keep the breadcrumb of the resource's cluster.
 - Go: a record that allows none of its list's or relation manager's bulk actions can't be selected, where its row showed a checkbox.
+- Go: a relationship select on a schema page loads its options from `GET {panel}/{page}/fields/{field}/options`, which answered `404`, and a schema page and a record page send the labels of what their selects hold, where the select showed the record's key.
+- Go: the panel refuses to boot with a `Unique` in the form of a schema page or a record page, and with an `AfterStateUpdated` or a server form action in a record page's. None of them ran.
+- Go: a boot problem of a record page names the page after its resource, as `its shelf record page`, where it repeated `halogen:`.
+- Go: a dashboard's relationship filter shows its choice, and a list its private images, for a record whose key is 1,000,000 or more, which read as `1e+06`.
+- Go: the panel refuses to boot with a select on a schema page, a record page or a dashboard, or in a list's items, whose `QueryFunc` takes another user type than the panel's, as it does in a resource's form.
 
 ## [0.4.0] - 2026-12-16
 

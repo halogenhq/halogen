@@ -72,34 +72,6 @@ func (pg *resourcePages) recordOptions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	operation, err := page.submitter(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	access, err := page.reach(r, operation)
-	if err != nil {
-		return web.Fail(err)
-	}
-	field := r.PathValue("field")
-	for _, input := range access.inputs {
-		if input.Field.Column != field || input.Options == nil {
-			continue
-		}
-		if operation == schema.OperationView || !access.isShown(field) || !access.isWritable(field) {
-			return web.Abort(http.StatusForbidden)
-		}
-		query := optionsQueryOf(r)
-		if input.Related != nil {
-			query.Related, err = pg.related(r, input.Related)
-			if err != nil {
-				return web.Fail(err)
-			}
-		}
-		options, err := input.Options(r, boundQuery(r, query))
-		if err != nil {
-			return web.Fail(err)
-		}
-		return web.JSON(nonNil(options))
-	}
-	return web.Abort(http.StatusNotFound)
+
+	return page.options(pg.panel, r)
 }

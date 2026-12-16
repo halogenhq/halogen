@@ -24,13 +24,15 @@ type Registration[U auth.Authenticatable] struct {
 }
 
 // NewRegistration collects the login and the host's other fields in D,
-// which build lays out over a probe of D, and creates the user with
-// register. The panel adds and checks both password fields.
+// which build lays out over a probe of D, in one column unless it sets its
+// own, and creates the user with register. The panel adds and checks both
+// password fields.
 func NewRegistration[D any, U auth.Authenticatable, F interface {
 	BindForm(*bind.Probe) (bind.Form, error)
 }](build func(*D) F, register func(context.Context, D, string) (*U, error)) *Registration[U] {
 	probe, d := bind.NewProbe[D]()
 	form, err := build(d).BindForm(probe)
+	form.OneColumn()
 	create := func(r *web.Request, password string, passwordErr error) (auth.Authenticatable, error) {
 		var input D
 		fieldsErr := validate.Fill(r, "", form.Inputs, schema.OperationCreate, &input)

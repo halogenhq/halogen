@@ -379,8 +379,9 @@ func (f *field[F]) DeriveFromTemplate(template string, fields ...any) F {
 	return f.self
 }
 
-// Unique requires a value that no other record of the model holds, leaving
-// out the record that the edit page updates.
+// Unique requires a value that no other record of the resource's model
+// holds, leaving out the record that the edit page updates. A page's form
+// has no model, and takes UniqueIn.
 func (f *field[F]) Unique() F {
 	f.unique = true
 

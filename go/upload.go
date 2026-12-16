@@ -395,9 +395,7 @@ func (r *resource) imageURLs(ctx context.Context, records *schema.Records, can s
 	}
 	rows := recordRows(*records)
 	for _, row := range rows {
-		var key any
-		_ = json.Unmarshal(row[r.routeKey], &key)
-		mayView := slices.Contains(can[fmt.Sprint(key)], schema.RecordAbilityView)
+		mayView := slices.Contains(can[keyOf(row[r.routeKey])], schema.RecordAbilityView)
 		for _, image := range r.list.Images {
 			value, ok := row[image.Name]
 			if !ok {

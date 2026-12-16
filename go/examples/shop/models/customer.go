@@ -111,11 +111,14 @@ func (c ContactChannel) Icon() schema.Icon {
 type Customer struct {
 	model.Model
 
-	ID        int64     `json:"id"`
-	Name      string    `json:"name"`
-	Email     string    `json:"email"`
-	Phone     *string   `json:"phone"`
-	Country   string    `json:"country"`
+	ID      int64   `json:"id"`
+	Name    string  `json:"name"`
+	Email   string  `json:"email"`
+	Phone   *string `json:"phone"`
+	Country string  `json:"country"`
+	// Region is the state, province or territory, for the countries whose
+	// addresses name one.
+	Region    *string   `json:"region"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 	// DeletedAt is when an admin deleted the customer, who stays in the

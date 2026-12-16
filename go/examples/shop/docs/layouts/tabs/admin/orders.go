@@ -1,0 +1,30 @@
+package admin
+
+//#region layouts/tabs/9
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen/form"
+
+	"shop/models"
+)
+
+// SeeTotals lets an admin see and change what an order costs.
+func SeeTotals() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role == models.RoleAdmin)
+	}
+}
+
+// AdminTotalsForm shows an order's total to the admins alone.
+func AdminTotalsForm(o *models.Order) *form.Form {
+	return form.New(form.NewTabs().
+		Tab(form.NewTab("Order").Schema(form.NewTextInput(&o.Number).Required())).
+		Tab(form.NewTab("Totals").
+			VisibleFor(SeeTotals).
+			Schema(form.NewTextInput(&o.Total).Prefix("$").Required())))
+}
+
+//#endregion layouts/tabs/9

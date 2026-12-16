@@ -18,6 +18,7 @@
 package i18n
 
 import (
+	"context"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -163,6 +164,13 @@ func (t *Translator) Message(locale, key string) string {
 	}
 
 	return key
+}
+
+// Label returns the message of key as words that a builder shows, as a
+// [Catalog]'s Label does its own: they read in the locale of each request
+// that shows them.
+func (t *Translator) Label(key string) Label {
+	return Label{key: key, catalog: t, message: func(ctx context.Context) string { return t.Message(Locale(ctx), key) }}
 }
 
 // Choice returns the form of the plural message key for count in locale, or

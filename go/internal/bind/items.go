@@ -86,7 +86,7 @@ func ItemProbeOf(t reflect.Type) *Probe {
 		}
 	}
 
-	return &Probe{value: reflect.New(t), fields: fields}
+	return &Probe{value: reflect.New(t), model: t, fields: fields}
 }
 
 // ProbeValue returns the value of probe, a probe of an I, which its fields

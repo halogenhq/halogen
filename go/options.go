@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"iter"
@@ -59,33 +60,29 @@ func (p *panel) resourceOf(model reflect.Type) (*resource, bool) {
 	return nil, false
 }
 
-func optionFields(inputs []bind.Input, prefix string) iter.Seq2[string, bind.Input] {
+func narrowingProblems(inputs []bind.Input, user reflect.Type) []error {
+	var problems []error
+	for path, input := range bind.FieldsOf(inputs, "") {
+		if input.NarrowsFor != nil && input.NarrowsFor != user {
+			problems = append(problems, fmt.Errorf("its %s field's QueryFunc narrows the options for a *%s, but the panel's users are %s: write it over *%s", path, input.NarrowsFor.Name(), user.Name(), user.Name()))
+		}
+	}
+
+	return problems
+}
+
+func optionFields(inputs []bind.Input) iter.Seq2[string, bind.Input] {
 	return func(yield func(string, bind.Input) bool) {
-		for _, input := range inputs {
-			path := prefix + input.Field.Column
+		for path, input := range bind.FieldsOf(inputs, "") {
 			if input.Options != nil && !yield(path, input) {
 				return
-			}
-			if input.Items == nil {
-				continue
-			}
-			for _, kind := range input.Items.Kinds {
-				child := path + "."
-				if kind.Block != "" {
-					child += kind.Block + "."
-				}
-				for name, field := range optionFields(kind.Inputs, child) {
-					if !yield(name, field) {
-						return
-					}
-				}
 			}
 		}
 	}
 }
 
 func (r *resource) fieldRelated(field string) (reflect.Type, bool) {
-	for path, input := range optionFields(r.inputs, "") {
+	for path, input := range optionFields(r.inputs) {
 		if path == field {
 			return input.Related, true
 		}
@@ -95,7 +92,7 @@ func (r *resource) fieldRelated(field string) (reflect.Type, bool) {
 }
 
 func (r *resource) fieldSearches(field string) bool {
-	for path, input := range optionFields(r.inputs, "") {
+	for path, input := range optionFields(r.inputs) {
 		if path == field {
 			return input.SearchResults
 		}
@@ -105,7 +102,7 @@ func (r *resource) fieldSearches(field string) bool {
 }
 
 func (r *resource) fieldOptions(ctx context.Context, field string, query optionsQuery) ([]schema.SelectOption, error) {
-	for path, input := range optionFields(r.inputs, "") {
+	for path, input := range optionFields(r.inputs) {
 		if path == field {
 			return input.Options(ctx, boundQuery(ctx, query))
 		}
@@ -153,7 +150,11 @@ func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionL
 	if err != nil {
 		return nil, err
 	}
-	labels, err := r.itemOptionLabels(ctx, record, access)
+	labels, err := itemOptionLabels(ctx, r.inputs, func() (schema.ResourceRecord, error) {
+		attributes, err := r.editAttributes(record)
+		access.Hide(attributes)
+		return attributes, err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +167,11 @@ func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionL
 			continue
 		}
 		if input.SearchResults {
-			label, ok, err := r.searchResultLabel(ctx, record, input)
+			attributes, err := r.editAttributes(record)
+			if err != nil {
+				return nil, err
+			}
+			label, ok, err := chosenLabel(ctx, input, attributes[input.Field.Column])
 			if err != nil {
 				return nil, err
 			}
@@ -210,14 +215,10 @@ func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionL
 	return labels, nil
 }
 
-// False when the select labels none of the values.
-func (r *resource) searchResultLabel(ctx context.Context, record any, input bind.Input) (schema.OptionLabel, bool, error) {
-	attributes, err := r.editAttributes(record)
-	if err != nil {
-		return schema.OptionLabel{}, false, err
-	}
+// False when the select labels none of the values that raw, its field's JSON, holds.
+func chosenLabel(ctx context.Context, input bind.Input, raw jsontext.Value) (schema.OptionLabel, bool, error) {
 	var value any
-	if raw := attributes[input.Field.Column]; len(raw) == 0 || json.Unmarshal(raw, &value) != nil {
+	if len(raw) == 0 || json.Unmarshal(raw, &value) != nil {
 		return schema.OptionLabel{}, false, nil
 	}
 	values := optionValues(value)
@@ -235,7 +236,7 @@ func (r *resource) searchResultLabel(ctx context.Context, record any, input bind
 	return schema.OptionLabel{Label: found[0].Label}, true, nil
 }
 
-func (r *resource) itemOptionLabels(ctx context.Context, record any, access bind.Access) (schema.OptionLabels, error) {
+func itemOptionLabels(ctx context.Context, inputs []bind.Input, read func() (schema.ResourceRecord, error)) (schema.OptionLabels, error) {
 	labels := schema.OptionLabels{}
 	panel, ok := ctx.Value(panelKey{}).(*panel)
 	if !ok {
@@ -243,18 +244,16 @@ func (r *resource) itemOptionLabels(ctx context.Context, record any, access bind
 	}
 	var attributes schema.ResourceRecord
 	var err error
-	for path, input := range optionFields(r.inputs, "") {
+	for path, input := range optionFields(inputs) {
 		if input.Related == nil && !input.SearchResults || !strings.Contains(path, ".") {
 			continue
 		}
 		if attributes == nil {
-			attributes, err = r.editAttributes(record)
-			if err != nil {
+			if attributes, err = read(); err != nil {
 				return nil, err
 			}
-			access.Hide(attributes)
 		}
-		keys := itemOptionValues(r.inputs, attributes, path)
+		keys := itemOptionValues(inputs, attributes, path)
 		if len(keys) == 0 {
 			continue
 		}

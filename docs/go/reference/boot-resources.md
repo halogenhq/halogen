@@ -190,15 +190,33 @@ A schema page's and a record page's form binds the page's data type, a struct ra
 
 ### A unique rule without its column
 
-:::warning
-`Unique` checks the table of the resource's model, which a page's data has none of. A schema page's or a record page's save doesn't run it, and the boot doesn't refuse it there.
-:::
+`Unique` and `UniqueWhere` check the table of the resource's model, which a page's data has none of. A schema page's form and a record page's fail with the same problem:
 
-Give the field `UniqueIn`, which names the model and the column that the rule checks, as `UniqueIn(func(p *models.Product) *string { return &p.SKU })`. On a record page, the rule leaves out the page's record when it is a record of that model. `UniqueInWhere` narrows the check with a query of the model. In a dashboard's filters, the boot refuses `Unique`, as [A dashboard filter that needs a resource](#a-dashboard-filter-that-needs-a-resource) shows.
+```text
+halogen: the settings page: its form can't have the unique rule of sku, which needs a table: name the column that it checks, as in UniqueIn(func(p *models.Product) *string { return &p.SKU }), or with UniqueInWhere in place of UniqueWhere
+```
+
+```text
+halogen: the admin panel's products resource: its shelf record page: its form can't have the unique rule of sku, which needs a table: name the column that it checks, as in UniqueIn(func(p *models.Product) *string { return &p.SKU }), or with UniqueInWhere in place of UniqueWhere
+```
+
+Give the field `UniqueIn`, whose function names the model and the column that the rule checks. On a record page, the rule leaves out the page's record when it is a record of that model. `UniqueInWhere` narrows the check with a query of the model. A dashboard's filters refuse `Unique` too, as [A dashboard filter that needs a resource](#a-dashboard-filter-that-needs-a-resource) shows.
 
 ### A relationship whose model is unknown
 
 Go takes a relationship select's model from the type of its relationship's field, as `Relationship(&s.Category, "name")` takes `models.Category`, so the model is always known. The boot checks that the panel has that model's resource, as [A page's relationship to a model without a resource](#a-pages-relationship-to-a-model-without-a-resource) shows. A select whose choices come from `OptionsFunc` or `SearchResultsFunc` reads no resource.
+
+The select's `QueryFunc` is generic over the model and the user, so Go compiles it with any pair. A resource's form, a schema page's, a record page's and a dashboard's filters check its user argument against the panel's users, on a list's items too:
+
+```text
+halogen: the settings page: its category_id field's QueryFunc narrows the options for a *Customer, but the panel's users are User: write it over *User
+```
+
+```text
+halogen: the admin panel's dashboard at "/reports": its category_id field's QueryFunc narrows the options for a *Customer, but the panel's users are User: write it over *User
+```
+
+Write the function's user argument as the panel's user type, `user *models.User`.
 
 ### An option form on a page
 
@@ -214,13 +232,13 @@ A record's own paths take `create`, `edit`, `action-modal`, `expansion`, `record
 
 ### A record page's form that sends no state
 
-A record page answers its show, its save and its fields' options, with no route for form state or form actions. A field's `AfterStateUpdated` and a server form action don't run there. The boot refuses them in a record page without `SubmitFunc`, whose form is read-only:
+A record page answers its show, its save and its fields' options, with no route for form state or form actions. So its form can't have a field's `AfterStateUpdated` or a server form action, whether the page has a `SubmitFunc` or not:
 
 ```text
-halogen: the admin panel's products resource: halogen: the shelf page: its read-only form can't run the AfterStateUpdated of aisle: only the forms of a resource and of a schema page that submits send their state
+halogen: the admin panel's products resource: its shelf record page: its form can't run the AfterStateUpdated of aisle: only the forms of a resource and of a schema page that submits send their state
 ```
 
-A record page with `SubmitFunc` boots with them, and they still don't run. Move them to the resource's edit form. [Form actions outside a form that runs them](boot-actions.md#form-actions-outside-a-form-that-runs-them) quotes the form actions' message.
+Without a `SubmitFunc`, the message says `its read-only form`. A field of a list's items is named by its path, as `aisles.number`. Move the live field or the action to the resource's edit form. [Form actions outside a form that runs them](boot-actions.md#form-actions-outside-a-form-that-runs-them) quotes the form actions' message.
 
 ### A widget in a page's header and footer
 

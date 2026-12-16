@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -108,17 +109,15 @@ func (pg *schemaPage) bootParts(form bind.Form) []error {
 			problems = append(problems, fmt.Errorf("its form's %s action takes the user type %s, but the panel's is %s", action.Schema.Name, action.User, pg.user))
 		}
 	}
-	// A page without a submit shows its form read-only, which sends no
-	// state to the server.
-	if pg.submit == nil {
-		if problem := bind.FormActionsProblem(form.Actions, "its read-only form"); problem != nil {
-			problems = append(problems, problem)
+	problems = append(problems, bind.UniqueProblems(form.Inputs)...)
+	problems = append(problems, narrowingProblems(form.Inputs, pg.user)...)
+	// A read-only form and a record page's have no route that takes their state.
+	if pg.submit == nil || pg.record != nil {
+		owner := "its read-only form"
+		if pg.submit != nil {
+			owner = "its form"
 		}
-		for _, input := range form.Inputs {
-			if input.StateUpdated != nil {
-				problems = append(problems, fmt.Errorf("its read-only form can't run the AfterStateUpdated of %s: only the forms of a resource and of a schema page that submits send their state", input.Field.Column))
-			}
-		}
+		problems = append(problems, bind.StateProblems(form, owner)...)
 	}
 	target := bind.WidgetTarget{User: pg.user, Filters: reflect.TypeFor[struct{}]()}
 	for i, place := range []string{"header widget", "footer widget"} {
@@ -136,7 +135,7 @@ func (pg *schemaPage) bootParts(form bind.Form) []error {
 		}
 	}
 	for i, problem := range problems {
-		problems[i] = fmt.Errorf("halogen: the %s page: %w", pg.slug, problem)
+		problems[i] = fmt.Errorf("%s: %w", pg.place(pg.slug), problem)
 	}
 
 	return problems
@@ -155,6 +154,7 @@ func (pg *schemaPage) partRoutes(p *panel, route *routing.Router) {
 	}
 	route.Post(path+"/form-actions/{action}", func(r *web.Request) *web.Response { return pg.formAction(p, r) }).Name(name + ".form-actions")
 	reading(route).Post(path+"/form-state", pg.formState).Name(name + ".form-state").Middleware(precognitionThrottle)
+	reading(route).Get(path+"/fields/{field}/options", func(r *web.Request) *web.Response { return pg.options(p, r) }).Name(name + ".fields.options")
 }
 
 func (pg *schemaPage) submitter(ctx context.Context) (schema.Operation, error) {
@@ -239,6 +239,76 @@ func (pg *schemaPage) formState(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(patch)
+}
+
+// A read-only select shows its choice from the page's option labels and never searches.
+func (pg *schemaPage) options(p *panel, r *web.Request) *web.Response {
+	operation, err := pg.submitter(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	reach, err := pg.reach(r, operation)
+	if err != nil {
+		return web.Fail(err)
+	}
+	field := r.PathValue("field")
+	owner, _, _ := strings.Cut(field, ".")
+	for path, input := range optionFields(pg.inputs) {
+		if path != field {
+			continue
+		}
+		if operation == schema.OperationView || !reach.isShown(owner) || !reach.isWritable(owner) {
+			return web.Abort(http.StatusForbidden)
+		}
+		query := optionsQueryOf(r)
+		if input.Related != nil {
+			pages := &resourcePages{panel: p}
+			if query.Related, err = pages.related(r, input.Related); err != nil {
+				return web.Fail(err)
+			}
+		}
+		options, err := input.Options(r, boundQuery(r, query))
+		if err != nil {
+			return web.Fail(err)
+		}
+		return web.JSON(nonNil(options))
+	}
+
+	return web.Abort(http.StatusNotFound)
+}
+
+func (pg *schemaPage) optionLabels(ctx context.Context, p *panel, record schema.ResourceRecord) (schema.OptionLabels, error) {
+	labels, err := itemOptionLabels(ctx, pg.inputs, func() (schema.ResourceRecord, error) { return record, nil })
+	if err != nil {
+		return nil, err
+	}
+	for _, input := range pg.inputs {
+		if input.OptionLabels == nil || input.Related == nil && !input.SearchResults {
+			continue
+		}
+		if input.Related != nil {
+			related, ok := p.resourceOf(input.Related)
+			if !ok {
+				continue
+			}
+			allowed, err := isAllowed(related.authorizeViewAny(ctx))
+			if err != nil {
+				return nil, err
+			}
+			if !allowed {
+				continue
+			}
+		}
+		label, ok, err := chosenLabel(ctx, input, record[input.Field.Column])
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			labels[input.Field.Column] = label
+		}
+	}
+
+	return labels, nil
 }
 
 func (pg *schemaPage) reach(ctx context.Context, operation schema.Operation) (reach, error) {

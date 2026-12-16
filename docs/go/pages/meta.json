@@ -2,6 +2,7 @@
   "title": "Pages",
   "pages": [
     "index",
+    "schema-pages",
     "custom-pages"
   ]
 }
