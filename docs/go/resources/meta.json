@@ -23,6 +23,8 @@
     "soft-deletes",
     "record-stores",
     "linking",
-    "activity-log"
+    "activity-log",
+    "---Reference---",
+    "definition"
   ]
 }
