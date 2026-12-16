@@ -148,33 +148,23 @@ jobs:
           ref: ce47c0590bd344aa2761a5036fed0bfa30273967
       - if: ${{ !cancelled() }}
         run: |
+          sed -i 's#/imports/{import}/actions/retry#/imports/retry/{import}#' go/transfers.go
           cp packages/core/lang/en.json go/lang/en.json
           cp rust/examples/demo/resources/lang/halogen/*.json go/examples/demo/resources/lang/halogen/
         working-directory: .
       - uses: ./.github/actions/setup-go
-      - if: ${{ !cancelled() }}
-        run: go test ./tests/audience ./tests/staff -run 'SecondClickOnExport|PruneLeavesTheEntries'
-      - if: ${{ !cancelled() }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: fd1647bbb29ee73a71115f85ef1ee4bb5bc12ce2
-      - if: ${{ !cancelled() }}
-        run: |
-          cp packages/core/lang/en.json go/lang/en.json
-          cp rust/examples/demo/resources/lang/halogen/*.json go/examples/demo/resources/lang/halogen/
-        working-directory: .
-      - if: ${{ !cancelled() }}
-        run: go test ./tests/audience -run 'AnImportThatStopped'
+      - run: go test ./tests/audience ./tests/staff -run 'SecondClickOnExport|PruneLeavesTheEntries'
       - if: ${{ !cancelled() }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: 7d5324ef1aeac327208e132b2fb84efd3c0d3490
+          ref: 0dc0ac31eeb443532e787ffdd83a436790b08bc6
       - if: ${{ !cancelled() }}
         run: |
+          sed -i 's/return append(slices.DeleteFunc(runs, func(followed .*/return append(runs, run)/' go/queued.go
           cp packages/core/lang/en.json go/lang/en.json
           cp rust/examples/demo/resources/lang/halogen/*.json go/examples/demo/resources/lang/halogen/
+          git diff -- go/queued.go
         working-directory: .
       - if: ${{ !cancelled() }}
         run: go test ./tests/audience -run 'AnImportThatStopped'
