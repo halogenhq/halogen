@@ -166,6 +166,16 @@ export function isUnauthenticated(failure: unknown): boolean {
     return failure instanceof HttpResponseError && failure.response.status === 401;
 }
 
+// Whether the request waits for the user to confirm it's them, on the panel's confirm page, which returns to the page
+// that sent it. The session's lock answers 423 too, with `Retry-After`.
+export function isConfirmationRequired(failure: unknown): boolean {
+    return (
+        failure instanceof HttpResponseError &&
+        failure.response.status === 423 &&
+        !failure.response.headers['retry-after']
+    );
+}
+
 // The JSON body of an error answer: a failed request's text, or the body that Precognition parsed already.
 function errorBody(failure: unknown): unknown {
     const data = failure instanceof HttpResponseError ? failure.response.data : failure;

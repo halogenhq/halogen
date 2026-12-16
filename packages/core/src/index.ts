@@ -154,6 +154,7 @@ export {
     failed,
     requestJson,
     isUnauthenticated,
+    isConfirmationRequired,
     errorMessage,
     fieldErrors,
 } from './writes';

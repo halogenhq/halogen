@@ -1,0 +1,118 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin has an authenticator app, and every change of a second factor waits until they confirm it's them: a script's request is locked, and a visit leads to the confirm page. It asks for the app's code and not for their password, and takes a recovery code from an admin without their phone, once. The app then turns off with no code of its own, and the panel, which requires a factor of an admin, sends them to set one up.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/multi-factor-authentication/app/create",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 423 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/app",
+                "json": { "code": "000000" }
+            },
+            "response": { "status": 423 }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/multi-factor-authentication/app",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 423 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/multi-factor-authentication/app/recovery-codes", "json": {} },
+            "response": { "status": 423 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/multi-factor-authentication/email/codes", "json": {} },
+            "response": { "status": 423 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/email",
+                "json": { "code": "000000" }
+            },
+            "response": { "status": 423 }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/multi-factor-authentication/email",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 423 }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/multi-factor-authentication/app",
+                "inertia": true,
+                "from": "/admin/forge/profile",
+                "json": {}
+            },
+            "response": { "status": 303, "redirect": "/admin/confirm-password" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/confirm-password" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/ConfirmPassword",
+                "props": {
+                    "provider": "app",
+                    "hasPassword": true,
+                    "hasRecovery": true,
+                    "cancelUrl": "http://localhost/admin/forge/profile",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "json": { "password": "password" } },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "code": ["This code is invalid or has expired."] } }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "json": { "recovery_code": "wrong" } },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": { "recovery_code": ["This recovery code is invalid or has been used."] }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "json": { "recovery_code": "forgeadmin-singlecode" }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/profile" }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/multi-factor-authentication/app",
+                "inertia": true,
+                "from": "/admin/forge/profile",
+                "json": {}
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/profile" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": { "status": 302, "redirect": "/admin/multi-factor-authentication/set-up" }
+        }
+    ]
+}

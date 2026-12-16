@@ -45,7 +45,7 @@ The profile includes a separate **Update password** section. It posts to `PUT {p
 
 ## Manage second factors
 
-The second factors' section lists the panel's providers and whether each is on. Authenticator setup requires a confirming code and displays recovery codes once. Email setup requires a mailed code. Passkeys are added one by one, each with a name, and removed the same way. A provider of a plugin's or of your own shows its actions there too.
+The second factors' section lists the panel's providers and whether each is on. Authenticator setup requires a code from the app and displays recovery codes once. Email setup requires a mailed code. Passkeys are added one by one, each with a name, and removed the same way. A provider of a plugin's or of your own shows its actions there too. Every change asks for a [recent confirmation](mfa.md#confirm-before-a-factor-changes) first.
 
 A panel offering [multi-factor authentication](mfa.md) requires a profile at boot:
 

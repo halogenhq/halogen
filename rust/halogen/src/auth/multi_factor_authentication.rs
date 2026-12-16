@@ -227,6 +227,20 @@ impl<U: Authenticatable> MultiFactorAuthentication<U> {
 }
 
 impl<U: PanelUser> MultiFactorAuthentication<U> {
+    // A user who spent every recovery code has none to offer.
+    pub(crate) fn has_recovery(&self, user: &U) -> bool {
+        self.app
+            .as_ref()
+            .is_some_and(|app| app.is_recoverable() && app.is_enabled(user) && app.remaining_recovery_codes(user) > 0)
+    }
+
+    pub(crate) async fn verify_recovery_code(&self, user: &U, code: &str) -> laravel::Result<bool> {
+        match &self.app {
+            Some(app) if app.is_enabled(user) => app.verify_recovery_code(user, code).await,
+            _ => Ok(false),
+        }
+    }
+
     pub(crate) fn provider_action(&self, provider: &str, action: &str) -> Option<&MenuAction<U>> {
         self.hosted
             .iter()
@@ -257,7 +271,7 @@ impl<U: PanelUser> MultiFactorAuthentication<U> {
         Ok(providers)
     }
 
-    pub(crate) async fn state(&self, user: &U) -> laravel::Result<MultiFactorAuthenticationState> {
+    pub(crate) async fn state(&self, user: &U, confirm_url: String) -> laravel::Result<MultiFactorAuthenticationState> {
         Ok(MultiFactorAuthenticationState {
             app: self.app.as_ref().map(|app| AppAuthenticationState {
                 is_enabled: app.is_enabled(user),
@@ -279,6 +293,7 @@ impl<U: PanelUser> MultiFactorAuthentication<U> {
             passkeys: None,
             providers: self.hosted_state(user).await?,
             is_required: self.is_required(user).await?,
+            confirm_url,
         })
     }
 }

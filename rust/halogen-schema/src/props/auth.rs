@@ -185,7 +185,8 @@ pub struct AuthConfirmPasswordProps {
     /// The props that every page shares.
     #[serde(flatten)]
     pub shared: SharedProps,
-    /// Where the answer posts, as `{ password }`, or `{ provider, code }` for a second factor.
+    /// Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a
+    /// second factor.
     #[serde(default)]
     pub url: String,
     /// The second factors that the user turned on, in the panel's order, which the page asks for
@@ -214,6 +215,11 @@ pub struct AuthConfirmPasswordProps {
     /// The page that the user returns to without confirming: the one the action ran from.
     #[serde(default)]
     pub cancel_url: String,
+    /// Whether the user has a password, which the page asks for without a second factor. With neither, the
+    /// page offers to log in again, since a recent login then confirms it's them.
+    pub has_password: bool,
+    /// Whether the user may answer with one of their recovery codes instead.
+    pub has_recovery: bool,
 }
 
 /// A provider of a multi-factor challenge, as the page offers it.
@@ -281,6 +287,9 @@ pub struct MultiFactorAuthenticationState {
     /// Whether the panel requires the user to keep a provider on.
     #[serde(default)]
     pub is_required: bool,
+    /// The confirm page, which a user who hasn't confirmed it's them recently passes before they change
+    /// a factor.
+    pub confirm_url: String,
 }
 
 /// A provider of the host's or a plugin's own, such as codes by text message, as the user has it.

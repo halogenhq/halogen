@@ -200,16 +200,24 @@ async fn a_hosts_second_factor_is_set_up_and_turned_off_from_the_profile(app: Ap
         .equals("multiFactorAuthentication.providers.0.actions.0.name", "set-up-sms")
         .missing("multiFactorAuthentication.providers.0.actions.1");
 
+    // As every change of a factor, it waits for the user to confirm it's them.
     let set_up = "/admin/multi-factor-authentication/sms/actions/set-up-sms";
+    app.post(set_up)
+        .json(json!({ "code": CODE }))
+        .acting_as(&user)
+        .await
+        .assert_status(423);
     app.post(set_up)
         .json(json!({ "code": "000000" }))
         .acting_as(&user)
+        .with_password_confirmed(&user)
         .await
         .assert_unprocessable();
     assert!(!is_enrolled(&user), "a wrong code sets nothing up");
     app.post(set_up)
         .json(json!({ "code": CODE }))
         .acting_as(&user)
+        .with_password_confirmed(&user)
         .await
         .assert_redirect();
     assert!(is_enrolled(&user));
@@ -230,9 +238,16 @@ async fn a_hosts_second_factor_is_set_up_and_turned_off_from_the_profile(app: Ap
         .acting_as_past_challenge(&user)
         .await
         .assert_forbidden();
-    app.post("/admin/multi-factor-authentication/sms/actions/disable-sms")
+    let disable = "/admin/multi-factor-authentication/sms/actions/disable-sms";
+    app.post(disable)
         .json(json!({}))
         .acting_as_past_challenge(&user)
+        .await
+        .assert_status(423);
+    app.post(disable)
+        .json(json!({}))
+        .acting_as_past_challenge(&user)
+        .with_password_confirmed(&user)
         .await
         .assert_redirect();
     assert!(!is_enrolled(&user));

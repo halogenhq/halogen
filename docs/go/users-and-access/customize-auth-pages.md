@@ -73,6 +73,8 @@ On the first page, `AuthenticateFunc` runs before the account is looked up. On t
 
 When the application has a login page of its own, call `WithoutLogin`. The panel then sends guests to the route named `login`, and `auth.RedirectIntended` returns them to the page they asked for. [Social login](social-login.md) buttons show on the panel's login page, so the two can't be combined.
 
+After `auth.Login`, the handler calls `accounts.RecordLogin(r, user)`. The panel reads that record where [a login counts as a confirmation](password-confirmation.md#what-counts-as-a-confirmation). Without it, a user who has no password can't confirm, and the set-up of a required second factor asks for the password again.
+
 ## See also
 
 - Explanation: [Users and access](index.md)
