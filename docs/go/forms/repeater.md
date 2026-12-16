@@ -337,7 +337,7 @@ A relationship select in an item takes a record that it offers the user. A line 
 
 The related policy decides `Create` once per save, and `Update` or `Delete` for each record. A denial or a hook's error rolls back the whole save. The related model's own hooks and events run on each write, and the order's `RecordUpdated` event has one change for the whole list.
 
-Edit a large collection, or records that need separate saves, filters or actions, through a [nested resource](../resources/nested-resources.md).
+Edit a large collection, or records that need separate saves, filters or actions, through a [relation manager](../resources/relation-managers.md) or a [nested resource](../resources/nested-resources.md).
 
 [`form.NewHasManyRepeater` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#NewHasManyRepeater)
 
@@ -397,6 +397,7 @@ This [test](../testing/forms.md) submits **Home** and **Office** as primary addr
 
 - How-to: [Validate input](validation.md)
 - How-to: [React to input on the server](live-fields.md)
+- How-to: [Manage related records](../resources/relation-managers.md)
 - How-to: [Nest a resource under its parent](../resources/nested-resources.md)
 - Reference: [RepeatableEntry](../infolists/repeatable-entry.md)
 - Explanation: [The life of a write](../concepts/writes.md)

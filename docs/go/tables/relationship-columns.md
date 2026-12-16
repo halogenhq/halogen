@@ -111,7 +111,7 @@ A row waits again whenever it arrives anew: the next rows of a list that scrolls
 
 ::include[../../../go/examples/shop/docs/tables/relationship-columns/admin/fraud_risk.go#tables/relationship-columns/8]{meta='title="admin/orders.go"'}
 
-The function runs on the request, as every computed column's does. A relation manager's and a table widget's rows carry the value with them. [Keep large tables fast](large-tables.md#show-the-list-before-its-records) weighs `Lazy` against the list's other loads.
+The function runs on the request, as every computed column's does. A [relation manager's](../resources/relation-managers.md) and a table widget's rows carry the value with them. [Keep large tables fast](large-tables.md#show-the-list-before-its-records) weighs `Lazy` against the list's other loads.
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#TextColumn.Lazy)
 

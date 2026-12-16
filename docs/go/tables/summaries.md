@@ -59,6 +59,8 @@ The last footer row covers every match after the resource scope, [filters](filte
 
 If a numbered or simple paginator has another page, **This page** shows the aggregates for the rows in view above that row. Cursor pagination shows the totals for all matches alone.
 
+A [relation manager](../resources/relation-managers.md) summarizes the owner's related records and sends the summaries with its rows. A table widget leaves summaries out, even over the resource's table.
+
 ## Summaries of each group
 
 [Group the orders](grouping.md) by status and count their numbers. The row under **Pending** counts every matching pending order, even when the page ends partway through the group. Collapsing the group hides its summary too. Groups by day have no summary row.

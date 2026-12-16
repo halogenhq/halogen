@@ -47,7 +47,7 @@ Choosing **Undo** uses the offer once. Halogen restores the fields through the r
 Keep the version check on to protect later edits. `WithoutVersionCheck` removes that protection.
 
 - A nested resource's undo URL includes the parent's key.
-- A run from a relation manager uses the related resource's form, version and update route. A manager whose related resource is itself nested lacks the parent key for that route, and offers no undo.
+- A run from a [relation manager](../resources/relation-managers.md) uses the related resource's form, version and update route. A manager whose related resource is itself nested lacks the parent key for that route, and offers no undo.
 - A [queued action](queued-actions.md#know-what-a-queued-action-cant-do) and an action on no record refuse `Undoable` at boot.
 
 ## Undo with another action

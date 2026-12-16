@@ -109,7 +109,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 
 ## Item limit
 
-The processing cap protects the response from a large collection. It defaults to 1,000 items, `entries.MaxItemsForProcessing`. A record with more answers `413` before the entry states are built. The cap refuses the record rather than paging its items, so use a relation manager for a collection that can grow without a bound.
+The processing cap protects the response from a large collection. It defaults to 1,000 items, `entries.MaxItemsForProcessing`. A record with more answers `413` before the entry states are built. The cap refuses the record rather than paging its items, so use a [relation manager](../resources/relation-managers.md) for a collection that can grow without a bound.
 
 ```text
 The orders entry processes at most 1000 items.
