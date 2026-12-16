@@ -179,7 +179,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 | `afterVisits` | Before a write. It gives one turn at a time. |
 | `afterWrites` | Before a reload of the page's props |
 | `yieldToWrites(options)` | A reload that its caller asks for again, which a write cancels |
-| `requestJson(config)` | A JSON request, with `errorMessage`, `fieldErrors` and `isUnauthenticated` to read its failure |
+| `requestJson(config)` | A JSON request, with `errorMessage`, `fieldErrors`, `isUnauthenticated` and `isConfirmationRequired` to read its failure |
 | `withRecordPatch`, `withRecordsPatch`, `withRecordOrder` | An optimistic visit's records |
 | `failed(page)` | Whether a visit that succeeded flashed a refusal |
 

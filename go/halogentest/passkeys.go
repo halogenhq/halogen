@@ -15,6 +15,8 @@ import (
 // accounts.PasskeyAuthentication as the browser does. Its user always
 // verifies themselves, and it signs for APP_URL, as the panel asks:
 //
+//	// A browser of a user who confirmed their password, as a change of a factor asks.
+//	browser := halogentest.WithPasswordConfirmed(client.ActingAs(&user), &user).Client
 //	laptop := halogentest.NewFakeAuthenticator()
 //	options := browser.GetJSON("/admin/multi-factor-authentication/passkeys/create").JSON[jsontext.Value]()
 //	browser.PostJSON("/admin/multi-factor-authentication/passkeys", map[string]string{

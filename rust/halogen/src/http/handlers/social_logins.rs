@@ -3,9 +3,8 @@ use laravel::config::social::Credentials;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 
-use crate::auth::HasSocialLogin;
-use crate::auth::multi_factor_authentication;
 use crate::auth::social::Provider;
+use crate::auth::{HasSocialLogin, confirmation, multi_factor_authentication};
 use crate::events::{LoggedIn, dispatch_security};
 use crate::http::handlers::auth::Attempt;
 use crate::http::handlers::{dashboard, multi_factor_challenge};
@@ -85,6 +84,7 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
         return Ok(Redirect::to(panel.url(multi_factor_challenge::PATH)));
     }
     auth.login(&user).await?;
+    confirmation::record_login(request.session()?, &user)?;
     dispatch_security(LoggedIn {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,

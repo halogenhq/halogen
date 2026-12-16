@@ -29,6 +29,7 @@ const (
 	challenge = base + "/challenge"
 	setup     = base + "/set-up"
 	profile   = "/admin/forge/profile"
+	confirm   = "/admin/confirm-password"
 )
 
 func passwordStep(client *laraveltest.Client, user *models.User) *webtest.Client {
@@ -135,6 +136,9 @@ func TestAnAdminResetsAColleagueWhoThenMustSetUpAFactor(t *testing.T) {
 	signed.Get(setup).AssertOK().AssertProp("multiFactorAuthentication.email.isEnabled", true).
 		AssertProp("continueUrl", "http://example.com/admin/forge/posts")
 	signed.Get("/admin/forge/posts").AssertOK()
+
+	// Their login stood for the confirmation until they had a factor to confirm with.
+	signed.GetJSON(base + "/app/create").AssertStatus(http.StatusLocked)
 }
 
 func TestTheProfileShowsRecoveryCodesOnlyOnce(t *testing.T) {
@@ -144,6 +148,9 @@ func TestTheProfileShowsRecoveryCodesOnlyOnce(t *testing.T) {
 	browser.PostJSON("/admin/login", map[string]string{"email": author.Email, "password": "password"}).AssertRedirect("/admin")
 	browser.Get(profile).AssertOK().AssertProp("multiFactorAuthentication.isRequired", false)
 	const app = "/admin/forge/multi-factor-authentication/app"
+	// The panel requires no factor of a writer, so their login doesn't stand for the confirmation.
+	browser.From(profile).GetJSON(app + "/create").AssertStatus(http.StatusLocked)
+	halogentest.ConfirmPassword(browser, "/admin", "password").AssertRedirect(profile)
 	key := browser.GetJSON(app+"/create").AssertOK().AssertHeader("Cache-Control", "no-store").JSON[map[string]string]()
 	if !strings.HasPrefix(key["url"], "otpauth://totp/") {
 		t.Fatal("missing authenticator URL")
@@ -161,11 +168,41 @@ func TestTheProfileShowsRecoveryCodesOnlyOnce(t *testing.T) {
 		t.Fatal("setup did not store the secret and recovery hashes")
 	}
 	browser.Get(profile).AssertOK().AssertFlashMissing("recoveryCodes")
-	browser.From(profile).PostJSON(app+"/recovery-codes", map[string]string{"recovery_code": codes[0]}).AssertRedirect(profile)
+	browser.From(profile).PostJSON(app+"/recovery-codes", nil).AssertRedirect(profile)
 	fresh := browser.Get(profile).AssertOK().Flash[[]string]("recoveryCodes")
-	browser.From(profile).DeleteJSON(app, map[string]string{"recovery_code": codes[1]}).AssertUnprocessable()
-	browser.From(profile).DeleteJSON(app, map[string]string{"recovery_code": fresh[0]}).AssertRedirect(profile)
+
+	// Without their phone, a recovery code confirms it's them, and the app then turns off without a code.
+	author = tests.Staff(t, client.Context(), models.RoleAuthor)
+	other := tests.AsUser(client.NewBrowser(), author).From(profile).WithoutRedirects()
+	other.DeleteJSON(app, nil).AssertStatus(http.StatusLocked)
+	other.Get(confirm).AssertOK().AssertProp("hasRecovery", true)
+	other.PostJSON(confirm, map[string]string{"recovery_code": codes[1]}).AssertUnprocessable().AssertInvalid("recovery_code")
+	other.PostJSON(confirm, map[string]string{"recovery_code": fresh[0]}).AssertRedirect(profile)
+	other.DeleteJSON(app, nil).AssertRedirect(profile)
 	browser.Get(profile).AssertOK().AssertProp("multiFactorAuthentication.app.isEnabled", false)
+}
+
+func TestEveryChangeOfASecondFactorWaitsForARecentConfirmation(t *testing.T) {
+	client := tests.New(t).Freeze()
+	editor := tests.Staff(t, client.Context(), models.RoleEditor)
+	browser := tests.AsUser(client.NewBrowser(), editor).From(profile).WithoutRedirects()
+	for _, change := range []*webtest.Response{
+		browser.GetJSON(base + "/app/create"),
+		browser.PostJSON(base+"/app", nil),
+		browser.DeleteJSON(base+"/app", nil),
+		browser.PostJSON(base+"/app/recovery-codes", nil),
+		browser.PostJSON(base+"/email/codes", nil),
+		browser.PostJSON(base+"/email", nil),
+		browser.DeleteJSON(base+"/email", nil),
+		browser.GetJSON(base + "/passkeys/create"),
+		browser.PostJSON(base+"/passkeys", nil),
+		browser.DeleteJSON(base+"/passkeys/laptop", nil),
+	} {
+		change.AssertStatus(http.StatusLocked)
+	}
+	if left := tests.Staff(t, client.Context(), models.RoleEditor); left.AppAuthenticationSecret == nil {
+		t.Error("a refused change turned the app off")
+	}
 }
 
 func TestEmailCodesAreBoundToTheBrowserExpireAndAreReplaced(t *testing.T) {
@@ -195,11 +232,16 @@ func TestEmailCodesAreBoundToTheBrowserExpireAndAreReplaced(t *testing.T) {
 	browser.Get("/admin/forge").AssertOK()
 }
 
+// A browser in which the member confirmed it's them.
+func confirmed(client *laraveltest.Client, member *models.User) *webtest.Client {
+	return tests.AsUser(halogentest.WithPasswordConfirmed(client.NewBrowser(), member), member).WithoutRedirects()
+}
+
 // Their device's authenticator, and the passkey that it added on their profile.
 func withPasskey(t *testing.T, client *laraveltest.Client, role models.Role) (*halogentest.FakeAuthenticator, *models.User) {
 	t.Helper()
 	laptop, member := halogentest.NewFakeAuthenticator(), tests.Staff(t, client.Context(), role)
-	browser := tests.AsUser(client.NewBrowser(), member).From(profile).WithoutRedirects()
+	browser := confirmed(client, member).From(profile)
 	options := browser.GetJSON(base+"/passkeys/create").AssertOK().AssertHeader("Cache-Control", "no-store").JSON[jsontext.Value]()
 	browser.PostJSON(base+"/passkeys", map[string]string{"name": " Work laptop ", "credential": laptop.Create(t, client.Context(), options)}).
 		AssertRedirect(profile)
@@ -261,7 +303,7 @@ func TestAPasskeyIsAddedOnceInTheBrowserThatAskedForItAndRemoved(t *testing.T) {
 	client := tests.New(t).Freeze()
 	laptop, author := withPasskey(t, client, models.RoleAuthor)
 	ctx := client.Context()
-	browser := tests.AsUser(client.NewBrowser(), author).From(profile).WithoutRedirects()
+	browser := confirmed(client, author).From(profile)
 	asked := func() jsontext.Value {
 		return browser.GetJSON(base + "/passkeys/create").AssertOK().JSON[jsontext.Value]()
 	}
@@ -275,7 +317,7 @@ func TestAPasskeyIsAddedOnceInTheBrowserThatAskedForItAndRemoved(t *testing.T) {
 	add(browser, laptop, asked()).AssertUnprocessable().AssertInvalid("credential")
 	phone := halogentest.NewFakeAuthenticatorWithID([]byte("phone"))
 	options := asked()
-	add(tests.AsUser(client.NewBrowser(), author).WithoutRedirects(), phone, options).AssertUnprocessable()
+	add(confirmed(client, author), phone, options).AssertUnprocessable()
 	add(browser, phone, options).AssertRedirect(profile)
 	client.Travel(time.Minute)
 	add(browser, halogentest.NewFakeAuthenticatorWithID([]byte("tablet")), options).AssertUnprocessable()
@@ -297,7 +339,6 @@ func TestAPasskeyConfirmsThePasswordOncePerCeremony(t *testing.T) {
 	client := tests.New(t).Freeze()
 	laptop, author := withPasskey(t, client, models.RoleAuthor)
 	browser := tests.AsUser(client.NewBrowser(), author).WithoutRedirects()
-	const confirm = "/admin/confirm-password"
 	answer := map[string]string{"provider": "passkey", "code": laptop.Get(t, client.Context(), passkeyOptions(browser, confirm), 1)}
 	browser.PostJSON(confirm, answer).AssertRedirect("/admin")
 	browser.PostJSON(confirm, answer).AssertUnprocessable().AssertInvalid("code")

@@ -52,13 +52,21 @@ After ten minutes, or once the password changes or every factor is off, the chal
 
 A user who must have a factor and has none goes to `{panel}/multi-factor-authentication/set-up`, and reaches the page they wanted from there. They can always log out instead.
 
+## Confirm before a factor changes
+
+Every change of a second factor needs a [recent confirmation](password-confirmation.md#what-counts-as-a-confirmation): turning one on or off, replacing the recovery codes, adding or removing a passkey, and the actions of a provider of your own. So someone who finds an unlocked session can neither turn off the user's factor nor add one of theirs.
+
+A user with a factor confirms with it or with a recovery code, and any other with their password. A change without a confirmation leads to the confirm page and back to the profile, and answers a script with a `423`.
+
+The set-up that the panel requires asks for nothing more. The login that led there stands for the confirmation, until the confirmation's timeout passes or the user has a factor. A user who returned with a remember cookie confirms first.
+
 ## Configure authenticator codes
 
 `App` takes the app's settings. These show **Shop admin** as the account's issuer and give ten recovery codes:
 
 ::include[../../../go/examples/shop/docs/users-and-access/mfa/codes/codes.go#users-and-access/mfa/4]{meta='title="admin/codes.go"'}
 
-The codes are SHA-1 TOTP codes of six digits, one every 30 seconds. The panel also accepts the code before the current one and the code after it. It stores the period of each code that passes, so of two requests with one code, one passes.
+The codes are SHA-1 TOTP codes of six digits, one every 30 seconds. The panel also accepts the code before the current one and the code after it. It stores the period of each code that passes, so of two requests with one code, one passes. A first code turns the app on, which shows that the app holds its key.
 
 `Recoverable` gives the user eight single-use codes unless `RecoveryCodeCount` sets another number. They show once, as the user turns the app on or replaces them. `WithoutRecoveryCodeRegeneration` takes away the button that replaces them.
 
@@ -66,7 +74,7 @@ The codes are SHA-1 TOTP codes of six digits, one every 30 seconds. The panel al
 
 An emailed code has six digits and lasts four minutes, or the time that `CodeExpiry` gives it, such as `CodeExpiry(10 * time.Minute)`. The cache keeps its hash for this user, panel and browser, and a correct answer spends it.
 
-The code goes out as the challenge opens on the email provider. Reloading the page sends no other. **Send a new code** replaces it, twice a minute per user at most. `accounts.EmailAuthenticationCode` is a queued mail, so production needs a [queue worker](../deployment/deployment.md).
+Turning emailed codes on takes one, which shows that the address works. At a login, the code goes out as the challenge opens on the email provider. Reloading the page sends no other. **Send a new code** replaces it, twice a minute per user at most. `accounts.EmailAuthenticationCode` is a queued mail, so production needs a [queue worker](../deployment/deployment.md).
 
 ## Offer passkeys
 
@@ -102,11 +110,11 @@ Keep what `Prepare` saves under the `User`, `Panel` and `Session` of its `accoun
 
 ### Setting it up from the profile
 
-The profile and the set-up page show the provider's label and whether it's on. To let users change that, implement `accounts.MultiFactorAuthenticationProviderActions`. Its `Actions` returns [actions of the user menu's kind](../panels/user-menu.md#add-links-and-actions), in the order that they show.
+The profile and the set-up page show the provider's label and whether it's on. To let users change that, implement `accounts.MultiFactorAuthenticationProviderActions`. Its `Actions` returns [actions of the user menu's kind](../panels/user-menu.md#add-links-and-actions), in the order that they show. Each requires a recent confirmation, with no setter of yours.
 
 Let `Authorize` allow the set-up while the factor is off, and its removal while it's on. A set-up modal can take the code with a [`OneTimeCodeInput`](../forms/one-time-code-input.md), and its `Handle` verifies the code before it saves the factor.
 
-Each action posts to `{panel}/multi-factor-authentication/{provider}/actions/{action}`. An unknown provider or action answers `404`, a refusal `403` and invalid input `422`. Two actions of one name fail the boot.
+Each action posts to `{panel}/multi-factor-authentication/{provider}/actions/{action}`. An unknown provider or action answers `404`, a refusal `403`, a missing confirmation `423` and invalid input `422`. Two actions of one name fail the boot.
 
 ## Reset a user's factors
 
@@ -124,7 +132,7 @@ The test turns on emailed codes for an admin, logs in with the password, opens t
 
 The last request acts as the admin with the challenge passed, which is how the tests of the rest of your panel start.
 
-Test the required set-up, a wrong answer and a code used twice as well. `halogentest.NewFakeAuthenticator` adds a passkey and [answers with it](../testing/accounts.md#answer-the-challenge). `halogentest.NewFakeMultiFactorAuthenticationProvider` stands in for a provider of your own: it takes one fixed code, and records the challenges that it prepared and passed.
+Test the required set-up, a wrong answer and a code used twice as well. A request that changes a factor starts from [`halogentest.WithPasswordConfirmed`](../testing/accounts.md#confirm-the-password). `halogentest.NewFakeAuthenticator` adds a passkey and [answers with it](../testing/accounts.md#answer-the-challenge). `halogentest.NewFakeMultiFactorAuthenticationProvider` stands in for a provider of your own: it takes one fixed code, and records the challenges that it prepared and passed.
 
 ## See also
 

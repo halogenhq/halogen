@@ -79,7 +79,9 @@ pub trait MultiFactorAuthenticationProvider<U: Authenticatable>: Send + Sync + '
 /// Each is a [`UserMenuAction`], which runs for the logged-in user on no record: its `authorize`
 /// decides whether the user sees it, so that a set-up shows while the factor is off and turning it
 /// off while it is on, and its `handle` saves the factor once its modal's code is right. A request
-/// that runs an action that `authorize` denies gets a `403`.
+/// that runs an action that `authorize` denies gets a `403`. Each
+/// [requires a password confirmation](crate::ActionDefinition::requires_password_confirmation), as
+/// changing a built-in factor does.
 pub struct ProviderActions<U> {
     pub(crate) actions: Vec<MenuAction<U>>,
 }
@@ -108,7 +110,8 @@ impl<U: PanelUser> ProviderActions<U> {
     /// refuses it.
     #[must_use]
     pub fn add<A: UserMenuAction<U>>(mut self) -> Self {
-        self.actions.push(MenuAction::new::<A>());
+        self.actions
+            .push(MenuAction::new::<A>().requires_password_confirmation());
         self
     }
 }

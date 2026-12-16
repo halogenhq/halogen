@@ -12,9 +12,8 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use crate::PanelId;
-use crate::auth::multi_factor_authentication;
 use crate::auth::timebox::Timebox;
-use crate::auth::{AuthSlugs, Login, LoginFields, login_key, validate};
+use crate::auth::{AuthSlugs, Login, LoginFields, confirmation, login_key, multi_factor_authentication, validate};
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_reported, dispatch_security};
 use crate::form::{Form, FormSpec};
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
@@ -183,6 +182,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     }
 
     auth.login(&user).remember(credentials.remember).await?;
+    confirmation::record_login(request.session()?, &user)?;
     dispatch_security(LoggedIn {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,

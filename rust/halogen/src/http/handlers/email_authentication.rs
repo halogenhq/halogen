@@ -1,4 +1,4 @@
-// Turning it on or off takes a mailed code, so that the address is the user's.
+// Turning it on takes a mailed code, so that the address is the user's.
 
 use laravel::prelude::*;
 
@@ -29,7 +29,12 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     request.load_input().await?;
     let form: EmailCode = request.validate().await?;
     let session = request.session()?;
-    verify(&panel, provider, &user, &session.id(), &form.code).await?;
+    attempt(&panel, &user).await?;
+    let session_id = session.id();
+    let challenge = Challenge::new(&user, &panel.path, &session_id);
+    if !provider.verify(challenge, &form.code).await? {
+        return Err(invalid(&panel, "code", "auth.multi_factor.challenge.invalid"));
+    }
     (management.enable)(&mut user).await?;
     // The code proved the factor, so the session doesn't meet the challenge for it.
     mfa::pass(session, &user)?;
@@ -42,15 +47,11 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
-    mut request: Request,
 ) -> laravel::Result<Redirect> {
     let (provider, _) = email(&panel)?;
     if !provider.is_enabled(&user) {
         return Ok(Redirect::back());
     }
-    request.load_input().await?;
-    let form: EmailCode = request.validate().await?;
-    verify(&panel, provider, &user, &request.session()?.id(), &form.code).await?;
     provider.disable(&mut user).await?;
     Notification::new(panel.trans("auth.multi_factor.email.disabled", &[]))
         .status(Status::Success)
@@ -66,21 +67,4 @@ pub(crate) fn email<U: PanelUser>(
         (Some(provider), Some(management)) => Ok((provider, management)),
         _ => Err(laravel::abort(404)),
     }
-}
-
-async fn verify<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    provider: &dyn MultiFactorAuthenticationProvider<U>,
-    user: &U,
-    session: &str,
-    code: &str,
-) -> laravel::Result<()> {
-    attempt(panel, user).await?;
-    if provider
-        .verify(Challenge::new(user, &panel.path, session), code)
-        .await?
-    {
-        return Ok(());
-    }
-    Err(invalid(panel, "code", "auth.multi_factor.challenge.invalid"))
 }

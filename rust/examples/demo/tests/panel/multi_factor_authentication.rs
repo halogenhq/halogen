@@ -1,7 +1,7 @@
 //! The staff's second factor: the challenge after the password, the codes of their authenticator
 //! app and its recovery codes, the codes by email, their passkeys, the session that logged in
-//! elsewhere, the set-up that admins and editors can't skip, and the reset that an admin does for a
-//! colleague who lost their phone.
+//! elsewhere, the set-up that admins and editors can't skip, the confirmation before any change of a
+//! factor, and the reset that an admin does for a colleague who lost their phone.
 
 use app::admin::actions::ResetMultiFactorAuthentication;
 use app::admin::resources::StaffResource;
@@ -120,12 +120,14 @@ async fn a_passkey_answers_the_challenge_that_asked_for_it_and_no_earlier_one(ap
     let created = app
         .get("/admin/multi-factor-authentication/passkeys/create")
         .acting_as_past_challenge(&author)
+        .with_password_confirmed(&author)
         .header("accept", "application/json")
         .await;
     created.assert_ok().assert_header("cache-control", "no-store");
     app.post("/admin/multi-factor-authentication/passkeys")
         .with_cookies_from(&created)
         .acting_as_past_challenge(&author)
+        .with_password_confirmed(&author)
         .json(json!({ "name": "Work laptop", "credential": laptop.create(&created.json()) }))
         .from("/admin/forge/profile")
         .await
@@ -181,6 +183,7 @@ async fn set_up_app(app: &Application, member: &User) -> (Vec<String>, TestRespo
     let created = app
         .get("/admin/multi-factor-authentication/app/create")
         .acting_as_past_challenge(member)
+        .with_password_confirmed(member)
         .header("accept", "application/json")
         .await;
     created.assert_ok().assert_header("cache-control", "no-store");
@@ -197,6 +200,7 @@ async fn set_up_app(app: &Application, member: &User) -> (Vec<String>, TestRespo
         .post("/admin/multi-factor-authentication/app")
         .with_cookies_from(&created)
         .acting_as_past_challenge(member)
+        .with_password_confirmed(member)
         .json(json!({ "code": code }))
         .from("/admin/forge/profile")
         .await;
@@ -525,6 +529,105 @@ async fn admins_and_editors_set_a_second_factor_up_before_anything_else(app: App
         .acting_as_past_challenge(&editor)
         .await
         .assert_ok();
+    Ok(())
+}
+
+const FACTORS: &str = "/admin/multi-factor-authentication";
+
+#[laravel::test]
+async fn every_change_of_a_second_factor_waits_for_a_recent_confirmation(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    app.freeze_time();
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .without_multi_factor_authentication()
+        .create()
+        .await?;
+    let (codes, _) = set_up_app(&app, &author).await;
+    let author = User::find_or_fail(author.id).await?;
+
+    let changes = [
+        app.get(format!("{FACTORS}/app/create")),
+        app.post(format!("{FACTORS}/app")),
+        app.delete(format!("{FACTORS}/app")),
+        app.post(format!("{FACTORS}/app/recovery-codes")),
+        app.post(format!("{FACTORS}/email/codes")),
+        app.post(format!("{FACTORS}/email")),
+        app.delete(format!("{FACTORS}/email")),
+        app.get(format!("{FACTORS}/passkeys/create")),
+        app.post(format!("{FACTORS}/passkeys")),
+        app.delete(format!("{FACTORS}/passkeys/laptop")),
+    ];
+    for change in changes {
+        change
+            .acting_as_past_challenge(&author)
+            .header("accept", "application/json")
+            .await
+            .assert_status(423);
+    }
+
+    // Without their phone, a recovery code confirms it's them, and the app then turns off without a code.
+    let refused = app
+        .delete(format!("{FACTORS}/app"))
+        .acting_as_past_challenge(&author)
+        .from("http://localhost/admin/forge/profile")
+        .await;
+    refused.assert_status(303).assert_redirect_to("/admin/confirm-password");
+    let confirm = |code: &str| {
+        app.post("/admin/confirm-password")
+            .with_cookies_from(&refused)
+            .acting_as_past_challenge(&author)
+            .json(json!({ "recovery_code": code }))
+    };
+    confirm("wrong").await.assert_invalid(&["recovery_code"]);
+    let confirmed = confirm(&codes[0]).await;
+    confirmed.assert_redirect_to("/admin/forge/profile");
+    app.delete(format!("{FACTORS}/app"))
+        .with_cookies_from(&confirmed)
+        .acting_as_past_challenge(&author)
+        .from("/admin/forge/profile")
+        .await
+        .assert_redirect_to("/admin/forge/profile");
+    assert!(!User::find_or_fail(author.id).await?.has_multi_factor_authentication());
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_login_stands_for_the_confirmation_only_where_the_panel_requires_the_factor(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = User::factory()
+        .has(User::publications, &forge)
+        .without_multi_factor_authentication()
+        .create()
+        .await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .without_multi_factor_authentication()
+        .create()
+        .await?;
+    for (member, status) in [(&editor, 200), (&author, 423)] {
+        let login = app
+            .post("/admin/login")
+            .json(json!({ "email": member.email, "password": "password" }))
+            .await;
+        login.assert_redirect_to("/admin");
+        app.get(format!("{FACTORS}/app/create"))
+            .with_cookies_from(&login)
+            .header("accept", "application/json")
+            .await
+            .assert_status(status);
+    }
+
+    // A session that no login of the panel's started, such as a remember cookie's, confirms first.
+    app.get(format!("{FACTORS}/app/create"))
+        .acting_as(&editor)
+        .header("accept", "application/json")
+        .await
+        .assert_status(423);
     Ok(())
 }
 
