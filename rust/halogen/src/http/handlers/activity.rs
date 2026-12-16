@@ -73,5 +73,5 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         .with("can", Value::Object(Default::default()))
         .with("recordUrls", urls)
         .with("query", query);
-    Ok(inertia::render(PageComponent::ActivityIndex, props).without_ssr())
+    Ok(inertia::render(PageComponent::ActivityIndex, props))
 }

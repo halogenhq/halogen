@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import AxeBuilder from '@axe-core/playwright';
-import { test as base, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test';
 
 export { expect };
 
@@ -73,7 +73,8 @@ const blankTiles = (context: BrowserContext) =>
         route.fulfill({ contentType: 'image/png', body: BLANK_TILE }),
     );
 
-export type RendererOptions = { renderer: string };
+// `ssrURL` is the Forge whose pages its server renders, empty when BASE_URL names the run's only one.
+export type RendererOptions = { renderer: string; ssrURL: string };
 
 export const test = base.extend<{ errors: BrowserErrors; tiles: void; run: string } & RendererOptions>({
     tiles: [
@@ -111,6 +112,7 @@ export const test = base.extend<{ errors: BrowserErrors; tiles: void; run: strin
     run: async ({}, use) => use(Date.now().toString(36)),
     // The renderer's ID, which names its bundle's path, `/vendor/halogen-{renderer}/`.
     renderer: ['', { option: true }],
+    ssrURL: ['', { option: true }],
 });
 
 /** The panel's second step of a login, for staff with a second factor. */
@@ -224,6 +226,17 @@ async function dashboardReady(page: Page) {
     await page.getByRole('main').waitFor();
     // Navigating away during a dashboard reload can leave the session locked until its lease expires.
     await page.waitForLoadState('networkidle');
+}
+
+// Holds the requests that `url` matches until the returned function releases them, as a throttled network would.
+export async function hold(page: Page, url: string | RegExp) {
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    await page.route(url, async (route: Route) => {
+        await released;
+        await route.continue();
+    });
+    return release;
 }
 
 /**

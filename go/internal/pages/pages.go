@@ -43,6 +43,15 @@ func Render(page inertia.Page, keyed inertia.Props) *web.Response {
 	return inertia.Render(page.Component(), props)
 }
 
+// RenderInBrowser renders page as inertia.RenderPage does, and never on the
+// SSR server: a guest's page, which may hold a secret, or a host's, which the
+// panel's bundle lacks.
+func RenderInBrowser(r *web.Request, page inertia.Page) *web.Response {
+	inertia.WithoutSSR(r)
+
+	return inertia.RenderPage(page)
+}
+
 // Value returns a prop that holds value, which loads with the page as a
 // plain value does, for a field that other pages fill with a lazy prop.
 func Value[T any](value T) *inertia.Prop {

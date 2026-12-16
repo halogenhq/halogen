@@ -18,7 +18,7 @@ Build the application, deploy runtime files and set production secrets. Run migr
 
 ## Why it works this way
 
-The renderer ships inside its server crate, so ordinary panel releases need no frontend build. Application-owned themes and custom component modules have their own builds. Workers share durable private storage and cache with the server so jobs and one-use links work across instances. This deployment boundary differs from an application that rebuilds its renderer in every project.
+The renderer ships inside its server crate, so ordinary panel releases need no frontend build and no Node process. A panel that [renders its pages on the server](server-rendering.md) asks for that process itself. Application-owned themes and custom component modules have their own builds. Workers share durable private storage and cache with the server so jobs and one-use links work across instances. This deployment boundary differs from an application that rebuilds its renderer in every project.
 
 ## Guides
 
@@ -28,6 +28,7 @@ The renderer ships inside its server crate, so ordinary panel releases need no f
 - [Store uploads and generated files](files.md)
 - [Run realtime in production](realtime.md)
 - [Diagnose and tune performance](performance.md)
+- [Render pages on the server](server-rendering.md)
 - [Trace requests and audit security](observability.md)
 - [Configure Content Security Policy](csp.md)
 

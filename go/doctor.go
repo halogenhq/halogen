@@ -100,6 +100,11 @@ func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 	if connection, ok := cfg.Queue.Connections[cfg.Queue.Default]; ok && connection.Driver == "sync" && !isDevelopment {
 		findings = append(findings, fmt.Sprintf("The default queue `%s` is `sync`, so queued actions, exports, imports and notifications run inside the request.", cfg.Queue.Default))
 	}
+	rendered, err := p.ssrFindings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	findings = append(findings, rendered...)
 	if store := p.notifications.store; store != nil {
 		exists, err := store.HasTable(ctx)
 		if err != nil {

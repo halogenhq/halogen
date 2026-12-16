@@ -4,11 +4,13 @@ import type { ReactNode } from 'react';
 import { HostComponent } from '@/components/host-component';
 import { HostElement } from '@/components/host-element';
 import { Suspense } from '@/components/suspense';
+import { useIsHydrated } from '@/hooks/use-hydrated';
 
 // A host's layout, whose asset module registers its component. `slots` holds its children in their order, which a
 // custom element takes in its light DOM under the slots that its `slotNames` names.
 export function CustomLayoutView({ component, slots }: { component: CustomLayout; slots: ReactNode[] }) {
-    if (registeredElement(component.component)) {
+    const isHydrated = useIsHydrated();
+    if (isHydrated && registeredElement(component.component)) {
         const slotNames = slots.map((_, index) => layoutSlot(index));
         return (
             <Suspense fallback={null}>

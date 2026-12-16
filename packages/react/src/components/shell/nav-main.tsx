@@ -41,6 +41,7 @@ import {
     SidebarMenuSubItem,
 } from '@/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useBrowserState } from '@/hooks/use-hydrated';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -130,7 +131,10 @@ export function NavIcon({ link }: { link: NavLink }) {
 // The browser keeps the open groups by label across visits and reloads (D22).
 function useGroupState(path: string): [(group: NavigationGroup) => boolean, (label: string, open: boolean) => void] {
     const key = `halogen:${path}:navigation-groups`;
-    const [stored, setStored] = useState<Record<string, boolean>>(() => readJson(key) ?? {});
+    const [stored, setStored] = useBrowserState<Record<string, boolean>>(
+        () => ({}),
+        () => readJson(key) ?? {},
+    );
     const isOpen = (group: NavigationGroup) => stored[group.label ?? ''] ?? !group.collapsed;
     const setOpen = useCallback(
         (label: string, open: boolean) =>
@@ -139,7 +143,7 @@ function useGroupState(path: string): [(group: NavigationGroup) => boolean, (lab
                 writeJson(key, next);
                 return next;
             }),
-        [key],
+        [key, setStored],
     );
     return [isOpen, setOpen];
 }

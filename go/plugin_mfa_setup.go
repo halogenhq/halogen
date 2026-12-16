@@ -55,7 +55,7 @@ func (p *Panel[U]) showSetup(r *web.Request) *web.Response {
 		}
 		props.ContinueURL = schema.NewNullable(target)
 	}
-	return inertia.RenderPage(props)
+	return pages.RenderInBrowser(r, props)
 }
 
 func (p *Panel[U]) createAuthenticator(r *web.Request) *web.Response {

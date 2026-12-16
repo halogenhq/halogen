@@ -26,6 +26,8 @@ The server serves a renderer under `/vendor/halogen-{id}/`. The build uses that 
 | `runtime/halogen-core-registry.js` | Shared application registry |
 | `runtime/inertia-core.js` | Shared Inertia router and HTTP client |
 
+A renderer that also [renders on the server](#render-on-the-server) has `ssr.js` beside them.
+
 The renderer also supplies entries for its framework's runtime. Chunks and fonts ship alongside the fixed entries. Content-versioned vendor URLs support immutable caching. The main script, main stylesheet and fonts stylesheet contribute to Inertia's asset version.
 
 The [edition renderer guide](../rust/extending/renderer-integration.md) covers the server declaration, embedded assets and packaging checks. Those checks compare the schema version, required files, manifest entries, page entries and generator templates.
@@ -92,6 +94,36 @@ The panel's other pages are the built-in ones that a visit opens, so a login pag
 Both lists grow with the bundle's chunks, so cut the code by the pages that use it rather than by what any two modules share. Import a page's layout in the page's own module and set it as Inertia's persistent `layout`, so that the manifest lists it among the page's imports.
 
 Preserve the request nonce for scripts and styles created in the browser. Core exposes it as `cspNonce`. Avoid runtime code generation or a second router that bypasses the panel's request handling.
+
+## Render on the server
+
+`ssr.js` is optional. With it, a panel may ask for its pages [rendered on the server](../rust/deployment/server-rendering.md), and the document holds the page's markup in the painted shell's place. It's one ES module that Node runs with no package beside it, and it exports two functions:
+
+| Export | What it does |
+|---|---|
+| `render(page)` | Takes Inertia's page object and resolves to Inertia's `{ "head": ["…"], "body": "…" }`, or to `null` for a page that it leaves to the browser |
+| `serve({ host, port })` | Starts Inertia's SSR server for `render`, on `127.0.0.1` and port `13714` unless told otherwise |
+
+The server sends the dashboard, the schema pages, the resources' pages and the activity log. It keeps the guest pages, the error page and the application's own pages for the browser.
+
+`halogen:ssr` writes the module into the application as `bootstrap/ssr/halogen.js`, with `halogen.json` beside it:
+
+```json
+{
+    "messages": {
+        "/admin/lang/en.js?id=4f1c": { "actions.cancel": "Cancel" }
+    },
+    "versions": ["9b2d"]
+}
+```
+
+`messages` holds the catalog behind each `panel.catalogUrl`. `versions` holds the asset version of each panel, as in the page object's `version`. Answer `null` for a page of another version or with another catalog, since the browser would draw something else over it.
+
+- **One process serves every user.** Keep nothing of a page in a module's state, and draw each page from its own props.
+- **Draw the same on both sides.** What only the browser knows, such as its stored state, its width and its clock, applies after the page is hydrated.
+- **Hold back the input.** Keep the page's content inert until the browser has taken it over, and load the code of every part that the server drew before that.
+- **Leave to the browser what needs it.** Draw a placeholder for a registered component, a custom element and an editor.
+- **Keep data out of the log.** An error's message can quote the page's props.
 
 ## The import map
 

@@ -184,6 +184,7 @@ Fix the setting or create the missing table, then inspect again with the product
 | The panel's files disk can't be written to | Check the credentials and the write and delete permissions, as [Store uploads and generated files](files.md) describes. |
 | `WithoutHistoryEncryption` | Remove the opt-out and serve the panel over HTTPS. |
 | `AllowPublicFilesDisk` | [Keep the files disk private](files.md#keep-the-files-disk-private). |
+| `bootstrap/ssr` without this build's pages, with `INERTIA_SSR` on | Run [`halogen:ssr`](server-rendering.md#run-it-with-each-release) and restart its Node process. |
 | Missing notifications table | Run the [database notifications](../notifications/database.md) migration. |
 | Missing saved views table | Run the migration of the [saved views](../tables/saved-views.md). |
 | Missing activity log table | Run the activity log's migration, which `halogen:install --activity-log` writes. |

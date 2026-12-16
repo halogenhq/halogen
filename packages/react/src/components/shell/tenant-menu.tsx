@@ -1,6 +1,7 @@
 import {
     afterWrites,
     colorClass,
+    pageAddress,
     type MenuItem,
     type PanelTenant,
     type TenantMenu as Menu,
@@ -251,7 +252,7 @@ function TenantLink({
     onClick: () => void;
     children: ReactNode;
 }) {
-    if (isOtherOrigin(href, window.location.href)) {
+    if (isOtherOrigin(href, pageAddress())) {
         return (
             <a href={href} className={className} onClick={onClick}>
                 {children}

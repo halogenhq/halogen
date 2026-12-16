@@ -327,7 +327,11 @@ function formatted(options: TextFormat, item: unknown, timeZone: string, locale:
             : null;
     if (date) {
         return (
-            <time dateTime={date.machine} title={options.format === 'dateTime' ? undefined : date.full}>
+            <time
+                suppressHydrationWarning
+                dateTime={date.machine}
+                title={options.format === 'dateTime' ? undefined : date.full}
+            >
                 {date.text}
             </time>
         );

@@ -18,6 +18,7 @@ Run the panel's commands through the application's console: `laravel <command>`,
 | Set up the panel and its first account | [`halogen:install`](#halogeninstall), [`make:halogen-user`](#makehalogen-user) |
 | Generate a resource and related code | [`make:halogen-resource`](#makehalogen-resource) and the generators below |
 | Inspect a release or remove expired data | [`halogen:doctor`](#halogendoctor), [`halogen:prune`](#halogenprune) |
+| Write the files that render pages on the server | [`halogen:ssr`](#halogenssr) |
 | Hold traffic during a release | [The load balancer](#halogendown), with no command |
 
 ## The flags every generator shares
@@ -311,6 +312,18 @@ laravel halogen:prune
 | Activity entries | Older than `ActivityLogRetention`; kept when it is unset |
 | Record discussions | Their record was deleted |
 | Collaborative drafts | Idle beyond `CollaborationDraftRetention`, 30 days by default |
+
+## Server rendering [#halogenssr]
+
+`halogen:ssr`
+
+The command writes to `bootstrap/ssr` what renders the pages of each listed panel that calls `SSR`: `halogen.js` from the renderer, `halogen.json` with the panels' messages and asset versions, and `app.js`, which Node runs. An `app.js` that the application wrote stays as it is. Run it on each deploy, after the application's frontend builds.
+
+```shell
+laravel halogen:ssr
+```
+
+It fails when no listed panel calls `SSR`, and when two that do have different renderers, since the application has one server. [Render pages on the server](../deployment/server-rendering.md) covers the process it prepares.
 
 ## Maintenance at the load balancer [#halogendown]
 

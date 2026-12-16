@@ -1,13 +1,16 @@
 // What a page of The Forge costs to open and to use, for its admin: the dashboard, the posts list and a post's form,
-// each in a browser that has never seen the panel and again in a new tab, then a letter typed, a row selected and the
-// navigation's badges arriving. The round trips, the requests and the bytes have budgets (`trace-budgets.ts`). The
-// milliseconds are a report, since they follow the machine. It takes Playwright's own `test`, since a route, as the
-// other scenarios' map tiles have, turns the browser's cache off. `trace.config.ts` runs it.
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+// each in a browser that has never seen the panel and again in a new tab, on the Forge whose pages the browser draws
+// and on the one whose pages the server renders, then a letter typed, a row selected and the navigation's badges
+// arriving. The round trips, the requests and the bytes have budgets (`trace-budgets.ts`). The milliseconds are a
+// report, since they follow the machine. It takes Playwright's own `test`, since a route, as the other scenarios' map
+// tiles have, turns the browser's cache off. `trace.config.ts` runs it.
+import { expect, test as base, type Browser, type Locator, type Page } from '@playwright/test';
 
-import { records, sessionFile } from './support';
+import { records, sessionFile, type RendererOptions } from './support';
 import { interact, observe, open, rounds, type Interaction, type PageLoad } from './trace';
-import { budgets, type Counts } from './trace-budgets';
+import { budgets, ssrBudgets, type Counts } from './trace-budgets';
+
+const test = base.extend<Pick<RendererOptions, 'ssrURL'>>({ ssrURL: ['', { option: true }] });
 
 const posts = (page: Page) => records(page.getByRole('table', { name: 'Posts', exact: true }));
 
@@ -24,23 +27,29 @@ type PageName = keyof typeof pages;
 
 const asAdmin = (browser: Browser) => browser.newContext({ storageState: sessionFile('admin') });
 
-for (const name of Object.keys(pages) as PageName[]) {
-    const { path, ready } = pages[name];
-    test(`${name} loads within its budget`, async ({ browser }) => {
+const names = Object.keys(pages) as PageName[];
+
+for (const [name, renderedBy] of names.flatMap((name) => [[name, 'browser'] as const, [name, 'server'] as const])) {
+    test(`${name}, rendered by the ${renderedBy}, loads within its budget`, async ({ browser, ssrURL }) => {
+        const isServers = renderedBy === 'server';
+        test.skip(isServers && !ssrURL, 'BASE_URL names the one Forge');
+        const { path, ready } = pages[name];
+        const url = isServers ? ssrURL + path : path;
         const [held, free] = [await asAdmin(browser), await asAdmin(browser)];
         const loads: PageLoad[] = [];
         for (const load of ['cold', 'repeat'] as const) {
             const turned = await held.newPage();
-            const counted = await rounds(turned, path, ready(turned), load);
+            const counted = await rounds(turned, url, ready(turned), load);
             await turned.close();
             const timed = await free.newPage();
-            const { counts, ...report } = await open(timed, path, ready(timed));
+            const { counts, ...report } = await open(timed, url, ready(timed));
             await timed.close();
             loads.push({
                 page: name,
                 load,
+                renderedBy,
                 counts: { ...counted.counts, ...counts },
-                budget: budgets[name][load],
+                budget: isServers ? ssrBudgets[load] : budgets[name][load],
                 ...report,
                 rounds: counted.turns,
             });
@@ -49,10 +58,8 @@ for (const name of Object.keys(pages) as PageName[]) {
         await attach('loads', loads);
 
         for (const { load, counts, budget } of loads) {
-            for (const count of Object.keys(budget) as (keyof Counts)[]) {
-                expect
-                    .soft(counts[count], `${name}, ${load}: ${count} within its budget`)
-                    .toBeLessThanOrEqual(budget[count]);
+            for (const [count, most] of Object.entries(budget) as [keyof Counts, number][]) {
+                expect.soft(counts[count], `${name}, ${load}: ${count} within its budget`).toBeLessThanOrEqual(most);
             }
         }
     });

@@ -443,7 +443,7 @@ func (c *CustomPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 	}
 	page.IconNodes = icons.Prop(header, states, page.SubNavigation)
 
-	return inertia.RenderPage(page)
+	return pages.RenderInBrowser(r, page)
 }
 
 func headerActionStates[U auth.Authenticatable](p *Panel[U], r *web.Request, bound []bind.ActionItem) (map[string]schema.RecordActionState, error) {

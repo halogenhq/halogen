@@ -7,6 +7,7 @@ import { Icon } from '@/components/icon';
 import { sectionId } from '@/components/layouts/table-of-contents';
 import { Section as SectionPattern } from '@/components/patterns/section';
 import { Button } from '@/components/ui/button';
+import { useBrowserState } from '@/hooks/use-hydrated';
 import { useRememberedKey } from '@/hooks/use-query-key';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -40,10 +41,13 @@ export function SectionLayout({
     const t = useTranslator();
     const { heading, description, collapsible, collapsed } = component;
     const remembered = useRememberedKey(component.persistCollapsed ? `section:${sectionId(heading)}` : null);
-    const [open, setOpen] = useState(() => {
-        const stored = remembered && readJson(remembered, 'text');
-        return (stored ? stored === 'open' : !collapsed) || invalid;
-    });
+    const [open, setOpen] = useBrowserState(
+        () => !collapsed || invalid,
+        () => {
+            const stored = remembered && readJson(remembered, 'text');
+            return (stored ? stored === 'open' : !collapsed) || invalid;
+        },
+    );
     const [wasInvalid, setWasInvalid] = useState(invalid);
     const root = useRef<HTMLDivElement>(null);
 
@@ -65,7 +69,7 @@ export function SectionLayout({
         const expand = () => flushSync(() => setOpen(true));
         element.addEventListener('invalid', expand, true);
         return () => element.removeEventListener('invalid', expand, true);
-    }, [collapsible]);
+    }, [collapsible, setOpen]);
 
     const formActions = (component.footerActions ?? []).filter(
         (action): action is FormAction => action !== 'saveSection',

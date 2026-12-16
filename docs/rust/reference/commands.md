@@ -18,6 +18,7 @@ Run commands from your application with `laravel <command>` or `cargo run -- <co
 | Set up the panel and its first account | [`halogen:install`](#halogeninstall), [`make:halogen-user`](#makehalogen-user) |
 | Generate a resource and related code | [`make:halogen-resource`](#makehalogen-resource) and the generators below |
 | Inspect a release or remove expired data | [`halogen:doctor`](#halogendoctor), [`halogen:prune`](#halogenprune) |
+| Write the files that render pages on the server | [`halogen:ssr`](#halogenssr) |
 | Start or end maintenance | [`halogen:down`](#halogendown), [`halogen:up`](#halogenup) |
 | Inspect an application from a coding agent | [`halogen:mcp`](../getting-started/coding-agents.md#register-the-inspection-server) |
 | Export the HTTP API description | [`halogen:openapi`](../integrations/http-api.md#export-the-api-description) |
@@ -274,6 +275,16 @@ For hourly cleanup, import `laravel::schedule::{self, Schedule}` in `src/schedul
 | Collaborative drafts | After `collaboration_draft_retention` without edits, 30 days by default |
 | Personal tokens, OAuth codes and tokens | More than a day after expiry or revocation |
 | Assistant conversations | After the interval set by `Assistant::retention` |
+
+## Server rendering [#halogenssr]
+
+`halogen:ssr` writes what renders the pages of every panel with `ssr()` to `bootstrap/ssr`: the renderer's `halogen.js`, the panels' messages and asset versions in `halogen.json`, and `app.js`, which Node runs. It keeps an `app.js` that the application wrote. Run it on each deploy, after the application's frontend builds.
+
+```shell
+laravel halogen:ssr
+```
+
+It exits with `1` when no panel has `ssr()`, and when two that have it use different renderers, since the application has one server. [Render pages on the server](../deployment/server-rendering.md) covers the process that it prepares.
 
 ## Maintenance mode [#halogendown]
 

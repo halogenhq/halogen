@@ -4,38 +4,26 @@ import {
     directionOf,
     followPage,
     followSession,
-    hasToasts,
     isMember,
     isSafeUrl,
     keepIconNodes,
     keepPageIconNodes,
     loadCatalog,
     refusalToast,
-    subscribeToToasts,
     trackVisits,
     translator,
-    visitOptions,
     type SharedProps,
 } from '@halogenhq/core';
 import { defineHalogenElement, loadAssetModules, registeredElement } from '@halogenhq/core/registry';
 import type { Page, SharedPageProps } from '@inertiajs/core';
 import { createInertiaApp, router } from '@inertiajs/react';
-import { useSyncExternalStore, type ComponentType } from 'react';
-import { Suspense } from '@/components/suspense';
 import { needsHeadingProps, renderHooksOn } from '@/components/render-hook';
 import { initializeAppearance } from '@/hooks/use-appearance';
-import { lazyExport } from '@/lib/lazy';
 import { startChunks } from '@/lib/page-chunks';
+import { appOptions, loadPage } from '@/lib/panel-app';
 import { loadHostComponent } from '@/lib/registry';
-import { isHalogenPage, pages } from '@/lib/pages';
 import { dismissToast, toast } from '@/lib/toast';
 import type { PageLayout } from '@/types';
-
-// `name` is such as `Halogen/Resources/Index`.
-async function halogenPage(name: string): Promise<ComponentType> {
-    if (!isHalogenPage(name)) throw new Error(`Page not found: ${name}`);
-    return (await pages[name]()).default as ComponentType;
-}
 
 // The layout that the page renders in, which stays mounted across visits between pages that share it. Each page imports
 // its own, but the error page: a member's renders in the panel's layout, and anyone else's on its own.
@@ -80,19 +68,8 @@ router.on('httpException', ({ detail: { response } }) => {
     return false;
 });
 
-const Toaster = lazyExport(() => import('@/components/toaster'), 'Toaster');
-
-// The `Toaster` mounts with the first toast (`requestToaster`).
-function Toasts() {
-    const shown = useSyncExternalStore(subscribeToToasts, hasToasts);
-    return shown ? (
-        <Suspense>
-            <Toaster />
-        </Suspense>
-    ) : null;
-}
-
 void createInertiaApp({
+    ...appOptions,
     resolve: async (name, page) => {
         if (page) {
             startChunks(page);
@@ -119,7 +96,7 @@ void createInertiaApp({
         const catalogUrl = page?.props.panel?.catalogUrl;
         const [component] = await Promise.all([
             name.startsWith('Halogen/')
-                ? halogenPage(name)
+                ? loadPage(name)
                 : Promise.all([modules, import('@/lib/host-page')]).then(([, host]) => host.hostPage(name)),
             name === 'Halogen/Error' && layout
                 ? import('@/layouts/app-layout').then((module) => (errorLayout = module.default))
@@ -131,18 +108,7 @@ void createInertiaApp({
         return component;
     },
     layout: (name, page) => (layoutOf(name, page as Page<SharedPageProps>) ? errorLayout : null),
-    title: (title) => title,
-    strictMode: true,
-    defaults: { visitOptions },
     progress: { color: 'var(--primary)' },
     // The progress bar's and the error dialog's `<style>` elements, which the strict `style-src-elem` refuses without it.
     nonce: cspNonce,
-    withApp(app) {
-        return (
-            <>
-                {app}
-                <Toasts />
-            </>
-        );
-    },
 });

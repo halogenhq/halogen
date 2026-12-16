@@ -424,6 +424,17 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             queue.default
         ));
     }
+    if config.inertia.ssr
+        && panel
+            .server_rendering()
+            .is_some_and(|rendering| !rendering.is_written())
+    {
+        findings.push(
+            "`bootstrap/ssr` lacks this build's pages, which `ssr()` renders on the server, so the browser draws them: \
+             run `halogen:ssr`, then start its server again."
+                .to_owned(),
+        );
+    }
     if let Some(store) = &panel.notifications.database {
         match store.has_table().await {
             Ok(true) => {}

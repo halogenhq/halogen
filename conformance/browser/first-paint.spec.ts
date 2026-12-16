@@ -4,22 +4,11 @@
 // badges, its widget's data): New post leaves them behind, since in Inertia 3.11 one that answers while the instant
 // page resolves its component takes the page over (P42's notes, an upstream ask); a skeleton in the place of the page
 // that a slow visit leaves; and the subscribers' table frame, whose readers arrive after the page.
-import type { Locator, Page, Request, Route } from '@playwright/test';
+import type { Locator, Request, Route } from '@playwright/test';
 
-import { expect, navigation, openDashboard, records, staff, test } from './support';
+import { expect, hold, navigation, openDashboard, records, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
-
-/** Holds the requests that `url` matches until the returned function releases them, as a throttled network would. */
-async function hold(page: Page, url: string | RegExp) {
-    let release!: () => void;
-    const released = new Promise<void>((resolve) => (release = resolve));
-    await page.route(url, async (route: Route) => {
-        await released;
-        await route.continue();
-    });
-    return release;
-}
 
 test('a cold load of the posts list paints the shell before the bundle runs', async ({ page, renderer }) => {
     await openDashboard(page);

@@ -37,7 +37,7 @@
 | T74.11 | **Fields bind to their own state.** The session publishes per field and per item; a keystroke renders its field and what depends on it | L | E3 | done |
 | T74.12 | **One tooltip, menu and shortcut registry per table** | M | E3 | done |
 | T74.23 | **The list's main thread.** A profile of The Forge's posts list by component, as it opens, as a row is selected and as a badge arrives, then the fix of what leads each | M | E3 | in progress |
-| T74.13 | **Server rendering as an opt-in.** See the notes | L | E3 | in progress |
+| T74.13 | **Server rendering as an opt-in.** See the notes | L | E3 | done |
 | T74.14 | **A search is a union of key sets,** one per index, ranking only the full-text matches (T38.12). The stored vector is the second half of T38.12 | M | E4 | done |
 | T74.15 | **Each engine's own nulls order,** by the analysis's table (R2), with the indexes that serve The Forge's lists and a `doctor` check of a list's whole default order | M | E4 | done |
 | T74.16 | **Counts and pages in Go as in Rust:** the contract's `total` reused, the count beside the page, the far half read from its end. Tab badges in one query in both editions. Counts stay exact (D74) | S | E4 | done |
@@ -136,7 +136,27 @@ After E5 the traces and benches run again on the same machine, and `docs/*/conce
 - **T74.11:** the form is one stable store, and a list draws again when its items come, go or move.
 - **T74.12:** one tooltip, one popover of reasons and one menu per group for a table, and each shortcut once.
 
-**T74.14 to T74.17** (#280). The bench at a million rows reads their numbers.
+**T74.13** (#288). `Panel::ssr()` and `Panel.SSR()`, off by default, with one Node process for every panel of an application.
+
+- The renderer's build adds `ssr.js` to the bundle, and `halogen:ssr` writes it to `bootstrap/ssr` on each deploy, where both editions' Inertia look for it.
+- Charts, editors and a host's or a plugin's components keep their place in the server's page and are drawn by the browser. The guest pages, the error page and a host's own pages stay the browser's, as does a page whose render fails.
+- The page's content is `inert` until the browser has hydrated it, so nothing that a user types is lost.
+- Left for the first trace: the milliseconds in the docs, the budgets of the server's page and the memory of the Node process.
+
+**T74.14 to T74.17** (#280). The bench at a million rows, before them and after (run 49682111534 at `bac79db8c`):
+
+| Case, median | Rust, PostgreSQL 18 | Go, PostgreSQL 18 | Go, SQLite |
+|---|---|---|---|
+| posts: list | 292 to 22 ms | 329 to 32 ms | 1,170 to 58 ms |
+| posts: search | 1,330 to 290 ms | 2,800 to 259 ms | 444 to 301 ms |
+| posts: search an author | 22,900 to 1,617 ms | 27,100 to 1,286 ms | 826 to 373 ms |
+| posts: filter | 761 to 52 ms | 812 to 60 ms | 5,300 to 35 ms |
+| subscribers: sort by name | 198 to 181 ms | 363 to 200 ms | 2,400 to 244 ms |
+| subscribers: deep page | 245 to 239 ms | 257 to 99 ms | 128 to 103 ms |
+| comments: list | 158 to 117 ms | 3.5 to 3.5 ms | 3,000 to 2.7 ms |
+| dashboard | 158 to 125 ms | 170 to 131 ms | 3,100 to 686 ms |
+
+The posts list's sums come in a request of their own, 215 ms, 172 ms and 284 ms.
 
 - **T74.14:** the branches of a search are a union of keys, and the index's score joins only the records that it finds. The stored vector is an opt-in, `search_vector`, whose column the application's migration adds.
 - **T74.15:** Rust has no name for a place of the nulls (U22), so an order that an engine's index can't give sorts by whether the value is missing first. `halogen:doctor` reads the default order of a list of 100,000 rows or more against its table's indexes, and names the one it lacks.

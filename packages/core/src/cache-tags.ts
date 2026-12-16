@@ -1,3 +1,5 @@
+import { pageAddress } from './url';
+
 // A visit flushes only the prefetched response of the URL it lands on, so a write that lands
 // elsewhere, such as on the record's edit page, would leave the sidebar's prefetched list stale for
 // as long as the prefetch lasts. Prefetched links carry their resource's tag, and every write to a
@@ -14,7 +16,7 @@ export function recordCacheTag(slug: string, key: string): string {
 }
 
 // A prefetched link's: its resource's, when the URL leads into one of the panel's resources on the origin of `base`.
-export function linkCacheTags(panelPath: string, url: string, base: string = window.location.href): string[] {
+export function linkCacheTags(panelPath: string, url: string, base: string = pageAddress()): string[] {
     const target = new URL(url, base);
     if (target.origin !== new URL(base).origin || !target.pathname.startsWith(`${panelPath}/`)) return [];
     const [slug] = target.pathname.slice(panelPath.length + 1).split('/');

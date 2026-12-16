@@ -8,6 +8,7 @@ use serde_json::Value;
 use super::mounted::current_name;
 use super::{AnyPanel, HomeUrl};
 use crate::action::PageActions;
+use crate::console::PanelSsr;
 use crate::form::item_form_fields;
 use crate::hash::content_hash;
 use crate::http::middleware::request_user;
@@ -58,8 +59,11 @@ impl<U> AnyPanel<U> {
     // Where the browser loads the messages of the request's locale, at their hash. The panel's path holds no tenant, so
     // every tenant's pages, and those on a tenant's own domain, load the same module.
     pub(crate) fn catalog_url(&self) -> String {
-        let locale = i18n::locale();
-        let module = self.localization.translator.module(&locale);
+        self.catalog_url_of(&i18n::locale())
+    }
+
+    fn catalog_url_of(&self, locale: &str) -> String {
+        let module = self.localization.translator.module(locale);
         let hash = module.map_or("", |module| &module.hash);
         format!("{}/lang/{locale}.js?id={hash}", self.path)
     }
@@ -249,6 +253,20 @@ impl<U: PanelUser> AnyPanel<U> {
         Some(fold_hashes(
             bundle.into_iter().chain(modules).chain(presets).chain(stylesheets),
         ))
+    }
+
+    pub(crate) fn server_rendering(&self) -> Option<PanelSsr> {
+        let translator = &self.localization.translator;
+        Some(PanelSsr {
+            id: self.id.id,
+            renderer: self.renderer.filter(|_| self.http.ssr)?,
+            messages: translator
+                .locales()
+                .into_iter()
+                .map(|locale| (self.catalog_url_of(locale), translator.messages(locale)))
+                .collect(),
+            version: self.asset_version()?,
+        })
     }
 
     pub(crate) fn global_search_schema(&self) -> Option<schema::GlobalSearch> {
