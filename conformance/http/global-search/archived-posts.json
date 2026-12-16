@@ -4,14 +4,14 @@
     "persona": "admin",
     "steps": [
         {
-            "request": { "method": "GET", "path": "/admin/forge/global-search", "query": { "search": "React 19 in practice" } },
+            "request": { "method": "GET", "path": "/admin/forge/global-search", "query": { "search": "WebAssembly components in practice" } },
             "response": {
                 "status": 200,
                 "json": [
                     {
                         "resource": "posts",
                         "label": "Posts",
-                        "results": [{ "title": "React 19 in practice", "url": "http://localhost/admin/forge/posts/3", "$etc": true }]
+                        "results": [{ "title": "WebAssembly components in practice", "url": "http://localhost/admin/forge/posts/6", "$etc": true }]
                     }
                 ]
             }
