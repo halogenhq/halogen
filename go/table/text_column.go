@@ -163,6 +163,27 @@ func NewComputedTextColumn[M, V any](name string, state func(record *M) V) *Text
 	return c
 }
 
+// NewJoinRowTextColumn returns a column of a relation manager's table that
+// shows the column of the join row that links each record to the owner,
+// which field returns of the join row's struct J, as a pointer to its field:
+//
+//	table.NewJoinRowTextColumn(func(m *models.Membership) *string { return &m.Level })
+//
+// J's fields are columns of the belongs_to_many relationship's join table,
+// each tagged with its column's name in JSON. The manager reads each page's
+// join rows with one more query, and a record shows the column under its
+// name, which no column of the related model may share. The list neither
+// sorts nor searches by it, and a resource's own table can't show it.
+func NewJoinRowTextColumn[J, V any](field func(row *J) *V) *TextColumn {
+	c := newTextColumn(nil)
+	c.ofJoinRow(reflect.TypeFor[J](), func() (any, any) {
+		row := new(J)
+		return row, field(row)
+	})
+
+	return c
+}
+
 // SortableBy lets a computed column's header sort the table by it, which
 // orders the records by the model's columns of fields, pointers to fields
 // of the probe, in turn.

@@ -3,7 +3,7 @@
     "description": "Calls of the development server's tools on The Forge's seed, which each edition's Forge answers the same. A case's persona is the seeded staff member who first took that role, whose key is the call's `as`. Expected values match as those of `conformance/http` do, and `{\"$contains\": [..]}` matches a list that holds an item for each of its own.",
     "cases": [
         {
-            "description": "The staff's panel lists its resources with their pages, relation managers and policies.",
+            "description": "The staff's panel lists its resources with their pages, relation managers, policies and what the HTTP API opens of them.",
             "tool": "list-resources",
             "arguments": {},
             "answer": {
@@ -33,6 +33,13 @@
                                                 { "ability": "update", "method": "PostPolicy::update" },
                                                 { "ability": "delete", "method": "PostPolicy::delete" }
                                             ]
+                                        },
+                                        "apiAccess": {
+                                            "operations": ["read", "update"],
+                                            "actions": [],
+                                            "bulkActions": [],
+                                            "relationManagers": [],
+                                            "excludedFields": ["fee"]
                                         },
                                         "$etc": true
                                     },

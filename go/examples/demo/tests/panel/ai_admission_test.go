@@ -9,10 +9,12 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/mcp"
 
@@ -23,7 +25,8 @@ import (
 )
 
 // withDesk returns The Forge's options with a second panel over its staff and its credentials, /desk, which lets the
-// editors in alone. The admin panel itself admits every staff member.
+// editors in alone, and whose API takes 3 calls a minute, 1 of which writes. The admin panel itself admits every staff
+// member.
 func withDesk() laravel.Options {
 	options := bootstrap.Options()
 	editors := func() auth.Ability[models.User] {
@@ -37,7 +40,8 @@ func withDesk() laravel.Options {
 	}
 	options.Packages = append(options.Packages, halogen.NewPanel("desk", editors).
 		Renderer(halogentest.NewFixtureRenderer()).
-		AccessTokens(admin.AccessTokens).OAuth(admin.OAuth).MCP(mcp.New()))
+		AccessTokens(admin.AccessTokens).OAuth(admin.OAuth).MCP(mcp.New()).
+		API(api.New().RateLimit(rate.PerMinute(3)).WriteRateLimit(rate.PerMinute(1))))
 
 	return options
 }

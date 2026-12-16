@@ -2,9 +2,11 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -21,9 +23,16 @@ type panelAI struct {
 	declared *ai.OAuthServer
 	oauth    *oauth.Server
 	mcp      *bind.MCP
+	api      *bind.API
 
 	// What Register sets up.
 	endpoints *oauth.Endpoints
+	// The API's OpenAPI document, built once.
+	document struct {
+		once sync.Once
+		json jsontext.Value
+		err  error
+	}
 }
 
 // MCPServer is the settings of a panel's MCP server, which mcp.New returns.
@@ -35,6 +44,17 @@ type MCPServer interface {
 // mcp.NewReadAccess return.
 type MCPAccess interface {
 	BindMCPAccess(probe *bind.Probe) (bind.Exposure, error)
+}
+
+// APIServer is the settings of a panel's HTTP API, which api.New returns.
+type APIServer interface {
+	BindAPI() bind.API
+}
+
+// APIAccess is what a resource opens to scripts through the HTTP API, which
+// api.NewAccess and api.NewReadAccess return.
+type APIAccess interface {
+	BindAPIAccess(probe *bind.Probe) (bind.Exposure, error)
 }
 
 // AccessTokens keeps the users' personal access tokens in tokens' table,
@@ -86,6 +106,41 @@ func (p *Panel[U]) MCP(server MCPServer) *Panel[U] {
 	}
 
 	return p
+}
+
+// API serves the panel's HTTP API at its path and /api, or under each tenant
+// at /{tenant}/api, with server's settings, such as api.New(), through which
+// scripts act as the panel's users with a personal access token, each within
+// its scopes. The routes have no session and no CSRF token: each request
+// brings its token, and one without gets a 401 challenge as a problem
+// document rather than the login page. A resource opens nothing to the API
+// until its API function opens it.
+func (p *Panel[U]) API(server APIServer) *Panel[U] {
+	p.engine.checks.sets("API")
+	p.engine.ai.api = nil
+	if server = storeOrNone(server); server != nil {
+		p.engine.ai.api = new(server.BindAPI())
+	}
+
+	return p
+}
+
+// API sets what the resource opens to the scripts of a panel with an HTTP
+// API, nothing unless set:
+//
+//	resource.API(func(p *models.Post) *api.Access {
+//		return api.NewReadAccess().Update().WithoutFields(&p.Fee)
+//	})
+//
+// It only narrows: a call still needs the token's scope and the policy's
+// ability. The panel fails to boot when access opens an action or a relation
+// manager that the resource doesn't have.
+func (r *Resource[M, U]) API[A APIAccess](access func(p *M) A) *Resource[M, U] {
+	r.engine.accesses[bind.InterfaceAPI] = resolvedOver(func(probe *bind.Probe, p *M) (bind.Exposure, error) {
+		return access(p).BindAPIAccess(probe)
+	})
+
+	return r
 }
 
 // MCP sets what the resource opens to the AI clients of a panel with an MCP
@@ -172,6 +227,79 @@ func (r *resource) exposureProblems(at bind.Interface, exposure *bind.Exposure) 
 	return problems
 }
 
+// WithoutUI serves the panel without pages: no login, no renderer, no assets, no root view and no Inertia, only its
+// HTTP API, its MCP server or both, for a panel that scripts and AI clients call alone. Its resources keep their
+// policies and scopes, and declare what they answer and take with api.Access's Representation and Input.
+//
+//	halogen.NewPanel("api", policies.ViewPanel).
+//		WithoutUI().
+//		AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).
+//		API(api.New())
+//
+// The panel fails to boot when it serves neither, and with a renderer, a page, a dashboard, a widget, a navigation
+// item or group, user menu items, or another of the parts that only a browser opens.
+func (p *Panel[U]) WithoutUI() *Panel[U] {
+	p.engine.checks.sets("WithoutUI")
+	p.engine.withoutUI = true
+	p.engine.account.withoutLogin = true
+
+	return p
+}
+
+func (p *panel) uiProblems() []error {
+	if !p.withoutUI {
+		return nil
+	}
+	var problems []error
+	problem := func(format string, values ...any) {
+		problems = append(problems, fmt.Errorf("halogen: the %s panel: "+format, append([]any{p.id}, values...)...))
+	}
+	if p.renderer != nil {
+		problem("it has no UI, so no renderer draws it: drop Renderer, or drop WithoutUI")
+	}
+	if p.ai.api == nil && p.ai.mcp == nil {
+		problem("it has no UI and serves neither an API nor an MCP server: add API(api.New()) or MCP(mcp.New()), or drop WithoutUI")
+	}
+	var pages []string
+	for _, page := range p.pages {
+		pages = append(pages, page.path())
+	}
+	for _, page := range p.customPages {
+		pages = append(pages, page.slug)
+	}
+	for _, dashboard := range p.dashboards {
+		if !dashboard.isHome() {
+			pages = append(pages, dashboard.slug)
+		}
+	}
+	if len(pages) > 0 {
+		problem("it has no UI, where its pages %s would show: drop them, or drop WithoutUI", strings.Join(pages, ", "))
+	}
+	for _, part := range []struct {
+		has  bool
+		name string
+	}{
+		{len(p.widgets) > 0, "widgets"},
+		{len(p.shell.items) > 0 || len(p.shell.groups) > 0 || p.shell.build != nil, "a navigation"},
+		{len(p.shell.menu) > 0, "user menu items"},
+		{p.passwordReset, "a password reset"},
+		{p.accounts.Registration != nil, "a sign-up page"},
+		{len(p.accounts.SocialProviders) > 0, "a social login"},
+		{p.account.emailVerification, "an email verification"},
+		{p.accounts.EmailChangeVerification, "an email change verification"},
+		{p.accounts.Impersonation, "an impersonation"},
+		{p.mfa != nil, "a multi-factor authentication"},
+		{p.accounts.GuestAccess, "guest access"},
+		{p.broadcasting.enabled, "broadcasting to the browser"},
+	} {
+		if part.has {
+			problem("it has no UI, but has %s, which only a browser opens: drop it, or drop WithoutUI", part.name)
+		}
+	}
+
+	return problems
+}
+
 func (p *panel) aiProblems() []error {
 	var problems []error
 	problem := func(format string, values ...any) {
@@ -188,6 +316,24 @@ func (p *panel) aiProblems() []error {
 		for _, unresolved := range p.pageActionProblems("its MCP server opens", p.ai.mcp.Actions) {
 			problem("%w", unresolved)
 		}
+	}
+	if p.ai.api == nil {
+		return problems
+	}
+	if p.ai.tokens == nil {
+		problem(`its API takes personal access tokens, which the panel keeps none of: add AccessTokens(ai.NewAccessTokens("halogen_access_tokens")), whose table halogen:install --ai writes`)
+	}
+	for _, resource := range p.resources {
+		if resource.exposures[bind.InterfaceAPI].IsOpen() && slices.Contains(apiSegments, resource.labels.Slug) {
+			problem("the %s resource opens to the API, whose own /%s path would shadow it: give it another Slug", resource.labels.Slug, resource.labels.Slug)
+		}
+	}
+	p.ai.api.Actions = slices.Clone(p.ai.api.Actions)
+	for _, unresolved := range p.pageActionProblems("its API serves", p.ai.api.Actions) {
+		problem("%w", unresolved)
+	}
+	if p.ai.api.Search && p.withoutUI {
+		problem("its API searches the records with the global search, whose results lead to pages that a panel without UI has none of: drop Search")
 	}
 
 	return problems

@@ -45,7 +45,7 @@ These types also live in the root package. Each includes `Panel`. Halogen logs f
 | `LoggedOut` | Sign-out | `Actor` |
 | `PasswordResetRequested` | Reset link requested, including an unknown address | `Email`, `IP` |
 | `PasswordReset` | Password replaced through a reset link | `Actor`, `IP` |
-| `AuthorizationDenied` | A member's operation was refused | `Actor`, `Method`, `Path` without the query string |
+| `AuthorizationDenied` | A member's operation was refused, on a page or through the [HTTP API](../integrations/http-api.md#limits-and-origin) | `Actor`, `Method`, `Path` without the query string |
 | `ExportDownloaded` | Export downloaded | `Resource`, `Actor`, `File` (empty for a stream) |
 | `ImportStarted` | Import queued | `Resource`, `Actor`, `Rows` as an integer |
 

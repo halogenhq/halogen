@@ -20,6 +20,7 @@ Run the panel's commands through the application's console: `laravel <command>`,
 | Inspect a release or remove expired data | [`halogen:doctor`](#halogendoctor), [`halogen:prune`](#halogenprune) |
 | Write the files that render pages on the server | [`halogen:ssr`](#halogenssr) |
 | Inspect an application from a coding agent | [`halogen:mcp`](#halogenmcp) |
+| Export the HTTP API description | [`halogen:openapi`](../integrations/http-api.md#export-the-api-description) |
 | Hold traffic during a release | [The load balancer](#halogendown), with no command |
 
 ## The flags every generator shares

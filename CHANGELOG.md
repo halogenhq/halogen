@@ -53,6 +53,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go's `Resource.SaveRecordFunc` and `DeleteRecordFunc` replace the write of a save and a delete, as `CreateRecordFunc` does of a create.
 - Go's `TextInput.Password` takes a column that the record's JSON leaves out with `json:"-"`, as a password's hash.
 - Go's `FormWithExtra` adds fields that no column stores to a resource's or a relation manager's form, and `form.Extra` gives them to its hooks.
+- Go: a relation manager shows the columns of a belongs-to-many relationship's join row with `table.NewJoinRowTextColumn` and `NewJoinRowIconColumn`, and its `JoinRowForm` asks for them as **Attach** links a record, or as the HTTP API's attach does with its `input`. `halogentest.RelationManager.AttachWith` sends them.
+- Go's `Table.ModelLabel` and `PluralModelLabel` name a relation manager's records apart from the related resource's.
 - Go: a field's `AfterStateUpdated` runs in an action's modal and in a relation manager's form. `halogentest.ActionFormState` and `RelationManager.FormState` test it, and `FormState.Set` takes the path of an item's field.
 - Go's `Select.CreateOptionFormWith` creates the related record through a form of its own, which the related resource saves under its policy, hooks and events.
 - Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
@@ -62,6 +64,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `halogen:install --ai` writes the stores and migrations of the tokens and the OAuth server, `halogen:prune` deletes what ended more than a day ago, and `halogen:doctor` reports a missing table.
 - Go: `halogentest.CreateAccessToken` and `halogentest.ReadAIAccess`, and `AssertSecurityEvent` takes the events of package `ai`.
 - Go: `halogentest.NewFakeIdentityProvider` signs ID-JAGs and gives its JWK set, and `halogentest.NewFakeExportFormat` records the files that an export writes with it.
+- Go: the HTTP API, which `API(api.New())` serves at `{panel}/api` with personal access tokens, and a resource's `API` function opens: reads, writes over the edit page's version in `If-Match`, actions, queued runs, relation managers, its own representation and input, problem details and an OpenAPI 3.1 document.
+- Go: `WithoutUI` serves a panel's API and MCP server alone, and `halogen:openapi` writes the API's document.
+- Go: `halogentest.NewAPI` calls the API as a user's script, and `AssertProblem`, `AssertPreconditionRequired`, `AssertPreconditionFailed` and `AssertRunQueued` read its answers.
+- `halogen:mcp`'s `list-resources` gives what the MCP server and the HTTP API open of each resource in Go too.
 - Go's `entries.TextEntry` and `richcontent.Renderer` take `FileAttachmentsDisk` and `FileAttachmentsVisibility`, and show the images that a rich editor stored by their disk's URLs, signed on a private disk. `richcontent.ShowAttachments` does it for any HTML.
 - The confirm page takes a recovery code, as the challenge does. A user with neither a password nor a second factor confirms with a recent login, and the page offers to log in again after that.
 - `halogen::auth::record_login`, and Go's `accounts.RecordLogin`, record a login that the application's own login page did, for the confirmations that a login stands for.
@@ -162,7 +168,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a plugin that loosens the panel's security refuses to boot: `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock` and `content_security_policy_report_only`, and Go's setters of the same names, are the host's to call.
 - **Breaking:** Rust: `AssetModule::new` and `AssetModule::embedded` take their target as the first argument: a renderer such as `React`, `RendererId("react")` or `CustomElements`. A generated plugin names its renderer by ID, so an application on another renderer doesn't compile that renderer's crate.
 - **Breaking:** Rust: `assert_plugin_conforms::<U, R>(plugin)` checks the plugin's value, and `assert_plugin_conforms_in` the plugin as the panel adds it, which it no longer adds itself.
-- **Breaking:** Go: a plugin's `Boot` takes the application's `*laravel.Registrar` before the `PanelInfo`, so the value of each panel that lists the plugin checks the deployment's settings against its panel. The value of a panel that didn't install the plugin read none.
+- **Breaking:** Go: a plugin's `Boot` takes the application's `*laravel.Registrar` before the `PanelInfo`, so the value of each panel that lists the plugin checks the deployment's settings against its panel. The value of a panel that didn't install the plugin read none. A `Boot` method of another signature, which the panel can't call, fails the boot.
 - **Breaking:** a rich editor's TipTap additions are its extensions. `RichEditorExtension` and `extension` take the place of `RichEditorPlugin` and `plugin` in Rust, `richcontent.Extension` and `Extension` that of `richcontent.Plugin` and `Plugin` in Go, and `extensions` that of `plugins` in the schema.
 - **Breaking:** a theme declares the version of the theme contract that it targets, `const CONTRACT: u32` in Rust's `Theme` and the second argument of Go's `halogen.NewTheme`. The contract is the design tokens and the `data-halogen-*` hooks, frozen as version 1, and a panel refuses to boot with a theme for another version.
 - **Breaking:** Rust: `assert_theme_conforms` refuses a token or a selector outside the theme's version of the contract.
@@ -210,6 +216,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Go: the CI that `make:halogen-plugin --module` writes fails when the build leaves a file of `go/dist` that git doesn't track as built, which the module's zip would lack. It compared the tracked files alone, so a new chunk that nobody committed passed.
+- Go: `halogen.PluginOf` in a job reads the plugin of the panel whose request dispatched it, as Rust's `plugin` does, where it read the first panel's.
 - Rust: a Precognition request to a `DeleteAction` with `delete_with` stops before the write. It ran the write, so checking the delete deleted the record.
 - Rust: an action that requires a version compares a selected row of a relation manager with the version that the row showed, where it compared the related resource's.
 - Rust: a resource with a `Repeater::has_many` saves an editable cell, an undo and an update through the HTTP API or the MCP server, each of which always conflicted. The version that the API and the MCP server give covers the repeater's records, so a change to one is a change of the record.
