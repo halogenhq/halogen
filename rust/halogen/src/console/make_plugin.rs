@@ -917,7 +917,7 @@ mod tests {
         for line in [
             "name: test (${{ matrix.name }})",
             "          - name: SQLite\n            url: 'sqlite::memory:'",
-            "            postgres: postgres:18",
+            "            postgres: postgres:19",
             "            mysql: mysql:9.7",
             "            mysql: mariadb:12.3",
             "url: mariadb://root:password@127.0.0.1:3306/plugin",

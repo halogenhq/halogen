@@ -198,7 +198,7 @@ jobs:
       contents: read
     services: &skeleton-services
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: skeleton

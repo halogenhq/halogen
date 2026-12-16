@@ -4,7 +4,7 @@
 - **Effort:** 15 tasks in four waves: three large, nine medium and three small.
 - **Source:** the maintainer's request of 2026-12-16 to study what Laravel 0.4 changes and to let Laravel, Rust and Go do what Halogen does by hand (D75). The [research](../research/laravel-0.4-2026-12-16.md) holds the evidence, with each finding's files and lines, and the choices that it left open.
 - **Milestone:** M6, waves L0 to L3, released as 0.4.0
-- **Depends on:** P74 E1 to E4. P74 E5, then Y4, wait for it.
+- **Depends on:** P74 E1 to E4. P74 E5 follows L2, then Y4. Neither waits for the release.
 - **Upstream:** `laravel-rust` 0.4.0 and `go.laravel.com` v0.4.0. It answers U8, U9, U24, U25, U28, U29, U35, U48, U55, LG16 and LG21, and LG9 and LG11 in part.
 - **Priority:** must-v1
 - **Goal:** Halogen 0.4 runs on Laravel 0.4 in both editions, holds no code that Laravel 0.4 makes needless, and works better where Laravel 0.4 allows it.
@@ -16,14 +16,14 @@
 - **Both editions move together,** with an HTTP case or a parity case where the wire or the behavior is shared.
 - **Nothing for an older Laravel stays:** no version checks, aliases or second paths.
 - **A task is done with its tests, both editions' docs pages and its entry in the upgrade guide.**
-- **Until the tags exist,** a lane builds on `0.x` on its branch, through `[patch.crates-io]` and a pseudo-version in `go.mod`. `main` takes a lane once the tag replaces them.
+- **Until the tags exist,** `main` builds on `0.x`, through `[patch.crates-io]` at the commit that the lock file holds and a pseudo-version in `go.mod`. T75.15 puts the tags in their place, since a crate that needs a patch can't be published.
 
 ## Tasks
 
 | Task | Scope | Size | Wave | Status |
 |---|---|---|---|---|
 | T75.1 | **CI that tells when Laravel moves.** The framework legs' four faults, a daily `laravel-next.yml` on both `0.x` branches that fails visibly, also once their version leaves Halogen's requirement, and a new application's first install on Go | M | L0 | done |
-| T75.2 | **The newest release of every tool (D76).** TypeScript 7, Node 26, syn 3, brotli 9, the databases' newest releases in CI, and Halogen's crates pinned to each other | M | L0 | in progress |
+| T75.2 | **The newest release of every tool (D76).** TypeScript 7, Node 26, syn 3, brotli 9, the databases' newest releases in CI, and Halogen's crates pinned to each other | M | L0 | done |
 | T75.3 | **Rust on 0.4.** See the notes | M | L1 | todo |
 | T75.4 | **Go on 0.4.** See the notes | M | L1 | todo |
 | T75.5 | **What a user reads of an error is what Laravel calls public.** `errors::public_message` wherever a toast, the API, MCP or an import's failed rows show an error | S | L2 | todo |
@@ -76,4 +76,4 @@
    - **Accounts and errors:** T75.6 ─▶ T75.5.
    - **Writes, files and lists:** T75.7 ─▶ T75.8 ─▶ T75.9, T75.12.
    - **Packages and queued work:** T75.10 ─▶ T75.11.
-4. **L3:** T75.13 ‖ T75.14 ─▶ T75.15.
+4. **L3:** T75.13 ‖ T75.14, after P74 E5, whose surface they show. T75.15 when Laravel has tagged 0.4.0 and the maintainer calls it.

@@ -161,7 +161,7 @@ The posts' search tests skip MySQL and MariaDB, whose full-text index reads comm
 
 A queued export starts with a planning job, which the queue's fake holds. A test runs it with `app.job(queue.queued_export_plan::<R, _>())` before it reads the batch.
 
-A pull request runs these tests on PostgreSQL 18. The nightly matrix (`.github/workflows/full.yml`) adds PostgreSQL 15 and 19, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
+A pull request runs these tests on PostgreSQL 19. The nightly matrix (`.github/workflows/full.yml`) adds PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
 
 ## Running the browser scenarios
 
