@@ -8,6 +8,7 @@ import { createElement, type ComponentType } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
+import { pages } from '@/lib/pages';
 import type { CustomPage } from '@/lib/registry';
 import { english } from '@/test/catalog';
 import type { PageLayout } from '@/types';
@@ -148,6 +149,14 @@ describe("a page's layout", () => {
             form: { components: [] },
         });
         expect(own).toEqual([AuthLayout, expect.objectContaining({ title: 'Đăng nhập' })]);
+    });
+
+    it('comes with the page without its code being asked for again', async () => {
+        const load = vi.spyOn(pages, 'Halogen/Auth/ConfirmPassword');
+        const props = { form: { components: [] } };
+        await visit('Halogen/Auth/ConfirmPassword', props);
+        await visit('Halogen/Auth/ConfirmPassword', props);
+        expect(load).toHaveBeenCalledOnce();
     });
 
     it("is the panel's on a member's error page, and none on anyone else's", async () => {

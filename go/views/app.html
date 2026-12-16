@@ -17,11 +17,11 @@
         {{- /*
             The shell that the page paints before the renderer's bundle runs: the panel's layout, from the props that
             the page already holds, with placeholders where the page will be, at the places the app draws them: the
-            sidebar's width, its brand row, the dashboard and the items without a group, then each group, folded as
-            the server starts it, each item's icon from the drawings beside the navigation, or its place where the
-            renderer or the host's asset module draws it, the top bar's height and the page's padding. The renderer
-            draws into #app, which hides it. Its rules read only the tokens of Halogen's core, which every renderer's
-            stylesheet and a host's theme carry, and the widths that the panel sets.
+            sidebar's width, its brand and tenant rows, the dashboard and the items without a group, then each group,
+            folded as the server starts it, each item's icon from the drawings beside the navigation, or its place
+            where the renderer or the host's asset module draws it, the top bar's height and the page's padding. The
+            renderer draws into #app, which hides it. Its rules read only the tokens of Halogen's core, which every
+            renderer's stylesheet and a host's theme carry, and the widths that the panel sets.
         */}}
         <style nonce="{{cspNonce}}">
             #app:not(:empty) ~ [data-halogen-shell] { display: none; }
@@ -30,7 +30,8 @@
             [data-halogen-shell="app"] { background: var(--sidebar); }
             [data-halogen-shell="app"] .sidebar { display: var(--shell-docked, none); flex-direction: column; flex: none; box-sizing: border-box; width: var(--shell-width, var(--sidebar-width-open)); padding: 0.5rem; color: var(--sidebar-foreground); font-size: 0.875rem; }
             [data-halogen-shell="app"] .head { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; }
-            [data-halogen-shell="app"] .brand { display: flex; align-items: center; height: 3rem; padding-inline: 0.5rem; overflow: hidden; white-space: nowrap; font-weight: 600; color: var(--foreground); }
+            [data-halogen-shell="app"] :is(.brand, .tenant) { display: flex; align-items: center; height: 3rem; padding-inline: 0.5rem; overflow: hidden; white-space: nowrap; }
+            [data-halogen-shell="app"] .brand { font-weight: 600; color: var(--foreground); }
             [data-halogen-shell="app"] .group { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem; }
             [data-halogen-shell="app"] .label { display: flex; align-items: center; height: 2rem; padding-inline: 0.5rem; font-size: 0.75rem; font-weight: 500; color: var(--sidebar-muted); }
             [data-halogen-shell="app"] .item { display: flex; align-items: center; gap: 0.5rem; height: var(--nav-item-h); padding-inline: 0.5rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -38,7 +39,7 @@
             [data-halogen-shell="app"] .place { border-radius: 0.25rem; background: var(--sidebar-accent); }
             [data-halogen-shell="app"] .child { padding-inline-start: 2rem; }
             [data-halogen-shell="app"][data-collapsed] .sidebar { width: calc(var(--shell-width-collapsed, var(--sidebar-width-rail)) + 1rem); }
-            [data-halogen-shell="app"][data-collapsed] :is(.brand, .label, .item) { visibility: hidden; }
+            [data-halogen-shell="app"][data-collapsed] :is(.brand, .tenant, .label, .item) { visibility: hidden; }
             [data-halogen-shell="app"] .main { flex: 1; min-width: 0; background: var(--background); }
             [data-halogen-shell="app"] .sidebar + .main { margin: var(--shell-inset, 0); margin-inline-start: 0; border-radius: var(--shell-radius, 0); box-shadow: 0 0 0 1px var(--border), var(--elevation-sm); }
             [data-halogen-shell="app"][data-collapsed] .sidebar + .main { margin-inline-start: var(--shell-inset, 0); }
@@ -81,6 +82,7 @@
             <div class="sidebar">
                 <div class="head">
                     <div class="brand">{{$shell.BrandName}}</div>
+                    {{- with $shell.Tenant}}<div class="tenant">{{.}}</div>{{end}}
                 </div>
                 {{- range $shell.Groups}}
                 <div class="group">

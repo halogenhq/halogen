@@ -90,10 +90,10 @@ pub(crate) const BATCH: &str = "halogen.activity.batch";
 /// What a viewer may reach of the record of an entry of the activity log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ActivityReach {
-    /// The policy's `view` lets the viewer see the record, at its route key.
+    /// The policy's `view` lets the viewer see the record.
     Viewable {
-        /// The record's route key, which its View page's URL holds.
-        route_key: String,
+        /// The record's route key, which its View page's URL holds, or none when it has no View page.
+        route_key: Option<String>,
     },
     /// The record exists, and the viewer may not see it, or it is outside their scope.
     Hidden,

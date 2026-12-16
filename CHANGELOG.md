@@ -152,6 +152,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: `halogen:prune` keeps the discussion of a record whose key the messages hold in another case.
 - An import that failed keeps its files when its batch finishes after the failure, so it can be tried again.
 - Rust: open lists show the records that an import writes after `workflow:recover` or `workflow:retry` takes it up.
+- Rust: a user's import into a list holds back only theirs under the same panel and tenant, where it held back those under every other.
 - A user's queued runs say "Stopped" for an import that failed, where they said "Cancelled".
 - A toast tells why the server refuses the run of a notification's action, which nothing on the page showed.
 - Rust: on the `sync` queue, a queued export or action ends though the browser left its request, which stopped it halfway.
@@ -183,6 +184,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A queued export's file and an import's failures download through their disk, which answers a `Range` request.
 - Go: a filter's form ignores a number that JSON can't hold, such as `NaN` in the address, where the list answered `500`.
 - A popover of filters, of a list's columns or of its view that is taller than the window scrolls, where its Apply button was out of reach.
+- A modal asks before it closes on a change made right before, which an Escape pressed in the same moment dropped.
+- A click on a button of a list runs as its tooltip opens, where the tooltip could cover the button for a moment and take the click.
+- A list with pinned columns logs no `ResizeObserver loop` error in Safari as it loads.
+- A visit that changes the address alone, such as a sort in the browser or a modal that closes, holds when a reload's answer lands at the same time.
+- Go: a logout from a page under a tenant logs the user out, where it answered `405`.
+- Go: the sidebar stays collapsed after a reload in a panel that doesn't set its `Sidebar`.
+- Go: an error page under a tenant loads the sidebar's badges and the render hooks' props, where the reload failed and the panel showed the server's error in a frame.
+- The error page of a user without a home, in a panel that sets one, leads to the panel by its name, where the link named a dashboard that the panel doesn't have.
+- Go: an address under the panel's path that has no page answers the panel's own 404 page, under its tenant, where it answered the application's.
+- Go: an action that leads to the list that it ran on, as a delete does, keeps the list's search, filters, tab and page, where the list opened without them.
+- Go: the global search finds a record once where a resource and its `Clone` both show it, under the first of the two.
+- Go: the modal of an action that requires a password confirmation opens, and its run asks for the confirmation, where the modal failed to load.
+- Rust: the 404 page of a tenant that the user can't open loads no navigation badges, where a badge that reads the tenant's key failed it with a `500`.
+- Go: the page paints the tenant's row before the renderer's bundle runs, so the sidebar's items don't move as it starts.
+- Go: the Activity page lists the writes of a resource over a record store, where an entry of one failed the page with a `500`.
+- Go: the event of a store's save names the record by the key that it has after the save, where one that renamed a file named a file that was gone.
+- The Activity page links no entry to a resource that has no View page, where Rust's link led to a `404` and Go left the entry out.
 
 ## [0.4.0] - 2026-12-16
 

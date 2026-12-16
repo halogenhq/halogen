@@ -173,16 +173,20 @@ test("a render hook's element paints with its page", async ({ page }) => {
     ).toBe(false);
 });
 
-test('error pages lead home by name', async ({ page, errors }) => {
+test('error pages lead home by name', async ({ page, browser, errors }) => {
     // The missing pages answer 404, which the browser logs.
     errors.allow(/status of 404/);
     await signIn(page, 'admin');
     await page.goto('/admin/nope');
     await expect(page.getByRole('link', { name: /^Go to / }), 'a way back in a new tab').toBeVisible();
 
-    // The contributor's session replaces the admin's.
-    await page.context().clearCookies();
-    await signIn(page, 'contributor');
-    await page.goto('/write/forge/nope');
-    await expect(page.getByRole('link', { name: /^(Go to|Về) / })).not.toHaveText(/dashboard|bảng điều khiển/i);
+    // In a context of its own: the admin's page still asks for its channels, whose answers would replace the session.
+    const context = await browser.newContext();
+    const contributor = await context.newPage();
+    await signIn(contributor, 'contributor');
+    await contributor.goto('/write/forge/nope');
+    await expect(contributor.getByRole('link', { name: /^(Go to|Về) / })).not.toHaveText(
+        /dashboard|bảng điều khiển/i,
+    );
+    await context.close();
 });

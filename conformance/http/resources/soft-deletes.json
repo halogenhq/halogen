@@ -1,11 +1,11 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A moderator deletes a pending comment once. Only an editor or admin may restore it. Permanent deletion needs an admin and a trashed record.",
+    "description": "A moderator deletes a pending comment once from the Pending tab, which stays open. Only an editor or admin may restore it. Permanent deletion needs an admin and a trashed record.",
     "persona": "moderator",
     "steps": [
         {
-            "request": { "method": "POST", "path": "/admin/forge/comments/1/actions/delete", "from": "/admin/forge/comments", "json": {} },
-            "response": { "status": 302, "redirect": "/admin/forge/comments" }
+            "request": { "method": "POST", "path": "/admin/forge/comments/1/actions/delete", "from": "/admin/forge/comments?tab=pending", "json": {} },
+            "response": { "status": 302, "redirect": "/admin/forge/comments?tab=pending" }
         },
         {
             "request": { "method": "GET", "path": "/admin/forge/comments", "query": { "filter[trashed]": "0" } },

@@ -467,6 +467,19 @@ describe("the rows' popups", () => {
         );
     });
 
+    it('put their text in the tooltip before it opens, so that it never grows over its trigger', async () => {
+        await renderRows(
+            withTips,
+            texts.map((tooltip) => ({ archive: { tooltip } })),
+        );
+        const tooltip = screen.getByRole('tooltip', { hidden: true });
+        const changes = new MutationObserver(() => {});
+        changes.observe(tooltip, { attributeFilter: ['hidden'], childList: true });
+        fireEvent.pointerEnter(buttons(rows()[0])[1]);
+        expect(changes.takeRecords().map(({ type }) => type)).toEqual(['childList', 'attributes']);
+        expect(tooltip.textContent).toBe(texts[0]);
+    });
+
     it('are one popover for the reasons of the disabled actions, which a tap opens', async () => {
         await renderRows(
             withTips,

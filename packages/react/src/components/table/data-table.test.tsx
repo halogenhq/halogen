@@ -1356,7 +1356,7 @@ describe('the rows’ actions and measures', () => {
     });
 
     // B15: the scroller's own size measures the pinned columns again, as a table resized after it mounted needs.
-    it('measures the pinned columns again as the scroller resizes', () => {
+    it('measures the pinned columns again in the frame after the scroller resizes', async () => {
         const observers: { callback: ResizeObserverCallback; elements: Element[] }[] = [];
         vi.stubGlobal(
             'ResizeObserver',
@@ -1382,6 +1382,8 @@ describe('the rows’ actions and measures', () => {
                 for (const observer of observers.filter(({ elements }) => elements.includes(scroller)))
                     observer.callback([], observer as unknown as ResizeObserver);
             });
+            expect(scroller.style.getPropertyValue('--pin-start-1')).toBe('0px');
+            await new Promise(requestAnimationFrame);
             expect(scroller.style.getPropertyValue('--pin-start-1')).toBe('40px');
         } finally {
             vi.unstubAllGlobals();
