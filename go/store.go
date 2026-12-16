@@ -366,6 +366,10 @@ func (r *resource) updateStored(req *web.Request, stored any) (err error) {
 	if err != nil || len(changes) == 0 {
 		return err
 	}
+	// A file's key is its name, which the save may have changed.
+	if key, err = r.storedKey(stored); err != nil {
+		return err
+	}
 
 	return dispatchWrite(req, RecordUpdated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
 }

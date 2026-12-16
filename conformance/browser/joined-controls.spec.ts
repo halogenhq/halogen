@@ -69,8 +69,10 @@ async function stage(page: Page) {
                 past: Math.max(0, ...buttons.map((button) => button.getBoundingClientRect().right - end)),
             };
         });
-    // The group parts or joins once its observer has measured the field's new width, and the page around it has
-    // settled: joined, it is one row inside the field, and parted, it wraps.
+    // The group parts or joins once its observer has measured the field's new width, which it does with the next frame
+    // that the browser draws, and the page around it has settled: joined, it is one row inside the field, and parted,
+    // it wraps.
+    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn))));
     let last = '';
     await expect
         .poll(async () => {

@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -162,6 +163,9 @@ type resource struct {
 	// A catalog's label derives neither the plural nor the navigation label, so the host sets both.
 	pluralSet, navigationSet bool
 
+	// The resource that Clone copied, nil on one that is no copy.
+	source *resource
+
 	// What boot resolves, once.
 	booted       bool
 	bootErr      error
@@ -218,15 +222,20 @@ func (r *Resource[M, U]) Slug(slug string) *Resource[M, U] {
 //		QueryFunc(onlyArchived).WithoutCreatePage()
 //
 // Set the copy's own settings after Clone: what the resource sets later
-// stays its own.
+// stays its own. The panel's global search finds the records once, under the
+// registration that comes first.
 func (r *Resource[M, U]) Clone() *Resource[M, U] {
 	clone := *r.engine
+	clone.source = r.engine.registered()
 	clone.booted, clone.bootErr = false, nil
 	clone.managers = slices.Clip(clone.managers)
 	clone.rules = slices.Clip(clone.rules)
 
 	return &Resource[M, U]{&clone}
 }
+
+// The same for a resource and its clones.
+func (r *resource) registered() *resource { return cmp.Or(r.source, r) }
 
 // WithoutCreatePage keeps the resource from creating records: its list
 // offers no create, and its create page and its store answer a 404.
@@ -1577,11 +1586,16 @@ func (r *resource) authorizeCreate(ctx context.Context) error {
 	return r.asks(ctx, "create", r.policy.create, nil)
 }
 
-// A policy without View lets the users view the records they may update.
 func (r *resource) authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
 	if ability == schema.RecordAbilityView && r.withoutView {
 		return auth.DenyAsNotFound()
 	}
+
+	return r.decide(ctx, ability, record)
+}
+
+// A policy without View lets the users view the records they may update.
+func (r *resource) decide(ctx context.Context, ability schema.RecordAbility, record any) error {
 	if accountflows.IsGuest(ctx) && ability != schema.RecordAbilityView {
 		return auth.Deny("Forbidden")
 	}

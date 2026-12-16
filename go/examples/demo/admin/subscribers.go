@@ -172,7 +172,7 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 		// A sponsor's report holds the readers who opted into its edition,
 		// which the team selects, emails and exports, and a partner's closed list
 		// is unsubscribed whole.
-		ToolbarActions(action.NewExportBulkAction(), action.NewBulkCollectionAction(EmailSelectedSubscribers{}), action.NewBulkAction(UnsubscribeSelected{}), action.NewDeleteBulkAction())
+		ToolbarActions(action.NewExportBulkAction(), action.NewBulkAction(UnsubscribeSelected{}), action.NewBulkCollectionAction(EmailSelectedSubscribers{}), action.NewDeleteBulkAction())
 }
 
 // UnsubscribeSelected stops sending the newsletter to the selected readers,

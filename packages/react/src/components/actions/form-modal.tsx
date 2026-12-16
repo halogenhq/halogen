@@ -5,13 +5,24 @@ import {
     shownFields,
     type Action,
     type Component,
+    type FormStore,
     type FormValues,
     type OptionLabels,
     type UploadTarget,
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+    useEffect,
+    useEffectEvent,
+    useImperativeHandle,
+    useMemo,
+    useRef,
+    useState,
+    type ReactNode,
+    type Ref,
+    type RefObject,
+} from 'react';
 import { ActionModal, succeeded, type ModalProps } from '@/components/actions/action-modal';
 import { alignmentOf, ModalIcon, modalText, optimistically } from '@/components/actions/action-modal-header';
 import { body, runUrl, type UploadOwner } from '@/components/actions/action-runner';
@@ -61,7 +72,7 @@ export function FormModal(props: ModalProps) {
     const t = useTranslator();
     const alerts = usePage().props.panel.unsavedChangesAlerts ?? false;
     const narrow = useIsBelow('sm');
-    const [dirty, setDirty] = useState(false);
+    const store = useRef<FormStore>(null);
     const [asking, setAsking] = useState(false);
     const text = modalText(action, options, t, loaded.modal);
     const alignment = alignmentOf(action);
@@ -79,7 +90,7 @@ export function FormModal(props: ModalProps) {
         if (confirms && document.activeElement === heading.current) submitButton.current?.focus();
     };
     const close = (next: boolean) => {
-        if (!next && alerts && dirty) {
+        if (!next && alerts && store.current?.getSnapshot().isDirty) {
             setAsking(true);
         } else {
             onOpenChange(next);
@@ -117,7 +128,7 @@ export function FormModal(props: ModalProps) {
                 footer={footer}
                 stacks={stacks}
                 close={close}
-                onDirtyChange={setDirty}
+                storeRef={store}
             />
         );
 
@@ -208,7 +219,7 @@ type ActionFormProps = ModalProps & {
     // As a bottom sheet's footer stacks them, rather than in one row.
     stacks: boolean;
     close: (open: boolean) => void;
-    onDirtyChange: (dirty: boolean) => void;
+    storeRef: Ref<FormStore>;
 };
 
 type Stacked = { action: Action; input: FormValues; trigger: HTMLElement };
@@ -235,7 +246,7 @@ function ActionForm(props: ActionFormProps) {
         footer,
         stacks,
         close,
-        onDirtyChange,
+        storeRef,
     } = props;
     const t = useTranslator();
     const components: Component[] = action.schema ?? NONE;
@@ -262,7 +273,8 @@ function ActionForm(props: ActionFormProps) {
     const isDirty = useFormSelector(store, (form) => form.isDirty);
     const target = uploads && uploadTarget(uploads, name, options.key);
     useUnsavedChanges(isDirty);
-    useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange]);
+    // The modal asks before it closes by the form as it is then, not as it was last drawn.
+    useImperativeHandle(storeRef, () => store, [store]);
     const shown = useEffectEvent(onShown);
     useEffect(() => shown(), []);
 
