@@ -16,7 +16,7 @@ import (
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
-		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication[models.User]().
+		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 			Email(accounts.NewEmailAuthentication().CodeExpiry(5*time.Minute))).
 		ContentSecurityPolicy(halogen.DirectiveImgSrc, "https://cdn.shop.example.com")
 }

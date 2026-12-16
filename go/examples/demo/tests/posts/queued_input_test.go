@@ -55,9 +55,9 @@ func TestAnActionReceivesTheSameInputAtOnceAndFromTheQueue(t *testing.T) {
 			Renderer(react.New()).
 			Tenant[models.Publication]().
 			DatabaseNotifications(admin.Notifications).
-			Resources(halogen.NewResource[models.Post, models.User]().
+			Resources(panels.NewResource[models.Post]().
 				TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
-				Policy(halogen.Policy[models.Post, models.User]{
+				Policy(Policy[models.Post]{
 					ViewAny: policies.ViewAnyPosts,
 					Create:  policies.CreatePost,
 					View:    policies.ViewPost,

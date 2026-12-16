@@ -198,7 +198,28 @@ Components are open `{ component, ...props }` objects, so plugins can add compon
 
 ### D3: Resource user type
 
-A resource is generic over the panel's user type, which defaults to the skeleton's user model. In Rust: `#[halogen::resource(model, policy, user = User)]`, where `user` defaults to `crate::models::User`. In Go: a type parameter of the resource, spelled as the Go spike settles (P69 T69.12).
+A resource is generic over the panel's user type, which defaults to the skeleton's user model. In Rust: `#[halogen::resource(model, policy, user = User)]`, where `user` defaults to `crate::models::User`. In Go: a type parameter of the resource, which a host writes once for its panel (D77).
+
+### D77: A Go panel's user type is written once
+
+On 2026-12-16 the maintainer decided that a Go host names the type of its panel's users once in each panel's package, from 0.4.0, where every constructor named it:
+
+```go
+var panels = halogen.For[models.User]()
+```
+
+- **`For[U]()` returns an empty `Typed[U]`,** whose methods are the constructors that carry `U` and can't infer it: `panels.NewResource[models.Product]()`, `panels.NewDashboard[Filters]("sales")`. Go can't fix one type argument of a function and leave the others, and a generic method can (Go 1.27).
+- **A constructor that infers `U` stays a function,** as `NewPanel` and `NewPage`, which take the panel's ability.
+- **The package's aliases** `Resource[M]` and `Policy[M]` stand beside `panels`. `halogen:install` writes the three, and the other generators use them.
+- **One way only (D36).** `halogen.NewResource[M, U]` and the others went in the same change.
+
+**One check moved from compile time to boot.** A navigation or menu item, a resource's URL action and the second factor's settings carried `U` for their functions alone. They have no type parameter, so the compiler no longer refuses an item of another panel's users. The panel compares the type that each function takes with its own:
+- at boot for what the panel lists, with a message that names the item, the panel and both types;
+- in the request for an item that `NavigationFunc` builds, which fails with the same message.
+
+It never fails open: a function handed a user of another type returns an error, never "visible" or "allowed".
+
+Why: the parameter said nothing that the panel didn't know, on every item of every panel. What opens records keeps its check at compile time: a resource, a page, a dashboard or a render hook of another user type doesn't compile (D74).
 
 ### D11: Browser payload projection
 
@@ -855,7 +876,7 @@ It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04), w
 
 **The values.**
 - **Colour:** neutrals and the primary as D78 sets them; info in cyan; success, warning, danger and gray as semantic tokens; four surfaces per theme (chrome, inset, card, popover), a higher surface lighter in dark mode. Every pair is checked for contrast in both themes and both densities.
-- **Type:** Inter with tabular figures and JetBrains Mono, self-hosted, behind `Panel::font(..)`. Body text is 14/20 px, the registry's `text-sm`; small 12/16; section titles 16/24 semibold; page titles 24/32 semibold (20/28 on a phone); stat values 30/36.
+- **Type:** Inter with tabular figures and JetBrains Mono, self-hosted, behind `Panel::font(..)`. Body text is 14/20 px, the registry's `text-sm`; small 12/16; section titles 16/24 semibold; page titles 28/34 semibold (20/28 on a phone); stat values 30/36.
 - **Shape and motion:** the registry's `--radius` and its scale; hairlines separate content and shadows mark floating surfaces; 100–220 ms, off under `prefers-reduced-motion`.
 - **Density:** `Panel::density(..)`, `Density::Comfortable` by default and `Density::Compact` as the option, one set of token overrides. On a coarse pointer every control and hit area is at least 44 px whatever the density, and nothing is under 24 px.
 
@@ -873,7 +894,7 @@ It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04), w
 
 On 2026-12-12 the maintainer found parts of the panel old-fashioned and had a full redesign researched: Linear, Vercel and Geist, Stripe's Dashboard and Filament 4 to 6 were measured, the panel's 18 dated details were audited, and three new directions were built as mockups (`roadmap/research/panel-redesign-2026-12-12.md`). Having seen them, the maintainer kept the current design (D45) and asked for its details to be improved and polished instead. P72 does that.
 
-- **The look stays.** Inter and JetBrains Mono, section cards, the type scale and the layout stay. D78 changed the identity and its colours on 2026-12-16.
+- **The look stays.** Inter and JetBrains Mono, section cards and the layout stay. D78 changed the identity, its colours and the shell's sheet on 2026-12-16.
 - **The details get fixed** where the audit (research, section 2.2) found them dated, each within D45's look: the primary used as paint where it carries no meaning, mixed control heights, cards inside cards, the table's heavy header band, coloured row actions, pill badges, the sidebar's repeated brand and uneven hierarchy, the edit page's three navigations, scattered header actions, controls that read as rows of buttons, full-width fields whatever they hold, two tab styles, icons on every button, the plain auth page, uneven dashboard tiles, generic overlays, and a dark mode that is the light theme inverted.
 - **Accessibility holds.** Text fields keep their 3:1 boundary, as `contrast.json` requires; dark mode drops the translucent fill that muddies them. A selected tab or segment shows its state by more than a fill. A row's action is always visible, never revealed on hover alone.
 
@@ -887,6 +908,7 @@ On 2026-12-16 the maintainer found the logo and the colours dated and asked for 
 - **The primary is ink in light mode,** `#181a15`, and chlorine in dark mode, since chlorine on white holds neither text nor a boundary. The neutrals lean to the same hue. Every pair keeps `contrast.json`'s ratios.
 - **A link that stands alone is underlined,** as ink alone doesn't tell it from text.
 - **A host's own primary is untouched.** The Forge keeps its brand and its blue, and Shop shows the default.
+- **The page is a sheet** on a darker chrome, through the registry's `inset` sidebar. The current navigation item is raised as a card with a bar in the primary, so that the primary still marks only what is current. The page title is 28 / 34 px, and `--radius` is 0.5rem.
 
 ### D54: The renderer on shadcn's UI SDK base
 

@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -30,9 +29,9 @@ func FeaturedForm(p *models.Product) *form.Form {
 
 // Products is the catalog, whose form warns while the stock runs low and
 // offers the home page's spot to an active product alone.
-func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
-		Policy(halogen.Policy[models.Product, models.User]{
+func Products() *Resource[models.Product] {
+	return panels.NewResource[models.Product]().
+		Policy(Policy[models.Product]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
 			Update:  policies.UpdateProduct,

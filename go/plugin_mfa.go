@@ -30,20 +30,12 @@ const (
 	setupPath     = factorPath + "/set-up"
 )
 
-// multiFactorSettings is an accounts.MultiFactorAuthentication of the panel's user type.
-type multiFactorSettings interface {
-	BindMultiFactorAuthentication() accountsession.Factors
-}
-
 // MultiFactorAuthentication challenges every session of a user with a second
 // factor. It replaces the providers that MultiFactorAuthenticationProvider
 // added before it.
-func (p *Panel[U]) MultiFactorAuthentication(m *accounts.MultiFactorAuthentication[U]) *Panel[U] {
+func (p *Panel[U]) MultiFactorAuthentication(m *accounts.MultiFactorAuthentication) *Panel[U] {
 	p.engine.checks.sets("MultiFactorAuthentication")
-	p.engine.mfa = nil
-	if m != nil {
-		p.engine.mfa = m
-	}
+	p.engine.mfa = m
 
 	return p
 }
@@ -54,22 +46,24 @@ func (p *Panel[U]) MultiFactorAuthentication(m *accounts.MultiFactorAuthenticati
 // message, beside the host's own. A later MultiFactorAuthentication
 // replaces it.
 func (p *Panel[U]) MultiFactorAuthenticationProvider(provider accounts.MultiFactorAuthenticationProvider[U]) *Panel[U] {
-	settings, ok := p.engine.mfa.(*accounts.MultiFactorAuthentication[U])
-	if !ok {
-		settings = accounts.NewMultiFactorAuthentication[U]()
-		p.engine.mfa = settings
+	if p.engine.mfa == nil {
+		p.engine.mfa = accounts.NewMultiFactorAuthentication()
 	}
-	settings.Provider(provider)
+	p.engine.mfa.Provider(provider)
 
 	return p
 }
 
 func (p *panel) factorProblems() []error {
+	p.factors = nil
 	if p.mfa == nil {
-		p.factors = nil
 		return nil
 	}
-	p.factors = accountflows.NewMultiFactor(p.users, p.mfa.BindMultiFactorAuthentication())
+	settings := p.mfa.BindMultiFactorAuthentication()
+	if err := settings.Users.Check(p.users.Type()); err != nil {
+		return []error{fmt.Errorf("halogen: the %s panel's multi-factor authentication %w", p.id, err)}
+	}
+	p.factors = accountflows.NewMultiFactor(p.users, settings)
 	var problems []error
 	if p.profile == nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel needs a Profile where users manage multi-factor authentication", p.id))

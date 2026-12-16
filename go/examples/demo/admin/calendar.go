@@ -82,8 +82,8 @@ type CalendarQuery struct {
 // their posts around, with no links, since the posts that are out and the
 // meetups' own pages are the staff's, in /admin.
 type CalendarPage struct {
-	posts   *halogen.Resource[models.Post, models.User]
-	meetups *halogen.Resource[models.Meetup, models.User]
+	posts   *Resource[models.Post]
+	meetups *Resource[models.Meetup]
 }
 
 // Calendar returns the Calendar as the panel registers it, over the
@@ -91,7 +91,7 @@ type CalendarPage struct {
 // desk after the meetups and venues, as wide as the window, since a month
 // grid reads better the wider it is, with the meetups of the week in its
 // badge.
-func Calendar(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User]) *halogen.CustomPage[models.User] {
+func Calendar(posts *Resource[models.Post], meetups *Resource[models.Meetup]) *halogen.CustomPage[models.User] {
 	return halogen.NewCustomPage(CalendarPage{posts: posts, meetups: meetups}).
 		NavigationIcon(schema.IconCalendar).
 		NavigationGroup(deskEvents).

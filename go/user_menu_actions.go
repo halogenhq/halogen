@@ -13,35 +13,36 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// One endpoint takes the runs, so no two actions may share a name.
-func (s *panelShell) bindMenu(user reflect.Type) []error {
+// One endpoint takes the runs of a menu, so no two of its actions may share a name.
+func bindMenuItems(menu string, user reflect.Type, items []*bind.MenuItem) (map[*bind.MenuItem]*bind.Action, []error) {
 	var problems []error
-	s.menuActions = map[*bind.MenuItem]*bind.Action{}
+	actions := map[*bind.MenuItem]*bind.Action{}
 	names := map[string]bool{}
-	for _, group := range s.menu {
-		for _, item := range group {
-			if err := item.Problem(); err != nil {
-				problems = append(problems, fmt.Errorf("halogen: %w", err))
-				continue
-			}
-			if item.Action == nil {
-				continue
-			}
+	for _, item := range items {
+		if err := item.Problem(); err != nil {
+			problems = append(problems, fmt.Errorf("halogen: %s: %w", menu, err))
+			continue
+		}
+		name := item.Label
+		if item.Action != nil {
 			action, err := item.Action.BindMenuAction(bind.ActionTarget{User: user})
 			if err != nil {
-				problems = append(problems, fmt.Errorf("halogen: the user menu: %w", err))
+				problems = append(problems, fmt.Errorf("halogen: %s: %w", menu, err))
 				continue
 			}
-			if names[action.Schema.Name] {
-				problems = append(problems, fmt.Errorf("halogen: the user menu has the action %s twice: show it once", action.Schema.Name))
+			name = action.Schema.Name
+			if names[name] {
+				problems = append(problems, fmt.Errorf("halogen: %s has the action %s twice: show it once", menu, name))
 				continue
 			}
-			names[action.Schema.Name] = true
-			s.menuActions[item] = action
+			names[name], actions[item] = true, action
+		}
+		if err := item.Users.Check(user); err != nil {
+			problems = append(problems, fmt.Errorf("halogen: %s: the %s item %w", menu, name, err))
 		}
 	}
 
-	return problems
+	return actions, problems
 }
 
 func (s *panelShell) menuItem(r *web.Request, item *bind.MenuItem) (schema.MenuItem, bool, error) {

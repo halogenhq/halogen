@@ -6,7 +6,6 @@ package admin
 import (
 	"go.laravel.com/validation/rule"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -21,9 +20,9 @@ const slugPattern = `^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M
 
 // Products is the catalog, whose form checks each product's name, slug, SKU
 // and price before it writes them.
-func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
-		Policy(halogen.Policy[models.Product, models.User]{
+func Products() *Resource[models.Product] {
+	return panels.NewResource[models.Product]().
+		Policy(Policy[models.Product]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
 			Update:  policies.UpdateProduct,

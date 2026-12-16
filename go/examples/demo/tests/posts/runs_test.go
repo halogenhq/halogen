@@ -156,10 +156,10 @@ func wire(runs *[]run) *halogen.Panel[models.User] {
 	return halogen.NewPanel("wire", policies.ViewPanel).
 		Renderer(react.New()).
 		Tenant[models.Publication]().
-		Resources(halogen.NewResource[models.Post, models.User]().
+		Resources(panels.NewResource[models.Post]().
 			TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 			Version(func(p *models.Post) *int64 { return &p.LockVersion }).
-			Policy(halogen.Policy[models.Post, models.User]{
+			Policy(Policy[models.Post]{
 				ViewAny: policies.ViewAnyPosts,
 				Create:  policies.CreatePost,
 				View:    policies.ViewPost,

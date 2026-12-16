@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **Breaking:** the default theme is ink in light mode and chlorine, `#c9f31d`, in dark mode, on neutral surfaces. `Colors::primary("#3654d5")`, and Go's `Primary`, keep 0.3's blue.
+- The page lies on a darker chrome as a sheet beside the docked sidebar, whose current item is raised with a bar in the primary. `--sidebar` is a color of its own rather than `--inset`, `--radius` is `0.5rem`, and a page's title is 28 px.
 - A link that stands alone is underlined, by the `link-underline` utility of core's preset.
 - Halogen has a new logo, a panel with a lit corner.
 - **Breaking:** the Rust edition runs on Laravel for Rust 0.4, which stores ULIDs in lowercase. On PostgreSQL and SQLite, migrate the IDs that 0.3 wrote before you start the panel, as [the upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4#stored-ulids) shows: a token, a saved view or a discussion keeps its uppercase ID until then, and nothing finds it.
@@ -128,6 +129,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Rust: two panels that keep their users' notifications in different models refuse to boot, where one panel's bell stayed empty.
 - **Breaking:** Go: an application lists `console.New[models.User]()` and its panels, and nothing else. `console.New` takes the place of `console.Commands`, and a panel registers its renderer, its notifications and its discussions, which the application listed before it.
 - **Breaking:** Go: `halogen.Renderer` is a `laravel.Package`, and `DatabaseNotificationStore` and `DiscussionStore` have no `IsRegistered`.
+- Go: the panel's engine compiles once, where each package that names a panel or a resource compiled it again. `go build ./...` of Go Shop takes 250 s on a hosted runner, where it took 641 s.
+- **Breaking:** Go: a panel's package writes the type of its users once, in `var panels = halogen.For[models.User]()`. `NewResource`, `NewRelationManager`, `NewHasOneRelationManager`, `NewRecordPage`, `NewDashboard`, `NewSubNavigation`, `NewRenderHook` and `CurrentPanel` are methods of `panels`, as in `panels.NewResource[models.Product]()`. The generators write them.
+- **Breaking:** Go's `navigation.Item`, `MenuItem` and `Builder`, `accounts.MultiFactorAuthentication` and `ImpersonateAction`, and `action.ResourceURLAction` have no type parameter. The panel refuses to boot when their functions take another type of user than its own, and an item that `NavigationFunc` builds fails its request.
 - Go: two panels with different stores of one type refuse to boot, and the message names both.
 - **Breaking:** Go's `navigation.Item`, `MenuItem` and `Builder` have their setters alone. What read them back is gone: `Label`, `GroupLabel`, `Target`, `Parent`, `IsVisible`, `HasBadge`, `Badge`, `Overlay`, `Problem` and `Resolve` of an item, `Action`, `Problem` and `Resolve` of a menu item, and the builder's `All`.
 - **Breaking:** `RecordsChanged` names its records in `keys`, where it named one in `key`. A bulk action, an import, a reorder and an undo send one event for up to 100 records, where each record sent its own.

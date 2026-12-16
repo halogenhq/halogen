@@ -38,10 +38,10 @@ func staffOnly() auth.Ability[models.User] {
 	}
 }
 
-func open[M any]() halogen.Policy[M, models.User] {
+func open[M any]() Policy[M] {
 	each := func(*M) auth.Ability[models.User] { return everyone() }
 
-	return halogen.Policy[M, models.User]{ViewAny: everyone, Create: everyone, Update: each, Delete: each, Reorder: everyone}
+	return Policy[M]{ViewAny: everyone, Create: everyone, Update: each, Delete: each, Reorder: everyone}
 }
 
 func fixture(t *testing.T, resources ...halogen.PanelResource[models.User]) *laraveltest.Client {
@@ -61,7 +61,7 @@ func serve(t *testing.T, panel *halogen.Panel[models.User]) *laraveltest.Client 
 }
 
 // They belong to the title whose ID is 1.
-func forgeSections(r *halogen.Resource[models.Category, models.User]) *halogen.Resource[models.Category, models.User] {
+func forgeSections(r *Resource[models.Category]) *Resource[models.Category] {
 	return r.Policy(open[models.Category]()).
 		QueryFunc(func(query *model.Builder[models.Category], _ *models.User) *model.Builder[models.Category] {
 			return query.WhereEq("publication_id", 1)
@@ -77,7 +77,7 @@ func TestTheHooksAroundAReorderSeeTheSectionsInTheirNewOrder(t *testing.T) {
 		}
 		return named
 	}
-	sections := forgeSections(halogen.NewResource[models.Category, models.User]()).
+	sections := forgeSections(panels.NewResource[models.Category]()).
 		Table(func(c *models.Category) *table.Table {
 			return table.New(table.NewTextColumn(&c.Name)).
 				DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).
@@ -120,7 +120,7 @@ func TestTheHooksAroundAReorderSeeTheSectionsInTheirNewOrder(t *testing.T) {
 }
 
 func TestAReorderHookNeedsAReorderableTable(t *testing.T) {
-	sections := forgeSections(halogen.NewResource[models.Category, models.User]()).
+	sections := forgeSections(panels.NewResource[models.Category]()).
 		Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }).
 		AfterReorder(func(context.Context, []*models.Category) error { return nil })
 	err := halogen.NewPanel("fixture", everyone).Resources(sections).Check()
@@ -130,7 +130,7 @@ func TestAReorderHookNeedsAReorderableTable(t *testing.T) {
 }
 
 func TestAReadOnlyTableRefusesItsReorder(t *testing.T) {
-	sections := forgeSections(halogen.NewResource[models.Category, models.User]()).
+	sections := forgeSections(panels.NewResource[models.Category]()).
 		Table(func(c *models.Category) *table.Table {
 			return table.New(table.NewTextColumn(&c.Name)).
 				DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).
@@ -174,7 +174,7 @@ type meetup struct {
 }
 
 func TestACountEntryCountsTheRelatedResourcesRecordsForItsUser(t *testing.T) {
-	venues := halogen.NewResource[venue, models.User]().
+	venues := panels.NewResource[venue]().
 		Policy(open[venue]()).
 		Table(func(v *venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) }).
 		Infolist(func(v *venue) *entries.Infolist {
@@ -182,8 +182,8 @@ func TestACountEntryCountsTheRelatedResourcesRecordsForItsUser(t *testing.T) {
 		})
 	// The meetups that authors may list are none, and the others list those
 	// held on site.
-	meetups := halogen.NewResource[meetup, models.User]().
-		Policy(halogen.Policy[meetup, models.User]{
+	meetups := panels.NewResource[meetup]().
+		Policy(Policy[meetup]{
 			ViewAny: staffOnly, Create: everyone,
 			Update: func(*meetup) auth.Ability[models.User] { return everyone() },
 			Delete: func(*meetup) auth.Ability[models.User] { return everyone() },
@@ -209,7 +209,7 @@ func TestACountEntryCountsTheRelatedResourcesRecordsForItsUser(t *testing.T) {
 }
 
 func TestAListSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T) {
-	posts := halogen.NewResource[models.Post, models.User]().
+	posts := panels.NewResource[models.Post]().
 		Policy(open[models.Post]()).
 		QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 			return query.WhereEq("publication_id", 1)
@@ -257,7 +257,7 @@ func TestAListSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T
 }
 
 func TestARelationshipFilterKeepsToTheRecordsItsQueryOffers(t *testing.T) {
-	posts := halogen.NewResource[models.Post, models.User]().
+	posts := panels.NewResource[models.Post]().
 		Policy(open[models.Post]()).
 		QueryFunc(func(query *model.Builder[models.Post], _ *models.User) *model.Builder[models.Post] {
 			return query.WhereEq("publication_id", 1)
@@ -302,14 +302,14 @@ func TestARelationshipFilterKeepsToTheRecordsItsQueryOffers(t *testing.T) {
 }
 
 func TestAListsOwnQueriesKeepToTheTenantTheResourceAndTheTrash(t *testing.T) {
-	posts := halogen.NewResource[models.Post, models.User]().
+	posts := panels.NewResource[models.Post]().
 		Policy(open[models.Post]()).
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
 		Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 	flagged := "203.0.113.9"
 	policy := open[models.Comment]()
 	policy.Restore, policy.ForceDelete = policy.Delete, policy.Delete
-	comments := halogen.NewResource[models.Comment, models.User]().
+	comments := panels.NewResource[models.Comment]().
 		Policy(policy).
 		TenantOwnershipRelationship(func(c *models.Comment) **models.Post { return &c.Post }).
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).

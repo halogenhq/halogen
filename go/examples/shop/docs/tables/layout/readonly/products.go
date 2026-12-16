@@ -26,7 +26,7 @@ func ReadsCatalogOnly() auth.Ability[models.User] {
 
 // Products is the catalog, which the staff read only.
 func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
@@ -44,3 +44,5 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 
 //#endregion tables/layout/6
+
+var panels = halogen.For[models.User]()

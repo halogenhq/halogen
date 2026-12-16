@@ -25,7 +25,7 @@ type LinksOverview struct {
 
 // For the staff who answer a reader whose link no longer works, as the reader pasted it.
 func checkLinkPage[U User]() *halogen.Page[LinksOverview, U] {
-	return halogen.NewPage[LinksOverview, U]("Check a link", ViewAny[U]).
+	return halogen.NewPage[LinksOverview]("Check a link", ViewAny[U]).
 		AccessAbility("RedirectPolicy::view_any").
 		Slug("check-link").
 		NavigationIcon(schema.IconSearch).

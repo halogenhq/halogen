@@ -280,7 +280,7 @@ mod tests {
         assert!(
             project
                 .read(&format!("{root}/dist/theme.css"))
-                .contains(":root {\n    --radius: 0.5rem;\n}")
+                .contains(":root {\n    --radius: 0.75rem;\n}")
         );
 
         // Its own tests, on the renderer's stylesheet and Halogen's plugin harness.

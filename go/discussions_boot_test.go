@@ -17,7 +17,7 @@ import (
 
 // Its records have discussions, and its title is a collaborative editor, in a panel that keeps neither.
 func discussed() *halogen.Resource[post, user] {
-	return halogen.NewResource[post, user]().
+	return panels.NewResource[post]().
 		Policy(open[post]()).
 		Discussions().
 		Form(func(p *post) *form.Form {

@@ -28,7 +28,7 @@ type Profile struct {
 
 // ProfilePage lets a team member edit their name and request an email change.
 func ProfilePage() *halogen.Page[Profile, models.User] {
-	return halogen.NewPage[Profile, models.User]("Profile", policies.ViewPanel).
+	return halogen.NewPage[Profile]("Profile", policies.ViewPanel).
 		Form(func(p *Profile) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),

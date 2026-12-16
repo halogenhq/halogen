@@ -16,7 +16,7 @@ import (
 // Products is the catalog, whose form ends in the JSON-LD that a product's
 // store page adds to its own.
 func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
@@ -57,3 +57,5 @@ func StructuredDataForm(p *models.Product) *form.Form {
 }
 
 //#endregion forms/code-editor/3
+
+var panels = halogen.For[models.User]()

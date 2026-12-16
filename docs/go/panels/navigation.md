@@ -52,6 +52,12 @@ Add links with `navigation.NewItem` and the panel's `NavigationItems`:
 
 `navigation.NewItem` takes the item's own label the same way, and reads a catalog's in the request's locale each time the navigation is built. A literal URL stays as written. Give a panel destination a `URLFunc` that builds its URL from the resource, such as `orders.CreateURL(ctx)`, so that its URL follows the panel's path, a cluster and a tenant. Visibility governs the item; the destination still authorizes its own requests. The boot refuses an item without a label, an item that leads nowhere, and a resource's or a page's item with a URL of its own.
 
+In the table, `U` is the type of the panel's users. An item is declared without it and learns it from its functions, so write them all over the panel's. The boot refuses an item whose functions take another type, here and in the [user menu](user-menu.md) and the tenant menu:
+
+```text
+halogen: the admin panel's Docs navigation item takes the user type models.Customer, not the panel's, models.User: write its functions over *models.User
+```
+
 `navigation.NewResourceItem`, `NewPageItem` and `NewClusterItem` stand for a registered resource, page or [cluster](clusters.md#show-counts-in-the-cluster): the item takes the place of the one that the panel adds for it, and keeps its label, icon, group, sort, parent, active icon and badge unless it sets its own. A destination that the panel doesn't register fails the boot:
 
 ```text
@@ -112,7 +118,7 @@ Use `NavigationFunc` when an audience needs a different grouping:
 
 ::include[../../../go/examples/shop/docs/panels/navigation/peruser/panel.go#panels/navigation/6]{meta='title="admin/panel.go"'}
 
-`Items` adds links without a group and `Group` adds a group with its items; a group added twice keeps its first place and settings, and takes from the second those that the first leaves unset. Typed items keep their policies, and a cluster joins as `navigation.NewClusterItem[models.User](store)`. An item that names a resource or a page that the panel doesn't register fails the request that builds the navigation. A guest gets the panel's own navigation, since the function takes a member.
+`Items` adds links without a group and `Group` adds a group with its items; a group added twice keeps its first place and settings, and takes from the second those that the first leaves unset. Typed items keep their policies, and a cluster joins as `navigation.NewClusterItem(store)`. An item that names a resource or a page that the panel doesn't register, or that takes another type of user, fails the request that builds the navigation, with the message that the boot would give. A guest gets the panel's own navigation, since the function takes a member.
 
 Leaving Categories out of the staff's navigation doesn't forbid its URL. Enforce that restriction in the categories' policy, `ViewAny`, when the staff must not open it.
 

@@ -21,7 +21,7 @@ use halogen::custom::{CustomColumn, CustomEntry, CustomField, CustomPage};
 use halogen::form::FormDefaults;
 use halogen::widgets::CustomWidget;
 use halogen::{
-    AssetModule, Colors, DiscussionReason, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel,
+    AssetModule, DiscussionReason, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel,
     ResourcePage, SubNavigationPosition, ThemeColor,
 };
 use halogen_react::React;
@@ -58,9 +58,7 @@ pub fn panel() -> Panel<User> {
         // Staff add the panel to their phones' home screens, where it opens as an app in the page's colors.
         .touch_icon("/apple-touch-icon.png")
         .manifest()
-        .theme_color(ThemeColor::new("#fafaf9").dark("#0c0d0b"))
-        // The blue of the anvil in the magazine's logo, from which the panel derives its accent's shades.
-        .colors(Colors::new().primary("#1447e6"))
+        .theme_color(ThemeColor::new("#fafaf9").dark("#10110f"))
         // The way home in the sidebar wears the anvil of the magazine's logo, in the line of the panel's other icons.
         .icons([(IconAlias::DashboardNavigationItem, Icon::Anvil)])
         // The login page tells whoever lands on it that the panel is the staff's. Staff reset their

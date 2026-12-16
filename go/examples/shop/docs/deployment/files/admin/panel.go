@@ -37,3 +37,5 @@ func KeepReports(panel *halogen.Panel[models.User]) {
 }
 
 //#endregion deployment/files/6
+
+var panels = halogen.For[models.User]()

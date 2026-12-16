@@ -20,7 +20,7 @@ func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Resources(products, categories, Tags()).
-		NavigationItems(navigation.NewResourceItem[models.User](categories).ParentItem(products))
+		NavigationItems(navigation.NewResourceItem(categories).ParentItem(products))
 }
 
 //#endregion panels/navigation/5

@@ -16,9 +16,9 @@ import (
 
 // Products is the catalog: a list that searches the products by name and
 // sorts them, and the form that writes them.
-func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
-		Policy(halogen.Policy[models.Product, models.User]{
+func Products() *Resource[models.Product] {
+	return panels.NewResource[models.Product]().
+		Policy(Policy[models.Product]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
 			Update:  policies.UpdateProduct,
@@ -44,3 +44,11 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 
 //#endregion getting-started/quickstart/6
+
+// The panel's package declares these in panel.go, as halogen:install writes it.
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)

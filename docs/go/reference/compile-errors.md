@@ -19,13 +19,13 @@ Run `go build ./...` to check the types in your builders. Then run a test that b
 
 ### A resource over a struct that isn't a model
 
-A draft with a name and no ID can be a type argument to `halogen.NewResource`. At boot, Halogen asks Laravel for Go for its key. For a `Draft` declared in package `main`, the diagnostic reads as follows.
+A draft with a name and no ID can be a type argument to `panels.NewResource`. At boot, Halogen asks Laravel for Go for its key. For a `Draft` declared in package `main`, the diagnostic reads as follows.
 
 ```text
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's drafts resource: model: a model's key is its ID field, but main.Draft has no ID field
 ```
 
-Give the model an `ID` field of the key's type. If you meant to edit a product, pass `models.Product` as the first type argument and `models.User` as the second.
+Give the model an `ID` field of the key's type. If you meant to edit a product, pass `models.Product` as the type argument.
 
 ### A component that doesn't fit the column
 

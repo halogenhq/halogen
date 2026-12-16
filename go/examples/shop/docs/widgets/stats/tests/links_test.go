@@ -34,7 +34,7 @@ func (links) Content(ctx context.Context, _ *widgets.Context[models.User, struct
 func TestAStatLeadsToAResourcesListWithItsTabAndFilters(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		panel := admin.Panel().
-			Dashboards(halogen.NewDashboard[models.User, struct{}]("links").Title("Links").Widgets(widgets.New(links{}).Eager()))
+			Dashboards(halogen.For[models.User]().NewDashboard[struct{}]("links").Title("Links").Widgets(widgets.New(links{}).Eager()))
 		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))

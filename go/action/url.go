@@ -3,7 +3,6 @@ package action
 import (
 	"context"
 	"fmt"
-	"reflect"
 
 	"go.laravel.com/auth"
 
@@ -11,6 +10,7 @@ import (
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -23,8 +23,8 @@ type URLAction[M any] struct {
 
 	url       func(ctx context.Context, record *M) (string, error)
 	visible   func(record *M) bool
-	allows    func(ctx context.Context) error
-	allowsFor reflect.Type
+	allows    users.Check
+	users     users.Taken
 	newTab    bool
 	labelText string
 }
@@ -71,7 +71,8 @@ func (a *URLAction[M]) VisibleFunc(visible func(record *M) bool) *URLAction[M] {
 // policy's function without a record, such as the users who may add what
 // its page creates.
 func (a *URLAction[M]) VisibleFor[U any](ability func() auth.Ability[U]) *URLAction[M] {
-	a.allows, a.allowsFor = func(ctx context.Context) error { return auth.Authorize(ctx, ability()) }, reflect.TypeFor[U]()
+	a.users.Add[U]()
+	a.allows = users.CheckOf(ability)
 
 	return a
 }
@@ -92,8 +93,10 @@ func (a *URLAction[M]) BindAction(target bind.ActionTarget) (bind.ActionItem, er
 	if a.url == nil {
 		return bind.ActionItem{}, fmt.Errorf("the %s action has no URL: set it with URLFunc", name)
 	}
-	if a.allowsFor != nil && target.User != nil && a.allowsFor != target.User {
-		return bind.ActionItem{}, fmt.Errorf("the %s action's VisibleFor allows a *%s, but the panel's users are %s: write the ability over *%s", name, a.allowsFor.Name(), target.User.Name(), target.User.Name())
+	if target.User != nil {
+		if err := a.users.Check(target.User); err != nil {
+			return bind.ActionItem{}, fmt.Errorf("the %s action %w", name, err)
+		}
 	}
 	action := &bind.Action{
 		Kind:   bind.ActionURL,
@@ -115,17 +118,19 @@ func (a *URLAction[M]) BindAction(target bind.ActionTarget) (bind.ActionItem, er
 }
 
 // ResourceURLAction is an action in the header of a resource's list or
-// create page that opens a URL for the request's user, of the user type U,
-// such as the list's tab of the records that wait for them, and runs
-// nothing on the server. Its ID comes from its label by the naming rule. A
-// URL that is empty, or whose scheme is none of http, https, mailto and tel,
-// hides it.
-type ResourceURLAction[U any] struct {
-	trigger[*ResourceURLAction[U]]
+// create page that opens a URL for the request's user, such as the list's
+// tab of the records that wait for them, and runs nothing on the server. Its
+// ID comes from its label by the naming rule. A URL that is empty, or whose
+// scheme is none of http, https, mailto and tel, hides it. The panel fails
+// to boot when one of its functions takes another user type than the
+// panel's.
+type ResourceURLAction struct {
+	trigger[*ResourceURLAction]
 
-	url        func(ctx context.Context, user *U) (string, error)
-	allows     func(ctx context.Context) error
-	countBadge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
+	url        func(ctx context.Context) (string, error)
+	allows     users.Check
+	countBadge func(ctx context.Context) (*schema.NavigationBadge, error)
+	users      users.Taken
 	newTab     bool
 	labelText  string
 }
@@ -134,14 +139,14 @@ type ResourceURLAction[U any] struct {
 // that URLFunc gives for the user, which a resource lists in its
 // IndexHeaderActions or CreateHeaderActions:
 //
-//	action.NewResourceURLAction[models.User]("Pending").Badge().
+//	action.NewResourceURLAction("Pending").Badge().
 //		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 //			return widgets.NewListURL(comments).
 //				Filter(func(c *models.Comment) *models.CommentStatus { return &c.Status }, models.CommentStatusPending).
 //				URL(ctx)
 //		})
-func NewResourceURLAction[U any](label string) *ResourceURLAction[U] {
-	a := &ResourceURLAction[U]{labelText: label}
+func NewResourceURLAction(label string) *ResourceURLAction {
+	a := &ResourceURLAction{labelText: label}
 	a.self = a
 
 	return a
@@ -150,16 +155,18 @@ func NewResourceURLAction[U any](label string) *ResourceURLAction[U] {
 // URLFunc sets the URL that the action opens for user, for the request on
 // ctx, which builds a URL of the panel and the tenant. An error fails the
 // page.
-func (a *ResourceURLAction[U]) URLFunc(url func(ctx context.Context, user *U) (string, error)) *ResourceURLAction[U] {
-	a.url = url
+func (a *ResourceURLAction) URLFunc[U any](url func(ctx context.Context, user *U) (string, error)) *ResourceURLAction {
+	a.users.Add[U]()
+	a.url = users.ReadOf(url)
 
 	return a
 }
 
 // VisibleFor shows the action only to the users whom ability allows, a
 // policy's function without a record.
-func (a *ResourceURLAction[U]) VisibleFor(ability func() auth.Ability[U]) *ResourceURLAction[U] {
-	a.allows = func(ctx context.Context) error { return auth.Authorize(ctx, ability()) }
+func (a *ResourceURLAction) VisibleFor[U any](ability func() auth.Ability[U]) *ResourceURLAction {
+	a.users.Add[U]()
+	a.allows = users.CheckOf(ability)
 
 	return a
 }
@@ -167,24 +174,25 @@ func (a *ResourceURLAction[U]) VisibleFor(ability func() auth.Ability[U]) *Resou
 // CountBadgeFunc sets the badge on the trigger's corner to the one that
 // badge reads for the page's user, or none for nil, in place of CountBadge,
 // such as how many records wait for them. The page reads it after it shows.
-func (a *ResourceURLAction[U]) CountBadgeFunc(badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *ResourceURLAction[U] {
-	a.countBadge = badge
+func (a *ResourceURLAction) CountBadgeFunc[U any](badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *ResourceURLAction {
+	a.users.Add[U]()
+	a.countBadge = users.ReadOf(badge)
 
 	return a
 }
 
 // OpenURLInNewTab opens the URL in a new tab.
-func (a *ResourceURLAction[U]) OpenURLInNewTab() *ResourceURLAction[U] {
+func (a *ResourceURLAction) OpenURLInNewTab() *ResourceURLAction {
 	a.newTab = true
 
 	return a
 }
 
-// BindAction binds the action over its resource, whose users are U.
-func (a *ResourceURLAction[U]) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+// BindAction binds the action over its resource.
+func (a *ResourceURLAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	name := names.Kebab(a.labelText)
-	if err := checkTarget[struct{}, U](bind.ActionTarget{User: target.User}, name); err != nil {
-		return bind.ActionItem{}, err
+	if err := a.users.Check(target.User); err != nil {
+		return bind.ActionItem{}, fmt.Errorf("the %s action %w", name, err)
 	}
 	if a.url == nil {
 		return bind.ActionItem{}, fmt.Errorf("the %s action has no URL: set it with URLFunc", name)
@@ -193,17 +201,15 @@ func (a *ResourceURLAction[U]) BindAction(target bind.ActionTarget) (bind.Action
 	action := &bind.Action{
 		Kind:   bind.ActionURL,
 		Schema: schema.Action{Name: name, OpenURLInNewTab: optional.Of(a.newTab), ResourceAction: new(true)},
-		URL: func(ctx context.Context, _ any) (string, error) {
-			return url(ctx, auth.User[U](ctx))
-		},
+		URL:    func(ctx context.Context, _ any) (string, error) { return url(ctx) },
 	}
 	if a.allows != nil {
 		allows := a.allows
 		action.Authorize = func(ctx context.Context, _ any) error { return allows(ctx) }
 	}
-	if badge := a.countBadge; badge != nil {
+	if a.countBadge != nil {
 		action.Schema.CountBadge = new(true)
-		action.CountBadge = func(ctx context.Context) (*schema.NavigationBadge, error) { return badge(ctx, auth.User[U](ctx)) }
+		action.CountBadge = a.countBadge
 	}
 	a.apply(&action.Schema, a.labelText)
 

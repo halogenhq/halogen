@@ -30,7 +30,7 @@ func (*LowStock) ID() string { return "low-stock" }
 func (*LowStock) Schema() int { return 1 }
 
 func (l *LowStock) Register(panel *halogen.Panel[models.User]) {
-	resource := halogen.NewResource[models.Product, models.User]().
+	resource := halogen.For[models.User]().NewResource[models.Product]().
 		Slug("low-stock").
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.CreateProduct,

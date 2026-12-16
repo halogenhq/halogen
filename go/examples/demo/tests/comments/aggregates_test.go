@@ -19,6 +19,13 @@ import (
 	"demo/tests"
 )
 
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)
+
 // A list without projection or a manager must still keep trashed comments out of every aggregate.
 type thread struct {
 	model.Model
@@ -36,9 +43,9 @@ func (thread) TableName() string { return "posts" }
 
 func TestTrashAppliesToAggregatesAndCountOrderWithoutAManager(t *testing.T) {
 	each := func(*thread) auth.Ability[models.User] { return policies.ViewAnyPosts() }
-	posts := halogen.NewResource[thread, models.User]().WithoutCreatePage().WithoutProjection().
+	posts := panels.NewResource[thread]().WithoutCreatePage().WithoutProjection().
 		TenantOwnershipRelationship(func(p *thread) *int64 { return &p.PublicationID }).
-		Policy(halogen.Policy[thread, models.User]{ViewAny: policies.ViewAnyPosts, Create: policies.CreatePost, Update: each, Delete: each}).
+		Policy(Policy[thread]{ViewAny: policies.ViewAnyPosts, Create: policies.CreatePost, Update: each, Delete: each}).
 		Table(func(p *thread) *table.Table {
 			return table.New(
 				table.NewCountTextColumn(&p.Comments).Sortable(),
@@ -50,9 +57,9 @@ func TestTrashAppliesToAggregatesAndCountOrderWithoutAManager(t *testing.T) {
 	// The fixture's posts are threads, so no resource of the panel owns the
 	// comments' posts: the comments' trash, which the threads' aggregates
 	// leave out, needs no tenant scope of its own.
-	comments := halogen.NewResource[models.Comment, models.User]().WithoutCreatePage().WithoutTenantScope().
+	comments := panels.NewResource[models.Comment]().WithoutCreatePage().WithoutTenantScope().
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
-		Policy(halogen.Policy[models.Comment, models.User]{
+		Policy(Policy[models.Comment]{
 			ViewAny: policies.ViewAnyComments, Create: policies.CreateComment, Update: policies.ModerateComment, Delete: policies.ModerateComment, Restore: policies.RestoreComment, ForceDelete: policies.ForceDeleteComment,
 		}).Table(func(c *models.Comment) *table.Table { return table.New(table.NewTextColumn(&c.Body)) })
 	panel := halogen.NewPanel("audit", policies.ViewPanel).Renderer(react.New()).Tenant[models.Publication]().Resources(posts, comments)

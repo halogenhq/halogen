@@ -79,7 +79,7 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 	each := func(*post) auth.Ability[staffer] { return all() }
 	// A host's function builds the resource afresh, as Shop's Orders does.
 	build := func() *halogen.Resource[post, staffer] {
-		return halogen.NewResource[post, staffer]().
+		return halogen.For[staffer]().NewResource[post]().
 			Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
 			Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
@@ -110,7 +110,7 @@ func TestACloneIsAResourceOfItsOwnThatMayCreateNothing(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	each := func(*post) auth.Ability[staffer] { return all() }
-	posts := halogen.NewResource[post, staffer]().
+	posts := halogen.For[staffer]().NewResource[post]().
 		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
 		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
@@ -180,14 +180,14 @@ func (l crossLinks) Props(ctx context.Context, _ *staffer, _ struct{}) (map[stri
 func TestURLsInAPanelLinkIntoThePanelTheyName(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
-	posts := halogen.NewResource[post, staffer]().
+	posts := halogen.For[staffer]().NewResource[post]().
 		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: func(*post) auth.Ability[staffer] { return all() }, Delete: func(*post) auth.Ability[staffer] { return all() }}).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
-	notes := halogen.NewResource[postNote, staffer]().
+	notes := halogen.For[staffer]().NewResource[postNote]().
 		Policy(halogen.Policy[postNote, staffer]{ViewAny: all, Create: all, Update: func(*postNote) auth.Ability[staffer] { return all() }, Delete: func(*postNote) auth.Ability[staffer] { return all() }}).
 		Table(func(n *postNote) *table.Table { return table.New(table.NewTextColumn(&n.Body)) }).
 		ParentResource(posts, func(n *postNote) **post { return &n.Post })
-	desk := halogen.NewPage[preferences, staffer]("Desk", all).Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
+	desk := halogen.NewPage[preferences]("Desk", all).Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
 	write := halogen.NewPanel("write", all).Renderer(renderer).Resources(posts).Pages(desk)
 	admin := halogen.NewPanel("admin", all).Renderer(renderer).Resources(posts, notes).Pages(desk).
 		CustomPages(halogen.NewCustomPage(crossLinks{posts, notes, desk, write})).
@@ -215,11 +215,11 @@ func TestURLsInAPanelLinkIntoThePanelTheyName(t *testing.T) {
 
 func TestANestedResourceKeepsClearOfARecordsPathsAndCountsUnderItsParent(t *testing.T) {
 	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
-	posts := halogen.NewResource[post, staffer]().
+	posts := halogen.For[staffer]().NewResource[post]().
 		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: func(*post) auth.Ability[staffer] { return all() }, Delete: func(*post) auth.Ability[staffer] { return all() }}).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 	notes := func() *halogen.Resource[postNote, staffer] {
-		return halogen.NewResource[postNote, staffer]().
+		return halogen.For[staffer]().NewResource[postNote]().
 			Policy(halogen.Policy[postNote, staffer]{ViewAny: all, Create: all, Update: func(*postNote) auth.Ability[staffer] { return all() }, Delete: func(*postNote) auth.Ability[staffer] { return all() }}).
 			Table(func(n *postNote) *table.Table { return table.New(table.NewTextColumn(&n.Body)) }).
 			ParentResource(posts, func(n *postNote) **post { return &n.Post })

@@ -236,7 +236,7 @@ func (r *resource) resourceChecks() []abilityCheck {
 }
 
 // CurrentPanel returns the panel serving this request, or nil outside its context.
-func CurrentPanel[U auth.Authenticatable](ctx context.Context) *Panel[U] {
+func (Typed[U]) CurrentPanel(ctx context.Context) *Panel[U] {
 	panel, ok := ctx.Value(panelKey{}).(*panel)
 	if !ok || panel.users != users.Of[U]() {
 		return nil

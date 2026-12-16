@@ -15,7 +15,7 @@ import (
 // Orders lists the orders, which a range of days that they were placed in
 // narrows.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
+	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
@@ -47,3 +47,5 @@ func PlacedFilter(o *models.Order) *table.DateFilter {
 }
 
 //#endregion tables/date-filter/5
+
+var panels = halogen.For[models.User]()

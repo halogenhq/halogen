@@ -15,7 +15,7 @@ import (
 
 // Products says what an empty catalog waits for.
 func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
@@ -35,3 +35,5 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 
 //#endregion tables/empty-state/1
+
+var panels = halogen.For[models.User]()

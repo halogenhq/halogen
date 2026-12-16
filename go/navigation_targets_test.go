@@ -36,7 +36,7 @@ func lister(slug string, lists func(*staffer) bool) *halogen.Resource[tag, staff
 		}
 	}
 
-	return halogen.NewResource[tag, staffer]().Slug(slug).
+	return halogen.For[staffer]().NewResource[tag]().Slug(slug).
 		Policy(halogen.Policy[tag, staffer]{ViewAny: viewAny, Create: all, Update: each, Delete: each}).
 		Table(func(p *tag) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
 }
@@ -49,7 +49,7 @@ func sidebar(t *testing.T, configure func(panel *halogen.Panel[staffer], prefere
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
 	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
-	page := halogen.NewPage[preferences, staffer]("Preferences", allowed).
+	page := halogen.NewPage[preferences]("Preferences", allowed).
 		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
 	panel := configure(halogen.NewPanel("admin", allowed).Renderer(renderer), page)
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
@@ -94,18 +94,18 @@ func TestTheNavigationFuncBuildsEachMembersSidebar(t *testing.T) {
 	staff := lister("staff", admin)
 	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
 		return panel.Resources(articles, staff).Pages(preferences).
-			NavigationFunc(func(u *staffer) *navigation.Builder[staffer] {
-				builder := navigation.NewBuilder[staffer]().Items(navigation.NewResourceItem[staffer](articles))
+			NavigationFunc(func(u *staffer) *navigation.Builder {
+				builder := navigation.NewBuilder().Items(navigation.NewResourceItem(articles))
 				if u.ID == 3 {
 					return builder
 				}
 
 				return builder.
 					Group(navigation.NewGroup("Administration").Icon("settings"),
-						navigation.NewResourceItem[staffer](staff),
-						navigation.NewPageItem[staffer](preferences).ParentItem(staff)).
+						navigation.NewResourceItem(staff),
+						navigation.NewPageItem(preferences).ParentItem(staff)).
 					Group(navigation.NewGroup("Administration").Collapsible(),
-						navigation.NewItem[staffer]("Docs").URL("https://docs.example").VisibleFor(func() auth.Ability[staffer] {
+						navigation.NewItem("Docs").URL("https://docs.example").VisibleFor(func() auth.Ability[staffer] {
 							return func(_ context.Context, u *staffer) error {
 								if admin(u) {
 									return nil
@@ -139,8 +139,8 @@ func TestTheNavigationFuncBuildsEachMembersSidebar(t *testing.T) {
 func TestABuiltItemOfAResourceThatThePanelDoesntRegisterFailsTheRequest(t *testing.T) {
 	outside := lister("outside", anyone)
 	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
-		return panel.Pages(preferences).NavigationFunc(func(*staffer) *navigation.Builder[staffer] {
-			return navigation.NewBuilder[staffer]().Items(navigation.NewResourceItem[staffer](outside))
+		return panel.Pages(preferences).NavigationFunc(func(*staffer) *navigation.Builder {
+			return navigation.NewBuilder().Items(navigation.NewResourceItem(outside))
 		})
 	})
 
@@ -154,9 +154,9 @@ func TestThePanelsItemOfAResourceShowsInItsPlaceWithItsOwnSettings(t *testing.T)
 	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
 		return panel.Resources(articles, staff, tags).Pages(preferences).
 			NavigationItems(
-				navigation.NewItem[staffer]("Docs").URL("https://docs.example"),
-				navigation.NewResourceItem[staffer](tags).ParentItem(articles),
-				navigation.NewResourceItem[staffer](staff).Group("Administration"),
+				navigation.NewItem("Docs").URL("https://docs.example"),
+				navigation.NewResourceItem(tags).ParentItem(articles),
+				navigation.NewResourceItem(staff).Group("Administration"),
 			)
 	})
 
@@ -172,25 +172,25 @@ func TestThePanelsItemOfAResourceShowsInItsPlaceWithItsOwnSettings(t *testing.T)
 
 func TestThePanelsItemsOfResourcesAndPagesKeepToRegisteredTargetsAndOneLevel(t *testing.T) {
 	resource := func(slug string) *halogen.Resource[tag, user] {
-		return halogen.NewResource[tag, user]().Slug(slug).
+		return panels.NewResource[tag]().Slug(slug).
 			Policy(open[tag]()).
 			Table(func(p *tag) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
 	}
 	top := resource("top")
 	middle := resource("middle").NavigationParentItem(top)
 	outside := resource("outside")
-	page := halogen.NewPage[preferences, user]("Preferences", func() auth.Ability[user] { return everyone() }).
+	page := halogen.NewPage[preferences]("Preferences", func() auth.Ability[user] { return everyone() }).
 		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
 
 	message := boot(t, halogen.NewPanel("admin", everyone).
 		Resources(top, middle).
 		Pages(page).
 		NavigationItems(
-			navigation.NewResourceItem[user](outside),
-			navigation.NewResourceItem[user](top).Group("Newsroom"),
-			navigation.NewResourceItem[user](top),
-			navigation.NewPageItem[user](page).ParentItem(page),
-			navigation.NewItem[user]("Reports").URL("/reports").ParentItem(middle),
+			navigation.NewResourceItem(outside),
+			navigation.NewResourceItem(top).Group("Newsroom"),
+			navigation.NewResourceItem(top),
+			navigation.NewPageItem(page).ParentItem(page),
+			navigation.NewItem("Reports").URL("/reports").ParentItem(middle),
 		))
 	for _, want := range []string{
 		"a navigation item names the outside resource, which the panel doesn't register",
@@ -235,7 +235,7 @@ func TestAGroupIsMatchedByItsKeyAndHeadedInTheRequestsLocale(t *testing.T) {
 		as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
 			panel = panel.Locale("vi").Translations("vi", []byte("{}")).Catalog(desks).
 				Resources(lister("articles", anyone).NavigationGroup(newsroom)).Pages(preferences).
-				NavigationItems(navigation.NewItem[staffer]("Style guide").URL("/style").Group(newsroom))
+				NavigationItems(navigation.NewItem("Style guide").URL("/style").Group(newsroom))
 			if declared {
 				panel = panel.NavigationGroups(navigation.NewGroup(newsroom).Icon("newspaper"))
 			}
@@ -267,7 +267,7 @@ func TestGroupsOfTwoCatalogsWithOneKeyAndOfItsWordsStayApart(t *testing.T) {
 	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
 		return panel.Catalog(desks).Catalog(rooms).Pages(preferences).
 			Resources(lister("articles", anyone).NavigationGroup(newsroom), lister("drafts", anyone).NavigationGroup(rooms.Label(deskNewsroom))).
-			NavigationItems(navigation.NewItem[staffer]("Style guide").URL("/style").Group("desk.newsroom")).
+			NavigationItems(navigation.NewItem("Style guide").URL("/style").Group("desk.newsroom")).
 			NavigationGroups(navigation.NewGroup(newsroom).Icon("newspaper"))
 	})
 	groups := as(1).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")
@@ -288,9 +288,9 @@ func TestAResourceInAClusterLivesUnderItsPathAndAnItemLeadsToTheCluster(t *testi
 	articles := lister("articles", anyone)
 	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
 		return panel.Resources(articles, redirects).Pages(preferences).
-			NavigationFunc(func(*staffer) *navigation.Builder[staffer] {
-				return navigation.NewBuilder[staffer]().Items(navigation.NewResourceItem[staffer](articles)).
-					Group(navigation.NewGroup("Administration"), navigation.NewClusterItem[staffer](website))
+			NavigationFunc(func(*staffer) *navigation.Builder {
+				return navigation.NewBuilder().Items(navigation.NewResourceItem(articles)).
+					Group(navigation.NewGroup("Administration"), navigation.NewClusterItem(website))
 			})
 	})
 
@@ -310,7 +310,7 @@ func TestTheBootRefusesAHomeDashboardInAClusterAndTwoClustersAtOneSlug(t *testin
 	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
 	for want, panel := range map[string]*halogen.Panel[staffer]{
 		"a home dashboard cannot join a cluster": halogen.NewPanel("admin", allowed).
-			Dashboards(halogen.NewDashboard[staffer, struct{}]("").Cluster(halogen.NewCluster("Desk"))),
+			Dashboards(halogen.For[staffer]().NewDashboard[struct{}]("").Cluster(halogen.NewCluster("Desk"))),
 		`halogen: the admin panel's clusters "Desk" and "Desk" share the slug "desk": give one another`: halogen.NewPanel("admin", allowed).
 			Resources(lister("articles", anyone).Cluster(halogen.NewCluster("Desk")), lister("redirects", anyone).Cluster(halogen.NewCluster("Desk"))),
 		`halogen: the admin panel's cluster "Desk" has the slug "Desk", which isn't in kebab case: set one with Slug, such as "desk"`: halogen.NewPanel("admin", allowed).

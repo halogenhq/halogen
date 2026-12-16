@@ -37,7 +37,7 @@ func Listeners() []laravel.Listener {
 }
 
 // Nobody is told of a review that they gave themselves.
-func notifyReviewer(ctx context.Context, posts *halogen.Resource[models.Post, models.User], reviewer jsontext.Value, key any, actor string) error {
+func notifyReviewer(ctx context.Context, posts *Resource[models.Post], reviewer jsontext.Value, key any, actor string) error {
 	var id *int64
 	if err := json.Unmarshal(reviewer, &id); err != nil || id == nil || strconv.FormatInt(*id, 10) == actor {
 		return nil

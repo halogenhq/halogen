@@ -87,6 +87,15 @@ func CheckOf[U any, A ~func(ctx context.Context, user *U) error](ability func() 
 	return func(ctx context.Context) error { return auth.Authorize(ctx, ability()) }
 }
 
+// ReadOf returns what calls read with the request's user, nil without it.
+func ReadOf[U, V any](read func(ctx context.Context, user *U) (V, error)) func(ctx context.Context) (V, error) {
+	if read == nil {
+		return nil
+	}
+
+	return func(ctx context.Context) (V, error) { return read(ctx, auth.User[U](ctx)) }
+}
+
 // Users is the source of a panel's users: what the engine asks of their type,
 // whose logins go through the auth.Users that the application registers.
 type Users interface {

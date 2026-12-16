@@ -134,6 +134,8 @@ pub async fn grow(rows: u64, engine: &str) -> laravel::Result<()> {
                 .statement()
                 .await?
         }
+        // Until a vacuum, new rows wait in a GIN index's pending list, which costs the index its place in a plan.
+        "postgres" => db::query!("VACUUM ANALYZE").statement().await?,
         _ => db::query!("ANALYZE").statement().await?,
     };
     Ok(())

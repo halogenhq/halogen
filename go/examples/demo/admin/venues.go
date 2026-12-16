@@ -19,12 +19,12 @@ import (
 // Venues is the places where the magazine holds its meetups, which every
 // title shares, and whose View page tells organisers the logistics of the
 // night. It leads to meetups, the resource of the nights held around one.
-func Venues(meetups *halogen.Resource[models.Meetup, models.User]) *halogen.Resource[models.Venue, models.User] {
-	return halogen.NewResource[models.Venue, models.User]().
+func Venues(meetups *Resource[models.Meetup]) *Resource[models.Venue] {
+	return panels.NewResource[models.Venue]().
 		WithoutTenantScope().
 		GloballySearchableAttributes(func(p *models.Venue) []any { return []any{&p.Name, &p.City} }).
 		RecordTitleAttribute(func(v *models.Venue) *string { return &v.Name }).
-		Policy(halogen.Policy[models.Venue, models.User]{
+		Policy(Policy[models.Venue]{
 			ViewAny: policies.ViewAnyVenues,
 			View:    policies.ViewVenue,
 			Create:  policies.CreateVenue,
@@ -108,7 +108,7 @@ func Venues(meetups *halogen.Resource[models.Meetup, models.User]) *halogen.Reso
 
 // The meetups within 50 km of the venue, other venues' among them, which an
 // organizer checks before booking another night there.
-func meetupsNearby(meetups *halogen.Resource[models.Meetup, models.User]) *action.URLAction[models.Venue] {
+func meetupsNearby(meetups *Resource[models.Meetup]) *action.URLAction[models.Venue] {
 	degrees := func(at float64) schema.FilterValue {
 		return schema.FilterValue{Value: strconv.FormatFloat(at, 'f', -1, 64)}
 	}
@@ -217,7 +217,7 @@ func venueForm(v *models.Venue) *form.Form {
 
 // The View page shows them read-only.
 func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models.User] {
-	return halogen.NewRelationManager[models.User](func(v *models.Venue) *[]models.Meetup { return &v.Meetups }).
+	return panels.NewRelationManager(func(v *models.Venue) *[]models.Meetup { return &v.Meetups }).
 		Icon(schema.IconCalendarDays).
 		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
 		Form(func(m *models.Meetup) *form.Form {

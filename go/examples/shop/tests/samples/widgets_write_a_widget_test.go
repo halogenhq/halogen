@@ -49,7 +49,7 @@ func TestTheOrdersToShipCountTheQueueAndTheRevenueIsTheAdmins(t *testing.T) {
 
 func TestTheBootRefusesTwoWidgetsOfOneName(t *testing.T) {
 	err := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
-		Dashboards(halogen.NewDashboard[models.User, struct{}]("").Widgets(halogenwidgets.New(widgets.OrdersToShip{}), halogenwidgets.New(named.ShippingQueue{}))).
+		Dashboards(panels.NewDashboard[struct{}]("").Widgets(halogenwidgets.New(widgets.OrdersToShip{}), halogenwidgets.New(named.ShippingQueue{}))).
 		Check()
 	const want = `halogen: the admin panel's dashboard at "": its widgets widgets.OrdersToShip and widgets.ShippingQueue share the name orders-to-ship: give one of them another with a Name method`
 	if err == nil || !strings.Contains(err.Error(), want) {
@@ -59,7 +59,7 @@ func TestTheBootRefusesTwoWidgetsOfOneName(t *testing.T) {
 
 func TestTheBootRefusesAWidgetAddedTwice(t *testing.T) {
 	err := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
-		Dashboards(halogen.NewDashboard[models.User, struct{}]("").Widgets(halogenwidgets.New(widgets.OrdersToShip{}), halogenwidgets.New(widgets.OrdersToShip{}))).
+		Dashboards(panels.NewDashboard[struct{}]("").Widgets(halogenwidgets.New(widgets.OrdersToShip{}), halogenwidgets.New(widgets.OrdersToShip{}))).
 		Check()
 	const want = `halogen: the admin panel's dashboard at "": its widgets place the orders-to-ship widget twice: place it once`
 	if err == nil || !strings.Contains(err.Error(), want) {

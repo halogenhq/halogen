@@ -10,7 +10,7 @@ import (
 
 // ShopDashboard opens at the root of the panel.
 func ShopDashboard() *halogen.Dashboard[models.User, struct{}] {
-	return halogen.NewDashboard[models.User, struct{}]("")
+	return panels.NewDashboard[struct{}]("")
 }
 
 //#endregion tutorial/set-up/12

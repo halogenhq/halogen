@@ -34,3 +34,10 @@ func Panel() *halogen.Panel[models.User] {
 
 	return panel
 }
+
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)

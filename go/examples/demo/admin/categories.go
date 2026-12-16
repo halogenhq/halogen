@@ -3,7 +3,6 @@ package admin
 import (
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -21,12 +20,12 @@ import (
 // Releases and Events › Releases do, so only the top-level ones need their
 // own; the slug is the section's URL on the website, which no other section
 // holds, and the form checks it as the editor leaves the field.
-func Categories() *halogen.Resource[models.Category, models.User] {
-	return halogen.NewResource[models.Category, models.User]().
+func Categories() *Resource[models.Category] {
+	return panels.NewResource[models.Category]().
 		TenantOwnershipRelationship(func(c *models.Category) *int64 { return &c.PublicationID }).
 		Simple().
 		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
-		Policy(halogen.Policy[models.Category, models.User]{
+		Policy(Policy[models.Category]{
 			ViewAny: policies.ViewAnyCategories,
 			Create:  policies.CreateCategory,
 			View:    policies.ViewCategory,

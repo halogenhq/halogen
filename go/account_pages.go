@@ -67,7 +67,10 @@ func (a *AccountPage[D]) Form[F FormSchema](build func(d *D) F) *AccountPage[D] 
 // Since nothing of the account is checked yet, a refusal tells nothing of
 // it.
 func (a *AccountPage[D]) AuthenticateFunc(authenticate func(ctx context.Context, data D) error) *AccountPage[D] {
-	a.engine.authenticate = func(ctx context.Context, data any) error { return authenticate(ctx, *rows.As[D](data)) }
+	a.engine.authenticate = nil
+	if authenticate != nil {
+		a.engine.authenticate = func(ctx context.Context, data any) error { return authenticate(ctx, *rows.As[D](data)) }
+	}
 
 	return a
 }

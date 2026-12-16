@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 
 	"go.laravel.com/auth"
@@ -11,7 +10,6 @@ import (
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/navigation"
@@ -23,11 +21,11 @@ import (
 // actions of navigation.NewActionMenuItem, which run for the user at
 // {panel}/{tenant}/tenant-menu/actions/{name}, under the tenant:
 //
-//	panel.TenantMenuItems(navigation.NewMenuItem[models.User]("Style guide").URL("/style-guide").Icon(schema.IconBookOpen))
+//	panel.TenantMenuItems(navigation.NewMenuItem("Style guide").URL("/style-guide").Icon(schema.IconBookOpen))
 //
 // The panel fails to boot when a link has no URL, or two actions share a
 // name.
-func (p *Panel[U]) TenantMenuItems(items ...*navigation.MenuItem[U]) *Panel[U] {
+func (p *Panel[U]) TenantMenuItems(items ...*navigation.MenuItem) *Panel[U] {
 	for _, item := range items {
 		p.engine.tenantOptions.menuItems = append(p.engine.tenantOptions.menuItems, item.BindMenuItem())
 	}
@@ -49,35 +47,6 @@ func (p *Panel[U]) WithoutTenantMenu() *Panel[U] {
 	p.engine.tenantOptions.withoutMenu = true
 
 	return p
-}
-
-// One endpoint takes the runs, so no two actions may share a name.
-func (p *panel) bindTenantMenu() []error {
-	var problems []error
-	p.tenantOptions.menuActions = map[*bind.MenuItem]*bind.Action{}
-	names := map[string]bool{}
-	for _, item := range p.tenantOptions.menuItems {
-		if err := item.Problem(); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's tenant menu: %w", p.id, err))
-			continue
-		}
-		if item.Action == nil {
-			continue
-		}
-		action, err := item.Action.BindMenuAction(bind.ActionTarget{User: p.users.Type()})
-		if err != nil {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's tenant menu: %w", p.id, err))
-			continue
-		}
-		if names[action.Schema.Name] {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's tenant menu has the action %s twice: show it once", p.id, action.Schema.Name))
-			continue
-		}
-		names[action.Schema.Name] = true
-		p.tenantOptions.menuActions[item] = action
-	}
-
-	return problems
 }
 
 // Inertia shares the props before the tenant's route identifies the tenant, so each reads it when the page renders.

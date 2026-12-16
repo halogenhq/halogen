@@ -29,7 +29,7 @@ import (
 
 // The Forge books its nights one at a time, so a venue's season comes as a sheet in this test's panel alone.
 func seasons() *halogen.Panel[models.User] {
-	season := halogen.NewRelationManager[models.User](func(v *models.Venue) *[]models.Meetup { return &v.Meetups }).
+	season := panels.NewRelationManager(func(v *models.Venue) *[]models.Meetup { return &v.Meetups }).
 		Form(func(m *models.Meetup) *form.Form {
 			return form.New(form.NewTextInput(&m.Title).Required(), form.NewDateTimePicker(&m.StartsAt).Required())
 		}).
@@ -37,15 +37,15 @@ func seasons() *halogen.Panel[models.User] {
 		Import(func(m *models.Meetup) *imports.Importer {
 			return imports.New(imports.NewColumn(&m.Title).RequiredMapping(), imports.NewColumn(&m.StartsAt).RequiredMapping())
 		})
-	venues := halogen.NewResource[models.Venue, models.User]().WithoutCreatePage().WithoutTenantScope().
-		Policy(halogen.Policy[models.Venue, models.User]{
+	venues := panels.NewResource[models.Venue]().WithoutCreatePage().WithoutTenantScope().
+		Policy(Policy[models.Venue]{
 			ViewAny: policies.ViewAnyVenues, Create: policies.CreateVenue, Update: policies.UpdateVenue, Delete: policies.DeleteVenue,
 		}).
 		Form(func(v *models.Venue) *form.Form { return form.New(form.NewTextInput(&v.Name).Required()) }).
 		Table(func(v *models.Venue) *table.Table { return table.New(table.NewTextColumn(&v.Name)) }).
 		RelationManagers(season)
-	meetups := halogen.NewResource[models.Meetup, models.User]().WithoutCreatePage().WithoutTenantScope().
-		Policy(halogen.Policy[models.Meetup, models.User]{
+	meetups := panels.NewResource[models.Meetup]().WithoutCreatePage().WithoutTenantScope().
+		Policy(Policy[models.Meetup]{
 			ViewAny: policies.ViewAnyMeetups, Create: policies.CreateMeetup, Update: policies.UpdateMeetup, Delete: policies.DeleteMeetup,
 		}).
 		Table(func(m *models.Meetup) *table.Table { return table.New(table.NewTextColumn(&m.Title)) })

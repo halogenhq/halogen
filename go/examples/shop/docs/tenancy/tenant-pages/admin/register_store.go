@@ -36,7 +36,7 @@ func createStore() auth.Ability[models.User] {
 
 // RegisterStorePage returns the page that opens a store, at /shops/new.
 func RegisterStorePage() *halogen.Page[NewStore, models.User] {
-	return halogen.NewPage[NewStore, models.User]("Open a store", createStore).
+	return halogen.NewPage[NewStore]("Open a store", createStore).
 		Slug("new").
 		Form(func(p *NewStore) *form.Form {
 			return form.New(

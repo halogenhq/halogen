@@ -21,7 +21,7 @@ pub async fn publications() -> laravel::Result<()> {
         slug: "forge",
         tagline: "Software, made by the people who make it.",
         logo: "publications/forge.svg",
-        color: "#1447e6",
+        color: "#c9f31d",
         created_at: at(-900, 9, 0)?,
     })
     .await?;

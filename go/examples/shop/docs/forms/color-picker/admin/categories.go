@@ -14,7 +14,7 @@ import (
 
 // Categories returns the shop's category resource.
 func Categories() *halogen.Resource[models.Category, models.User] {
-	return halogen.NewResource[models.Category, models.User]().
+	return panels.NewResource[models.Category]().
 		Simple().
 		Policy(halogen.Policy[models.Category, models.User]{
 			ViewAny: policies.ViewAnyCategories,
@@ -71,3 +71,5 @@ func BlueAccent(c *models.Category) *form.Form {
 }
 
 //#endregion forms/color-picker/5
+
+var panels = halogen.For[models.User]()

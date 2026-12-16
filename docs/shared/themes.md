@@ -23,7 +23,7 @@ Use the [edition theme guide](../rust/extending/themes.md) to generate the build
 @source '../../../public/halogen';
 
 :root {
-    --radius: 0.5rem;
+    --radius: 0.75rem;
 }
 
 [data-halogen-page-header] h1 {

@@ -124,7 +124,7 @@ func TestMakePluginWritesAPluginWithItsModuleAndItsTest(t *testing.T) {
 		AssertErrorOutputContains("Created `resources/js/halogen/uptime-notice.schema.json`.")
 	assertHolds(t, read(t, base, "admin/plugins/uptime.go"),
 		`halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "uptime", uptimeBundle, "uptime.js")`,
-		`RenderHooks(halogen.NewRenderHook[models.User](schema.RenderHookSidebarNavEnd, "UptimeNotice").Props(UptimeNoticeProps{}))`,
+		`RenderHooks(halogen.For[models.User]().NewRenderHook(schema.RenderHookSidebarNavEnd, "UptimeNotice").Props(UptimeNoticeProps{}))`,
 		`AssetModules(module.Components("UptimeNotice"))`,
 		"type UptimeNoticeProps struct{}",
 	)
@@ -228,7 +228,7 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 	client.Command("make:halogen-page Reports").AssertSuccessful().
 		AssertErrorOutputContains("Created `admin/reports_test.go`, which opens the page.").
 		AssertErrorOutputContains("List it with `.Pages(ReportsPage())` on the panel.")
-	assertHolds(t, read(t, base, "admin/reports.go"), `halogen.NewPage[struct{}, models.User]("Reports", viewPanel)`)
+	assertHolds(t, read(t, base, "admin/reports.go"), `halogen.NewPage[struct{}]("Reports", viewPanel)`)
 	assertHolds(t, read(t, base, "admin/reports_test.go"), `client.ActingAs(&user).Get("/admin/reports")`, `AssertInertia("Halogen/Pages/Show")`, `AssertProp("page.title", "Reports")`)
 
 	client.Command("make:halogen-page Settings --form").AssertSuccessful()
@@ -256,7 +256,7 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 	}
 	client.Command("make:halogen-page RegisterTeam --tenant-registration --model Team").AssertSuccessful().
 		AssertErrorOutputContains("List it with `.TenantRegistration(RegisterTeamPage())` on the panel.")
-	assertHolds(t, read(t, base, "admin/register_team.go"), `halogen.NewPage[NewTeam, models.User]("Register team", policies.CreateTeam)`, `model.Attach(ctx, &tenant, user)`)
+	assertHolds(t, read(t, base, "admin/register_team.go"), `halogen.NewPage[NewTeam]("Register team", policies.CreateTeam)`, `model.Attach(ctx, &tenant, user)`)
 	client.Command("make:halogen-page Team --tenant-profile").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/team.go"), `Slug("team")`, "tenancy.Key[uint64](ctx)", "policies.UpdateTeam(&tenant)(ctx, user)")
 

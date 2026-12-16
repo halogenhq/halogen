@@ -32,8 +32,8 @@ import (
 // in a tab. A writer reaches their own record alone, and a moderator none.
 // A staff member who still writes posts stays until they're handed over.
 // posts is the posts resource, whose pages a published post's toasts open.
-func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[models.User, models.User] {
-	return halogen.NewResource[models.User, models.User]().
+func Staff(posts *Resource[models.Post]) *Resource[models.User] {
+	return panels.NewResource[models.User]().
 		WithoutTenantScope().
 		Slug("staff").
 		ModelLabel("staff member").
@@ -47,7 +47,7 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 			}
 			return query
 		}).
-		Policy(halogen.Policy[models.User, models.User]{
+		Policy(Policy[models.User]{
 			ViewAny: policies.ViewAnyStaff,
 			Create:  policies.InviteStaff,
 			View:    policies.ViewStaffMember,
@@ -106,14 +106,14 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 			action.NewEditAction(),
 			action.NewRecordAction(DownloadFeeStatement{}),
 			action.NewRecordAction(ResetMultiFactorAuthentication{}),
-			action.NewRecordAction(ChangeRole{}), accounts.NewImpersonateAction[models.User](),
+			action.NewRecordAction(ChangeRole{}), accounts.NewImpersonateAction(),
 			action.NewDeleteAction(),
 		)).
 		RelationManagers(StaffPosts(posts), Reviews()).
 		// A staff member's pages: their profile, its editing, and their
 		// contact details, which the newsroom keeps current on a page of
 		// their own.
-		RecordSubNavigation(halogen.NewSubNavigation[models.User, models.User]().View().Edit().Page(ContactDetails()).Page(accessPage()))
+		RecordSubNavigation(panels.NewSubNavigation[models.User]().View().Edit().Page(ContactDetails()).Page(accessPage()))
 }
 
 var roles = []models.Role{models.RoleAdmin, models.RoleEditor, models.RoleAuthor, models.RoleContributor, models.RoleModerator, models.RoleViewer}
@@ -197,8 +197,8 @@ func handedOver(ctx context.Context, member *models.User) error {
 // An admin exports one writer's posts, with the fee of each, for their fee
 // review. posts is the posts resource, whose pages a published post's
 // toasts open.
-func StaffPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.RelationManager[models.User, models.Post, models.User] {
-	return halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.Posts }).
+func StaffPosts(posts *Resource[models.Post]) *halogen.RelationManager[models.User, models.Post, models.User] {
+	return panels.NewRelationManager(func(u *models.User) *[]models.Post { return &u.Posts }).
 		Icon(schema.IconNewspaper).
 		AfterCreate(uniqueSlug).
 		AfterSave(uniqueSlug).
@@ -240,7 +240,7 @@ func StaffPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.Rela
 // the reviewer reads what they review without leaving the staff record. The
 // tab counts the drafts that still await their review.
 func Reviews() *halogen.RelationManager[models.User, models.Post, models.User] {
-	return halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.ReviewedPosts }).
+	return panels.NewRelationManager(func(u *models.User) *[]models.Post { return &u.ReviewedPosts }).
 		Title("Reviews").
 		Icon(schema.IconClipboardCheck).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).

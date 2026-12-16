@@ -87,12 +87,12 @@ Add the development branch to your Laravel Go application:
 go get halogenhq.dev/halogen@main
 ```
 
-This excerpt from [Go Shop's products resource](go/examples/shop/admin/products.go) uses its `models` and `policies` packages, with Halogen's `halogen`, `form` and `table` packages. Builders take pointers to model fields.
+This excerpt from [Go Shop's products resource](go/examples/shop/admin/products.go) uses its `models` and `policies` packages, with Halogen's `form` and `table`. The panel's package declares `panels`, `Resource` and `Policy` once, for its user type. Builders take pointers to model fields.
 
 ```go
-func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
-		Policy(halogen.Policy[models.Product, models.User]{
+func Products() *Resource[models.Product] {
+	return panels.NewResource[models.Product]().
+		Policy(Policy[models.Product]{
 			ViewAny: policies.ViewAnyProducts, Create: policies.CreateProduct,
 			Update: policies.UpdateProduct, Delete: policies.DeleteProduct,
 		}).

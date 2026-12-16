@@ -43,9 +43,9 @@ func (CustomerOrders) Content(ctx context.Context, c *widgets.Context[models.Use
 
 // Customers is the shop's customers, with their orders under the edit and
 // View pages.
-func Customers() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
-		Policy(halogen.Policy[models.Customer, models.User]{
+func Customers() *Resource[models.Customer] {
+	return panels.NewResource[models.Customer]().
+		Policy(Policy[models.Customer]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
 			Update:  policies.UpdateCustomer,
@@ -62,3 +62,10 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 }
 
 //#endregion resources/widgets/2
+
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)

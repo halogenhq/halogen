@@ -42,7 +42,7 @@ func ManageProduct(*Product) auth.Ability[User] {
 
 // A panel with one resource, which its staff alone open.
 func Example() {
-	products := halogen.NewResource[Product, User]().
+	products := halogen.For[User]().NewResource[Product]().
 		Form(func(p *Product) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Name).Required(),

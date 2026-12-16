@@ -21,7 +21,7 @@ func WithMultiFactorChallengePassed[U auth.Authenticatable](ctx context.Context,
 // AppAuthenticationCode reads the user's current code on the test clock.
 func AppAuthenticationCode[U auth.Authenticatable](t testing.TB, ctx context.Context, user *U) string {
 	t.Helper()
-	settings := accounts.NewMultiFactorAuthentication[U]().App(accounts.NewAppAuthentication())
+	settings := accounts.NewMultiFactorAuthentication().App(accounts.NewAppAuthentication())
 	factors := accountflows.NewMultiFactor(users.Of[U](), settings.BindMultiFactorAuthentication())
 	if err := factors.Check(); err != nil {
 		t.Fatal(err)

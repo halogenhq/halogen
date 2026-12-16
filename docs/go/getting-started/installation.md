@@ -53,11 +53,15 @@ At startup, the panel checks its declaration and its resources. If it finds conf
 
 ## Define panel entry
 
-The generated access ability admits signed-in users when `APP_ENV` is `local` or `testing`. It refuses everyone in other environments. The panel takes the function that returns it, `viewPanel`, and calls it on each check:
+The generated file declares the type of the panel's users, the panel and its access ability:
 
 ::include[../../../go/examples/shop/docs/getting-started/installation/admin/panel.go#getting-started/installation/4]{meta='title="admin/panel.go"'}
 
-`config.From(ctx).App.Env` holds the environment, and Laravel for Go's tests run in `config.Testing`. Define your application's access rule before deploying to production. For users with Shop's `Role`, this ability admits the admins:
+`panels`, `Resource` and `Policy` write your user type once for the whole package. `panels` holds the constructors of what a panel shows its users, so `panels.NewResource[models.Product]()` returns a resource of products for them. Its type is `Resource[models.Product]`, short for `halogen.Resource[models.Product, models.User]`, and it takes a `Policy[models.Product]`. The generators write these names, and so do the samples in these docs, except one that spells a type out where it names it once.
+
+A constructor that learns the user type from an argument is a function of its package: `halogen.NewPanel` takes it from the access ability. The compiler refuses a resource of other users than the panel's. An application with two user types has a panel package for each, with these declarations over its own type.
+
+The access ability admits signed-in users when `APP_ENV` is `local` or `testing`. It refuses everyone in other environments. The panel takes the function that returns it, `viewPanel`, and calls it on each check. `config.From(ctx).App.Env` holds the environment, and Laravel for Go's tests run in `config.Testing`. Define your application's access rule before deploying to production. For users with Shop's `Role`, this ability admits the admins:
 
 ::include[../../../go/examples/shop/docs/getting-started/installation/policies/admin.go#getting-started/installation/5]{meta='title="policies/admin.go"'}
 

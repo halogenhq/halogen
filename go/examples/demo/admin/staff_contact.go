@@ -28,7 +28,7 @@ type Contact struct {
 // who may view the record reads them, and the staff policy's Update decides
 // who changes them.
 func ContactDetails() *halogen.RecordPage[Contact, models.User, models.User] {
-	return halogen.NewRecordPage[Contact, models.User, models.User]("Contact details").
+	return panels.NewRecordPage[Contact, models.User]("Contact details").
 		NavigationIcon(schema.IconMail).
 		Form(func(c *Contact) *form.Form {
 			return form.New(

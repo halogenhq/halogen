@@ -32,7 +32,7 @@ func verifyingPanel(t *testing.T) (*mailtest.Fake, func(who *reader) *webtest.Cl
 	// The guard hands the handlers a copy of the user, so a save changes the
 	// reader whom the test acts as.
 	acting := map[int64]*reader{}
-	profile := halogen.NewPage[address, reader]("Profile", readers).
+	profile := halogen.NewPage[address]("Profile", readers).
 		Form(func(p *address) *form.Form { return form.New(form.NewTextInput(&p.Email).Email()) }).
 		MountFunc(func(_ context.Context, who *reader) (*address, error) { return &address{Email: who.Email}, nil }).
 		SubmitFunc(func(_ context.Context, who *reader, data address) (*halogen.Notification, error) {

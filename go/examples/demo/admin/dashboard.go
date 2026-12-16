@@ -40,8 +40,8 @@ func days(f *widgets.DashboardFilters) *form.DateRangePicker {
 }
 
 // The widgets follow the moderators' work, and poll where no Reverb server reaches the panel.
-func dashboards(comments *halogen.Resource[models.Comment, models.User], meetups *halogen.Resource[models.Meetup, models.User]) []halogen.DashboardPage[models.User] {
-	home := halogen.NewDashboard[models.User, widgets.DashboardFilters]("").
+func dashboards(comments *Resource[models.Comment], meetups *Resource[models.Meetup]) []halogen.DashboardPage[models.User] {
+	home := panels.NewDashboard[widgets.DashboardFilters]("").
 		PersistFilters().
 		Filters(func(f *widgets.DashboardFilters) *form.Form {
 			return form.New(
@@ -65,7 +65,7 @@ func dashboards(comments *halogen.Resource[models.Comment, models.User], meetups
 				return halogen.PageURL(ctx, CalendarPage{})
 			}}),
 		)
-	audience := halogen.NewDashboard[models.User, widgets.DashboardFilters]("audience").
+	audience := panels.NewDashboard[widgets.DashboardFilters]("audience").
 		Title("Audience").
 		NavigationLabel("Overview").
 		NavigationIcon(schema.IconChartLine).

@@ -15,7 +15,7 @@ import (
 
 // Orders is the list that the team ships the orders from.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
+	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
@@ -37,3 +37,5 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 }
 
 //#endregion realtime/live-data/1
+
+var panels = halogen.For[models.User]()

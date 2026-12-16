@@ -35,15 +35,15 @@ func desks() []*navigation.Group {
 	}
 }
 
-func sidebarItems(posts *halogen.Resource[models.Post, models.User]) []*navigation.Item[models.User] {
-	return []*navigation.Item[models.User]{
-		navigation.NewItem[models.User]("New post").
+func sidebarItems(posts *Resource[models.Post]) []*navigation.Item {
+	return []*navigation.Item{
+		navigation.NewItem("New post").
 			URLFunc(func(ctx context.Context, _ *models.User) (string, error) { return posts.CreateURL(ctx) }).
 			Icon(schema.IconFilePlus).
 			Group(deskNewsroom).
 			Sort(1).
 			VisibleFor(policies.CreatePost),
-		navigation.NewItem[models.User]("Analytics").
+		navigation.NewItem("Analytics").
 			URL("https://analytics.google.com/").
 			OpenURLInNewTab().
 			Icon(schema.IconChartLine).
@@ -54,14 +54,14 @@ func sidebarItems(posts *halogen.Resource[models.Post, models.User]) []*navigati
 }
 
 // The contributors' portal opens as it is, on the staff member's session.
-func userMenuLinks() []*navigation.MenuItem[models.User] {
-	return []*navigation.MenuItem[models.User]{
-		navigation.NewMenuItem[models.User]("Style guide").
+func userMenuLinks() []*navigation.MenuItem {
+	return []*navigation.MenuItem{
+		navigation.NewMenuItem("Style guide").
 			URL("/style-guide").
 			OpenURLInNewTab().
 			Icon(schema.IconBookOpen).
 			VisibleFor(policies.ViewStyleGuide),
-		navigation.NewMenuItem[models.User]("Contributor portal").
+		navigation.NewMenuItem("Contributor portal").
 			URL("/write").
 			Icon(schema.IconPenLine).
 			VisibleFor(policies.ViewPortal),

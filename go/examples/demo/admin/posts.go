@@ -57,8 +57,8 @@ import (
 // included. A post's writer and the editors talk it over in its review
 // thread, which the board and the moderators read. A writer starts no post
 // past MaxDrafts unpublished ones.
-func Posts() *halogen.Resource[models.Post, models.User] {
-	posts := halogen.NewResource[models.Post, models.User]()
+func Posts() *Resource[models.Post] {
+	posts := panels.NewResource[models.Post]()
 
 	return posts.
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
@@ -94,7 +94,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		SavedNotificationFunc(func(ctx context.Context, post *models.Post) (*halogen.Notification, error) {
 			return savedPost(ctx, posts, post), nil
 		}).
-		Policy(halogen.Policy[models.Post, models.User]{
+		Policy(Policy[models.Post]{
 			ViewAny: policies.ViewAnyPosts,
 			Create:  policies.CreatePost,
 			View:    policies.ViewPost,
@@ -411,7 +411,7 @@ func dayFirst(cell string) string {
 }
 
 // Readers see the save of a live post at once, so its toast links to the View page.
-func savedPost(ctx context.Context, posts *halogen.Resource[models.Post, models.User], post *models.Post) *halogen.Notification {
+func savedPost(ctx context.Context, posts *Resource[models.Post], post *models.Post) *halogen.Notification {
 	body := post.Title
 	if post.Published {
 		body = post.Title + " is live: readers see this version now."
@@ -501,7 +501,7 @@ type PublishInput struct {
 // publishing nothing.
 type Publish struct {
 	// The toast and the author's notification open its pages.
-	posts *halogen.Resource[models.Post, models.User]
+	posts *Resource[models.Post]
 }
 
 // Definition shows the action on the posts that aren't published yet, with
@@ -575,7 +575,7 @@ func (p Publish) Handle(ctx context.Context, post *models.Post, user *models.Use
 }
 
 // The link marks the notification read.
-func openThePost(ctx context.Context, posts *halogen.Resource[models.Post, models.User], notification *halogen.Notification, post *models.Post) (*halogen.Notification, error) {
+func openThePost(ctx context.Context, posts *Resource[models.Post], notification *halogen.Notification, post *models.Post) (*halogen.Notification, error) {
 	edit, err := posts.EditURL(ctx, post)
 	if err != nil {
 		return nil, err
@@ -588,7 +588,7 @@ func openThePost(ctx context.Context, posts *halogen.Resource[models.Post, model
 		Actions(halogen.NewNotificationAction("Open the post").URL(edit).MarkAsRead()), nil
 }
 
-func publish(posts *halogen.Resource[models.Post, models.User]) *action.RecordAction[models.Post, models.User, PublishInput] {
+func publish(posts *Resource[models.Post]) *action.RecordAction[models.Post, models.User, PublishInput] {
 	return action.NewRecordAction(Publish{posts: posts}).ExtraFooterAction(SchedulePost{})
 }
 
@@ -703,7 +703,7 @@ func (PublishNow) Handle(ctx context.Context, state *form.State, p *models.Post,
 // has already is that tag, which the post takes, where the Tags list
 // refuses it as taken.
 func PostTags() *halogen.RelationManager[models.Post, models.Tag, models.User] {
-	return halogen.NewRelationManager[models.User](func(p *models.Post) *[]models.Tag { return &p.Tags }).
+	return panels.NewRelationManager(func(p *models.Post) *[]models.Tag { return &p.Tags }).
 		Icon(schema.IconTags).
 		RecordTitleAttribute(func(t *models.Tag) *string { return &t.Name }).
 		Form(func(t *models.Tag) *form.Form {

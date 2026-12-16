@@ -24,7 +24,7 @@ func (*Plugin[U]) ID() string { return "status-link" }
 func (*Plugin[U]) Schema() int { return 1 }
 
 func (*Plugin[U]) Register(panel *halogen.Panel[U]) {
-	panel.NavigationItems(navigation.NewItem[U]("Status").
+	panel.NavigationItems(navigation.NewItem("Status").
 		URL("https://status.shop.example").
 		Icon(schema.IconActivity).
 		OpenURLInNewTab())
