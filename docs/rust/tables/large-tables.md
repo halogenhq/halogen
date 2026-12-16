@@ -19,7 +19,17 @@ A long order history can spend more time counting matches than fetching a page. 
 
 Time the count and records queries separately. Include what loads after the rows: the query that counts every tab with a badge, the [counts of the header's actions](../actions/url-actions.md#open-a-list-from-its-header) and the [summaries](summaries.md) of every match. [Relationship columns](relationship-columns.md) and aggregates use subqueries or a separate query for the page when the list joins another table. They avoid a lookup per row.
 
-Check the search plan too. A leading wildcard in a substring search prevents a B-tree prefix lookup. [Where a panel spends its time](../concepts/performance.md) covers measurement.
+Check each query's plan too. [Where a panel spends its time](../concepts/performance.md) covers measurement. An index in the list's order lets a page read its own rows alone. These parts read every match, or every row before the page, so they grow with the table:
+
+| Part of the list | What it reads | What bounds it |
+|---|---|---|
+| An exact count | Every match, in the index alone when one holds the filtered columns | A [count that stops early](#stop-the-count-early) |
+| A sort by a related record's column | Every match with its related record, then sorts them | A filter, or a copy of the value in the list's own table, with an index |
+| A summary of every match | The summed value of every match | An index on the filtered columns, then the summed one |
+| A count of records that a [parent's tenant](../tenancy/ownership.md) owns | The parent of every match | The tenant's key on the records themselves |
+| A page far into the list | Every row before it | [Keyset pages](#page-by-keyset) |
+
+MySQL and MariaDB pay the most for them. Their secondary indexes lead to a record by its key, one lookup at a time, so give InnoDB a buffer pool that holds the tables you list.
 
 ## Index what the list sorts and filters by
 
@@ -28,6 +38,21 @@ Match the index to the query. In the orders migration, `placed_at` supports a ch
 ::include[../../../rust/examples/shop/database/migrations/0001_01_01_000006_create_orders_table.rs#tables/large-tables/1]{meta='title="database/migrations/0001_01_01_000006_create_orders_table.rs"'}
 
 Check indexes on foreign keys and on the keys used to find related records. `halogen:doctor` reports missing foreign-key and sort indexes. On tables with at least 100,000 rows it flags searched columns and [names the index](../deployment/doctor.md#a-large-list-with-no-index-in-its-default-order) that the list's whole default order lacks, with the column of its tenant or parent first.
+
+### Filters that keep half of the records
+
+InnoDB can estimate that a value which half of the rows share is in all of them. The list's order and the same order behind a filter then cost the same, and MySQL or MariaDB may walk the first, past every record that the filter leaves out.
+
+For orders of a store that users filter by `paid`, give both indexes the same columns and create the filter's first:
+
+```sql
+CREATE INDEX orders_paid_order ON orders (store_id, paid, placed_at DESC, id DESC);
+CREATE INDEX orders_order ON orders (store_id, placed_at DESC, id DESC, paid);
+```
+
+For a page, the database takes the first of two indexes that cost the same. The second one's last column lets it check the filter in the index, before it reads a record.
+
+MySQL also costs an index by the lengths that its columns declare. Give a status its own, such as `length(20)`, since an index on the default 255 characters can lose to reading the records.
 
 ## Stop the count early
 
@@ -47,7 +72,7 @@ Index the stored sort keys and read after the last values on each page. For the 
 
 ## Search through an index
 
-For PostgreSQL, make the customer's email searchable and select `SearchMode::Trigram`. Create the matching [trigram index](search.md#trigram) so the database can use it for substrings.
+For PostgreSQL, make the customer's email searchable and select `SearchMode::Trigram`. Create the matching [trigram index](search.md#trigram) so the database can use it for substrings. A leading wildcard keeps a B-tree index out of any other substring search.
 
 ::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/4]
 
@@ -61,7 +86,7 @@ If a filtered count still delays the page, call `Table::lazy_loaded`. This custo
 
 The first response draws the header, widgets, tabs, filters and table frame. Row placeholders announce **Loading customers…**. One Inertia partial reload brings in `records`, `can` and `query` along with row URLs, actions, versions, groups, the page's summaries and filter indicators. The tabs' counts and the summaries of every match load in requests of their own.
 
-Subsequent searches, sorts and page changes reload the rows as usual. Guest lists can defer records too. Table widgets already load rows with their own data.
+Subsequent searches, sorts and page changes reload the rows as usual. Guest lists can defer records too. Table widgets already load rows with their own data. An `eager` [widget](../widgets/write-a-widget.md) holds its page back until its queries finish, so keep that option for figures that stay cheap as the table grows.
 
 Infinite scrolling appends records, so combining it with deferred loading fails boot.
 
