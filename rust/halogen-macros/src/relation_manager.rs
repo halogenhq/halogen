@@ -538,7 +538,14 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             quote! {
                 ::halogen::relation_manager::ManagerAction::Attach => {
                     allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
-                    #attach_call(scope.owner, &record #join_values).await?;
+                    // Another request may have attached the record since this one's transaction read it.
+                    #attach_call(scope.owner, &record #join_values).await.map_err(|error| {
+                        if !entry.allows_duplicates() && ::laravel::db::is_unique_violation(&error) {
+                            invalid()
+                        } else {
+                            error
+                        }
+                    })?;
                 }
             }
         });
@@ -610,6 +617,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 }
                 let options = entry.record_options(#title, ::core::option::Option::None);
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
+                let invalid = || -> ::laravel::Error {
+                    ::laravel::validation::InvalidInput::new()
+                        .with(::halogen::relation_manager::LINKED, "The selected record is invalid.")
+                        .into()
+                };
                 #join_values_let
                 // A Precognition request is authorized as the run is, and stops before it links.
                 if ::halogen::macro_support::is_precognitive() {
@@ -623,13 +635,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                             }
                             ::core::result::Result::Err(_) => ::core::option::Option::None,
                         };
-                        let ::core::option::Option::Some(record) = record else {
-                            return ::core::result::Result::Err(
-                                ::laravel::validation::InvalidInput::new()
-                                    .with(::halogen::relation_manager::LINKED, "The selected record is invalid.")
-                                    .into(),
-                            );
-                        };
+                        let record = record.ok_or_else(invalid)?;
                         allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
                     }
                     ::halogen::macro_support::stop_precognition()?;
@@ -642,13 +648,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                             }
                             ::core::result::Result::Err(_) => ::core::option::Option::None,
                         };
-                        let ::core::option::Option::Some(mut record) = record else {
-                            return ::core::result::Result::Err(
-                                ::laravel::validation::InvalidInput::new()
-                                    .with(::halogen::relation_manager::LINKED, "The selected record is invalid.")
-                                    .into(),
-                            );
-                        };
+                        let mut record = record.ok_or_else(invalid)?;
                         let before = ::core::clone::Clone::clone(&record);
                         match action {
                             #link_arms
