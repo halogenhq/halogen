@@ -2,6 +2,7 @@ package richcontent
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -50,5 +51,31 @@ func TestAttachPutsTheStoredFileInPlaceOfItsUpload(t *testing.T) {
 	markdown := "![Chart](" + token + ")"
 	if got := Attach(FormatMarkdown, markdown, nil, "https://files.test/", stored("https://files.test/posts/new.png")); got != "![Chart](https://files.test/posts/new.png)" {
 		t.Errorf("Markdown: %s", got)
+	}
+}
+
+func TestShowAttachmentsGivesEachAttachedImageTheURLOfItsFile(t *testing.T) {
+	asked := []string{}
+	signed := func(path string) (string, error) {
+		asked = append(asked, path)
+		return "https://files.test/" + path + "?signature=1&expires=2", nil
+	}
+
+	content := `<p>a</p><img data-id="posts/a.png" alt="A"><img src="old.png" data-id="posts/a.png"><img src="https://cdn.test/x.png">`
+	got, err := ShowAttachments(content, signed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := `src="https://files.test/posts/a.png?signature=1&amp;expires=2"`
+	if want := `<p>a</p><img data-id="posts/a.png" alt="A" ` + src + `><img data-id="posts/a.png" ` + src + `><img src="https://cdn.test/x.png">`; got != want {
+		t.Errorf("got %s\nwant %s", got, want)
+	}
+	if !slices.Equal(asked, []string{"posts/a.png"}) {
+		t.Errorf("the disk signs %v for one file", asked)
+	}
+
+	gone := errors.New("the disk is gone")
+	if _, err := ShowAttachments(content, func(string) (string, error) { return "", gone }); !errors.Is(err, gone) {
+		t.Errorf("a disk that can't sign a URL fails with %v", err)
 	}
 }

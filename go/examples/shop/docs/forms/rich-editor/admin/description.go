@@ -104,7 +104,7 @@ func PhotographedDescriptionForm(p *models.Product) *form.Form {
 		form.NewRichEditor(&p.Description).
 			FileAttachmentsDisk("public").
 			FileAttachmentsDirectory("products/descriptions").
-			FileAttachmentsVisibility(form.FileVisibilityPublic).
+			FileAttachmentsVisibility(schema.FileVisibilityPublic).
 			FileAttachmentsAcceptedFileTypes("image/jpeg", "image/png", "image/webp").
 			FileAttachmentsMaxSize(4_096).
 			ResizableImages(),

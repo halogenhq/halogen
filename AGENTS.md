@@ -77,6 +77,7 @@ A published package carries only its own directory, so each backend holds copies
 | `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json`, `go/lang/en.json` | CI |
 | `lucide-static`'s `icon-nodes.json`, at the root's pinned version | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` | CI |
 | `conformance/dev-mcp/server.json` | `rust/halogen/resources/dev-mcp/server.json`, `go/internal/devmcp/resources/server.json` | You, in the commit that changes it |
+| `packages/core/css/contrast.json`, `packages/core/css/theme-contract.json` | `rust/halogen/resources/`, `go/internal/themecheck/` | You, in the commit that changes them |
 | `docs`, each edition's pages with the shared ones as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json` | CI |
 | `rust/examples/demo/resources/lang/halogen` | `go/examples/demo/resources/lang/halogen` | CI |
 | The Forge's theme and asset module | `rust/examples/demo/public/build`, which the Go Forge links | CI |

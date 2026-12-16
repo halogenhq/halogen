@@ -15,7 +15,6 @@ use crate::auth::multi_factor_authentication as mfa;
 use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
 use crate::events::{PasswordConfirmationFailed, PasswordConfirmed, dispatch_security};
 use crate::http::handlers::auth::{TURN_SECONDS, throttled};
-use crate::http::handlers::dashboard;
 use crate::http::handlers::multi_factor_challenge::code_sent;
 use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
@@ -41,6 +40,7 @@ pub(crate) struct ConfirmAnswer {
     password: Option<Password>,
     provider: Option<String>,
     code: Option<String>,
+    recovery_code: Option<String>,
 }
 
 #[laravel::input]
@@ -57,7 +57,9 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Page> {
     let session = request.session()?;
-    let cancel_url = session.get::<String>("url.intended").unwrap_or_else(|| panel.url(""));
+    let cancel_url = session
+        .get::<String>(confirmation::RETURN)
+        .unwrap_or_else(|| panel.url(""));
     let enabled = second_factors(&panel, &user);
     let provider = query
         .provider
@@ -101,6 +103,8 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
             },
         })
         .collect();
+    let mfa = panel.auth.multi_factor_authentication.as_ref();
+    let has_recovery = mfa.is_some_and(|mfa| mfa.has_recovery(&user));
     let resend_url = provider
         .filter(|provider| mfa::prepared(session, provider.id()) == Some(true))
         .map(|_| panel.url(&format!("{PATH}/codes")));
@@ -113,6 +117,8 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
             resendUrl => resend_url,
             passkeyOptions => passkey_options,
             cancelUrl => cancel_url,
+            hasPassword => user.auth_password().is_some(),
+            hasRecovery => has_recovery,
         },
     )
     .without_ssr())
@@ -127,7 +133,12 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let answer: ConfirmAnswer = request.validate().await?;
     let session = request.session()?;
     let enabled = second_factors(&panel, &user);
-    let field = if enabled.is_empty() { "password" } else { "code" };
+    let recovery_code = answer.recovery_code.as_deref().map(str::trim).unwrap_or_default();
+    let field = match (enabled.is_empty(), recovery_code) {
+        (true, _) => "password",
+        (false, "") => "code",
+        (false, _) => "recovery_code",
+    };
 
     let ip = request.ip().to_string();
     let actor = serde_json::to_value(user.auth_id())?;
@@ -163,6 +174,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         .await;
         let key = match field {
             "password" => "auth.password_confirmation.invalid",
+            "recovery_code" => "auth.multi_factor.challenge.invalid_recovery_code",
             _ => "auth.multi_factor.challenge.invalid",
         };
         return Err(InvalidInput::new().with(field, panel.trans(key, &[])).into());
@@ -177,7 +189,11 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         ip,
     })
     .await;
-    Ok(Redirect::intended(dashboard::show::<U, I>, ()))
+    Ok(Redirect::to(
+        session
+            .pull::<String>(confirmation::RETURN)
+            .unwrap_or_else(|| panel.url("")),
+    ))
 }
 
 async fn verify<U: PanelUser>(
@@ -193,6 +209,12 @@ async fn verify<U: PanelUser>(
             Some(hash) if !password.is_empty() => laravel::hash::check(password, hash).await,
             _ => false,
         });
+    }
+    let recovery_code = answer.recovery_code.as_deref().map(str::trim).unwrap_or_default();
+    if let Some(mfa) = &panel.auth.multi_factor_authentication
+        && !recovery_code.is_empty()
+    {
+        return mfa.verify_recovery_code(user, recovery_code).await;
     }
     let provider = match answer.provider.as_deref() {
         Some(id) => enabled.iter().find(|provider| provider.id() == id),

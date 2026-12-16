@@ -49,6 +49,8 @@ The panel calls the method on a new `User`, so it reads nothing of its receiver.
 
 For a link that survives email changes, store `profile.Provider` and `profile.ID` together as a unique pair. If the lookup can create accounts, check your invitation or sign-up requirements before creating one.
 
+Leave the password of such an account empty, so that `AuthPassword` returns an empty string. A recent login then [confirms who they are](password-confirmation.md#what-counts-as-a-confirmation). With a random hash in its place, the panel asks for a password that nobody knows, until the user [sets one by email](password-reset.md).
+
 ## Apply admission and challenges
 
 Halogen checks panel access for the matched account. A user with an enabled second factor must complete [its challenge](mfa.md#complete-challenges-and-enrollment). Successful login dispatches `halogen.LoggedIn` and takes the user to the intended destination.

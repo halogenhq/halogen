@@ -158,11 +158,13 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | Prop | Presence | Meaning |
 |---|---|---|
 | `cancelUrl` | Required | The page that the user returns to without confirming: the one the action ran from. |
+| `hasPassword` | Required | Whether the user has a password, which the page asks for without a second factor. With neither, the page offers to log in again, since a recent login then confirms it's them. |
+| `hasRecovery` | Required | Whether the user may answer with one of their recovery codes instead. |
 | `passkeyOptions` | Optional | The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`, when the provider is a passkey. |
 | `provider` | Optional, nullable | The second factor that the page asks for, by its ID, when the user has one. |
 | `providers` | Required | The second factors that the user turned on, in the panel's order, which the page asks for instead of the password, and offers a choice between when there are several. None asks for the password. |
 | `resendUrl` | Optional, nullable | Where "Send a new code" posts, when the provider sends its codes, as email authentication does. |
-| `url` | Required | Where the answer posts, as `{ password }`, or `{ provider, code }` for a second factor. |
+| `url` | Required | Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a second factor. |
 
 ### Dashboard
 

@@ -15,6 +15,7 @@ import {
     afterWrites,
     errorMessage,
     fieldErrors,
+    isConfirmationRequired,
     isUnauthenticated,
     isVisiting,
     isWriting,
@@ -363,6 +364,14 @@ describe('errorMessage and fieldErrors', () => {
         expect(errorMessage(ended)).toBeUndefined();
         expect(isUnauthenticated(failure(403, { message: 'No.' }))).toBe(false);
         expect(isUnauthenticated(new Error('offline'))).toBe(false);
+    });
+
+    it("tell a confirmation that the user owes from the session's lock, which a wait frees", () => {
+        expect(isConfirmationRequired(failure(423, { message: "Confirm it's you." }))).toBe(true);
+        const locked = new HttpResponseError('423', { status: 423, data: '', headers: { 'retry-after': '1' } });
+        expect(isConfirmationRequired(locked)).toBe(false);
+        expect(isConfirmationRequired(failure(403, { message: 'No.' }))).toBe(false);
+        expect(isConfirmationRequired(new Error('offline'))).toBe(false);
     });
 
     it("read the first message of each field of a 422's errors", () => {

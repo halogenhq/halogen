@@ -1,5 +1,7 @@
-// The session's entry names the user, so that an impersonation doesn't inherit the impersonator's confirmation.
+// The session's entries name their user, so that an impersonation inherits neither the impersonator's confirmation nor
+// their login.
 
+use laravel::auth::Authenticatable;
 use laravel::context;
 use laravel::session::Session;
 use serde::{Deserialize, Serialize};
@@ -17,7 +19,14 @@ pub(crate) const DEFAULT_TIMEOUT_SECONDS: i64 = 3 * 3600;
 
 pub(crate) const CONFIRMED: &str = "halogen.password_confirmed";
 
+// When the user last logged in with their own credentials, which neither a remember cookie nor an impersonation does.
+pub(crate) const LOGGED_IN: &str = "halogen.logged_in";
+
 const RECENT: &str = "halogen.password_confirmation.recent";
+
+// The page that a confirmation returns to. `url.intended` stays for the gates, so that a user who sets up a required
+// factor still reaches the page that they wanted.
+pub(crate) const RETURN: &str = "halogen.password_confirmation.return";
 
 const REQUIRED: &str = "halogen.password_confirmation.required";
 
@@ -31,25 +40,77 @@ pub(crate) struct Confirmed {
 
 #[derive(Serialize, Deserialize)]
 struct Resume {
-    list: String,
-    action: String,
-    record: String,
+    // The path of the page that it resumes on, or any without one.
+    page: Option<String>,
+    query: Vec<(String, String)>,
 }
 
-pub(crate) fn is_recent<U: PanelUser>(session: &Session, user: &U, timeout: i64) -> laravel::Result<bool> {
-    let user = serde_json::to_value(user.auth_id())?;
-    Ok(session.get::<Confirmed>(CONFIRMED).is_some_and(|confirmed| {
-        confirmed.user == user && laravel::now().timestamp().as_second() - confirmed.at < timeout
-    }))
+// A user with neither a password nor a second factor has only their login to show.
+pub(crate) fn is_recent<U: PanelUser>(panel: &AnyPanel<U>, session: &Session, user: &U) -> laravel::Result<bool> {
+    Ok(is_within_timeout(panel, session, CONFIRMED, user)?
+        || (user.auth_password().is_none()
+            && !has_second_factor(panel, user)
+            && is_within_timeout(panel, session, LOGGED_IN, user)?))
 }
 
-pub(crate) fn confirm<U: PanelUser>(session: &Session, user: &U) -> laravel::Result<()> {
+// The login stands for the confirmation where the panel forces the set-up on it. Anywhere else, a stolen session could
+// turn a factor of its own on and confirm with that.
+pub(crate) async fn can_set_up_required_factor<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    session: &Session,
+    user: &U,
+) -> laravel::Result<bool> {
+    let Some(mfa) = &panel.auth.multi_factor_authentication else {
+        return Ok(false);
+    };
+    Ok(!mfa.is_enabled(user) && is_within_timeout(panel, session, LOGGED_IN, user)? && mfa.is_required(user).await?)
+}
+
+pub(crate) fn confirm<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<()> {
+    note(session, CONFIRMED, user)
+}
+
+/// Records that `user` just logged in, as the panel's own login page does, for an application whose
+/// own login page logs the panel's users in
+/// ([`Panel::without_login`](crate::Panel::without_login)). Call it after `auth.login(&user)`:
+///
+/// ```ignore
+/// auth.login(&user).await?;
+/// halogen::auth::record_login(&session, &user)?;
+/// ```
+///
+/// Until [`Panel::password_confirmation`](crate::Panel::password_confirmation)'s timeout passes, the
+/// login stands for a confirmation when the panel forces the user to set up their first second
+/// factor, and for a user who has neither a password nor a second factor to confirm with.
+pub fn record_login<U: Authenticatable>(session: &Session, user: &U) -> laravel::Result<()> {
+    note(session, LOGGED_IN, user)
+}
+
+fn note<U: Authenticatable>(session: &Session, key: &str, user: &U) -> laravel::Result<()> {
     let confirmed = Confirmed {
         user: serde_json::to_value(user.auth_id())?,
         at: laravel::now().timestamp().as_second(),
     };
-    session.put(CONFIRMED, confirmed);
+    session.put(key, confirmed);
     Ok(())
+}
+
+fn is_within_timeout<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    session: &Session,
+    key: &str,
+    user: &U,
+) -> laravel::Result<bool> {
+    let user = serde_json::to_value(user.auth_id())?;
+    let timeout = panel.auth.password_confirmation_timeout;
+    Ok(session.get::<Confirmed>(key).is_some_and(|confirmed| {
+        confirmed.user == user && laravel::now().timestamp().as_second() - confirmed.at < timeout
+    }))
+}
+
+fn has_second_factor<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> bool {
+    let mfa = panel.auth.multi_factor_authentication.as_ref();
+    mfa.is_some_and(|mfa| mfa.is_enabled(user))
 }
 
 pub(crate) fn note_recent(recent: bool) {
@@ -74,14 +135,21 @@ pub(crate) async fn require<U: Send + Sync + 'static>(
     }
     let panel = crate::panel::current::<U>().await?;
     if let Some((slug, key)) = record {
-        let resume = Resume {
-            list: format!("{}/{slug}", panel.base_path()),
-            action: action.name.clone(),
-            record: key.to_owned(),
-        };
-        context::add_hidden(RESUME, resume);
+        let query = vec![
+            ("action".to_owned(), action.name.clone()),
+            ("record".to_owned(), key.to_owned()),
+        ];
+        let page = Some(format!("{}/{slug}", panel.base_path()));
+        context::add_hidden(RESUME, Resume { page, query });
     }
     Err(refuse(&panel))
+}
+
+// The page opens again with `name` in its query.
+pub(crate) fn refuse_and_resume<U>(panel: &AnyPanel<U>, name: &str) -> laravel::Error {
+    let query = vec![(name.to_owned(), "1".to_owned())];
+    context::add_hidden(RESUME, Resume { page: None, query });
+    refuse(panel)
 }
 
 pub(crate) fn refuse<U>(panel: &AnyPanel<U>) -> laravel::Error {
@@ -99,19 +167,17 @@ pub(crate) fn return_to<U: PanelUser>(panel: &AnyPanel<U>, referer: Option<&str>
         return panel.url("");
     };
     let (path, query) = page.split_once('?').unwrap_or((page, ""));
-    let Some(resume) = context::get_hidden::<Resume>(RESUME).filter(|resume| resume.list == path) else {
+    let resumes = |resume: &Resume| resume.page.as_deref().is_none_or(|page| page == path);
+    let Some(resume) = context::get_hidden::<Resume>(RESUME).filter(resumes) else {
         return laravel::url::to(page);
     };
     let mut pairs = form_urlencoded::Serializer::new(String::new());
     for (name, value) in form_urlencoded::parse(query.as_bytes()) {
-        if name != "action" && name != "record" {
+        if resume.query.iter().all(|(resumed, _)| *resumed != name) {
             pairs.append_pair(&name, &value);
         }
     }
-    let query = pairs
-        .append_pair("action", &resume.action)
-        .append_pair("record", &resume.record)
-        .finish();
+    let query = pairs.extend_pairs(&resume.query).finish();
     laravel::url::to(&format!("{path}?{query}"))
 }
 

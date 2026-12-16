@@ -8,7 +8,6 @@ use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
-use crate::auth::Challenge;
 use crate::auth::multi_factor_authentication::{self as mfa, AppManagement};
 use crate::http::handlers::multi_factor_challenge::{attempt, multi_factor_authentication};
 use crate::panel::AnyPanel;
@@ -32,13 +31,6 @@ struct PendingSecret {
 pub(crate) struct ConfirmSecret {
     #[validate(required)]
     code: String,
-}
-
-#[laravel::input]
-#[validate(authenticated)]
-pub(crate) struct Confirmation {
-    code: Option<String>,
-    recovery_code: Option<String>,
 }
 
 // The session keeps it, encrypted, for 10 minutes, until a code confirms it.
@@ -106,15 +98,11 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
-    mut request: Request,
 ) -> laravel::Result<Redirect> {
     let app = app(&panel)?;
     if !app.is_enabled(&user) {
         return Ok(Redirect::back());
     }
-    request.load_input().await?;
-    let confirmation: Confirmation = request.validate().await?;
-    confirm(&panel, app, &user, request.session()?, &confirmation).await?;
     app.disable(&mut user).await?;
     Notification::new(panel.trans("auth.multi_factor.app.disabled", &[]))
         .status(Status::Success)
@@ -127,43 +115,6 @@ pub(crate) fn app<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<&dyn App
         .app
         .as_deref()
         .ok_or_else(|| laravel::abort(404))
-}
-
-pub(crate) async fn confirm<U: PanelUser>(
-    panel: &AnyPanel<U>,
-    app: &dyn AppManagement<U>,
-    user: &U,
-    session: &Session,
-    confirmation: &Confirmation,
-) -> laravel::Result<()> {
-    attempt(panel, user).await?;
-    let code = confirmation
-        .code
-        .as_deref()
-        .map(str::trim)
-        .filter(|code| !code.is_empty());
-    let recovery_code = confirmation
-        .recovery_code
-        .as_deref()
-        .map(str::trim)
-        .filter(|code| !code.is_empty());
-    let session_id = session.id();
-    let (passed, field) = match (code, recovery_code) {
-        (Some(code), _) => (
-            app.verify(Challenge::new(user, &panel.path, &session_id), code).await?,
-            "code",
-        ),
-        (None, Some(code)) => (app.verify_recovery_code(user, code).await?, "recovery_code"),
-        (None, None) => (false, "code"),
-    };
-    if passed {
-        return Ok(());
-    }
-    let key = match field {
-        "recovery_code" => "auth.multi_factor.challenge.invalid_recovery_code",
-        _ => "auth.multi_factor.challenge.invalid",
-    };
-    Err(invalid(panel, field, key))
 }
 
 pub(crate) fn invalid<U: PanelUser>(panel: &AnyPanel<U>, field: &str, key: &str) -> laravel::Error {

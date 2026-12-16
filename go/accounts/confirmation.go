@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/accountsession"
@@ -29,4 +31,21 @@ func RequirePasswordConfirmation(ctx context.Context) error {
 	}
 
 	return scope.Require(scope.Request.WithContext(ctx), "")
+}
+
+// RecordLogin records that user just logged in, as the panel's own login
+// page does, for an application whose own login page logs the panel's users
+// in, with WithoutLogin. Call it after [auth.Login]:
+//
+//	if err := auth.Login(r, user, false); err != nil {
+//		return web.Fail(err)
+//	}
+//	accounts.RecordLogin(r, user)
+//
+// Within the panel's PasswordConfirmation window, the login stands for a
+// confirmation when the panel forces the user to set up their first second
+// factor, and for a user who has neither a password nor a second factor to
+// confirm with.
+func RecordLogin(r *web.Request, user auth.Authenticatable) {
+	r.Session().Put(accountsession.LoggedInKey, accountsession.Confirmed{User: user.AuthIdentifier(), At: date.Now(r)})
 }

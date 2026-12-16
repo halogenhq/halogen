@@ -42,7 +42,7 @@ Give `DefaultSortBy` a `table.NewNamedSort` level and its `QueryFunc`, which rec
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the table's default sort, level 1, orders by waiting_first, which has no function: give it one with QueryFunc
 ```
 
-A computed column sorts through `SortableBy`, which names the stored columns its header orders by, rather than a function.
+A computed column sorts through `SortableBy`, which names the stored columns its header orders by, rather than a function. It says that the column shows those values, as a full name shows a first and a last name, so the column sorts for every user who sees it, even one from whom a column that it names is withheld by `VisibleFor`. Its order then tells that user something of the hidden values: name only what the column's viewers may know.
 
 ::include[../../../go/examples/shop/docs/tables/sort/admin/named.go#tables/sort/3]{meta='title="admin/orders.go"'}
 

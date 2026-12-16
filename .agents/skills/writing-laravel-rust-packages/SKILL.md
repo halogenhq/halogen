@@ -179,7 +179,7 @@ The MCP endpoint, OAuth's `POST`s, the API and the probe run `ReportMaintenance`
 1. The web app manifest, `PUT /locale`, and the host's and the plugins' `Panel::routes`, which a guest reaches.
 2. The guest pages and social login behind `RedirectIfAuthenticated`, and the email change's revert link.
 3. The logout, the verification prompt and impersonation's stop behind `Authenticate` alone.
-4. The multi-factor challenge without a group of its own, since it reads the pending login from the session, and the factors' management behind the challenge.
+4. The multi-factor challenge without a group of its own, since it reads the pending login from the session, and the factors' management behind the challenge and a recent confirmation, for which a login stands in the set-up that the panel requires.
 5. With `guest_access()`, the resources' readable routes behind `AllowGuests`.
 6. Everything else behind `Authenticate` and the gates: `RequireVerifiedEmail`, `RequireMultiFactorChallenge`, `EnsureMultiFactorAuthenticationIsEnabled`, `RequirePasswordConfirmation`. The challenge, the set-up and the logout are exempt from the gates that lead to them.
 

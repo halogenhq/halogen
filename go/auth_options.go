@@ -106,7 +106,7 @@ func (p *Panel[U]) WithoutRevealablePasswords() *Panel[U] {
 // Inertia visit loads the panel's page in full, which the application then
 // takes there, and the application's login returns the guest with
 // auth.RedirectIntended, as it returns any guest that auth.Authenticate
-// stopped.
+// stopped. That login calls accounts.RecordLogin once it logged a user in.
 func (p *Panel[U]) WithoutLogin() *Panel[U] {
 	p.engine.account.withoutLogin = true
 
@@ -174,7 +174,10 @@ func (p *Panel[U]) EmailChangeVerification() *Panel[U] {
 }
 
 // PasswordConfirmation sets how long a user's password confirmation lasts,
-// three hours unless set, for the pages and actions that require one.
+// three hours unless set, for every change of their second factors and for
+// the pages and actions that require one. A user with a second factor
+// confirms with it, and one whose AuthPassword is empty and who has no
+// second factor by logging in.
 func (p *Panel[U]) PasswordConfirmation(timeout time.Duration) *Panel[U] {
 	p.engine.checks.sets("PasswordConfirmation")
 	p.engine.accounts.ConfirmationTimeout = timeout

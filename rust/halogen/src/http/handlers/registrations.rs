@@ -7,7 +7,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, ValidationError};
 use serde_json::{Map, Value};
 
-use crate::auth::{AuthSlugs, NewAccount, Registration, RegistrationFields, login_key, validate};
+use crate::auth::{AuthSlugs, NewAccount, Registration, RegistrationFields, confirmation, login_key, validate};
 use crate::events::{Registered, dispatch_reported, dispatch_security};
 use crate::form::{Form, FormSpec};
 use crate::http::handlers::auth::throttled;
@@ -88,6 +88,7 @@ pub(crate) async fn store<P: Registration, I: PanelId>(
     let user = P::register(account, &request).await?;
     dispatch_reported(laravel_events::Registered { user: user.clone() }).await;
     auth.login(&user).await?;
+    confirmation::record_login(request.session()?, &user)?;
     dispatch_security(Registered {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,

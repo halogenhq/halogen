@@ -9,7 +9,7 @@ use laravel::session::Session;
 use laravel::validation::InvalidInput;
 
 use crate::auth::multi_factor_authentication::{self as mfa, PendingChallenge, PendingState};
-use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthentication, Prepared, attempt_challenge};
+use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthentication, Prepared, attempt_challenge, confirmation};
 use crate::events::{LoggedIn, dispatch_security};
 use crate::http::handlers::dashboard;
 use crate::http::middleware::panel_access;
@@ -110,11 +110,6 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
             },
         })
         .collect();
-    // A user who spent every recovery code has none to offer.
-    let has_recovery = mfa
-        .app
-        .as_ref()
-        .is_some_and(|app| app.is_recoverable() && app.is_enabled(user) && app.remaining_recovery_codes(user) > 0);
     let resend_url = (mfa::prepared(session, provider.id()) == Some(true)).then(|| panel.url(&format!("{PATH}/codes")));
     Ok(inertia::render(
         PageComponent::AuthMultiFactorChallenge,
@@ -124,7 +119,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
             url => panel.url(PATH),
             resendUrl => resend_url,
             passkeyOptions => passkey_options,
-            hasRecovery => has_recovery,
+            hasRecovery => mfa.has_recovery(user),
             isLoggedIn => matches!(challenged, Challenged::LoggedIn(_)),
             loginUrl => panel.login_url(),
         },
@@ -151,10 +146,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     attempt(&panel, user).await?;
 
     let passed = match answer.recovery_code.as_deref().filter(|code| !code.trim().is_empty()) {
-        Some(code) => match &mfa.app {
-            Some(app) if app.is_enabled(user) => app.verify_recovery_code(user, code).await?,
-            _ => false,
-        },
+        Some(code) => mfa.verify_recovery_code(user, code).await?,
         None => {
             let enabled = mfa.enabled(user);
             let provider = match answer.provider.as_deref() {
@@ -183,6 +175,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 
     if let Challenged::Pending(user, pending) = &challenged {
         auth.login(user).remember(pending.remember).await?;
+        confirmation::record_login(session, user)?;
         dispatch_security(LoggedIn {
             panel: panel.path.to_string(),
             actor: serde_json::to_value(user.auth_id())?,

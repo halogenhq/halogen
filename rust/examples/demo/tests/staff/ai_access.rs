@@ -103,9 +103,10 @@ async fn a_new_token_waits_for_a_recent_confirmation_and_opens_again_after_it(ap
         .from("http://localhost/admin/forge/profile")
         .json(read_token("Claude Code", &[]))
         .await;
-    response
-        .assert_status(423)
-        .assert_session_has("url.intended", "http://localhost/admin/forge/profile?new_token=1");
+    response.assert_status(423).assert_session_has(
+        "halogen.password_confirmation.return",
+        "http://localhost/admin/forge/profile?new_token=1",
+    );
     assert_eq!(AccessToken::query().count().await?, 0);
     Ok(())
 }

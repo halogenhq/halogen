@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>{{.Title}} · The Forge</title>
+</head>
+<body>
+    <article>
+        <header>
+            <p>Preview</p>
+            <h1>{{.Title}}</h1>
+            {{with .Excerpt}}<p>{{.}}</p>{{end}}
+            {{with .Author}}<p>By {{.}}</p>{{end}}
+        </header>
+        {{.Content}}
+    </article>
+</body>
+</html>

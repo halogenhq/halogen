@@ -1,5 +1,19 @@
 package schema
 
+// FileVisibility is who may download a stored file: anyone with its URL, or
+// only the holders of a signed URL that expires. A field, a column or an
+// entry that sets none takes its disk's: public for the disk named public,
+// private for any other.
+type FileVisibility string
+
+// The values of FileVisibility.
+const (
+	// A file at a URL that anyone may open.
+	FileVisibilityPublic FileVisibility = "public"
+	// A file at a signed URL that lasts 30 minutes.
+	FileVisibilityPrivate FileVisibility = "private"
+)
+
 // UploadRequest is the multipart form of `POST {panel}/uploads`, beside its `file`: what the upload
 // is for and the field that takes the file.
 type UploadRequest struct {

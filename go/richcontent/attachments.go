@@ -151,6 +151,35 @@ func attachHTML(content string, rules *Rules, resolve Resolve) string {
 	})
 }
 
+// ShowAttachments returns content, HTML, with the src of each attached image
+// set to what url gives for its file's path, which its data-id holds.
+func ShowAttachments(content string, url func(path string) (string, error)) (string, error) {
+	return showAttachments(content, url, func(*html.Token) bool { return true })
+}
+
+func showAttachments(content string, url func(path string) (string, error), shows func(image *html.Token) bool) (string, error) {
+	urls := map[string]string{}
+	var failed error
+	shown := rewriteImages(content, func(token *html.Token) {
+		path := attribute(*token, "data-id")
+		if failed != nil || path == "" || !shows(token) {
+			return
+		}
+		if _, ok := urls[path]; !ok {
+			if urls[path], failed = url(path); failed != nil {
+				return
+			}
+		}
+		takeAttribute(token, "src")
+		token.Attr = append(token.Attr, html.Attribute{Key: "src", Val: urls[path]})
+	})
+	if failed != nil {
+		return "", failed
+	}
+
+	return shown, nil
+}
+
 func eachImage(content string, visit func(token *html.Token)) {
 	rewriteImages(content, visit)
 }

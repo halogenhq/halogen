@@ -135,6 +135,11 @@ impl<U: PanelUser> MenuAction<U> {
         Ok(Some(action))
     }
 
+    pub(crate) fn requires_password_confirmation(mut self) -> Self {
+        self.schema.requires_password_confirmation = true;
+        self
+    }
+
     pub(crate) async fn run(&self, user: &U, input: Map<String, Value>) -> laravel::Result<ActionResult> {
         if !self.is_visible()
             || self

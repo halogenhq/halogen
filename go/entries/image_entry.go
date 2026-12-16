@@ -6,7 +6,6 @@ import (
 	"encoding/json/v2"
 	"fmt"
 
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
@@ -142,8 +141,8 @@ func (e *ImageEntry) Disk(disk string) *ImageEntry {
 
 // Visibility sets whether the images have public URLs, or signed URLs that
 // last 30 minutes.
-func (e *ImageEntry) Visibility(visibility form.FileVisibility) *ImageEntry {
-	e.storageOf().Visibility = string(visibility)
+func (e *ImageEntry) Visibility(visibility schema.FileVisibility) *ImageEntry {
+	e.storageOf().Visibility = visibility
 
 	return e
 }

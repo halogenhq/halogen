@@ -94,6 +94,7 @@ func (p *panel) bindFactorActions() []error {
 				continue
 			}
 			names[action.Schema.Name] = true
+			action.Schema.RequiresPasswordConfirmation = new(true)
 			p.factorActions[id] = append(p.factorActions[id], action)
 		}
 	}
@@ -101,44 +102,51 @@ func (p *panel) bindFactorActions() []error {
 	return problems
 }
 
-func (p *panel) factorRoutes(route, member *routing.Router) *routing.Router {
+// factorRoutes returns the routes of a user who passed the challenge, and
+// within them those of one who also has the factor that the panel requires.
+func (p *panel) factorRoutes(route, member *routing.Router) (challenged, equipped *routing.Router) {
 	if p.factors == nil {
-		return member
+		return member, member
 	}
 	route.Get(challengePath, p.challenge).Name("multi-factor-authentication.challenge")
 	route.Post(challengePath, p.challenge)
 	route.Post(challengePath+"/codes", p.challenge)
-	challenged := member.Middleware(web.MiddlewareFunc(p.requireChallenge))
+	challenged = member.Middleware(web.MiddlewareFunc(p.requireChallenge))
 	challenged.Get(setupPath, p.showSetup).Name("multi-factor-authentication.set-up")
 	p.factorManagement(challenged)
 	if p.tenancy != nil {
 		// The profile posts under its page's path, which is the tenant's.
 		p.tenantGroup(challenged, p.factorManagement)
 	}
-	return challenged.Middleware(web.MiddlewareFunc(p.requireSetup))
+	return challenged, challenged.Middleware(web.MiddlewareFunc(p.requireSetup))
 }
 
+// factorManagement puts every change of a user's second factors behind a
+// recent confirmation. A provider's own actions require it themselves, once
+// Authorize lets the user run them.
 func (p *panel) factorManagement(challenged *routing.Router) {
+	changes := challenged.Middleware(web.MiddlewareFunc(p.accounts.AllowRequiredSetUp))
+	confirmed := changes.Middleware(web.MiddlewareFunc(p.accounts.RequireConfirmation))
 	if p.factors.HasApp() {
-		challenged.Get(factorPath+"/app/create", p.createAuthenticator)
-		challenged.Post(factorPath+"/app", p.manageAuthenticator)
-		challenged.Delete(factorPath+"/app", p.manageAuthenticator)
-		challenged.Post(factorPath+"/app/recovery-codes", p.manageAuthenticator)
+		confirmed.Get(factorPath+"/app/create", p.createAuthenticator)
+		confirmed.Post(factorPath+"/app", p.storeAuthenticator)
+		confirmed.Delete(factorPath+"/app", p.destroyAuthenticator)
+		confirmed.Post(factorPath+"/app/recovery-codes", p.storeRecoveryCodes)
 	}
 	if p.factors.HasEmail() {
-		challenged.Post(factorPath+"/email/codes", p.sendEmailCode)
-		challenged.Post(factorPath+"/email", p.manageEmail)
-		challenged.Delete(factorPath+"/email", p.manageEmail)
+		confirmed.Post(factorPath+"/email/codes", p.sendEmailCode)
+		confirmed.Post(factorPath+"/email", p.storeEmail)
+		confirmed.Delete(factorPath+"/email", p.destroyEmail)
 	}
 	if p.factors.HasPasskeys() {
-		challenged.Get(factorPath+"/passkeys/create", p.createPasskey)
-		challenged.Post(factorPath+"/passkeys", p.storePasskey)
-		challenged.Delete(factorPath+"/passkeys/{passkey}", p.destroyPasskey)
+		confirmed.Get(factorPath+"/passkeys/create", p.createPasskey)
+		confirmed.Post(factorPath+"/passkeys", p.storePasskey)
+		confirmed.Delete(factorPath+"/passkeys/{passkey}", p.destroyPasskey)
 	}
 	// One route per provider: a {provider} segment would meet the tenant's.
 	for _, provider := range p.factors.Providers() {
 		path := factorPath + "/" + provider.ID() + "/actions/{action}"
-		precognitive(challenged).Post(path, p.runFactorAction(provider.ID()))
+		precognitive(changes).Post(path, p.runFactorAction(provider.ID()))
 		reading(challenged).Post(path+"/form-state", modalState(p.runFactorAction(provider.ID())))
 	}
 }
@@ -160,6 +168,7 @@ func (p *panel) finishLogin(r *web.Request, user auth.Authenticatable, remember 
 	if err := p.users.Login(r, user, remember); err != nil {
 		return web.Fail(err)
 	}
+	accounts.RecordLogin(r, user)
 	if p.factors != nil && p.factors.IsEnabled(user) {
 		accountflows.Pass(r, user)
 	}
@@ -284,7 +293,7 @@ func (p *panel) challenge(r *web.Request) *web.Response {
 	}
 	var accepted bool
 	if input.Recovery != "" {
-		accepted, err = p.factors.VerifyApp(r, user, "", input.Recovery)
+		accepted, err = p.factors.SpendRecoveryCode(r, user, input.Recovery)
 	} else {
 		accepted, err = p.factors.Verify(r, p.path, user, input.Provider, input.Code)
 	}
@@ -306,10 +315,9 @@ func (p *panel) showChallenge(r *web.Request, user auth.Authenticatable, logged 
 	if err != nil {
 		return web.Fail(err)
 	}
-	state := p.factors.State(user)
 	props := pages.AuthMultiFactorChallenge{
 		Provider: asked.Provider, Providers: asked.Providers, PasskeyOptions: asked.PasskeyOptions, IsLoggedIn: logged,
-		HasRecovery: state.App != nil && state.App.IsEnabled && state.App.RecoveryCodesRemaining > 0,
+		HasRecovery: p.factors.HasRecovery(user),
 		URL:         urls.To(r, p.path+challengePath), LoginURL: p.loginURL(r), ResendURL: schema.Null[string](),
 	}
 	if asked.CodeSent {

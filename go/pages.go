@@ -399,7 +399,11 @@ func (pg *resourcePages) recordModal(r *web.Request) *inertia.Prop {
 	modal := func(context.Context) (schema.RecordModal, error) {
 		blank := schema.RecordModal{OptionLabels: schema.OptionLabels{}, FileURLs: schema.FileURLs{}, DownloadURLs: schema.FileURLs{}}
 		if !edits {
-			return blank, pg.resource.authorizeCreate(r)
+			err := pg.resource.authorizeCreate(r)
+			if err == nil {
+				blank.OptionLabels, err = pg.resource.defaultLabels(r, nil)
+			}
+			return blank, err
 		}
 		record, err := pg.resource.find(r, key)
 		if err != nil {
@@ -468,7 +472,13 @@ func (pg *resourcePages) create(r *web.Request) *web.Response {
 		FormActions:   formActions,
 		HeaderActions: headerActions,
 		IconNodes:     icons.Prop(headerActions, actionStates, formActions),
-		OptionLabels:  schema.OptionLabels{},
+		OptionLabels: inertia.Lazy(func(context.Context) (schema.OptionLabels, error) {
+			fill, err := pg.resource.filledWith(r, fillOf(r.URL.Query()))
+			if err != nil {
+				return nil, err
+			}
+			return pg.resource.defaultLabels(r, fill)
+		}),
 	}
 	if page.Heading, err = pg.heading(r, RecordLessPageCreate); err != nil {
 		return web.Fail(err)

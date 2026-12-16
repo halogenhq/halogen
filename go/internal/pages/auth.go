@@ -12,6 +12,8 @@ import (
 // Halogen/Auth/ConfirmPassword.
 type AuthConfirmPassword struct {
 	CancelURL      string                                `json:"cancelUrl"`
+	HasPassword    bool                                  `json:"hasPassword"`
+	HasRecovery    bool                                  `json:"hasRecovery"`
 	PasskeyOptions jsontext.Value                        `json:"passkeyOptions,omitzero"`
 	Provider       schema.Nullable[string]               `json:"provider,omitzero"`
 	Providers      []schema.MultiFactorChallengeProvider `json:"providers"`

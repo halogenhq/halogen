@@ -37,11 +37,6 @@
       "reason": "Select has no CreateOptionFormWith and there is no TableSelect, which the halogen crate lacks too"
     },
     {
-      "page": "infolists/text-entry",
-      "phase": "P70",
-      "reason": "TextEntry has no FileAttachmentsDisk or FileAttachmentsVisibility, which resolve the images that a rich text's data-id names on the View page (T70.14)"
-    },
-    {
       "page": "integrations/assistant",
       "phase": "P56"
     },
@@ -61,8 +56,8 @@
     },
     {
       "page": "layouts/section-and-fieldset",
-      "phase": "P70",
-      "reason": "a group or a fieldset has no related record to edit, as Rust's Group::belongs_to and Fieldset::has_one do (T70.14)"
+      "phase": "P32",
+      "reason": "a group or a fieldset has no related record to edit (Group::belongs_to, Fieldset::has_one), which neither edition builds yet (P32)"
     },
     {
       "page": "reference/configuration",
@@ -110,8 +105,8 @@
     },
     {
       "page": "tables/column-basics",
-      "phase": "P70",
-      "reason": "a column has no link to a related record's page, as Rust's url_to_related gives (T70.10)"
+      "phase": "P26",
+      "reason": "a relationship column has no link to its related record's page (url_to_related), which neither edition builds yet (T26.8)"
     },
     {
       "page": "testing/assistant",

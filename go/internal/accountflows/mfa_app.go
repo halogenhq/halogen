@@ -36,7 +36,7 @@ func (appFactor) Prepare(context.Context, accountsession.Challenge) (accountsess
 }
 
 func (f appFactor) Verify(ctx context.Context, challenge accountsession.Challenge, answer string) (bool, error) {
-	return f.m.VerifyApp(ctx, challenge.User, answer, "")
+	return f.m.VerifyApp(ctx, challenge.User, answer)
 }
 
 // AppSecret returns a fresh setup key and its otpauth URL, issued by the
@@ -74,34 +74,10 @@ func matchingStep(secret, code string, now time.Time) (int64, bool, error) {
 	return 0, false, nil
 }
 
-// VerifyApp spends either an unused recovery code or a strictly later time
-// step.
-func (m *MultiFactor) VerifyApp(ctx context.Context, user auth.Authenticatable, code, recovery string) (bool, error) {
+// VerifyApp spends a strictly later time step.
+func (m *MultiFactor) VerifyApp(ctx context.Context, user auth.Authenticatable, code string) (bool, error) {
 	if m.secret(user) == "" {
 		return false, nil
-	}
-	if recovery != "" {
-		if !m.settings.App.Recoverable {
-			return false, nil
-		}
-		var accepted bool
-		err := db.Transaction(ctx, func(ctx context.Context) error {
-			current, err := m.row(user).LockForUpdate().First(ctx)
-			if err != nil {
-				return err
-			}
-			codes := m.codes(current.(auth.Authenticatable))
-			for i, digest := range codes {
-				if hash.Check(recovery, digest) {
-					remaining := slices.Delete(codes, i, i+1)
-					_, err = m.row(user).Update(ctx, db.Values{recoveryColumn: crypt.NewEncrypted(remaining)})
-					accepted = err == nil
-					return err
-				}
-			}
-			return nil
-		})
-		return accepted && err == nil, err
 	}
 	step, match, err := matchingStep(m.secret(user), code, date.Now(ctx))
 	if err != nil || !match {
@@ -112,6 +88,37 @@ func (m *MultiFactor) VerifyApp(ctx context.Context, user auth.Authenticatable, 
 	}).Update(ctx, db.Values{stepColumn: step})
 
 	return n == 1, err
+}
+
+// HasRecovery reports whether the user has an unused recovery code.
+func (m *MultiFactor) HasRecovery(user auth.Authenticatable) bool {
+	return m.settings.App != nil && m.settings.App.Recoverable && m.secret(user) != "" && len(m.codes(user)) > 0
+}
+
+// SpendRecoveryCode spends an unused recovery code.
+func (m *MultiFactor) SpendRecoveryCode(ctx context.Context, user auth.Authenticatable, code string) (bool, error) {
+	if !m.HasRecovery(user) {
+		return false, nil
+	}
+	var accepted bool
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		current, err := m.row(user).LockForUpdate().First(ctx)
+		if err != nil {
+			return err
+		}
+		codes := m.codes(current.(auth.Authenticatable))
+		for i, digest := range codes {
+			if hash.Check(code, digest) {
+				remaining := slices.Delete(codes, i, i+1)
+				_, err = m.row(user).Update(ctx, db.Values{recoveryColumn: crypt.NewEncrypted(remaining)})
+				accepted = err == nil
+				return err
+			}
+		}
+		return nil
+	})
+
+	return accepted && err == nil, err
 }
 
 // EnableApp saves the encrypted secret, the confirmed step and any recovery
