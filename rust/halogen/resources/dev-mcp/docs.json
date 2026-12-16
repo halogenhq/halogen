@@ -8554,7 +8554,7 @@
     {
      "depth": 3,
      "heading": "Search-engine matching",
-     "markdown": "`Table::search_engine` hands the search to the model's search engine: it takes the query that `#[model(searchable)]` gives the model, as `search_engine(Product::search)`, and sets `SearchMode::Engine`. It comes with Halogen's `search` feature, which enables laravel-rust's own.\n\n```toml {title=\"Cargo.toml\"}\n[dependencies]\nhalogen = { version = \"0.4\", features = [\"search\"] }\nlaravel-rust = { version = \"0.4\", features = [\"database-postgres\"] }\n```\n\nThe engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past that, the list asks the user to narrow the search. The panel's global search asks the engine too, when the user may search each text field of its index.\n\nA table that sets `search_mode(SearchMode::Engine)` without `search_engine` names no engine, which the boot refuses."
+     "markdown": "`Table::search_engine` hands the search to the model's search engine: it takes the query that `#[model(searchable)]` gives the model, as `search_engine(Product::search)`, and sets `SearchMode::Engine`. It comes with Halogen's `search` feature, which enables laravel-rust's own.\n\n```toml {title=\"Cargo.toml\"}\n[dependencies]\nhalogen = { version = \"0.4\", features = [\"search\"] }\nlaravel-rust = { version = \"0.4\", features = [\"database-postgres\"] }\n```\n\nKeep a searchable column on the table, which shows the box.\n\nThe engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past that, the list asks the user to narrow the search. The panel's global search asks the engine too, when the user may search each text field of its index.\n\nThe engine matches a word in each field that the model marks for its text, as `#[search]` does, whether or not it's a searchable column, so what it finds could tell the value of a column that the user doesn't see. When `visible_for` withholds such a column from a user, the schema reports `Contains` and their search matches substrings in the searchable columns that they see, in the list, its exports and a run on every matching record. So does everyone's when the column is `hidden`. A column that only a withheld computed column searches counts as withheld too.\n\nA marked field that the table never declares stays with the engine: mark only text that every searcher of the list may learn, or declare the field as a column with its policy.\n\nA table that sets `search_mode(SearchMode::Engine)` without `search_engine` names no engine, which the boot refuses."
     },
     {
      "depth": 2,
@@ -8590,6 +8590,11 @@
      "depth": 3,
      "heading": "A full-text search lists some users' results in the default sort",
      "markdown": "Check who sees each indexed column. Withholding one makes those users' search match substrings, so keep the index and the search to the columns that every searcher may read to keep the relevance order."
+    },
+    {
+     "depth": 3,
+     "heading": "An engine search misses a typo for some users",
+     "markdown": "Check who sees the column of each marked field. Those from whom the table withholds one search substrings in the columns that they see, without the engine's typo tolerance. To keep the engine for everyone, remove the field's `#[search]` and rebuild the index with `search:delete-index`, `search:index` and `search:import`, since its documents hold the text until then."
     },
     {
      "depth": 2,
@@ -18666,12 +18671,12 @@
     {
      "depth": 2,
      "heading": "Pages, record pages and dashboards",
-     "markdown": "A schema page's and a record page's form is an input struct rather than a model's row, so it has no table of its own, and its options come through the related resources' routes. [Build a page from fields, tables and widgets](../pages/schema-pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes."
+     "markdown": "A schema page's and a record page's form is an input struct rather than a model's row, so it has no table of its own, and its options come through the related resources' routes. The input of an action's modal has no table either. [Build a page from fields, tables and widgets](../pages/schema-pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes."
     },
     {
      "depth": 3,
      "heading": "A unique rule without its column",
-     "markdown": "```text\nSettingsPage can't show `sku`: a `unique` rule needs a table: name the column it checks with `unique_in`\n```\n\n```text\nProductResource's record page `shelf` can't show `sku`: a `unique` rule needs a table: name the column it checks with `unique_in`\n```\n\nReplace `unique()` with `unique_in(Product::sku)`, which names the table and the column that the rule checks. On a record page, the rule ignores the page's record when it is a record of that column's model."
+     "markdown": "```text\nSettingsPage can't show `sku`: a `unique` rule needs a table: name the column it checks with `unique_in`\n```\n\n```text\nProductResource's record page `shelf` can't show `sku`: a `unique` rule needs a table: name the column it checks with `unique_in`\n```\n\n```text\nthe action `receive-stock` can't check that `sku` is unique: an action's input has no table, so name the column to check with `unique_in`\n```\n\nReplace `unique()` with `unique_in(Product::sku)`, which names the table and the column that the rule checks. On a record page, the rule ignores the page's record when it is a record of that column's model."
     },
     {
      "depth": 3,
