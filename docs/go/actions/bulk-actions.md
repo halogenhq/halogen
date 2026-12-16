@@ -36,16 +36,16 @@ Halogen checks a 20-second request budget between records. [Queue long runs](que
 
 Return `nil` after shipping. When an order can't ship, choose the outcome that explains why.
 
-| Outcome in `bulkOutcome` | What happened |
+| Outcome | What happened |
 |---|---|
-| `succeeded` | The handler completed. |
-| `rejected` | A check refused the record or the handler returned `action.Skip`. |
-| `failed` | The handler returned `action.Fail` or another error. |
-| `notAttempted` | The run stopped before reaching the record or rolled back its work. |
+| Succeeded | The handler completed. |
+| Rejected | A check refused the record or the handler returned `action.Skip`. |
+| Failed | The handler returned `action.Fail` or another error. |
+| Not attempted | The run stopped before reaching the record or rolled back its work. |
 
-The toast groups records by reason. Set the action's `Label` and use the panel's `Translations` for the summary headings `bulk_actions.ran` and `bulk_actions.ran_and_skipped`. `DeselectRecordsAfterCompletion` clears the checkboxes.
+The toast's title counts the orders that shipped and those that didn't. Its body groups the others by reason, each with up to three orders by their record title and the count of the rest. Past three reasons, it counts the remaining orders without one. Set the action's `Label` and use the panel's `Translations` for the summary headings `bulk_actions.ran` and `bulk_actions.ran_and_skipped`. `DeselectRecordsAfterCompletion` clears the checkboxes.
 
-In a test, submit an open order and a cancelled order with `halogentest.CallBulkAction`. Check each route key with `halogentest.AssertOutcome`. Only the open order should ship.
+In a test, submit an open order and a cancelled order with `halogentest.CallBulkAction`. Check with `halogentest.AssertNotification` that the toast names the cancelled order and why it stayed, then read both orders. Only the open order should ship.
 
 ## Run on all or none
 

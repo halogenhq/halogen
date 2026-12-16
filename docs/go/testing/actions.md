@@ -37,7 +37,7 @@ An edit or View page shows its record's actions in its header, so its assertions
 
 ## Run a bulk action
 
-`halogentest.CallBulkAction(browser, list, name, keys, input)` runs the selection bar's action on the records whose route keys are `keys`, a `[]any` of IDs or slugs. The page that the run goes back to holds each record's outcome, which `AssertOutcome(t, page, key, want)` checks: `schema.OutcomeSucceeded`, `OutcomeRejected` for a record that the run didn't run on, or `OutcomeFailed`. The handler decides which records it skips: Mark as shipped skips a delivered order, rather than the test leaving it out.
+`halogentest.CallBulkAction(browser, list, name, keys, input)` runs the selection bar's action on the records whose route keys are `keys`, a `[]any` of IDs or slugs. The page that the run goes back to shows its toast: `AssertNotified(t, page, status, title)` checks the counts in its title, and `AssertNotification(t, page, notification)` the whole toast, whose body names the records that the run left and why. Then read the records. The action decides which records it skips: Mark as shipped skips a delivered order, rather than the test leaving it out.
 
 ::include[../../../go/examples/shop/docs/testing/actions/tests/bulk_test.go#testing/actions/3]{meta='title="tests/mark_as_shipped_test.go"'}
 

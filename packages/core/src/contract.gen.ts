@@ -299,55 +299,10 @@ export interface ValidationErrors {
     [k: string]: string;
 }
 /**
- * What a bulk action's run did with one selected record.
- *
- * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
- * via the `definition` "Outcome".
- */
-export type Outcome = 'succeeded' | 'rejected' | 'failed' | 'notAttempted';
-
-/**
- * What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a bulk action's outcome, a select's option and recovery codes.
+ * What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a select's option and recovery codes.
  */
 export interface HalogenContractV1Flash {
     [k: string]: unknown;
-}
-/**
- * How a bulk action's run went on each selected record, which the page receives in the run's
- * flash as `bulkOutcome`, each selected route key once, in the order of the selection.
- *
- * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
- * via the `definition` "BulkOutcome".
- */
-export interface BulkOutcome {
-    /**
-     * The outcome of each selected record.
-     */
-    records: RecordOutcome[];
-}
-/**
- * How a bulk action's run went on one selected record.
- *
- * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
- * via the `definition` "RecordOutcome".
- */
-export interface RecordOutcome {
-    /**
-     * The record's route key, as the selection sent it.
-     */
-    key: string;
-    /**
-     * What the run did with the record.
-     */
-    outcome: Outcome;
-    /**
-     * Why the run rejected the record, failed on it or didn't attempt it, when it says.
-     */
-    reason?: string;
-    /**
-     * The record's title, when the run found the record.
-     */
-    title?: string;
 }
 /**
  * A save that another user's save overtook: nothing was written, and the form merges the record's
@@ -375,11 +330,6 @@ export interface Conflict {
  * via the `definition` "Flash".
  */
 export interface Flash {
-    /**
-     * How a bulk action's run went on each selected record, beside its toast, for what reads a
-     * run's outcome rather than its words, such as the test kit's `assert_outcome`.
-     */
-    bulkOutcome?: BulkOutcome;
     /**
      * The save that another save overtook, which the form merges.
      */
@@ -5282,6 +5232,13 @@ export type BulkSelection =
           except: string[];
       };
 /**
+ * What a bulk action's run did with one selected record.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "Outcome".
+ */
+export type Outcome = 'succeeded' | 'rejected' | 'failed' | 'notAttempted';
+/**
  * What the user may do to a record, as the `can` props name it.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
@@ -5304,7 +5261,7 @@ export type RecordKey = number | string;
 export type RecordVersion = number | string;
 
 /**
- * A record's values as the pages carry them, the keys and versions of records, and what each record of a page allows.
+ * A record's values as the pages carry them, the keys and versions of records, what each record of a page allows, and what a bulk action's run did with a record.
  */
 export interface HalogenContractV1Records {
     [k: string]: unknown;
@@ -5413,6 +5370,30 @@ export interface RecordGroup {
      * or none for the records without a value.
      */
     title: string | null;
+}
+/**
+ * How a bulk action's run went on one selected record.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "RecordOutcome".
+ */
+export interface RecordOutcome {
+    /**
+     * The record's route key, as the selection sent it.
+     */
+    key: string;
+    /**
+     * What the run did with the record.
+     */
+    outcome: Outcome;
+    /**
+     * Why the run rejected the record, failed on it or didn't attempt it, when it says.
+     */
+    reason?: string;
+    /**
+     * The record's title, when the run found the record.
+     */
+    title?: string;
 }
 /**
  * The URLs that a table's `record_url` gives its rows, by route key: none for a row that isn't a

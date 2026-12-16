@@ -65,7 +65,7 @@ pub(crate) async fn destroy<U: PanelUser>(
         let outcome = actions
             .run_bulk_action(&user, unlink, &keys, BTreeMap::new(), Map::new(), &related)
             .await?;
-        outcome.to_schema().records
+        outcome.to_schema()
     } else {
         let mut outcome = BulkOutcome::new(&keys);
         for key in &keys {
@@ -77,7 +77,7 @@ pub(crate) async fn destroy<U: PanelUser>(
             };
             outcome.set(key, None, record);
         }
-        outcome.to_schema().records
+        outcome.to_schema()
     };
     Ok(Json(json!({ "records": records, "data": null })).into_response())
 }

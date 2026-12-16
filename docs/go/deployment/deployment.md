@@ -52,7 +52,7 @@ SESSION_DRIVER=database
 | `APP_URL` | The public HTTPS URL. Links in emails and queued notifications start with it, and in production the application answers only its host and that host's subdomains. |
 | `QUEUE_CONNECTION` | A connection that workers read. The doctor reports a `sync` default outside development. |
 | `CACHE_STORE` | A store that every server and the console share, such as `database` or `redis`. It holds the throttles, the upload quotas, the one-time export links and the session lock. The default, `memory`, keeps each of them inside one process. |
-| `SESSION_DRIVER` | A server-side store, such as `database` or `redis`, whose writes the session lock puts in order. The default, `cookie`, keeps the session in the browser and takes no lock. |
+| `SESSION_DRIVER` | A server-side store, such as `database` or `redis`, whose writes the session lock puts in order. The default, `cookie`, keeps the session in the browser, which drops one over 4 KB, and takes no lock. The doctor flags it outside development. |
 | `SESSION_LIFETIME` | The minutes after which an [idle session](#run-one-write-of-a-session-at-a-time) ends, 120 unless set. |
 | `SESSION_DOMAIN` | For [tenant domains](../tenancy/domains.md), their parent domain, such as `.example.com`, so that one login serves them all. |
 | `BROADCAST_CONNECTION`, `REVERB_*` | The credentials that [Run realtime in production](realtime.md) lists, when the panel broadcasts. |

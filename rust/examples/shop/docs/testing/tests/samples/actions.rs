@@ -77,9 +77,8 @@ mod run_bulk_action {
     use app::admin::actions::MarkSelectedAsShipped;
     use app::admin::resources::OrderResource;
     use app::models::{Order, OrderStatus, User};
-    use halogen::Status;
-    use halogen::action::Outcome;
     use halogen::testing::prelude::*;
+    use halogen::{Notification, Status};
     use laravel::model::create;
     use laravel::testing::prelude::*;
 
@@ -101,9 +100,14 @@ mod run_bulk_action {
             .follow_redirects()
             .await
             .assert_halogen()
-            .assert_notified(Status::Warning, "Mark as shipped: done for 1, skipped 1.")
-            .assert_outcome(&pending.number, Outcome::Succeeded)
-            .assert_outcome(&delivered.number, Outcome::Rejected);
+            .assert_notification(
+                Notification::new("Mark as shipped: done for 1, skipped 1.")
+                    .body(format!(
+                        "{} skipped: Only a pending or processing order ships.",
+                        delivered.number
+                    ))
+                    .status(Status::Warning),
+            );
         assert_eq!(
             Order::find_or_fail(pending.id).await?.status,
             OrderStatus::Shipped

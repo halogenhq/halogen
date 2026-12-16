@@ -91,11 +91,11 @@ func (pg *resourcePages[U]) deletedToast(r *web.Request, key string) error {
 	return pg.offerUndo(r, toast, []string{key}, true, pg.manager == nil)
 }
 
-func (pg *resourcePages[U]) bulkToast(r *web.Request, a *bind.Action, outcome schema.BulkOutcome) error {
-	toast := pg.panel.bulkSummary(r, pg.panel.actionLabel(r, a), a.Builtin == bind.BuiltinDelete, outcome, a.Text(r.Context(), "successTitle", a.SuccessTitle), a.Text(r.Context(), "failureTitle", a.FailureTitle))
+func (pg *resourcePages[U]) bulkToast(r *web.Request, a *bind.Action, outcomes []schema.RecordOutcome) error {
+	toast := pg.panel.bulkSummary(r, pg.panel.actionLabel(r, a), a.Builtin == bind.BuiltinDelete, outcomes, a.Text(r.Context(), "successTitle", a.SuccessTitle), a.Text(r.Context(), "failureTitle", a.FailureTitle))
 	var keys []string
 	if a.Undoable || a.Builtin == bind.BuiltinDelete {
-		for _, result := range outcome.Records {
+		for _, result := range outcomes {
 			if result.Outcome == schema.OutcomeSucceeded {
 				keys = append(keys, result.Key)
 			}

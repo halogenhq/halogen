@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -23,9 +24,9 @@ func TestASelectionShipsItsOpenOrders(t *testing.T) {
 
 	keys := []any{pending.Number, delivered.Number}
 	list := halogentest.CallBulkAction(browser, "/admin/orders", "mark-selected-as-shipped", keys, nil)
-	halogentest.AssertNotified(t, list, schema.StatusWarning, "Mark as shipped: done for 1, skipped 1.")
-	halogentest.AssertOutcome(t, list, pending.Number, schema.OutcomeSucceeded)
-	halogentest.AssertOutcome(t, list, delivered.Number, schema.OutcomeRejected)
+	halogentest.AssertNotification(t, list, halogen.NewNotification("Mark as shipped: done for 1, skipped 1.").
+		Body(delivered.Number+" skipped: Only a pending or processing order ships.").
+		Status(schema.StatusWarning))
 	stored, err := model.Find[models.Order](client.Context(), pending.ID)
 	if err != nil {
 		t.Fatal(err)
