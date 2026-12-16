@@ -151,9 +151,7 @@ describe('the table’s chrome', () => {
         expect(row.classList).toContain('data-[state=selected]:bg-muted');
         expect(row.classList).toContain('hover:bg-(--row-hover)');
         expect(row.classList).not.toContain('hover:bg-muted/50');
-        expect(row.querySelector('td')?.classList).toContain(
-            'group-data-[state=selected]/row:inset-shadow-[2px_0_0_0_var(--primary)]',
-        );
+        expect(row.querySelector('td')?.classList).toContain('group-data-[state=selected]/row:inset-shadow-mark');
         const pinned = [...row.querySelectorAll<HTMLElement>('td[data-pinned]')];
         expect(pinned.map((cell) => cell.dataset.pinned)).toEqual(['start', 'start', 'end']);
         for (const cell of pinned) {

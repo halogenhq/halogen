@@ -75,7 +75,7 @@ export const SKELETON_ROWS = 5;
 // A checkbox is smaller than WCAG's 24px target, so its cell keeps that much space clear around it.
 // A selected row's mark: a bar in the primary at its start, as the current navigation item has.
 const SELECT_CELL =
-    'w-10 min-w-10 group-data-[state=selected]/row:inset-shadow-[2px_0_0_0_var(--primary)] rtl:group-data-[state=selected]/row:inset-shadow-[-2px_0_0_0_var(--primary)]';
+    'w-10 min-w-10 group-data-[state=selected]/row:inset-shadow-mark rtl:group-data-[state=selected]/row:inset-shadow-mark-rtl';
 
 const ALIGNMENTS: Record<Alignment, string> = {
     start: 'text-start',
