@@ -152,5 +152,5 @@ The user gets the painted shell, and the browser draws the page. Nothing on the 
 
 - How-to: [Deploy a panel](deployment.md)
 - Reference: [Console commands](../reference/commands.md)
-- Reference: [Production checklist](checklist.md)
+- Explanation: [Where a panel spends its time](../concepts/performance.md)
 - Reference: [The renderer's bundle](../../shared/renderer-contract.md)

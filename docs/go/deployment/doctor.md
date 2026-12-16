@@ -169,7 +169,7 @@ The table `coupons` doesn't exist: run its migration.
 
 ### A large table searched or counted on every page
 
-From 100,000 rows, review the search's index and pagination without a count. These are prompts: the doctor doesn't verify search indexes, and doesn't account for every search mode and count limit.
+From 100,000 rows, review the search's index, the actual plan and the [pagination mode](performance.md#count-large-lists-with-a-limit). These are prompts: the doctor doesn't verify search indexes, and doesn't account for every search mode and count limit.
 
 ```text
 `tags.name` is searched in 100000 rows, each of which a search reads: give it a trigram or full-text index.

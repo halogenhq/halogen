@@ -50,7 +50,7 @@ Your team still has to decide who may see cost and which orders can ship. Budget
 
 The [schema](../../shared/schema.md) lets the same renderer draw forms for both Halogen editions. You can change most fields in Go while keeping the browser controls that ship with the renderer. When you need a control the renderer doesn't draw, your team takes on its browser behavior and its integration with the schema.
 
-The Forge's [request benchmark](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/bench/bench_test.go) measures latency, query counts and response sizes for its own lists and operations. Use the same measures on your store's workflow before drawing conclusions about performance.
+The Forge's [request benchmark](../concepts/performance.md#the-benchmark) measures latency, query counts and response sizes for its own lists and operations. Use the same measures on your store's workflow before drawing conclusions about performance.
 
 ## See also
 
