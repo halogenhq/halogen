@@ -1,4 +1,3 @@
-import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { dts } from 'rolldown-plugin-dts';
 import { defineConfig } from 'vite';
@@ -11,7 +10,8 @@ const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.depen
 
 export default defineConfig({
     publicDir: false,
-    plugins: [react(), dts()],
+    // React's plugin only adds Fast Refresh, and would strip the declarations too.
+    plugins: [dts()],
     // The declarations, which Oxc would strip. The option replaces Vite's own list, which is of JavaScript files.
     oxc: { exclude: [/\.js$/, /\.d\.ts$/] },
     resolve: {
