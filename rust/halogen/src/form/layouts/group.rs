@@ -143,7 +143,9 @@ mod tests {
     use serde_json::{Map, Value, json};
 
     use super::*;
-    use crate::form::{Form, FormComponent, FormComponentSpec, Operation, Section, TextInput, Toggle, field};
+    use crate::form::{
+        FieldAccess, Form, FormComponent, FormComponentSpec, Operation, Section, TextInput, Toggle, field,
+    };
     use crate::model_column::fixtures::Post;
 
     fn object(value: Value) -> Map<String, Value> {

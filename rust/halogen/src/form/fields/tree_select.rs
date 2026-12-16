@@ -22,11 +22,11 @@ const TREE_OPTIONS_LIMIT: u64 = 1000;
 /// Select::tree(Category::parent_id, Category::name, Category::parent_id).ignore_record()
 /// ```
 pub struct TreeSelect<M, V, R> {
-    spec: TreeSelectSpec,
+    pub(super) spec: TreeSelectSpec,
     model: PhantomData<fn() -> (M, V, R)>,
 }
 
-struct TreeSelectSpec {
+pub(super) struct TreeSelectSpec {
     pub(super) field: Field,
     expanded: bool,
 }

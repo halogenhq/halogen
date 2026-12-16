@@ -504,7 +504,7 @@ mod tests {
     #[test]
     fn a_lazy_sections_key_is_its_heading_by_the_contracts_naming_rule() {
         let section = Section::<dyn InfolistComponent<Post>>::new("Stars on GitHub").lazy();
-        assert_eq!(section.lazy.as_deref(), Some("stars-on-git-hub"));
+        assert_eq!(section.spec.lazy.as_deref(), Some("stars-on-git-hub"));
     }
 
     #[test]

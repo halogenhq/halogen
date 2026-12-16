@@ -15,6 +15,17 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: halogen
+            first: cargo check -p halogen --features laravel-rust/database-postgres --profile ci --locked
+            second: cargo check -p halogen --tests --features laravel-rust/database-postgres --profile ci --locked --keep-going
+          - name: demo
+            first: cargo check -p halogen-demo --lib --profile ci --locked
+            second: cargo check -p halogen-macros --tests --profile ci --locked --keep-going
+    name: check (${{ matrix.name }})
     permissions:
       contents: read
     env:
@@ -31,7 +42,6 @@ jobs:
         with:
           cache: tests
           save: 'false'
-      - run: cargo check -p halogen --features laravel-rust/database-postgres --profile ci --locked
-      - run: cargo check -p halogen --tests --features laravel-rust/database-postgres --profile ci --locked --keep-going
-      - run: cargo check -p halogen-macros --tests --profile ci --locked --keep-going
-      - run: cargo check -p halogen-demo --lib --profile ci --locked
+      - run: ${{ matrix.first }}
+      - run: ${{ matrix.second }}
+        if: ${{ !cancelled() }}

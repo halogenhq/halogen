@@ -739,7 +739,7 @@ mod tests {
 
     use super::*;
     use crate::entries::TextEntry;
-    use crate::form::{FileUpload, FormComponentSpec, Operation, TextInput};
+    use crate::form::{FileUpload, Form, FormComponentSpec, Operation, TextInput};
     use crate::model_column::fixtures::{Comment, Post, User};
 
     impl HasQuery for Comment {

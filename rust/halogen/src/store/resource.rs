@@ -412,7 +412,7 @@ impl<R: StoreResource> StoreParts<R> {
                 let access = infolist
                     .access_on(
                         user,
-                        &read.record(),
+                        read.record(),
                         &[&self.record_actions, &self.view_actions],
                         version.as_ref(),
                     )
@@ -423,12 +423,12 @@ impl<R: StoreResource> StoreParts<R> {
                     .flatten()
                     .filter_map(|key| Some((key.to_owned(), attributes.get(key)?.clone())))
                     .collect();
-                let entries = infolist.entry_states(&read.record(), &attributes, &access).await?;
+                let entries = infolist.entry_states(read.record(), &attributes, &access).await?;
                 let lazy_sections = infolist.lazy_sections(&access);
                 (Value::Object(shown), entries, Some(access), lazy_sections)
             }
             _ => {
-                let entries = self.form().entry_states(operation, &read.record(), &attributes)?;
+                let entries = self.form().entry_states(operation, read.record(), &attributes)?;
                 let mut shown = self.edit_record(record, &schema)?;
                 if let (Some(version), Value::Object(shown)) = (&version, &mut shown) {
                     shown.insert("version".to_owned(), version.clone());

@@ -449,7 +449,7 @@ mod tests {
             )
             .step(Step::new("Publish").schema((Toggle::new(Post::PUBLISHED),))),)),));
         assert_eq!(
-            form.spec.steps().map(Step::label).collect::<Vec<_>>(),
+            form.spec.steps().map(StepSpec::label).collect::<Vec<_>>(),
             ["Write", "Publish"]
         );
 
@@ -461,7 +461,7 @@ mod tests {
             form.spec
                 .steps()
                 .filter(|step| step.is_validated_by(&reach, &only(names)))
-                .map(Step::label)
+                .map(StepSpec::label)
                 .collect::<Vec<_>>()
         };
         assert_eq!(validated(Operation::Create, &["title", "body"]), ["Write"]);

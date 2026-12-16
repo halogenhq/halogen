@@ -247,7 +247,7 @@ impl RichEditorPlugin for Callouts {
 }
 
 fn rules_of<V>(editor: &RichEditor<Post, V>) -> std::sync::RwLockReadGuard<'_, Rules> {
-    editor.rules.read().unwrap()
+    editor.spec.rules.read().unwrap()
 }
 
 #[test]

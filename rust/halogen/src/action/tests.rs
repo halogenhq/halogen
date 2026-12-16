@@ -1241,7 +1241,7 @@ fn a_modal_checks_a_unique_value_in_the_table_that_unique_in_names() {
     use crate::model_column::fixtures::{Post, User};
 
     let form = crate::form::Form::<Post>::new().components((TextInput::new(Post::TITLE).unique_in(User::EMAIL),));
-    super::run::check_modal("invite", Some(&form));
+    super::run::check_modal("invite", Some(&form.into()));
 }
 
 #[test]
@@ -1250,7 +1250,7 @@ fn a_modal_refuses_a_unique_value_with_no_table_to_check() {
     use crate::model_column::fixtures::Post;
 
     let form = crate::form::Form::<Post>::new().components((TextInput::new(Post::TITLE).unique(),));
-    super::run::check_modal("invite", Some(&form));
+    super::run::check_modal("invite", Some(&form.into()));
 }
 
 #[test]

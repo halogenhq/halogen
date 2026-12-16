@@ -498,7 +498,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::form::{Fieldset, FormActions, FormComponent, TextInput};
+    use crate::form::{Fieldset, Form, FormActions, FormComponent, TextInput};
     use crate::model_column::fixtures::Post;
     use crate::schema::Derive;
 

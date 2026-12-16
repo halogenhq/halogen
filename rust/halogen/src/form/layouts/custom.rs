@@ -112,7 +112,7 @@ mod tests {
 
     use super::*;
     use crate::entries::{Infolist, TextEntry};
-    use crate::form::{Form, Operation, TextInput, Toggle, field};
+    use crate::form::{FieldAccess, Form, Operation, TextInput, Toggle, field};
     use crate::model_column::fixtures::Post;
 
     fn postcard<C: LayoutChild + ?Sized>() -> HostLayout<C> {

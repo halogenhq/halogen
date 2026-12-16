@@ -47,7 +47,7 @@ use halogen::widgets::{
     ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Interval, Stat, TrendValue, Widgets,
 };
 use halogen::{
-    ActionDefinition, ActionResult, Badge, BulkAction, Color, Dashboard, HasLabel, HasOptions, HasRelation, Icon,
+    ActionDefinition, ActionResult, Badge, BulkAction, Color, Dashboard, ErasedRecord, HasLabel, HasOptions, HasRelation, Icon,
     ModelResource, PanelPage, RecordAbility, ResourcePage, RowPatch, SoftDeletes, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
@@ -2278,7 +2278,7 @@ fn tables() -> Vec<Built> {
             // The resource sets these beside its table, as `#[halogen::resource]` does; no builder sets the
             // reserved `live` yet.
             table.toolbar_actions = BulkActions::<Posts>::new().add_import().add_export().to_schema();
-            table.importer = Some(import.to_schema(&form));
+            table.importer = Some(import.importer().to_schema(&form.into()));
             table.live = Some(schema::Live { auto: false });
             table
         }),
