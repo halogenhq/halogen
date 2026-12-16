@@ -2622,7 +2622,7 @@
     {
      "depth": 2,
      "heading": "Choose declarations and placement",
-     "markdown": "`Title` gives the tab's text, the relation's name in title case by default. `RecordTitleAttribute` names the column that identifies one related record, which **Attach** and **Associate** show and search. `Icon` sets the tab's icon.\n\n`ModelLabel` and `PluralModelLabel` on the manager's table change the words for one record and several, such as the Create action's **New order**. Words give the plural too; a catalog's label needs both.\n\nThe manager holds its own form, rules, mutations, write hooks, form lock, toasts and replaced writes, with the signatures of a resource's: `RulesFunc`, `MutateBeforeCreate`, `BeforeSave`, `FormLockedFunc`, `SavedNotificationFunc`, `CreateRecordFunc` and the rest. The related resource's hooks don't run on its writes.\n\nKeep infolists, scopes, navigation and global search on the related resource: `RelationManager` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children."
+     "markdown": "`Title` gives the tab's text, the relation's name in title case by default. `RecordTitleAttribute` names the column that identifies one related record, which **Attach** and **Associate** show and search. `Icon` sets the tab's icon.\n\n`ModelLabel` and `PluralModelLabel` on the manager's table change the words for one record and several, such as the Create action's **New order**. Words give the plural too; a catalog's label needs both.\n\nThe manager holds its own form, rules, mutations, write hooks, form lock, toasts and replaced writes, with the signatures of a resource's: `RulesFunc`, `MutateBeforeCreate`, `BeforeSave`, `FormLockedFunc`, `SavedNotificationFunc`, `CreateRecordFunc` and the rest. The related resource's hooks don't run on its writes. A relationship select in its form searches its options and opens the table of `TableSelect`. The boot refuses the [option forms](../forms/relationship-select.md#create_option_form) there, which the related resource's own form can have.\n\nKeep infolists, scopes, navigation and global search on the related resource: `RelationManager` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children."
     },
     {
      "depth": 2,
@@ -5206,7 +5206,7 @@
     {
      "depth": 2,
      "heading": "Creating and editing the related record",
-     "markdown": "The related resource authorizes each modal and saves through its validation, hooks and events. A user whom it refuses sees no button, and a direct request gets `403`. The form of a resource opens these modals. The boot refuses them in a page's form, in a repeater's or a builder's item, among a dashboard's filters and in an action's modal."
+     "markdown": "The related resource authorizes each modal and saves through its validation, hooks and events. A user whom it refuses sees no button, and a direct request gets `403`. The form of a resource opens these modals. The boot refuses them in the form of a page or a relation manager, in a repeater's or a builder's item, among a dashboard's filters and in an action's modal."
     },
     {
      "depth": 3,
@@ -5231,7 +5231,7 @@
     {
      "depth": 3,
      "heading": "Selection from a table",
-     "markdown": "`TableSelect` adds a button that opens the related resource's table in a dialog:\n\n```go title=\"admin/orders.go\"\n\n// CustomerTableForm chooses the customer from the customers' table too.\nfunc CustomerTableForm(o *models.Order) *form.Form {\n\treturn form.New(\n\t\tform.NewSelect(&o.CustomerID).Relationship(&o.Customer, \"name\").TableSelect(),\n\t)\n}\n\n```\n\nThe rows are the select's own choices, under the customer resource's policy and scope and the select's `QueryFunc`. The dialog has the table's columns, search, filters, tabs, sort and pages, without its actions, groups and trash filter. A single select replaces its choice, and a select of several keeps the rows chosen on other pages, up to `MaxItems`. **Choose** writes the selection to the field, and **Cancel** leaves it as it was.\n\nThe button shows to users who may list the related records and change the field. The boot refuses `TableSelect` without a relationship, and wherever it refuses the option forms above.\n\n[`Select.TableSelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.TableSelect)"
+     "markdown": "`TableSelect` adds a button that opens the related resource's table in a dialog:\n\n```go title=\"admin/orders.go\"\n\n// CustomerTableForm chooses the customer from the customers' table too.\nfunc CustomerTableForm(o *models.Order) *form.Form {\n\treturn form.New(\n\t\tform.NewSelect(&o.CustomerID).Relationship(&o.Customer, \"name\").TableSelect(),\n\t)\n}\n\n```\n\nThe rows are the select's own choices, under the customer resource's policy and scope and the select's `QueryFunc`. The dialog has the table's columns, search, filters, tabs, sort and pages, without its actions, groups and trash filter. A single select replaces its choice, and a select of several keeps the rows chosen on other pages, up to `MaxItems`. **Choose** writes the selection to the field, and **Cancel** leaves it as it was.\n\nThe button shows to users who may list the related records and change the field. The form of a resource or a relation manager opens the table: the boot refuses `TableSelect` wherever else it refuses the option forms above, and without a relationship.\n\n[`Select.TableSelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.TableSelect)"
     },
     {
      "depth": 2,
@@ -18074,8 +18074,8 @@
     },
     {
      "depth": 3,
-     "heading": "An option form on a page",
-     "markdown": "```text\nhalogen: the admin panel's receive-stock page: its form can't open a modal from the category_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect\n```\n\nDrop the setters from the select, which still searches its options as the user types. A resource's form alone opens an option form or the related resource's table. The boot refuses them in a schema page's and a record page's form, among a dashboard's filters, in an action's modal and in the items of a repeater or a builder. Create and edit the related records on their resource's pages."
+     "heading": "An option form outside a resource's form",
+     "markdown": "```text\nhalogen: the admin panel's receive-stock page: its form can't open a modal from the category_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect\n```\n\n```text\nhalogen: the admin panel's suppliers resource's products relation manager: its form can't open an option form from the category_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith and EditOptionForm\n```\n\nDrop the setters from the select, which still searches its options as the user types. A resource's form alone opens an option form. The related resource's table, from `TableSelect`, opens in a relation manager's form too. The boot refuses both in a schema page's and a record page's form, among a dashboard's filters, in an action's modal and in the items of a repeater or a builder. Create and edit the related records on their resource's pages."
     },
     {
      "depth": 3,

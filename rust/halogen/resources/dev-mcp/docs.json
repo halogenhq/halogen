@@ -2663,7 +2663,7 @@
     {
      "depth": 2,
      "heading": "Choose declarations and placement",
-     "markdown": "`title` on `#[halogen::relation_manager]` gives the tab's text, the relationship's name in title case by default. `record_title_attribute` names the column that identifies one related record.\n\n`Table::model_label` and `Table::plural_model_label` in the manager's `table` change the words for one record and several. Give both when the singular comes from a catalog.\n\nThe attribute also takes the relationship, the icon, the foreign key, the user, the input, the version, the projection and the transaction settings. The manager's hooks hold its own rules, mutations, write hooks, form lock, toasts and replacement writes, with the signatures of a resource's.\n\nKeep infolists, scopes, navigation and global search on the related resource: `RelationManagerHooks` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children."
+     "markdown": "`title` on `#[halogen::relation_manager]` gives the tab's text, the relationship's name in title case by default. `record_title_attribute` names the column that identifies one related record.\n\n`Table::model_label` and `Table::plural_model_label` in the manager's `table` change the words for one record and several. Give both when the singular comes from a catalog.\n\nThe attribute also takes the relationship, the icon, the foreign key, the user, the input, the version, the projection and the transaction settings. The manager's hooks hold its own rules, mutations, write hooks, form lock, toasts and replacement writes, with the signatures of a resource's. A relationship select in its form searches its options and opens the table of `table_select`. The boot check refuses the [option forms](../forms/relationship-select.md#create_option_form) there, which the related resource's own form can have.\n\nKeep infolists, scopes, navigation and global search on the related resource: `RelationManagerHooks` has none of them, nor redirects. Choose a [relation page](record-pages.md) for a list of its own, or a [nested resource](nested-resources.md) for full pages of the children."
     },
     {
      "depth": 2,
@@ -5410,7 +5410,7 @@
     {
      "depth": 2,
      "heading": "Creating and editing the related record",
-     "markdown": "The related resource authorizes each modal and saves through its rules, hooks and write events. A denied operation has no button and a direct request returns `403`."
+     "markdown": "The related resource authorizes each modal and saves through its rules, hooks and write events. A denied operation has no button and a direct request returns `403`. A resource's form opens these modals. The boot check refuses them in the form of a page or a relation manager, in an item of a repeater or a builder, among a dashboard's filters and in an action's modal."
     },
     {
      "depth": 3,
@@ -5435,7 +5435,7 @@
     {
      "depth": 3,
      "heading": "Selection from a table",
-     "markdown": "`table_select` takes the customer resource and adds a button that opens its table in a dialog:\n\n```rs title=\"src/admin/resources/orders.rs\"\nSelect::relationship(Order::customer_id, Customer::name)\n    .table_select::<CustomerResource>(),\n```\n\nThe rows are the select's own choices, under the customer resource's policy and scope and the select's `query_with`. The dialog has the table's columns, search, filters, tabs, sort and pages, without its actions, groups and trash filter. A single select replaces its choice, and a select of several keeps the rows chosen on other pages, up to `max_items`. **Choose** writes the selection to the field, and **Cancel** leaves it as it was.\n\nThe button shows to users who may list the related records and change the field. A select opens its table in a resource's form alone: the boot check refuses it in a page's form, in an item of a repeater or a builder, among a dashboard's filters and in an action's modal.\n\n[`table_select` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.table_select)"
+     "markdown": "`table_select` takes the customer resource and adds a button that opens its table in a dialog:\n\n```rs title=\"src/admin/resources/orders.rs\"\nSelect::relationship(Order::customer_id, Customer::name)\n    .table_select::<CustomerResource>(),\n```\n\nThe rows are the select's own choices, under the customer resource's policy and scope and the select's `query_with`. The dialog has the table's columns, search, filters, tabs, sort and pages, without its actions, groups and trash filter. A single select replaces its choice, and a select of several keeps the rows chosen on other pages, up to `max_items`. **Choose** writes the selection to the field, and **Cancel** leaves it as it was.\n\nThe button shows to users who may list the related records and change the field. A select opens its table in the form of a resource or a relation manager: the boot check refuses it wherever else it refuses the option forms above.\n\n[`table_select` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.table_select)"
     },
     {
      "depth": 2,
@@ -18705,8 +18705,8 @@
     },
     {
      "depth": 3,
-     "heading": "An option form on a page",
-     "markdown": "```text\nProductResource's record page `shelf` can't show `category_id`: a page serves no option form: create and edit the record on its resource's pages\n```\n\n```text\nProductResource's record page `shelf` can't show `category_id`: a page serves no table to choose from: drop `table_select`, and let the select search its options\n```\n\nRemove `create_option_form`, `create_option_form_with`, `edit_option_form` and `table_select` from the page's selects. A resource's form alone opens an option form or the related resource's table."
+     "heading": "An option form outside a resource's form",
+     "markdown": "```text\nProductResource's record page `shelf` can't show `category_id`: a page serves no option form: create and edit the record on its resource's pages\n```\n\n```text\nProductResource's record page `shelf` can't show `category_id`: a page serves no table to choose from: drop `table_select`, and let the select search its options\n```\n\n```text\nProductsRelationManager's form opens no option form: drop `create_option_form` and `edit_option_form` from its `category_id` select, which the resource's form can have\n```\n\nRemove `create_option_form`, `create_option_form_with` and `edit_option_form` from the select, which still searches its options as the user types. A resource's form alone opens an option form. The related resource's table, from `table_select`, opens in a relation manager's form too. The boot refuses both in a page's form, among a dashboard's filters, in an action's modal and in the items of a repeater or a builder. Create and edit the related records on their resource's pages."
     },
     {
      "depth": 3,
