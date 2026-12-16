@@ -361,6 +361,34 @@ impl<R: ModelResource> Actions<R> {
         Ok(states)
     }
 
+    // The action named `name` as the place shows it to `user`, with its state on `record`: the policy answers for no
+    // other action of the place.
+    pub(crate) async fn entry_action(
+        &self,
+        user: &R::User,
+        record: &R::Model,
+        name: &str,
+        version: Option<&Value>,
+    ) -> laravel::Result<Option<schema::EntryAction>> {
+        if let Some(action) = self.record_less().find(|action| action.name() == name) {
+            return Ok(Some(schema::EntryAction {
+                action: action.schema_with(&action.access(user).await?),
+                state: action.page_state(user).await?,
+            }));
+        }
+        let Some(action) = self.actions().find(|action| action.name() == name) else {
+            return Ok(None);
+        };
+        let mut state = action.record_state(user, record).await?;
+        if let Some(state) = state.as_mut().filter(|_| action.requires_version) {
+            state.version = version.cloned();
+        }
+        Ok(Some(schema::EntryAction {
+            action: action.schema_with(&action.access(user).await?),
+            state,
+        }))
+    }
+
     /// Whether an action of the place runs on the record as the user saw it (see
     /// [`ActionDefinition::requires_version`]), so that its state carries the record's version.
     ///

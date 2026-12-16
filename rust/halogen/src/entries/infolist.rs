@@ -491,7 +491,7 @@ struct Places<'a, R: ModelResource> {
     record: &'a R::Model,
     places: &'a [&'a Actions<R>],
     version: Option<&'a Value>,
-    found: Option<Vec<(schema::Action, Option<schema::RecordActionState>)>>,
+    found: BTreeMap<&'static str, schema::EntryAction>,
 }
 
 impl<'a, R: ModelResource> Places<'a, R> {
@@ -501,7 +501,7 @@ impl<'a, R: ModelResource> Places<'a, R> {
             record,
             places,
             version,
-            found: None,
+            found: BTreeMap::new(),
         }
     }
 
@@ -515,11 +515,10 @@ impl<'a, R: ModelResource> Places<'a, R> {
             Some(SuffixAction::Shown(action)) => return Ok(Some(*action)),
             Some(SuffixAction::Named(name)) => name,
         };
-        if self.found.is_none() {
-            self.found = Some(resource_actions(self.user, self.record, self.places, self.version).await?);
+        if let Some(action) = self.found.get(name) {
+            return Ok(Some(action.clone()));
         }
-        let found = self.found.iter().flatten().find(|(schema, _)| schema.name == name);
-        let Some((schema, state)) = found else {
+        let Some(action) = self.find(name).await? else {
             return Err(laravel::abort_with(
                 500,
                 format!(
@@ -529,32 +528,19 @@ impl<'a, R: ModelResource> Places<'a, R> {
                 ),
             ));
         };
-        Ok(Some(schema::EntryAction {
-            action: schema.clone(),
-            state: state.clone(),
-        }))
+        self.found.insert(name, action.clone());
+        Ok(Some(action))
     }
-}
 
-async fn resource_actions<R: ModelResource>(
-    user: &R::User,
-    record: &R::Model,
-    places: &[&Actions<R>],
-    version: Option<&Value>,
-) -> laravel::Result<Vec<(schema::Action, Option<schema::RecordActionState>)>> {
-    let mut found = Vec::new();
-    for place in places {
-        let mut states = place.states(user, record).await?;
-        if let Some(version) = version {
-            place.set_version(&mut states, version);
-        }
-        for item in place.schema_for(user).await? {
-            for action in item.actions() {
-                found.push((action.clone(), states.remove(&action.name)));
+    async fn find(&self, name: &str) -> laravel::Result<Option<schema::EntryAction>> {
+        for place in self.places {
+            let found = place.entry_action(self.user, self.record, name, self.version).await?;
+            if found.is_some() {
+                return Ok(found);
             }
         }
+        Ok(None)
     }
-    Ok(found)
 }
 
 pub(crate) fn entry_schema_for<M, E>(entry: &E, access: &InfolistAccess) -> Option<schema::Component>
