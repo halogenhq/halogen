@@ -77,7 +77,7 @@ use crate::form::{FieldAccess, FormData, FormValue, Operation, OptionFormGrant};
 use crate::http::memo;
 use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
-use crate::resource::Asker;
+use crate::resource::{Asker, UserTable};
 use crate::schema;
 use crate::{PanelUser, Resource};
 

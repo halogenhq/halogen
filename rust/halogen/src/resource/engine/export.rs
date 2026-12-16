@@ -11,7 +11,7 @@ use super::records::Records;
 use super::search::{filtered, with_keys, without_keys};
 use crate::export::{CHUNK_SIZE, Export, ExportRequest, ExportSpec, QueuedExport};
 use crate::macro_support::validate_filters;
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, ErasedRecord};
 use crate::table::TableSpec;
 use crate::trace::Trace;
 
@@ -44,7 +44,7 @@ pub fn export<'a>(
             sort,
             action.row_cap(),
         );
-        let attributes = move |record: &_| model.shown_attributes(record, &shown);
+        let attributes = move |record: &ErasedRecord<'_>| model.shown_attributes(record, &shown);
         Ok(action.prepare((sheet, format), rows, request, pages, attributes))
     })
 }
@@ -87,7 +87,7 @@ pub fn export_chunk<'a>(
             slug: engine.slug().to_owned(),
         };
         let pages = frozen_pages(pages, export.keys(chunk).await?);
-        let attributes = move |record: &_| model.shown_attributes(record, &shown);
+        let attributes = move |record: &ErasedRecord<'_>| model.shown_attributes(record, &shown);
         export.write_part(chunk, sheet, pages, attributes).await
     })
 }

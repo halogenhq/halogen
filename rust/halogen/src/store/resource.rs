@@ -40,6 +40,7 @@ use crate::resource::{
     ResourceSchema, ResourceTenancy, ResourceWrites,
 };
 use crate::schema::{self, BuiltinActionName, Icon, Version, Width, props::ColumnSummaries};
+use crate::table::columns::image_column::resolve_image_urls;
 use crate::table::{LazyStates, RecordUrl, Row, SortDirection, SourceQuery, TableAccess, TableSource, TableSpec};
 use crate::trace::Trace;
 use crate::{ModelResource, PanelUser, RecordAbility, Resource, ResourcePage};
@@ -597,7 +598,7 @@ impl<R: StoreResource> StoreParts<R> {
                 })
             }
         };
-        crate::macro_support::resolve_image_urls(&table, &mut records, <R::Model as Row>::KEY, &index.can).await?;
+        resolve_image_urls(&table, &mut records, <R::Model as Row>::KEY, &index.can).await?;
         table.render_values(&mut records);
         index.record_icon_nodes = table.record_icon_nodes(&records, &index.record_actions);
         index.records = records;

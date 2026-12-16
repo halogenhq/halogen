@@ -24,7 +24,8 @@ pub fn global_searched<'a>(
     Box::pin(async move {
         let records = trashed_scope(model, records, None);
         let mode = table.matching_search_mode();
-        let (related, own): (Vec<_>, Vec<_>) = columns.iter().partition(|column| column.relation().is_some());
+        let (related, own): (Vec<&GlobalSearchColumn>, Vec<&GlobalSearchColumn>) =
+            columns.iter().partition(|column| column.relation().is_some());
         // The engine matches a term in every text field of the model's index, so the search asks it only when each of
         // those is a column that the user may search, and otherwise searches the columns.
         let engine_fields = table.engine_text_fields();

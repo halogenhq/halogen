@@ -21,7 +21,7 @@ impl RelatedTrash {
     pub(crate) async fn read(model: &ModelFacts, viewer: &dyn Viewer) -> laravel::Result<Self> {
         let mut read = Vec::new();
         let mut trash = Vec::new();
-        for name in model.relation_columns().iter().map(|column| column.relation()) {
+        for name in model.relation_columns.iter().map(|column| column.relation()) {
             if read.contains(&name) {
                 continue;
             }

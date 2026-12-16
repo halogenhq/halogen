@@ -35,7 +35,7 @@ pub struct ModelFacts {
     record: Box<dyn RecordFacts>,
     columns: Vec<ColumnFact>,
     relations: Vec<RelationFact>,
-    relation_columns: Vec<RelationColumn>,
+    pub(crate) relation_columns: Vec<RelationColumn>,
 }
 
 struct FieldFact {
@@ -93,37 +93,37 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr>> RecordFacts for Of<M> {
     }
 
     fn parse_key(&self, text: &str) -> Option<Expr> {
-        parse_key::<M::Key>(text).ok().map(db::expr)
+        parse_key::<<M as Model>::Key>(text).ok().map(db::expr)
     }
 
     fn key(&self, value: &Value) -> Option<Expr> {
-        decode_key::<M::Key>(value).map(db::expr)
+        decode_key::<<M as Model>::Key>(value).map(db::expr)
     }
 
     fn key_text(&self, value: &Value) -> Option<String> {
-        decode_key::<M::Key>(value).map(|key| key.to_string())
+        decode_key::<<M as Model>::Key>(value).map(|key| key.to_string())
     }
 
     fn row_key_text(&self, row: &Row, column: &str) -> laravel::Result<String> {
-        let key: M::Key = row.try_get(column)?;
+        let key: <M as Model>::Key = row.try_get(column)?;
         Ok(key.to_string())
     }
 
     fn keys(&self, texts: &[String]) -> Option<Vec<Expr>> {
         let keys = texts
             .iter()
-            .map(|text| parse_key::<M::Key>(text).ok())
+            .map(|text| parse_key::<<M as Model>::Key>(text).ok())
             .collect::<Option<HashSet<_>>>()?;
         Some(keys.into_iter().map(db::expr).collect())
     }
 
     fn get_keys(&self, keys: &Builder) -> BoxFuture<'static, Vec<Value>> {
-        let keys = keys.get::<M::Key>();
+        let keys = keys.get::<<M as Model>::Key>();
         Box::pin(async move { Ok(keys.await?.iter().map(serde_json::to_value).collect::<Result<_, _>>()?) })
     }
 
     fn stream_keys(&self, keys: &Builder) -> BoxStream<'static, laravel::Result<Value>> {
-        let keys = keys.cursor::<M::Key>();
+        let keys = keys.cursor::<<M as Model>::Key>();
         Box::pin(keys.map(|key| Ok(serde_json::to_value(key?)?)))
     }
 
@@ -350,11 +350,7 @@ impl ModelFacts {
     }
 
     pub(crate) fn relation(&self, name: &str) -> Option<&RelationFact> {
-        self.relations.iter().find(|relation| relation.name == name)
-    }
-
-    pub(crate) fn relation_columns(&self) -> &[RelationColumn] {
-        &self.relation_columns
+        self.relations.iter().find(|relation| relation.name() == name)
     }
 
     // `query` with the relations of the relation columns that `shown` names, or their aggregates, without the related
