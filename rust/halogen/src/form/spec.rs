@@ -8,7 +8,7 @@ use super::{Field, FieldAccess, StepSpec, format_items, json_schema};
 use crate::action::form_action::FormActionEntry;
 #[cfg(feature = "dev-mcp")]
 use crate::dev_mcp::{ComponentAbility, Decides};
-use crate::entries::{EntrySpec, entry_states};
+use crate::entries::{EntrySpec, InfolistAccess, entry_states};
 use crate::resource::{BoxFuture, DeclarationId, ErasedRecord};
 use crate::schema::{self, Operation, Responsive, Visibility, Width};
 
@@ -124,7 +124,7 @@ impl FormSpec {
         attributes: &Map<String, Value>,
     ) -> laravel::Result<schema::EntryStates> {
         let entries = self.components.iter().flat_map(|component| component.entries());
-        entry_states(entries, operation, record, attributes)
+        entry_states(entries, operation, record, attributes, &InfolistAccess::default())
     }
 
     pub(crate) fn entry_names(&self) -> impl Iterator<Item = &'static str> {

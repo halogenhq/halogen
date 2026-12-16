@@ -84,6 +84,11 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         fields.any(|field| field.name() == name && field.formats_state())
     }
 
+    fn computed_entries(&self) -> Vec<Vec<&'static str>> {
+        let infolists = self.parts.infolist.iter().chain(self.parts.table.expansion());
+        infolists.flat_map(InfolistSpec::computed_paths).collect()
+    }
+
     fn revision(&self) -> laravel::Result<Arc<str>> {
         self.parts.revisions.current(|| {
             let every_column = self.parts.table.for_access(&Default::default());

@@ -9,6 +9,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A Go panel without a home dashboard boots with a plugin that adds a widget, and shows none, as a Rust panel does.
 - `runPluginElements` runs under Vitest from the published `@halogenhq/conformance`. Node refused the package's import of the `en` catalog, so a plugin's element cases failed before the first one.
 
+### Security
+
+An answer can lose a field that it had in 0.4.0, its key included, for a user from whom some part of the panel hides it. A script or an AI client that counts on the key has to allow for its absence.
+
+- In Rust, the `visible_for` and `visible_with` of an entry in a `RepeatableEntry`, and of a layout there, apply, and a hidden entry takes its table's column along. The View page, a row's expansion, an action's modal, the HTTP API and the MCP server sent such an entry to everyone who may view the record.
+- In Rust, the HTTP API's record and the MCP server's `get-record` leave out the fields that the form hides from the user, on a resource without an infolist.
+- In Rust, a resource's `representation` for the HTTP API leaves out a field that a table's column or an entry of a row's expansion hides from the user.
+- In Rust, a `representation`, and a record read through an access with `without_fields`, leave out the fields of a list's items that a repeater, a builder or a `RepeatableEntry` hides from the user.
+- In Rust, what one part of the panel hides from the user, the form, the table, a row's expansion or the View page, leaves a `representation` and a record's timeline though another part shows it. That is stricter than 0.4.0, which kept such a field.
+- In Rust, a record read through an access with `without_fields` leaves out a column whose name an entry or a table's column computes, such as a masked value, for every user, and so do the items of a list whose `RepeatableEntry` computes a field's name. It sent the column's and the item's own.
+- In Rust, the MCP server's `get-record` leaves out of `related` the record of a relationship field that the panel hides from the user.
+
 ## [0.4.0] - 2026-12-17
 
 [Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).

@@ -932,9 +932,18 @@ impl<R: StoreResource> ResourceNavigation<R::User> for R {
 impl<R: StoreResource> ResourceSchema<R::User> for R {
     // A store's columns hold what their closures read, whose types it doesn't name.
     fn attribute_schema(&self, name: &str) -> Option<Schema> {
-        let mut columns = self.parts().table().iter_columns();
-        let is_computed = columns.any(|column| column.name() == name && column.is_computed());
+        let parts = self.parts();
+        let mut columns = parts.table().iter_columns();
+        let entries = parts.declaration.infolist.iter().flat_map(InfolistSpec::all_entries);
+        let is_computed = columns.any(|column| column.name() == name && column.is_computed())
+            || entries.into_iter().any(|shown| shown.entry.computes(name));
         (!is_computed).then(json_schema::any)
+    }
+
+    fn computed_entries(&self) -> Vec<Vec<&'static str>> {
+        let parts = self.parts();
+        let infolists = parts.declaration.infolist.iter().chain(parts.table().expansion());
+        infolists.flat_map(InfolistSpec::computed_paths).collect()
     }
 
     fn declared(&self) -> schema::Resource {
