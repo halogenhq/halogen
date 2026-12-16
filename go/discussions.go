@@ -8,7 +8,6 @@ import (
 	"slices"
 	"time"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
 	"go.laravel.com/mail"
@@ -24,13 +23,11 @@ import (
 // DiscussionStore is the table of the panel's discussions, which package
 // discussions implements over the application's database: the messages of
 // one context, a record of a resource or a page, and the users who write and
-// read them. A key is a user's key as text. An application that implements
-// its own registers discussions.NewChannel once, which delivers the
-// messages' notifications.
+// read them. A key is a user's key as text. A store that is a
+// laravel.Package, as that one is, registers with the panel that takes it. An
+// application that implements its own registers discussions.NewChannel once,
+// which delivers the messages' notifications.
 type DiscussionStore[U auth.Authenticatable] interface {
-	// IsRegistered reports whether the application lists the store among
-	// its packages, which delivers its notifications.
-	IsRegistered() bool
 	// Post writes message and returns its ID, a ULID.
 	Post(ctx context.Context, message discussions.NewMessage) (string, error)
 	// Page returns up to limit of the context's messages, newest first,
@@ -92,10 +89,11 @@ type panelDiscussions[U auth.Authenticatable] struct {
 }
 
 // Discussions keeps the discussions of the resources and pages that ask for
-// one, a resource's Discussions and a page's, in store, the value of
-// package discussions that the application also lists among its packages:
+// one, a resource's Discussions and a page's, in store, which every panel
+// that has discussions takes the same:
 //
-//	panel.DatabaseNotifications(notifications).Discussions(admin.Discussions)
+//	panel.DatabaseNotifications(notifications).
+//		Discussions(discussions.New[models.User]("halogen_discussion_messages"))
 //
 // A message notifies the users it mentions, and a reply its thread's
 // participants, through the panel's DatabaseNotifications, which the panel
@@ -159,19 +157,6 @@ func (p *Panel[U]) discussionProblems(booted map[anyResource]bool) []error {
 	}
 
 	return problems
-}
-
-// A store that the application doesn't list has no channel, and would deliver nothing.
-func (p *Panel[U]) registerDiscussions(app *laravel.Registrar) error {
-	if p.discussions.store == nil {
-		return nil
-	}
-	if !p.discussions.store.IsRegistered() {
-		return fmt.Errorf("halogen: the %s panel keeps discussions that the application doesn't register: list their discussions value among its packages before the panel, as Packages: []laravel.Package{discussions, panel}", p.id)
-	}
-	app.Jobs(SendDiscussionEmail[U]{})
-
-	return nil
 }
 
 func (p *Panel[U]) discussionFindings(ctx context.Context) []string {

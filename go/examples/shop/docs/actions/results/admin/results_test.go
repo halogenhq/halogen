@@ -47,7 +47,7 @@ func TestTheResultsReachTheUser(t *testing.T) {
 			Renderer(react.New()).
 			DatabaseNotifications(shop.Notifications).
 			Resources(orders, customers, shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
-		options.Packages = []laravel.Package{react.New(), shop.Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 	order := client.Create(factories.Order)

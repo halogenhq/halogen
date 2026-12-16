@@ -48,7 +48,7 @@ func openHeld(t *testing.T, page heldPage, configure func(*halogen.Panel[staffer
 	panel := configure(halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
 		Renderer(renderer).CustomPages(halogen.NewCustomPage(page)).AssetModules(testModule(renderer).Pages("Held")))
 
-	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 }
 
 func overlap(t *testing.T, configure func(*halogen.Panel[staffer]) *halogen.Panel[staffer]) *webtest.Response {
@@ -344,7 +344,7 @@ func TestARequestDecidesThePanelsAccessAndReadsTheUserOnce(t *testing.T) {
 			return auth.Allow(user.encoded != nil)
 		}
 	}).Renderer(renderer).CustomPages(halogen.NewCustomPage(countedPage{})).AssetModules(testModule(renderer).Pages("Held"))
-	browser := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}).Client.NewBrowser()
+	browser := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}).Client.NewBrowser()
 	as := func(user *countedUser) *webtest.Client {
 		return browser.WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, user) })
 	}

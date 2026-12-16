@@ -316,7 +316,7 @@ func TestACellRunsTheActionByTheNameItsDefinitionGives(t *testing.T) {
 		RecordActions(action.NewRecordAction(pinToBoard{})).
 		EditHeaderActions()
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).Resources(resource)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	client.ActingAs(&staffer{ID: 1}).Get("/admin/clippings").AssertOK().
 		AssertProp("resource.table.columns.0.action", "feature")

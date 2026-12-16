@@ -39,7 +39,7 @@ func TestANamedSortNeedsItsFunction(t *testing.T) {
 	panel := halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(react.New()).
 		Resources(admin.Orders().NavigationGroup("").Table(sorting.Unordered))
-	options.Packages = []laravel.Package{react.New(), panel}
+	options.Packages = []laravel.Package{panel}
 	_, err := laravel.New(options)
 	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the table's default sort, level 1, orders by waiting_first, which has no function: give it one with QueryFunc"
 	if err == nil || err.Error() != want {
@@ -53,7 +53,7 @@ func TestTheOrdersStillToShipComeFirst(t *testing.T) {
 			Renderer(react.New()).
 			DatabaseNotifications(admin.Notifications).
 			Resources(admin.Orders().Table(sorting.WaitingFirst), admin.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
-		options.Packages = []laravel.Package{react.New(), admin.Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 	browser := client.ActingAs(&staff)

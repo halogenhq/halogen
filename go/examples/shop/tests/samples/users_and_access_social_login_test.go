@@ -15,7 +15,6 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/react"
 
 	sociallogin "shop/docs/users-and-access/social-login/admin"
 	"shop/tests"
@@ -26,7 +25,7 @@ func TestOnlyVerifiedTeamAddressesSignIn(t *testing.T) {
 		"GITHUB_CLIENT_ID": "test", "GITHUB_CLIENT_SECRET": "test",
 		"GITHUB_REDIRECT_URI": "/admin/auth/github/callback",
 	}), laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), sociallogin.Panel()}
+		options.Packages = []laravel.Package{sociallogin.Panel()}
 	}))
 	events := eventtest.New(client)
 	browser := client.Client.NewBrowser().WithoutRedirects()
@@ -58,7 +57,7 @@ func TestWorkAccountButtons(t *testing.T) {
 		"MICROSOFT_CLIENT_ID": "test", "MICROSOFT_CLIENT_SECRET": "test",
 		"MICROSOFT_REDIRECT_URI": "/admin/auth/microsoft/callback",
 	}), laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), sociallogin.WorkPanel()}
+		options.Packages = []laravel.Package{sociallogin.WorkPanel()}
 		options.Register = func(app *laravel.Registrar) error {
 			app.SocialProvider("gitlab", social.OAuth2{
 				AuthorizeURL: "https://gitlab.example.com/oauth/authorize",

@@ -12,7 +12,6 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/react"
 
 	passwordreset "shop/docs/users-and-access/password-reset/admin"
 	"shop/tests"
@@ -22,7 +21,7 @@ import (
 // check the link, the reset and the answer to an unknown address.
 func TestAResetIsRequestedAndDoneWithItsSecurityEvents(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), passwordreset.Panel()}
+		options.Packages = []laravel.Package{passwordreset.Panel()}
 	}))
 	mail := mailtest.New(client)
 	events := eventtest.New(client)

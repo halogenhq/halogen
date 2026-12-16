@@ -26,7 +26,7 @@ func TestRefundRequiresAnAdminAndRecentConfirmation(t *testing.T) {
 		products := admin.Products().RecordActions(action.NewRecordAction(confirmation.Restock{}))
 		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
 			Resources(orders, admin.Customers(), admin.OrderItems(), products, admin.Categories(), admin.Tags())
-		options.Packages = []laravel.Package{react.New(), admin.Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 	manager := client.Create(factories.User)

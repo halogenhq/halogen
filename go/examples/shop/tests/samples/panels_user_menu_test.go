@@ -11,8 +11,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
-	"halogenhq.dev/halogen/react"
-
 	"shop/database/factories"
 	usermenu "shop/docs/panels/user-menu/admin"
 	"shop/models"
@@ -21,7 +19,7 @@ import (
 
 func TestMenuLanguageAndCancellation(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
-		o.Packages = []laravel.Package{react.New(), usermenu.WithIdentity()}
+		o.Packages = []laravel.Package{usermenu.WithIdentity()}
 	}))
 	admin := client.Create(factories.User)
 	staff := client.Create(factories.User.State(factories.Staff))

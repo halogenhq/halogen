@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/internal/layout"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
@@ -32,7 +33,7 @@ var views embed.FS
 
 // Panel is a set of resources under one path, such as /admin, for the users
 // of type U whom its access ability lets in. A panel is a Laravel package:
-// list it in laravel.Options.Packages, beside its renderer.
+// list it in laravel.Options.Packages.
 type Panel[U auth.Authenticatable] struct {
 	accounts              *accountflows.Accounts[U]
 	activity              panelActivity[U]
@@ -280,9 +281,10 @@ func (d *FormDefaults) LiveValidation() *FormDefaults {
 	return d
 }
 
-// Register installs the panel in an application: what its plugins install,
-// its routes, under its own middleware stack, and its root view, then boots
-// its plugins. It fails with every problem of the
+// Register installs the panel in an application: its renderer and its stores,
+// once for the application's panels, what its plugins install, its routes,
+// under its own middleware stack, and its root view, then boots its plugins.
+// It fails with every problem of the
 // panel's configuration, such as a field that isn't a column of its
 // resource's model or two resources with one slug, so that the application
 // fails when it starts rather than on a request. Laravel may call it more
@@ -291,22 +293,21 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err := p.Check(); err != nil {
 		return err
 	}
-	if err := p.mountProblem(app.Config()); err != nil {
+	if err := registry.For(app).Add(p, p.serving.domain, p.path); err != nil {
+		return err
+	}
+	if err := p.registerPackages(app); err != nil {
 		return err
 	}
 	if err := p.installPlugins(app); err != nil {
 		return err
 	}
-	if p.notifications.store != nil && !p.notifications.store.IsRegistered() {
-		return fmt.Errorf("halogen: the %s panel shows database notifications that the application doesn't keep: list their databasenotifications value among its packages before the panel, as Packages: []laravel.Package{notifications, panel}", p.id)
-	}
 	if err := errors.Join(p.filesDiskProblems(app.Config().Filesystems)...); err != nil {
 		return err
 	}
-	if err := p.registerDiscussions(app); err != nil {
-		return err
+	if p.discussions.store != nil {
+		app.Jobs(SendDiscussionEmail[U]{})
 	}
-
 	if err := p.registerAssets(app); err != nil {
 		return err
 	}
@@ -333,9 +334,25 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	p.listenForActivity(app)
 	p.schedulePrune(app)
 	p.registerTransfers(app)
-	p.rememberOrder(app.Config())
 
 	return p.bootExtensions()
+}
+
+// An application lists its panels alone, so each one adds what it is drawn and kept with.
+func (p *Panel[U]) registerPackages(app *laravel.Registrar) error {
+	app.Packages(p.renderer)
+	for _, store := range []any{p.notifications.store, p.discussions.store} {
+		pkg, ok := store.(laravel.Package)
+		if !ok {
+			continue
+		}
+		if err := registry.For(app).Keep("the "+p.id+" panel", pkg); err != nil {
+			return err
+		}
+		app.Packages(pkg)
+	}
+
+	return nil
 }
 
 // A view namespace is one package's, so each panel has its own.
@@ -352,7 +369,7 @@ func (p *Panel[U]) problems() []error {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel has no access ability: pass NewPanel the ability that lets its users in", p.id))
 	}
 	if p.renderer == nil {
-		problems = append(problems, fmt.Errorf("halogen: the %s panel has no renderer: set one with Renderer, and list the same renderer in the application's packages", p.id))
+		problems = append(problems, fmt.Errorf("halogen: the %s panel has no renderer: set one with Renderer", p.id))
 	}
 	problems = append(problems, p.tenancyProblems()...)
 	problems = append(problems, p.setterProblems()...)

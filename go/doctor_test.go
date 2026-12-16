@@ -24,7 +24,7 @@ import (
 func checkup(t *testing.T, panel *halogen.Panel[user], local func(disk *config.LocalDisk)) []string {
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
-	options := laravel.Options{Packages: []laravel.Package{panel.Renderer(renderer), renderer}}
+	options := laravel.Options{Packages: []laravel.Package{panel.Renderer(renderer)}}
 	client := laraveltest.New(t, options, laraveltest.FakeDisk("local"), laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		configure := options.Configure
 		options.Configure = func(cfg *config.Config, env *config.Env) {
@@ -93,7 +93,7 @@ func (bannerPlugin) Register(panel *halogen.Panel[user]) {
 func TestTheDoctorListsThePanelsPluginsWithTheirModules(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).Plugins(bannerPlugin{}, otherRedirects{})
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}, laraveltest.FakeDisk("local"))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}, laraveltest.FakeDisk("local"))
 	report, err := panel.Checkup(client.Context())
 	if err != nil {
 		t.Fatal(err)

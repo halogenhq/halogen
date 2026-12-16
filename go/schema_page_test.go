@@ -125,7 +125,7 @@ func greetingsClient(t *testing.T, waves *int) func(who staffer) *webtest.Client
 		HeaderWidgets(widgets.New(sent{})).
 		FooterWidgets(widgets.New(received{}))
 	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).Pages(page)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	return func(who staffer) *webtest.Client {
 		return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &who) })
@@ -242,7 +242,7 @@ func TestAReadOnlyPagesEntriesShowWhatItsMountReads(t *testing.T) {
 	if cluster.GroupLabel().Key() != "Administration" {
 		t.Errorf("the cluster's group is %q", cluster.GroupLabel().Key())
 	}
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	client.ActingAs(&staffer{ID: 1}).Get("/admin/website/overview").AssertOK().
 		AssertProp("record.visits", float64(3))
 }

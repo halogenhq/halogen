@@ -33,7 +33,7 @@ func TestTwoPanelsOfOneUserServeTheirOwnRoutesSideBySide(t *testing.T) {
 	writers := halogen.NewPanel("write", func() auth.Ability[member] {
 		return func(_ context.Context, m *member) error { return auth.Allow(m.ID == 2) }
 	}).Renderer(renderer)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, staff, writers}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{staff, writers}})
 
 	for name, path := range map[string]string{"halogen.admin.login": "/admin/login", "halogen.write.login": "/write/login", "halogen.write.logout": "/write/logout"} {
 		if got := client.Route(name); !strings.HasSuffix(got, path) {
@@ -56,7 +56,7 @@ func TestTwoPanelsWithOneIDOrOnePathOnOneHostAreRefused(t *testing.T) {
 		panels []laravel.Package
 		want   string
 	}{
-		"one ID":   {[]laravel.Package{panel("admin"), panel("admin")}, "halogen-admin is already taken by another package"},
+		"one ID":   {[]laravel.Package{panel("admin"), panel("admin")}, "halogen: two panels have the ID admin: give each its own"},
 		"one path": {[]laravel.Package{panel("admin"), panel("staff").Path("/admin")}, "halogen: the panels admin and staff are both at /admin: give each its own path or domain"},
 		"one host": {
 			[]laravel.Package{panel("staff").Path("/").Domain("admin.example.com"), panel("readers").Path("/").Domain("Admin.Example.com")},
@@ -64,7 +64,7 @@ func TestTwoPanelsWithOneIDOrOnePathOnOneHostAreRefused(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := laravel.New(laravel.Options{Packages: append([]laravel.Package{halogentest.NewFixtureRenderer()}, test.panels...)})
+			_, err := laravel.New(laravel.Options{Packages: test.panels})
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Errorf("the application starts with %v, not a refusal that names %q", err, test.want)
 			}
@@ -83,7 +83,7 @@ func TestAPanelWithoutLoginSendsGuestsToTheApplicationsLogin(t *testing.T) {
 	panel := halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).WithoutLogin()
 	client := laraveltest.New(t, laravel.Options{
 		Routes:   laravel.Routes{Web: magazineLogin},
-		Packages: []laravel.Package{renderer, panel},
+		Packages: []laravel.Package{panel},
 	})
 
 	guest := client.NewBrowser().WithoutRedirects()
@@ -179,7 +179,7 @@ func TestACustomPageShowsInTwoPanelsWithEachOnesOptions(t *testing.T) {
 				return &schema.NavigationBadge{Label: "2"}, nil
 			})).
 		AssetModules(testModule(renderer).Pages("Tally"))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, staff, writers}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{staff, writers}})
 	as := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
 
 	sidebar := func(page *webtest.Response) schema.NavigationItem {
@@ -223,7 +223,7 @@ func TestPanelsOnTwoHostsShareAPathAndNameTheirHost(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	staff := halogen.NewPanel("staff", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).Path("/").Domain("admin.example.com")
 	readers := halogen.NewPanel("readers", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).Path("/").Domain("readers.example.com")
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, staff, readers}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{staff, readers}})
 
 	if got := client.Route("halogen.staff.login"); got != "http://admin.example.com/login" {
 		t.Errorf("the staff's login is at %s", got)
@@ -238,7 +238,7 @@ func TestPanelsOnTwoHostsShareAPathAndNameTheirHost(t *testing.T) {
 func TestAPanelOnAHostOfItsOwnLinksItsPagesThereFromAnyHost(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	write := halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).Domain("write.example.com")
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, write}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{write}})
 
 	client.NewBrowser().WithoutRedirects().Get("http://write.example.com/write").AssertRedirect("http://write.example.com/write/login")
 	client.NewBrowser().Get("/write/login").AssertNotFound()
@@ -267,7 +267,7 @@ func TestThePanelsMiddlewareRunsOnEveryRouteAndItsAuthMiddlewareOnMembersRoutes(
 	panel := halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 		Middleware(marked("X-Panel"), middleware.CacheHeaders{Private: true, NoCache: true}).
 		AuthMiddleware(marked("X-Member"), middleware.CacheHeaders{Private: true, NoStore: true})
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	client.NewBrowser().Get("/write/login").AssertOK().
 		AssertHeader("X-Panel", "yes").
@@ -289,7 +289,7 @@ func TestTheSignUpPageAnswersAtItsRouteSlug(t *testing.T) {
 	panel := halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 		Registration(accounts.NewRegistration(func(b *byline) *form.Form { return form.New(form.NewTextInput(&b.Email)) }, register)).
 		RegistrationRouteSlug("sign-up")
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	guest := client.NewBrowser()
 	guest.Get("/write/sign-up").AssertOK().AssertProp("url", "http://example.com/write/sign-up")
@@ -324,14 +324,14 @@ func TestATestStartsWithAConfirmedPasswordOrAnImpersonation(t *testing.T) {
 		AssetModules(testModule(renderer).Pages("Desk"))
 	admin, author := &member{ID: 1}, &member{ID: 3}
 
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	client.ActingAs(admin).WithoutRedirects().Get("/admin/desk").AssertRedirect("/admin/confirm-password")
 	halogentest.WithPasswordConfirmed(client.ActingAs(admin), admin).Get("/admin/desk").AssertOK()
 	client.ActingAs(author).WithoutRedirects().Get("/admin/desk").AssertRedirect("/admin/confirm-password")
 	client.TravelTo(client.Now().Add(2 * time.Hour))
 	client.ActingAs(admin).WithoutRedirects().Get("/admin/desk").AssertRedirect("/admin/confirm-password")
 
-	impersonated := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}})
+	impersonated := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	page := halogentest.ImpersonatedBy(impersonated.ActingAs(author), "/admin", admin, author).Get("/admin").AssertOK()
 	if stop := page.Prop[schema.Auth]("auth").Impersonation; stop == nil || stop.StopURL != "http://example.com/admin/impersonation" {
 		t.Errorf("the impersonation's banner is %+v", stop)

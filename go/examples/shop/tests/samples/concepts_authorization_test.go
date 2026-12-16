@@ -25,7 +25,7 @@ func TestStaffCanEditAnOrderButCannotDeleteItOrChangeAPhoneNumber(t *testing.T) 
 		Resources(admin.Orders().Policy(authorization.OrderPolicy()), admin.Customers().Form(authorization.ContactForm),
 			admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), admin.Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 	manager := client.Create(factories.User)

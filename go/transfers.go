@@ -5,20 +5,17 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
-	"runtime"
 	"slices"
-	"sync"
-	"weak"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
-	"go.laravel.com/config"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -250,7 +247,6 @@ func (r *Resource[M, U]) importBytes() int64 {
 }
 
 func (p *Panel[U]) registerTransfers(app *laravel.Registrar) {
-	p.remember(app.Config())
 	app.Jobs(queuedRunChunk[U]{}, queuedRunFinished[U]{}, queuedRunFinish[U]{})
 	if !slices.ContainsFunc(p.resources, func(resource resourceFor[U]) bool { return resource.hasTransfers() }) {
 		return
@@ -259,24 +255,9 @@ func (p *Panel[U]) registerTransfers(app *laravel.Registrar) {
 	app.Workflows(importWorkflow[U]{})
 }
 
-// The jobs of the queued work find their panel by the application that they run in.
-var panels sync.Map
-
-type panelEntry struct {
-	app weak.Pointer[config.Config]
-	id  string
-}
-
-// An application leaves the map once it is gone.
-func (p *Panel[U]) remember(app *config.Config) {
-	key := panelEntry{app: weak.Make(app), id: p.id}
-	if _, loaded := panels.Swap(key, p); !loaded {
-		runtime.AddCleanup(app, func(key panelEntry) { panels.Delete(key) }, key)
-	}
-}
-
-func registeredPanel(ctx context.Context, id string) (any, error) {
-	found, ok := panels.Load(panelEntry{app: weak.Make(config.From(ctx)), id: id})
+// The jobs of the queued work find their panel by its ID.
+func registeredPanel(ctx context.Context, id string) (registry.Panel, error) {
+	found, ok := registry.From(ctx).Find(id)
 	if !ok {
 		return nil, fmt.Errorf("halogen: the application has no %s panel", id)
 	}

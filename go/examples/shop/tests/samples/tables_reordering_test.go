@@ -23,7 +23,7 @@ func TestTheRankingCountsDownAndTheMenuFollowsIt(t *testing.T) {
 		panel := halogen.NewPanel("admin", policies.ViewPanel).
 			Renderer(react.New()).
 			Resources(reordering.Categories().Table(reordering.RankingTable))
-		options.Packages = []laravel.Package{react.New(), panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	admin := client.Create(factories.User)
 	staff := client.Create(factories.User.State(factories.Staff))

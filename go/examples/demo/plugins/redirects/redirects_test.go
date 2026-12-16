@@ -101,7 +101,7 @@ func options() laravel.Options {
 	return laravel.Options{
 		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},
 		Migrations: fixtures,
-		Packages:   []laravel.Package{halogentest.NewFixtureRenderer(), panel()},
+		Packages:   []laravel.Package{panel()},
 	}
 }
 

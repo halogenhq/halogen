@@ -46,7 +46,7 @@ func verifyingPanel(t *testing.T) (*mailtest.Fake, func(who *reader) *webtest.Cl
 		Routes: laravel.Routes{Web: func(route *routing.Router, _ *config.Config) {
 			route.Get("/email/verify/{id}/{hash}", func(*web.Request) *web.Response { return web.Text("verified") }).Name("verification.verify")
 		}},
-		Packages: []laravel.Package{panel, renderer},
+		Packages: []laravel.Package{panel},
 	})
 
 	return mailtest.New(client), func(who *reader) *webtest.Client {

@@ -28,7 +28,7 @@ func TestAnOrdersLinesLiveUnderIt(t *testing.T) {
 		panel := halogen.NewPanel("admin", policies.ViewPanel).
 			Renderer(react.New()).
 			Resources(orders, items, shop.Products(), shop.Categories(), shop.Tags())
-		options.Packages = []laravel.Package{react.New(), panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 	browser := client.ActingAs(&staff)
@@ -58,7 +58,7 @@ func TestANestedSlugKeepsClearOfTheRecordsRoutes(t *testing.T) {
 	orders := nested.Orders()
 	items := nested.OrderItems(orders).Slug("create")
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(orders, items, shop.Products(), shop.Categories(), shop.Tags())
-	options.Packages = []laravel.Package{react.New(), panel}
+	options.Packages = []laravel.Package{panel}
 	_, err := laravel.New(options)
 	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's create resource has the slug create, which a record's own path takes under its parent: give it another with Slug"
 	if err == nil || err.Error() != want {
@@ -71,7 +71,7 @@ func TestANestedResourceCountsUnderItsParent(t *testing.T) {
 	orders := nested.Orders()
 	items := nested.OrderItems(orders).NavigationBadgeFunc(func(context.Context, *models.User) (*schema.NavigationBadge, error) { return nil, nil })
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(orders, items, shop.Products(), shop.Categories(), shop.Tags())
-	options.Packages = []laravel.Package{react.New(), panel}
+	options.Packages = []laravel.Package{panel}
 	_, err := laravel.New(options)
 	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's order-items resource: a nested resource needs ParentNavigationBadgeFunc instead of NavigationBadgeFunc"
 	if err == nil || err.Error() != want {

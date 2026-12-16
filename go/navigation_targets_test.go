@@ -52,7 +52,7 @@ func sidebar(t *testing.T, configure func(panel *halogen.Panel[staffer], prefere
 	page := halogen.NewPage[preferences, staffer]("Preferences", allowed).
 		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
 	panel := configure(halogen.NewPanel("admin", allowed).Renderer(renderer), page)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	return func(id int64) *webtest.Client {
 		return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: id}) })

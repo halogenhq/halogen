@@ -6,6 +6,8 @@ import (
 	"testing"
 	"testing/fstest"
 
+	laravel "go.laravel.com"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 )
@@ -70,6 +72,7 @@ type staleRenderer struct {
 	id string
 }
 
+func (staleRenderer) Register(*laravel.Registrar) error { return nil }
 func (r staleRenderer) Bundle() halogen.RendererBundle {
 	built := halogentest.NewFixtureRenderer().Bundle()
 	built.ID = r.id

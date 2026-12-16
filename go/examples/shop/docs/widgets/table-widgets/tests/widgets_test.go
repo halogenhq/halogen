@@ -13,7 +13,6 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/widgets"
 
 	"shop/admin"
@@ -47,7 +46,7 @@ func serve(t *testing.T) *laraveltest.Client {
 		packing := halogen.NewDashboard[models.User, struct{}]("packing").
 			Title("Packing").
 			Widgets(widgets.New(samples.OrdersToPack{}), widgets.New(latest{}), widgets.New(large{}))
-		options.Packages = []laravel.Package{react.New(), admin.Notifications, admin.Panel().Dashboards(packing)}
+		options.Packages = []laravel.Package{admin.Panel().Dashboards(packing)}
 	}))
 }
 
