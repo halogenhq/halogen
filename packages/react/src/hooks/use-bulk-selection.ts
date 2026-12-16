@@ -49,7 +49,12 @@ export function useBulkSelection(table: SelectionTable, query: TableQuery) {
     };
     // After the page's rows show selected, since a visit brings its records with its query.
     const startOver = useEffectEvent(clear);
-    useEffect(() => startOver(), [scope]);
+    const selectedIn = useRef(scope);
+    useEffect(() => {
+        if (selectedIn.current === scope) return;
+        selectedIn.current = scope;
+        startOver();
+    }, [scope]);
 
     const select = (changed: Selected) => {
         const next = { ...table.atoms.rowSelection.get(), ...changed };
