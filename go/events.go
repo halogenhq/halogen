@@ -129,7 +129,7 @@ type ExportDownloaded struct {
 	Resource string
 	Actor    string
 	// File is the name of a queued export's file, such as
-	// 01K7XRWX0E4CMFRGZ8F5T0XFJN.csv, and empty for a streamed export,
+	// 01k7xrwx0e4cmfrgz8f5t0xfjn.csv, and empty for a streamed export,
 	// which has no file.
 	File string
 }

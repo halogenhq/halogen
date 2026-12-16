@@ -451,13 +451,18 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             // `DeleteAction::delete_with` deletes through the resource's path, with the action's write.
             let (result, files) = match action.replaced_delete() {
                 ::core::option::Option::Some(using) => {
-                    delete_record(slug, user, ::core::clone::Clone::clone(&*record), ::core::option::Option::Some(using)).await?;
+                    ::halogen::macro_support::boxed(|| {
+                        delete_record(slug, user, ::core::clone::Clone::clone(&*record), ::core::option::Option::Some(using))
+                    })
+                    .await?;
                     (
                         ::halogen::action::DeleteAction::deleted::<#resource>().await?,
                         ::halogen::form::StoredFiles::default(),
                     )
                 }
-                ::core::option::Option::None => action.run(user, record, input, relationships).await?,
+                ::core::option::Option::None => {
+                    ::halogen::macro_support::boxed(|| action.run(user, record, input, relationships)).await?
+                }
             };
             // A download action's first request checked the run, which its link makes.
             if result.is_pending_download() {
@@ -467,7 +472,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                 let key = key_value(record)?;
                 ::halogen::macro_support::keep_undo_version(slug, &key, || current_version(resource, record))?;
-                ::laravel::event::dispatch(::halogen::events::ActionRan {
+                ::halogen::macro_support::dispatch(::halogen::events::ActionRan {
                     panel,
                     resource: ::std::string::String::from(slug),
                     key,
@@ -639,7 +644,10 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     let current = current_version(self, &record)?;
                     action.check_version(version, current.as_ref(), &self.labels.model_label.text()).await?;
                 }
-                trace.write(run_record_action(self, ::halogen::ResourceIdentity::<#user>::slug(self), user, action, &mut record, input, &relationships)).await
+                ::halogen::macro_support::boxed(|| {
+                    trace.write(run_record_action(self, ::halogen::ResourceIdentity::<#user>::slug(self), user, action, &mut record, input, &relationships))
+                })
+                .await
             })
             .await
         },

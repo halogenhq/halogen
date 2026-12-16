@@ -863,11 +863,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 <ResourceModel as ::laravel::model::Model>::META.connection
             }
 
-            fn prune_imported_rows<'a>(&'a self, before: &'a str) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+            fn prune_imported_rows<'a>(&'a self, imports: &'a [::std::string::String]) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
                     connection()?
                         .table(::halogen::import::IMPORTED_ROWS_TABLE)
-                        .filter(::laravel::db::col("import_id").lt(before))
+                        .filter(::laravel::db::col("import_id").is_in(imports.iter().map(::std::string::String::as_str)))
                         .delete()
                         .await?;
                     ::core::result::Result::Ok(())
@@ -1114,7 +1114,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             ::halogen::macro_support::keep_undo_version(slug, &key, || {
                 scope.related.reads().record_version(&::halogen::ErasedRecord::new(slug, record))
             })?;
-            ::laravel::event::dispatch(::halogen::events::ActionRan {
+            ::halogen::macro_support::dispatch(::halogen::events::ActionRan {
                 panel,
                 resource: ::std::string::String::from(slug),
                 key,
@@ -1138,7 +1138,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         ) -> ::laravel::Result<::halogen::ActionResult> {
             let before = ::core::clone::Clone::clone(&*record);
             // A relation manager's modal uploads nothing, so its run stores no files.
-            let (result, _) = action.run(user, record, input, relationships).await?;
+            let (result, _) = ::halogen::macro_support::boxed(|| action.run(user, record, input, relationships)).await?;
             if result.is_pending_download() {
                 return ::core::result::Result::Ok(result);
             }
@@ -1325,7 +1325,10 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                     trace.authorize(action.authorize(user, &record)).await?;
                     if builtin(::halogen::schema::BuiltinActionName::Delete) {
-                        delete_record(scope.related.identity().slug(), user, record, action.replaced_delete()).await?;
+                        ::halogen::macro_support::boxed(|| {
+                            delete_record(scope.related.identity().slug(), user, record, action.replaced_delete())
+                        })
+                        .await?;
                         return ::core::result::Result::Ok(::halogen::ActionResult::none());
                     }
                     let before = ::core::clone::Clone::clone(&record);
@@ -1370,7 +1373,10 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     let current = current_version(self, &record)?;
                     action.check_version(version, current.as_ref(), &self.labels.model_label.text()).await?;
                 }
-                trace.write(run_record_action(scope, user, action, &mut record, input, &relationships)).await
+                ::halogen::macro_support::boxed(|| {
+                    trace.write(run_record_action(scope, user, action, &mut record, input, &relationships))
+                })
+                .await
             })
             .await
         },

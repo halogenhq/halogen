@@ -47,13 +47,15 @@ For different cache rules, import `laravel::http::middleware::CacheHeaders`. Thi
 
 Email verification and second-factor checks follow `auth_middleware`. With [guest access](../users-and-access/guest-access.md), that middleware also runs on public lists and View pages. Allow for a missing user there. The subscription check follows `tenant_middleware`.
 
+Live validation sends the save's own request with `Precognition: true`, and it passes through all three. `request.is_attempting_precognition()` tells your middleware so, for one that counts saves or records a user's activity. `request.is_precognitive()` is `false` there: the panel's handlers validate these requests themselves, so none of its routes is marked `.precognitive()`. The panel reads the header after your middleware and takes it out of the request, and no handler sees it.
+
 Keep the provider's `routing().routes()` registration outside your application's `web()` group. A second Inertia layer can cause repeated `409` responses.
 
 ## Add application endpoints
 
-Register guest endpoints with `Panel::routes`. Use `Panel::authenticated_routes` for endpoints that require panel admission. Both mount at the panel root, even when a tenant has its own URL prefix. Check access to individual records in the handler.
+Register guest endpoints with `Panel::routes`. Use `Panel::authenticated_routes` for endpoints that require panel admission. Both mount at the panel root, even when a tenant has its own URL prefix. Check access to individual records in the handler. An endpoint of yours that takes [live validation](https://laravel.com/rust/docs/0.x/validation#enabling-precognition-on-a-route) is marked `.precognitive()`, as in the rest of your application.
 
-A fixed endpoint wins over a resource slug. Give each endpoint a distinct path so it won't hide a list.
+A fixed endpoint wins over a resource slug for the methods that it takes. Give each endpoint a distinct path, so a `GET` won't hide a list and a `POST` won't take the place of a create.
 
 ## See also
 

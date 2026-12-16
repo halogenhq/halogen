@@ -89,8 +89,8 @@ func TestASentIssueChangesNoMore(t *testing.T) {
 		PatchJSON(edit, map[string]any{"subject": "Changed", "status": "draft", "track_opens": false}).
 		AssertRedirect(edit + "/edit")
 	halogentest.AssertNotified(t, writer.Get(edit+"/edit"), schema.StatusDanger, "This issue has been sent, so it can't change.")
-	if issue, err := model.Find[models.Issue](ctx, sent.ID); err != nil || issue.Subject != "Sent" {
-		t.Errorf("the sent issue is %q (%v)", issue.Subject, err)
+	if issue := client.Find[models.Issue](sent.ID); issue.Subject != "Sent" {
+		t.Errorf("the sent issue is %q", issue.Subject)
 	}
 
 	// A draft opens as it always does.
@@ -122,10 +122,7 @@ func TestASaveChecksTheLockAgainOnceItHoldsTheIssue(t *testing.T) {
 	editor.From(edit+"/edit").
 		PatchJSON(edit, map[string]any{"subject": "Changed"}).
 		AssertFlash("toasts.0.title", "This issue has been sent, so it can't change.")
-	issue, err := model.Find[models.Issue](ctx, draft.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	issue := client.Find[models.Issue](draft.ID)
 	if issue.Subject != "Draft" || issue.Status != models.IssueStatusSent {
 		t.Errorf("the raced save left the issue %q and %s, not the draft's subject, sent", issue.Subject, issue.Status)
 	}

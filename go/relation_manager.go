@@ -665,11 +665,11 @@ func (m *RelationManager[O, R, U]) binding(owner *O) *relationBinding[R] {
 		}
 	case "belongs_to_many":
 		binding.created = func(ctx context.Context, key any) error {
-			return model.Attach(ctx, owner, name, key)
+			return model.AttachTo(ctx, owner, name, key)
 		}
 		binding.attach = binding.created
 		binding.detach = func(ctx context.Context, key any) error {
-			_, err := model.Detach(ctx, owner, name, key)
+			_, err := model.DetachFrom(ctx, owner, name, key)
 			return err
 		}
 	}

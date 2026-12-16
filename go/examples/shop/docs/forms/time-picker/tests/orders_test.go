@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/halogentest"
 
 	"shop/database/factories"
@@ -34,10 +32,7 @@ func TestDeliveryWindow(t *testing.T) {
 	orders.Update(t, browser, order.Number, input).AssertUnprocessable().AssertInvalid("deliver_after")
 	input["deliver_after"] = "18:30:00"
 	orders.Update(t, browser, order.Number, input).AssertRedirectContains("/edit")
-	saved, err := model.Find[models.Order](client.Context(), order.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Order](order.ID)
 	if saved.DeliverAfter == nil || *saved.DeliverAfter != "18:30:00" {
 		t.Error("expected delivery at 18:30")
 	}

@@ -33,6 +33,8 @@ laravel-rust = { workspace = true, features = ["reverb"] }
 mimalloc = "0.1"
 serde.workspace = true
 serde_json.workspace = true
+# The seeded rows' keys, each of the moment that its row was made at.
+ulid = { version = "3", default-features = false }
 
 [dev-dependencies]
 # The feature tests validate every page, flash and JSON response against Halogen's contract, and sign in through the

@@ -20,12 +20,12 @@ import (
 //		if email == "" {
 //			return nil, nil
 //		}
-//		return auth.ModelUsers[User]{}.FindForLogin(ctx, email)
+//		return auth.ModelUsers[User]{}.FindByEmail(ctx, email)
 //	}
 //
 // The panel calls it on a new user, so it reads nothing of its receiver.
 // It returns nil and no error when no user matches, as Laravel for Go's
-// FindForLogin does, which the login refuses. The panel then checks the
+// FindByEmail does, which the login refuses. The panel then checks the
 // user's access and second factor as after a password.
 type HasSocialLogin[U any] interface {
 	FindForSocialLogin(ctx context.Context, profile *social.Profile) (*U, error)

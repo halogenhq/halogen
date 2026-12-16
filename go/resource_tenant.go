@@ -209,7 +209,7 @@ func (r *Resource[M, U]) attachTenant(ctx context.Context, record *M) error {
 		return nil
 	}
 
-	return model.Attach(ctx, record, r.ownedBy.relation.Name, current.Key)
+	return model.AttachTo(ctx, record, r.ownedBy.relation.Name, current.Key)
 }
 
 func (r *Resource[M, U]) relatedModels() []reflect.Type {

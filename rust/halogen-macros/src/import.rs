@@ -244,11 +244,11 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
             })
         }
 
-        fn prune_imported_rows<'a>(&'a self, before: &'a str) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+        fn prune_imported_rows<'a>(&'a self, imports: &'a [::std::string::String]) -> ::halogen::macro_support::BoxFuture<'a, ()> {
             ::std::boxed::Box::pin(async move {
                 connection()?
                     .table(::halogen::import::IMPORTED_ROWS_TABLE)
-                    .filter(::laravel::db::col("import_id").lt(before))
+                    .filter(::laravel::db::col("import_id").is_in(imports.iter().map(::std::string::String::as_str)))
                     .delete()
                     .await?;
                 ::core::result::Result::Ok(())

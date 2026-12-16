@@ -48,14 +48,14 @@ func TestAnAdminPinsAPostToTheHomePageFromItsRow(t *testing.T) {
 	}
 	page := halogentest.UpdateColumn(admin.From("/admin/forge/posts"), recordOf(post), "featured", true, rowVersion(t, admin, post))
 	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Post saved")
-	if !postWithID(t, ctx, post.ID).Featured {
+	if !client.Find[models.Post](post.ID).Featured {
 		t.Error("the admin's cell didn't pin the post")
 	}
 
 	// The writer's table has no Featured column, as the form has no field
 	// for them.
 	halogentest.UpdateColumn(writer.WithoutRedirects(), recordOf(post), "featured", false, nil).AssertNotFound()
-	if !postWithID(t, ctx, post.ID).Featured {
+	if !client.Find[models.Post](post.ID).Featured {
 		t.Error("the writer's cell unpinned the post")
 	}
 }
@@ -72,7 +72,7 @@ func TestAWriterCorrectsTheirPostsReadingTimeInItsRow(t *testing.T) {
 
 	page := halogentest.UpdateColumn(writer.From("/admin/forge/posts"), recordOf(post), "reading_time", 12, rowVersion(t, writer, post))
 	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Post saved")
-	if minutes := postWithID(t, ctx, post.ID).ReadingTime; minutes == nil || *minutes != 12 {
+	if minutes := client.Find[models.Post](post.ID).ReadingTime; minutes == nil || *minutes != 12 {
 		t.Errorf("the post reads in %v minutes, not 12", minutes)
 	}
 
@@ -89,10 +89,10 @@ func TestAWriterCorrectsTheirPostsReadingTimeInItsRow(t *testing.T) {
 	// A cleared input writes no reading time, which the edit page estimates
 	// again.
 	halogentest.UpdateColumn(writer.From("/admin/forge/posts").WithoutRedirects(), recordOf(post), "reading_time", nil, nil).AssertFound()
-	if minutes := postWithID(t, ctx, post.ID).ReadingTime; minutes != nil {
+	if minutes := client.Find[models.Post](post.ID).ReadingTime; minutes != nil {
 		t.Errorf("the cleared cell left %d minutes", *minutes)
 	}
-	if minutes := postWithID(t, ctx, colleagues.ID).ReadingTime; !equalMinutes(minutes, colleagues.ReadingTime) {
+	if minutes := client.Find[models.Post](colleagues.ID).ReadingTime; !equalMinutes(minutes, colleagues.ReadingTime) {
 		t.Errorf("the colleague's post reads in %v minutes", minutes)
 	}
 }
@@ -109,7 +109,7 @@ func TestClosingCommentsOverANewerSaveWritesNothing(t *testing.T) {
 
 	page := halogentest.UpdateColumn(admin.From("/admin/forge/posts"), recordOf(post), "comments_enabled", true, version)
 	halogentest.AssertNotified(t, page, schema.StatusDanger, "The post changed since you opened it.")
-	if open := postWithID(t, ctx, post.ID).CommentsEnabled; open == nil || *open {
+	if open := client.Find[models.Post](post.ID).CommentsEnabled; open == nil || *open {
 		t.Error("the stale cell opened the comments again")
 	}
 }
@@ -160,8 +160,8 @@ func TestACategoryCopyKeepsTheWritersScopeAndRejectsAnOversizedSelection(t *test
 	}
 	run(make([]int64, 1001)).AssertStatus(413)
 	run([]int64{target.ID, other.ID}).AssertFound()
-	got := postWithID(t, ctx, target.ID)
-	if got.CategoryID == nil || *got.CategoryID != *postWithID(t, ctx, 1).CategoryID || postWithID(t, ctx, other.ID).CategoryID != nil {
+	got := client.Find[models.Post](target.ID)
+	if got.CategoryID == nil || *got.CategoryID != *client.Find[models.Post](1).CategoryID || client.Find[models.Post](other.ID).CategoryID != nil {
 		t.Error("the copy did not keep to the writer's posts")
 	}
 }

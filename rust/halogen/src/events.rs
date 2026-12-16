@@ -67,6 +67,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::ai::Grant;
+use crate::macro_support::dispatch;
 
 /// The hidden [context](laravel::context) value that holds the key of the user a panel request is
 /// for, as JSON. `Authenticate` adds it, so the jobs and workflows that a resource's hooks start
@@ -398,7 +399,7 @@ pub struct ExportDownloaded {
     pub resource: String,
     /// The user's key.
     pub actor: Value,
-    /// The name of a queued export's file, such as `01K7XRWX0E4CMFRGZ8F5T0XFJN.xlsx`. None for a
+    /// The name of a queued export's file, such as `01k7xrwx0e4cmfrgz8f5t0xfjn.xlsx`. None for a
     /// streamed export, which has no file.
     pub file: Option<String>,
 }
@@ -762,7 +763,7 @@ impl SecurityEvent for AiGrantRefused {
 // A listener that fails is reported, so that the request goes on.
 pub(crate) async fn dispatch_security<E: SecurityEvent>(event: E) {
     event.log();
-    if let Err(error) = laravel::event::dispatch(event).await {
+    if let Err(error) = dispatch(event).await {
         laravel::report(error);
     }
 }

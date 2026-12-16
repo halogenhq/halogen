@@ -53,6 +53,7 @@ pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant
 pub use crate::trace::Trace;
 
 use std::any::Any;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
@@ -68,15 +69,23 @@ use crate::schema;
 use crate::table::Table;
 use crate::{PanelUser, Resource};
 
-/// The future that `make` returns, built in a call of its own and kept on the heap, so that the future
-/// that awaits it holds a pointer rather than the future. A queue that runs its jobs inline, as the
-/// `sync` driver runs an import's chunks inside the request, nests each write's polls deep in the
-/// request's, and an unoptimized build keeps room in each poll for every future it builds.
-#[inline(never)]
+/// The future that `make` returns, built in a call of its own and kept on the heap, since an
+/// unoptimized build keeps room in each poll for every future that it builds.
 pub fn boxed<'a, T, F>(make: impl FnOnce() -> F) -> BoxFuture<'a, T>
 where
     F: Future<Output = laravel::Result<T>> + Send + 'a,
 {
+    pinned(make)
+}
+
+/// Dispatches `event`, with the listeners' futures on the heap, as [`boxed`] keeps them.
+pub fn dispatch<E: Send + Sync + 'static>(event: E) -> BoxFuture<'static, ()> {
+    boxed(|| laravel::event::dispatch(event))
+}
+
+// `boxed` for a future that can't be named as `Send`, such as an async closure's.
+#[inline(never)]
+pub(crate) fn pinned<F: Future>(make: impl FnOnce() -> F) -> Pin<Box<F>> {
     Box::pin(make())
 }
 

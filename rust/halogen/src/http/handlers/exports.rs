@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 
 use crate::export::{ExportRequest, owner};
 use crate::http::throttle;
+use crate::macro_support::boxed;
 use crate::relation_manager::bind;
 use crate::relation_manager::{Managed, scoped_query};
 use crate::resource::{ResourceAbility, TableQuery};
@@ -50,7 +51,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let resource = &panel.resource_at(&user, &slug).await?;
     // A cluster's resource answers under the cluster's prefix, and its links carry its whole slug.
     let slug = resource.identity().slug().to_owned();
-    start(&panel, &user, &**resource, slug, None, request).await
+    boxed(|| start(&panel, &user, &**resource, slug, None, request)).await
 }
 
 // The manager binds to the owner as the owner's edit page binds it.
@@ -62,7 +63,7 @@ pub(crate) async fn store_related<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let manager = bind(&panel, &user, &slug, &key, &relation).await?;
     let managed = Managed::new(&key, &relation);
-    start(&panel, &user, &*manager, slug, Some(managed), request).await
+    boxed(|| start(&panel, &user, &*manager, slug, Some(managed), request)).await
 }
 
 async fn start<U: PanelUser, I: PanelId>(

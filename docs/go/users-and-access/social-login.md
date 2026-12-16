@@ -44,7 +44,7 @@ The user model finds the account of a profile: the panel's user type implements 
 
 The panel calls the method on a new `User`, so it reads nothing of its receiver. A call of `SocialLogin` on a panel whose user type has no `FindForSocialLogin` doesn't compile, and the compiler's error names the missing method.
 
-`VerifiedEmail` returns an empty string when the provider hasn't verified the address. Return `nil, nil` to refuse a profile, as Laravel for Go's `FindForLogin` does when no user matches. Return an error if the lookup itself fails.
+`VerifiedEmail` returns an empty string when the provider hasn't verified the address. Return `nil, nil` to refuse a profile, as Laravel for Go's `FindByEmail` does when no user matches. Return an error if the lookup itself fails.
 
 For a link that survives email changes, store `profile.Provider` and `profile.ID` together as a unique pair. If the lookup can create accounts, check your invitation or sign-up requirements before creating one.
 

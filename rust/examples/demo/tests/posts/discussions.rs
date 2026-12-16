@@ -1,19 +1,26 @@
 //! A post's review thread: its writer and the editors talk it over on its edit page, a mention
 //! notifies only those who may read the post and tells the writer whom it didn't, a reply notifies
 //! the thread, the delivery checks the reader's access again and links each to the page they reach
-//! the post through, and a mention goes by email too under the same check as the queue sends it.
+//! the post through, and a mention goes by email too under the same check as the queue sends it. A
+//! thread goes with its post.
 
 use app::admin::resources::PostResource;
-use app::models::{DatabaseNotification, Post, Role, User};
+use app::models::{DatabaseNotification, DiscussionMessage, Post, Role, SavedView, User};
+use halogen::ResourceReads;
 use halogen::discussions::SendDiscussionEmail;
+use halogen::form::{Form, TextInput};
 use halogen::mail::DiscussionEmail;
+use halogen::schema::props::TableState;
 use halogen::schema::{DiscussionPosted, DiscussionThread};
+use halogen::table::{Table, TextColumn};
 use halogen::testing::MessageInput;
 use halogen::testing::prelude::*;
+use laravel::auth::policy;
 use laravel::broadcast;
+use laravel::db::{self, Json};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
-use laravel::{mail, notification, queue};
+use laravel::{mail, notification, queue, storage};
 
 use crate::support::{draft, forge, staff};
 
@@ -395,5 +402,98 @@ async fn a_message_tells_the_posts_other_browsers_by_its_id_alone(app: Applicati
         .assert_status(201);
 
     broadcasts.assert_discussion_broadcast::<PostResource, User>(post.id);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_thread_goes_with_its_post_and_the_others_stay(app: Application) -> laravel::Result<()> {
+    let _local = storage::fake("local")?;
+    let forge = forge().await?;
+    let (writer, _, kept) = in_review().await?;
+    let (late, _, gone) = in_review().await?;
+    for (author, post) in [(&writer, &kept), (&late, &gone)] {
+        for message in ["Can I cut the cold-start numbers?", "And the benchmark?"] {
+            app.halogen()
+                .tenant(&forge)
+                .post_message::<PostResource>(post.id, MessageInput::new(message))
+                .acting_as_past_challenge(author)
+                .await
+                .assert_status(201);
+        }
+    }
+    db::table("posts").filter(db::col("id").eq(gone.id)).delete().await?;
+
+    app.command("halogen:prune")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Deleted 2 discussion messages of records that no longer exist.");
+    let threads: Vec<String> = DiscussionMessage::query().pluck(DiscussionMessage::context_key).await?;
+    assert_eq!(threads, [kept.id.to_string(), kept.id.to_string()]);
+    Ok(())
+}
+
+pub struct SharedViewPolicy;
+
+#[policy]
+impl SharedViewPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn view(_user: &User, _view: &SavedView) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _view: &SavedView) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _view: &SavedView) -> bool {
+        true
+    }
+}
+
+/// Keyed by ULIDs, as no resource of The Forge with a discussion is.
+#[halogen::resource(model = SavedView, policy = SharedViewPolicy, without_tenant_scope, user = User, slug = "shared-views", discussions)]
+impl halogen::ResourceHooks for SharedViewResource {
+    fn form(form: Form<SavedView>) -> Form<SavedView> {
+        form.components((TextInput::new(SavedView::name).required(),))
+    }
+
+    fn table(table: Table<SavedView>) -> Table<SavedView> {
+        table.columns((TextColumn::new(SavedView::name),))
+    }
+}
+
+#[laravel::test]
+async fn a_ulid_names_its_record_to_a_discussion_in_either_case(_app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let view = create!(SavedView {
+        user_id: editor.id,
+        panel: "/admin",
+        resource: "posts",
+        name: "Ready for print",
+        state: Json(TableState {
+            query: String::new(),
+            layout: None,
+        }),
+        shared: true,
+        is_default: false,
+    })
+    .await?;
+    let id = view.id.to_string();
+    let keys = [
+        id.to_uppercase(),
+        laravel::str::ulid().to_string(),
+        id,
+        "not a key".to_owned(),
+    ];
+
+    let existing = SharedViewResource::new().existing_keys(&keys).await?;
+    assert_eq!(existing, [keys[0].clone(), keys[2].clone()]);
     Ok(())
 }

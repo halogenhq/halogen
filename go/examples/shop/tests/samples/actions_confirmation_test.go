@@ -6,7 +6,6 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -46,8 +45,8 @@ func TestRefundRequiresAnAdminAndRecentConfirmation(t *testing.T) {
 	halogentest.CallAction(browser.From(list), record, "refund-order", nil).AssertStatus(http.StatusLocked)
 	halogentest.ConfirmPassword(browser, "/admin", "password").AssertRedirect("/admin")
 	halogentest.CallAction(browser.From(list), record, "refund-order", nil).AssertFound()
-	saved, err := model.Find[models.Order](client.Context(), order.ID)
-	if err != nil || saved.Status != models.OrderStatusCancelled {
-		t.Fatalf("status %s, error %v", saved.Status, err)
+	saved := client.Find[models.Order](order.ID)
+	if saved.Status != models.OrderStatusCancelled {
+		t.Fatalf("status %s", saved.Status)
 	}
 }

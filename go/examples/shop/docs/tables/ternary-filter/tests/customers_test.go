@@ -36,7 +36,7 @@ func TestTheListFindsTheCustomersWhoNeverOrdered(t *testing.T) {
 		ShippingCountry: "Canada",
 		PlacedAt:        time.Now(),
 	}
-	if err := model.CreateRelated(ctx, &buyer, "orders", &order); err != nil {
+	if err := model.CreateRelated(ctx, &buyer, &order); err != nil {
 		t.Fatal(err)
 	}
 

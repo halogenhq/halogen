@@ -5,8 +5,6 @@ package tests
 import (
 	"testing"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
@@ -30,10 +28,7 @@ func TestAnAdminFeaturesAProduct(t *testing.T) {
 	saved := halogentest.UpdateColumn(browser.From(list), record, "featured", true, nil)
 	halogentest.AssertNotified(t, saved, schema.StatusSuccess, "Product saved")
 	halogentest.UpdateColumn(client.ActingAs(&staff).Client, record, "featured", false, nil).AssertForbidden()
-	stored, err := model.Query[models.Product]().WhereEq("id", product.ID).First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
+	stored := client.Find[models.Product](product.ID)
 	if !stored.Featured {
 		t.Error("the product should still be featured")
 	}

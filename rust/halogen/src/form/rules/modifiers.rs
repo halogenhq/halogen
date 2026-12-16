@@ -200,10 +200,13 @@ macro_rules! text_rules {
                 self
             }
 
-            /// Allows only one of `values`, as Laravel's `in` does (`in` is a Rust keyword, and
-            /// laravel-rust names the rule `one_of` too). A `Select` or a `Radio` checks its options
-            /// without it.
-            pub fn one_of(mut self, values: impl IntoIterator<Item = impl Into<String>>) -> Self
+            /// Allows only one of `values`, text or the variants of an enum that derives
+            /// `laravel::Enum`, as Laravel's `in` does (`in` is a Rust keyword, and laravel-rust names
+            /// the rule `one_of` too). A `Select` or a `Radio` checks its options without it.
+            pub fn one_of(
+                mut self,
+                values: impl IntoIterator<Item = impl ::laravel::validation::IntoRuleChoice>,
+            ) -> Self
             $(where $v: $bound)?
             {
                 self.field
@@ -212,8 +215,11 @@ macro_rules! text_rules {
                 self
             }
 
-            /// Rejects each of `values`, as Laravel's `not_in` does.
-            pub fn not_one_of(mut self, values: impl IntoIterator<Item = impl Into<String>>) -> Self
+            /// Rejects each of `values`, text or an enum's variants, as Laravel's `not_in` does.
+            pub fn not_one_of(
+                mut self,
+                values: impl IntoIterator<Item = impl ::laravel::validation::IntoRuleChoice>,
+            ) -> Self
             $(where $v: $bound)?
             {
                 self.field

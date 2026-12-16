@@ -1046,10 +1046,10 @@ pub trait ResourceImports<U>: Send + Sync {
     /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE) records them.
     fn imported_lines<'a>(&'a self, import: &'a str, lines: Range<u64>) -> BoxFuture<'a, Vec<u64>>;
 
-    /// Deletes the record of the rows of every import whose id, which grows with time, is below
-    /// `before`: those of the runs that failed and were never retried, once their files are past the
-    /// panel's retention.
-    fn prune_imported_rows<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()>;
+    /// Deletes the record of the rows of `imports`, the IDs of the imports that started before the
+    /// panel's retention: those of the runs that failed and were never retried, whose files
+    /// `halogen:prune` deletes next.
+    fn prune_imported_rows<'a>(&'a self, imports: &'a [String]) -> BoxFuture<'a, ()>;
 
     /// Starts `import` as `user` on the resource's [`DurableImport`](crate::import::DurableImport)
     /// workflow, which writes its rows in queue batches and notifies `user`, and returns the run's ID.

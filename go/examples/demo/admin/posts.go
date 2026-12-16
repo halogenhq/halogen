@@ -442,10 +442,10 @@ func hasComments(query *model.Builder[models.Post], _ *models.User, answered boo
 		return comments.WhereNull("deleted_at")
 	}
 	if answered {
-		return query.WhereHas("comments", kept)
+		return query.HasWhere("comments", kept)
 	}
 
-	return query.WhereDoesntHave("comments", kept)
+	return query.DoesntHaveWhere("comments", kept)
 }
 
 // ReadingTime is the reading time filter's input: the posts that read in

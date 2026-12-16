@@ -212,7 +212,7 @@ app.halogen()
 - **`assert_halogen`** reads a full visit, `assert_halogen_partial_reload` a partial one. `load_table()` fetches a `lazy_loaded` list, and `reload_only` any prop.
 - **JSON endpoints.** `action_modal` and `footer_action_modal` answer JSON, which `assert_action_modal()` reads. So do the options, the uploads and the form states.
 - **An Inertia request by hand** sends `app.halogen::<User>().asset_version().await`, or earns a 409.
-- **Precognition.** `precognitive()` and `precognitive_only(columns)` validate without a write. Read them with `assert_precognition_valid()` and `assert_precognition_invalid([Post::title])`.
+- **Precognition.** `precognitive()` and `precognitive_only(columns)` validate without a write. Read them with `assert_successful_precognition()` and `assert_precognition_invalid([Post::title])`.
 - **Uploads.** `upload`, `edit_upload`, `action_upload`, `page_upload` and `record_page_upload` send a fake image to faked storage. `assert_upload_token()` gives the token, which belongs to that session's cookies.
 - **Refusals.** Test the role that may and the role that may not. `assert_halogen_invalid([..])` reads a `422`, and an Inertia submission takes `submitted_from(page)`.
 - **Contract checks.** The Forge and Shop enable `contract-checks` in their dev-dependencies, so every page, flash and JSON response is validated. Go's kit always validates.

@@ -90,7 +90,7 @@ func grow(ctx context.Context, forge int64, rows int) error {
 		return err
 	}
 
-	said, err := model.Query[models.Comment]().WhereHas("post", func(post *model.Builder[models.Post]) *model.Builder[models.Post] {
+	said, err := model.Query[models.Comment]().HasWhere("post", func(post *model.Builder[models.Post]) *model.Builder[models.Post] {
 		return post.WhereEq("publication_id", forge)
 	}).Count(ctx)
 	if err != nil {

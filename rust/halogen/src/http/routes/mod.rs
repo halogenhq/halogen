@@ -3,12 +3,14 @@ use std::sync::Arc;
 
 use laravel::cookie::EncryptCookies;
 use laravel::head::{Head, Robots};
-use laravel::http::MiddlewareGroup;
 use laravel::http::middleware::{LimitBody, LimitUploads, Throttle, ValidateSignature};
+use laravel::http::{Method, MiddlewareGroup};
 use laravel::inertia;
 use laravel::prelude::*;
+use laravel::routing::Handler;
 use laravel::session::StartSession;
 
+use crate::api::handlers::not_allowed;
 use crate::cluster::InCluster;
 use crate::collaboration;
 use crate::custom::CustomPage;
@@ -40,8 +42,8 @@ use crate::tenancy::{PARENT, PARENT_KEY};
 use crate::{Panel, Renderer, csp};
 use crate::{PanelId, PanelUser};
 
-// A fixed segment beats a resource's or a page's `/{slug}` whatever the method, so a slug among them would answer the
-// panel's route, or a `405`.
+// A fixed segment beats a resource's or a page's `/{slug}` for the methods that it takes, so a slug among them would
+// lose those pages to the panel's route.
 pub(crate) const PANEL_SEGMENTS: [&str; 24] = [
     "api",
     "logout",
@@ -610,20 +612,30 @@ fn tenant_mcp_route<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<
         Some(domain) => {
             let path = format!("{}/mcp", panel.path);
             route.domain(domain).group(|route| {
-                route
-                    .post(&path, protected_resource::store::<U, I>)
-                    .middleware(middleware());
+                post_alone(route, &path, protected_resource::store::<U, I>, middleware());
             });
         }
         None => {
-            route
-                .post(
-                    &format!("{}{}/mcp", panel.path, tenancy.route_path()),
-                    protected_resource::store::<U, I>,
-                )
-                .middleware(middleware());
+            let path = format!("{}{}/mcp", panel.path, tenancy.route_path());
+            post_alone(route, &path, protected_resource::store::<U, I>, middleware());
         }
     }
+}
+
+// The router looks for each method apart, so without the `405` the pages' `/{resource}` would take a `GET`, whose guest
+// answer is the login page.
+fn post_alone<H, T>(route: &mut Router, path: &str, handler: H, middleware: MiddlewareGroup)
+where
+    H: Handler<T>,
+    T: 'static,
+{
+    route.post(path, handler).middleware(middleware);
+    let others = [Method::GET, Method::PUT, Method::PATCH, Method::DELETE];
+    route.on(&others, path, refuse_other_methods);
+}
+
+async fn refuse_other_methods() -> laravel::Error {
+    not_allowed("POST")
 }
 
 fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str, ai: AiRoutes) {
@@ -633,14 +645,16 @@ fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str, ai: AiRo
             protected_resource::show::<U, I>,
         )
         .middleware(Throttle::per_minute(60).bucket("halogen.mcp-metadata"));
-    route
-        .post(&format!("{path}/mcp"), protected_resource::store::<U, I>)
-        .middleware(
-            MiddlewareGroup::new()
-                .with(Throttle::per_minute(600).bucket("halogen.mcp"))
-                .with(LimitBody::bytes(4 << 20))
-                .with(ReportMaintenance),
-        );
+    let middleware = MiddlewareGroup::new()
+        .with(Throttle::per_minute(600).bucket("halogen.mcp"))
+        .with(LimitBody::bytes(4 << 20))
+        .with(ReportMaintenance);
+    post_alone(
+        route,
+        &format!("{path}/mcp"),
+        protected_resource::store::<U, I>,
+        middleware,
+    );
     if !ai.has_oauth {
         return;
     }
@@ -656,16 +670,25 @@ fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str, ai: AiRo
             .with(LimitBody::bytes(64 * 1024))
             .with(ReportMaintenance)
     };
-    route
-        .post(&format!("{path}/oauth/token"), oauth_tokens::store::<U, I>)
-        .middleware(endpoint("halogen.oauth-token", 60));
-    route
-        .post(&format!("{path}/oauth/revoke"), oauth_tokens::destroy::<U, I>)
-        .middleware(endpoint("halogen.oauth-revoke", 60));
+    post_alone(
+        route,
+        &format!("{path}/oauth/token"),
+        oauth_tokens::store::<U, I>,
+        endpoint("halogen.oauth-token", 60),
+    );
+    post_alone(
+        route,
+        &format!("{path}/oauth/revoke"),
+        oauth_tokens::destroy::<U, I>,
+        endpoint("halogen.oauth-revoke", 60),
+    );
     if ai.has_registration {
-        route
-            .post(&format!("{path}/oauth/register"), oauth_clients::store::<U, I>)
-            .middleware(endpoint("halogen.oauth-register", 10));
+        post_alone(
+            route,
+            &format!("{path}/oauth/register"),
+            oauth_clients::store::<U, I>,
+            endpoint("halogen.oauth-register", 10),
+        );
     }
 }
 

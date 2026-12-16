@@ -24,8 +24,8 @@
 |---|---|---|---|---|
 | T75.1 | **CI that tells when Laravel moves.** The framework legs' four faults, a daily `laravel-next.yml` on both `0.x` branches that fails visibly, also once their version leaves Halogen's requirement, and a new application's first install on Go | M | L0 | done |
 | T75.2 | **The newest release of every tool (D76).** TypeScript 7, Node 26, syn 3, brotli 9, the databases' newest releases in CI, and Halogen's crates pinned to each other | M | L0 | done |
-| T75.3 | **Rust on 0.4.** See the notes | M | L1 | todo |
-| T75.4 | **Go on 0.4.** See the notes | M | L1 | todo |
+| T75.3 | **Rust on 0.4.** See the notes | M | L1 | in progress |
+| T75.4 | **Go on 0.4.** See the notes | M | L1 | done |
 | T75.5 | **What a user reads of an error is what Laravel calls public.** `errors::public_message` wherever a toast, the API, MCP or an import's failed rows show an error | S | L2 | todo |
 | T75.6 | **Accounts.** Resets by email in both editions, a login key that ignores accents, a confirmation that counts before it verifies, Laravel's own events beside Halogen's, remembered logins in the trail, the panel's own social callback, the host's remember lifetime. See the notes | M | L2 | todo |
 | T75.7 | **A write and its files end together.** SQLite's own write lock, a save whose listener fails after the commit, and copies deleted when an outer transaction rolls back, in both editions | M | L2 | todo |

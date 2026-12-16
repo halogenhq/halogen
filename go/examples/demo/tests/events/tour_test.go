@@ -45,10 +45,7 @@ func TestATouringSpeakerJoinsEverySelectedMeetupOrNone(t *testing.T) {
 	halogentest.AssertNotification(t, page, halogen.NewNotification("Not every meetup got the speakers").
 		Body("Chưa thử "+open.Title+": "+reason+" "+full.Title+" không thành công: "+reason).
 		Status(schema.StatusDanger))
-	reread, err := model.Find[models.Meetup](ctx, open.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	reread := client.Find[models.Meetup](open.ID)
 	if len(reread.Speakers.V) != before {
 		t.Errorf("the open meetup has %d speakers after a run that rolled back, not %d", len(reread.Speakers.V), before)
 	}
@@ -57,7 +54,7 @@ func TestATouringSpeakerJoinsEverySelectedMeetupOrNone(t *testing.T) {
 	halogentest.CallBulkAction(organiser.WithoutRedirects(), "/admin/forge/meetups", "add-speakers-to-selected", keys, one).AssertFound()
 	page = organiser.Get("/admin/forge/meetups").AssertOK()
 	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Add speakers: đã xong 2.")
-	if reread, _ = model.Find[models.Meetup](ctx, full.ID); len(reread.Speakers.V) != 8 {
+	if reread = client.Find[models.Meetup](full.ID); len(reread.Speakers.V) != 8 {
 		t.Errorf("the meetup that had room holds %d speakers", len(reread.Speakers.V))
 	}
 }

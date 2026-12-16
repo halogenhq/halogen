@@ -10,6 +10,6 @@ import (
 // OrderItem makes one line with its own order and product.
 var OrderItem = factory.New(func(fake *factory.Faker) models.OrderItem {
 	return models.OrderItem{Quantity: 1, UnitPrice: fake.Decimal(5, 500, 2)}
-}).For("order", Order).For("product", Product)
+}).For(Order).For(Product)
 
 //#endregion tutorial/view-page/3

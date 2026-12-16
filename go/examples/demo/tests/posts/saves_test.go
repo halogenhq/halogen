@@ -286,8 +286,8 @@ func TestAWritersEditSavesItselfQuietlyAndConflictsAsASaveWould(t *testing.T) {
 	conflict := posts.Autosave(t, author, post.ID, map[string]any{"title": post.Title, "excerpt": "Whole", "version": mine}).
 		AssertFlash("conflict.theirs.title", "Theirs")
 	halogentest.AssertNotNotified(t, conflict)
-	stored, err := model.Query[models.Post]().WhereEq("id", post.ID).First(ctx)
-	if err != nil || stored.Excerpt == nil || *stored.Excerpt != "Half" || stored.Title != "Theirs" {
-		t.Errorf("the post holds %q, %v: %v", stored.Title, stored.Excerpt, err)
+	stored := client.Find[models.Post](post.ID)
+	if stored.Excerpt == nil || *stored.Excerpt != "Half" || stored.Title != "Theirs" {
+		t.Errorf("the post holds %q, %v", stored.Title, stored.Excerpt)
 	}
 }

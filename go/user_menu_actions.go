@@ -87,7 +87,7 @@ func (s *panelShell[U]) menuAction(name string) (*bind.Action, bool) {
 }
 
 func (p *Panel[U]) userMenuRoute(route *routing.Router) *routing.Route {
-	return route.Post("/user-menu/actions/{action}", p.runUserMenuAction).Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+	return precognitive(route).Post("/user-menu/actions/{action}", p.runUserMenuAction)
 }
 
 func (p *Panel[U]) runUserMenuAction(r *web.Request) *web.Response {

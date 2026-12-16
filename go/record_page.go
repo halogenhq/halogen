@@ -394,13 +394,13 @@ func (p *Panel[U]) recordPageRoutes(route *routing.Router, pages *resourcePages[
 	}).Name(exportsRoute + ".show")
 	// Keep relation export downloads more specific than a page's field options.
 	reading(route).Get("/{record}/{page}/{fields}/{field}/{options}", pages.recordOptions).Where("fields", routing.In("fields")).Where("options", routing.In("options"))
-	route.Patch("/{record}/{page}", func(r *web.Request) *web.Response {
+	precognitive(route).Patch("/{record}/{page}", func(r *web.Request) *web.Response {
 		bound, err := pages.resolve(r)
 		if err != nil {
 			return web.Fail(err)
 		}
 		return bound.recordPage(r, r.PathValue("record"), r.PathValue("page"), true)
-	}).Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
+	})
 }
 
 func (pg *resourcePages[U]) recordPages() []anyRecordPage[U] {

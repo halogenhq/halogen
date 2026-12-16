@@ -35,7 +35,7 @@ func invitee(t *testing.T, client *laraveltest.Client) *models.User {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := model.Attach(ctx, &forge, "users", user.ID); err != nil {
+	if err := model.Attach(ctx, &forge, user); err != nil {
 		t.Fatal(err)
 	}
 
@@ -195,10 +195,7 @@ func TestAnInviteeVerifiesTheirAddressAndGoesBackToThePageTheyAskedFor(t *testin
 	}
 	browser.Get(link.Path + "?" + link.RawQuery).AssertRedirect("/admin/verify-email")
 	browser.Get("/admin/verify-email").AssertRedirectContains("/admin/forge/posts?page=2")
-	verified, err := model.Find[models.User](client.Context(), uma.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	verified := client.Find[models.User](uma.ID)
 	if verified.EmailVerifiedAt == nil {
 		t.Error("the link left the address unverified")
 	}

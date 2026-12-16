@@ -22,7 +22,9 @@ use crate::entries::{Infolist, InfolistAccess};
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
 use crate::form::{Field, FieldAccess, FileRules, Form, FormData, ItemKeys, Operation, StoredFiles};
 use crate::i18n::Label;
-use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, form_access, table_for, to_wire, written_by};
+use crate::macro_support::{
+    FormActionEntry, FormInput, TimeBudget, dispatch, form_access, table_for, to_wire, written_by,
+};
 use crate::navigation::{Badge, NavigationParent};
 use crate::relation_manager::{ModelQuery, RelationManager};
 use crate::resource::attributes::{attribute_of, attributes_of};
@@ -1234,7 +1236,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             // Once the store holds the record, it holds its files too, whatever fails after.
             let record = files.settle(created).await?;
             let (panel, actor, origin) = written_by(user)?;
-            laravel::event::dispatch(RecordCreated {
+            dispatch(RecordCreated {
                 panel,
                 resource: self.slug().to_owned(),
                 key: key_value(&record)?,
@@ -1317,7 +1319,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             let changes = changes(Some(&record), Some(&saved))?;
             if !changes.is_empty() {
                 let (panel, actor, origin) = written_by(user)?;
-                laravel::event::dispatch(RecordUpdated {
+                dispatch(RecordUpdated {
                     panel,
                     resource: self.slug().to_owned(),
                     key: key_value(&saved)?,
@@ -1475,7 +1477,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
             }
             let ran = async {
                 let (panel, actor, origin) = written_by(user)?;
-                laravel::event::dispatch(ActionRan {
+                dispatch(ActionRan {
                     panel,
                     resource: self.slug().to_owned(),
                     key: key_value(&record)?,
@@ -1726,7 +1728,7 @@ async fn bulk_action_ran<R: StoreResource>(
     record: &R::Model,
 ) -> laravel::Result<()> {
     let (panel, actor, origin) = written_by(user)?;
-    laravel::event::dispatch(BulkActionRan {
+    dispatch(BulkActionRan {
         panel,
         resource: slug.to_owned(),
         key: key_value(record)?,
@@ -1758,7 +1760,7 @@ pub async fn delete_record<R: StoreResource>(
         }
     }
     let (panel, actor, origin) = written_by(user)?;
-    laravel::event::dispatch(RecordDeleted {
+    dispatch(RecordDeleted {
         panel,
         resource: labels.slug.clone(),
         key,

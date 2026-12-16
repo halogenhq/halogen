@@ -56,7 +56,7 @@ func RegisterStorePage() *halogen.Page[NewStore, models.User] {
 				return nil, err
 			}
 
-			return nil, model.Attach(ctx, &store, "users", user.ID)
+			return nil, model.Attach(ctx, &store, user)
 		}).
 		RedirectFunc(func(ctx context.Context, _ *models.User, data NewStore) (string, error) {
 			return tenancy.URL(ctx, &models.Store{Slug: data.Slug})

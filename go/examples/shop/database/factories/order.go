@@ -20,6 +20,6 @@ var Order = factory.New(func(fake *factory.Faker) models.Order {
 		ShippingCountry: fake.Country(),
 		PlacedAt:        fake.Past(30 * 24 * time.Hour),
 	}
-}).For("customer", Customer)
+}).For(Customer)
 
 //#endregion tutorial/orders/3

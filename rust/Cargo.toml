@@ -72,6 +72,9 @@ tracing-subscriber = "0.3.23"
 trybuild = "1"
 yrs = "0.28.2"
 
+[patch.crates-io]
+laravel-rust = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
+
 [workspace.lints.clippy]
 match_bool = "warn"
 

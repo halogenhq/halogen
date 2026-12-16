@@ -86,7 +86,7 @@ pub(super) fn soft_deleting(
                     .write(restored.update().#column(::core::option::Option::None::<::laravel::time::Timestamp>))
                     .await?;
                 let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
-                ::laravel::event::dispatch(::halogen::events::RecordUpdated {
+                ::halogen::macro_support::dispatch(::halogen::events::RecordUpdated {
                     panel,
                     resource: slug.into(),
                     key: key_value(&restored)?,
@@ -103,7 +103,7 @@ pub(super) fn soft_deleting(
                 let key = key_value(&record)?;
                 ::halogen::macro_support::Trace::new(slug, "force-delete").write(record.delete()).await?;
                 let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
-                ::laravel::event::dispatch(::halogen::events::RecordDeleted {
+                ::halogen::macro_support::dispatch(::halogen::events::RecordDeleted {
                     panel,
                     resource: slug.into(),
                     key,

@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 use super::attributes::attribute_of;
 use super::{RecordOptions, parse_key};
 use crate::form::input::to_wire;
+use crate::macro_support::boxed;
 use crate::table::option_text;
 
 /// `record` as the wire holds it.
@@ -77,7 +78,7 @@ pub fn select_options<M: Model + Serialize>(
 ///
 /// Fails when the query fails.
 pub async fn first_record<M: Model>(query: Builder<M>) -> laravel::Result<Option<M>> {
-    query.first().await
+    boxed(|| query.first()).await
 }
 
 /// The record of `query` whose key is `key`.
@@ -86,7 +87,7 @@ pub async fn first_record<M: Model>(query: Builder<M>) -> laravel::Result<Option
 ///
 /// Fails when the query fails.
 pub async fn find_record<M: Model>(query: Builder<M>, key: M::Key) -> laravel::Result<Option<M>> {
-    query.find(key).await
+    boxed(|| query.find(key)).await
 }
 
 /// The page of `query`'s records that `options` asks for, with their total.

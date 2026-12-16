@@ -1,9 +1,10 @@
 use std::collections::BTreeSet;
 
-use laravel::Application;
 use laravel::auth::{Access, Authenticatable, MustVerifyEmail, social};
+use laravel::http::Method;
 use laravel::mail::Address;
 use laravel::routing::RouteModel;
+use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel::url::RouteParam;
 use serde::Serialize;
@@ -319,6 +320,18 @@ fn application() -> Application {
             providers.add(panel);
         })
         .create()
+}
+
+#[laravel::test(app = application)]
+async fn a_client_protocols_endpoint_refuses_every_method_but_post(app: Application) {
+    for path in ["mcp", "northwind/mcp", "oauth/token", "oauth/revoke", "oauth/register"] {
+        for method in [Method::GET, Method::PUT, Method::PATCH, Method::DELETE] {
+            app.request(method, format!("/admin/{path}"))
+                .await
+                .assert_status(405)
+                .assert_header("allow", "POST");
+        }
+    }
 }
 
 #[laravel::test(app = application)]

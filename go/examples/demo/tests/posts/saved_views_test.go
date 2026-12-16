@@ -70,7 +70,7 @@ func TestAnEditorsSharedViewAppliesForAnotherEditorWhoCopiesItButCannotChangeIt(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := model.Attach(ctx, &anvil, "users", colleague.ID); err != nil {
+	if err := model.Attach(ctx, &anvil, colleague); err != nil {
 		t.Fatal(err)
 	}
 	theirs := colleagueAt.Get("/admin/anvil/posts").AssertOK()
