@@ -1,7 +1,7 @@
 package admin
 
 import (
-	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -48,7 +48,7 @@ func BucketPhotos(p *models.Product) *table.ImageColumn {
 	return table.NewImageColumn(&p.Images).
 		Alt("Product photo").
 		Disk("s3").
-		Visibility(form.FileVisibilityPublic)
+		Visibility(schema.FileVisibilityPublic)
 }
 
 //#endregion tables/image-column/6

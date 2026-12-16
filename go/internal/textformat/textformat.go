@@ -45,6 +45,11 @@ func Texts[S any](f *Formatter[S]) map[string]*i18n.Label {
 	return f.texts
 }
 
+// RendersHTML reports whether f shows its text as HTML.
+func RendersHTML[S any](f *Formatter[S]) bool {
+	return f.rendering == renderHTML
+}
+
 func (f *Formatter[S]) setText(prop string, words *string, label any) {
 	switch label := label.(type) {
 	case i18n.Label:

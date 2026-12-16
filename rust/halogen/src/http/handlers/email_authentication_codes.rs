@@ -13,6 +13,9 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     session: Session,
 ) -> laravel::Result<Redirect> {
     let (provider, _) = email(&panel)?;
+    if provider.is_enabled(&user) {
+        return Ok(Redirect::back());
+    }
     let session_id = session.id();
     let prepared = provider
         .prepare(Challenge::new(&user, &panel.path, &session_id))

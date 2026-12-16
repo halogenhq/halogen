@@ -498,6 +498,13 @@ impl<U: Send + Sync + 'static> ActionsSpec<U> {
             .any(|(action, _)| action == name.as_str())
     }
 
+    /// Whether the place shows a [`DeleteAction`](super::DeleteAction) that deletes through the
+    /// resource's own write, which [`delete_with`](super::DeleteAction::delete_with) replaces.
+    pub(crate) fn deletes_records(&self) -> bool {
+        self.actions()
+            .any(|action| action.name() == BuiltinActionName::Delete.as_str() && action.replaced_delete().is_none())
+    }
+
     fn actions(&self) -> impl Iterator<Item = &RecordAction<U>> {
         self.shown().flat_map(Entry::actions)
     }

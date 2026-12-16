@@ -43,7 +43,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel'
 | [Text alternative](#alt) | `Alt` | `string` or an `i18n.Label` | Describes each photo. |
 | [Decorative images](#decorative) | `Decorative` | None | Gives redundant images empty alternative text. |
 | [Storage disk](#disk) | `Disk` | a disk's name | Resolves paths on a named disk. |
-| [File visibility](#visibility) | `Visibility` | `form.FileVisibility` | Chooses public or signed links. |
+| [File visibility](#visibility) | `Visibility` | `schema.FileVisibility` | Chooses public or signed links. |
 | [Missing file checks](#check_file_existence) | `CheckFileExistence` | None | Skips files missing from storage. |
 | [Fallback image](#default_url) | `DefaultURL` | a URL | Shows an image when the entry has none. |
 | [Size](#size) | `Size` | `uint16` | Sets the height in CSS pixels. |
@@ -90,7 +90,7 @@ Add this entry to the product infolist to read the same `public` disk as the upl
 
 ### File visibility [#visibility]
 
-Pass `form.FileVisibilityPublic` or `form.FileVisibilityPrivate` to `Visibility` to override how the URLs are made. With a visibility alone, the entry reads the application's default disk. Check [storage permissions](../deployment/files.md) separately.
+Pass `schema.FileVisibilityPublic` or `schema.FileVisibilityPrivate` to `Visibility` to override how the URLs are made. With a visibility alone, the entry reads the application's default disk. Check [storage permissions](../deployment/files.md) separately.
 
 [`ImageEntry.Visibility` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#ImageEntry.Visibility)
 

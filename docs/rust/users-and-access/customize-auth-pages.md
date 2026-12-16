@@ -65,6 +65,8 @@ On submission, the hook follows field validation and precedes account lookup or 
 
 For a shared login, call `without_login()` and mark the application handler with `#[laravel::auth::page(login)]`. Redirect to the intended page to return users to the selected panel. [Social login](social-login.md) buttons require the panel's own login page.
 
+After `auth.login(&user)`, the handler calls `halogen::auth::record_login(&session, &user)`. The panel reads that record where [a login counts as a confirmation](password-confirmation.md#what-counts-as-a-confirmation). Without it, a user who has no password can't confirm, and the set-up of a required second factor asks for the password again.
+
 ## See also
 
 - **Explanation** [Users and access](index.md)

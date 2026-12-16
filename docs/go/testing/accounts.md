@@ -34,7 +34,7 @@ To test the challenge itself, post the login and the answer to `/admin/multi-fac
 
 | Step | Request | What the device does |
 |---|---|---|
-| Add the passkey | Post `name` and `credential` to `/admin/multi-factor-authentication/passkeys` | `Create(t, ctx, options)` signs the options of `GET /admin/multi-factor-authentication/passkeys/create` |
+| Add the passkey, with the [password confirmed](#confirm-the-password) | Post `name` and `credential` to `/admin/multi-factor-authentication/passkeys` | `Create(t, ctx, options)` signs the options of `GET /admin/multi-factor-authentication/passkeys/create` |
 | Answer the challenge | Post `provider`, which is `passkey`, and `code` | `Get(t, ctx, options, counter)` signs the prop, with a `counter` that grows at each use |
 
 It signs for the address in `APP_URL`, as the panel asks. Read the options as `jsontext.Value`, with `response.JSON[jsontext.Value]()` and `page.Prop[jsontext.Value]("passkeyOptions")`. The browser's own prompt needs a [browser test](browser-tests.md).
@@ -43,9 +43,11 @@ The sixth answer in a minute gets a `429`. In a panel with tenants the challenge
 
 ## Confirm the password
 
-An action that [asks for the password again](../users-and-access/password-confirmation.md) redirects an Inertia visit to `/admin/confirm-password`, and answers JSON with a `423`. Post the password there with `halogentest.ConfirmPassword(browser, "/admin", "password")`, or a factor's `provider` and `code`. Check for a `422` after a wrong answer, and check that the action runs after a right one.
+An action that [asks for the password again](../users-and-access/password-confirmation.md), and every change of a second factor, redirects an Inertia visit to `/admin/confirm-password` and answers JSON with a `423`. Post the password there with `halogentest.ConfirmPassword(browser, "/admin", "password")`, or a factor's `provider` and `code`, or a `recovery_code`. Check for a `422` after a wrong answer, and check that the action runs after a right one.
 
 `halogentest.WithPasswordConfirmed(client.ActingAs(&user), &user)` starts a session that confirmed at the test's time. Move the clock past the timeout and check that the panel asks again. A session confirmed as one user doesn't let another through.
+
+`client.ActingAs` starts a session without a login. To test what a [login stands for](../users-and-access/password-confirmation.md#what-counts-as-a-confirmation), such as the set-up that the panel requires, post the login form from the same browser.
 
 ## Impersonate a user
 

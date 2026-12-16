@@ -52,7 +52,7 @@ type MarkdownEditor struct {
 //
 //	form.NewMarkdownEditor(&c.Body).MaxLength(10_000)
 func NewMarkdownEditor[V Textual](field *V) *MarkdownEditor {
-	e := &MarkdownEditor{toolbar: defaultMarkdownToolbar, upload: attachments(files.Storage{Disk: "public", Visibility: files.Public})}
+	e := &MarkdownEditor{toolbar: defaultMarkdownToolbar, upload: attachments(files.Storage{Disk: "public", Visibility: schema.FileVisibilityPublic})}
 	e.field = newField(e, field)
 	e.textRules = textRules[*MarkdownEditor]{self: e}
 

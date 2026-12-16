@@ -18,7 +18,7 @@ func TestAPasskeyAddedOnTheProfileAnswersTheNextChallenge(t *testing.T) {
 	laptop := halogentest.NewFakeAuthenticator()
 	const factors = "/admin/multi-factor-authentication"
 
-	browser := client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
+	browser := halogentest.WithPasswordConfirmed(client.NewBrowser(), &staff).WithContext(func(ctx context.Context) context.Context {
 		return halogentest.WithMultiFactorChallengePassed(ctx, &staff)
 	}).From("/admin/profile").WithoutRedirects()
 	options := browser.GetJSON(factors + "/passkeys/create").AssertOK().JSON[jsontext.Value]()

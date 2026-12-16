@@ -31,6 +31,7 @@ func (p *panel) profileFactors(r *web.Request, props *pages.PagesShow) error {
 
 func (p *panel) factorState(ctx context.Context, user auth.Authenticatable) (schema.MultiFactorAuthenticationState, error) {
 	state := p.factors.State(user)
+	state.ConfirmURL = p.ownURL(ctx, p.path+"/confirm-password")
 	providers, err := p.factorStates(ctx, user)
 	state.Providers = providers
 
@@ -73,72 +74,73 @@ func (p *panel) createAuthenticator(r *web.Request) *web.Response {
 	return web.JSON(map[string]string{"secret": secret, "url": link}).WithHeader("Cache-Control", "no-store")
 }
 
-func (p *panel) manageAuthenticator(r *web.Request) *web.Response {
+func (p *panel) storeAuthenticator(r *web.Request) *web.Response {
 	user := p.users.Current(r)
-	state := p.factors.State(user).App
-	replace := strings.HasSuffix(r.URL.Path, "/recovery-codes")
-	disable := r.Method == http.MethodDelete
-	switch {
-	case replace && (!state.CanRegenerateRecoveryCodes || !state.IsEnabled):
-		return web.Fail(web.Errorf(http.StatusForbidden, "Forbidden"))
-	case disable && !state.IsEnabled:
-		return web.Back()
-	case !replace && !disable && state.IsEnabled:
+	if p.factors.State(user).App.IsEnabled {
 		return web.Fail(web.Errorf(http.StatusConflict, "Conflict"))
 	}
 	input, err := p.attemptFactor(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
-	var codes []string
-	key := "auth.multi_factor.app.enabled"
-	if state.IsEnabled {
-		if input.Code != "" {
-			input.Recovery = ""
-		}
-		ok, err := p.factors.VerifyApp(r, user, input.Code, input.Recovery)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if !ok {
-			return p.invalidFactor(r, input.Recovery != "")
-		}
-		if disable {
-			if err := p.factors.DisableApp(r, user); err != nil {
-				return web.Fail(err)
-			}
-			key = "auth.multi_factor.app.disabled"
-		} else {
-			codes, err = p.factors.RegenerateRecoveryCodes(r, user)
-			if err != nil {
-				return web.Fail(err)
-			}
-			key = "auth.multi_factor.recovery_codes.regenerated"
-		}
-	} else {
-		secret := accountflows.SetupSecret(r, p.path)
-		if secret == "" {
-			return web.Invalid("code", p.trans(r, "auth.multi_factor.app.expired", nil))
-		}
-		var ok bool
-		codes, ok, err = p.factors.EnableApp(r, user, secret, input.Code)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if !ok {
-			return p.invalidFactor(r, false)
-		}
-		accountflows.Pass(r, user)
+	secret := accountflows.SetupSecret(r, p.path)
+	if secret == "" {
+		return web.Invalid("code", p.trans(r, "auth.multi_factor.app.expired", nil))
 	}
+	codes, ok, err := p.factors.EnableApp(r, user, secret, input.Code)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !ok {
+		return p.invalidFactor(r, false)
+	}
+	accountflows.Pass(r, user)
 	if len(codes) > 0 {
 		inertia.Flash(r, "recoveryCodes", codes)
 	}
+
+	return p.factorChanged(r, "auth.multi_factor.app.enabled")
+}
+
+func (p *panel) destroyAuthenticator(r *web.Request) *web.Response {
+	user := p.users.Current(r)
+	if !p.factors.State(user).App.IsEnabled {
+		return web.Back()
+	}
+	if err := p.factors.DisableApp(r, user); err != nil {
+		return web.Fail(err)
+	}
+
+	return p.factorChanged(r, "auth.multi_factor.app.disabled")
+}
+
+func (p *panel) storeRecoveryCodes(r *web.Request) *web.Response {
+	user := p.users.Current(r)
+	if state := p.factors.State(user).App; !state.CanRegenerateRecoveryCodes || !state.IsEnabled {
+		return web.Fail(web.Errorf(http.StatusForbidden, "Forbidden"))
+	}
+	codes, err := p.factors.RegenerateRecoveryCodes(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "recoveryCodes", codes)
+
+	return p.factorChanged(r, "auth.multi_factor.recovery_codes.regenerated")
+}
+
+func (p *panel) factorChanged(r *web.Request, key string) *web.Response {
 	NewNotification(p.trans(r, key, nil)).Status(schema.StatusSuccess).send(r)
+
 	return web.Back()
 }
 
 func (p *panel) sendEmailCode(r *web.Request) *web.Response {
-	return p.sendCode(r, p.users.Current(r), "email")
+	user := p.users.Current(r)
+	if p.factors.State(user).Email.IsEnabled {
+		return web.Back()
+	}
+
+	return p.sendCode(r, user, "email")
 }
 
 func (p *panel) sendCode(r *web.Request, user auth.Authenticatable, provider string) *web.Response {
@@ -156,10 +158,9 @@ func (p *panel) sendCode(r *web.Request, user auth.Authenticatable, provider str
 	return web.Back()
 }
 
-func (p *panel) manageEmail(r *web.Request) *web.Response {
+func (p *panel) storeEmail(r *web.Request) *web.Response {
 	user := p.users.Current(r)
-	enable := r.Method != http.MethodDelete
-	if p.factors.State(user).Email.IsEnabled == enable {
+	if p.factors.State(user).Email.IsEnabled {
 		return web.Back()
 	}
 	input, err := p.attemptFactor(r, user)
@@ -173,16 +174,24 @@ func (p *panel) manageEmail(r *web.Request) *web.Response {
 	if !accepted {
 		return p.invalidFactor(r, false)
 	}
-	if err := p.factors.SaveEmailAuthentication(r, user, enable); err != nil {
+	if err := p.factors.SaveEmailAuthentication(r, user, true); err != nil {
 		return web.Fail(err)
 	}
-	key := "auth.multi_factor.email.disabled"
-	if enable {
-		accountflows.Pass(r, user)
-		key = "auth.multi_factor.email.enabled"
+	accountflows.Pass(r, user)
+
+	return p.factorChanged(r, "auth.multi_factor.email.enabled")
+}
+
+func (p *panel) destroyEmail(r *web.Request) *web.Response {
+	user := p.users.Current(r)
+	if !p.factors.State(user).Email.IsEnabled {
+		return web.Back()
 	}
-	NewNotification(p.trans(r, key, nil)).Status(schema.StatusSuccess).send(r)
-	return web.Back()
+	if err := p.factors.SaveEmailAuthentication(r, user, false); err != nil {
+		return web.Fail(err)
+	}
+
+	return p.factorChanged(r, "auth.multi_factor.email.disabled")
 }
 
 func (p *panel) createPasskey(r *web.Request) *web.Response {
@@ -216,22 +225,18 @@ func (p *panel) storePasskey(r *web.Request) *web.Response {
 		return web.Invalid("credential", p.trans(r, "auth.multi_factor.passkey.invalid", nil))
 	}
 	accountflows.Pass(r, user)
-	NewNotification(p.trans(r, "auth.multi_factor.passkey.registered", nil)).Status(schema.StatusSuccess).send(r)
-	return web.Back()
+
+	return p.factorChanged(r, "auth.multi_factor.passkey.registered")
 }
 
 func (p *panel) destroyPasskey(r *web.Request) *web.Response {
-	user := p.users.Current(r)
-	if err := p.countFactorAttempt(r, user); err != nil {
-		return web.Fail(err)
-	}
-	removed, err := p.factors.RemovePasskey(r, user, r.PathValue("passkey"))
+	removed, err := p.factors.RemovePasskey(r, p.users.Current(r), r.PathValue("passkey"))
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !removed {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
-	NewNotification(p.trans(r, "auth.multi_factor.passkey.removed", nil)).Status(schema.StatusSuccess).send(r)
-	return web.Back()
+
+	return p.factorChanged(r, "auth.multi_factor.passkey.removed")
 }

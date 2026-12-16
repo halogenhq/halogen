@@ -4,7 +4,9 @@ import (
 	"context"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/textformat"
+	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -20,6 +22,8 @@ type TextEntry struct {
 	iconColor    schema.Color
 	iconPosition schema.IconPosition
 	withoutWrap  bool
+	// The disk of the HTML's images, or nil to leave their sources as stored.
+	attachments *files.Storage
 }
 
 // Its own name keeps the embedded setters' type unexported.
@@ -135,6 +139,35 @@ func (e *TextEntry) IconPosition(position schema.IconPosition) *TextEntry {
 	return e
 }
 
+// FileAttachmentsDisk reads the images of the HTML by the paths that their
+// data-id holds on the disk named disk, as a form.RichEditor's
+// FileAttachmentsDisk stores them, and shows each by its URL on the View
+// page. The images of the disk named public have public URLs, and any other
+// disk's have signed URLs that last 30 minutes, unless
+// FileAttachmentsVisibility says otherwise.
+func (e *TextEntry) FileAttachmentsDisk(disk string) *TextEntry {
+	e.attachmentsOf().Disk = disk
+
+	return e
+}
+
+// FileAttachmentsVisibility sets whether the URLs of the HTML's images are
+// public, or signed URLs that last 30 minutes. An entry with a visibility
+// and no FileAttachmentsDisk reads the images from the default disk.
+func (e *TextEntry) FileAttachmentsVisibility(visibility schema.FileVisibility) *TextEntry {
+	e.attachmentsOf().Visibility = visibility
+
+	return e
+}
+
+func (e *TextEntry) attachmentsOf() *files.Storage {
+	if e.attachments == nil {
+		e.attachments = &files.Storage{}
+	}
+
+	return e.attachments
+}
+
 // WithoutWrap keeps the text on one line, cut at the entry's edge.
 func (e *TextEntry) WithoutWrap() *TextEntry {
 	e.withoutWrap = true
@@ -155,6 +188,7 @@ func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	text := schema.TextEntry{EntryBase: b.base, TextFormat: format, IconColor: e.iconColor, IconPosition: e.iconPosition}
 	if render != nil {
 		state := b.entry.State
+		attached := e.attachments != nil && textformat.RendersHTML(&e.formatter)
 		b.entry.State = func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error) {
 			value, err := state(ctx, record, attributes)
 			if err != nil {
@@ -164,7 +198,12 @@ func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 			if !ok {
 				return value, nil
 			}
-			return render(source), nil
+			if !attached {
+				return render(source), nil
+			}
+			return richcontent.ShowAttachments(render(source), func(path string) (string, error) {
+				return e.attachments.URL(ctx, path)
+			})
 		}
 	}
 

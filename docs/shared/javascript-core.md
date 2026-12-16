@@ -149,6 +149,7 @@ A refusal rejects with Inertia's `HttpResponseError`. Pass it to these readers. 
 | `errorMessage(failure)` | The `message` of the answer, such as a policy's refusal. A `401`'s isn't worded for the user, so it returns `undefined`. |
 | `fieldErrors(failure)` | The first message of each field of a `422`, by the field's path |
 | `isUnauthenticated(failure)` | Whether the answer is a `401`, for [`endSession`](#an-ended-session) |
+| `isConfirmationRequired(failure)` | Whether the answer is the `423` of a missing confirmation, after which a page visits its `confirmUrl` |
 
 ## Registry entry
 

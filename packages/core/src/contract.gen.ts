@@ -2676,6 +2676,15 @@ export type AuthConfirmPasswordProps = SharedProps & {
      */
     cancelUrl: string;
     /**
+     * Whether the user has a password, which the page asks for without a second factor. With neither, the
+     * page offers to log in again, since a recent login then confirms it's them.
+     */
+    hasPassword: boolean;
+    /**
+     * Whether the user may answer with one of their recovery codes instead.
+     */
+    hasRecovery: boolean;
+    /**
      * The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
      * when the provider is a passkey.
      */
@@ -2695,7 +2704,8 @@ export type AuthConfirmPasswordProps = SharedProps & {
      */
     resendUrl?: string | null;
     /**
-     * Where the answer posts, as `{ password }`, or `{ provider, code }` for a second factor.
+     * Where the answer posts, as `{ password }`, or `{ provider, code }` or `{ recovery_code }` for a
+     * second factor.
      */
     url: string;
 };
@@ -4200,6 +4210,11 @@ export interface MultiFactorAuthenticationState {
      * Codes from an authenticator app.
      */
     app?: AppAuthenticationState;
+    /**
+     * The confirm page, which a user who hasn't confirmed it's them recently passes before they change
+     * a factor.
+     */
+    confirmUrl: string;
     /**
      * Codes by email.
      */

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -23,12 +24,16 @@ import (
 	"go.laravel.com/mailtest"
 	"go.laravel.com/queue"
 	"go.laravel.com/rate"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -53,6 +58,8 @@ func (*colleague) FindForSocialLogin(_ context.Context, profile *social.Profile)
 		return newColleague(1, "ada"), nil
 	case "2":
 		return eve(), nil
+	case "3":
+		return sam(), nil
 	}
 	return nil, nil
 }
@@ -71,6 +78,37 @@ func eve() *colleague {
 	eve.OutsideTeam = true
 
 	return eve
+}
+
+// sam only logs in with a social provider or the application's single sign-on.
+func sam() *colleague {
+	sam := newColleague(3, "sam")
+	sam.Password = ""
+
+	return sam
+}
+
+// logOutOtherDevices logs the colleague out of their other devices, once they confirmed it's them.
+type logOutOtherDevices struct{}
+
+func (logOutOtherDevices) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.RequiresPasswordConfirmation()
+}
+
+func (logOutOtherDevices) Authorize(context.Context, *colleague) error { return nil }
+
+func (logOutOtherDevices) Handle(context.Context, *colleague, struct{}) (*action.Result, error) {
+	return action.Success("Logged out."), nil
+}
+
+// singleSignOn is the application's own login.
+func singleSignOn(r *web.Request) *web.Response {
+	if err := auth.Login(r, sam(), false); err != nil {
+		return web.Fail(err)
+	}
+	accounts.RecordLogin(r, sam())
+
+	return web.Redirect("/admin")
 }
 
 // colleagues keeps the users in memory.
@@ -150,7 +188,9 @@ func twoPanels(t *testing.T, change ...func(admin *halogen.Panel[colleague])) *l
 		},
 	)
 	admin := halogen.NewPanel("admin", team).Renderer(renderer).LoginField("username").Timebox(time.Millisecond).
-		PasswordReset().Registration(registration).SocialLogin(accounts.NewProvider(social.GitHub))
+		PasswordReset().PasswordConfirmation(15 * time.Minute).
+		UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(logOutOtherDevices{}))).
+		Registration(registration).SocialLogin(accounts.NewProvider(social.GitHub))
 	for _, change := range change {
 		change(admin)
 	}
@@ -159,7 +199,8 @@ func twoPanels(t *testing.T, change ...func(admin *halogen.Panel[colleague])) *l
 
 	return laraveltest.New(t, laravel.Options{
 		Packages: []laravel.Package{admin, site},
-		Users:    []laravel.UserProvider{laravel.Users[colleague](&colleagues{rows: []*colleague{newColleague(1, "ada"), eve()}})},
+		Routes:   laravel.Routes{Web: func(route *routing.Router, _ *config.Config) { route.Get("/sso/callback", singleSignOn) }},
+		Users:    []laravel.UserProvider{laravel.Users[colleague](&colleagues{rows: []*colleague{newColleague(1, "ada"), eve(), sam()}})},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
 			m.Web = append(m.Web, auth.Session[colleague]{Username: "username", RememberFor: 30 * 24 * time.Hour})
 		},
@@ -275,6 +316,28 @@ func TestARightConfirmationCountsAgainstNeitherLimit(t *testing.T) {
 		}
 		browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, user) })
 		halogentest.ConfirmPassword(browser, "/admin", "password").AssertRedirect("/admin")
+	}
+}
+
+func TestARecentLoginConfirmsItsAColleagueWithoutAPasswordAlone(t *testing.T) {
+	client := twoPanels(t).Freeze()
+	const protected = "/admin/user-menu/actions/log-out-other-devices"
+	byPassword := client.Client.NewBrowser().WithoutRedirects()
+	logIn(byPassword, "admin", "ada", "password", false).AssertRedirect("/admin")
+	byPassword.From("/admin").PostJSON(protected, nil).AssertStatus(http.StatusLocked)
+
+	for _, path := range []string{"/admin/auth/github/callback", "/sso/callback"} {
+		browser := client.Client.NewBrowser().WithoutRedirects()
+		browser.WithContext(func(ctx context.Context) context.Context {
+			return social.Fake(ctx, social.GitHub, &social.Profile{ID: "3", Provider: social.GitHub})
+		}).Get(path).AssertRedirect("/admin")
+		browser.From("/admin").PostJSON(protected, nil).AssertRedirect("/admin")
+
+		// The confirm page then has nothing to ask, so it offers to log in again.
+		client.Travel(15 * time.Minute)
+		browser.From("/admin").PostJSON(protected, nil).AssertStatus(http.StatusLocked)
+		browser.Get("/admin/confirm-password").AssertOK().AssertProp("providers", []any{}).AssertProp("hasPassword", false)
+		halogentest.ConfirmPassword(browser, "/admin", "").AssertInvalid("password")
 	}
 }
 
