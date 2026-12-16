@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -571,31 +570,16 @@ func (d *dashboard) filtersFor(ctx context.Context, values map[string]jsontext.V
 	}
 	labels := schema.OptionLabels{}
 	for _, input := range d.form.Inputs {
-		value, ok := values[input.Field.Column]
-		if input.OptionLabels == nil || input.Related == nil || !ok || access.IsHidden(input.Field.Column) {
+		column := input.Field.Column
+		if input.OptionLabels == nil || input.Related == nil || access.IsHidden(column) {
 			continue
 		}
-		var keys []any
-		if json.Unmarshal(value, &keys) != nil {
-			var key any
-			if json.Unmarshal(value, &key) != nil || key == nil {
-				continue
-			}
-			keys = []any{key}
-		}
-		texts := make([]string, len(keys))
-		for i, key := range keys {
-			texts[i] = fmt.Sprint(key)
-		}
-		found, err := input.OptionLabels(ctx, texts)
+		label, ok, err := chosenLabel(ctx, input, values[column])
 		if err != nil {
 			return schema.Form{}, nil, err
 		}
-		switch {
-		case input.Link != nil || value[0] == '[':
-			labels[input.Field.Column] = schema.OptionLabel{Options: nonNil(found)}
-		case len(found) > 0:
-			labels[input.Field.Column] = schema.OptionLabel{Label: found[0].Label}
+		if ok {
+			labels[column] = label
 		}
 	}
 
