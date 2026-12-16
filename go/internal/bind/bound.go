@@ -322,6 +322,10 @@ type Table struct {
 	// Computed are the columns whose values a function computes from each
 	// record.
 	Computed []Computed
+	// JoinRows are a relation manager's columns of the join row that links
+	// each record to the manager's owner, which the manager reads for each
+	// page.
+	JoinRows []JoinRowColumn
 	// SortBy are the model's columns that a computed column sorts by, by
 	// its name.
 	SortBy map[string][]string
@@ -543,6 +547,7 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 	}
 	narrowed.Aggregates = slices.DeleteFunc(slices.Clone(t.Aggregates), func(aggregate Aggregate) bool { return out(aggregate.Field.Column) })
 	narrowed.Computed = slices.DeleteFunc(slices.Clone(t.Computed), func(computed Computed) bool { return out(computed.Name) })
+	narrowed.JoinRows = slices.DeleteFunc(slices.Clone(t.JoinRows), func(column JoinRowColumn) bool { return out(column.Field.Column) })
 	narrowed.Cells = slices.DeleteFunc(slices.Clone(t.Cells), func(cell Cell) bool { return out(cell.Name) })
 	narrowed.Images = slices.DeleteFunc(slices.Clone(t.Images), func(image ImageColumn) bool { return out(image.Name) })
 	narrowed.Editable = maps.Clone(t.Editable)
@@ -762,6 +767,14 @@ type Computed struct {
 	// Lazy is whether the list's page holds the column's values apart from
 	// its rows, which it asks for as they show.
 	Lazy bool
+}
+
+// JoinRowColumn is a column of a belongs-to-many relationship's join row,
+// the struct Row whose field Field is, which a relation manager's table
+// shows beside each related record.
+type JoinRowColumn struct {
+	Row   reflect.Type
+	Field Field
 }
 
 // Relations returns the relationships whose related records the list loads

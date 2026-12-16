@@ -21,8 +21,20 @@ type shelf struct {
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`
 	Books  []book `json:"books,omitzero" model:"has_many"`
+	Lent   []book `json:"lent,omitzero" model:"belongs_to_many"`
 	Pins   []pin  `json:"pins,omitzero" model:"has_many"`
 	Plaque *pin   `json:"plaque,omitzero" model:"has_one"`
+}
+
+// A loan is the join row that lends a book from a shelf.
+type loan struct {
+	Due   string `json:"due"`
+	Title string `json:"title"`
+	Slip  string `json:"slip"`
+}
+
+type renewal struct {
+	Times int32 `json:"times"`
 }
 
 type book struct {
@@ -269,6 +281,83 @@ func TestAPanelRefusesAManagerThatLoadsItsTableAfterItsTab(t *testing.T) {
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf), books()))
 	if want := "the admin panel's shelves resource's books relation manager: its table can't load its records after its tab: a relation manager's tab loads them as it opens. Remove LazyLoaded()"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
+func TestAPanelRefusesAJoinRowFormThatTheAttachModalCantShow(t *testing.T) {
+	lent := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Lent }).
+		JoinRowForm(func(l *loan) *form.Form {
+			return form.New(form.NewTextInput(&l.Due).Unique(), form.NewFileUpload(&l.Slip))
+		})
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(lent), books()))
+	for _, want := range []string{
+		"its JoinRowForm shows in the attach modal, which its header doesn't hold: add action.NewAttachAction to HeaderActions",
+		"its JoinRowForm checks due with Unique, which a join row can't take: give the join table a unique index",
+		"its JoinRowForm has slip, a file field, which the attach modal doesn't upload",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}
+
+func TestAPanelRefusesAJoinRowFormWithoutAJoinTable(t *testing.T) {
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
+		JoinRowForm(func(l *loan) *form.Form { return form.New(form.NewTextInput(&l.Due)) })
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(bookshelf), books()))
+	if want := "its JoinRowForm writes a join row, which the books relation, a has_many, has none of: remove it"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
+func TestAPanelRefusesJoinRowColumnsThatDontReadTheManagersJoinRow(t *testing.T) {
+	lent := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Lent }).
+		Table(func(*book) *table.Table {
+			return table.New(
+				table.NewJoinRowTextColumn(func(l *loan) *string { return &l.Due }),
+				table.NewJoinRowTextColumn(func(l *loan) *string { return &l.Title }),
+				table.NewJoinRowTextColumn(func(r *renewal) *int32 { return &r.Times }),
+			)
+		})
+	bookshelf := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Books }).
+		Table(func(*book) *table.Table {
+			return table.New(table.NewJoinRowTextColumn(func(l *loan) *string { return &l.Due }))
+		})
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(lent, bookshelf), books()))
+	for _, want := range []string{
+		"its table's title column reads the join row, but book has a column of that name too, which the row shows in its place: rename the join row's column",
+		"its table's times column reads the join row renewal, but the manager's join row is loan",
+		"its table shows the due column of a join row, which the books relation, a has_many, has none of: show a column of book",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}
+
+func TestAPanelRefusesAJoinRowColumnOutsideAManager(t *testing.T) {
+	catalog := books().Table(func(b *book) *table.Table {
+		return table.New(table.NewTextColumn(&b.Title), table.NewJoinRowTextColumn(func(l *loan) *string { return &l.Due }))
+	})
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(), catalog))
+	if want := "its table shows the due column of the join row loan, which only a relation manager's table reads, for the join row that links each record to its owner: show it there"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
+func TestAPanelRefusesASortableJoinRowColumn(t *testing.T) {
+	lent := panels.NewRelationManager(func(s *shelf) *[]book { return &s.Lent }).
+		Table(func(*book) *table.Table {
+			return table.New(table.NewJoinRowTextColumn(func(l *loan) *string { return &l.Due }).Sortable())
+		})
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(shelves(lent), books()))
+	if want := "the due column shows a column of the join row loan, which the list neither sorts nor searches by: leave Sortable and Searchable off"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }

@@ -2,6 +2,8 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
@@ -11,6 +13,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
@@ -18,6 +21,8 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/upload"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -54,6 +59,9 @@ type relationManager struct {
 	header   []action.Item
 	// Set once HeaderActions replaced the header's default.
 	headerDeclared bool
+	// The join row's struct that JoinRowForm lays out, and the form, which the attach modal shows below its picker.
+	joinRow  reflect.Type
+	joinForm func() (bind.Form, error)
 
 	// What the panel resolves, once for each resource of R it binds to.
 	booted    bool
@@ -65,6 +73,9 @@ type relationManager struct {
 	headerSet []bind.ActionItem
 	pickers   map[string]bind.Records
 	bound     map[*resource]*resource
+	// The owner's key, which a join row's parent column holds.
+	ownerKey   []int
+	joinFields bind.Form
 }
 
 // NewRelationManager returns the manager of relation, the owner's field of
@@ -167,6 +178,24 @@ func (m *RelationManager[O, R, U]) Form[F FormSchema](build func(p *R) F) *Relat
 // with form.Extra.
 func (m *RelationManager[O, R, U]) FormWithExtra[I any, F FormSchema](build func(p *R, in *I) F) *RelationManager[O, R, U] {
 	(&Resource[R, U]{m.engine.declared}).FormWithExtra(build)
+
+	return m
+}
+
+// JoinRowForm sets the fields that the attach modal shows below its select
+// of records, over a probe of J, the struct of the join table's columns that
+// the table's join-row columns read. An attach validates them and writes
+// what they hold into the join row of each record that it links; a column
+// that no field writes keeps its default. It needs a belongs_to_many
+// relation and action.NewAttachAction in the header. The modal uploads no
+// file and runs no AfterStateUpdated, and a select gives its choices with
+// Options.
+func (m *RelationManager[O, R, U]) JoinRowForm[J any, F FormSchema](build func(row *J) F) *RelationManager[O, R, U] {
+	m.engine.joinRow = reflect.TypeFor[J]()
+	m.engine.joinForm = func() (bind.Form, error) {
+		probe, row := bind.NewProbe[J]()
+		return build(row).BindForm(probe)
+	}
 
 	return m
 }
@@ -456,10 +485,17 @@ func (m *relationManager) resolveOnce() []error {
 		}
 		m.localKey, m.foreign = ownerFields[local].Index, relatedFields[foreign].Index
 		m.nullable = m.of.Type().FieldByIndex(m.foreign).Type.Kind() == reflect.Pointer
+	} else {
+		key, err := model.KeyField(m.owner.Type())
+		if err != nil {
+			return []error{err}
+		}
+		m.ownerKey = key.Index
 	}
 	target := bind.ActionTarget{Probe: bind.ProbeOf(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
 	m.headerSet, m.pickers = nil, map[string]bind.Records{}
 	seen := map[string]bool{}
+	attaches := false
 	header := m.header
 	if !m.headerDeclared {
 		header = append(slices.Clone(header), m.defaultTransfers()...)
@@ -506,6 +542,7 @@ func (m *relationManager) resolveOnce() []error {
 				continue
 			}
 			m.pickers[name] = records
+			attaches = attaches || action.Builtin == bind.BuiltinAttach
 		default:
 			problems = append(problems, fmt.Errorf("its header holds the %s action: a relation manager's header takes action.NewCreateAction, action.NewAttachAction, action.NewAssociateAction, action.NewExportAction and action.NewImportAction", name))
 			continue
@@ -519,8 +556,147 @@ func (m *relationManager) resolveOnce() []error {
 			}
 		}
 	}
+	if m.joinForm != nil {
+		problems = append(problems, m.resolveJoinForm(attaches)...)
+	}
 
 	return problems
+}
+
+func (m *relationManager) resolveJoinForm(attaches bool) []error {
+	if m.resolved.Kind != "belongs_to_many" {
+		return []error{fmt.Errorf("its JoinRowForm writes a join row, which the %s relation, a %s, has none of: remove it", m.resolved.Name, m.resolved.Kind)}
+	}
+	if m.joinRow.Kind() != reflect.Struct {
+		return []error{fmt.Errorf("its JoinRowForm lays out a %s: take a struct with a field for each column of the join table that it writes", m.joinRow)}
+	}
+	form, err := m.joinForm()
+	if err != nil {
+		return []error{fmt.Errorf("its JoinRowForm: %w", err)}
+	}
+	m.joinFields = form
+	var problems []error
+	if !attaches {
+		problems = append(problems, fmt.Errorf("its JoinRowForm shows in the attach modal, which its header doesn't hold: add action.NewAttachAction to HeaderActions"))
+	}
+	for path, input := range bind.FieldsOf(form.Inputs, "") {
+		switch {
+		case path == linkedField:
+			problems = append(problems, fmt.Errorf("its JoinRowForm writes %s, which the attach modal's select of records sends: rename the join row's column", path))
+		case input.Unique:
+			problems = append(problems, fmt.Errorf("its JoinRowForm checks %s with Unique, which a join row can't take: give the join table a unique index", path))
+		case input.StateUpdated != nil:
+			problems = append(problems, fmt.Errorf("its JoinRowForm runs the AfterStateUpdated of %s, which the attach modal doesn't send its state for: remove it", path))
+		case upload.TakesUploads(input):
+			problems = append(problems, fmt.Errorf("its JoinRowForm has %s, a file field, which the attach modal doesn't upload", path))
+		case input.Related != nil:
+			problems = append(problems, fmt.Errorf("its JoinRowForm has %s as a relationship select, whose records no resource of the join row scopes: give it Options", path))
+		case input.Options != nil || input.SearchResults:
+			problems = append(problems, fmt.Errorf("its JoinRowForm has %s load its options from the server, which the attach modal doesn't serve: give it Options", path))
+		}
+	}
+	if len(form.StepHooks) > 0 {
+		problems = append(problems, fmt.Errorf("its JoinRowForm runs a step's AfterValidation, which the attach modal doesn't send: remove it"))
+	}
+	if problem := bind.FormActionsProblem(form.Actions, "its JoinRowForm"); problem != nil {
+		problems = append(problems, problem)
+	}
+
+	return append(problems, narrowingProblems(form.Inputs, m.declared.users.Type())...)
+}
+
+// The table's join-row columns read the join row that the relation links each record by, of the type that the attach writes.
+func (m *relationManager) joinColumnProblems(columns []bind.JoinRowColumn) []error {
+	if len(columns) == 0 {
+		return nil
+	}
+	if m.resolved.Kind != "belongs_to_many" {
+		return []error{fmt.Errorf("its table shows the %s column of a join row, which the %s relation, a %s, has none of: show a column of %s", columns[0].Field.Column, m.resolved.Name, m.resolved.Kind, m.of.Type().Name())}
+	}
+	row := columns[0].Row
+	if m.joinRow != nil {
+		row = m.joinRow
+	}
+	related := map[string]bool{}
+	for _, field := range db.Fields(m.of.Type()) {
+		related[field.Column] = true
+	}
+	var problems []error
+	for _, column := range columns {
+		name := column.Field.Column
+		if column.Row != row {
+			problems = append(problems, fmt.Errorf("its table's %s column reads the join row %s, but the manager's join row is %s: read every join-row column, and lay out JoinRowForm, over one struct", name, column.Row.Name(), row.Name()))
+		}
+		if related[name] {
+			problems = append(problems, fmt.Errorf("its table's %s column reads the join row, but %s has a column of that name too, which the row shows in its place: rename the join row's column", name, m.of.Type().Name()))
+		}
+	}
+
+	return problems
+}
+
+// The join rows that link owner to the records whose keys are keys, each a row, by the key's text.
+func (m *relationManager) readJoinRows(ctx context.Context, owner any, row reflect.Type, keys []any) (map[string]reflect.Value, error) {
+	relation := m.resolved
+	columns := []string{relation.JoinTable + "." + relation.RelatedColumn + " as halogen_key"}
+	for _, field := range db.Fields(row) {
+		columns = append(columns, relation.JoinTable+"."+field.Column+" as halogen_row_"+field.Column)
+	}
+	scanned := reflect.New(reflect.SliceOf(reflect.StructOf([]reflect.StructField{
+		{Name: "Key", Type: reflect.TypeOf(keys[0]), Tag: `db:"halogen_key"`},
+		{Name: "Row", Type: row, Tag: `db:"halogen_row,embed"`},
+	})))
+	ownerKey := reflect.ValueOf(owner).Elem().FieldByIndex(m.ownerKey).Interface()
+	err := db.Table(relation.JoinTable).
+		Select(columns...).
+		Where(relation.ParentColumn, "=", ownerKey).
+		WhereIn(relation.RelatedColumn, keys).
+		GetInto(ctx, scanned.Interface())
+	if err != nil {
+		return nil, err
+	}
+	found := map[string]reflect.Value{}
+	for i := range scanned.Elem().Len() {
+		item := scanned.Elem().Index(i)
+		found[fmt.Sprint(item.Field(0).Interface())] = item.Field(1)
+	}
+
+	return found, nil
+}
+
+// What the attach modal's join-row fields hold, by their columns.
+func (m *relationManager) joinValues(r *web.Request) (db.Values, error) {
+	row := reflect.New(m.joinRow)
+	written, err := validate.FillWritten(r, "", m.joinFields.Inputs, schema.OperationCreate, row.Interface(), nil)
+	if err != nil {
+		return nil, err
+	}
+	values := db.Values{}
+	for _, input := range written {
+		values[input.Field.Column] = row.Elem().FieldByIndex(input.Field.Index).Interface()
+	}
+
+	return values, nil
+}
+
+// The join row's fields as the request's user sees them.
+func (m *relationManager) joinSchema(ctx context.Context) ([]schema.Component, error) {
+	form := m.joinFields.Schema
+	if len(m.joinFields.Adjustments) > 0 {
+		adjusted, err := bind.ResolveAdjustments(ctx, m.joinFields.Adjustments)
+		if err != nil {
+			return nil, err
+		}
+		if form, err = adjusted.Form(form); err != nil {
+			return nil, err
+		}
+	}
+	access, err := bind.ResolveAccess(ctx, m.joinFields.Inputs)
+	if err != nil {
+		return nil, err
+	}
+
+	return access.Form(form).Components, nil
 }
 
 func (m *relationManager) defaultTransfers() []action.Item {
@@ -658,7 +834,7 @@ func (m *relationManager) boot(related *resource) error {
 	if err := inner.boot(); err != nil {
 		return err
 	}
-	problems := []error{inner.managedProblems(), inner.managedLazyProblem()}
+	problems := append([]error{inner.managedProblems(), inner.managedLazyProblem()}, m.joinColumnProblems(inner.list.JoinRows)...)
 	for _, action := range bind.Actions(inner.actions.bound[placeRecord]) {
 		// A download's one-time link is a route of the resource's own rows.
 		if action.Downloads {
@@ -708,8 +884,14 @@ func (m *relationManager) binding(owner any) *relationBinding {
 			return m.owner.AttachTo(ctx, owner, name, key)
 		}
 		binding.attach = binding.created
+		binding.attachJoined = func(ctx context.Context, key any, values db.Values) error {
+			return m.owner.AttachWith(ctx, owner, name, key, values)
+		}
 		binding.detach = func(ctx context.Context, key any) error {
 			return m.owner.DetachFrom(ctx, owner, name, key)
+		}
+		binding.joinRows = func(ctx context.Context, row reflect.Type, keys []any) (map[string]reflect.Value, error) {
+			return m.readJoinRows(ctx, owner, row, keys)
 		}
 	}
 
@@ -724,6 +906,10 @@ type relationBinding struct {
 	attach, detach        func(ctx context.Context, key any) error
 	associate, dissociate func(ctx context.Context, record any) error
 	pickers               map[string]bind.Records
+
+	// An attach with the values of the join row's columns, and the join rows of the records whose keys are keys.
+	attachJoined func(ctx context.Context, key any, values db.Values) error
+	joinRows     func(ctx context.Context, row reflect.Type, keys []any) (map[string]reflect.Value, error)
 	// Its export's and import's routes and files name it.
 	at origin
 }
@@ -869,12 +1055,16 @@ func (r *resource) lockLinkable(ctx context.Context, action *bind.Action, key st
 	return record, nil
 }
 
-func (r *resource) linkRecord(ctx context.Context, builtin bind.Builtin, record any) error {
+// joined, the values of the join row's columns, is nil for an attach without a JoinRowForm.
+func (r *resource) linkRecord(ctx context.Context, builtin bind.Builtin, record any, joined db.Values) error {
 	switch builtin {
 	case bind.BuiltinAttach:
 		key, err := model.RouteKey(record, r.keyColumn)
 		if err != nil {
 			return err
+		}
+		if joined != nil {
+			return r.relation.attachJoined(ctx, key, joined)
 		}
 		return r.relation.attach(ctx, key)
 	case bind.BuiltinAssociate:
@@ -898,4 +1088,40 @@ func (r *resource) unlink(ctx context.Context, builtin bind.Builtin, record any)
 	}
 
 	return fmt.Errorf("halogen: %s unlinks no record", builtin)
+}
+
+// The join-row columns of each of items, in their order, which a manager's page shows beside the records' own: null for
+// a record that no join row links.
+func (r *resource) joinRowsOf(ctx context.Context, columns []bind.JoinRowColumn, items []any) ([]schema.ResourceRecord, error) {
+	if len(columns) == 0 || len(items) == 0 || r.relation == nil || r.relation.joinRows == nil {
+		return nil, nil
+	}
+	keys := make([]any, len(items))
+	for i, item := range items {
+		key, err := model.RouteKey(item, r.keyColumn)
+		if err != nil {
+			return nil, err
+		}
+		keys[i] = key
+	}
+	found, err := r.relation.joinRows(ctx, columns[0].Row, keys)
+	if err != nil {
+		return nil, err
+	}
+	joined := make([]schema.ResourceRecord, len(items))
+	for i, key := range keys {
+		row, ok := found[fmt.Sprint(key)]
+		joined[i] = schema.ResourceRecord{}
+		for _, column := range columns {
+			value := jsontext.Value("null")
+			if ok {
+				if value, err = json.Marshal(row.FieldByIndex(column.Field.Index).Interface()); err != nil {
+					return nil, fmt.Errorf("halogen: the join row's %s column: %w", column.Field.Column, err)
+				}
+			}
+			joined[i][column.Field.Column] = value
+		}
+	}
+
+	return joined, nil
 }

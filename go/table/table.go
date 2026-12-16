@@ -858,6 +858,8 @@ func list(table *bind.Table, column bound) error {
 			table.Counts[name] = shown.aggregate.Relation.Name
 		}
 		table.Aggregates = append(table.Aggregates, *shown.aggregate)
+	case shown.joinRow != nil:
+		table.JoinRows = append(table.JoinRows, *shown.joinRow)
 	case shown.computed != nil:
 		table.Computed = append(table.Computed, *shown.computed)
 		if len(shown.sortBy) > 0 {

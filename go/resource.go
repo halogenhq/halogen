@@ -1049,6 +1049,11 @@ func (r *resource) bootProblems() []error {
 	}
 
 	problems = append(problems, r.callbackProblems(table)...)
+	if !r.managed {
+		for _, column := range table.JoinRows {
+			problems = append(problems, fmt.Errorf("its table shows the %s column of the join row %s, which only a relation manager's table reads, for the join row that links each record to its owner: show it there", column.Field.Column, column.Row.Name()))
+		}
+	}
 	r.inputs, r.list = form.Inputs, table
 	problems = append(problems, r.bootOwnership(probe)...)
 	problems = append(problems, r.editableProblems()...)
@@ -1423,7 +1428,11 @@ func (r *resource) index(req *web.Request, scoped rows.Rows, query schema.TableQ
 	if err := r.loadAggregates(req, items, list.Aggregates, filtered); err != nil {
 		return recordList{}, err
 	}
-	records, err := rowWriter{list: list, columns: columns, whole: r.wholeRecords, title: r.addTitle}.write(paginator, items)
+	joined, err := r.joinRowsOf(req, list.JoinRows, items)
+	if err != nil {
+		return recordList{}, err
+	}
+	records, err := rowWriter{list: list, columns: columns, whole: r.wholeRecords, title: r.addTitle, joined: joined}.write(paginator, items)
 
 	return recordList{Records: records, scroll: scroll, Rows: items, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }
