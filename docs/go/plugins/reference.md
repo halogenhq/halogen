@@ -279,6 +279,7 @@ A plugin listens to the resources' write events with the listeners that its `Ins
 | A module's embedded file, stylesheet or namespace | The module and the path |
 | A resource without tenant ownership | The resource |
 | A value that `CheckSettings` refuses | The panel, the plugin and the error |
+| A `Boot` method of another signature than `PluginBooter`'s, which the panel couldn't call | The panel and the plugin |
 | A problem of what the plugin adds | The plugin, then the problem |
 
 The panel reports every problem of the check at once, joined with `errors.Join`. `Install` and `Boot` run once the check passes, and their errors stop the startup with the panel's and the plugin's names. [Diagnose a failed boot](../reference/boot-errors.md) lists the diagnostics.

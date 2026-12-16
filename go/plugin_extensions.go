@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/url"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -101,6 +102,12 @@ func (p *panel) extensionProblems() []error {
 		if settings, ok := plugin.value.(PluginSettings); ok {
 			if err := settings.CheckSettings(); err != nil {
 				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s plugin settings: %w", p.id, plugin.id, err))
+			}
+		}
+		// A Boot of another signature compiles, and the panel would never call it.
+		if _, ok := plugin.value.(PluginBooter); !ok {
+			if _, named := reflect.TypeOf(plugin.value).MethodByName("Boot"); named {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s plugin has a Boot method that the panel can't call: give it the signature Boot(app *laravel.Registrar, panel halogen.PanelInfo) error, as https://halogenhq.dev/go/docs/main/upgrade/0-4#plugin-boot shows", p.id, plugin.id))
 			}
 		}
 	}
