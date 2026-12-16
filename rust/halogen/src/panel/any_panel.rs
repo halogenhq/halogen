@@ -155,6 +155,12 @@ impl<U> AnyPanel<U> {
             .iter()
             .any(|plugin| plugin.type_id == TypeId::of::<P>())
     }
+
+    pub(crate) fn resource_of(&self, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
+        self.resources
+            .iter()
+            .find(|resource| resource.identity().model() == model)
+    }
 }
 
 impl<U: PanelUser> AnyPanel<U> {
@@ -461,12 +467,6 @@ impl<U: PanelUser> AnyPanel<U> {
         self.resources
             .iter()
             .find(|r| r.identity().model() == model && r.identity().parent_model() == Some(parent.identity().model()))
-    }
-
-    pub(crate) fn resource_of(&self, model: TypeId) -> Option<&Arc<dyn Resource<U>>> {
-        self.resources
-            .iter()
-            .find(|resource| resource.identity().model() == model)
     }
 
     // Whatever the user may see of them: their query scopes bound the records that a write may choose.

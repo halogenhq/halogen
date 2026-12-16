@@ -15,9 +15,9 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func (pg *resourcePages) withSelection(r *web.Request, action *bind.Action, input any, err error) (any, error) {
-	if err != nil || action.Selection == nil {
-		return input, err
+func (pg *resourcePages) withSelection(r *web.Request, action *bind.Action, input any) (any, error) {
+	if action.Selection == nil {
+		return input, nil
 	}
 	// A page's action runs through pages of no resource.
 	if pg.resource == nil {

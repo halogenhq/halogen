@@ -94,6 +94,13 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// panel's boot asks for.
     fn queued_actions(&self) -> Vec<String>;
 
+    /// The forms of the modals of the actions of the manager's rows and toolbar, their footer actions'
+    /// included, by the action's name: the panel's boot asks for the resource of each model that their
+    /// relationship selects choose records of. None by default.
+    fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
+        Vec::new()
+    }
+
     /// The columns of the manager's table that link to their related record, each with the related
     /// model, whose resource the panel's boot asks for. None by default.
     fn related_links(&self) -> Vec<(&'static str, TypeId)> {

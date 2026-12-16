@@ -1,6 +1,9 @@
 use std::any::TypeId;
 use std::collections::BTreeMap;
 
+use laravel::http::Request;
+use laravel::pagination::Paginator;
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::form::{
@@ -13,15 +16,55 @@ use crate::schema::SelectOption;
 use crate::schema::props::{OptionLabel, OptionLabels};
 use crate::{PanelUser, Resource};
 
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub(crate) enum FieldOptions {
+    List(Vec<SelectOption>),
+    Page(Paginator<SelectOption>),
+}
+
+/// What the query string of a field's options asks for.
+#[derive(Debug, Default)]
+pub(crate) struct OptionsQuery {
+    pub(crate) search: Option<String>,
+    pub(crate) page: Option<u64>,
+    // The route key of the record that a select with `ignore_record` leaves out.
+    pub(crate) record: Option<String>,
+    // One parent's value, or a list of several parents', in order.
+    pub(crate) parent: Value,
+}
+
+impl OptionsQuery {
+    pub(crate) fn of(request: &Request) -> Self {
+        let (mut query, mut parents) = (Self::default(), Vec::new());
+        for (key, value) in form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes()) {
+            let value = value.trim();
+            match &*key {
+                "parent[]" => parents.push(Value::from(value)),
+                _ if value.is_empty() => {}
+                "search" => query.search = Some(value.to_owned()),
+                // A page that isn't a number is the first.
+                "page" => query.page = Some(value.parse().unwrap_or(1)),
+                "record" => query.record = Some(value.to_owned()),
+                "parent" => query.parent = Value::from(value),
+                _ => {}
+            }
+        }
+        if !parents.is_empty() {
+            query.parent = Value::Array(parents);
+        }
+        query
+    }
+}
+
 pub(crate) async fn form_options<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     form: &FormSpec,
     access: &FieldAccess,
     field: &str,
-    search: Option<&str>,
-    parent: Value,
-) -> laravel::Result<Vec<SelectOption>> {
+    query: OptionsQuery,
+) -> laravel::Result<FieldOptions> {
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }
@@ -42,19 +85,28 @@ pub(crate) async fn form_options<U: PanelUser>(
             return Err(laravel::abort(403));
         }
         let mut options = options.clone();
-        options.set_search(search);
-        return Ok(related.reads().record_options(user, &options).await?.into_items());
+        options.set_search(query.search.as_deref());
+        if let Some(page) = query.page {
+            options.set_page(page);
+        }
+        let found = related.reads().record_options(user, &options).await?;
+        return Ok(match query.page {
+            Some(_) => FieldOptions::Page(found),
+            None => FieldOptions::List(found.into_items()),
+        });
     }
-    if let Some(found) = search_results(found, search.unwrap_or_default()).await? {
-        return Ok(found);
+    if let Some(found) = search_results(found, query.search.as_deref().unwrap_or_default()).await? {
+        return Ok(FieldOptions::List(found));
     }
-    form.dependent_options(field, parent)
+    form.dependent_options(field, query.parent)
         .await?
+        .map(FieldOptions::List)
         .ok_or_else(|| laravel::abort(404))
 }
 
-pub(crate) async fn form_option_labels<U: PanelUser>(
-    panel: &AnyPanel<U>,
+// Without a panel, a relationship select's choices have no labels.
+pub(crate) async fn form_option_labels<U: Send + Sync + 'static>(
+    panel: Option<&AnyPanel<U>>,
     user: &U,
     form: &FormSpec,
     values: &Map<String, Value>,
@@ -129,12 +181,15 @@ pub(crate) async fn form_option_labels<U: PanelUser>(
     Ok(labels)
 }
 
-async fn viewable<'p, U: PanelUser>(
-    panel: &'p AnyPanel<U>,
+async fn viewable<'p, U: Send + Sync + 'static>(
+    panel: Option<&'p AnyPanel<U>>,
     user: &U,
     options: &RecordOptions,
 ) -> laravel::Result<Option<&'p dyn Resource<U>>> {
-    let Some(related) = options.model().and_then(|model| panel.resource_of(model)) else {
+    let Some(related) = panel
+        .zip(options.model())
+        .and_then(|(panel, model)| panel.resource_of(model))
+    else {
         return Ok(None);
     };
     Ok(related
@@ -152,7 +207,7 @@ pub(crate) fn related_models(form: &FormSpec) -> Vec<(&'static str, TypeId)> {
         .collect()
 }
 
-pub(crate) fn related_resources<'p, U: PanelUser>(
+pub(crate) fn related_resources<'p, U>(
     panel: &'p AnyPanel<U>,
     form: &FormSpec,
 ) -> Vec<(&'static str, &'p dyn Resource<U>)> {

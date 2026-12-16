@@ -316,9 +316,8 @@
                     "description": "The drawings of the icons that `footerActions` names."
                 },
                 "optionLabels": {
-                    "additionalProperties": true,
-                    "description": "The labels of the related records that the fill's relationship selects choose, by field.",
-                    "type": "object"
+                    "$ref": "#/$defs/OptionLabels",
+                    "description": "The labels of the choices that the modal's selects start with."
                 }
             },
             "type": "object",

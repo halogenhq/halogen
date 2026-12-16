@@ -95,15 +95,11 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
     const total = recordsTotal(table.records, resource.table.countLimit);
     const create = header.find((item): item is Action => !('group' in item) && builtinName(item) === 'create');
     // Attach, Associate and the host's actions run under `{manager}/actions/{name}`, as a list's header actions do
-    // under the resource's. Attach and Associate search the records to link under that URL too.
+    // under the resource's.
     const run = (action: Action, trigger: HTMLElement | null) => {
         const builtin = builtinName(action);
         if (builtin === 'create') return void setOpened({ action, optionLabels: table.optionLabels });
         if (builtin === 'export') return void exchange.exportSelection({ count: total ?? undefined });
-        if (builtin === 'attach' || builtin === 'associate') {
-            const actionUrl = `${url}/actions/${encodeURIComponent(action.name)}`;
-            return void runner.run(action, actionUrl, trigger, { optionsUrl: actionUrl });
-        }
         exchange.run(action, trigger);
     };
     const actions = header.length > 0 && (

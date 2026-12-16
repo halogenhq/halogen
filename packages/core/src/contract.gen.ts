@@ -11018,11 +11018,9 @@ export interface ActionModal {
      */
     iconNodes?: IconNodes;
     /**
-     * The labels of the related records that the fill's relationship selects choose, by field.
+     * The labels of the choices that the modal's selects start with.
      */
-    optionLabels?: {
-        [k: string]: unknown;
-    };
+    optionLabels?: OptionLabels;
 }
 /**
  * What a record's entries show: their values, and the URLs that those with one link to, by entry
@@ -11044,6 +11042,17 @@ export interface EntryStates {
     values: {
         [k: string]: unknown;
     };
+}
+/**
+ * The labels of the records that a record's relationship fields have chosen, by field, or for a
+ * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
+ * preload.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "OptionLabels".
+ */
+export interface OptionLabels {
+    [k: string]: OptionLabel;
 }
 /**
  * A link of a page's breadcrumbs: the page above it that it names, such as a record's list.
@@ -12127,17 +12136,6 @@ export interface OptionForm {
      * The related resource's URL, under which the form's own relationship selects search.
      */
     resourceUrl: string;
-}
-/**
- * The labels of the records that a record's relationship fields have chosen, by field, or for a
- * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
- * preload.
- *
- * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
- * via the `definition` "OptionLabels".
- */
-export interface OptionLabels {
-    [k: string]: OptionLabel;
 }
 /**
  * A page of the panel besides the resources', such as its settings: a form of fields, entries and

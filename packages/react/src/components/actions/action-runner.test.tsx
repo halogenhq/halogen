@@ -6,10 +6,13 @@ import { useActionRunner, type RunOptions, type UploadOwner } from '@/components
 
 // What the modal's form hands its file fields to upload for.
 const targets = vi.fn();
+// Where its selects ask for their options.
+const optionsUrls = vi.fn();
 
 vi.mock('@/components/form/form-renderer', () => ({
-    FormRenderer: ({ files }: { files?: { target: UploadTarget } }) => {
+    FormRenderer: ({ files, optionsUrl }: { files?: { target: UploadTarget }; optionsUrl?: string }) => {
         targets(files?.target);
+        optionsUrls(optionsUrl);
         return null;
     },
 }));
@@ -17,6 +20,7 @@ vi.mock('@/components/form/form-renderer', () => ({
 afterEach(() => {
     cleanup();
     targets.mockClear();
+    optionsUrls.mockClear();
 });
 
 const uploadSlides: Action = {
@@ -78,4 +82,9 @@ describe("an action's modal uploads", () => {
         );
         expect(target).toBeUndefined();
     });
+});
+
+it("asks for the options of a modal's selects at the action's own URL", async () => {
+    await open('/admin/meetups', '/admin/meetups/bulk-actions/upload-slides', { resource: 'meetups' });
+    expect(optionsUrls.mock.lastCall?.[0]).toBe('/admin/meetups/bulk-actions/upload-slides');
 });

@@ -9,7 +9,9 @@ use serde_json::{Map, Value};
 use super::form::field_problems;
 use super::{MountedRecord, denial, mounted_record, object, record_page_path, transaction, unique_in};
 use crate::action::{ActionResult, Input, form_action};
-use crate::form::options::{form_option_labels, form_options, related_models, related_resources};
+use crate::form::options::{
+    FieldOptions, OptionsQuery, form_option_labels, form_options, related_models, related_resources,
+};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files};
 use crate::http::precognition::Precognition;
@@ -18,7 +20,7 @@ use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, ErasedRecord};
-use crate::schema::{self, Icon, SelectOption, Width};
+use crate::schema::{self, Icon, Width};
 use crate::{ModelResource, PanelUser, RecordAbility, Resource};
 
 /// A page of one record of a resource, such as a post's SEO preview or the contact details of a
@@ -197,9 +199,8 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
         user: &'a U,
         record: &'a ErasedRecord<'a>,
         field: &'a str,
-        search: Option<&'a str>,
-        parent: Value,
-    ) -> BoxFuture<'a, Vec<SelectOption>>;
+        query: OptionsQuery,
+    ) -> BoxFuture<'a, FieldOptions>;
 
     fn upload_rules<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>, path: &'a str)
     -> BoxFuture<'a, FileRules>;
@@ -262,7 +263,7 @@ where
         let option_labels = if related_models(&self.form).is_empty() {
             None
         } else {
-            Some(form_option_labels(panel, user, &self.form, &shown).await?)
+            Some(form_option_labels(Some(panel), user, &self.form, &shown).await?)
         };
         if let (true, Some(version)) = (submit, version) {
             shown.insert("version".into(), version);
@@ -470,14 +471,13 @@ where
         user: &'a User<P>,
         record: &'a ErasedRecord<'a>,
         field: &'a str,
-        search: Option<&'a str>,
-        parent: Value,
-    ) -> BoxFuture<'a, Vec<SelectOption>> {
+        query: OptionsQuery,
+    ) -> BoxFuture<'a, FieldOptions> {
         Box::pin(async move {
             let record = record.downcast_ref()?;
             authorize_submit::<P>(user, record).await?;
             let access = self.form.access(user).await?;
-            form_options(panel, user, &self.form, &access, field, search, parent).await
+            form_options(panel, user, &self.form, &access, field, query).await
         })
     }
 

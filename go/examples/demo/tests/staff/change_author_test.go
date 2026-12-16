@@ -130,7 +130,7 @@ func TestChangeAuthorOpensOnThePostsCurrentAuthor(t *testing.T) {
 	if got := string(modal.Fill["user_id"]); got != strconv.FormatInt(author.ID, 10) {
 		t.Fatalf("the modal opens on the author %s, not %d", got, author.ID)
 	}
-	if got := string(modal.OptionLabels["user_id"]); got != `"An Pham"` {
+	if got := modal.OptionLabels["user_id"].Label; got != "An Pham" {
 		t.Fatalf("the modal labels the author %s, not An Pham", got)
 	}
 }

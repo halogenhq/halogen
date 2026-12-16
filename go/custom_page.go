@@ -418,6 +418,7 @@ func (c *customPage) routes(p *panel, route *routing.Router) {
 		run := func(r *web.Request) *web.Response { return c.runAction(p, r) }
 		precognitive(route).Post("/actions/{action}", run).Name("actions")
 		reading(route).Post("/actions/{action}/form-state", modalState(run)).Name("actions.form-state")
+		reading(route).Get("/actions/{action}/fields/{field}/options", modalOptions(run)).Name("actions.fields.options")
 		if len(c.handlers) > 0 {
 			route.Post("/{handler}", func(r *web.Request) *web.Response { return c.handle(p, r) }).Name("handlers")
 		}

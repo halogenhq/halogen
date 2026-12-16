@@ -13,6 +13,7 @@ use app::models::{Category, Post, PostPolicy, Role, Stage, User};
 use halogen::action::{Actions, BulkActions, RecordOutcome};
 use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
+use halogen::schema::props::OptionLabel;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
@@ -407,7 +408,7 @@ async fn the_select_sends_the_users_key_as_text(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
-async fn the_new_author_is_one_the_post_forms_author_select_offers(app: Application) -> laravel::Result<()> {
+async fn the_new_author_is_one_the_modals_select_offers(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
@@ -463,7 +464,10 @@ async fn change_author_opens_on_the_posts_current_author(app: Application) -> la
         .await
         .assert_action_modal();
     assert_eq!(modal.fill.unwrap()["user_id"], json!(author.id));
-    assert_eq!(modal.option_labels["user_id"], "An Pham");
+    assert_eq!(
+        modal.option_labels.0["user_id"],
+        OptionLabel::Label("An Pham".to_owned())
+    );
 
     // The modal is the run's: a writer who may not hand the post over gets the run's refusal.
     let mine = create!(Post::factory() { user: &author }).recycle(&forge).await?;
@@ -921,7 +925,6 @@ async fn a_bulk_action_skips_a_record_that_no_longer_allows_it_once_locked(_app:
             &[post.id.to_string()],
             Default::default(),
             Map::new(),
-            &[],
         )
         .await?;
     assert_eq!(outcome.records().len(), 1);

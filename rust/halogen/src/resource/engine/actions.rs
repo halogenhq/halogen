@@ -10,11 +10,9 @@ use super::writes::{record_object, store_record, transaction};
 use crate::action::bulk::{BULK_CHUNK, BulkRecordAction, BulkRun};
 use crate::action::queued::TimeBudget;
 use crate::action::undo::keep_version;
-use crate::action::{
-    ActionResult, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Relationships, Replica, Skip,
-};
+use crate::action::{ActionResult, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Replica, Skip};
 use crate::events::{ActionRan, BulkActionRan, Origin};
-use crate::form::StoredFiles;
+use crate::form::{StoredFiles, UploadTarget};
 use crate::http::precognition::Precognition;
 use crate::macro_support::{boxed, dispatch_write, written_by};
 use crate::resource::pages::replicated;
@@ -30,7 +28,7 @@ pub struct ActionRun<'a, U> {
     user: &'a U,
     action: &'a RecordAction<U>,
     related: &'a [(&'a str, &'a dyn Resource<U>)],
-    relationships: Relationships<'a, U>,
+    uploads: Option<UploadTarget>,
 }
 
 impl<U> std::fmt::Debug for ActionRun<'_, U> {
@@ -56,8 +54,16 @@ impl<'a, U: PanelUser> ActionRun<'a, U> {
             user,
             action,
             related,
-            relationships: Relationships::new(resource, related),
+            uploads: None,
         }
+    }
+
+    /// The run of the resource's action that the request names `name`, as `publish` or a footer's
+    /// `publish.schedule-post`, whose modal's file fields take the uploads made for that name.
+    pub fn named(mut self, name: &str) -> Self {
+        let slug = self.resource.identity().slug().to_owned();
+        self.uploads = Some(UploadTarget::ResourceAction(slug, name.to_owned()));
+        self
     }
 }
 
@@ -158,7 +164,7 @@ impl<U: PanelUser> RecordRun for ActionRun<'_, U> {
         record: &'a mut ErasedRecord<'static>,
         input: Map<String, Value>,
     ) -> BoxFuture<'a, (ActionResult, StoredFiles)> {
-        Box::pin(self.action.run(self.user, record, input, &self.relationships))
+        Box::pin(self.action.run(self.user, record, input, self.uploads.as_ref()))
     }
 }
 
@@ -173,12 +179,6 @@ pub fn run_action<'a, U: PanelUser>(
     version: Option<&'a str>,
     database_transactions: bool,
 ) -> BoxFuture<'a, ActionResult> {
-    // The files that its modal uploaded were kept for this action.
-    let name = run.action.name();
-    let run = ActionRun {
-        relationships: run.relationships.for_action(name),
-        ..run
-    };
     Box::pin(async move { run_on_key(&*engine, &run, key, input, version, database_transactions).await })
 }
 
@@ -624,22 +624,21 @@ pub struct Selected<'a> {
 }
 
 /// Runs `action` for `user` on the records that `selected` names, loading them a hundred at a time,
-/// once its input passes the action's modal, whose relationship selects `relationships` checks. Each
-/// record gets its own transaction, which `database_transactions` turns off, unless the run is atomic
-/// or takes the records together. A run during the request stops between two records once it has
-/// spent its time, and the outcome tells what it didn't get to.
+/// once its input passes the action's modal. Each record gets its own transaction, which
+/// `database_transactions` turns off, unless the run is atomic or takes the records together. A run
+/// during the request stops between two records once it has spent its time, and the outcome tells what
+/// it didn't get to.
 pub fn run_bulk<'a, U: PanelUser>(
     engine: Box<dyn ResourceEngine + 'a>,
     user: &'a U,
     action: &'a BulkRecordAction<U>,
-    relationships: Relationships<'a, U>,
     selected: Selected<'a>,
     database_transactions: bool,
 ) -> BoxFuture<'a, BulkOutcome> {
     Box::pin(async move {
         let Selected { keys, versions, input } = selected;
         action.throttle(user, engine.slug()).await?;
-        let run = action.prepare(user, input, &relationships).await?.versions(versions);
+        let run = action.prepare(user, input).await?.versions(versions);
         run_on_keys(&*engine, &run, keys, database_transactions).await
     })
 }

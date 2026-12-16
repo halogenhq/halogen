@@ -188,9 +188,8 @@ type ActionModal struct {
 	Heading *string `json:"heading,omitzero"`
 	// IconNodes is the drawings of the icons that `footerActions` names.
 	IconNodes IconNodes `json:"iconNodes,omitzero"`
-	// OptionLabels is the labels of the related records that the fill's relationship selects choose,
-	// by field.
-	OptionLabels map[string]jsontext.Value `json:"optionLabels,omitzero"`
+	// OptionLabels is the labels of the choices that the modal's selects start with.
+	OptionLabels OptionLabels `json:"optionLabels,omitzero"`
 }
 
 // ActionSize is the size of an action's trigger, as Filament's `Size` sets it.

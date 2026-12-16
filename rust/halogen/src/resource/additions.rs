@@ -18,7 +18,7 @@ use super::{
 use crate::NotificationAction;
 use crate::action::{
     ActionResult, AddedAction, BulkOutcome, PanelBulkAction, PanelRecordAction, PanelResourceAction, Placement,
-    PreparedBulk, QueuedRun, RecordOutcome, Relationships, Skip,
+    PreparedBulk, QueuedRun, RecordOutcome, Skip,
 };
 use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
@@ -958,14 +958,12 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
                 return Err(laravel::abort(404));
             };
             let transactions = database_transactions::<U>(None).await;
-            let relationships = Relationships::new(self, related).for_action(action);
-            let relationships = &relationships;
             let identity = self.inner.identity();
             let ran = self
                 .on_record(user, key, ability, transactions, move |access| async move {
                     added.authorize(access?)?;
                     added.require_confirmation(Some((identity.slug(), key))).await?;
-                    Ok(Some(added.run(user, identity, Some(key), input, relationships).await?))
+                    Ok(Some(added.run(user, identity, Some(key), input).await?))
                 })
                 .await?;
             ran.ok_or_else(|| laravel::abort(403))
@@ -977,21 +975,14 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         user: &'a U,
         action: &'a str,
         input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, ActionResult> {
         let Some(added) = self.find(action, is_header) else {
-            return self
-                .inner
-                .actions()
-                .run_record_less_action(user, action, input, related);
+            return self.inner.actions().run_record_less_action(user, action, input);
         };
         Box::pin(async move {
             added.authorize(self.header_access(user, added).await?)?;
             added.require_confirmation(None).await?;
-            let relationships = Relationships::new(self, related).for_action(action);
-            added
-                .run(user, self.inner.identity(), None, input, &relationships)
-                .await
+            added.run(user, self.inner.identity(), None, input).await
         })
     }
 
@@ -1001,9 +992,8 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         key: &'a str,
         action: &'a str,
         input: Option<Map<String, Value>>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, schema::ActionModal> {
-        self.inner.actions().action_modal(user, key, action, input, related)
+        self.inner.actions().action_modal(user, key, action, input)
     }
 
     fn action_form<'a>(&'a self, user: &'a U, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec> {
@@ -1028,6 +1018,11 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         })
     }
 
+    fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
+        let added = self.actions.iter().filter_map(|action| action.modal_form());
+        self.inner.actions().modal_forms().into_iter().chain(added).collect()
+    }
+
     fn run_bulk_action<'a>(
         &'a self,
         user: &'a U,
@@ -1035,13 +1030,12 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         keys: &'a [String],
         versions: BTreeMap<String, String>,
         input: Map<String, Value>,
-        related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, BulkOutcome> {
         let Some(added) = self.find(action, is_bulk) else {
             return self
                 .inner
                 .actions()
-                .run_bulk_action(user, action, keys, versions, input, related);
+                .run_bulk_action(user, action, keys, versions, input);
         };
         Box::pin(async move {
             let Placement::Bulk(ability) = added.placement else {
@@ -1049,8 +1043,7 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
             };
             added.authorize(Access::allow())?;
             added.require_confirmation(None).await?;
-            let relationships = Relationships::new(self, related).for_action(action);
-            let prepared = added.prepare_bulk(user, input, &relationships).await?;
+            let prepared = added.prepare_bulk(user, input).await?;
             let prepared = &*prepared;
             let mut outcome = added.outcome(keys);
             if !added.is_atomic() {

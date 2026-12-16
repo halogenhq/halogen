@@ -1,0 +1,41 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Change author asks for the post's next writer. Its select searches the staff at the action's own address, under the run's authorization: an editor finds a colleague by name, and a contributor, who may not hand their own draft over, is refused with the policy's message. A field that the modal doesn't have answers a 404, and so does an action that the posts don't have.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/actions/change-author/fields/user_id/options",
+                "query": { "search": "Minh Nguyen" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": [{ "value": "2", "label": "Minh Nguyen" }] }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/2/actions/change-author/fields/user_id/options",
+                "persona": "contributor",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403, "json": { "message": "An editor hands posts over." } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/actions/change-author/fields/title/options",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/5/actions/change-nobody/fields/user_id/options",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        }
+    ]
+}

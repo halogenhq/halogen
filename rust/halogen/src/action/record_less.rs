@@ -15,9 +15,9 @@ use super::run::{
     ModalAccess, check_modal, input_json_schema, modal_access, modal_with, throttle, validated_with_files,
 };
 use super::url::{ResourceUrlAction, UserUrlFn};
-use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit, Relationships};
+use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit};
 use crate::PanelUser;
-use crate::form::FormSpec;
+use crate::form::{FormSpec, UploadTarget};
 use crate::resource::{BoxAbility, BoxFuture, ErasedRecord, ModelResource, RecordFn};
 use crate::schema::{self, BuiltinActionName};
 use crate::url::is_safe_url;
@@ -50,10 +50,8 @@ use crate::url::is_safe_url;
 /// ```
 ///
 /// The resource places it in any of its pages' headers or in its table's toolbar, as
-/// `actions.add_resource_action::<SyncPartnerFeed>()`. It runs at `{resource}/actions/{name}`, and its
-/// modal's relationship selects choose among the records that the resource's form offers, as a
-/// record action's do. No record is locked for it, so `handle` opens a transaction of its own when
-/// its writes need one.
+/// `actions.add_resource_action::<SyncPartnerFeed>()`. It runs at `{resource}/actions/{name}`. No
+/// record is locked for it, so `handle` opens a transaction of its own when its writes need one.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a resource action of `{R}`",
     label = "no `impl halogen::action::ResourceAction<{R}>` for this type",
@@ -343,17 +341,16 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         self.form().ok_or_else(|| laravel::abort(404))
     }
 
-    /// Validates `input` against the action's modal, checks its relationship selects against
-    /// `relationships`, decodes it into the action's input and runs the action. Call
-    /// [`authorize`](Self::authorize) first.
-    pub async fn run(
+    /// Validates `input` against the action's modal, whose files were uploaded for `uploads`, decodes
+    /// it into the action's input and runs the action. Call [`authorize`](Self::authorize) first.
+    pub(crate) async fn run(
         &self,
         user: &U,
         input: Map<String, Value>,
-        relationships: &Relationships<'_, U>,
+        uploads: Option<&UploadTarget>,
     ) -> laravel::Result<ActionResult> {
         let runner = self.runner.as_ref().ok_or_else(|| laravel::abort(404))?;
-        let (values, files) = validated_with_files(self.form.as_ref(), user, input, relationships).await?;
+        let (values, files) = validated_with_files(self.form.as_ref(), user, input, uploads).await?;
         let run = match runner.run(user, values) {
             Ok(run) => run,
             Err(error) => {
