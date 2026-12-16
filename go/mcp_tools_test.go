@@ -8,10 +8,13 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -309,5 +312,44 @@ func TestASelectionIsItsKeysOrWhatItMatches(t *testing.T) {
 		if _, err := test.asked.selection(); (err != nil) != test.refused {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestCallsAtTheSameMomentNeverPassALimitTogether(t *testing.T) {
+	ctx := laraveltest.New(t, laravel.Options{}).FreezeSecond().Context()
+	p := &panel{path: "/admin"}
+	ada := &caller{user: discussant{id: "1"}, credential: "token:1"}
+	var admitted atomic.Int64
+	var calls sync.WaitGroup
+
+	for range 25 {
+		calls.Go(func() {
+			if p.countCall(ctx, ada, false, rate.PerMinute(10), rate.PerMinute(5), "halogen.mcp") == nil {
+				admitted.Add(1)
+			}
+		})
+	}
+	calls.Wait()
+	if count := admitted.Load(); count != 10 {
+		t.Errorf("a limit of 10 admits %d calls of 25 at once", count)
+	}
+}
+
+func TestACallOverAWritesLimitStillReads(t *testing.T) {
+	ctx := laraveltest.New(t, laravel.Options{}).FreezeSecond().Context()
+	p := &panel{path: "/admin"}
+	count := func(credential string, writes bool) error {
+		return p.countCall(ctx, &caller{user: discussant{id: "1"}, credential: credential}, writes, rate.PerMinute(3), rate.PerMinute(1), "halogen.mcp")
+	}
+
+	if err := count("token:1", true); err != nil {
+		t.Fatal(err)
+	}
+	// The user's other credential shares the limit.
+	if _, refused := errors.AsType[*rate.TooManyAttemptsError](count("token:2", true)); !refused {
+		t.Error("a second credential writes past its user's limit")
+	}
+	if err := count("token:2", false); err != nil {
+		t.Errorf("a read after the writes' limit fails: %v", err)
 	}
 }
