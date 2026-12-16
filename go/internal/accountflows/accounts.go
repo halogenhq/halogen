@@ -92,7 +92,7 @@ func (a *Accounts[U]) Mount(route, guest, signedIn, member *routing.Router, serv
 		route.Get("/email-change/revert", a.revertChange).Name("email-change.revert")
 	}
 	if a.Impersonation {
-		member.Get("/{impersonation}/{user}", a.start).Where("impersonation", routing.In("impersonation")).Name("impersonation.start")
+		member.Get("/{impersonation}/{user}", a.start).Name("impersonation.start")
 		signedIn.Delete("/impersonation", a.stop).Name("impersonation.stop")
 	}
 	member.Get("/confirm-password", a.showConfirmation).Name("confirm-password")

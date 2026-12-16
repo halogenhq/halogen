@@ -209,7 +209,7 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 	})
 }
 
-// These share the shape of {record}/{page} routes of nested resources, and In keeps each to its fixed segment.
+// These share the shape of {record}/{page} routes of nested resources.
 func (p *Panel[U]) childRoutes(route *routing.Router, pages *resourcePages[U]) {
 	children := p.nestedUnder(pages.resource)
 	slugs := make([]string, len(children))
@@ -228,7 +228,7 @@ func (p *Panel[U]) childRoutes(route *routing.Router, pages *resourcePages[U]) {
 			return p.discussionChild(r, pages, r.PathValue("token"))
 		}
 		return p.asChild(r, pages, r.PathValue("downloads"), r.PathValue("token"), (*resourcePages[U]).show)
-	}).Name("action-downloads").Where("downloads", routing.In(append([]string{"action-downloads"}, segments...)...))
+	}).Name("action-downloads")
 	if len(segments) > 0 {
 		precognitive(route).Post("/{record}/{child}", func(r *web.Request) *web.Response {
 			if r.PathValue("child") == discussionSegment {

@@ -376,10 +376,8 @@ func (pg *resourcePages[U]) recordFrame(r *web.Request, record any, key, active,
 
 // The download of an export's file, {exports}/{file}, shares the shape of {record}/{page}.
 func (p *Panel[U]) recordPageRoutes(route *routing.Router, pages *resourcePages[U], download web.Handler) {
-	if len(pages.recordPages()) == 0 && pages.relationPage("") == nil {
-		if download != nil {
-			route.Get("/{exports}/{file}", download).Name(exportsRoute+".show").Where("exports", routing.In("exports"))
-		}
+	paged := len(pages.recordPages()) > 0 || pages.relationPage("") != nil
+	if !paged && download == nil {
 		return
 	}
 	route.Get("/{exports}/{file}", func(r *web.Request) *web.Response {
@@ -392,6 +390,9 @@ func (p *Panel[U]) recordPageRoutes(route *routing.Router, pages *resourcePages[
 		}
 		return bound.recordPage(r, r.PathValue("exports"), r.PathValue("file"), false)
 	}).Name(exportsRoute + ".show")
+	if !paged {
+		return
+	}
 	// Keep relation export downloads more specific than a page's field options.
 	reading(route).Get("/{record}/{page}/{fields}/{field}/{options}", pages.recordOptions).Where("fields", routing.In("fields")).Where("options", routing.In("options"))
 	precognitive(route).Patch("/{record}/{page}", func(r *web.Request) *web.Response {

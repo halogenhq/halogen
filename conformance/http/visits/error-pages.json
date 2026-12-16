@@ -49,6 +49,22 @@
                 "component": "Halogen/Error",
                 "props": { "error": { "status": 404, "message": "$any" }, "$etc": true }
             }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1/nope" },
+            "response": {
+                "status": 404,
+                "component": "Halogen/Error",
+                "props": { "error": { "status": 404, "message": "$any" }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1/nope/2" },
+            "response": {
+                "status": 404,
+                "component": "Halogen/Error",
+                "props": { "error": { "status": 404, "message": "$any" }, "$etc": true }
+            }
         }
     ]
 }
