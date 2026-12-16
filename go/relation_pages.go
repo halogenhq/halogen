@@ -66,7 +66,7 @@ func (pg *resourcePages) owner(r *web.Request, key string, page ownerPage) (any,
 	return record, pg.authorize(r, ability, record)
 }
 
-func (pg *resourcePages) relatedOf(r *web.Request, manager relationManaging) (anyResource, error) {
+func (pg *resourcePages) relatedOf(r *web.Request, manager *relationManager) (*resource, error) {
 	related, ok := pg.panel.resourceOf(manager.relatedModel())
 	if !ok {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
@@ -107,7 +107,7 @@ func (pg *resourcePages) bindManagerNamed(r *web.Request, name string, page owne
 	return pg.boundTo(manager, related, owner)
 }
 
-func (pg *resourcePages) boundTo(manager relationManaging, related anyResource, owner any) (*managed, error) {
+func (pg *resourcePages) boundTo(manager *relationManager, related *resource, owner any) (*managed, error) {
 	if !manager.isVisibleFor(owner) {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
@@ -124,7 +124,7 @@ func (pg *resourcePages) boundTo(manager relationManaging, related anyResource, 
 func (pg *resourcePages) managerProps(r *web.Request, record any, page ownerPage) ([]schema.RelationManagerTab, inertia.Props, *inertia.Prop, error) {
 	tabs, props := []schema.RelationManagerTab{}, inertia.Props{}
 	open := r.URL.Query().Get(relationQuery)
-	var badged []relationManaging
+	var badged []*relationManager
 	for _, entry := range pg.registeredManagers() {
 		manager := entry.manager
 		if pg.relationPage(manager.name()) != nil {
@@ -267,12 +267,12 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 		BulkActions:   schema.BulkActionNames{},
 		Query:         query,
 	}
-	if summarizing, ok := resource.(summarizing); ok && summarizes(declared.Table) {
-		all, err := summarizing.allSummaries(r, query)
+	if summarizes(declared.Table) {
+		all, err := resource.allSummaries(r, query)
 		if err != nil {
 			return schema.RelationManagerTable{}, err
 		}
-		shown, err := summarizing.pageSummaries(r, query, listing)
+		shown, err := resource.pageSummaries(r, query, listing)
 		if err != nil {
 			return schema.RelationManagerTable{}, err
 		}
@@ -537,14 +537,11 @@ func (pg *resourcePages) relationUpdate(r *web.Request) *web.Response {
 }
 
 func (mp *managed) modalToast(r *web.Request, record any, created bool) error {
-	if hooks, ok := mp.resource.(savingHooks); ok {
-		toast, ok, err := hooks.savedToast(r, record, created)
-		if ok || err != nil {
-			if toast != nil && err == nil {
-				err = toast.Send(r)
-			}
-			return err
+	if toast, ok, err := mp.resource.savedToast(r, record, created); ok || err != nil {
+		if toast != nil && err == nil {
+			err = toast.Send(r)
 		}
+		return err
 	}
 	message := "resources.saved"
 	if created {
@@ -603,11 +600,7 @@ func (pg *resourcePages) relationAction(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
-		locks, ok := mp.resource.(recordLocks)
-		if !ok {
-			return web.Errorf(http.StatusNotFound, "Not Found")
-		}
-		current, err := locks.lockRecord(r, record)
+		current, err := mp.resource.lockRecord(r, record)
 		if err != nil {
 			return err
 		}
@@ -780,20 +773,11 @@ func linkedKeys(r *web.Request) ([]string, error) {
 }
 
 func (mp *managed) linkable(r *web.Request, action *bind.Action, search string) ([]schema.SelectOption, error) {
-	links, ok := mp.resource.(linksRecords)
-	if !ok {
-		return nil, web.Errorf(http.StatusNotFound, "Not Found")
-	}
-
-	return links.linkable(r, action, search)
+	return mp.resource.linkable(r, action, search)
 }
 
 func (mp *managed) link(r *web.Request, action *bind.Action, key string) error {
-	links, ok := mp.resource.(linksRecords)
-	if !ok {
-		return web.Errorf(http.StatusNotFound, "Not Found")
-	}
-	record, err := links.lockLinkable(r, action, key)
+	record, err := mp.resource.lockLinkable(r, action, key)
 	if err != nil {
 		return err
 	}
@@ -803,7 +787,7 @@ func (mp *managed) link(r *web.Request, action *bind.Action, key string) error {
 	if err := mp.resource.authorize(r, schema.RecordAbilityUpdate, record); err != nil {
 		return err
 	}
-	if err := links.linkRecord(r, action.Builtin, record); err != nil {
+	if err := mp.resource.linkRecord(r, action.Builtin, record); err != nil {
 		if action.Builtin == bind.BuiltinAttach && !action.Picker.AllowDuplicates && lostRace(err) {
 			return invalidRecord()
 		}
@@ -838,11 +822,4 @@ func (pg *resourcePages) relationFieldOptions(r *web.Request) *web.Response {
 	}
 
 	return mp.fieldOptions(r)
-}
-
-type linksRecords interface {
-	linkable(ctx context.Context, action *bind.Action, search string) ([]schema.SelectOption, error)
-	lockLinkable(ctx context.Context, action *bind.Action, key string) (any, error)
-	linkRecord(ctx context.Context, builtin bind.Builtin, record any) error
-	unlink(ctx context.Context, builtin bind.Builtin, record any) error
 }

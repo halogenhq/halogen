@@ -21,6 +21,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -86,12 +87,12 @@ func (s *Sort) QueryFunc[M any](order func(query *model.Builder[M], direction So
 	}
 	s.order = &bind.NamedSort{
 		Callback: bind.Callback{Model: reflect.TypeFor[M]()},
-		Order: func(query any, descending bool) any {
+		Order: func(query rows.Rows, descending bool) rows.Rows {
 			direction := SortDirectionAsc
 			if descending {
 				direction = SortDirectionDesc
 			}
-			return order(query.(*model.Builder[M]), direction)
+			return rows.Of(order(rows.Builder[M](query), direction))
 		},
 	}
 

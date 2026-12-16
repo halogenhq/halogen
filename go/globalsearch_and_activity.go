@@ -13,30 +13,30 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
-func (r *Resource[M, U]) scopedKeys(ctx context.Context, column string) any {
+func (r *resource) scopedKeys(ctx context.Context, column string) any {
 	return r.scoped(ctx).Select(column)
 }
 
 // No URL names the parent here, so the parents' scope and View policy are checked before any child is returned.
-func (r *Resource[M, U]) underParents(ctx context.Context, q *model.Builder[M]) *model.Builder[M] {
+func (r *resource) underParents(ctx context.Context, q rows.Rows) rows.Rows {
 	if r.nested != nil {
 		q = q.WhereIn(r.search.parent.ForeignKey, r.nested.parent.scopedKeys(ctx, r.search.parent.OwnerKey)).With(r.search.parent.Name)
 	}
 	return q
 }
 
-func (r *Resource[M, U]) forParent(ctx context.Context, record *M) (*Resource[M, U], error) {
+func (r *resource) forParent(ctx context.Context, record any) (*resource, error) {
 	if r.nested == nil {
 		return r, nil
 	}
@@ -138,7 +138,7 @@ func (p *Panel[U]) ActivityLogRetention(age time.Duration) *Panel[U] {
 
 // WithoutActivityLog leaves this resource out of the log and hides its timelines.
 func (r *Resource[M, U]) WithoutActivityLog() *Resource[M, U] {
-	r.withoutActivityLog = true
+	r.engine.withoutActivityLog = true
 	return r
 }
 
@@ -161,7 +161,7 @@ type ActivityResource struct {
 	Schema func(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error)
 }
 
-func activityResourceOf(resource anyResource) ActivityResource {
+func activityResourceOf(resource *resource) ActivityResource {
 	return ActivityResource{
 		Labels:           resource.Labels(),
 		Logged:           resource.hasActivityLog(),
@@ -283,16 +283,16 @@ func ActivityResourceSlug(slug string) string {
 	return slug[strings.LastIndexByte(slug, '/')+1:]
 }
 
-func (r *Resource[M, U]) hasActivityLog() bool { return !r.withoutActivityLog }
+func (r *resource) hasActivityLog() bool { return !r.withoutActivityLog }
 
-func (r *Resource[M, U]) authorizeActivity(ctx context.Context, record any) error {
-	if r.policy.ViewActivity == nil {
+func (r *resource) authorizeActivity(ctx context.Context, record any) error {
+	if r.policy.viewActivity == nil {
 		return nil
 	}
-	return auth.Authorize(ctx, r.policy.ViewActivity(record.(*M)))
+	return r.asksAlone(ctx, r.policy.viewActivity, record)
 }
 
-func (r *Resource[M, U]) activitySchema(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error) {
+func (r *resource) activitySchema(ctx context.Context) (schema.Resource, func(schema.ResourceRecord), error) {
 	access, err := r.fieldAccess(ctx)
 	if err != nil {
 		return schema.Resource{}, nil, err
@@ -324,14 +324,13 @@ type ActivityReach struct {
 }
 
 // Only a deleted record falls back to the tenant recorded at write time.
-func (r *Resource[M, U]) activityReach(ctx context.Context, keys []string) (map[string]ActivityReach, error) {
-	rows, err := r.underParents(ctx, r.scoped(ctx)).WhereIn(r.keyColumn, keys).Get(ctx)
+func (r *resource) activityReach(ctx context.Context, keys []string) (map[string]ActivityReach, error) {
+	found, err := r.underParents(ctx, r.scoped(ctx)).WhereIn(r.keyColumn, keys).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 	reached := map[string]ActivityReach{}
-	for i := range rows {
-		record := &rows[i]
+	for _, record := range found {
 		parent, err := r.forParent(ctx, record)
 		if err != nil {
 			return nil, err
@@ -352,7 +351,7 @@ func (r *Resource[M, U]) activityReach(ctx context.Context, keys []string) (map[
 		}
 		var link *string
 		if r.nested == nil && !r.simple {
-			location, err := r.ViewURL(ctx, record)
+			location, err := r.viewURL(ctx, record)
 			if err != nil {
 				return nil, err
 			}
@@ -360,14 +359,14 @@ func (r *Resource[M, U]) activityReach(ctx context.Context, keys []string) (map[
 		}
 		reached[fmt.Sprint(id)] = ActivityReach{URL: link}
 	}
-	if len(rows) < len(keys) {
-		live, err := model.Query[M]().Select(r.keyColumn).WhereIn(r.keyColumn, keys).Get[M](ctx)
+	if len(found) < len(keys) {
+		live, err := r.model.Query().WhereIn(r.keyColumn, keys).Reading(ctx, r.keyColumn)
 		if err != nil {
 			return nil, err
 		}
 		existing := map[string]bool{}
-		for i := range live {
-			id, err := r.recordKeyOf(&live[i])
+		for _, record := range live {
+			id, err := r.recordKeyOf(record)
 			if err != nil {
 				return nil, err
 			}
@@ -391,7 +390,7 @@ type actionSnapshot struct {
 	err    error
 }
 
-func (r *Resource[M, U]) activityFields() []string {
+func (r *resource) activityFields() []string {
 	if r.activitySource != nil {
 		return r.activitySource.activityFields()
 	}
@@ -404,7 +403,7 @@ func (r *Resource[M, U]) activityFields() []string {
 	return fields
 }
 
-func snapshotOf(res anyResource, record any) actionSnapshot {
+func snapshotOf(res *resource, record any) actionSnapshot {
 	s := actionSnapshot{}
 	s.id, s.err = res.recordKeyOf(record)
 	if s.err == nil {
@@ -462,7 +461,7 @@ func (s actionSnapshot) dispatch(ctx context.Context, record any, slug, key, nam
 	return dispatchWrite(ctx, ActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes})
 }
 
-func (pg *resourcePages) deleteWithEvent(ctx context.Context, writes anyResource, record any, name, batch string) error {
+func (pg *resourcePages) deleteWithEvent(ctx context.Context, writes *resource, record any, name, batch string) error {
 	snapshot := snapshotOf(pg.resource, record)
 	if err := writes.destroy(ctx, record); err != nil {
 		return err
@@ -470,7 +469,7 @@ func (pg *resourcePages) deleteWithEvent(ctx context.Context, writes anyResource
 	return snapshot.dispatch(ctx, nil, pg.resource.Labels().Slug, "", name, batch)
 }
 
-func (r *Resource[M, U]) dispatchDeleted(ctx context.Context, record *M, key any) error {
+func (r *resource) dispatchDeleted(ctx context.Context, record any, key any) error {
 	changes, err := snapshotOf(r, record).changes(nil)
 	if err != nil {
 		return err

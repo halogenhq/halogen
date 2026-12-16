@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -30,7 +31,7 @@ type CustomFilter[I any] struct {
 	component  string
 	hostProps  any
 	query      *bind.Callback
-	scope      func(ctx context.Context, query any, input *I) (any, error)
+	scope      func(ctx context.Context, query rows.Rows, input *I) rows.Rows
 	indicators func(input *I) []*Indicator
 	problems   []error
 }
@@ -83,8 +84,8 @@ func (f *CustomFilter[I]) AlwaysVisible() *CustomFilter[I] {
 // The resource checks M and U against its own when the panel registers.
 func (f *CustomFilter[I]) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U, input *I) *model.Builder[M]) *CustomFilter[I] {
 	f.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
-	f.scope = func(ctx context.Context, query any, input *I) (any, error) {
-		return narrow(query.(*model.Builder[M]), auth.User[U](ctx), input), nil
+	f.scope = func(ctx context.Context, query rows.Rows, input *I) rows.Rows {
+		return rows.Of(narrow(rows.Builder[M](query), auth.User[U](ctx), input))
 	}
 
 	return f
@@ -154,7 +155,7 @@ func (f *CustomFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, error) 
 		if scope == nil || !ok {
 			return nil, nil
 		}
-		return []bind.Constraint{{Op: bind.ConstraintScope, Scope: func(ctx context.Context, query any) (any, error) {
+		return []bind.Constraint{{Op: bind.ConstraintScope, Scope: func(ctx context.Context, query rows.Rows) rows.Rows {
 			return scope(ctx, query, input)
 		}}}, nil
 	}

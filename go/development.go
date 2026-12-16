@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -78,7 +77,7 @@ func (p *panel) developmentSummary(ctx context.Context) development.Summary {
 	return summary
 }
 
-func (p *panel) developed(slug string) (anyResource, error) {
+func (p *panel) developed(slug string) (*resource, error) {
 	for _, resource := range p.resources {
 		if resource.Labels().Slug == slug {
 			return resource, nil
@@ -216,10 +215,10 @@ func (p *panel) userOfKey(ctx context.Context, key string) (auth.Authenticatable
 	return p.users.Find(ctx, key)
 }
 
-func (r *Resource[M, U]) development(ctx context.Context) development.Resource {
+func (r *resource) development(ctx context.Context) development.Resource {
 	summary := development.Resource{
 		Slug:             r.labels.Slug,
-		Model:            bind.TypeName(reflect.TypeFor[M]()),
+		Model:            bind.TypeName(r.model.Type()),
 		Label:            r.labels.In(ctx).NavigationLabel,
 		Pages:            r.developmentPages(),
 		RelationManagers: []development.RelationManager{},
@@ -236,7 +235,7 @@ func (r *Resource[M, U]) development(ctx context.Context) development.Resource {
 	return summary
 }
 
-func (r *Resource[M, U]) developmentPages() []string {
+func (r *resource) developmentPages() []string {
 	pages := []string{"index"}
 	if !r.simple && !r.withoutCreate {
 		pages = append(pages, "create")
@@ -252,7 +251,7 @@ func (r *Resource[M, U]) developmentPages() []string {
 }
 
 // What the code declares, in the panel's locale, before any user's policies narrow it.
-func (r *Resource[M, U]) developmentSchema(ctx context.Context) (schema.Resource, error) {
+func (r *resource) developmentSchema(ctx context.Context) (schema.Resource, error) {
 	d := r.declaration()
 	labels := d.labels.In(ctx)
 	answer := schemaAnswer{
@@ -306,7 +305,7 @@ func forEveryone(adjustments []bind.Adjustment) []bind.Adjustment {
 }
 
 // The View page's infolist for the user on ctx, before its record hides any of it.
-func (r *Resource[M, U]) infolistFor(ctx context.Context) (*schema.Infolist, error) {
+func (r *resource) infolistFor(ctx context.Context) (*schema.Infolist, error) {
 	infolist := r.entries.infolist
 	if infolist == nil {
 		return nil, nil
@@ -331,7 +330,7 @@ func (r *Resource[M, U]) infolistFor(ctx context.Context) (*schema.Infolist, err
 	return &schema.Infolist{Columns: infolist.Schema.Columns, Components: components}, err
 }
 
-func (r *Resource[M, U]) componentAbilities() []development.ComponentAbility {
+func (r *resource) componentAbilities() []development.ComponentAbility {
 	abilities := inputAbilities("", r.inputs)
 	for _, column := range r.declared.Table.Columns {
 		var name string

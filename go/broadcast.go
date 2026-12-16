@@ -378,15 +378,15 @@ func live(prop *inertia.Prop, listeners []liveListener) *inertia.Prop {
 	return prop.Throttle(recordsThrottle)
 }
 
-func (r *Resource[M, U]) liveEvents() []bind.LiveEvent {
+func (r *resource) liveEvents() []bind.LiveEvent {
 	return r.list.LiveEvents
 }
 
-func (p *panel) resourceListeners(ctx context.Context, resource anyResource) []liveListener {
+func (p *panel) resourceListeners(ctx context.Context, resource *resource) []liveListener {
 	return p.listenersAt(ctx, resource, resource.Labels().Slug)
 }
 
-func (p *panel) listenersAt(ctx context.Context, resource anyResource, slug string) []liveListener {
+func (p *panel) listenersAt(ctx context.Context, resource *resource, slug string) []liveListener {
 	if !p.broadcasting.isConnected() {
 		return nil
 	}
@@ -400,7 +400,7 @@ func (p *panel) listenersAt(ctx context.Context, resource anyResource, slug stri
 	return listeners
 }
 
-func (p *panel) liveList(ctx context.Context, resource anyResource, page *pages.ResourcesIndex, infinite bool) {
+func (p *panel) liveList(ctx context.Context, resource *resource, page *pages.ResourcesIndex, infinite bool) {
 	listeners := p.resourceListeners(ctx, resource)
 	if len(listeners) == 0 {
 		return
@@ -418,7 +418,7 @@ func (p *panel) liveList(ctx context.Context, resource anyResource, page *pages.
 }
 
 // The channel is named by the primary key, as the write events are, since a save may change the route key.
-func (p *panel) liveRecord(ctx context.Context, resource anyResource, record any, attributes schema.ResourceRecord) (*inertia.Prop, string, error) {
+func (p *panel) liveRecord(ctx context.Context, resource *resource, record any, attributes schema.ResourceRecord) (*inertia.Prop, string, error) {
 	if !p.broadcasting.isConnected() {
 		return nil, "", nil
 	}
@@ -482,7 +482,7 @@ func (p *panel) widgetListeners(ctx context.Context, widget bind.Widget) ([]live
 	return listeners, nil
 }
 
-func (p *panel) liveChannelProblems(resource anyResource, owner string) []error {
+func (p *panel) liveChannelProblems(resource *resource, owner string) []error {
 	var problems []error
 	for _, followed := range resource.liveEvents() {
 		if problem := liveChannelProblem(followed.Channel, p.tenancy != nil); problem != "" {
@@ -586,7 +586,7 @@ func isCurrentTenant(r *web.Request) bool {
 }
 
 // Binding a nested resource's segment, as meetups;6;agenda-items, is a 404 when the user can't view the parent record.
-func (p *panel) channelResource(r *web.Request, segment string) (anyResource, error) {
+func (p *panel) channelResource(r *web.Request, segment string) (*resource, error) {
 	for _, resource := range p.resources {
 		if resource.isNested() {
 			continue
@@ -630,13 +630,8 @@ func (p *panel) mayOpen(r *web.Request) (bool, error) {
 	return isAllowed(resource.authorize(r, schema.RecordAbilityUpdate, record))
 }
 
-func (r *Resource[M, U]) findByKey(ctx context.Context, key string) (any, error) {
-	record, err := r.scoped(ctx).FromRouteBy(routeValue{ctx, key}, "record", r.keyColumn)
-	if err != nil {
-		return nil, err
-	}
-
-	return &record, nil
+func (r *resource) findByKey(ctx context.Context, key string) (any, error) {
+	return r.scoped(ctx).FromRouteBy(ctx, key, r.keyColumn)
 }
 
 func (p *panel) followedChannels() []string {

@@ -31,47 +31,47 @@ func (p *panel) routeIn(ctx context.Context, name string, params ...any) (string
 // another than the request's on ctx, as a writer's link from the portal to
 // the post's list in the newsroom.
 func (r *Resource[M, U]) IndexURLIn(ctx context.Context, panel *Panel[U]) (string, error) {
-	return pageURLIn(ctx, panel.engine, r, "index", "")
+	return pageURLIn(ctx, panel.engine, r.engine, "index", "")
 }
 
 // CreateURLIn returns the URL of the resource's create page in panel, which
 // may be another than the request's on ctx, whose form starts with the
 // values that fill sets, as CreateURL's.
 func (r *Resource[M, U]) CreateURLIn(ctx context.Context, panel *Panel[U], fill ...func(data *form.FormData[M])) (string, error) {
-	location, err := pageURLIn(ctx, panel.engine, r, "create", "")
+	location, err := pageURLIn(ctx, panel.engine, r.engine, "create", "")
 	if err != nil {
 		return "", err
 	}
 
-	return r.filled(location, fill)
+	return r.engine.filled(location, fillOver(fill))
 }
 
 // EditURLIn returns the URL of record's edit page in panel, which may be
 // another than the request's on ctx.
 func (r *Resource[M, U]) EditURLIn(ctx context.Context, panel *Panel[U], record *M) (string, error) {
-	if r.withoutEdit {
-		return "", fmt.Errorf("halogen: the %s resource has no edit page, which WithoutEditPage leaves out", r.labels.Slug)
+	if r.engine.withoutEdit {
+		return "", fmt.Errorf("halogen: the %s resource has no edit page, which WithoutEditPage leaves out", r.engine.labels.Slug)
 	}
-	key, err := r.bootedKey(record)
+	key, err := r.engine.bootedKey(record)
 	if err != nil {
 		return "", err
 	}
 
-	return pageURLIn(ctx, panel.engine, r, "edit", key)
+	return pageURLIn(ctx, panel.engine, r.engine, "edit", key)
 }
 
 // ViewURLIn returns the URL of record's View page in panel, which may be
 // another than the request's on ctx.
 func (r *Resource[M, U]) ViewURLIn(ctx context.Context, panel *Panel[U], record *M) (string, error) {
-	key, err := r.bootedKey(record)
+	key, err := r.engine.bootedKey(record)
 	if err != nil {
 		return "", err
 	}
 
-	return pageURLIn(ctx, panel.engine, r, "show", key)
+	return pageURLIn(ctx, panel.engine, r.engine, "show", key)
 }
 
-func pageURLIn(ctx context.Context, panel *panel, resource anyResource, verb, key string) (string, error) {
+func pageURLIn(ctx context.Context, panel *panel, resource *resource, verb, key string) (string, error) {
 	return resourcePageURL(func(slug, verb string, params ...any) (string, error) {
 		return panel.urlIn(ctx, slug, verb, params...)
 	}, resource, verb, key)

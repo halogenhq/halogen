@@ -228,27 +228,19 @@ func isRecordInDatabase(ctx context.Context) bool {
 	return !ctx.Value(recordFrameKey{}).(recordFrame).resource.isStored()
 }
 
-func (r *Resource[M, U]) isStored() bool {
+func (r *resource) isStored() bool {
 	return r.records != nil
 }
 
 func recordVersionOn(ctx context.Context) (schema.RecordVersion, error) {
 	frame := ctx.Value(recordFrameKey{}).(recordFrame)
-	versioned, ok := frame.resource.(recordLocks)
-	if !ok {
-		return schema.RecordVersion{}, fmt.Errorf("halogen: the %s resource's records have no versions", frame.resource.Labels().Slug)
-	}
 
-	return versioned.recordVersion(ctx, recordOnPage(ctx))
+	return frame.resource.recordVersion(ctx, recordOnPage(ctx))
 }
 
 func (rp *recordPage) lock(r *web.Request, sent string) (*web.Request, error) {
 	frame := r.Context().Value(recordFrameKey{}).(recordFrame)
-	versioned, ok := frame.resource.(recordLocks)
-	if !ok {
-		return r, nil
-	}
-	locked, err := versioned.lockRecord(r, recordOnPage(r))
+	locked, err := frame.resource.lockRecord(r, recordOnPage(r))
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +254,7 @@ func (rp *recordPage) lock(r *web.Request, sent string) (*web.Request, error) {
 	if err := rp.maySubmit(r); err != nil {
 		return nil, err
 	}
-	version, err := versioned.recordVersion(r, locked)
+	version, err := frame.resource.recordVersion(r, locked)
 	if err != nil || version.String() == sent {
 		return r, err
 	}
@@ -289,7 +281,7 @@ func onRecord(r *web.Request, record any) *web.Request {
 }
 
 type recordFrame struct {
-	resource    anyResource
+	resource    *resource
 	path        string
 	title       string
 	breadcrumbs []schema.Breadcrumb

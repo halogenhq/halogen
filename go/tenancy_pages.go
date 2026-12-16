@@ -178,7 +178,7 @@ func (p *panel) tenancyProblems() []error {
 	}
 	if options.billing != nil {
 		slug := p.billingSlug()
-		taken := slices.ContainsFunc(p.resources, func(resource anyResource) bool { return resource.Labels().Slug == slug }) ||
+		taken := slices.ContainsFunc(p.resources, func(resource *resource) bool { return resource.Labels().Slug == slug }) ||
 			slices.ContainsFunc(p.pages, func(page *schemaPage) bool { return page.path() == slug }) ||
 			slices.ContainsFunc(p.customPages, func(page *customPage) bool { return page.slug == slug })
 		if taken {

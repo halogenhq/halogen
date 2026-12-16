@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -109,8 +110,8 @@ func (t *Table) SearchOnBlur() *Table {
 func (t *Table) SearchFunc[M, U any](search func(query *model.Builder[M], user *U, search string) *model.Builder[M]) *Table {
 	t.searchQuery = &bind.Narrowing{
 		Callback: bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()},
-		Narrow: func(ctx context.Context, query any, text string) any {
-			return search(query.(*model.Builder[M]), auth.User[U](ctx), text)
+		Narrow: func(ctx context.Context, query rows.Rows, text string) rows.Rows {
+			return rows.Of(search(rows.Builder[M](query), auth.User[U](ctx), text))
 		},
 	}
 

@@ -2,10 +2,10 @@ package halogen
 
 import (
 	"context"
-	"reflect"
 
 	"go.laravel.com/auth"
 
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/users"
 )
 
@@ -87,58 +87,150 @@ func (c *customPage) ability() PolicyAbility {
 	return PolicyAbility{Name: c.component + "Page::authorize"}
 }
 
-func (r *Resource[M, U]) ability(name string, takesRecord bool) PolicyAbility {
-	return PolicyAbility{Name: reflect.TypeFor[M]().Name() + "Policy::" + name, TakesRecord: takesRecord}
+// The record is nil for an ability that takes none, and the user for a guest.
+type policyAbility func(ctx context.Context, user auth.Authenticatable, record any) error
+
+// A host's Policy as the engine asks it, each ability nil where the host leaves it out.
+type resourcePolicy struct {
+	guestViewAny, guestView policyAbility
+
+	viewAny, create, export, imports, shareViews, reorder                                 policyAbility
+	view, update, delete, restore, forceDelete, viewActivity, discuss, moderateDiscussion policyAbility
+
+	// The host's functions by their abilities' names, which halogen:doctor names.
+	functions map[string]any
+}
+
+func policyOf[M any, U auth.Authenticatable](policy Policy[M, U]) resourcePolicy {
+	return resourcePolicy{
+		guestViewAny:       abilityOver(policy.GuestViewAny),
+		guestView:          recordAbilityOver(policy.GuestView),
+		viewAny:            abilityOver(policy.ViewAny),
+		create:             abilityOver(policy.Create),
+		export:             abilityOver(policy.Export),
+		imports:            abilityOver(policy.Import),
+		shareViews:         abilityOver(policy.ShareViews),
+		reorder:            abilityOver(policy.Reorder),
+		view:               recordAbilityOver(policy.View),
+		update:             recordAbilityOver(policy.Update),
+		delete:             recordAbilityOver(policy.Delete),
+		restore:            recordAbilityOver(policy.Restore),
+		forceDelete:        recordAbilityOver(policy.ForceDelete),
+		viewActivity:       recordAbilityOver(policy.ViewActivity),
+		discuss:            recordAbilityOver(policy.Discuss),
+		moderateDiscussion: recordAbilityOver(policy.ModerateDiscussion),
+		functions: map[string]any{
+			"view_any": policy.ViewAny, "create": policy.Create, "view": policy.View, "update": policy.Update,
+			"delete": policy.Delete, "restore": policy.Restore, "force_delete": policy.ForceDelete,
+			"export": policy.Export, "import": policy.Import, "reorder": policy.Reorder,
+		},
+	}
+}
+
+func abilityOver[U any, A ~func(ctx context.Context, user *U) error](ability func() A) policyAbility {
+	if ability == nil {
+		return nil
+	}
+
+	return func(ctx context.Context, user auth.Authenticatable, _ any) error {
+		return ability()(ctx, users.As[U](user))
+	}
+}
+
+func recordAbilityOver[M, U any, A ~func(ctx context.Context, user *U) error](ability func(record *M) A) policyAbility {
+	if ability == nil {
+		return nil
+	}
+
+	return func(ctx context.Context, user auth.Authenticatable, record any) error {
+		return ability(rows.As[M](record))(ctx, users.As[U](user))
+	}
+}
+
+// As auth.Authorize does, it denies a guest before the ability runs. Nothing asks without an ability.
+func (r *resource) asks(ctx context.Context, name string, ability policyAbility, record any) error {
+	if ability == nil {
+		return nil
+	}
+	user := r.users.Current(ctx)
+	if user == nil {
+		return auth.Allow(false)
+	}
+
+	panel, ok := ctx.Value(panelKey{}).(*panel)
+	if !ok || len(panel.grants) == 0 {
+		return ability(ctx, user, record)
+	}
+
+	return panel.granted(ctx, user, r.ability(name, record != nil), func() error { return ability(ctx, user, record) })
+}
+
+// An ability outside the panel's inventory asks none of its AuthorizeFunc hooks.
+func (r *resource) asksAlone(ctx context.Context, ability policyAbility, record any) error {
+	user := r.users.Current(ctx)
+	if user == nil {
+		return auth.Allow(false)
+	}
+
+	return ability(ctx, user, record)
+}
+
+func (r *resource) ability(name string, takesRecord bool) PolicyAbility {
+	return PolicyAbility{Name: r.model.Type().Name() + "Policy::" + name, TakesRecord: takesRecord}
 }
 
 // A store's policy may leave out the abilities that its pages and actions don't need.
-func (r *Resource[M, U]) resourceChecks() []abilityCheck {
+func (r *resource) resourceChecks() []abilityCheck {
 	var result []abilityCheck
-	add := func(name string, check auth.Ability[U]) {
-		result = append(result, abilityCheck{PanelAbility{Subject: r.labels.Slug, PolicyAbility: r.ability(name, check == nil)}, users.AbilityOf(check)})
+	list := func(name string, takesRecord bool, check users.Ability) {
+		result = append(result, abilityCheck{PanelAbility{Subject: r.labels.Slug, PolicyAbility: r.ability(name, takesRecord)}, check})
 	}
-	if r.policy.ViewAny != nil {
-		add("view_any", r.policy.ViewAny())
+	add := func(name string, ability policyAbility) {
+		list(name, false, func(ctx context.Context, user auth.Authenticatable) error { return ability(ctx, user, nil) })
 	}
-	if r.policy.Create != nil {
-		add("create", r.policy.Create())
+	addForRecord := func(name string) { list(name, true, nil) }
+	if r.policy.viewAny != nil {
+		add("view_any", r.policy.viewAny)
 	}
-	if r.policy.View != nil {
-		add("view", nil)
+	if r.policy.create != nil {
+		add("create", r.policy.create)
 	}
-	if r.policy.Update != nil {
-		add("update", nil)
+	if r.policy.view != nil {
+		addForRecord("view")
 	}
-	if r.policy.Delete != nil {
-		add("delete", nil)
+	if r.policy.update != nil {
+		addForRecord("update")
+	}
+	if r.policy.delete != nil {
+		addForRecord("delete")
 	}
 	if r.hasSoftDeletes() {
-		add("restore", nil)
-		add("force_delete", nil)
+		addForRecord("restore")
+		addForRecord("force_delete")
 	}
 	if r.export != nil {
-		add("export", func(ctx context.Context, user *U) error {
-			if err := r.policy.ViewAny()(ctx, user); err != nil {
+		add("export", func(ctx context.Context, user auth.Authenticatable, _ any) error {
+			if err := r.policy.viewAny(ctx, user, nil); err != nil {
 				return err
 			}
-			if r.policy.Export != nil {
-				return r.policy.Export()(ctx, user)
+			if r.policy.export != nil {
+				return r.policy.export(ctx, user, nil)
 			}
 			return nil
 		})
 	}
 	if r.imports != nil {
-		check := r.policy.Import
+		check := r.policy.imports
 		if check == nil {
-			check = r.policy.Create
+			check = r.policy.create
 			if r.imports.UpdateOnly {
-				check = r.policy.ViewAny
+				check = r.policy.viewAny
 			}
 		}
-		add("import", check())
+		add("import", check)
 	}
 	if r.list.Reorder != nil {
-		add("reorder", r.policy.Reorder())
+		add("reorder", r.policy.reorder)
 	}
 	return result
 }

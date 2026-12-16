@@ -28,8 +28,8 @@ type subNavigation struct{ items []subPage }
 type subPage struct {
 	key      string
 	page     *recordPage
-	relation relationManaging
-	nested   anyResource
+	relation *relationManager
+	nested   *resource
 }
 
 // NewSubNavigation returns a sub-navigation of the records of the model M
@@ -72,12 +72,12 @@ func (s *SubNavigation[M, U]) Resource(nested PanelResource[U]) *SubNavigation[M
 // lists above its content: its View and edit pages, its record pages and
 // its nested resources' lists, in the sub-navigation's order.
 func (r *Resource[M, U]) RecordSubNavigation(navigation *SubNavigation[M, U]) *Resource[M, U] {
-	r.subNavigation = navigation.engine
+	r.engine.subNavigation = navigation.engine
 
 	return r
 }
 
-func (r *Resource[M, U]) recordPages() []*recordPage {
+func (r *resource) recordPages() []*recordPage {
 	if r.subNavigation == nil {
 		return nil
 	}
@@ -91,7 +91,7 @@ func (r *Resource[M, U]) recordPages() []*recordPage {
 	return pages
 }
 
-func (r *Resource[M, U]) subPages() []subPage {
+func (r *resource) subPages() []subPage {
 	if r.subNavigation == nil {
 		return nil
 	}
@@ -99,7 +99,7 @@ func (r *Resource[M, U]) subPages() []subPage {
 	return r.subNavigation.items
 }
 
-func (r *Resource[M, U]) subNavigationProblems() []error {
+func (r *resource) subNavigationProblems() []error {
 	var problems, seen []string
 	var errs []error
 	for _, item := range r.subPages() {
@@ -120,7 +120,7 @@ func (r *Resource[M, U]) subNavigationProblems() []error {
 			}
 		case item.nested != nil:
 			key = item.nested.Labels().Slug
-			if item.nested.parent() != anyResource(r) {
+			if item.nested.parent() != r {
 				problems = append(problems, fmt.Sprintf("its sub-navigation lists the %s resource, which doesn't nest under it: nest it with ParentResource", key))
 			}
 		}

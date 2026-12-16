@@ -437,7 +437,7 @@ type renderedComponent struct {
 	plugin    string
 }
 
-func (p *panel) renderedComponents(booted map[anyResource]bool) []renderedComponent {
+func (p *panel) renderedComponents(booted map[*resource]bool) []renderedComponent {
 	var rendered []renderedComponent
 	for i, resource := range p.resources {
 		if !booted[resource] {
@@ -480,7 +480,7 @@ func (m *AssetModule) lists(component string, isPage bool) bool {
 	return slices.Contains(m.components, component)
 }
 
-func (p *panel) moduleProblems(booted map[anyResource]bool) []error {
+func (p *panel) moduleProblems(booted map[*resource]bool) []error {
 	var problems []error
 	for _, module := range p.look.modules {
 		if module.plugin != "" {
@@ -582,7 +582,7 @@ func (p *panel) moduleOwner(module *AssetModule) string {
 	return "asset module " + module.name()
 }
 
-func (r *Resource[M, U]) hostComponents() []string {
+func (r *resource) hostComponents() []string {
 	return hostComponentsOf(r.declared)
 }
 

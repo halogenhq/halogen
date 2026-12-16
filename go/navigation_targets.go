@@ -60,7 +60,7 @@ type navigationTarget struct {
 	entry func(ctx context.Context) (navigationEntry, bool, error)
 }
 
-func (s *panelShell) targets(base string, resources []anyResource, pages []*schemaPage, customPages []*customPage) []navigationTarget {
+func (s *panelShell) targets(base string, resources []*resource, pages []*schemaPage, customPages []*customPage) []navigationTarget {
 	var targets []navigationTarget
 	var clusters []*Cluster
 	// clustered adds, in place of a member's item, its cluster's, once.

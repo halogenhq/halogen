@@ -6,7 +6,7 @@ import (
 	"go.laravel.com/web"
 )
 
-func resourceOrigin(r *web.Request, p *panel, res anyResource) origin {
+func resourceOrigin(r *web.Request, p *panel, res *resource) origin {
 	name, params, _ := routeOf(res)
 	at := originOf(r, p, name)
 	if len(params) > 0 {
@@ -15,7 +15,7 @@ func resourceOrigin(r *web.Request, p *panel, res anyResource) origin {
 	return at
 }
 
-func (p *panel) transferResource(at origin) anyResource {
+func (p *panel) transferResource(at origin) *resource {
 	if at.Parent == "" {
 		return p.resourceBySlug(at.Resource)
 	}
@@ -30,7 +30,7 @@ func (p *panel) transferResource(at origin) anyResource {
 	return p.nestedChild(parent, at.Resource[i+1:])
 }
 
-func (pg *resourcePages) resolveTransfer(r *web.Request, relation string) (transfers, error) {
+func (pg *resourcePages) resolveTransfer(r *web.Request, relation string) (*resource, error) {
 	bound, err := pg.resolve(r)
 	if err != nil {
 		return nil, err
@@ -41,7 +41,7 @@ func (pg *resourcePages) resolveTransfer(r *web.Request, relation string) (trans
 	return bound.resource, nil
 }
 
-type transferAction func(transfers, *panel, *web.Request) *web.Response
+type transferAction func(*resource, *panel, *web.Request) *web.Response
 
 func (pg *resourcePages) transferHandler(manager bool) func(transferAction) web.Handler {
 	return func(handler transferAction) web.Handler {

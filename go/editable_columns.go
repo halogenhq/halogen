@@ -37,19 +37,15 @@ func (pg *resourcePages) columnOptions(r *web.Request) *web.Response {
 	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return web.Fail(err)
 	}
-	cells, ok := pg.resource.(cellWrites)
-	if !ok {
-		return web.Abort(http.StatusNotFound)
-	}
 	name := r.PathValue("column")
-	col, ok, err := cells.editableColumn(r, name)
+	col, ok, err := pg.resource.editableColumn(r, name)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !ok || col.Relationship == nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	access, err := bind.ResolveAccess(r, cells.formInputs())
+	access, err := bind.ResolveAccess(r, pg.resource.formInputs())
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -60,14 +56,14 @@ func (pg *resourcePages) columnOptions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	page, err := col.Relationship.Page(r, related.(scopedResource).scopedQuery(r), optionsQueryOf(r).Search, r.Page(optionsLimit))
+	page, err := col.Relationship.Page(r, related.scoped(r), optionsQueryOf(r).Search, r.Page(optionsLimit))
 	if err != nil {
 		return web.Fail(err)
 	}
 	return web.JSON(page)
 }
 
-func (r *Resource[M, U]) cellRelationships(ctx context.Context) (map[string]bind.Editable, error) {
+func (r *resource) cellRelationships(ctx context.Context) (map[string]bind.Editable, error) {
 	if len(r.list.Editable) == 0 {
 		return nil, nil
 	}
@@ -109,7 +105,7 @@ func (pg *resourcePages) labelCells(r *web.Request, records schema.Records) erro
 		if len(keys) == 0 {
 			continue
 		}
-		options, err := rel.Labels(r, related.scopedQuery(r), slices.Collect(maps.Keys(keys)))
+		options, err := rel.Labels(r, related.scoped(r), slices.Collect(maps.Keys(keys)))
 		if err != nil {
 			return err
 		}

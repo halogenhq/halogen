@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -64,12 +65,7 @@ func (t *TableWidget[M]) Columns(columns func(p *M) []any) *TableWidget[M] {
 // table's search, filters and sort apply within them. The function reads
 // what it needs of the widget's Context through its closure.
 func (t *TableWidget[M]) QueryFunc(narrow func(query *model.Builder[M]) *model.Builder[M]) *TableWidget[M] {
-	t.defaults.Narrow = func(query any) any {
-		if builder, ok := query.(*model.Builder[M]); ok {
-			return builder.Scope(narrow)
-		}
-		return query
-	}
+	t.defaults.Narrow = func(query rows.Rows) rows.Rows { return query.Scope(rows.Narrowed(narrow)) }
 
 	return t
 }

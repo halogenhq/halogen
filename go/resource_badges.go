@@ -15,14 +15,14 @@ import (
 
 // ParentNavigationBadgeFunc counts a nested resource's records for its parent item.
 func (r *Resource[M, U]) ParentNavigationBadgeFunc[P any](badge func(context.Context, *U, *P) (*schema.NavigationBadge, error)) *Resource[M, U] {
-	r.parentType = reflect.TypeFor[P]()
-	r.parentBadge = func(ctx context.Context, parent any) (*schema.NavigationBadge, error) {
+	r.engine.parentType = reflect.TypeFor[P]()
+	r.engine.parentBadge = func(ctx context.Context, parent any) (*schema.NavigationBadge, error) {
 		return badge(ctx, auth.User[U](ctx), parent.(*P))
 	}
 	return r
 }
 
-func (r *Resource[M, U]) parentBadgeFunc() func(context.Context, any) (*schema.NavigationBadge, error) {
+func (r *resource) parentBadgeFunc() func(context.Context, any) (*schema.NavigationBadge, error) {
 	return r.parentBadge
 }
 

@@ -52,21 +52,21 @@ type RecordDiscussion struct {
 // Discussions gives each record a discussion on its View and edit pages,
 // which the panel's Discussions keeps.
 func (r *Resource[M, U]) Discussions() *Resource[M, U] {
-	r.discussions = true
+	r.engine.discussions = true
 
 	return r
 }
 
-func (r *Resource[M, U]) hasDiscussions() bool {
+func (r *resource) hasDiscussions() bool {
 	return r.discussions
 }
 
-func (r *Resource[M, U]) discussion(ctx context.Context, key DiscussionKey) (*RecordDiscussion, error) {
+func (r *resource) discussion(ctx context.Context, key DiscussionKey) (*RecordDiscussion, error) {
 	column, value := r.routeKey, key.Route
 	if key.Primary != "" {
 		column, value = r.keyColumn, key.Primary
 	}
-	record, err := r.scoped(ctx).FromRouteBy(routeValue{ctx, value}, "record", column)
+	record, err := r.scoped(ctx).FromRouteBy(ctx, value, column)
 	if isPermanent(err) {
 		return nil, nil
 	}
@@ -74,11 +74,11 @@ func (r *Resource[M, U]) discussion(ctx context.Context, key DiscussionKey) (*Re
 		return nil, err
 	}
 
-	return r.discussionOn(ctx, &record, func(ability schema.RecordAbility) error { return r.authorize(ctx, ability, &record) })
+	return r.discussionOn(ctx, record, func(ability schema.RecordAbility) error { return r.authorize(ctx, ability, record) })
 }
 
 // A page that has read the record passes what the policy said of it as may.
-func (r *Resource[M, U]) discussionOn(ctx context.Context, record any, may func(schema.RecordAbility) error) (*RecordDiscussion, error) {
+func (r *resource) discussionOn(ctx context.Context, record any, may func(schema.RecordAbility) error) (*RecordDiscussion, error) {
 	canView, err := isAllowed(may(schema.RecordAbilityView))
 	if err != nil {
 		return nil, err
@@ -89,14 +89,14 @@ func (r *Resource[M, U]) discussionOn(ctx context.Context, record any, may func(
 		}
 	}
 	canPost := true
-	if r.policy.Discuss != nil {
-		if canPost, err = isAllowed(auth.Authorize(ctx, r.policy.Discuss(record.(*M)))); err != nil {
+	if r.policy.discuss != nil {
+		if canPost, err = isAllowed(r.asksAlone(ctx, r.policy.discuss, record)); err != nil {
 			return nil, err
 		}
 	}
 	canModerate := false
-	if r.policy.ModerateDiscussion != nil {
-		if canModerate, err = isAllowed(auth.Authorize(ctx, r.policy.ModerateDiscussion(record.(*M)))); err != nil {
+	if r.policy.moderateDiscussion != nil {
+		if canModerate, err = isAllowed(r.asksAlone(ctx, r.policy.moderateDiscussion, record)); err != nil {
 			return nil, err
 		}
 	}
@@ -120,8 +120,8 @@ func (r *Resource[M, U]) discussionOn(ctx context.Context, record any, may func(
 }
 
 // The prune runs for no user, so no scope narrows the keys.
-func (r *Resource[M, U]) existingKeys(ctx context.Context, keys []string) ([]string, error) {
-	field, err := keyFieldType(reflect.TypeFor[M]())
+func (r *resource) existingKeys(ctx context.Context, keys []string) ([]string, error) {
+	field, err := keyFieldType(r.model.Type())
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +129,7 @@ func (r *Resource[M, U]) existingKeys(ctx context.Context, keys []string) ([]str
 	if len(parsed) == 0 {
 		return nil, nil
 	}
-	found, err := model.Query[M]().WhereIn(r.keyColumn, parsed).Pluck[any](ctx, r.keyColumn)
+	found, err := r.model.Query().WhereIn(r.keyColumn, parsed).Pluck(ctx, r.keyColumn)
 	if err != nil {
 		return nil, err
 	}
@@ -161,11 +161,11 @@ func (c *discussionContext) ref(panel string) discussions.ContextRef {
 	return discussions.ContextRef{Panel: panel, ContextType: c.contextType, Key: c.key}
 }
 
-func (p *panel) discusses(resource anyResource) bool {
+func (p *panel) discusses(resource *resource) bool {
 	return p.discussions.store != nil && resource.hasDiscussions() && !resource.isNested()
 }
 
-func (p *panel) recordDiscussion(ctx context.Context, resource anyResource, key DiscussionKey) (*discussionContext, error) {
+func (p *panel) recordDiscussion(ctx context.Context, resource *resource, key DiscussionKey) (*discussionContext, error) {
 	if !p.discusses(resource) {
 		return nil, nil
 	}
@@ -177,7 +177,7 @@ func (p *panel) recordDiscussion(ctx context.Context, resource anyResource, key 
 	return p.recordContext(ctx, resource, record)
 }
 
-func (p *panel) recordContext(ctx context.Context, resource anyResource, record *RecordDiscussion) (*discussionContext, error) {
+func (p *panel) recordContext(ctx context.Context, resource *resource, record *RecordDiscussion) (*discussionContext, error) {
 	verb := "edit"
 	if record.CanView {
 		verb = "show"

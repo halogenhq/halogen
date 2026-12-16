@@ -199,7 +199,7 @@ type shownAdditions struct {
 
 type accessView struct {
 	viewer
-	resource anyResource
+	resource *resource
 }
 
 // What the fields' VisibleFor and EditableFor leave the viewer, asked once per request.
@@ -209,17 +209,7 @@ var formAccesses = laravel.OnceFor(func(ctx context.Context, view accessView) (b
 
 type schemaView struct {
 	viewer
-	resource answering
-}
-
-type answering interface {
-	declaration() declaration
-	schemaRevision() string
-	tableFor(ctx context.Context) (*userTable, error)
-	fieldAccess(ctx context.Context) (bind.Access, error)
-	optionForms(ctx context.Context) (map[string]optionForm, error)
-	additions(ctx context.Context) (shownAdditions, error)
-	isUnordered(ctx context.Context) (bool, error)
+	resource *resource
 }
 
 var schemaAnswers = laravel.OnceFor(func(ctx context.Context, view schemaView) (*schemaAnswer, error) {
@@ -315,7 +305,7 @@ type formAnswer struct {
 	Grants   map[string]bind.OptionForms `json:"grants,omitempty"`
 }
 
-func answerForm(ctx context.Context, resource answering) (formAnswer, error) {
+func answerForm(ctx context.Context, resource *resource) (formAnswer, error) {
 	d := resource.declaration()
 	var answer formAnswer
 	var err error
@@ -420,7 +410,7 @@ func (a *schemaAnswer) changed(changes schemaChanges) (schema.Resource, error) {
 
 // The pages of a resource share the prop, which the browser keeps until its key changes. A partial reload that doesn't
 // ask for it answers nothing, and a visit of a browser that holds it builds none of it.
-func schemaProp(ctx context.Context, live *panelBroadcasting, resource anyResource, change func() (schemaChanges, error)) *inertia.Prop {
+func schemaProp(ctx context.Context, live *panelBroadcasting, resource *resource, change func() (schemaChanges, error)) *inertia.Prop {
 	return inertia.Lazy(func(context.Context) (*inertia.Prop, error) {
 		answer, err := resource.schemaAnswer(ctx)
 		if err != nil {
@@ -463,7 +453,7 @@ func schemaKey(live *panelBroadcasting, answer *schemaAnswer, changes schemaChan
 	}{answer.revision, answer, changes, live.enabled, live.isConnected()})
 }
 
-func (r *Resource[M, U]) declaration() declaration {
+func (r *resource) declaration() declaration {
 	return declaration{
 		schema: &r.declared, labels: r.labels,
 		recordActions: r.actions.bound[placeRecord], toolbarActions: r.actions.bound[placeToolbar],
@@ -472,24 +462,24 @@ func (r *Resource[M, U]) declaration() declaration {
 	}
 }
 
-func (r *Resource[M, U]) schemaRevision() string {
+func (r *resource) schemaRevision() string {
 	return r.revision
 }
 
-func (r *Resource[M, U]) tableFor(ctx context.Context) (*userTable, error) {
-	return userTables(ctx, tableView{viewerOf(ctx, users.Of[U]()), &r.list})
+func (r *resource) tableFor(ctx context.Context) (*userTable, error) {
+	return userTables(ctx, tableView{viewerOf(ctx, r.users), &r.list})
 }
 
-func (r *Resource[M, U]) fieldAccess(ctx context.Context) (bind.Access, error) {
-	return formAccesses(ctx, accessView{viewerOf(ctx, users.Of[U]()), r})
+func (r *resource) fieldAccess(ctx context.Context) (bind.Access, error) {
+	return formAccesses(ctx, accessView{viewerOf(ctx, r.users), r})
 }
 
-func (r *Resource[M, U]) schemaAnswer(ctx context.Context) (*schemaAnswer, error) {
-	return schemaAnswers(ctx, schemaView{viewerOf(ctx, users.Of[U]()), r})
+func (r *resource) schemaAnswer(ctx context.Context) (*schemaAnswer, error) {
+	return schemaAnswers(ctx, schemaView{viewerOf(ctx, r.users), r})
 }
 
 // The request's readers share what it returns, so they replace its slices and maps rather than write to them.
-func (r *Resource[M, U]) declaredFor(ctx context.Context) (schema.Resource, error) {
+func (r *resource) declaredFor(ctx context.Context) (schema.Resource, error) {
 	answer, err := r.schemaAnswer(ctx)
 	if err != nil {
 		return schema.Resource{}, err
@@ -498,11 +488,11 @@ func (r *Resource[M, U]) declaredFor(ctx context.Context) (schema.Resource, erro
 	return answer.built()
 }
 
-func (r *Resource[M, U]) isUnordered(ctx context.Context) (bool, error) {
+func (r *resource) isUnordered(ctx context.Context) (bool, error) {
 	if r.list.Reorder == nil {
 		return false, nil
 	}
-	allowed, err := isAllowed(authorizeWith(ctx, grantedWith(ctx, r.ability("reorder", false), r.policy.Reorder)))
+	allowed, err := isAllowed(r.asks(ctx, "reorder", r.policy.reorder, nil))
 
 	return !allowed, err
 }

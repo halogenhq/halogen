@@ -23,7 +23,7 @@ func TestReplicateLeavesItsExcludedColumnsOutOfTheCopy(t *testing.T) {
 		t.Errorf("the action binds as %+v", action.Schema)
 	}
 	if len(action.Excluded) != 1 || action.Excluded[0] != "pinned" || action.Mutate == nil {
-		t.Errorf("the copy leaves out %v and mutates with %v", action.Excluded, action.Mutate)
+		t.Errorf("the copy leaves out %v and mutates: %v", action.Excluded, action.Mutate != nil)
 	}
 
 	_, err = NewReplicateAction().MutateRecordDataFunc(func(*form.FormData[note], *note) {}).BindAction(target)

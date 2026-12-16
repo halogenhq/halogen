@@ -171,7 +171,7 @@ type subNavigationItem struct {
 	item     schema.SubNavigationItem
 	sort     *int64
 	badge    func(ctx context.Context) (*schema.NavigationBadge, error)
-	resource anyResource
+	resource *resource
 }
 
 func (p *panel) subNavigation(ctx context.Context, c *Cluster, base, active string) ([]subNavigationItem, error) {
@@ -181,11 +181,11 @@ func (p *panel) subNavigation(ctx context.Context, c *Cluster, base, active stri
 			continue
 		}
 		var entry navigationEntry
-		var badged anyResource
+		var badged *resource
 		var ok bool
 		var err error
 		switch member := member.(type) {
-		case anyResource:
+		case *resource:
 			if member.navigationPlace().Without {
 				continue
 			}

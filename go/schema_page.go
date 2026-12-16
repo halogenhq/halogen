@@ -133,7 +133,14 @@ func NewPage[D any, U auth.Authenticatable, T i18n.Words](title T, access func()
 
 func (pg *Page[D, U]) opensFor(access func() auth.Ability[U]) {
 	engine := pg.engine
-	engine.access = func(ctx context.Context) error { return authorizeWith(ctx, grantedWith(ctx, engine.ability(), access)) }
+	engine.access = func(ctx context.Context) error {
+		user := users.Held(auth.User[U](ctx))
+		if user == nil {
+			return auth.Allow(false)
+		}
+
+		return granted(ctx, user, engine.ability(), engine.ownAccess)
+	}
 	engine.ownAccess = func(ctx context.Context, user auth.Authenticatable) error { return access()(ctx, users.As[U](user)) }
 }
 

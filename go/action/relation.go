@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 )
 
 // CreateAction is a relation manager's header action that creates a related
@@ -19,7 +20,9 @@ import (
 type CreateAction struct {
 	builtin[*CreateAction]
 
-	create any
+	create func(ctx context.Context, record any) (any, error)
+	// The type of CreateFunc's write, which the manager's model must take.
+	writes reflect.Type
 }
 
 // NewCreateAction returns a relation manager's built-in Create, labelled
@@ -41,7 +44,12 @@ func NewCreateAction() *CreateAction {
 // record that it returns is the one that the manager relates to the owner,
 // attaching it through a belongs_to_many relation.
 func (a *CreateAction) CreateFunc[M any](write func(ctx context.Context, record *M) (*M, error)) *CreateAction {
-	a.create = write
+	a.writes = reflect.TypeOf(write)
+	a.create = func(ctx context.Context, record any) (any, error) {
+		created, err := write(ctx, rows.As[M](record))
+
+		return rows.Held(created), err
+	}
 
 	return a
 }
@@ -50,8 +58,8 @@ func (a *CreateAction) CreateFunc[M any](write func(ctx context.Context, record 
 func (a *CreateAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	action := a.bind(bind.ActionPage)
 	if a.create != nil {
-		if want := reflect.FuncOf([]reflect.Type{reflect.TypeFor[context.Context](), reflect.PointerTo(target.Model)}, []reflect.Type{reflect.PointerTo(target.Model), reflect.TypeFor[error]()}, false); reflect.TypeOf(a.create) != want {
-			return bind.ActionItem{}, fmt.Errorf("its CreateFunc's write is of type %T: the manager's records are %s, so give it a %s", a.create, target.Model.Name(), want)
+		if want := reflect.FuncOf([]reflect.Type{reflect.TypeFor[context.Context](), reflect.PointerTo(target.Model)}, []reflect.Type{reflect.PointerTo(target.Model), reflect.TypeFor[error]()}, false); a.writes != want {
+			return bind.ActionItem{}, fmt.Errorf("its CreateFunc's write is of type %s: the manager's records are %s, so give it a %s", a.writes, target.Model.Name(), want)
 		}
 		action.Create = a.create
 	}
@@ -93,10 +101,7 @@ func (p *picker[T]) SearchColumns(columns ...string) T {
 // user when the panel registers.
 func (p *picker[T]) QueryFunc[R any, U auth.Authenticatable](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) T {
 	p.picked.Related, p.picked.User = reflect.TypeFor[R](), reflect.TypeFor[U]()
-	p.picked.Narrow = func(ctx context.Context, query any) any {
-		user := auth.User[U](ctx)
-		return query.(*model.Builder[R]).Scope(func(b *model.Builder[R]) *model.Builder[R] { return narrow(b, user) })
-	}
+	p.picked.Narrow = bind.NarrowedFor(narrow)
 
 	return p.self
 }

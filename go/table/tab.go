@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -25,7 +26,7 @@ type Tab struct {
 	badgeColor  schema.Color
 	constraints []tabConstraint
 	query       *bind.Callback
-	scope       func(ctx context.Context, query any) (any, error)
+	scope       func(ctx context.Context, query rows.Rows) rows.Rows
 	problems    []error
 }
 
@@ -141,8 +142,8 @@ func (t *Tab) Constraint[V any](field *V, is Is) *Tab {
 // The resource checks M and U against its own when the panel registers.
 func (t *Tab) QueryFunc[M any, U any](narrow func(query *model.Builder[M], user *U) *model.Builder[M]) *Tab {
 	t.query = &bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
-	t.scope = func(ctx context.Context, query any) (any, error) {
-		return narrow(query.(*model.Builder[M]), auth.User[U](ctx)), nil
+	t.scope = func(ctx context.Context, query rows.Rows) rows.Rows {
+		return rows.Of(narrow(rows.Builder[M](query), auth.User[U](ctx)))
 	}
 
 	return t

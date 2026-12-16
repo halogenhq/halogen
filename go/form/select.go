@@ -8,13 +8,13 @@ import (
 	"slices"
 	"time"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -90,7 +90,7 @@ type decorator struct {
 
 type narrowing struct {
 	related, user reflect.Type
-	narrow        func(ctx context.Context, query any) any
+	narrow        func(ctx context.Context, query rows.Rows) rows.Rows
 }
 
 type selectSource struct {
@@ -99,7 +99,7 @@ type selectSource struct {
 	exists       validation.Rule
 	options      func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error)
 	labels       func(ctx context.Context, values []string) ([]schema.SelectOption, error)
-	holds        func(ctx context.Context, base any, keys []any) (bool, error)
+	holds        func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
 }
 
 // NewSelect returns a field that chooses the value of the column of field,
@@ -259,7 +259,7 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 		if found.ForeignKey != column.Column {
 			return selectSource{}, fmt.Errorf("the %s relationship's foreign key is %s, not the select's %s column", found.Name, found.ForeignKey, column.Column)
 		}
-		choices, err := choicesOf[R](s, titleColumn)
+		choices, err := s.choices(rows.ModelOf[R](), titleColumn)
 		if err != nil {
 			return selectSource{}, err
 		}
@@ -293,7 +293,7 @@ func NewBelongsToManySelect[R any](relation *[]R, titleColumn string) *Select {
 	s := &Select{multiple: true, titleColumn: titleColumn, processing: maxItemsForProcessing}
 	s.field = newField(s, relation)
 	s.link = func(probe *bind.Probe) (linked, error) {
-		choices, err := choicesOf[R](s, titleColumn)
+		choices, err := s.choices(rows.ModelOf[R](), titleColumn)
 		if err != nil {
 			return linked{}, err
 		}
@@ -366,10 +366,7 @@ func (s *Select) OptionImageFunc[R any](image func(record *R) string) *Select {
 // The resource checks R against the relationship's model and U against its
 // user when the panel registers.
 func (s *Select) QueryFunc[R any, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *Select {
-	s.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: func(ctx context.Context, query any) any {
-		user := auth.User[U](ctx)
-		return query.(*model.Builder[R]).Scope(func(b *model.Builder[R]) *model.Builder[R] { return narrow(b, user) })
-	}}
+	s.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: bind.NarrowedFor(narrow)}
 
 	return s
 }
@@ -820,45 +817,40 @@ func (s *Select) parents(probe *bind.Probe) ([]string, error) {
 	return parents, nil
 }
 
-func choicesOf[R any](s *Select, titleColumn string) (bind.Choices[R], error) {
-	decorate, err := decoratorsOf[R](s.decorators)
-	if err != nil {
-		return bind.Choices[R]{}, err
-	}
-	choices := bind.Choices[R]{Title: titleColumn, Search: s.searchColumns, Decorate: decorate, Limit: max(s.optionsLimit, 0)}
-	if s.optionLabel != nil {
-		labels, err := decoratorsOf[R]([]decorator{*s.optionLabel})
-		if err != nil {
-			return bind.Choices[R]{}, err
+func (s *Select) choices(related rows.Model, titleColumn string) (bind.Choices, error) {
+	choices := bind.Choices{Model: related, Title: titleColumn, Search: s.searchColumns, Limit: max(s.optionsLimit, 0)}
+	for _, decorator := range s.decorators {
+		if err := decorator.check(related); err != nil {
+			return bind.Choices{}, err
 		}
-		choices.Label = func(record *R) string {
+		choices.Decorate = append(choices.Decorate, decorator.decorate)
+	}
+	if label := s.optionLabel; label != nil {
+		if err := label.check(related); err != nil {
+			return bind.Choices{}, err
+		}
+		choices.Label = func(record any) string {
 			option := schema.SelectOption{}
-			labels[0](record, &option)
+			label.decorate(record, &option)
 			return option.Label
 		}
 	}
 	if narrow := s.narrow; narrow != nil {
-		if narrow.related != reflect.TypeFor[R]() {
-			return bind.Choices[R]{}, fmt.Errorf("the select's QueryFunc narrows a query of %s, but the relationship's records are %s", narrow.related, reflect.TypeFor[R]())
+		if narrow.related != related.Type() {
+			return bind.Choices{}, fmt.Errorf("the select's QueryFunc narrows a query of %s, but the relationship's records are %s", narrow.related, related.Type())
 		}
-		choices.Narrow = func(ctx context.Context, query *model.Builder[R]) *model.Builder[R] {
-			return narrow.narrow(ctx, query).(*model.Builder[R])
-		}
+		choices.Narrow = narrow.narrow
 	}
 
 	return choices, nil
 }
 
-func decoratorsOf[R any](decorators []decorator) ([]func(record *R, option *schema.SelectOption), error) {
-	var typed []func(record *R, option *schema.SelectOption)
-	for _, d := range decorators {
-		if d.related != reflect.TypeFor[R]() {
-			return nil, fmt.Errorf("an option's function takes records of type %s, but the relationship's are %s", d.related, reflect.TypeFor[R]())
-		}
-		typed = append(typed, func(record *R, option *schema.SelectOption) { d.decorate(record, option) })
+func (d decorator) check(related rows.Model) error {
+	if d.related != related.Type() {
+		return fmt.Errorf("an option's function takes records of type %s, but the relationship's are %s", d.related, related.Type())
 	}
 
-	return typed, nil
+	return nil
 }
 
 // DistinctSiblingOptions disables choices taken by other items in the list.

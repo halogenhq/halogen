@@ -21,7 +21,7 @@ type declaredSchema struct {
 	value any
 }
 
-func (p *panel) declaredSchemas(booted map[anyResource]bool) []declaredSchema {
+func (p *panel) declaredSchemas(booted map[*resource]bool) []declaredSchema {
 	declared := []declaredSchema{{fmt.Sprintf("the %s panel", p.id), p.shell.brand}}
 	for _, group := range p.shell.groups {
 		declared = append(declared, declaredSchema{fmt.Sprintf("the %s panel's %s navigation group", p.id, group.Label().Key()), group.Schema(context.Background())})
@@ -61,11 +61,11 @@ func dashboardName(dashboard *dashboard) string {
 	return fmt.Sprintf("dashboard at %q", dashboard.path())
 }
 
-func (r *Resource[M, U]) declaredSchema() any {
+func (r *resource) declaredSchema() any {
 	return r.declared
 }
 
-func (p *panel) schemaProblems(booted map[anyResource]bool) []error {
+func (p *panel) schemaProblems(booted map[*resource]bool) []error {
 	var registered []string
 	if p.look.colors != nil {
 		for _, name := range p.look.colors.names {
@@ -254,17 +254,15 @@ type labeledParts struct {
 	inputs  []bind.Input
 }
 
-func (p *panel) partsOf(booted map[anyResource]bool) []labeledParts {
+func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 	var parts []labeledParts
-	add := func(owner string, resource anyResource) {
+	add := func(owner string, resource *resource) {
 		if resource == nil {
 			return
 		}
 		part := labeledParts{owner: owner, inputs: resource.formInputs()}
-		if lists, ok := resource.(actionLists); ok {
-			for place := range places {
-				part.actions = append(part.actions, lists.boundActions(actionPlace(place))...)
-			}
+		for place := range places {
+			part.actions = append(part.actions, resource.boundActions(actionPlace(place))...)
 		}
 		parts = append(parts, part)
 	}
@@ -296,7 +294,7 @@ func (p *panel) partsOf(booted map[anyResource]bool) []labeledParts {
 }
 
 // A select's records are bounded by the scope and the policy of their model's resource, so the panel needs one.
-func (p *panel) partProblems(booted map[anyResource]bool) []error {
+func (p *panel) partProblems(booted map[*resource]bool) []error {
 	var problems []error
 	for _, part := range p.partsOf(booted) {
 		var unlabeled []string

@@ -21,7 +21,7 @@ import (
 // a notification has no modal. The resource needn't be the value that the
 // panel lists: one that a function builds afresh finds A as well.
 func (r *Resource[M, U]) RunURL[A recordAuthorizer[M, U]](ctx context.Context, record *M) (string, error) {
-	action, err := r.placedRecordAction(reflect.TypeFor[A]())
+	action, err := r.engine.placedRecordAction(reflect.TypeFor[A]())
 	if err != nil {
 		return "", err
 	}
@@ -32,7 +32,7 @@ func (r *Resource[M, U]) RunURL[A recordAuthorizer[M, U]](ctx context.Context, r
 	if err != nil {
 		return "", err
 	}
-	key, err := r.routeKeyOf(record)
+	key, err := r.engine.routeKeyOf(record)
 	if err != nil {
 		return "", err
 	}
@@ -41,7 +41,7 @@ func (r *Resource[M, U]) RunURL[A recordAuthorizer[M, U]](ctx context.Context, r
 }
 
 // The resource boots first, so one that a function builds afresh finds the action too.
-func (r *Resource[M, U]) placedRecordAction(t reflect.Type) (*bind.Action, error) {
+func (r *resource) placedRecordAction(t reflect.Type) (*bind.Action, error) {
 	if err := r.boot(); err != nil {
 		return nil, err
 	}

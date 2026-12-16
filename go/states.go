@@ -19,7 +19,7 @@ import (
 )
 
 // updateState takes a list item's field by its path, as speakers.1.name, or sections.2.data.title for a block's.
-func (r *Resource[M, U]) updateState(ctx context.Context, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error) {
+func (r *resource) updateState(ctx context.Context, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error) {
 	return updateState(ctx, r.inputs, operation, field, state)
 }
 
