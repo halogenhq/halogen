@@ -62,6 +62,8 @@ Bring `Supplier`, `Supply` and `SupplierPolicy` into the manager's module. The m
 
 Attach and detach need a belongs-to-many relation and update access to the related record. Detach removes the link and leaves the product as it is, and a bulk detach checks each product.
 
+Give the join table a unique index on its two keys, unless the picker allows duplicates. When two people attach the same product at once, the index keeps one link, and the second person gets a `422` with **The selected record is invalid.**, as for a product that is attached already.
+
 | Picker option | Effect |
 |---|---|
 | `preload()` | Fetch the choices on open |
