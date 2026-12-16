@@ -503,12 +503,12 @@
         {
             "description": "The docs of the installed version answer a search.",
             "tool": "search-docs",
-            "arguments": { "query": "relation manager" },
+            "arguments": { "query": "soft delete" },
             "answer": {
                 "matches": {
                     "$contains": [
                         {
-                            "page": "resources/relation-managers",
+                            "page": "resources/soft-deletes",
                             "title": "$any",
                             "heading": "$any",
                             "excerpt": "$any"
@@ -520,8 +520,8 @@
         {
             "description": "A page of the docs reads as Markdown.",
             "tool": "read-doc",
-            "arguments": { "page": "resources/relation-managers" },
-            "answer": { "page": "resources/relation-managers", "title": "$any", "markdown": "$any" }
+            "arguments": { "page": "resources/soft-deletes" },
+            "answer": { "page": "resources/soft-deletes", "title": "$any", "markdown": "$any" }
         }
     ]
 }
