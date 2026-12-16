@@ -240,6 +240,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a boot problem of a record page names the page after its resource, as `its shelf record page`, where it repeated `halogen:`.
 - Go: a dashboard's relationship filter shows its choice, and a list its private images, for a record whose key is 1,000,000 or more, which read as `1e+06`.
 - Go: the panel refuses to boot with a select on a schema page, a record page or a dashboard, or in a list's items, whose `QueryFunc` takes another user type than the panel's, as it does in a resource's form.
+- Go: a save checks the choice of a dependent select in a repeater's item or a builder's block against the options of its own item, where any value passed.
 
 ## [0.4.0] - 2026-12-16
 
