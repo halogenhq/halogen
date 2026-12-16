@@ -75,7 +75,7 @@ The setters that every field shares, such as `Label`, `HiddenLabel`, `Required` 
 
 Each file uploads on its own to `POST {panel}/uploads`, under the tenant's path in a panel with tenants, as the user picks it. The route takes a request as large as the largest `MaxSize` of the panel's file fields, with a mebibyte for its other fields. It checks that the user may create a record, or update the record they edit, runs the field's rules over the file, with the field's label in their messages, keeps the file on the panel's files disk for a day and answers a token, which the form submits in the file's place. A user uploads 60 files a minute, and the panel's `MaxPendingUploadBytes` caps the bytes that each user keeps waiting for a save.
 
-The token binds to the session, the resource's form and the field. A save takes only the tokens that the session uploaded for that field within their day, and the paths that the record being edited holds already. Any other value, such as another record's path, fails with a `422` and "The selected manual is invalid." The save checks each upload against the field's rules again and copies it to the field's disk and directory under a name of its own. Once the save commits, it deletes the uploads it took and the stored files that it replaced or removed; a save that fails deletes its copies, and the uploads wait for the user to save again.
+The token binds to the session, the resource's form and the field. A save takes only the tokens that the session uploaded for that field within their day, and the paths that the record being edited holds already. Any other value, such as another record's path, fails with a `422` and "The selected manual is invalid." The save checks each upload against the field's rules again and copies it to the field's disk and directory under a name of its own. A save with file fields runs in a transaction, whatever the panel's [`DatabaseTransactions`](../panels/configuration.md) sets. Once it commits, Halogen deletes the uploads it took and the stored files that it replaced or removed. Once it rolls back, Halogen deletes its copies, and the uploads wait for the user to save again. When the commit's answer is lost, every file stays. A listener that fails after the commit leaves the save and its files in place, and the user reads that it saved.
 
 ## Storage
 
@@ -235,13 +235,13 @@ The edit and View pages show the stored files. Taking a control away doesn't mak
 
 ### Download links [#downloadable]
 
-`Downloadable` offers a link that downloads each stored file, under the original name that `StoreFileNamesIn` keeps. A private file's link is signed, and shows only to a user whom the policy lets view the record.
+`Downloadable` offers a link that downloads each stored file under its original name, which [`StoreFileNamesIn`](#store_file_names_in) keeps, or else under its stored name. The link is signed with the name and lasts 30 minutes. A private file's link shows only to a user whom the policy lets view the record.
 
 [`FileUpload.Downloadable` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#FileUpload.Downloadable)
 
 ### Open links [#openable]
 
-`Openable` offers a link that opens each stored file in a new tab, signed as a download's is.
+`Openable` offers a link that opens each stored file in a new tab, at the URL that previews it, which is signed for a private file.
 
 [`FileUpload.Openable` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#FileUpload.Openable)
 

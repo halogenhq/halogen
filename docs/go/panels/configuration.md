@@ -66,7 +66,7 @@ Set transactions and post-save destinations together when applying write default
 
 ::include[../../../go/examples/shop/docs/panels/configuration/writes/panel.go#panels/configuration/2]{meta='title="admin/panel.go"'}
 
-A save that sends its record's version, and a write that links records through a belongs-to-many field, runs in a transaction whatever the panel sets. An error or a rejected write rolls back when a transaction surrounds it; external side effects are not database writes.
+A save that sends its record's version, a write that links records through a belongs-to-many field, and a create or save with file fields run in a transaction whatever the panel sets. An error or a rejected write rolls back when a transaction surrounds it; external side effects are not database writes.
 
 ## Files
 
