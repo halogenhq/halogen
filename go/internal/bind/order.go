@@ -22,10 +22,42 @@ type orderTerm struct {
 	column string
 	values []any
 
+	// The join that sql reads, if any.
+	join *orderJoin
+
 	descending bool
 	// Where the rows without a value of sql go, when the engine would put them at the other end: nulls first or nulls
 	// last.
 	nulls string
+}
+
+// orderJoin is a subquery that an order reads, left joined under alias to the records whose column holds its key.
+type orderJoin struct {
+	sub                *db.Query
+	alias, key, column string
+}
+
+func (j *orderJoin) read(terms []orderTerm) []orderTerm {
+	for i := range terms {
+		terms[i].join = j
+	}
+
+	return terms
+}
+
+// A model's builder joins no subquery, and counts in queries of their own once it joins a table, so a page ordered by
+// these reads its keys first.
+func joined(q *db.Query, terms []orderTerm) (*db.Query, bool) {
+	var aliases []string
+	for _, term := range terms {
+		if term.join == nil || slices.Contains(aliases, term.join.alias) {
+			continue
+		}
+		aliases = append(aliases, term.join.alias)
+		q = q.LeftJoinSub(term.join.sub, term.join.alias, term.join.alias+"."+term.join.key, "=", term.join.column)
+	}
+
+	return q, len(aliases) > 0
 }
 
 func ordered[M any](b *model.Builder[M], terms []orderTerm) *model.Builder[M] {
@@ -57,11 +89,11 @@ func ordered[M any](b *model.Builder[M], terms []orderTerm) *model.Builder[M] {
 	return b
 }
 
-// The terms from the other end, which only those by a column or an expression have.
+// The terms from the other end, which only those by a column or an expression have, and not a search's ranks.
 func reversed(terms []orderTerm) ([]orderTerm, bool) {
 	backward := slices.Clone(terms)
 	for i, term := range terms {
-		if term.sub != nil || term.count != "" || term.named != nil || term.values != nil {
+		if term.join != nil && term.join.alias == rankedAlias || term.sub != nil || term.count != "" || term.named != nil || term.values != nil {
 			return nil, false
 		}
 		backward[i].descending = !term.descending
@@ -101,14 +133,17 @@ func columnTerms(d db.Dialect, column string, o ordering, descending bool) []ord
 	return []orderTerm{{column: column, descending: descending}}
 }
 
-// A record that relates none has no value, as one whose related record has none.
+// A record that relates none has no value, as one whose related record has none. The join is a left one even over a
+// foreign key that is never null: no model says whether a constraint holds the key to a record, and an inner join would
+// drop the records whose key points nowhere.
 func relatedTerms(d db.Dialect, column RelatedColumn, o ordering, descending bool) []orderTerm {
-	sql := column.valueSQL(d)
+	join := column.join()
+	sql := d.Quote(join.alias + "." + relatedValue)
 	if o.text {
 		sql = dialect.Collate(d, sql, o.binary)
 	}
 
-	return sqlTerms(d, sql, o, descending)
+	return join.read(sqlTerms(d, sql, o, descending))
 }
 
 // An engine reads its own order of the missing values from an index, so a term says where they go only when o asks for
@@ -128,8 +163,19 @@ func sqlTerms(d db.Dialect, sql string, o ordering, descending bool) []orderTerm
 	return []orderTerm{term}
 }
 
-func (c RelatedColumn) valueSQL(d db.Dialect) string {
-	return "(select " + d.Quote(relatedAlias+"."+c.Column) + " from " + d.Quote(c.Table+" as "+relatedAlias) + " where " + c.where(d) + ")"
+const (
+	relatedKey   = "halogen_related_key"
+	relatedValue = "halogen_related_value"
+)
+
+// Its columns have names of their own, so that a raw condition on the list names only the list's columns.
+func (c RelatedColumn) join() *orderJoin {
+	return &orderJoin{
+		sub:    db.Table(c.Table).Select(c.Key+" as "+relatedKey, c.Column+" as "+relatedValue),
+		alias:  c.Relation + "__" + c.Column,
+		key:    relatedKey,
+		column: c.Owner + "." + c.ForeignKey,
+	}
 }
 
 // One related record's rows stay together, since two related records may share a label.

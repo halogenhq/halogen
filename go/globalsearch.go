@@ -235,13 +235,6 @@ func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]Glo
 	if (s.split != nil && !*s.split) || (s.split == nil && panel != nil && panel.palette.withoutSplit) {
 		terms = `"` + strings.ReplaceAll(text, `"`, "") + `"`
 	}
-	match := searched.Searched()
-	scoped := r.scoped(ctx)
-	found, _, err := bind.Search(ctx, scoped, match, terms)
-	if err != nil {
-		return nil, err
-	}
-	found, scores := bind.Relevance(ctx, found, match, terms)
 	narrow := func(b *model.Builder[M]) *model.Builder[M] {
 		b = r.underParents(ctx, b)
 		if s.modify == nil {
@@ -253,7 +246,7 @@ func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]Glo
 	if s.limit != nil {
 		limit = *s.limit
 	}
-	records, err := bind.Ranked(ctx, narrow(scoped), narrow(found), scores, r.keyColumn, 0, limit)
+	records, err := bind.Found(ctx, r.scoped(ctx), searched.Searched(), terms, r.keyColumn, narrow, limit)
 	if err != nil {
 		return nil, err
 	}
