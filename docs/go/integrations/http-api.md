@@ -45,7 +45,7 @@ The warehouse reads the orders, corrects them and ships them, and never reads wh
 | `Create`, `Update`, `Delete` | Open `POST`, `PATCH` and `DELETE`, each alone |
 | `Action[A]`, `BulkAction[A]` | Open the action at `/actions/{name}` |
 | `RelationManager(&o.Items)` | Opens the manager's link and unlink |
-| `WithoutFields(&o.UserID)` | Keeps the columns out of answers, search, filters, sorts and summaries, for every user |
+| `WithoutFields(&o.UserID)` | Keeps the columns out of answers, search, filters, sorts, groups and summaries, for every user |
 | `Description(text)` | Describes the resource in the OpenAPI document |
 
 The API's access is the resource's own, apart from its MCP access. The panel refuses to boot an access that opens an action, a delete or a relation manager that the resource doesn't run, and a resource open to the API whose slug is `actions`, `runs` or `search`.
@@ -58,7 +58,9 @@ A closed operation answers `404`, and an unknown method `405` with `Allow`. A to
 
 The paginator's `data` holds the table's columns. A grouped list adds `groups`, and `summaries=true` adds `summaries`.
 
-`GET /admin/api/orders/10263` answers the View page's fields, without the ones the access leaves out. Its strong `ETag` is the version that the edit page carries, quotes included. A matching `If-None-Match` answers `304` with no body. A key outside the user's scope answers `404`, and a denied `View` a `403`.
+`GET /admin/api/orders/10263` answers the View page's fields, without the ones the access leaves out. A foreign key takes its relationship along: without `&o.UserID`, no script reads the user's name, or searches, filters, sorts or groups by it. The record's strong `ETag` is the version that the edit page carries, quotes included. A matching `If-None-Match` answers `304` with no body. A key outside the user's scope answers `404`, and a denied `View` a `403`.
+
+A function of the resource may read any column, and Halogen can't tell which, so a resource with `WithoutFields` gives its scripts no value that its own code computes. Computed columns and entries leave its answers, and a record's values come as its model serializes them, beside the entries of the relationships that stay. A run's outcomes, queued or not, carry no title.
 
 ## Write with the record's version
 

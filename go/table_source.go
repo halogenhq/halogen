@@ -211,11 +211,7 @@ func (t *sourceTable) query(list *bind.Table, hidden []string, q schema.TableQue
 	return asked
 }
 
-func (t *sourceTable) read(r *web.Request, query schema.TableQuery, name string) (recordList, error) {
-	seen, err := t.tableFor(r)
-	if err != nil {
-		return recordList{}, err
-	}
+func (t *sourceTable) read(r *web.Request, seen *userTable, query schema.TableQuery, name string) (recordList, error) {
 	list := seen.list
 	asked := t.query(list, seen.hidden, query)
 	rows, total, err := t.records(r, asked)
@@ -257,13 +253,17 @@ func (pg *Page[D, U]) Table[R any](t *SourceTable[R, U]) *Page[D, U] {
 }
 
 func (pg *schemaPage) tableData(r *web.Request) (schema.TableWidgetData, error) {
+	seen, err := pg.table.tableFor(r)
+	if err != nil {
+		return schema.TableWidgetData{}, err
+	}
 	declared, err := pg.table.declaredFor(r, pg.path())
 	if err != nil {
 		return schema.TableWidgetData{}, err
 	}
 	query := bind.ParseQuery(namespaced(r, "table").URL.RawQuery, &pg.table.list)
 	declared.IconNodes = icons.Of(declared)
-	listing, err := pg.table.read(r, query, "table[page]")
+	listing, err := pg.table.read(r, seen, query, "table[page]")
 
 	return schema.TableWidgetData{Resource: declared, Records: listing.Records, RecordIconNodes: icons.Named(listing.CellIcons...), Query: query, Can: schema.RecordAbilities{}, RecordActions: schema.RecordActionStates{}, Paginated: !optional.Value(declared.Table.WithoutPagination)}, err
 }

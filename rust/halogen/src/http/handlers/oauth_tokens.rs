@@ -7,7 +7,7 @@ use laravel::rate_limit::{self, Limit};
 use super::oauth_consents::server;
 use crate::ai::Grant;
 use crate::ai::oauth::enterprise::{self, AssertionRequest, JWT_BEARER};
-use crate::ai::oauth::{AuthorizationRequest, OauthError};
+use crate::ai::oauth::{AuthorizationRequest, MALFORMED, OauthError};
 use crate::ai::resource_server::mcp_url;
 use crate::{Panel, PanelId, PanelUser};
 
@@ -15,9 +15,13 @@ const CLIENT_LIMIT: Limit = Limit::per_minute(60);
 
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
-    request: Request,
+    request: laravel::Result<Request>,
 ) -> laravel::Result<Response> {
     let (mcp, oauth) = server(&panel)?;
+    let request = match parsed(request, OauthError::invalid_request(MALFORMED))? {
+        Ok(request) => request,
+        Err(error) => return Ok(error.into_response()),
+    };
     let params = match form(&request) {
         Ok(params) => params,
         Err(error) => return Ok(error.into_response()),
@@ -124,9 +128,13 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 // RFC 7009 answers `200` for an unknown token or another client's too.
 pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
-    request: Request,
+    request: laravel::Result<Request>,
 ) -> laravel::Result<Response> {
     let (mcp, oauth) = server(&panel)?;
+    let request = match parsed(request, OauthError::invalid_request(MALFORMED))? {
+        Ok(request) => request,
+        Err(error) => return Ok(error.into_response()),
+    };
     let params = match form(&request) {
         Ok(params) => params,
         Err(error) => return Ok(error.into_response()),
@@ -146,6 +154,19 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
 }
 
 // Every client is public, so one that sends a secret isn't known.
+// The extractor refuses a body that doesn't parse, which would answer an error page. Its other errors, as of a body that
+// is too large, stay.
+pub(super) fn parsed(
+    request: laravel::Result<Request>,
+    malformed: OauthError,
+) -> laravel::Result<Result<Request, OauthError>> {
+    match request {
+        Ok(request) => Ok(Ok(request)),
+        Err(error) if error.status() == StatusCode::BAD_REQUEST => Ok(Err(malformed)),
+        Err(error) => Err(error),
+    }
+}
+
 fn form(request: &Request) -> Result<AuthorizationRequest, OauthError> {
     if request.header(header::AUTHORIZATION).is_some() {
         return Err(OauthError::invalid_client(
@@ -153,9 +174,8 @@ fn form(request: &Request) -> Result<AuthorizationRequest, OauthError> {
         ));
     }
     let body = request.content().map(|body| body.as_ref()).unwrap_or_default();
-    let body = std::str::from_utf8(body).map_err(|_| OauthError::invalid_request("the body isn't a form"))?;
-    let params =
-        AuthorizationRequest::parse(body).map_err(|_| OauthError::invalid_request("a parameter is repeated"))?;
+    let body = std::str::from_utf8(body).map_err(|_| OauthError::invalid_request(MALFORMED))?;
+    let params = AuthorizationRequest::parse(body).map_err(OauthError::invalid_request)?;
     if params.get("client_secret").is_some() {
         return Err(OauthError::invalid_client(
             "the server's clients are public and send no secret",

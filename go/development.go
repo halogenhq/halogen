@@ -236,7 +236,10 @@ func developedAccess(exposure bind.Exposure) *development.Access {
 		Actions:          actionNames(exposure.Actions),
 		BulkActions:      actionNames(exposure.BulkActions),
 		RelationManagers: append([]string{}, exposure.RelationManagers...),
-		ExcludedFields:   append([]string{}, exposure.ExcludedFields...),
+		ExcludedFields:   []string{},
+	}
+	if kept := exposure.KeptOut; kept != nil {
+		access.ExcludedFields = append(access.ExcludedFields, kept.Fields...)
 	}
 	for _, operation := range []struct {
 		opens bool

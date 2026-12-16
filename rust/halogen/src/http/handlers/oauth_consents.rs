@@ -50,7 +50,8 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
         AuthorizationError::Invalid(message) => laravel::abort_with(400, message),
         AuthorizationError::Redirect { description, .. } => laravel::abort_with(400, description),
     };
-    let asked = AuthorizationRequest::parse(request.uri().query().unwrap_or_default()).map_err(invalid)?;
+    let asked = AuthorizationRequest::parse(request.uri().query().unwrap_or_default())
+        .map_err(|message| laravel::abort_with(400, message))?;
     let client = oauth
         .client(mcp, asked.client_id().map_err(invalid)?)
         .await

@@ -271,7 +271,7 @@ impl GlobalSearch {
     pub fn columns_for(&self, table: &TableSpec) -> Vec<GlobalSearchColumn> {
         self.columns
             .iter()
-            .filter(|column| !table.is_withheld(&column.table_name()))
+            .filter(|column| !table.withholds_searched(&column.table_name(), column.relation))
             .copied()
             .collect()
     }
@@ -530,6 +530,21 @@ mod tests {
         };
         assert_eq!(names(Viewer { is_editor: true }), ["title", "body", "name"]);
         assert_eq!(names(Viewer { is_editor: false }), ["title", "name"]);
+    }
+
+    #[test]
+    fn a_related_record_is_not_searched_without_its_foreign_key() {
+        let mut table = TableSpec::from(Table::<Post>::new().columns((TextColumn::new(Post::TITLE),)));
+        table.foreign_keys = vec![("user", "user_id")];
+        let names = |table: TableSpec| {
+            search()
+                .columns_for(&table)
+                .iter()
+                .map(GlobalSearchColumn::name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(table.clone().withholding(&["body"])), ["title", "name"]);
+        assert_eq!(names(table.withholding(&["user_id"])), ["title", "body"]);
     }
 
     #[test]

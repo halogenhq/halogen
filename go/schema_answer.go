@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"sync"
 
 	laravel "go.laravel.com"
@@ -54,8 +53,8 @@ func viewerOf(ctx context.Context, source users.Users) viewer {
 type tableView struct {
 	viewer
 	table *bind.Table
-	// The columns that a program's access leaves out, joined by commas.
-	without string
+	// What a program's access keeps out, or nil.
+	without *bind.KeptOut
 }
 
 // A userTable is a table as its viewer sees it, which every read of its records shares.
@@ -72,11 +71,7 @@ type userTable struct {
 
 // The abilities of a table's columns, asked once per request.
 var userTables = laravel.OnceFor(func(ctx context.Context, view tableView) (*userTable, error) {
-	var without []string
-	if view.without != "" {
-		without = strings.Split(view.without, ",")
-	}
-	list, hidden, err := view.table.For(ctx, without...)
+	list, hidden, err := view.table.ForClient(ctx, view.without)
 	if err != nil {
 		return nil, err
 	}
@@ -516,7 +511,7 @@ func (r *resource) schemaRevision() string {
 }
 
 func (r *resource) tableFor(ctx context.Context) (*userTable, error) {
-	return userTables(ctx, tableView{viewerOf(ctx, r.users), &r.list, r.withoutFields(ctx)})
+	return userTables(ctx, tableView{viewerOf(ctx, r.users), &r.list, r.keptOut(ctx)})
 }
 
 func (r *resource) fieldAccess(ctx context.Context) (bind.Access, error) {

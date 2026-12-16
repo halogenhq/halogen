@@ -443,6 +443,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 **T70.51 notes**
 - **The version of a record** that the API and the MCP server give and compare is the edit page's (`resource.formVersion` in `go/writes.go`), which covers the records of a has-many repeater. Both the read and the write use it, as Rust's do since #367. A cell and an undo compare the record's own.
 - **P59 in Go:** the HTTP API's routes, its OpenAPI document, its reads and writes over the JSON Schemas and access check that T70.50 builds, its tokens from P54, and API-only panels with no renderer, each as Rust's; stable. Its HTTP cases pass in both editions.
+- **What an access keeps out** (`bind.KeptOut`) takes a kept-out foreign key's relationship with it, as Rust's `KeptOut` does: `ForClient` narrows the table, and `exposed.go` the records and the runs' titles. T70.50's tools read through both.
 
 **T70.53 notes**
 - **P56 in Go:** the in-panel agent chat, its tools with approvals and the bridge's server half, the generative UI's composition schema and its screens, and MCP App views, each as Rust's. The provider layer is a Go library chosen on evidence when the task starts (maintenance, providers, tool calls with approvals and streaming), behind an internal interface shaped as Rust's trait, unless Laravel for Go has shipped an AI SDK by then (D38).

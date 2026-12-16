@@ -312,7 +312,7 @@ jobs:
           path: skeleton
           persist-credentials: false
       - uses: ./.github/actions/setup-go
-      - run: go mod edit -replace halogenhq.dev/halogen=../go && go get halogenhq.dev/halogen
+      - run: go mod edit -replace halogenhq.dev/halogen=../go && go get halogenhq.dev/halogen/console
       - run: |
           sed -i \
             -e 's|^\t"app/commands"$|\t"halogenhq.dev/halogen/console"\n\n&|' \

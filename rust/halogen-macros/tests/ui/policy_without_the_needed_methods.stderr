@@ -1,19 +1,3 @@
-error[E0277]: `for<'a> fn(&'a support::User) -> bool {IncompletePolicy::update}` isn't a policy method that checks a `support::User` with the arguments `&Post`
-  --> tests/ui/policy_without_the_needed_methods.rs:26:44
-   |
-26 | #[halogen::resource(model = Post, policy = IncompletePolicy, user = User)]
-   |                                            ^^^^^^^^^^^^^^^^ unsatisfied trait bound
-   |
-   = help: the trait `Ability<support::User, &Post, _>` is not implemented for fn item `for<'a> fn(&'a support::User) -> bool {IncompletePolicy::update}`
-   = note: a policy method takes `&support::User` or `Option<&support::User>`, then its other arguments, and returns `bool`, `Access`, or a `laravel::Result` of either; an async method's future must be `Send`
-   = note: pass a method's other arguments as `()` for none, the argument for one, and a tuple for more
-note: required by a bound in `check_record`
-  --> tests/ui/policy_without_the_needed_methods.rs:26:1
-   |
-26 | #[halogen::resource(model = Post, policy = IncompletePolicy, user = User)]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `check_record`
-   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
-
 error[E0277]: `IncompletePolicy` lacks a method that `#[halogen::resource]` authorizes with
   --> tests/ui/policy_without_the_needed_methods.rs:26:44
    |
@@ -34,4 +18,20 @@ note: required by a bound in `PolicyFallback::view_any`
    |
 26 | #[halogen::resource(model = Post, policy = IncompletePolicy, user = User)]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `PolicyFallback::view_any`
+   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `for<'a> fn(&'a support::User) -> bool {IncompletePolicy::update}` isn't a policy method that checks a `support::User` with the arguments `&Post`
+  --> tests/ui/policy_without_the_needed_methods.rs:26:44
+   |
+26 | #[halogen::resource(model = Post, policy = IncompletePolicy, user = User)]
+   |                                            ^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+   = help: the trait `Ability<support::User, &Post, _>` is not implemented for fn item `for<'a> fn(&'a support::User) -> bool {IncompletePolicy::update}`
+   = note: a policy method takes `&support::User` or `Option<&support::User>`, then its other arguments, and returns `bool`, `Access`, or a `laravel::Result` of either; an async method's future must be `Send`
+   = note: pass a method's other arguments as `()` for none, the argument for one, and a tuple for more
+note: required by a bound in `check_record`
+  --> tests/ui/policy_without_the_needed_methods.rs:26:1
+   |
+26 | #[halogen::resource(model = Post, policy = IncompletePolicy, user = User)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `check_record`
    = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -84,7 +84,7 @@ Follow the [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-star
 Add the development branch to your Laravel Go application:
 
 ```shell
-go get halogenhq.dev/halogen@main
+go get halogenhq.dev/halogen/console@main
 ```
 
 This excerpt from [Go Shop's products resource](go/examples/shop/admin/products.go) uses its `models` and `policies` packages, with Halogen's `form` and `table`. The panel's package declares `panels`, `Resource` and `Policy` once, for its user type. Builders take pointers to model fields.
