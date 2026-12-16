@@ -46,7 +46,7 @@ Give the orders resource this form to let the country and the gift wrap decide h
 
 On save, Halogen checks the selection against options loaded for the submitted parents. An omitted Edit parent keeps its stored value. If a parent changes, even a retained choice must fit. A mismatch puts an error on the dependent field and stops the write.
 
-Edit can keep an unchanged selection with unchanged parents even if the source drops it.
+Edit can keep an unchanged selection with unchanged parents even if the source drops it. Inside a repeater or builder, each item supplies its own parents.
 
 ## Choose between a dependent select and a live field
 

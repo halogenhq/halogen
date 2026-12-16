@@ -35,7 +35,7 @@ At `/admin`, the overview compares revenue, orders, customers and average order 
 
 ### Account
 
-The profile in the user menu lets team members change their name and password and read their sign-in address. Below them, each member can turn on a second factor: an authenticator app, with recovery codes for a lost device, or codes sent by email. A member who has one enters a code after the password at login.
+The profile in the user menu lets team members change their name and password and read their sign-in address. Below them, each member can turn on a second factor: an authenticator app, with recovery codes for a lost device, codes sent by email, or passkeys. A member who has one answers its challenge after the password at login.
 
 ### Sales
 
@@ -71,7 +71,7 @@ For a server database, set `DATABASE_URL` to a dedicated test database. Laravel 
 
 The guide's Go source sits between `//#region <id>` and `//#endregion <id>` markers. The examples that Shop uses directly are in the application, and the variations in `docs/<section>/<page>`. They compile as part of this module, and their tests run the declarations and the requests that the guide describes.
 
-- `tests/scenes` builds the previewed examples and compares each with its part of the scene under `rust/examples/shop/previews`, which both editions use.
+- `tests/scenes` builds the previewed examples and compares each with its part of the scene under `conformance/previews`, which both editions use.
 - `tests/samples` runs the examples' tests that no page shows, one file for each page, in one package.
 - The smoke runner in `tests` sends the requests in `conformance/http/smoke` as the seeded member with the case's role and checks the responses against the shared cases.
 - The list tests in `admin` check permissions, saved views, group counts, totals, cell validation, category positions and both of the menu's reorder hooks.
@@ -83,4 +83,4 @@ The guide's Go source sits between `//#region <id>` and `//#endregion <id>` mark
 
 The Go catalog leaves out tag creation inside the product select, the product list's category column and product counts on tags. Products and customers keep a deletion time for the guide's trash examples, but their lists offer no trash or restore action. Foreign keys prevent the deletion of records that orders or order items still reference. Customers also lack a region.
 
-The order form leaves item editing to the relation manager. Shipping waits for the server to update the row. The profile leaves out email changes with verification and passkeys. Shop also omits AI client tokens, the OAuth server and the MCP server.
+The order form leaves item editing to the relation manager. Shipping waits for the server to update the row. The profile leaves out email changes with verification. Shop also omits AI client tokens, the OAuth server and the MCP server.

@@ -143,7 +143,7 @@ func (f *field[F]) hook(input *bind.Input) []error {
 		}
 	}
 	if len(f.hooks.mutate) > 0 {
-		if input.Link != nil {
+		if input.Link != nil || input.Children != nil {
 			problems = append(problems, fmt.Errorf("the %s field writes a relationship's records, which MutateDehydratedStateFunc can't change", column.Column))
 		}
 		dehydrate, hooks := input.Dehydrate, f.hooks.mutate

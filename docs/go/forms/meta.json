@@ -36,6 +36,7 @@
     "markdown-editor",
     "code-editor",
     "tags-input",
-    "key-value"
+    "key-value",
+    "repeater"
   ]
 }

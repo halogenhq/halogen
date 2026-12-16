@@ -64,5 +64,5 @@ Also open the reversal link first. Following the verification link afterwards mu
 ## See also
 
 - How-to: [Ask for the password again](password-confirmation.md)
-- Testing: [Test authorization](../testing/authorization.md)
+- Testing: [Test account flows](../testing/accounts.md)
 - Explanation: [Security boundaries and responsibilities](../concepts/security.md)

@@ -3,7 +3,6 @@ package accountflows
 import (
 	"cmp"
 	"context"
-	"errors"
 	"net/http"
 	"net/url"
 	"path"
@@ -141,29 +140,24 @@ func (a *Accounts) enabled(user auth.Authenticatable) []string {
 }
 
 func (a *Accounts) showConfirmation(r *web.Request) *web.Response {
-	user := a.users.Current(r)
 	intended, _ := r.Session().Value[string](a.services.Intended)
-	props := pages.AuthConfirmPassword{URL: urls.To(r, a.services.Path+"/confirm-password"), CancelURL: cmp.Or(intended, urls.To(r, a.services.Path)), Providers: []schema.MultiFactorChallengeProvider{}, Provider: schema.Null[string](), ResendURL: schema.Null[string]()}
-	enabled := a.enabled(user)
-	if len(enabled) > 0 {
-		selected := r.URL.Query().Get("provider")
-		if !slices.Contains(enabled, selected) {
-			selected = enabled[0]
-		}
-		props.Provider = schema.NewNullable(selected)
-		for _, id := range enabled {
-			props.Providers = append(props.Providers, schema.MultiFactorChallengeProvider{ID: id, Label: a.services.Trans(r, "auth.multi_factor."+id+".label", nil), Input: schema.MultiFactorChallengeInput{Type: schema.MultiFactorChallengeInputTypeCode, Length: new(6)}})
-		}
-		if selected == "email" && !r.IsPrefetch() {
-			if !IsPrepared(r, user) {
-				err := a.services.Factors.SendEmailCode(r, a.services.Path, user)
-				if _, limited := errors.AsType[*rate.TooManyAttemptsError](err); err != nil && !limited {
-					return web.Fail(err)
-				}
-				MarkPrepared(r, user)
-			}
-			props.ResendURL = schema.NewNullable(props.URL + "/codes")
-		}
+	props := pages.AuthConfirmPassword{
+		URL: urls.To(r, a.services.Path+"/confirm-password"), CancelURL: cmp.Or(intended, urls.To(r, a.services.Path)),
+		Providers: []schema.MultiFactorChallengeProvider{}, Provider: schema.Null[string](), ResendURL: schema.Null[string](),
+	}
+	if a.services.Factors == nil {
+		return pages.RenderInBrowser(r, props)
+	}
+	asked, err := a.services.Factors.Ask(r, a.services.Path, a.users.Current(r), a.services.Trans)
+	if err != nil {
+		return web.Fail(err)
+	}
+	props.Providers, props.PasskeyOptions = asked.Providers, asked.PasskeyOptions
+	if asked.Provider != "" {
+		props.Provider = schema.NewNullable(asked.Provider)
+	}
+	if asked.CodeSent {
+		props.ResendURL = schema.NewNullable(props.URL + "/codes")
 	}
 
 	return pages.RenderInBrowser(r, props)
@@ -177,13 +171,16 @@ func (a *Accounts) resend(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	user := a.users.Current(r)
-	if answer.Provider != "email" || !slices.Contains(a.enabled(user), "email") {
+	if !slices.Contains(a.enabled(user), answer.Provider) {
 		return web.Abort(404)
 	}
-	if err := a.services.Factors.SendEmailCode(r, a.services.Path, user); err != nil {
+	sent, err := a.services.Factors.SendCode(r, a.services.Path, user, answer.Provider)
+	if err != nil {
 		return web.Fail(err)
 	}
-	MarkPrepared(r, user)
+	if !sent {
+		return web.Abort(404)
+	}
 	a.notify(r, a.services.Trans(r, "auth.multi_factor.challenge.code_sent", nil), schema.StatusSuccess, false)
 
 	return web.Back()
@@ -223,13 +220,8 @@ func (a *Accounts) confirm(r *web.Request) *web.Response {
 		var err error
 		if len(enabled) == 0 {
 			valid = answer.Password != "" && auth.CheckPassword(r, answer.Password)
-		} else if id := cmp.Or(answer.Provider, enabled[0]); answer.Code != "" && slices.Contains(enabled, id) {
-			switch id {
-			case "app":
-				valid, err = a.services.Factors.VerifyApp(r, user, answer.Code, "")
-			case "email":
-				valid, err = a.services.Factors.VerifyEmailCode(r, panel, user, answer.Code)
-			}
+		} else {
+			valid, err = a.services.Factors.Verify(r, panel, user, answer.Provider, answer.Code)
 		}
 		if err != nil || valid {
 			return err

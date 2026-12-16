@@ -150,7 +150,9 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                     let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), first);
                     let record = trace.query(find(::core::option::Option::Some(user), key, scope)).await?;
                     let relationships = ::halogen::action::Relationships::new(self, related);
-                    actions.modal(user, &record, &to_json(&record)?, action, input, &relationships).await
+                    let attributes = to_json(&record)?;
+                    let record = ::halogen::ErasedRecord::new(&self.labels.slug, &record);
+                    actions.modal(user, &record, &attributes, action, input, &relationships).await
                 })
             }
 
@@ -179,7 +181,7 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                         .ok_or_else(|| ::laravel::abort(404))?;
                     let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), first);
                     let record = trace.query(find(::core::option::Option::Some(user), key, scope)).await?;
-                    actions.upload(user, &record, action, path).await
+                    actions.upload(user, &::halogen::ErasedRecord::new(&self.labels.slug, &record), action, path).await
                 })
             }
 
@@ -287,7 +289,9 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                         allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
                     }
                     let relationships = ::halogen::action::Relationships::new(self, related);
-                    self.record_actions.modal(user, &record, &to_json(&record)?, action, input, &relationships).await
+                    let attributes = to_json(&record)?;
+                    let record = ::halogen::ErasedRecord::new(self.related.identity().slug(), &record);
+                    self.record_actions.modal(user, &record, &attributes, action, input, &relationships).await
                 })
             }
         },

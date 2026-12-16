@@ -12,6 +12,7 @@
     "profile",
     "email-change",
     "social-login",
+    "mfa",
     "password-confirmation",
     "impersonation",
     "guest-access",

@@ -7,7 +7,6 @@ package models
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"strconv"
 	"time"
 
@@ -18,6 +17,8 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/accounts"
 )
 
 // Role is what a staff member does at the magazine, which decides what the
@@ -130,9 +131,9 @@ type User struct {
 	HasEmailAuthentication bool `json:"has_email_authentication" db:",default"`
 	// Passkeys are the passkeys that the staff member registered on their
 	// profile.
-	Passkeys  *db.JSON[[]jsontext.Value] `json:"-"`
-	CreatedAt time.Time                  `json:"created_at"`
-	UpdatedAt time.Time                  `json:"updated_at"`
+	Passkeys  *db.JSON[[]accounts.Passkey] `json:"-"`
+	CreatedAt time.Time                    `json:"created_at"`
+	UpdatedAt time.Time                    `json:"updated_at"`
 
 	Posts []Post `json:"posts,omitzero" model:"has_many"`
 	// PostsCount is how many posts the staff member writes, where the staff

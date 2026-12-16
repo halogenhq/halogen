@@ -672,7 +672,7 @@ func (pg *schemaPage) update(p *panel, r *web.Request) *web.Response {
 			}
 		}
 		names := func(column string) (bind.Input, bool) { return upload.InputAt(pg.inputs, column, operation) }
-		settled, _, err := upload.StoreForm(r, files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(input), stored)
+		settled, _, err := upload.StoreForm(r, files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(input), stored, nil)
 		if err != nil {
 			return err
 		}

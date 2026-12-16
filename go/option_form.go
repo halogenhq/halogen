@@ -70,7 +70,7 @@ func (r *resource) findKey(ctx context.Context, key string) (any, error) {
 		return nil, err
 	}
 
-	return record, r.loadLinks(ctx, record)
+	return record, r.loadRelated(ctx, record)
 }
 
 func (r *resource) optionOf(record any) (key, title string, err error) {

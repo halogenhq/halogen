@@ -10,6 +10,9 @@ use crate::macro_support::dispatch_write;
 use crate::resource::{BoxFuture, ErasedRecord};
 use crate::trace::Trace;
 
+/// A write that deletes a record in place of the model's, as `DeleteAction::delete_with` gives one.
+pub type DeleteWrite<'a> = Box<dyn FnOnce(ErasedRecord<'static>) -> BoxFuture<'a, ()> + Send + Sync + 'a>;
+
 /// What a resource runs around the delete of one of its records, which it holds until the delete
 /// takes it: its hooks, and the delete itself, through the model, the resource's `delete_record` or
 /// an action's `delete_with`.
@@ -83,6 +86,17 @@ pub struct Deleting<'a> {
     pub model: &'a ModelFacts,
     /// The resource's writes.
     pub writes: &'a WriteFacts,
+}
+
+impl<'a> Deleting<'a> {
+    pub(super) fn of(engine: &'a dyn ResourceEngine) -> Self {
+        let edit = engine.edit_form();
+        Self {
+            slug: engine.slug(),
+            model: edit.model,
+            writes: edit.writes,
+        }
+    }
 }
 
 /// Deletes the record that `hooks` holds between the `before_delete` and `after_delete` hooks, and
@@ -208,12 +222,6 @@ pub fn restore_key<'a>(
             return Err(laravel::abort(404));
         }
         engine.allows(&record, RecordAbility::Restore).await?.authorize()?;
-        let edit = engine.edit_form();
-        let deleting = Deleting {
-            slug: engine.slug(),
-            model: edit.model,
-            writes: edit.writes,
-        };
-        restore(deleting, written_by, record).await
+        restore(Deleting::of(engine), written_by, record).await
     })
 }

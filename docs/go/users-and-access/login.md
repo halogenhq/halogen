@@ -19,7 +19,7 @@ A panel has a login page from the start, which takes staff back to the page they
 
 The page is at `/admin/login` in a panel named `admin`. A guest who opens any other page of the panel lands there, and returns to the page they wanted once they log in. A user who is already logged in goes from the login page to the panel's home.
 
-The form asks for the login, the password and **Remember me**. The login is the user's `email`, as in Shop, unless the panel's `LoginField` names another column. The inputs carry the `username` and `current-password` autocomplete tokens for password managers. An unknown account, a wrong password and a user whom the panel's access rule refuses all read **These credentials do not match our records.** With a second factor set up, the right credentials lead to its challenge.
+The form asks for the login, the password and **Remember me**. The login is the user's `email`, as in Shop, unless the panel's `LoginField` names another column. The inputs carry the `username` and `current-password` autocomplete tokens for password managers. An unknown account, a wrong password and a user whom the panel's access rule refuses all read **These credentials do not match our records.** With a [second factor](mfa.md) set up, the right credentials lead to its challenge.
 
 The form works before the panel's JavaScript has loaded, and without it. The root view writes it into the page's HTML with its CSRF token, and the browser submits it as a plain form post. A success redirects to the intended page. A failure returns with its error and the login that was typed, never the password. When the script starts, it takes over the form with what the user has typed and the field they are in.
 
@@ -73,12 +73,12 @@ The panel dispatches `halogen.LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut
 
 Laravel for Go's events of package `auth` fire beside them, once each, so a listener on those hears the application's login and the panel's. An attempt dispatches `auth.AttemptingLogin`, then `auth.LoggedIn` or `auth.LoginFailed`. An attempt past a limit dispatches `auth.LoginThrottled` alone. `auth.LoginFailed` names the `User` when the panel refused them, and has none after a wrong password.
 
-[Server events](../reference/events.md) lists the events. In a test, Laravel for Go's event fake and its session assertions check a wrong password and a user whom the panel refuses.
+[Server events](../reference/events.md) lists the events. An [account test](../testing/accounts.md) checks them with Laravel for Go's event fake, for a wrong password and for a user whom the panel refuses.
 
 ## See also
 
 - Explanation: [Users and access](index.md)
 - How-to: [Customize account forms](customize-auth-pages.md)
 - How-to: [Let users reset a password](password-reset.md)
+- How-to: [Configure multi-factor authentication](mfa.md)
 - Reference: [Server events](../reference/events.md)
-- Explanation: [Security boundaries and responsibilities](../concepts/security.md)

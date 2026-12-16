@@ -13,7 +13,8 @@ use laravel::workflow::RunId;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{ActionDefinition, BulkOutcome, RecordOutcome};
+use super::definition::ActionSpec;
+use super::{BulkOutcome, RecordOutcome};
 use crate::broadcast::gathered;
 use crate::hash::cache_key;
 use crate::i18n::Label;
@@ -229,7 +230,7 @@ pub fn queued_actions(places: &[Vec<schema::ActionItem>]) -> Vec<String> {
         .collect()
 }
 
-pub(super) fn assert_queueable<M, I>(name: &str, definition: &ActionDefinition<M, I>) {
+pub(super) fn assert_queueable(name: &str, definition: &ActionSpec) {
     if !definition.queued {
         return;
     }

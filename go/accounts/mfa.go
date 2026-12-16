@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"fmt"
 	"slices"
 	"time"
@@ -15,12 +16,13 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// MultiFactorAuthentication offers app and email codes, and the host's and
-// the plugins' own providers, to a panel's users, which
+// MultiFactorAuthentication offers app and email codes, passkeys, and the
+// host's and the plugins' own providers, to a panel's users, which
 // halogen.Panel.MultiFactorAuthentication turns on.
 type MultiFactorAuthentication struct {
 	app       *AppAuthentication
 	email     *EmailAuthentication
+	passkeys  *PasskeyAuthentication
 	providers []accountsession.Provider
 	order     []string
 	required  func(user auth.Authenticatable) bool
@@ -45,6 +47,14 @@ func (m *MultiFactorAuthentication) App(app *AppAuthentication) *MultiFactorAuth
 func (m *MultiFactorAuthentication) Email(email *EmailAuthentication) *MultiFactorAuthentication {
 	m.order = append(m.order, "email")
 	m.email = email
+
+	return m
+}
+
+// Passkeys offers the passkeys that the user registers on their profile.
+func (m *MultiFactorAuthentication) Passkeys(passkeys *PasskeyAuthentication) *MultiFactorAuthentication {
+	m.order = append(m.order, "passkey")
+	m.passkeys = passkeys
 
 	return m
 }
@@ -80,7 +90,9 @@ func (m *MultiFactorAuthentication) Provider[U auth.Authenticatable](provider Mu
 // BindMultiFactorAuthentication hands the panel the settings, which it
 // checks against the user's model when it boots.
 func (m *MultiFactorAuthentication) BindMultiFactorAuthentication() accountsession.Factors {
-	factors := accountsession.Factors{Providers: slices.Clone(m.providers), Order: slices.Clone(m.order), Required: m.required, Users: m.users}
+	factors := accountsession.Factors{
+		Passkeys: m.passkeys != nil, Providers: slices.Clone(m.providers), Order: slices.Clone(m.order), Required: m.required, Users: m.users,
+	}
 	if m.app != nil {
 		factors.App = new(m.app.settings)
 	}
@@ -150,6 +162,36 @@ func (e *EmailAuthentication) CodeExpiry(expiry time.Duration) *EmailAuthenticat
 	return e
 }
 
+// PasskeyAuthentication lets a user answer the challenge with one of their
+// passkeys: their device's fingerprint reader, face or security key. The
+// host of APP_URL is the passkeys' relying party, so a passkey works at
+// that address alone, over HTTPS or on localhost.
+type PasskeyAuthentication struct{}
+
+// NewPasskeyAuthentication returns passkey authentication, whose passkeys
+// the user's row keeps in a passkeys column of type *db.JSON[[]Passkey].
+func NewPasskeyAuthentication() *PasskeyAuthentication {
+	return &PasskeyAuthentication{}
+}
+
+// Passkey is a passkey that a user registered, as their row stores it:
+//
+//	Passkeys *db.JSON[[]accounts.Passkey] `json:"-"`
+type Passkey struct {
+	// ID is the credential's ID, in hexadecimal, which the profile names it
+	// by to remove it.
+	ID string `json:"id"`
+	// Name is what the user called it, such as Work laptop.
+	Name string `json:"name"`
+	// CreatedAt is when the user registered it.
+	CreatedAt time.Time `json:"created_at"`
+	// LastUsedAt is when it last passed a challenge, or nil.
+	LastUsedAt *time.Time `json:"last_used_at"`
+	// Credential is the WebAuthn credential, with its public key and its
+	// signature counter, which the panel alone reads and writes.
+	Credential jsontext.Value `json:"credential"`
+}
+
 // EmailAuthenticationCode is the queued mail that carries a sign-in code.
 type EmailAuthenticationCode struct {
 	Code             string
@@ -167,11 +209,11 @@ func (e EmailAuthenticationCode) Build() mail.Message {
 // MultiFactorAuthenticationProvider is a second factor of the host's or a
 // plugin's own, such as codes by text message, which the challenge after
 // the password asks for once the user turns it on, beside the built-in app
-// and email codes. Before an answer is checked, the attempt counts against
-// the challenge's limit of five a minute per user, whatever the provider. A
-// provider keeps what an answer is checked against on the server, scoped to
-// the user, and for what it sends to one browser to the session too
-// ([Challenge]); an answer passes once.
+// and email codes and passkeys. Before an answer is checked, the attempt
+// counts against the challenge's limit of five a minute per user, whatever
+// the provider. A provider keeps what an answer is checked against on the
+// server, scoped to the user, and for what it sends to one browser to the
+// session too ([Challenge]); an answer passes once.
 type MultiFactorAuthenticationProvider[U auth.Authenticatable] interface {
 	// ID returns the provider's ID among the panel's providers, in kebab
 	// case, which the challenge's answer names, such as sms.
@@ -182,12 +224,17 @@ type MultiFactorAuthenticationProvider[U auth.Authenticatable] interface {
 	// IsEnabled reports whether user has turned the factor on, so that the
 	// challenge asks for it.
 	IsEnabled(user *U) bool
-	// Input returns what the user answers the challenge with, such as a
-	// code of six digits.
+	// Input returns what the user answers the challenge with: a code of a
+	// number of digits, or the assertion of a passkey, as the browser
+	// returns it, in JSON.
 	Input() schema.MultiFactorChallengeInput
-	// Prepare gets the challenge ready as it opens on this provider, such
-	// as sending a code.
-	Prepare(ctx context.Context, challenge Challenge[U]) error
+	// Prepare gets the challenge ready, such as sending a code, and returns
+	// what it did. A provider of codes prepares as the challenge first opens
+	// on it, and again as the user asks for a new code, so a reload sends
+	// none. A provider of passkeys prepares on each visit. A
+	// *rate.TooManyAttemptsError sends no code and leaves the last one
+	// standing.
+	Prepare(ctx context.Context, challenge Challenge[U]) (Prepared, error)
 	// Verify reports whether answer passes the challenge, which spends it.
 	Verify(ctx context.Context, challenge Challenge[U], answer string) (bool, error)
 	// Disable turns the factor off for user, with everything that it
@@ -224,6 +271,19 @@ type Challenge[U any] struct {
 	Session string
 }
 
+// Prepared is what getting a challenge ready did. Its zero value is a
+// provider that had nothing to do, such as one of an authenticator app's
+// codes.
+type Prepared struct {
+	// CodeSent is whether a code went out to the user, for whom the
+	// challenge then offers to send a new one.
+	CodeSent bool
+	// PasskeyOptions is the options of a passkey's ceremony, which the
+	// browser passes to navigator.credentials.get, for a provider whose
+	// input is a passkey.
+	PasskeyOptions jsontext.Value
+}
+
 type boundProvider[U auth.Authenticatable] struct {
 	MultiFactorAuthenticationProvider[U]
 }
@@ -232,16 +292,14 @@ func (p boundProvider[U]) IsEnabled(user auth.Authenticatable) bool {
 	return p.MultiFactorAuthenticationProvider.IsEnabled(users.As[U](user))
 }
 
-func (p boundProvider[U]) Prepare(ctx context.Context, challenge accountsession.Challenge) error {
-	return p.MultiFactorAuthenticationProvider.Prepare(ctx, challengeOf[U](challenge))
+func (p boundProvider[U]) Prepare(ctx context.Context, challenge accountsession.Challenge) (accountsession.Prepared, error) {
+	prepared, err := p.MultiFactorAuthenticationProvider.Prepare(ctx, challengeOf[U](challenge))
+
+	return accountsession.Prepared(prepared), err
 }
 
 func (p boundProvider[U]) Verify(ctx context.Context, challenge accountsession.Challenge, answer string) (bool, error) {
 	return p.MultiFactorAuthenticationProvider.Verify(ctx, challengeOf[U](challenge), answer)
-}
-
-func (p boundProvider[U]) Disable(ctx context.Context, user auth.Authenticatable) error {
-	return p.MultiFactorAuthenticationProvider.Disable(ctx, users.As[U](user))
 }
 
 func (p boundProvider[U]) Actions() []accountsession.MenuAction {

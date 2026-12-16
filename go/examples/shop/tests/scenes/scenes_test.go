@@ -55,6 +55,7 @@ import (
 	markdowneditor "shop/docs/forms/markdown-editor/admin"
 	phone "shop/docs/forms/one-time-code-input/admin"
 	radio "shop/docs/forms/radio/admin"
+	repeater "shop/docs/forms/repeater/admin"
 	richeditor "shop/docs/forms/rich-editor/admin"
 	richeditorblocks "shop/docs/forms/rich-editor/blocks"
 	selects "shop/docs/forms/select/admin"
@@ -178,6 +179,27 @@ var scenes = map[string]func() resource{
 	"forms/toggle-buttons/12": order(togglebuttons.DownColumns),
 	"forms/toggle-buttons/13": product(togglebuttons.LargeChoices),
 	"forms/toggle-buttons/14": product(togglebuttons.WideChoices),
+
+	"forms/repeater/1":  func() resource { return repeater.Customers() },
+	"forms/repeater/7":  customer(repeater.AddressTableForm),
+	"forms/repeater/8":  customer(repeater.AddressGridForm),
+	"forms/repeater/9":  customer(repeater.StreetsForm),
+	"forms/repeater/10": customer(repeater.CompactAddressesForm),
+	"forms/repeater/11": customer(repeater.LabelledAddressesForm),
+	"forms/repeater/12": customer(repeater.NumberedAddressesForm),
+	"forms/repeater/14": customer(repeater.AddAddressForm),
+	"forms/repeater/15": customer(repeater.AddAtTheEndForm),
+	"forms/repeater/16": customer(repeater.InsertAddressForm),
+	"forms/repeater/17": customer(repeater.TwoAddressesForm),
+	"forms/repeater/19": customer(repeater.CopyAddressForm),
+	"forms/repeater/20": customer(repeater.CollapsibleAddressesForm),
+	"forms/repeater/21": customer(repeater.CollapsedAddressesForm),
+	"forms/repeater/22": customer(repeater.KnownAddressesForm),
+	"forms/repeater/23": customer(repeater.KeptAddressesForm),
+	"forms/repeater/25": customer(repeater.CopyStreetForm),
+	"forms/repeater/26": customer(repeater.SettledOrderForm),
+	"forms/repeater/27": customer(repeater.MovableAddressesForm),
+	"forms/repeater/28": order(repeater.ItemsForm),
 
 	"forms/checkbox/1":         func() resource { return checkbox.Orders() },
 	"forms/color-picker/1":     func() resource { return colorpicker.Categories() },

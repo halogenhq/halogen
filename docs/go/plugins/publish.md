@@ -13,7 +13,7 @@ prerequisites:
 filament: Plugins
 ---
 
-Package a [working plugin](build.md) so another application can install it with `go get` and one registration per panel. Keep the browser files, settings and migrations in the module. Use interfaces for anything the plugin needs from an application's user or resources.
+Package a [working plugin](build.md) so another application can install it with `go get` and one registration per panel. The module carries its browser files, settings and migrations. What it needs from an application's user or resources, it asks for with interfaces.
 
 ## Generate the module [#generate-the-crate]
 
@@ -23,7 +23,7 @@ Generate a maintenance banner with a custom element. `--repository` is required,
 laravel make:halogen-plugin MaintenanceBanner --module --element --repository https://github.com/acme/halogen-maintenance-banner
 ```
 
-Look in `packages/halogen-maintenance-banner` for the package and its release files.
+The package and its release files are in `packages/halogen-maintenance-banner`.
 
 | File | Purpose |
 |---|---|
@@ -93,7 +93,9 @@ The browser files implement a particular schema version. Return that integer fro
 the maintenance-banner plugin (*maintenancebanner.Plugin[shop/models.User]) was built for schema version 1, but this Halogen's is version 2: update it to a release built for version 2
 ```
 
-Rebuilding Go alone leaves prebuilt JavaScript unchanged. Rebuild and verify the browser files before changing their schema version. Each Halogen minor runs on its own Laravel minor, so a plugin release supports one Halogen minor: require it in `go.mod`, and show which plugin releases go with which Halogen minor in the README.
+Rebuilding Go alone leaves prebuilt JavaScript unchanged. Rebuild and verify the browser files before changing their schema version.
+
+Each Halogen minor runs on its own Laravel minor, so a plugin release supports one Halogen minor. Require it in `go.mod`, and show which plugin releases go with which Halogen minor in the README.
 
 ```md {title="README.md"}
 | halogenhq.dev/halogen | github.com/acme/halogen-maintenance-banner/go |
@@ -124,6 +126,8 @@ A plugin that owns a resource may need an ability specific to its application. P
 The application gives its `User` the method and lists `announcements.New[models.User]()`. The compiler refuses the panel until the method exists. Pages, relation managers and render hooks take the same type parameter, through `halogen.For[U]()`.
 
 If you need application records, take them as an argument of `New`, as an interface that the application implements. Redirects takes the posts' resource and a `PostLinks`, and stores the posts' keys in `post_id`.
+
+Tests and [the plugin directory's check](#check-a-plugin-that-needs-the-applications-types) have no application to implement these interfaces, so the module implements them with types of its own.
 
 ## Ship the plugin's tables
 
@@ -221,7 +225,7 @@ Test the module with `halogentest`.
 
 `AssertPluginConforms` runs no `Install`. Test a configured banner message too, with `laraveltest.Env`. Its empty default hides the banner. For computed `PropsFunc` values, `halogentest.AssertRenderHookProps` reads and checks them in a request.
 
-Declare a user type in the tests with the three methods of `auth.Authenticatable` and those of the plugin's interface. See [Test a plugin module](../testing/extensions.md#test-a-plugin-crate).
+Declare a user type in the tests with the three methods of `auth.Authenticatable` and those of the plugin's interface, with the abilities that each test needs. See [Test a plugin module](../testing/extensions.md#test-a-plugin-crate).
 
 Run `npm test` in `ui/` for `tests/elements.test.ts`. It uses `runPluginElements` from `@halogenhq/conformance/plugin` to check the [element contract](../../shared/frontend-conformance.md).
 
@@ -237,11 +241,32 @@ The generated workflows run on pull requests, pushes to `main` and a weekly sche
 | `styles` | Stylesheets without a literal color, by `stylelint.config.mjs` |
 | `zizmor` | Workflow permissions and injection risks |
 
-`compatibility.yml` calls the plugin directory's own check. It boots an application with the plugin on each Halogen release that the module allows and runs the conformance check on each renderer. The directory runs the same check on every listed plugin, so a failure here shows before it reaches your listing. It's a workflow of its own, which leaves the result of `ci.yml` alone.
-
 The matrix runs SQLite in memory and a service container for PostgreSQL 19. With migrations it adds MySQL 9.7 and MariaDB 12.3, and each job selects its own image and `DATABASE_URL`.
 
 For compiled CSS, add the stylesheet build to `bundle`. Run `git diff --exit-code -- ../go/dist` after the build so stale output fails CI. The workflows pin actions by commit and Dependabot proposes updates.
+
+`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from `ci.yml`, whose result it leaves alone. The check takes the Halogen version that `go.mod` requires, then each tagged release after it that is compatible and not retracted. Before Halogen's first tag, the required version is the only one. On each version the check boots an application with the plugin, runs the conformance check on each renderer and opens the panel's home.
+
+The directory runs the same check on a listed plugin, so a failure here shows before it reaches your listing.
+
+### Check a plugin that needs the application's types
+
+The check's application signs in a user with the three methods of `auth.Authenticatable` and has the plugin's tables, with no model or resource of a host. A plugin whose interface asks more of the user exports a type that implements it.
+
+::include[../../../go/examples/shop/docs/plugins/publish/announcements/plugin.go#plugins/publish/directory-check]{meta='title="go/plugin.go"'}
+
+Name that type in brackets after the constructor. The check signs in its zero value, so `AuthIdentifier` returns a fixed key.
+
+```yaml {title=".github/workflows/compatibility.yml"}
+with:
+  edition: go
+  package: github.com/acme/halogen-announcements/go
+  plugin: announcements.New[announcements.CheckUser]
+```
+
+The check calls the constructor without arguments. A plugin whose `New` takes the application's resource exports a second constructor, which passes a resource of the module's own. Redirects would name `redirects.NewCheck[redirects.CheckUser]`. If such a plugin asks nothing of the user, leave the brackets out.
+
+The check's database has no table but the plugin's, so let that resource answer the plugin with fixed values. Give every setting a default as well, since the check sets none. The directory's guide has [a second constructor](https://github.com/halogenhq/plugins/blob/main/CONTRIBUTING.md#check-a-plugin-that-needs-the-hosts-types).
 
 ## Publish
 
@@ -288,11 +313,13 @@ The doctor compares them with the version of the plugin's module in the binary, 
 
 ## List it in the plugin directory
 
-Submit a TOML listing for your plugin ID to `halogenhq/plugins`. Name each edition's package, link the repository and public docs, and supply a 16:9 image of at least 1600 by 900 pixels. Include pricing and disclose network calls, external services and telemetry.
+Open a pull request on `halogenhq/plugins` with a TOML listing named for your plugin ID and its image, as [the directory's guide](https://github.com/halogenhq/plugins/blob/main/CONTRIBUTING.md#list-a-plugin) describes. The listing names each edition's package, links the repository and public docs, gives the pricing and discloses network calls, external services and telemetry. The image is 16:9 and at least 1600 by 900 pixels.
 
-The directory reads release and license information from registries. CI checks the listing, package ownership and compatibility across editions. For installable packages it boots a fixture application and checks conformance on each supported renderer.
+Versions and licenses come from pkg.go.dev and the Go module proxy. Open the pull request from the GitHub account that owns the module's repository. For an organization's repository, its `CODEOWNERS` on the default branch names your account for `*` or for `/go/`.
 
-The maintainer reviews the listing before merging it. Badges report specific checks such as **Checked on Halogen x.y**. Review the code, routes and dependencies yourself before installing a plugin.
+The directory learns how to build the plugin from `.github/workflows/compatibility.yml`, on the default branch of the repository that the module proxy fetched the module from. It checks the module's latest release with the `plugin` and `renderers` of the call whose `package` is your module's path. Without that workflow the check fails, so keep the generated one.
+
+The maintainer reviews the listing before merging it, and doesn't review the plugin's code. Badges report specific checks such as **Checked on Halogen x.y**. Review the code, routes and dependencies yourself before installing a plugin.
 
 ## Port a Filament plugin
 

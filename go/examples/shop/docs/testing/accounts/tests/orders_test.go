@@ -1,0 +1,28 @@
+// Package tests holds the tests of the Go edition's page "Test account
+// flows" (docs/go/testing/accounts.md).
+package tests
+
+//#region testing/accounts/1
+import (
+	"context"
+	"testing"
+
+	"halogenhq.dev/halogen/halogentest"
+
+	"shop/database/factories"
+	"shop/models"
+	"shop/tests"
+)
+
+func TestStaffWithASecondFactorReachTheOrders(t *testing.T) {
+	client := tests.New(t)
+	staff := client.Create(factories.User.State(factories.Staff), func(user *models.User) {
+		user.HasEmailAuthentication = true
+	})
+
+	client.WithContext(func(ctx context.Context) context.Context {
+		return halogentest.WithMultiFactorChallengePassed(ctx, &staff)
+	}).Get("/admin/orders").AssertOK().AssertInertia("Halogen/Resources/Index")
+}
+
+//#endregion testing/accounts/1

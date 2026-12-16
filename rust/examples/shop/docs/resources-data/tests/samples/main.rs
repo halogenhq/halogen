@@ -13,4 +13,5 @@ use app::{admin, models, stores};
 mod activity_log;
 mod global_search;
 mod record_stores;
+mod replacing_writes;
 mod stale_saves;

@@ -32,7 +32,6 @@ impl Saving {
         let Declaration {
             args,
             resource,
-            model_name,
             user,
             manager,
             ..
@@ -123,7 +122,7 @@ impl Saving {
                         .header_actions
                         .iter()
                         .find(|entry| entry.action() == ::halogen::relation_manager::ManagerAction::Create)
-                        .and_then(|entry| entry.replaced_create::<ResourceModel, #user>())
+                        .and_then(|entry| entry.replaced_create::<#user>())
                 } else {
                     ::core::option::Option::None
                 }
@@ -172,11 +171,10 @@ impl Saving {
                 let create = header_actions
                     .iter()
                     .find(|entry| entry.action() == ::halogen::relation_manager::ManagerAction::Create);
-                if create.is_some_and(|entry| entry.has_replaced_write() && entry.replaced_create::<ResourceModel, #user>().is_none()) {
+                if create.is_some_and(|entry| entry.has_replaced_write() && entry.replaced_create::<#user>().is_none()) {
                     problems.push(::std::format!(
-                        "{}'s `CreateAction::create_with` takes a `{}` and a `{}`, the related model and the panel's user",
+                        "{}'s `CreateAction::create_with` takes another user than `{}`, the panel's",
                         ::core::stringify!(#resource),
-                        ::core::stringify!(#model_name),
                         ::core::stringify!(#user),
                     ));
                 }

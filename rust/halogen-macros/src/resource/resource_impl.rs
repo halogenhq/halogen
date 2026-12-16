@@ -8,6 +8,7 @@ use super::navigation::Navigation;
 pub(super) struct ResourceImpl<'a> {
     pub(super) user: &'a syn::Path,
     pub(super) mode: &'a Mode,
+    pub(super) database_transactions: &'a TokenStream,
     pub(super) navigation: &'a Navigation,
     pub(super) simple_and_cluster: &'a TokenStream,
     pub(super) tenancy_methods: &'a TokenStream,
@@ -894,11 +895,11 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
     let ResourceImpl {
         user,
         mode,
+        database_transactions,
         page_methods,
         ..
     } = parts;
     let Mode {
-        run_bulk_action,
         run_action,
         relation_managers,
         owner,
@@ -970,8 +971,11 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::BulkOutcome> {
             ::std::boxed::Box::pin(async move {
-                let scope = self.current_scope();
-                #run_bulk_action
+                let bulk_action = self.toolbar_actions.find(action)?;
+                let relationships = ::halogen::action::Relationships::new(self, related);
+                let selected = ::halogen::macro_support::Selected { keys, versions, input };
+                let engine = self.engine(::core::option::Option::Some(user));
+                ::halogen::macro_support::run_bulk(engine, user, bulk_action, relationships, selected, #database_transactions).await
             })
         }
 

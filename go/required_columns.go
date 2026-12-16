@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -59,11 +60,32 @@ func (r *resource) requiredColumnsProblem() error {
 	if r.withoutCreate || r.records != nil {
 		return nil
 	}
-	fields := leftOut(r.inputs, requiredColumns(r.model.Type(), r.keyColumn))
-	if len(fields) == 0 {
-		return nil
+	problems := childColumnProblems(r.inputs)
+	if fields := leftOut(r.inputs, requiredColumns(r.model.Type(), r.keyColumn)); len(fields) > 0 {
+		problems = append(problems, fmt.Errorf("its form: a create could leave out %s, whose column the model requires: show the field on create, with no expression or policy that hides or locks it, and make it Required or RequiredOn(schema.OperationCreate), give it a Default, set it with a Hidden field's FillOnCreateFunc, or make the column a pointer or tag it db:\",default\"",
+			strings.Join(fields, ", ")))
 	}
 
-	return fmt.Errorf("its form: a create could leave out %s, whose column the model requires: show the field on create, with no expression or policy that hides or locks it, and make it Required or RequiredOn(schema.OperationCreate), give it a Default, set it with a Hidden field's FillOnCreateFunc, or make the column a pointer or tag it db:\",default\"",
-		strings.Join(fields, ", "))
+	return errors.Join(problems...)
+}
+
+// An item creates its related record on the edit page too, with the foreign key and the position that the save sets.
+func childColumnProblems(inputs []bind.Input) []error {
+	var problems []error
+	for _, input := range inputs {
+		children := input.Children
+		if children == nil {
+			continue
+		}
+		required := slices.DeleteFunc(requiredColumns(children.Relation.Related, children.Key.Column), func(column string) bool {
+			return column == children.Foreign.Column || children.Position != nil && column == children.Position.Column
+		})
+		if fields := leftOut(children.Inputs, required); len(fields) > 0 {
+			problems = append(problems, fmt.Errorf("its form's %s repeater: an item could leave out %s, whose column %s requires: show the field, with no expression or policy that hides or locks it, and make it Required, or make the column a pointer or tag it db:\",default\"",
+				children.Relation.Name, strings.Join(fields, ", "), children.Relation.Related.Name()))
+		}
+		problems = append(problems, childColumnProblems(children.Inputs)...)
+	}
+
+	return problems
 }

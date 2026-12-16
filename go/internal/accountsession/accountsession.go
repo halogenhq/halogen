@@ -7,6 +7,7 @@ package accountsession
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"reflect"
 	"time"
 
@@ -97,12 +98,13 @@ type Email struct {
 // Factors is a panel's multi-factor authentication as its builder sets it,
 // over the host's and the plugins' own providers.
 type Factors struct {
-	App   *App
-	Email *Email
+	App      *App
+	Email    *Email
+	Passkeys bool
 	// Providers is the host's and the plugins' own providers.
 	Providers []Provider
 	// Order is the providers' IDs in the order the challenge offers them,
-	// app and email among them.
+	// app, email and passkey among them.
 	Order    []string
 	Required func(user auth.Authenticatable) bool
 	// Users is what the providers and Required take.
@@ -116,9 +118,8 @@ type Provider interface {
 	Label(ctx context.Context) string
 	IsEnabled(user auth.Authenticatable) bool
 	Input() schema.MultiFactorChallengeInput
-	Prepare(ctx context.Context, challenge Challenge) error
+	Prepare(ctx context.Context, challenge Challenge) (Prepared, error)
 	Verify(ctx context.Context, challenge Challenge, answer string) (bool, error)
-	Disable(ctx context.Context, user auth.Authenticatable) error
 	// Actions binds the actions with which the provider manages itself, none
 	// for a provider without any.
 	Actions() []MenuAction
@@ -133,6 +134,12 @@ type MenuAction interface {
 type Challenge struct {
 	User           auth.Authenticatable
 	Panel, Session string
+}
+
+// Prepared is accounts.Prepared.
+type Prepared struct {
+	CodeSent       bool
+	PasskeyOptions jsontext.Value
 }
 
 // Registration is a sign-up page as its builder binds it: the host's form

@@ -111,11 +111,13 @@ When `VisibleFor` withholds an indexed column from a user, their search matches 
 
 `schema.SearchModeEngine` hands the search to the model's search engine in Laravel for Go's [search package](https://pkg.go.dev/go.laravel.com/search). Tag the fields that it reads, such as `search:"text"` on the product's name, and list `models.Product{}` in the `Searchable` option of `bootstrap/app.go`. `SEARCH_ENGINE` selects the service, and the default `database` engine needs none.
 
-Keep a searchable column on the table, which shows the box. The engine looks in the tagged fields whatever the table declares, hidden columns included, so tag only those that every searcher may read.
+Keep a searchable column on the table, which shows the box. The engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past that, the list asks the user to narrow the search. The panel's global search asks the engine too, when the resource searches the same columns there as in its list and the user sees every column.
 
-The engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past that, the list asks the user to narrow the search. The panel's global search asks the engine too, when the resource searches the same columns there as in its list and the user sees every column.
+The engine matches a word in each field tagged `text`, `prefix` or `fulltext`, whether or not it's a searchable column, so what it finds could tell the value of a column that the user doesn't see. When `VisibleFor` withholds such a column from a user, their search matches substrings in the searchable columns that they see, in the list, its exports and a run on every matching record. So does everyone's when the column is `Hidden`. A column that only a withheld computed column searches counts as withheld too.
 
-The boot doesn't check the `Searchable` option. Without the model in it, the list opens and its first search answers a `500`:
+A tagged field that the table never declares stays with the engine: tag only text that every searcher of the list may learn, or declare the field as a column with its policy.
+
+The boot refuses a model that tags no field for its text, and can't see the `Searchable` option. Without the model in it, the list opens and its first search answers a `500`:
 
 ```text
 search: models.Product isn't searchable: list models.Product{} in laravel.Options.Searchable
@@ -156,6 +158,10 @@ Check when the test commits: InnoDB's full-text indexes read committed rows, so 
 ### A full-text search lists some users' results in the default sort
 
 Check who sees each indexed column. Withholding one makes those users' search match substrings, so keep the index and the search to the columns that every searcher may read to keep the relevance order.
+
+### An engine search misses a typo for some users
+
+Check who sees the column of each tagged field. Those from whom the table withholds one search substrings in the columns that they see, without the engine's typo tolerance. To keep the engine for everyone, remove the field's tag and rebuild the index with `search:delete-index`, `search:index` and `search:import`, since its documents hold the text until then.
 
 ## See also
 

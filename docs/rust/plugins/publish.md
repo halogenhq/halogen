@@ -14,7 +14,7 @@ filament: Plugins
 roadmap: [P65]
 ---
 
-Package a [working plugin](build.md) so another application can install it with a crate dependency and one registration per panel. Keep the browser files, settings and migrations in the crate. Use traits for anything the plugin needs from an application's user or resources.
+Package a [working plugin](build.md) so another application can install it with a crate dependency and one registration per panel. The crate carries its browser files, settings and migrations. What it needs from an application's user or resources, it asks for with traits.
 
 ## Generate the crate
 
@@ -24,7 +24,7 @@ Generate a maintenance banner with a custom element and the repository URL that 
 laravel make:halogen-plugin MaintenanceBanner --crate --element --repository https://github.com/acme/halogen-maintenance-banner
 ```
 
-Look in `packages/halogen-maintenance-banner` for the package and its release files.
+The package and its release files are in `packages/halogen-maintenance-banner`.
 
 | File | Purpose |
 |---|---|
@@ -75,7 +75,7 @@ halogen-redirects/
 └── LICENSE-MIT, LICENSE-APACHE
 ```
 
-Keep [migrations](#ship-the-plugins-tables) in `database/` and [stylesheet sources](#style-the-plugins-elements) outside `dist/`. Package the props schemas too so [conformance tests](#test-the-crate) can find them after installation.
+Keep [migrations](#ship-the-plugins-tables) in `database/` and [stylesheet sources](#style-the-plugins-elements) outside `dist/`. Package the props schemas too, where [conformance tests](#test-the-crate) find them after installation.
 
 ## Name the crate
 
@@ -93,7 +93,9 @@ The browser files implement a particular schema version. Write that integer in `
 the `maintenance-banner` plugin (MaintenanceBanner) was built for schema version 1, but this Halogen's is version 2: update it to a release built for version 2
 ```
 
-Rebuilding Rust alone leaves prebuilt JavaScript unchanged. Rebuild and verify the browser files before changing their schema version. Each Halogen minor runs on its own Laravel minor, so a plugin release supports one Halogen minor: set it in the manifest, and show which plugin releases go with which Halogen minor in the README.
+Rebuilding Rust alone leaves prebuilt JavaScript unchanged. Rebuild and verify the browser files before changing their schema version.
+
+Each Halogen minor runs on its own Laravel minor, so a plugin release supports one Halogen minor. Set it in the manifest, and show which plugin releases go with which Halogen minor in the README.
 
 ```md {title="README.md"}
 | halogen | halogen-maintenance-banner |
@@ -125,7 +127,9 @@ The application implements `halogen_announcements::AnnouncementsUser` for `User`
 
 Keep the policy methods on a plain implementation. `#[policy]` rejects a generic implementation. The generic resource takes no `user` argument. Its actions run in the request. The macro rejects `export` and `import` because queued jobs need a concrete type for restoration.
 
-If you need application records, define a trait the application implements for its resource. Redirects uses `PostLinks` to read posts and stores their keys in `post_id`.
+If you need application records, define a trait the application implements for its resource, and take that resource as a type parameter of the plugin. Redirects uses `PostLinks` to read posts and stores their keys in `post_id`.
+
+Tests and [the plugin directory's check](#check-a-plugin-that-needs-the-applications-types) have no application to implement these traits, so the crate implements them for types of its own.
 
 ## Ship the plugin's tables
 
@@ -228,7 +232,7 @@ Test the crate with `halogen::testing`.
 
 Test a configured banner message too. Its default value leaves the module unloaded. For computed `props_with` values, inspect `renderHookProps` in a request.
 
-Implement a plugin's user trait for `FixtureUser` under `src/` in the crate's unit tests. In an integration test under `tests/` both types would be external, so Rust's orphan rule prevents the implementation. See [Test a plugin crate](../testing/extensions.md#test-a-plugin-crate).
+A plugin with a user trait implements it for `FixtureUser` in its library. In an integration test under `tests/` both the trait and the type are external, and Rust's orphan rule refuses the implementation there. See [Test a plugin crate](../testing/extensions.md#test-a-plugin-crate).
 
 Run `npm test` for `tests/elements.test.ts`. It uses `runPluginElements` from `@halogenhq/conformance/plugin` to check the [element contract](../../shared/frontend-conformance.md).
 
@@ -246,11 +250,32 @@ The generated workflows run on pull requests, pushes to `main` and a weekly sche
 | `audit` | RustSec advisories |
 | `zizmor` | Workflow permissions and injection risks |
 
-`compatibility.yml` calls the plugin directory's own check. It boots an application with the plugin on each Halogen release that the crate allows and runs the conformance check on each renderer. The directory runs the same check on every listed plugin, so a failure here shows before it reaches your listing. It's a workflow of its own, which leaves the result of `ci.yml` alone.
-
 With migrations, the matrix uses in-memory SQLite and service containers for PostgreSQL 19, MySQL 9.7 and MariaDB 12.3. Each job selects its own image and `DATABASE_URL`.
 
 For compiled CSS, add the stylesheet build to `package`. Run `git diff --exit-code -- dist` after the build so stale output fails CI. The workflows pin actions by commit and Dependabot proposes updates.
+
+`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from `ci.yml`, whose result it leaves alone. The check takes each Halogen release from 0.4.0 that the crate's requirement allows and that isn't yanked. On each one it boots an application with the plugin, runs the conformance check on each renderer and opens the panel's home. It fails when the requirement allows no such release.
+
+The directory runs the same check on a listed plugin, so a failure here shows before it reaches your listing.
+
+### Check a plugin that needs the application's types
+
+The check's application signs in `FixtureUser` and has the plugin's tables, with no model or resource of a host. A plugin that asks the application for more exports types that answer it. Implement the user trait where the crate always compiles it, outside `#[cfg(test)]`.
+
+::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/directory-check]{meta='title="packages/halogen-announcements/src/lib.rs"'}
+
+The crate's tests use this implementation too. `plugin` in `compatibility.yml` stays the type that the generator wrote.
+
+A plugin with a type parameter exports an alias that fills it with a resource of the crate's own. Redirects would name one over its own posts:
+
+```yaml {title=".github/workflows/compatibility.yml"}
+with:
+  edition: rust
+  package: halogen-redirects
+  plugin: halogen_redirects::check::Checked
+```
+
+The check's database has no table but the plugin's, so let that resource answer the plugin with fixed values. Give every setting a default as well, since the check sets none. The directory's guide has [an alias and its module](https://github.com/halogenhq/plugins/blob/main/CONTRIBUTING.md#check-a-plugin-that-needs-the-hosts-types).
 
 ## Publish
 
@@ -295,11 +320,13 @@ The doctor compares them with the plugin's `VERSION`, so a plugin that leaves it
 
 ## List it in the plugin directory
 
-Submit a TOML listing for your plugin ID to `halogenhq/plugins`. Name each edition's package, link the repository and public docs, and supply a 16:9 image of at least 1600 by 900 pixels. Include pricing and disclose network calls, external services and telemetry.
+Open a pull request on `halogenhq/plugins` with a TOML listing named for your plugin ID and its image, as [the directory's guide](https://github.com/halogenhq/plugins/blob/main/CONTRIBUTING.md#list-a-plugin) describes. The listing names each edition's package, links the repository and public docs, gives the pricing and discloses network calls, external services and telemetry. The image is 16:9 and at least 1600 by 900 pixels.
 
-The directory reads release and license information from registries. CI checks the listing, package ownership and compatibility across editions. For installable packages it boots a fixture application and checks conformance on each supported renderer.
+Versions, licenses and owners come from the registries. Open the pull request from a GitHub account that owns the crate on crates.io itself, since ownership through a team isn't enough.
 
-The maintainer reviews the listing before merging it. Badges report specific checks such as **Checked on Halogen x.y**. Review the code, routes and dependencies yourself before installing a plugin.
+The directory learns how to build the plugin from `.github/workflows/compatibility.yml`, on the default branch of the repository that `Cargo.toml` names. It checks the crate's latest release with the `plugin` and `renderers` of the call whose `package` is your crate. Without that workflow the check fails, so keep the generated one.
+
+The maintainer reviews the listing before merging it, and doesn't review the plugin's code. Badges report specific checks such as **Checked on Halogen x.y**. Review the code, routes and dependencies yourself before installing a plugin.
 
 ## Port a Filament plugin
 

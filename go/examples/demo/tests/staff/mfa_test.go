@@ -1,6 +1,7 @@
 package staff
 
 import (
+	"encoding/json/jsontext"
 	"net/http"
 	"slices"
 	"strings"
@@ -192,4 +193,113 @@ func TestEmailCodesAreBoundToTheBrowserExpireAndAreReplaced(t *testing.T) {
 	emails.AssertQueuedTimes[accounts.EmailAuthenticationCode](3)
 	browser.PostJSON(challenge, map[string]string{"code": halogentest.EmailAuthenticationCode(t, emails, author)}).AssertRedirect("/admin")
 	browser.Get("/admin/forge").AssertOK()
+}
+
+// Their device's authenticator, and the passkey that it added on their profile.
+func withPasskey(t *testing.T, client *laraveltest.Client, role models.Role) (*halogentest.FakeAuthenticator, *models.User) {
+	t.Helper()
+	laptop, member := halogentest.NewFakeAuthenticator(), tests.Staff(t, client.Context(), role)
+	browser := tests.AsUser(client.NewBrowser(), member).From(profile).WithoutRedirects()
+	options := browser.GetJSON(base+"/passkeys/create").AssertOK().AssertHeader("Cache-Control", "no-store").JSON[jsontext.Value]()
+	browser.PostJSON(base+"/passkeys", map[string]string{"name": " Work laptop ", "credential": laptop.Create(t, client.Context(), options)}).
+		AssertRedirect(profile)
+
+	return laptop, tests.Staff(t, client.Context(), role)
+}
+
+// Each visit of the page starts a ceremony, which replaces the one before it.
+func passkeyOptions(browser *webtest.Client, page string) jsontext.Value {
+	return browser.Get(page+"?provider=passkey").AssertOK().AssertProp("provider", "passkey").AssertProp("resendUrl", nil).
+		Prop[jsontext.Value]("passkeyOptions")
+}
+
+func TestAPasskeyAnswersTheChallengeThatAskedForItAndNoEarlierOne(t *testing.T) {
+	client := tests.New(t).Freeze()
+	laptop, author := withPasskey(t, client, models.RoleAuthor)
+	answer := func(browser *webtest.Client, options jsontext.Value, counter uint32) *webtest.Response {
+		return browser.PostJSON(challenge, map[string]string{"provider": "passkey", "code": laptop.Get(t, client.Context(), options, counter)})
+	}
+	browser := passwordStep(client, author)
+	earlier := passkeyOptions(browser, challenge)
+	later := passkeyOptions(browser, challenge)
+	answer(browser, earlier, 1).AssertUnprocessable().AssertInvalid("code")
+	// The refused answer ended the later ceremony, which its own answer then doesn't pass.
+	answer(browser, later, 1).AssertUnprocessable().AssertInvalid("code")
+	browser.Get("/admin/forge").AssertRedirect("/admin/login")
+
+	// Nor does another browser's ceremony, nor the one that a prefetch leaves out.
+	other := passwordStep(client, author)
+	passkeyOptions(other, challenge)
+	options := passkeyOptions(browser, challenge)
+	answer(other, options, 1).AssertUnprocessable()
+	browser.WithHeader("Purpose", "prefetch").Get(challenge + "?provider=passkey").AssertOK().AssertPropMissing("passkeyOptions")
+	answer(browser, options, 1).AssertRedirect("/admin")
+	browser.Get("/admin/forge").AssertOK()
+	author = tests.Staff(t, client.Context(), models.RoleAuthor)
+	if used := author.Passkeys.V[0].LastUsedAt; used == nil || !used.Equal(client.Now()) {
+		t.Errorf("the passkey was last used at %v", used)
+	}
+}
+
+func TestAPasskeyWhoseCounterDoesntGrowIsACopys(t *testing.T) {
+	client := tests.New(t).Freeze()
+	laptop, author := withPasskey(t, client, models.RoleAuthor)
+	answer := func(counter uint32) *webtest.Response {
+		browser := passwordStep(client, author)
+		return browser.PostJSON(challenge, map[string]string{
+			"provider": "passkey", "code": laptop.Get(t, client.Context(), passkeyOptions(browser, challenge), counter),
+		})
+	}
+	answer(5).AssertRedirect("/admin")
+	answer(5).AssertUnprocessable()
+	answer(4).AssertUnprocessable()
+	client.Travel(time.Minute)
+	answer(6).AssertRedirect("/admin")
+}
+
+func TestAPasskeyIsAddedOnceInTheBrowserThatAskedForItAndRemoved(t *testing.T) {
+	client := tests.New(t).Freeze()
+	laptop, author := withPasskey(t, client, models.RoleAuthor)
+	ctx := client.Context()
+	browser := tests.AsUser(client.NewBrowser(), author).From(profile).WithoutRedirects()
+	asked := func() jsontext.Value {
+		return browser.GetJSON(base + "/passkeys/create").AssertOK().JSON[jsontext.Value]()
+	}
+	add := func(browser *webtest.Client, device *halogentest.FakeAuthenticator, options jsontext.Value) *webtest.Response {
+		return browser.PostJSON(base+"/passkeys", map[string]string{"name": "Phone", "credential": device.Create(t, ctx, options)})
+	}
+	id := author.Passkeys.V[0].ID
+	browser.Get(profile).AssertOK().AssertProp("multiFactorAuthentication.passkeys.0.id", id).
+		AssertProp("multiFactorAuthentication.passkeys.0.name", "Work laptop")
+
+	add(browser, laptop, asked()).AssertUnprocessable().AssertInvalid("credential")
+	phone := halogentest.NewFakeAuthenticatorWithID([]byte("phone"))
+	options := asked()
+	add(tests.AsUser(client.NewBrowser(), author).WithoutRedirects(), phone, options).AssertUnprocessable()
+	add(browser, phone, options).AssertRedirect(profile)
+	client.Travel(time.Minute)
+	add(browser, halogentest.NewFakeAuthenticatorWithID([]byte("tablet")), options).AssertUnprocessable()
+
+	browser.DeleteJSON(base+"/passkeys/unknown", nil).AssertNotFound()
+	browser.DeleteJSON(base+"/passkeys/"+id, nil).AssertRedirect(profile)
+	author = tests.Staff(t, ctx, models.RoleAuthor)
+	if left := author.Passkeys.V; len(left) != 1 || left[0].Name != "Phone" {
+		t.Errorf("left the passkeys %v", left)
+	}
+	login := passwordStep(client, author)
+	login.PostJSON(challenge, map[string]string{"provider": "passkey", "code": laptop.Get(t, ctx, passkeyOptions(login, challenge), 1)}).AssertUnprocessable()
+	client.Travel(time.Minute)
+	browser.DeleteJSON(base+"/passkeys/"+author.Passkeys.V[0].ID, nil).AssertRedirect(profile)
+	client.Client.NewBrowser().WithoutRedirects().PostJSON("/admin/login", map[string]string{"email": author.Email, "password": "password"}).AssertRedirect("/admin")
+}
+
+func TestAPasskeyConfirmsThePasswordOncePerCeremony(t *testing.T) {
+	client := tests.New(t).Freeze()
+	laptop, author := withPasskey(t, client, models.RoleAuthor)
+	browser := tests.AsUser(client.NewBrowser(), author).WithoutRedirects()
+	const confirm = "/admin/confirm-password"
+	answer := map[string]string{"provider": "passkey", "code": laptop.Get(t, client.Context(), passkeyOptions(browser, confirm), 1)}
+	browser.PostJSON(confirm, answer).AssertRedirect("/admin")
+	browser.PostJSON(confirm, answer).AssertUnprocessable().AssertInvalid("code")
+	browser.PostJSON(confirm+"/codes", map[string]string{"provider": "passkey"}).AssertNotFound()
 }

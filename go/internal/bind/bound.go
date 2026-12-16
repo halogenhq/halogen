@@ -177,6 +177,9 @@ type Input struct {
 	// Format, when set, turns the column's value, as the record's JSON
 	// writes it, into the value that the form starts with.
 	Format func(stored jsontext.Value) (jsontext.Value, error)
+	// Canonical, when set, gives one text to the values of the column that
+	// engines write differently, such as a time with its fractional seconds.
+	Canonical func(stored jsontext.Value) (jsontext.Value, error)
 	// Link, when set, makes the field write a belongs-to-many relationship's
 	// join rows in place of a column.
 	Link *Link
@@ -202,6 +205,9 @@ type Input struct {
 	// Items, when set, makes the field a list of items, a repeater's or a
 	// builder's, each of which the write validates with its own form.
 	Items *Items
+	// Children, when set, makes the items a has-many relationship's related
+	// records, which a save writes in place of a column.
+	Children *Children
 	// Distinct is whether no two items of the list that holds the field may
 	// hold the same value.
 	Distinct bool
@@ -291,6 +297,12 @@ type Table struct {
 	// the model's full-text index covers, as a user who sees every column
 	// searches them.
 	FullText []string
+	// EngineText are the fields of the index of the model's search engine
+	// that an engine's search matches, by column.
+	EngineText []string
+	// The table's columns that search each of Searchable, "" for the table's
+	// own search.
+	searchedBy map[string][]string
 	// Individual are the columns that search on their own,
 	// ?search_columns[name]=, by name, each with what its search looks in.
 	Individual map[string]Searched
@@ -389,6 +401,18 @@ type LiveEvent struct {
 	Event broadcast.Event
 }
 
+// SearchIn makes the table's search look in the model's column for the
+// table's column named by, or for the table itself when by is "".
+func (t *Table) SearchIn(column, by string) {
+	if !slices.Contains(t.Searchable, column) {
+		t.Searchable = append(t.Searchable, column)
+	}
+	if t.searchedBy == nil {
+		t.searchedBy = map[string][]string{}
+	}
+	t.searchedBy[column] = append(t.searchedBy[column], by)
+}
+
 // Searched returns the columns that the table's search looks in, and how it
 // matches them. A full-text search whose index covers a column withheld
 // from the user matches as Contains does, since MySQL and MariaDB read an
@@ -439,8 +463,9 @@ func Columns(t reflect.Type) (nullable, text, enums []string) {
 
 // For returns the table as the user on ctx sees it, with the names of the
 // columns that their VisibleFor withholds from the user, which it leaves
-// out of its search, sorts, filters and rows. It is t when it withholds
-// none.
+// out of its search, sorts, filters and rows. A table that searches its
+// model's engine matches as Contains does for a user from whom it withholds
+// a column of the engine's index. It is t when it withholds none.
 func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 	var withheld []string
 	for name, visible := range t.VisibleFor {
@@ -459,7 +484,16 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 	out := func(name string) bool { return slices.Contains(withheld, name) }
 	narrowed := *t
 	narrowed.Sortable = slices.DeleteFunc(slices.Clone(t.Sortable), out)
-	narrowed.Searchable = slices.DeleteFunc(slices.Clone(t.Searchable), out)
+	narrowed.Searchable = slices.DeleteFunc(slices.Clone(t.Searchable), func(name string) bool {
+		by := t.searchedBy[name]
+		return out(name) || len(by) > 0 && !slices.ContainsFunc(by, func(name string) bool { return !out(name) })
+	})
+	// An engine matches a word in every text field of its index, so what it finds would tell the value of a withheld one.
+	if slices.ContainsFunc(t.EngineText, func(name string) bool {
+		return out(name) || slices.Contains(t.Searchable, name) && !slices.Contains(narrowed.Searchable, name)
+	}) {
+		narrowed.SearchMode = schema.SearchModeContains
+	}
 	narrowed.Individual = maps.Clone(t.Individual)
 	for _, name := range withheld {
 		delete(narrowed.Individual, name)
@@ -522,8 +556,9 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 // VisibleFor withholds columns from, as data: the columns, and of what the
 // user keeps, the filters and the groups by name, the constraints of the
 // query builders by their filter's name and the default group, and whether
-// the search looks in nothing the user may see. It is empty for a user who
-// sees every column.
+// the search looks in nothing the user may see, or matches as Contains does
+// in place of the table's mode, which would read a withheld column. It is
+// empty for a user who sees every column.
 type Withheld struct {
 	Columns      []string                  `json:"columns,omitempty"`
 	Filters      []string                  `json:"filters,omitempty"`
@@ -531,6 +566,7 @@ type Withheld struct {
 	Groups       []string                  `json:"groups,omitempty"`
 	DefaultGroup *schema.DefaultSort       `json:"defaultGroup,omitzero"`
 	Unsearchable bool                      `json:"unsearchable,omitzero"`
+	Contains     bool                      `json:"contains,omitzero"`
 }
 
 // Withheld returns what t's schema leaves out with columns, the columns that
@@ -541,6 +577,7 @@ func (t *Table) Withheld(columns []string) Withheld {
 	}
 	withheld := Withheld{Columns: columns, DefaultGroup: t.Schema.DefaultGroup}
 	withheld.Unsearchable = len(t.Searchable)+len(t.SearchRelated) == 0 && t.SearchQuery == nil
+	withheld.Contains = t.Schema.SearchMode != "" && t.Searched().Mode == schema.SearchModeContains
 	for _, filter := range t.Filters {
 		withheld.Filters = append(withheld.Filters, filter.Name)
 		if filter.Constraints != nil {
@@ -583,6 +620,9 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 	declared.DefaultGroup = w.DefaultGroup
 	if w.Unsearchable {
 		declared.Searchable, declared.SearchLabels = nil, nil
+	}
+	if w.Contains {
+		declared.SearchMode = ""
 	}
 
 	return declared
