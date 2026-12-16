@@ -385,11 +385,33 @@ export async function audit(page: Page, name: string, disabled: string[] = []) {
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
         .disableRules(disabled)
         .analyze();
-    const found = violations.map(
-        (violation) =>
-            `${violation.id} (${violation.impact}): ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
-    );
+    const found: string[] = [];
+    for (const { id, impact, nodes } of violations) {
+        const targets = nodes.map((node) => node.target.join(' '));
+        const broken = id === 'target-size' ? await uncovered(page, targets) : targets;
+        if (broken.length > 0) found.push(`${id} (${impact}): ${broken.join(', ')}`);
+    }
     expect(found, `axe finds no violation on ${name}`).toEqual([]);
+}
+
+/**
+ * Those of `targets`, selectors, that no pinned cell of their row covers in part: axe measures the part that shows,
+ * while the table scrolls the rest into view.
+ */
+function uncovered(page: Page, targets: string[]) {
+    return page.evaluate(
+        (targets) =>
+            targets.filter((target) => {
+                const element = document.querySelector(target)!;
+                const own = element.getBoundingClientRect();
+                const pinned = element.closest('tr')?.querySelectorAll(':scope > [data-pinned]') ?? [];
+                return ![...pinned].some((cell) => {
+                    const { left, right } = cell.getBoundingClientRect();
+                    return !cell.contains(element) && left < own.right && own.left < right;
+                });
+            }),
+        targets,
+    );
 }
 
 /**
