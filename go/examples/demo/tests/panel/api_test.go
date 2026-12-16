@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -132,7 +133,7 @@ func TestAWriteTokenWritesNothingThatThePolicyRefuses(t *testing.T) {
 	halogentest.AssertProblemStatus(t, api.WithHeader("If-Match", "*").Patch("posts", post.ID, map[string]any{"seo_title": "Not mine to edit"}), http.StatusForbidden)
 	path := forgeAPI + "/posts/" + strconv.FormatInt(post.ID, 10)
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.AuthorizationDenied) bool {
-		return e.Panel == "/admin" && e.Actor == fmt.Sprint(viewer.ID) && e.Method == http.MethodPatch && e.Path == path
+		return e.Panel == "/admin" && e.Actor == fmt.Sprint(viewer.ID) && e.Origin.Kind == schema.ActivityOriginKindAPI && e.Method == http.MethodPatch && e.Path == path
 	})
 	if after := client.Find[models.Post](post.ID); after.SEOTitle != nil && *after.SEOTitle == "Not mine to edit" {
 		t.Error("the viewer's token rewrote the post")

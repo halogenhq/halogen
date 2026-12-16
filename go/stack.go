@@ -272,7 +272,7 @@ func (p *panel) authorizeAccess(r *web.Request) error {
 // AuthorizationDenied is dispatched for a denial that a route answers with a toast too, which noteDenial marks.
 func (p *panel) admit(r *web.Request, next web.Next) *web.Response {
 	denied := func() {
-		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: auth.ID(r), Method: r.Method, Path: r.URL.Path})
+		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: auth.ID(r), Origin: OriginOf(r), Method: r.Method, Path: r.URL.Path})
 	}
 	if err := p.authorizeAccess(r); err != nil {
 		if web.StatusOf(err) == http.StatusForbidden {

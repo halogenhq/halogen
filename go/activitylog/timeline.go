@@ -187,8 +187,21 @@ func (l *Log[U]) batchSizes(ctx context.Context, panel string, rows []Entry) (ma
 	return sizes, nil
 }
 
+// A client shows by its name, never its token.
+func originFor(stored *db.JSON[halogen.Origin]) *schema.ActivityOrigin {
+	if stored == nil || !slices.Contains([]schema.ActivityOriginKind{schema.ActivityOriginKindMCP, schema.ActivityOriginKindAPI, schema.ActivityOriginKindAssistant}, stored.V.Kind) {
+		return nil
+	}
+	shown := &schema.ActivityOrigin{Kind: stored.V.Kind}
+	if stored.V.Client != "" {
+		shown.Client = &stored.V.Client
+	}
+
+	return shown
+}
+
 func entryFor[U auth.Authenticatable](ctx context.Context, p halogen.ActivityPanel[U], row Entry, pr *projection, actors map[string]*U, sizes map[string]int64) (schema.ActivityEntry, error) {
-	e := schema.ActivityEntry{ID: row.ID, Event: row.Event, Resource: row.Resource, RecordKey: row.RecordKey, CreatedAt: row.CreatedAt.UTC().Format(time.RFC3339Nano)}
+	e := schema.ActivityEntry{ID: row.ID, Event: row.Event, Origin: originFor(row.Origin), Resource: row.Resource, RecordKey: row.RecordKey, CreatedAt: row.CreatedAt.UTC().Format(time.RFC3339Nano)}
 	if row.UserID != nil && actors[*row.UserID] != nil {
 		actor, err := p.User(actors[*row.UserID])
 		if err != nil {

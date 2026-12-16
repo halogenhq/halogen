@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/httpapi"
 	"halogenhq.dev/halogen/internal/oauth"
+	"halogenhq.dev/halogen/schema"
 )
 
 const (
@@ -106,8 +107,9 @@ func (p *panel) authenticateAPI(r *web.Request, next web.Next) *web.Response {
 	if caller == nil {
 		return p.apiChallenge(r, "invalid_token", "The credential is unknown, expired or revoked: send a personal access token that works.")
 	}
+	r = r.WithContext(withOrigin(r.Context(), Origin{Kind: schema.ActivityOriginKindAPI, Client: caller.client, Token: caller.token}))
 	denied := func() {
-		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: caller.user.AuthIdentifier(), Method: r.Method, Path: r.URL.Path})
+		dispatch(r, AuthorizationDenied{Panel: p.path, Actor: caller.user.AuthIdentifier(), Origin: OriginOf(r), Method: r.Method, Path: r.URL.Path})
 	}
 	refusal := p.admits(r, caller.user)
 	if allowed, err := isAllowed(refusal); err != nil {

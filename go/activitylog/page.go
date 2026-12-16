@@ -180,6 +180,22 @@ func (page *listing[U]) reach(ctx context.Context, chunk []Entry) (map[string]ma
 	return result, nil
 }
 
+func actorName[U auth.Authenticatable](ctx context.Context, p halogen.ActivityPanel[U], entry schema.ActivityEntry) string {
+	name := entry.Actor.Name
+	switch origin := entry.Origin; {
+	case origin == nil:
+		return name
+	case origin.Kind == schema.ActivityOriginKindAPI:
+		return p.Message(ctx, "activity.via_api", map[string]string{"name": name})
+	case origin.Kind == schema.ActivityOriginKindAssistant:
+		return p.Message(ctx, "activity.via_assistant", map[string]string{"name": name})
+	case origin.Client == nil:
+		return name
+	default:
+		return p.Message(ctx, "activity.via", map[string]string{"name": name, "client": *origin.Client})
+	}
+}
+
 // Apply the offset only after policy checks: a hidden record must not shorten a page or tell that another follows.
 func (page *listing[U]) records(r *web.Request, l *Log[U], q *db.Query, number, size int64) (schema.Records, schema.RecordURLs, error) {
 	var rows []schema.ResourceRecord
@@ -233,7 +249,7 @@ read:
 			entry.RecordURL = link
 			item := row{ID: entry.ID, CreatedAt: stored.CreatedAt.UTC(), Event: entry.Event, Resource: entry.Resource, ResourceLabel: entry.ResourceLabel, RecordKey: entry.RecordKey, Label: entry.Label, Entry: entry}
 			if entry.Actor != nil {
-				item.Actor = &entry.Actor.Name
+				item.Actor = new(actorName(r, page.panel, entry))
 				item.UserID = stored.UserID
 			}
 			if entry.BatchSize != nil {
