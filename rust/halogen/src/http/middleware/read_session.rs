@@ -13,6 +13,7 @@ use serde_json::{Map, Value};
 
 use super::{BlockSession, request_user};
 use crate::PanelUser;
+use crate::macro_support::boxed;
 
 // The renderer sends it with a write and with a visit that the user starts on the page, such as a filter's. The browser
 // copies a write's headers to the page that its redirect leads to, which shows the write's toast and so takes it out of
@@ -37,7 +38,7 @@ impl Middleware for WriteSession {
         }
         request.extensions_mut().insert(Writes);
         match &self.0 {
-            Some(lock) => lock.handle(request, next).await,
+            Some(lock) => boxed(|| lock.handle(request, next)).await,
             None => Ok(next.run(request).await),
         }
     }
@@ -89,7 +90,7 @@ impl Middleware for ReadSession {
         match load(request, next).await {
             ControlFlow::Break(response) => Ok(response),
             ControlFlow::Continue((request, next)) => {
-                let mut response = read(request, next).await?;
+                let mut response = boxed(|| read(request, next)).await?;
                 forget_csrf_cookie(&mut response);
                 Ok(response)
             }
@@ -172,7 +173,7 @@ impl<U: PanelUser> Middleware for SessionLoaded<U> {
                 return Ok(next.run(request).await);
             }
             let Some(loaded) = loaded else {
-                return read(request, next).await;
+                return boxed(|| read(request, next)).await;
             };
             loaded.put((request, next));
             return pending().await;

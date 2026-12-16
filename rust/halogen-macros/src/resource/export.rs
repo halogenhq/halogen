@@ -367,7 +367,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         user: ::core::clone::Clone::clone(user),
                         export,
                     };
-                    ::laravel::queue::dispatch(plan).await?;
+                    ::halogen::macro_support::enqueue(::laravel::queue::dispatch(plan)).await?;
                     ::core::result::Result::Ok(())
                 })
             }

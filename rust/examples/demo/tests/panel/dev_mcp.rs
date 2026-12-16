@@ -9,7 +9,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 fn seeded() -> Application {
-    app::testing::configure().seed_once(app::seeders::database).create()
+    app::testing::seeded().create()
 }
 
 #[laravel::test(app = seeded)]

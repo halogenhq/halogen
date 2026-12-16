@@ -78,7 +78,13 @@ async fn a_writer_of_the_forge_alone_finds_no_trace_of_the_anvil(app: Applicatio
         } else {
             request.acting_as_past_challenge(&writer).await
         };
-        assert_eq!(response.status(), 404, "{method} {path}");
+        // MCP's endpoint takes a `POST` alone, under any title.
+        let expected = if path == mcp && method != Method::POST {
+            405
+        } else {
+            404
+        };
+        assert_eq!(response.status(), expected, "{method} {path}");
     }
     app.get("/admin/press/calendar")
         .acting_as_past_challenge(&writer)
