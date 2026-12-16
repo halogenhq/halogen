@@ -282,6 +282,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
     } = transactions;
     let take_version = &version.take;
     let edit_action_write = &saving.edit_action_write;
+    let creates_itself = saving.creates_itself;
     quote! {
         impl #write_target {
             /// Creates a record from `input`, as the create page writes it, or an import's row with
@@ -332,7 +333,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         #mutate_before_create
                         #before_create
                         let record = ::halogen::macro_support::boxed(|| trace.write(create_record(form, scope, user, using))).await?;
-                        tenant_created(&record).await?;
+                        tenant_created(&record, #creates_itself || using.is_some()).await?;
                         #sync_create
                         #write_create_children
                         let #extended_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
