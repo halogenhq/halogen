@@ -39,7 +39,13 @@ Give each resource, page and dashboard a `slug` of its own, so that every route 
 UploadResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another
 ```
 
-A fixed segment of the panel's own routes wins over a slug for the methods that the route takes, so the resource would lose those requests to the panel. Choose a slug outside the panel's own paths: signing in and the account (`logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation`), the panel's endpoints (`uploads`, `database-notifications`, `queued-runs`, `global-search`, `lang`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready`), the integrations (`mcp`, `oauth`, `access-tokens`, `ai-clients`), the login pages' slugs, and `activity` once the panel opens the Activity page. [Avoid reserved paths](../resources/labels-and-urls.md#avoid-the-panels-own-paths) lists them by area.
+A fixed segment of the panel's own routes wins over a slug for the methods that the route takes, so the resource would lose those requests to the panel. Choose a slug outside the panel's own paths:
+
+- Signing in and the account: `logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation`, and the slugs of the login, password reset and registration pages.
+- The panel's endpoints: `uploads`, `database-notifications`, `queued-runs`, `global-search`, `lang`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready`, and `activity` once the panel opens the Activity page.
+- The integrations: `api`, `mcp`, `oauth`, `access-tokens`, `ai-clients`.
+
+[Avoid reserved paths](../resources/labels-and-urls.md#avoid-the-panels-own-paths) lists them with the routes that take them.
 
 ### An empty label
 
@@ -117,7 +123,7 @@ the `low-stock` page's table lists the records of a model that the panel has no 
 the `products` resource's record page `shelf`'s `category_id` relates to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers
 ```
 
-A schema page's or a record page's relationship select, and a schema page's table of model records, read through the related model's resource. Register that resource on the panel.
+A schema page's or a record page's relationship select, and a schema page's table of model records, read through the related model's resource. Register that resource on the panel. A page's table over a `TableSource` reads its own rows and needs no resource; [Tables backed by a source](boot-tables.md#tables-backed-by-a-source) lists its checks.
 
 ### A relation manager of a model without a resource
 
@@ -193,7 +199,7 @@ Remove `create_option_form`, `create_option_form_with` and `edit_option_form` fr
 ProductResource's record page `actions` takes the path of one of the record's own routes: give it another slug
 ```
 
-A record's own routes take `edit`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients` under its key. Give the page another slug, such as `stock`.
+A record's own routes take `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients` under its key. Give the page another slug, such as `stock`.
 
 ### A record page's form that sends no state
 
@@ -221,7 +227,7 @@ SettingsPage's widget `shop-overview` is placed on a resource's page with `on`, 
 its widget `shop-overview` is placed on a resource's page with `on`, but the home dashboard shows each of the panel's widgets: drop the `on`
 ```
 
-`on` chooses which of a resource's List, Edit and View pages show a header or footer widget. Remove it from the widgets of a dashboard, a schema page and the panel.
+`on` chooses which of a resource's List, Edit and View pages show a header or footer widget, as [Add widgets to resource pages](../resources/widgets.md) shows. Remove it from the widgets of a dashboard, a schema page and the panel.
 
 ### A dashboard's widgets and the panel's
 
@@ -293,7 +299,7 @@ Remove the argument, or take the declaration out of its cluster. A nested resour
 the `orders` resource doesn't say whose its records are, in a panel whose tenants are `Store`: own them with `tenant = Store, tenant_ownership_relationship = ..`, or share them between every tenant with `without_tenant_scope`
 ```
 
-Declare the tenant that owns each resource's records, or share them between every tenant with `without_tenant_scope`.
+Declare the tenant that owns each resource's records, or share them between every tenant with `without_tenant_scope`. [Assign tenant ownership to records](../tenancy/ownership.md) compares the declarations.
 
 ### A tenant-owned resource in a panel without those tenants
 
@@ -405,7 +411,7 @@ its tenant domain `shop.example.com` isn't a host with one `{tenant}` label, suc
 its tenants answer on their own hosts, `{tenant}.example.com`, where `tenant_route_prefix` has no path to shape: drop it, and find the tenants by their model's route key, as `#[model(route_key = "slug")]` sets it
 ```
 
-Give the host one `{tenant}` label, remove the settings of the path's prefix, and find the tenants by their model's route key.
+Give the host one `{tenant}` label, remove the settings of the path's prefix, and find the tenants by their model's route key. [Serve tenants on their own domains](../tenancy/domains.md) sets one up.
 
 ### A subscription that nothing confirms
 
@@ -413,7 +419,7 @@ Give the host one `{tenant}` label, remove the settings of the path's prefix, an
 the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with `.tenant_billing_provider(provider)`
 ```
 
-Register a billing provider that confirms the subscription. The message also names each resource and page that requires one.
+Register a billing provider that confirms the subscription, as [Require a tenant subscription](../tenancy/billing.md) shows. The message also names each resource and page that requires one.
 
 ### A billing provider for another model
 
@@ -439,7 +445,7 @@ Choose a billing slug that no resource or page takes.
 OrderItemResource's slug `create` is one of its parent record's own routes: give it another
 ```
 
-Choose a slug outside the parent record's own routes, `create`, `edit`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients`, such as `items`.
+Choose a slug outside the parent record's own routes, such as `items`: `create`, `edit`, `action-modal`, `expansion`, `record-view`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients`.
 
 ### A nested resource under a nested resource
 
@@ -447,12 +453,12 @@ Choose a slug outside the parent record's own routes, `create`, `edit`, `columns
 ItemReviewResource nests under OrderItemResource, which is nested itself: nest it under a resource of its own
 ```
 
-The panel binds a nested resource's parent from a resource of its own, so a nested resource nests one level deep. Nest the resource under a resource that has its own pages, or show its records in a relation manager of the nested resource.
+The panel binds a nested resource's parent from a resource of its own, so a nested resource nests one level deep. Nest the resource under a resource that has its own pages, or show its records in a relation manager of the nested resource. [Nest a resource under its parent](../resources/nested-resources.md) shows the declaration.
 
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
 - How-to: [Add pages under a record](../resources/record-pages.md)
 - How-to: [Assign tenant ownership to records](../tenancy/ownership.md)
-- How-to: [Nest a resource under its parent](../resources/nested-resources.md)
+- How-to: [Add widgets to resource pages](../resources/widgets.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)

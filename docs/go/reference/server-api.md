@@ -20,9 +20,9 @@ The module is `halogenhq.dev/halogen`, and its root package is `halogen`. Each o
 | Package | Responsibility |
 |---|---|
 | `halogen` | Panel registration, resources, pages and integration with Laravel |
-| `react` | The renderer package and its embedded assets, which `Renderer(react.New())` chooses on the panel |
+| `react` | The renderer package and its embedded assets. `Renderer(react.New())` on the panel chooses it, and the panel registers it. |
 | `schema` | The versioned document types, shared props, page props, enums such as `Operation`, `Status`, `IconAlias` and `FileVisibility`, and `Nullable[T]` for values that distinguish absence from null |
-| `console` | Halogen's commands, which `console.New` registers as a package |
+| `console` | Halogen's commands, which `console.New[U]()` registers as a package |
 
 ## Server modules [#modules-of-halogen]
 
@@ -30,11 +30,11 @@ Each path below is relative to the module. Application code imports these public
 
 | Package | What to look up |
 |---|---|
-| `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |
-| `activitylog` | The database log and its entries |
 | `accounts` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |
-| `ai` | [Scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md) for AI clients |
-| `api` | [The panel's HTTP API](../integrations/http-api.md) and what each resource opens to it |
+| `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |
+| `activitylog` | `New` creates the [activity log](../resources/activity-log.md) over a table, with its entries, record timelines and the Activity page |
+| `ai` | [Scopes, grants and personal access tokens](../integrations/access.md), and the [OAuth server](../integrations/oauth.md), through which AI clients and scripts act as a user |
+| `api` | [The panel's HTTP API](../integrations/http-api.md), which `api.New` configures, and what each resource opens to it through `api.NewAccess` or `api.NewReadAccess` |
 | `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |
 | `databasenotifications` | `New` creates the storage for the [notification drawer](../notifications/index.md) |
 | `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `NewMessage` and `StoredMessage`, and `NewChannel` returns the notification channel that delivers their mentions and replies |
@@ -45,9 +45,9 @@ Each path below is relative to the module. Application code imports these public
 | `halogentest` | [Feature test helpers](../testing/index.md), the assertions of a list that `ReadList` returns, contract checks, event assertions, `AssertResourceBoots`, `ResourceSchema`, `AssertStoreConforms` and the [HTTP API's client](../testing/http-api.md) |
 | `i18n` | [Catalogs and labels](../panels/languages.md), `Words`, which a setter of shown text takes, the request's locale and [time zone](../panels/time-zones.md) |
 | `imports` | Column mapping and validation for imported records |
-| `mcp` | The panel's MCP server and what each resource opens to AI clients |
+| `mcp` | The panel's MCP server, which `mcp.New` configures, and what each resource opens to AI clients through `mcp.NewAccess` or `mcp.NewReadAccess` |
 | `navigation` | Groups, links, the navigation builder and [menu items](../panels/user-menu.md) |
-| `richcontent` | Rich-text blocks, mentions, merge tags and rendering |
+| `richcontent` | [Rich-text](../forms/rich-editor.md) blocks, mentions, merge tags, extensions and rendering |
 | `savedviews` | `New` creates the storage of saved list settings and the changes to them |
 | `table` | [Columns, filters and list controls](../tables/index.md) |
 | `tenancy` | [Store membership](../tenancy/set-up.md), `Key`, `URL` and `BillingProvider[T]` |
@@ -59,26 +59,31 @@ Each path below is relative to the module. Application code imports these public
 
 | Area | Entry points |
 |---|---|
-| Panel and appearance | `Panel`, `Renderer`, `NewColors`, `NewFormDefaults` |
+| Panel and appearance | `Panel`, `Renderer`, `NewColors`, `NewFont`, `NewTheme`, `NewThemeColor`, `NewSidebar`, `NewFormDefaults` |
 | Constructors for the panel's users | `For`, which returns `NewResource`, `NewRelationManager`, `NewHasOneRelationManager`, `NewRecordPage`, `NewSubNavigation`, `NewDashboard`, `NewRenderHook` and `CurrentPanel` |
-| Models and policies | `Resource`, `Policy`, `RelationManager` |
-| The panel's resources | `PanelResource`, which `Panel.Resources`, `Panel.ResourcesFunc`, `RenderHook.Resources` and `NavigationParentItem` take |
+| Models and policies | `Resource`, `Policy`, `PolicyAbility`, `PanelAbility`, `RelationManager` |
+| The panel's resources | `PanelResource`, which `Panel.Resources`, `Panel.ResourcesFunc`, `RenderHook.Resources` and `NavigationParentItem` take, and `ResourceAdditions` with `NewPanelColumn`, which `ResourcesFunc` adds to each resource |
 | Pages | `NewPage`, `RecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster` |
-| External records | `TableSource`, `NewStoreResource`, `StoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`, `Stored` |
+| External records | `TableSource`, `NewSourceTable`, `NewStoreResource`, `StoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`, `Stored` |
+| Global search | `GlobalSearchProvider`, which [`Panel.GlobalSearchProviders`](../resources/global-search.md) takes, and the `GlobalSearchGroup` and `GlobalSearchResult` that it answers |
 | Messages and live updates | `NewNotification`, `NewNotificationAction`, [write and broadcast events](events.md) |
-| Stores of optional features | `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore` |
-| Extensions | `Plugin`, `RenderHook`, `NewAssetModule`, `NewEmbeddedAssetModule` |
+| Stores of optional features | `ActivityLog`, `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore` |
+| AI and script access | `MCPServer`, `MCPAccess`, `APIServer` and `APIAccess`, which the `mcp` and `api` packages' constructors return, for `Panel.MCP`, `Panel.API`, `Resource.MCP` and `Resource.API` |
+| Extensions | `Plugin`, `PluginBooter`, `PluginInstaller`, `PluginSettings`, `PluginOf`, `RenderHook`, `HookPage`, `NewAssetModule`, `NewEmbeddedAssetModule`, `CustomElements`, `RendererID` |
+| Requests | `IsSessionReadOnly` |
 | Browser protections | `Directive` and its constants, such as `DirectiveImgSrc`, which [`Panel.ContentSecurityPolicy`](../deployment/csp.md) takes |
 
-`PanelResource[U]` is what a panel of users `U` lists. `NewResource` and `NewStoreResource` are the only ways to make one, and the method that carries `U` is unexported, so `Resources` refuses a resource of another user type at compile time. A `PanelResource` offers `Labels`, its slug and labels, which a plugin or a `ResourcesFunc` picks a resource out by.
+`PanelResource[U]` is what a panel of users `U` lists. `NewResource` and `NewStoreResource` are the only ways to make one, and the method that carries `U` is unexported, so `Resources` refuses a resource of another user type at compile time. A `PanelResource` offers `Labels`, its slug and [labels](../resources/labels-and-urls.md), which a plugin or a `ResourcesFunc` picks a resource out by.
 
 A `Resource` keeps its builder methods, its URL helpers (`IndexURL`, `CreateURL`, `EditURL`, `ViewURL`, their `In` forms, `ActionURL` and `RunURL`), `ScopedQuery`, `Under` and `Clone`. The panel reads everything else of it, such as its lists, finds, writes and policy checks, through methods of its own. A test reaches a resource's boot and schema through `halogentest.AssertResourceBoots` and `halogentest.ResourceSchema`.
 
-A table source lists rows, and a record store implements one interface per operation it offers. `StoreUpdater`, for one, receives the key, the version, the validated form data and the user, and returns a `Stored` that tells a save from a stale edit. `NewStoreResource` returns a `StoreResource`, whose setters are the ones a store serves: a query scope, soft deletes, global search, relation managers, exports, imports, tenant ownership and the other features that read a model's table aren't among them.
+A table source lists rows, and a [record store](../resources/record-stores.md) implements one interface per operation it offers. `StoreUpdater`, for one, receives the key, the version, the validated form data and the user, and returns a `Stored` that tells a save from a stale edit. `NewStoreResource` returns a `StoreResource`, whose setters are the ones a store serves: a query scope, soft deletes, global search, relation managers, exports, imports, tenant ownership and the other features that read a model's table aren't among them.
 
 ## The stores
 
-The store of each optional feature is an interface of the root package, which the panel's setter takes: `Discussions`, `CollaborationDrafts`, `DatabaseNotifications` and `SavedViews`. The package of the same name implements it over a database table, as `savedviews.New("saved_views")` does, and an application may pass its own implementation. A `DiscussionStore` of the application's own registers `discussions.NewChannel()` once, in its package or in `laravel.Options.NotificationChannels`, which lets the queue deliver the messages' notifications. A nil store, such as a `*savedviews.Views` that was never set, leaves its feature off.
+The store of each optional feature is an interface of the root package, which the panel's setter takes: `ActivityLog`, `Discussions`, `CollaborationDrafts`, `DatabaseNotifications` and `SavedViews`. The package of the same name implements it over a database table, as `savedviews.New("saved_views")` and `activitylog.New[models.User]("activity_log")` do, and an application may pass its own implementation. A `DiscussionStore` of the application's own registers `discussions.NewChannel()` once, in its package or in `laravel.Options.NotificationChannels`, which lets the queue deliver the messages' notifications. A nil store, such as a `*savedviews.Views` that was never set, leaves its feature off.
+
+The AI credentials are concrete types of `ai`: `Panel.AccessTokens` takes `ai.NewAccessTokens("halogen_access_tokens")`, and `Panel.OAuth` takes `ai.NewOAuthServer("halogen_oauth")`.
 
 ## Declarations and builders [#the-macros]
 

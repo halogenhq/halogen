@@ -10,15 +10,15 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Choose the driver in your application and match `DATABASE_URL` to it. The same resource can run on all four engines, with differences in search, ordering and write locks.
+Shop runs the same resources on four database engines. Your application picks the driver, and `DATABASE_URL` names the engine. Search, ordering and write locks differ from one engine to the next, as this page lists.
 
 ## Supported engines
 
-Halogen enables Laravel for Rust's database support. The application enables a driver feature. Shop uses PostgreSQL by default and offers `mysql` and `sqlite` features. Use the MariaDB URL scheme to select its dialect on the MySQL driver.
+Halogen names no driver. Your application enables Laravel for Rust's driver feature, and Halogen reads the connection's engine when it builds a query. Shop uses PostgreSQL by default and offers `mysql` and `sqlite` features. One driver serves MySQL and MariaDB: the `mariadb://` scheme picks MariaDB's dialect.
 
 | Engine | Versions exercised in CI | Laravel for Rust feature | Example connection |
 |---|---|---|---|
-| PostgreSQL | 15, 18 and 19 | `database-postgres` | `postgres://shop@localhost/shop` |
+| PostgreSQL | 15 and 19 | `database-postgres` | `postgres://shop@localhost/shop` |
 | MySQL | 8.4 and 9.7 | `database-mysql` | `mysql://shop@localhost/shop` |
 | MariaDB | 10.11 and 12.3 | `database-mysql` | `mariadb://shop@localhost/shop` |
 | SQLite | Bundled SQLite | `database-sqlite` | `sqlite://storage/app/database.sqlite?mode=rwc&journal_mode=wal` |
@@ -27,53 +27,57 @@ Halogen enables Laravel for Rust's database support. The application enables a d
 
 ### PostgreSQL
 
-Folded substring search needs `unaccent`. Import `Driver` and `Transaction` from `laravel::db`. The migration checks the transaction's driver so it can run on all four engines.
+A search that folds accents needs the `unaccent` extension. Shop's migration imports `Driver` and `Transaction` from `laravel::db` and checks the transaction's driver, so it runs on all four engines.
 
 ::include[../../../rust/examples/shop/docs/reference/src/databases.rs#reference/databases/1]{meta='title="database/migrations/000002_create_unaccent_extension.rs"'}
 
-For trigram search, install `pg_trgm`, supply the immutable wrapper `immutable_unaccent(text)` and create a GIN index on the same expression the query uses. For full text, match the index's text search configuration to the table's language.
+For trigram search, install `pg_trgm` and define the immutable wrapper `immutable_unaccent(text)`. Index the expression that the query uses, `immutable_unaccent(column)`, with a GIN index. For full-text search, match the index's text search configuration to the table's language.
 
 ### MySQL and MariaDB
 
-Use `utf8mb4` for searchable text. Build the full-text index over the searchable columns in declaration order. InnoDB full-text search needs committed rows.
+Use `utf8mb4` for searchable text. Build the `FULLTEXT` index over the searchable columns in their declaration order. InnoDB indexes committed rows alone, so a test that inserts and searches in one transaction can miss its own records.
 
 ### SQLite
 
-Use write-ahead logging for reads during writes. For [full-text search](../tables/search.md#fulltext), maintain an FTS5 table named `{table}_fts`. Configure the `unicode61` tokenizer with diacritic removal for accent matching.
+Use write-ahead logging, so reads go on during a write. For [full-text search](../tables/search.md#fulltext), keep an FTS5 table named `{table}_fts`. Give it the `unicode61` tokenizer with diacritic removal, so a search matches across accents.
 
 ## Search
 
-`Contains` remains the default at every table size. For case-sensitive identifiers, use `without_search_folding()`. A term can still match part of an identifier. The query treats wildcard characters in the search term literally.
+A table searches with `SearchMode::Contains` unless you [choose another mode](../tables/search.md#choose-a-search-mode), whatever its row count. A substring search reads `%` and `_` in the term as literal characters. For identifiers, `without_search_folding()` keeps case and accents, and the term still matches part of a value.
 
-| Engine | Default substring comparison | Without folding |
+| Engine | Default substring comparison | With `without_search_folding()` |
 |---|---|---|
-| PostgreSQL | `ILIKE` with `unaccent` on both operands | `LIKE` |
-| MySQL | `LIKE` with `utf8mb4_0900_ai_ci` | `utf8mb4_bin` |
-| MariaDB | `LIKE` with `utf8mb4_uca1400_ai_ci` | `utf8mb4_bin` |
-| SQLite | `LIKE` folds ASCII case only | `instr(column, term) > 0` |
+| PostgreSQL | `ILIKE` over `unaccent` of both operands | `LIKE` |
+| MySQL | `LIKE` in `utf8mb4_0900_ai_ci` | `LIKE` in `utf8mb4_bin` |
+| MariaDB | `LIKE` in `utf8mb4_uca1400_ai_ci` | `LIKE` in `utf8mb4_bin` |
+| SQLite | `LIKE`, which folds the case of ASCII letters alone | `instr(column, term) > 0` |
 
 | Mode | How it finds matches |
 |---|---|
-| `Contains` | Uses the substring comparison above. |
-| `Trigram` | Uses the indexed `immutable_unaccent(column)` expression on PostgreSQL and substring matching elsewhere. |
-| `FullText` | Uses PostgreSQL's `websearch_to_tsquery`, boolean `MATCH … AGAINST` on MySQL and MariaDB, or SQLite FTS5. |
-| `Engine` | Uses the model's search engine with Halogen's `search` feature. |
+| `Contains` | The substring comparison above. |
+| `Trigram` | The indexed `immutable_unaccent(column)` expression on PostgreSQL, and the substring comparison elsewhere. |
+| `FullText` | PostgreSQL's `websearch_to_tsquery`, boolean `MATCH … AGAINST` on MySQL and MariaDB, or SQLite's FTS5. Without a sort of the user's, results follow relevance. |
+| `Engine` | The model's search engine, with Halogen's `search` feature. The list keeps to the first 1,000 keys it returns. |
+
+A full-text table can't use `cursor_paginate()`, since the relevance order has no column for the cursor to follow. The panel refuses to boot with both.
 
 ## Sorting
 
-Text ordering has its own collation. Nulls sort last in both directions by default.
+Text sorts by its own collation, apart from search folding. Missing values sort last in both directions, and `sort_nulls(Nulls::First)` puts them first.
 
-| Engine | Default `Collation::CaseInsensitive` | `Collation::Binary` |
+| Engine | `Collation::CaseInsensitive`, the default | `Collation::Binary` |
 |---|---|---|
-| PostgreSQL | Database collation | `"C"` |
-| MySQL and MariaDB | Database collation | `utf8mb4_bin` |
-| SQLite | `NOCASE` for ASCII letters | Column collation |
+| PostgreSQL | The database's collation | `"C"` |
+| MySQL and MariaDB | The database's collation | `utf8mb4_bin` |
+| SQLite | `NOCASE`, which folds ASCII letters alone | The column's collation |
 
-This `OrderResource` requires the number on its form. Its table imports `Collation` and `Nulls` to set two independent ordering rules.
+A cursor-paginated table keeps the database's collation on SQLite too, since its cursor compares in it.
+
+This `OrderResource` requires the number on its form. Its table imports `Collation` and `Nulls` to set the two rules apart.
 
 ::include[../../../rust/examples/shop/docs/reference/src/databases.rs#reference/databases/2]{meta='title="src/admin/resources/orders.rs"'}
 
-Sorting by number uses binary order. Searching the number also preserves case because the column disables folding. Sorting by shipment time puts unshipped orders first.
+The number sorts in binary order, and its search keeps case, since the column turns folding off. The shipment time sorts unshipped orders first.
 
 An index holds nulls at the end where its engine sorts them: PostgreSQL puts them last going up and first going down, and the other engines the other way round. A sort that wants them there orders by the column alone. One that wants them at the other end orders first by whether the value is missing. These index parts hold each sort of a nullable column.
 
@@ -88,16 +92,17 @@ End the index with the key in the direction of the last level. MySQL, MariaDB an
 
 ## Concurrent saves
 
-A versioned save checks the stored record inside the write transaction. PostgreSQL, MySQL and MariaDB lock the row with `SELECT … FOR UPDATE`. SQLite takes the write lock as the transaction begins, so one save waits for the other before it reads.
+A versioned save checks the stored record inside the write's transaction. PostgreSQL, MySQL and MariaDB lock the row with `SELECT … FOR UPDATE`. SQLite takes the write lock as the transaction begins, so one save waits for the other before it reads.
 
-A competing save can then see the committed version and report a conflict. [Test the stale submission](../testing/resources.md#catch-a-stale-save) and use database constraints for rules involving multiple records.
+The second save then reads the committed version and reports a conflict. [Test the stale submission](../testing/resources.md#catch-a-stale-save), and keep a rule over several records in a database constraint.
 
 ## Tests on each engine
 
-Run The Forge's feature tests and HTTP cases with the driver you deploy. Point each run at a dedicated test database. Commit full-text fixtures before searching on InnoDB. Include accented terms and tied sort values so the tests exercise the engine's actual comparison rules.
+Run The Forge's feature tests and HTTP cases on the driver you deploy, each run against a database of its own. Commit full-text fixtures before you search them on InnoDB. Include accented terms and tied sort values, so the tests go through the engine's own comparison rules.
 
 ## See also
 
 - **How-to** [Deploy a panel](../deployment/deployment.md)
+- **How-to** [Search a table](../tables/search.md)
 - **Testing** [Set up tests](../testing/set-up.md)
 - **Explanation** [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)

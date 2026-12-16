@@ -22,7 +22,7 @@ Generate the saved-view model and its migration for your [resource lists](index.
 laravel halogen:install --saved-views
 ```
 
-The model derives `halogen::SavedViewStore` after its `#[model(..)]`, and `#[saved_view(user = User)]` names its owner, the panel's user model. The derive implements `halogen::store::SavedViewStore` with queries that each filter by the user's key. `Json<TableState>` holds the list's settings, and the other fields name the panel and the resource and keep the view's sharing and default.
+The model derives `halogen::SavedViewStore` after its `#[model(..)]`. The derive implements `halogen::store::SavedViewStore` with queries that each filter by the owner's key, and the owner is `crate::models::User`. When the panel's users are another model, name it with `#[saved_view(user = Member)]`. `Json<TableState>` holds the list's settings, and the other fields name the panel and the resource and keep the view's sharing and default.
 
 ::include[../../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/2]{meta='title="src/models/saved_view.rs"'}
 
@@ -42,7 +42,7 @@ When it saves or applies a view, Halogen drops the names that the table lacks. A
 
 Open **View** and use **Views** to save, overwrite, rename or delete a view. Your own views come first, then the shared ones, each group in alphabetical order.
 
-Each list takes one default. A visit without a query applies it before the query the browser remembers, and while you move through the list, your own choices, such as a cleared search, stay. In a list without a default, the panel's links to it carry the remembered query.
+Each list takes one default. A visit without a query applies it before the query that the browser remembers, and your own choices while you move through the list, such as a cleared search, stay. In a list without a default, the panel's links to it carry the remembered query.
 
 ## Share views with the team
 
@@ -50,7 +50,7 @@ On `OrderPolicy`, `view_any` admits the team, and the optional `share_views`, wh
 
 ::include[../../../rust/examples/shop/docs/tables/src/saved_views.rs#tables/saved-views/4]{meta='title="src/models/order.rs"'}
 
-Colleagues apply a shared view or save their own copy of it, and only its owner changes it: a change to another user's view is a `404`. On a panel with tenants, a view is shared within its tenant, and follows the tenant's key when its slug changes.
+Colleagues apply a shared view or save their own copy of it, and only its owner changes it: a change to another user's view answers `404`. On a panel with tenants, a view is shared within its tenant, and follows the tenant's key when its slug changes.
 
 ## Leave a list without views
 
