@@ -16,9 +16,9 @@
 //! cases of `conformance/http` against the host. With the `testing` feature, `FakeIdentityProvider`
 //! signs the ID-JAGs of enterprise-managed authorization, and with `passkeys` too,
 //! `FakeAuthenticator` answers the passkeys' ceremonies. A plugin crate, which has no application of
-//! its own, checks its plugin with [`assert_plugin_conforms_in`] in a panel of any ID and tenant, and
-//! runs its feature tests in [`plugin_app`] as a [`FixtureUser`], and a theme crate checks its theme
-//! with [`assert_theme_conforms`].
+//! its own, checks its plugin with [`assert_plugin_conforms`], or with [`assert_plugin_conforms_in`] as
+//! a panel of any ID and tenant adds it, and runs its feature tests in [`plugin_app`] as a
+//! [`FixtureUser`], and a theme crate checks its theme with [`assert_theme_conforms`].
 //!
 //! The [`prelude`] brings the traits whose methods the tests call, as the framework's own test
 //! prelude does, and [`FormData`]; the types and the functions are imported by their path:

@@ -1270,8 +1270,8 @@ mod tests {
             loaded(Panel::new(any_user::<User>).renderer::<Other>()),
             ["/build/fallback-elements.js"]
         );
-        assert_plugin_conforms::<User, Fallback, Fixture>();
-        assert_plugin_conforms::<User, Fallback, Other>();
+        assert_plugin_conforms::<User, Fixture>(Fallback::<Full>::default());
+        assert_plugin_conforms::<User, Other>(Fallback::<Full>::default());
     }
 
     #[test]
@@ -1389,9 +1389,9 @@ mod tests {
 
     #[test]
     fn a_plugin_of_custom_elements_or_of_no_component_conforms_on_any_renderer() {
-        assert_plugin_conforms::<User, Reports<Elements>, Fixture>();
-        assert_plugin_conforms::<User, Reports<Elements>, Other>();
-        assert_plugin_conforms::<User, SchemaOnly, Fixture>();
+        assert_plugin_conforms::<User, Fixture>(Reports::<Elements>::default());
+        assert_plugin_conforms::<User, Other>(Reports::<Elements>::default());
+        assert_plugin_conforms::<User, Fixture>(SchemaOnly);
     }
 
     #[test]

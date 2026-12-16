@@ -9,7 +9,7 @@ mod check_plugin {
 
     #[test]
     fn stock_alerts_conforms() {
-        assert_plugin_conforms::<User, StockAlerts, React>();
+        assert_plugin_conforms::<User, React>(StockAlerts::default());
     }
     //#endregion testing/extensions/1
 }
@@ -48,7 +48,8 @@ mod check_plugin_panel_own {
     fn the_banner_conforms_in_the_suppliers_panel() {
         let panel = Panel::new(any_user::<User>)
             .id::<Suppliers>()
-            .path("/suppliers");
+            .path("/suppliers")
+            .plugin::<MaintenanceBanner>();
         assert_plugin_conforms_in::<MaintenanceBanner, React, _, _>(panel);
     }
     //#endregion testing/extensions/2

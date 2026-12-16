@@ -13,7 +13,7 @@ use laravel::testing::prelude::*;
 
 #[test]
 fn stock_alerts_conforms() {
-    assert_plugin_conforms::<User, StockAlerts, React>();
+    assert_plugin_conforms::<User, React>(StockAlerts::default());
 }
 
 /// The active products with fewer than 10 units, fewest first: one with 3 and the seed's

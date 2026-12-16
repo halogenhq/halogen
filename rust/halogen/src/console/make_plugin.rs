@@ -669,7 +669,7 @@ mod tests {
             "//! The Redirects plugin conforms to the panel's plugin contract, which the panel's boot checks.\n\nuse \
              app::admin::plugins::Redirects;\nuse app::models::User;\nuse \
              halogen::testing::assert_plugin_conforms;\nuse support::renderer::Fixture;\n\n#[test]\nfn \
-             redirects_conforms() {\n    assert_plugin_conforms::<User, Redirects, Fixture>();\n}\n"
+             redirects_conforms() {\n    assert_plugin_conforms::<User, Fixture>(Redirects);\n}\n"
         );
         assert_eq!(
             make(&project.0, &renderer, "Redirects", None, false, false).unwrap_err(),
@@ -757,7 +757,7 @@ mod tests {
         for line in [
             "use halogen_link_checker::LinkChecker;",
             "use support::renderer::Fixture;",
-            "assert_plugin_conforms::<FixtureUser, LinkChecker, Fixture>();",
+            "assert_plugin_conforms::<FixtureUser, Fixture>(LinkChecker);",
             "plugin_app(env!(\"CARGO_MANIFEST_DIR\"), panel)",
             "app.get(\"/vendor/link-checker/link-checker.js\").await.assert_ok();",
         ] {
@@ -1130,7 +1130,7 @@ mod tests {
         assert!(
             project
                 .read("tests/link_checker_plugin.rs")
-                .contains("assert_plugin_conforms::<User, LinkChecker, Fixture>();")
+                .contains("assert_plugin_conforms::<User, Fixture>(LinkChecker);")
         );
         assert!(!notes.iter().any(|note| matches!(note, Note::Warn(_))), "{notes:?}");
 

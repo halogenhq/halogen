@@ -32,7 +32,7 @@ type Redirects = halogen_redirects::Redirects<PostResource>;
 
 #[test]
 fn the_redirects_plugin_conforms() {
-    assert_plugin_conforms::<User, Redirects, React>();
+    assert_plugin_conforms::<User, React>(Redirects::default().cluster::<WebsiteCluster>());
 }
 
 #[test]
