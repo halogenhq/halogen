@@ -1,11 +1,17 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/model"
+)
 
 // Publication is a title of the publisher: The Forge, and its sister title
 // The Anvil. Its staff belong to it through the publication_user table, and
 // the panels find it by its slug, as /admin/forge.
 type Publication struct {
+	model.Model
+
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 	Slug string `json:"slug"`

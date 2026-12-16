@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/schema"
 )
@@ -108,6 +109,8 @@ func (v Visibility) Description() string {
 // Post is an article of the magazine, from pitch to publication. The slug is
 // never a form field: the hooks keep it in sync with the title.
 type Post struct {
+	model.Model
+
 	ID int64 `json:"id"`
 	// PublicationID is the title that the post belongs to.
 	PublicationID int64 `json:"publication_id"`

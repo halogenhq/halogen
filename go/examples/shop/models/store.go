@@ -10,6 +10,8 @@ import (
 
 // Store is a shop with its own team.
 type Store struct {
+	model.Model
+
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
 	Slug      string    `json:"slug"`

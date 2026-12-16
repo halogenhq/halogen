@@ -1,10 +1,16 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/model"
+)
 
 // Tag is a topic that posts are tagged with, through the post_tag join table,
 // curated by the editors from a post.
 type Tag struct {
+	model.Model
+
 	ID int64 `json:"id"`
 	// PublicationID is the title that the tag belongs to.
 	PublicationID int64  `json:"publication_id"`

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 )
 
 // Status is the HTTP status that the website answers an old link with.
@@ -54,6 +55,8 @@ func (s Status) Label() string {
 // post's before its title, and with it its slug, changed. The plugin keeps
 // one for each rename, and editors add their own.
 type Redirect struct {
+	model.Model
+
 	ID int64 `json:"id"`
 	// PostID is the key of the post whose old link it is, when a rename made
 	// it.

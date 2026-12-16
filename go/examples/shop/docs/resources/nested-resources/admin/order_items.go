@@ -48,7 +48,7 @@ func OrderItems(orders *halogen.Resource[models.Order, models.User]) *halogen.Re
 		ParentResource(orders, func(i *models.OrderItem) **models.Order { return &i.Order }).
 		NavigationLabel("Items").
 		ParentNavigationBadgeFunc(func(ctx context.Context, _ *models.User, order *models.Order) (*schema.NavigationBadge, error) {
-			lines, err := model.Related[models.OrderItem](order, "items").Count(ctx)
+			lines, err := model.Related[models.OrderItem](order).Count(ctx)
 			if err != nil || lines == 0 {
 				return nil, err
 			}

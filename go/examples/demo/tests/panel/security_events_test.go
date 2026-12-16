@@ -4,13 +4,16 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 
 	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
+	"go.laravel.com/notificationtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -107,4 +110,35 @@ func TestFailedLoginsFromOneAddressAreThrottledWhateverTheirLogin(t *testing.T) 
 	if logged := events.Dispatched[halogen.LoggedIn](); len(logged) != 0 {
 		t.Errorf("the throttled login logged in: %+v", logged)
 	}
+}
+
+func TestStaffHearOnceOfAPasswordGuessedAtEitherLogin(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	notifications := notificationtest.New(client)
+	author, moderator := tests.Staff(t, ctx, models.RoleAuthor), tests.Staff(t, ctx, models.RoleModerator)
+
+	for _, guessed := range []struct{ path, email, ip string }{
+		{"/login", author.Email, "203.0.113.7"},
+		{"/admin/login", moderator.Email, "203.0.113.8"},
+		{"/login", "nobody@example.com", "203.0.113.9"},
+	} {
+		guest := client.Client.NewBrowser().WithIP(guessed.ip)
+		for range 5 {
+			guest.PostJSON(guessed.path, map[string]any{"email": guessed.email, "password": "guess"}).
+				AssertInvalidMessage("email", "credentials")
+		}
+		// The right password waits too, and a second attempt sends no second warning.
+		for range 2 {
+			guest.PostJSON(guessed.path, map[string]any{"email": strings.ToUpper(guessed.email), "password": "password"}).
+				AssertInvalidMessage("email", "again in")
+		}
+	}
+
+	for member, ip := range map[*models.User]string{author: "203.0.113.7", moderator: "203.0.113.8"} {
+		halogentest.AssertDatabaseNotificationSent[*halogen.Notification](t, notifications, member, func(n schema.Notification) bool {
+			return n.Title == "Your login was held off" && n.Body != nil && strings.Contains(*n.Body, ip)
+		})
+	}
+	notifications.AssertSentTimes[*halogen.Notification](2)
 }

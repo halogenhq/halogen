@@ -7,11 +7,14 @@ package models
 import (
 	"time"
 
+	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 )
 
 // Product is something the shop sells.
 type Product struct {
+	model.Model
+
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 	// SKU is the stock-keeping unit that the warehouse labels the product

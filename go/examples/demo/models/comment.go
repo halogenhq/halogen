@@ -1,6 +1,10 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/model"
+)
 
 // CommentStatus is where a comment is in the moderation queue.
 type CommentStatus string
@@ -29,6 +33,8 @@ func (s CommentStatus) Label() string {
 // Comment is a reader's comment on a post, written on the website and
 // moderated in the panel.
 type Comment struct {
+	model.Model
+
 	ID          int64  `json:"id"`
 	PostID      int64  `json:"post_id"`
 	AuthorName  string `json:"author_name"`
