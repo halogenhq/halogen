@@ -22,6 +22,15 @@ import (
 // Meetups run on Hanoi time, whatever the organiser's own zone.
 const meetupZone = "Asia/Ho_Chi_Minh"
 
+var meetupLanguages = []schema.SelectOption{
+	form.Option("vi", "Vietnamese"),
+	form.Option("en", "English"),
+	form.Option("zh", "Chinese"),
+	form.Option("ja", "Japanese"),
+	form.Option("ko", "Korean"),
+	form.Option("fr", "French"),
+}
+
 // Meetups is the magazine's talks, workshops and socials, at a venue or
 // online, which every title shares and the community team runs.
 func Meetups() *Resource[models.Meetup] {
@@ -39,15 +48,32 @@ func Meetups() *Resource[models.Meetup] {
 			return form.New(
 				form.NewTextInput(&m.Title).Required().MaxLength(255).ColumnSpanFull(),
 				form.NewToggleButtons(&m.Kind).
-					Options(form.Option("talk", "Talk"), form.Option("workshop", "Workshop"), form.Option("social", "Social")).
+					EnumOptions(models.MeetupKinds...).
+					Colors(byValue(models.MeetupKinds, models.MeetupKind.Color)).
+					Icons(byValue(models.MeetupKinds, models.MeetupKind.Icon)).
 					Default(models.MeetupKindTalk).
 					Grouped(),
-				// Venues book their rooms by the quarter hour.
-				form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).
-					Label("When").
-					Timezone(meetupZone).
-					MinutesStep(15).
-					ColumnSpanFull(),
+				// Masterclasses are by invitation: the form shows the level but
+				// can't choose it.
+				form.NewSelect(&m.Level).
+					Options(form.Option(string(models.LevelOpen), "Open to all")).
+					OptionGroups(
+						form.OptionGroup("Hands-on", levelOption(models.LevelBeginner), levelOption(models.LevelIntermediate)),
+						form.OptionGroup("Deep dives", levelOption(models.LevelAdvanced), levelOption(models.LevelMasterclass)),
+					).
+					DisabledOptionsFunc(func(level string) bool { return level == string(models.LevelMasterclass) }),
+				form.NewGroup().Columns(2).ColumnSpanFull().Schema(
+					// Venues book their rooms by the quarter hour.
+					form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).
+						Label("When").
+						Timezone(meetupZone).
+						MinutesStep(15).
+						ColumnSpanFull(),
+					form.NewDateTimePicker(&m.RegistrationClosesAt).
+						Timezone(meetupZone).
+						BeforeOrEqual(&m.StartsAt).
+						HelperText("Registration closes by the start."),
+				),
 				form.NewToggle(&m.Online).Default(false),
 				form.NewSelect(&m.VenueID).
 					Relationship(&m.Venue, "name").
@@ -58,10 +84,81 @@ func Meetups() *Resource[models.Meetup] {
 					// from the meetup.
 					CreateOptionForm().
 					EditOptionForm().
+					HiddenWhen(form.Field(&m.Online).IsTrue()).
+					ProhibitedIf(&m.Online, true).
 					// A meetup fills the room it is in, and the organiser
 					// can still lower the capacity for a smaller event.
 					AfterStateUpdated(fillCapacity(m)),
+				form.NewGroup().VisibleWhen(form.Field(&m.Online).IsTrue()).ColumnSpanFull().Schema(
+					// The organiser checks the stream answers before sharing
+					// its address.
+					form.NewCallout("Online meetups are recorded").
+						Description("Attendees agree to the recording when they join the stream.").
+						Status(schema.StatusInfo).
+						FooterActions(action.NewFormAction(TestStream{})),
+					form.NewTextInput(&m.StreamURL).
+						Label("Stream URL").
+						URL().
+						StartsWith("https://").
+						ValidationAttribute("stream address").
+						Required(),
+				),
+				// The RTMP key is written, never sent back to the browser, and
+				// masked in write events.
+				form.NewTextInput(&m.StreamKey).
+					Password().
+					Revealable().
+					MaxLength(255).
+					VisibleWhen(form.Field(&m.Online).IsTrue().And(form.Field(&m.StreamURL).Filled())).
+					ColumnSpanFull(),
 				form.NewTextInput(&m.Capacity).MinValue(1).Placeholder("Unlimited"),
+				// Sponsors' seats come out of the room's capacity, which an
+				// unlimited meetup lacks.
+				form.NewTextInput(&m.ReservedSeats).
+					MinValue(0).
+					LTE(&m.Capacity).
+					VisibleWhen(form.Field(&m.Capacity).Filled()),
+				// The organiser sees at once when the sponsors' seats leave none
+				// for public registration.
+				form.NewCallout("Sponsors hold every seat").
+					Description("Public registration has no seats left until the capacity grows.").
+					Status(schema.StatusWarning).
+					VisibleWhen(form.Field(&m.ReservedSeats).GTEField(form.Field(&m.Capacity))).
+					ColumnSpanFull(),
+				form.NewSelect(&m.Paid).Boolean().Label("Paid entry").Default(false),
+				form.NewTextInput(&m.Price).
+					Money("VND").
+					MinValue(10_000).
+					MultipleOf(1_000).
+					RequiredWhen(form.Field(&m.Paid).IsTrue()).
+					DisabledWhen(form.Field(&m.Paid).IsTrue().Not()).
+					ProhibitedUnless(&m.Paid, true),
+				form.NewFieldset("Discovery").WithoutBorder().ColumnSpanFull().Schema(
+					// Topics read as the website's hashtags: one word each,
+					// split as they're typed.
+					form.NewTagsInput(&m.Topics).
+						Suggestions("rust", "laravel", "react", "postgres", "ai").
+						TagPrefix("#").
+						SplitKeys(schema.SplitKeySpace, schema.SplitKeyComma).
+						Color(schema.ColorInfo).
+						MaxItems(6).
+						TagRules(rule.AlphaDash, rule.Max(30)),
+					form.NewSeparatedTagsInput(&m.Keywords, ",").HelperText("The event page's meta keywords."),
+				),
+				form.NewSelect(&m.Languages).
+					Options(meetupLanguages...).
+					Multiple().
+					Searchable().
+					MinItems(1).
+					MaxItems(3).
+					// The first language is the one the meetup is held in.
+					Reorderable().
+					Default([]string{"vi"}),
+				form.NewCheckboxList(&m.Audiences).
+					EnumOptions(models.Audiences...).
+					Descriptions(byValue(models.Audiences, models.Audience.Description)).
+					Columns(2).
+					BulkToggleable(),
 				// The website shows the blurb, so its images keep their public
 				// URLs, and it links the chapter's calendar feed for
 				// subscribers' calendar apps.
@@ -113,7 +210,7 @@ func Meetups() *Resource[models.Meetup] {
 		// Most meetups come back monthly, so an organiser plans the next
 		// one from this one: the same meetup a month later, without this
 		// month's slides.
-		RecordActions(action.NewRecordAction(UploadSlides{}), action.NewActionGroup(action.NewEditAction(), nextMonth(), action.NewDeleteAction())).
+		RecordActions(action.NewRecordAction(AddSpeakers{}), action.NewRecordAction(UploadSlides{}), action.NewActionGroup(action.NewEditAction(), nextMonth(), action.NewDeleteAction())).
 		ToolbarActions(action.NewBulkAction(AddSpeakersToSelected{}), action.NewDeleteBulkAction())
 }
 
@@ -219,6 +316,21 @@ func agenda(m *models.Meetup) *form.Repeater {
 		MaxItems(12).
 		Cloneable().
 		ColumnSpanFull()
+}
+
+func levelOption(level models.Level) schema.SelectOption {
+	return form.Option(string(level), level.Label())
+}
+
+// byValue gives each of values what of says of it, keyed as a field's
+// colors, icons and descriptions are.
+func byValue[E ~string, V any](values []E, of func(E) V) map[string]V {
+	keyed := make(map[string]V, len(values))
+	for _, value := range values {
+		keyed[string(value)] = of(value)
+	}
+
+	return keyed
 }
 
 func fillCapacity(m *models.Meetup) func(ctx context.Context, state *form.State) error {
