@@ -152,7 +152,8 @@ async fn an_attach_that_loses_a_race_finds_the_tag_attached(app: Application) ->
         .tenant(&forge)
         .relation_manager::<PostResource, TagsRelationManager>(post.id);
 
-    // Another editor's attach locks the tag, which this one finds unlinked and waits for, and links it first.
+    // Another editor's attach locks the tag, which this one finds unlinked and waits for, and links it first. Its
+    // wait leaves this request, in a debug build, the time to reach the lock.
     let locked = Notify::new();
     let theirs = db::transaction(async |_| {
         Tag::query()
@@ -161,7 +162,7 @@ async fn an_attach_that_loses_a_race_finds_the_tag_attached(app: Application) ->
             .first_or_fail()
             .await?;
         locked.notify_one();
-        task::sleep(500.milliseconds()).await;
+        task::sleep(2.seconds()).await;
         post.tags().attach([&rust]).await?;
         Ok(())
     });
