@@ -13,7 +13,6 @@ import (
 	"iter"
 	"net/http"
 	"path"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -103,7 +102,7 @@ func (e *queuedExport) file() string {
 }
 
 // The policy is checked before anything else is read.
-func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Response {
+func (r *Resource[M, U]) storeExport(p *panel, req *web.Request) *web.Response {
 	if err := r.authorizeExport(req); err != nil {
 		return web.Fail(err)
 	}
@@ -148,7 +147,7 @@ func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Respons
 	}
 	if first {
 		run := queuedExport{ID: str.ULID(), Origin: at, Request: body, Columns: sheet.Names(), Extension: format.Extension()}
-		if _, err := queue.Dispatch(req, exportPlan[U]{Export: run, User: auth.User[U](req)}); err != nil {
+		if _, err := queue.Dispatch(req, p.jobs.exportPlan(run, p.users.Current(req))); err != nil {
 			_, released := lock.Release(req)
 			return web.Fail(errors.Join(err, released))
 		}
@@ -184,7 +183,7 @@ func exportStartKey(at origin, body exportRequest) string {
 	return fmt.Sprintf("halogen.exports.start:%x", asked)
 }
 
-func (r *Resource[M, U]) chooseExport(ctx context.Context, p *Panel[U], body exportRequest) (bind.Sheet, bind.ExportFormat, error) {
+func (r *Resource[M, U]) chooseExport(ctx context.Context, p *panel, body exportRequest) (bind.Sheet, bind.ExportFormat, error) {
 	format, ok := r.export.Format(body.Format)
 	if !ok {
 		return nil, nil, exportInvalid("format", p.trans(ctx, "exports.format.unknown", nil))
@@ -327,7 +326,7 @@ func keyOf(value jsontext.Value) string {
 	return string(value)
 }
 
-func (r *Resource[M, U]) streamExport(p *Panel[U], req *web.Request) *web.Response {
+func (r *Resource[M, U]) streamExport(p *panel, req *web.Request) *web.Response {
 	if !req.HasValidSignature() {
 		return web.Abort(http.StatusForbidden)
 	}
@@ -366,7 +365,7 @@ func (r *Resource[M, U]) streamExport(p *Panel[U], req *web.Request) *web.Respon
 	}).WithHeader("Content-Type", format.ContentType())
 }
 
-func (r *Resource[M, U]) downloadExport(p *Panel[U], req *web.Request) *web.Response {
+func (r *Resource[M, U]) downloadExport(p *panel, req *web.Request) *web.Response {
 	if r.export == nil {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -403,16 +402,16 @@ func (r *Resource[M, U]) downloadExport(p *Panel[U], req *web.Request) *web.Resp
 // answers that it expired, even before Prune deletes it. A retention that
 // isn't positive fails the panel's boot.
 func (p *Panel[U]) ExportsRetention(retention time.Duration) *Panel[U] {
-	p.checks.sets("ExportsRetention")
+	p.engine.checks.sets("ExportsRetention")
 	if retention <= 0 {
-		p.checks.problem(fmt.Errorf("the exports' retention %s isn't positive", retention))
+		p.engine.checks.problem(fmt.Errorf("the exports' retention %s isn't positive", retention))
 	}
-	p.exportsRetention = retention
+	p.engine.exportsRetention = retention
 
 	return p
 }
 
-func (p *Panel[U]) retention() time.Duration {
+func (p *panel) retention() time.Duration {
 	if p.exportsRetention == 0 {
 		return defaultExportsRetention
 	}
@@ -421,7 +420,7 @@ func (p *Panel[U]) retention() time.Duration {
 }
 
 // Inertia's error page shows a 410 by its reason alone, so the panel renders its own.
-func (p *Panel[U]) expired(ctx context.Context, id string) *web.Response {
+func (p *panel) expired(ctx context.Context, id string) *web.Response {
 	written, err := ulid.Parse(id)
 	if err != nil || date.Now(ctx).Sub(written.Timestamp()) <= p.retention() {
 		return nil
@@ -443,6 +442,10 @@ func (p *Panel[U]) expired(ctx context.Context, id string) *web.Response {
 // retention, too. The panel runs it every hour on the application's
 // schedule, and halogen:prune at once.
 func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
+	return p.engine.Prune(ctx)
+}
+
+func (p *panel) Prune(ctx context.Context) (int, error) {
 	deleted, err := files.Prune(ctx, p.files())
 	if err != nil {
 		return deleted, err
@@ -495,7 +498,7 @@ func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 }
 
 // Panels may share the disk, so each reads only its own directories.
-func (p *Panel[U]) transferDirectories(ctx context.Context, storage files.Storage) ([]string, error) {
+func (p *panel) transferDirectories(ctx context.Context, storage files.Storage) ([]string, error) {
 	disk := storage.Use(ctx)
 	var directories []string
 	for owner, err := range disk.Directories(ctx, filesDirectory) {
@@ -534,7 +537,7 @@ func importsIn(ctx context.Context, storage files.Storage, directories []string)
 	return imports, nil
 }
 
-func (p *Panel[U]) schedulePrune(app *laravel.Registrar) {
+func (p *panel) schedulePrune(app *laravel.Registrar) {
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
 		s.Call("halogen:"+p.id+":prune", func(ctx context.Context) error {
 			_, err := p.Prune(ctx)
@@ -553,7 +556,7 @@ func isAlphanumeric(text string) bool {
 	return true
 }
 
-func (r *Resource[M, U]) exportFiles(p *Panel[U]) files.Storage {
+func (r *Resource[M, U]) exportFiles(p *panel) files.Storage {
 	if r.export != nil && r.export.Disk != "" {
 		return files.Storage{Disk: r.export.Disk}
 	}
@@ -561,7 +564,7 @@ func (r *Resource[M, U]) exportFiles(p *Panel[U]) files.Storage {
 	return p.files()
 }
 
-func (r *Resource[M, U]) planExport(ctx context.Context, p *Panel[U], export *queuedExport) error {
+func (r *Resource[M, U]) planExport(ctx context.Context, p *panel, export *queuedExport) error {
 	if err := r.authorizeExport(ctx); err != nil {
 		return err
 	}
@@ -593,7 +596,7 @@ func (r *Resource[M, U]) planExport(ctx context.Context, p *Panel[U], export *qu
 	return nil
 }
 
-func (r *Resource[M, U]) writeExportRange(ctx context.Context, p *Panel[U], export *queuedExport, index int) error {
+func (r *Resource[M, U]) writeExportRange(ctx context.Context, p *panel, export *queuedExport, index int) error {
 	if err := r.authorizeExport(ctx); err != nil {
 		return err
 	}
@@ -645,7 +648,7 @@ func (r *Resource[M, U]) frozenSheet(ctx context.Context, export *queuedExport) 
 }
 
 // The parts go last, so a retry after the notification only deletes them.
-func (r *Resource[M, U]) finishExport(ctx context.Context, p *Panel[U], export *queuedExport) error {
+func (r *Resource[M, U]) finishExport(ctx context.Context, p *panel, export *queuedExport) error {
 	if err := r.authorizeExport(ctx); err != nil {
 		return err
 	}
@@ -714,7 +717,7 @@ func (r *Resource[M, U]) finishExport(ctx context.Context, p *Panel[U], export *
 	return disk.DeleteDirectory(ctx, export.work())
 }
 
-func failExport[U auth.Authenticatable](ctx context.Context, p *Panel[U], resource transfers[U], export *queuedExport) error {
+func failExport(ctx context.Context, p *panel, resource transfers, export *queuedExport) error {
 	disk := resource.exportFiles(p).Use(ctx)
 	if err := disk.DeleteDirectory(ctx, export.work()); err != nil {
 		return err
@@ -729,157 +732,57 @@ func failExport[U auth.Authenticatable](ctx context.Context, p *Panel[U], resour
 	return p.notifyQueued(ctx, notification)
 }
 
-func (p *Panel[U]) notifyQueued(ctx context.Context, notification *Notification) error {
-	user := auth.User[U](ctx)
+func (p *panel) notifyQueued(ctx context.Context, notification *Notification) error {
+	user := p.users.Current(ctx)
 	if user == nil {
 		return auth.DenyAsNotFound()
 	}
 
-	return notification.SendToDatabase(ctx, *user)
+	return notification.SendToDatabase(ctx, p.users.Value(user))
 }
 
-type exportPlan[U auth.Authenticatable] struct {
-	Export queuedExport `json:"export"`
-	User   *U           `json:"user" queue:"model"`
-}
-
-// Resource returns the slug of the resource that the job exports.
-func (j exportPlan[U]) Resource() string { return j.Export.Origin.Resource }
-
-// JobName names the job for the panel's user type.
-func (exportPlan[U]) JobName() string { return "halogen.exports.plan:" + userTypeName[U]() }
-
-// JobOptions gives the plan its timeout.
-func (exportPlan[U]) JobOptions() queue.Options { return queue.Options{Timeout: ExportPlanTimeout} }
-
-// Handle plans the export and queues its batch.
-func (j exportPlan[U]) Handle(ctx context.Context) error {
-	p, resource, ctx, err := resume(ctx, j.Export.Origin, j.User)
+func (e *queuedExport) plan(ctx context.Context, user auth.Authenticatable) error {
+	p, resource, ctx, err := resume(ctx, e.Origin, user)
 	if err != nil {
 		return jobError(err)
 	}
-	if err := resource.planExport(ctx, p, &j.Export); err != nil {
+	if err := resource.planExport(ctx, p, e); err != nil {
 		return jobError(err)
 	}
-	jobs := make([]any, j.Export.Ranges)
-	for i := range jobs {
-		jobs[i] = exportRange[U]{Export: j.Export, Range: i, User: j.User}
+	ranges := make([]any, e.Ranges)
+	for i := range ranges {
+		ranges[i] = p.jobs.exportRange(*e, i, user)
 	}
-	done := exportDone[U](j)
-	_, err = queue.NewBatch(jobs...).Name("halogen.export." + j.Export.Origin.Resource).Then(done).Catch(done).Dispatch(ctx)
+	done := p.jobs.exportDone(*e, user)
+	_, err = queue.NewBatch(ranges...).Name("halogen.export." + e.Origin.Resource).Then(done).Catch(done).Dispatch(ctx)
 
 	return err
 }
 
-// Failed deletes the frozen ranges and tells the user that the export
-// failed, whether the panel still admits them or not.
-func (j exportPlan[U]) Failed(ctx context.Context, _ error) error {
-	p, resource, req, err := restore(ctx, j.Export.Origin, j.User)
+func (e *queuedExport) writeRange(ctx context.Context, user auth.Authenticatable, index int) error {
+	p, resource, ctx, err := resume(ctx, e.Origin, user)
+	if err != nil {
+		return jobError(err)
+	}
+
+	return jobError(resource.writeExportRange(ctx, p, e, index))
+}
+
+func (e *queuedExport) finish(ctx context.Context, user auth.Authenticatable) error {
+	p, resource, ctx, err := resume(ctx, e.Origin, user)
+	if err != nil {
+		return jobError(err)
+	}
+
+	return jobError(resource.finishExport(ctx, p, e))
+}
+
+// A failed export's ranges go and its user hears of it, whether the panel still admits them or not.
+func (e *queuedExport) abandon(ctx context.Context, user auth.Authenticatable) error {
+	p, resource, req, err := restore(ctx, e.Origin, user)
 	if err != nil {
 		return err
 	}
 
-	return failExport(req.Context(), p, resource, &j.Export)
-}
-
-type exportRange[U auth.Authenticatable] struct {
-	Export queuedExport `json:"export"`
-	Range  int          `json:"range"`
-	User   *U           `json:"user" queue:"model"`
-}
-
-// Resource returns the slug of the resource that the job exports.
-func (j exportRange[U]) Resource() string { return j.Export.Origin.Resource }
-
-// JobName names the job for the panel's user type.
-func (exportRange[U]) JobName() string { return "halogen.exports.range:" + userTypeName[U]() }
-
-// Handle writes the range's part of the file.
-func (j exportRange[U]) Handle(ctx context.Context) error {
-	p, resource, ctx, err := resume(ctx, j.Export.Origin, j.User)
-	if err != nil {
-		return jobError(err)
-	}
-
-	return jobError(resource.writeExportRange(ctx, p, &j.Export, j.Range))
-}
-
-// A callback runs once and its error is only logged, so it queues exportFinish, which the queue retries.
-type exportDone[U auth.Authenticatable] struct {
-	Export queuedExport `json:"export"`
-	User   *U           `json:"user" queue:"model"`
-}
-
-// Resource returns the slug of the resource that the job exports.
-func (j exportDone[U]) Resource() string { return j.Export.Origin.Resource }
-
-// JobName names the callback for the panel's user type.
-func (exportDone[U]) JobName() string { return "halogen.exports.done:" + userTypeName[U]() }
-
-// Then queues the job that writes the file and sends its link.
-func (j exportDone[U]) Then(ctx context.Context) error {
-	_, err := queue.Dispatch(ctx, exportFinish[U]{Export: j.Export, User: j.User})
-
-	return err
-}
-
-// Catch queues the job that deletes what the export wrote and tells the
-// user that it failed.
-func (j exportDone[U]) Catch(ctx context.Context, _ error) error {
-	_, err := queue.Dispatch(ctx, exportFinish[U]{Export: j.Export, Abandoned: true, User: j.User})
-
-	return err
-}
-
-type exportFinish[U auth.Authenticatable] struct {
-	Export queuedExport `json:"export"`
-	// Abandoned says that the batch failed.
-	Abandoned bool `json:"abandoned,omitzero"`
-	User      *U   `json:"user" queue:"model"`
-}
-
-// Resource returns the slug of the resource that the job exports.
-func (j exportFinish[U]) Resource() string { return j.Export.Origin.Resource }
-
-// JobName names the job for the panel's user type.
-func (exportFinish[U]) JobName() string { return "halogen.exports.finish:" + userTypeName[U]() }
-
-// JobOptions retries the job, and gives it the plan's timeout, since it
-// writes the whole file.
-func (exportFinish[U]) JobOptions() queue.Options {
-	return queue.Options{Tries: finishTries, Backoff: []time.Duration{finishBackoff}, Timeout: ExportPlanTimeout}
-}
-
-// Handle writes the file and sends its link, or deletes what a failed
-// export wrote and tells the user.
-func (j exportFinish[U]) Handle(ctx context.Context) error {
-	if j.Abandoned {
-		p, resource, req, err := restore(ctx, j.Export.Origin, j.User)
-		if err != nil {
-			return jobError(err)
-		}
-		return failExport(req.Context(), p, resource, &j.Export)
-	}
-	p, resource, ctx, err := resume(ctx, j.Export.Origin, j.User)
-	if err != nil {
-		return jobError(err)
-	}
-
-	return jobError(resource.finishExport(ctx, p, &j.Export))
-}
-
-// Failed deletes what the export wrote and tells the user that it failed,
-// whether the panel still admits them or not, once the file can't be
-// written.
-func (j exportFinish[U]) Failed(ctx context.Context, _ error) error {
-	if j.Abandoned {
-		return nil
-	}
-
-	return exportFinish[U]{Export: j.Export, Abandoned: true, User: j.User}.Handle(ctx)
-}
-
-// Panels of different user types need jobs of their own.
-func userTypeName[U any]() string {
-	return reflect.TypeFor[U]().String()
+	return failExport(req.Context(), p, resource, e)
 }

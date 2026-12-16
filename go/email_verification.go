@@ -43,28 +43,29 @@ var verificationLimit = rate.PerMinute(2)
 //		return web.Redirect(urls.To(r, "/admin/verify-email"))
 //	}).Name("verification.verify")
 func (p *Panel[U]) EmailVerification() *Panel[U] {
-	p.account.emailVerification = true
+	p.engine.account.emailVerification = true
 
 	return p
 }
 
-func (p *Panel[U]) emailVerificationProblems() []error {
+func (p *panel) emailVerificationProblems() []error {
 	if !p.account.emailVerification {
 		return nil
 	}
-	user := reflect.TypeFor[U]().Name()
+	user := p.users.Type().Name()
 	var problems []error
-	if _, ok := any(*new(U)).(auth.MustVerifyEmail); !ok {
+	// A value receiver, since Laravel verifies a U.
+	if !p.users.Type().Implements(reflect.TypeFor[auth.MustVerifyEmail]()) {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel verifies email addresses, but %s isn't an auth.MustVerifyEmail: give it HasVerifiedEmail and EmailForVerification methods with value receivers", p.id, user))
 	}
-	if _, ok := any(new(U)).(mail.Recipient); !ok {
+	if _, ok := p.users.New().(mail.Recipient); !ok {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel verifies email addresses by email, but %s isn't a mail.Recipient: give it a MailAddress method", p.id, user))
 	}
 
 	return problems
 }
 
-func (p *Panel[U]) emailVerificationRoutes(signedIn *routing.Router) *routing.Router {
+func (p *panel) emailVerificationRoutes(signedIn *routing.Router) *routing.Router {
 	if !p.account.emailVerification {
 		return signedIn
 	}
@@ -74,8 +75,8 @@ func (p *Panel[U]) emailVerificationRoutes(signedIn *routing.Router) *routing.Ro
 	return signedIn.Middleware(web.MiddlewareFunc(p.requireVerifiedEmail))
 }
 
-func (p *Panel[U]) requireVerifiedEmail(r *web.Request, next web.Next) *web.Response {
-	if user := auth.User[U](r); user == nil || isVerified(user) {
+func (p *panel) requireVerifiedEmail(r *web.Request, next web.Next) *web.Response {
+	if user := p.users.Current(r); user == nil || isVerified(user) {
 		// A profile's save that kept the address verified needs no link.
 		if r.HasSession() && !panelsession.IsReadOnly(r) && r.Session().Has(sendLinkKey) {
 			r.Session().Forget(sendLinkKey)
@@ -89,8 +90,8 @@ func (p *Panel[U]) requireVerifiedEmail(r *web.Request, next web.Next) *web.Resp
 	return panelsession.Detour(r, p.intendedKey(), web.Redirect(p.emailVerificationURL(r)))
 }
 
-func (p *Panel[U]) showEmailVerificationPrompt(r *web.Request) *web.Response {
-	user := auth.User[U](r)
+func (p *panel) showEmailVerificationPrompt(r *web.Request) *web.Response {
+	user := p.users.Current(r)
 	if isVerified(user) {
 		return p.redirectIntended(r)
 	}
@@ -100,17 +101,17 @@ func (p *Panel[U]) showEmailVerificationPrompt(r *web.Request) *web.Response {
 		}
 		return web.Redirect(p.emailVerificationURL(r))
 	}
-	verifiable, _ := any(*user).(auth.MustVerifyEmail)
+	verifiable, _ := user.(auth.MustVerifyEmail)
 
 	return pages.RenderInBrowser(r, pages.AuthEmailVerificationPrompt{Email: verifiable.EmailForVerification()})
 }
 
-func (p *Panel[U]) resendVerificationLink(r *web.Request) *web.Response {
-	user := auth.User[U](r)
+func (p *panel) resendVerificationLink(r *web.Request) *web.Response {
+	user := p.users.Current(r)
 	if isVerified(user) {
 		return p.redirectIntended(r)
 	}
-	if _, err := rate.Attempt(r, "halogen.verification:"+p.path+"|"+(*user).AuthIdentifier(), verificationLimit); err != nil {
+	if _, err := rate.Attempt(r, "halogen.verification:"+p.path+"|"+user.AuthIdentifier(), verificationLimit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			p.throttledToast(r, tooMany)
 		}
@@ -123,9 +124,9 @@ func (p *Panel[U]) resendVerificationLink(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-func (p *Panel[U]) sendVerificationLink(r *web.Request, user *U) error {
-	verifiable, _ := any(*user).(auth.MustVerifyEmail)
-	recipient, _ := any(user).(mail.Recipient)
+func (p *panel) sendVerificationLink(r *web.Request, user auth.Authenticatable) error {
+	verifiable, _ := user.(auth.MustVerifyEmail)
+	recipient, _ := user.(mail.Recipient)
 	err := auth.SendVerificationLinkWith(r, &verifiable, func(ctx context.Context, _ *auth.MustVerifyEmail, link string) error {
 		return mail.To(recipient).Queue(ctx, auth.VerificationEmail{URL: link})
 	})
@@ -137,13 +138,13 @@ func (p *Panel[U]) sendVerificationLink(r *web.Request, user *U) error {
 	return nil
 }
 
-func (p *Panel[U]) askVerificationLink(r *web.Request) {
+func (p *panel) askVerificationLink(r *web.Request) {
 	if p.account.emailVerification && r.HasSession() {
 		r.Session().Put(sendLinkKey, true)
 	}
 }
 
-func (p *Panel[U]) redirectIntended(r *web.Request) *web.Response {
+func (p *panel) redirectIntended(r *web.Request) *web.Response {
 	target := urls.To(r, p.path)
 	if intended, ok := r.Session().Pull[string](p.intendedKey()); ok && intended != "" {
 		target = intended
@@ -152,17 +153,17 @@ func (p *Panel[U]) redirectIntended(r *web.Request) *web.Response {
 	return web.Redirect(target)
 }
 
-func (p *Panel[U]) emailVerificationURL(ctx context.Context) string {
+func (p *panel) emailVerificationURL(ctx context.Context) string {
 	return p.ownURL(ctx, p.path+"/verify-email")
 }
 
-func (p *Panel[U]) mayUsePanel(user *U) bool {
+func (p *panel) mayUsePanel(user auth.Authenticatable) bool {
 	return !p.account.emailVerification || isVerified(user)
 }
 
 // A user type without an address to verify counts as verified.
-func isVerified[U any](user *U) bool {
-	verifiable, ok := any(*user).(auth.MustVerifyEmail)
+func isVerified(user auth.Authenticatable) bool {
+	verifiable, ok := user.(auth.MustVerifyEmail)
 
 	return !ok || verifiable.HasVerifiedEmail()
 }

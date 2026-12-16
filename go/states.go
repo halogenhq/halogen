@@ -167,7 +167,7 @@ type formStateUpdate struct {
 }
 
 // It shares Precognition's throttle, so a form's live changes and live validation have one budget a user.
-func (pg *resourcePages[U]) formState(r *web.Request) *web.Response {
+func (pg *resourcePages) formState(r *web.Request) *web.Response {
 	var update formStateUpdate
 	if err := r.ValidateInto(&update,
 		rule.Field(&update.Action, rule.Required, rule.In("create", "update")),

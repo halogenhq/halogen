@@ -122,7 +122,7 @@ func (pg *Page[D, U]) bootParts(form bind.Form) []error {
 	return problems
 }
 
-func (pg *Page[D, U]) partRoutes(p *Panel[U], route *routing.Router) {
+func (pg *Page[D, U]) partRoutes(p *panel, route *routing.Router) {
 	path, name := "/"+pg.path(), dotted(pg.path())
 	precognitive(route).Post(path+"/actions/{action}", func(r *web.Request) *web.Response {
 		if err := pg.allows(r); err != nil {
@@ -152,7 +152,7 @@ func (pg *Page[D, U]) submitter(ctx context.Context) (schema.Operation, error) {
 	return pg.operation(data != nil, true), nil
 }
 
-func (pg *Page[D, U]) formAction(p *Panel[U], r *web.Request) *web.Response {
+func (pg *Page[D, U]) formAction(p *panel, r *web.Request) *web.Response {
 	operation, err := pg.submitter(r)
 	if err != nil {
 		return web.Fail(err)
@@ -181,7 +181,7 @@ func (pg *Page[D, U]) formAction(p *Panel[U], r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	pages := &resourcePages[U]{panel: p}
+	pages := &resourcePages{panel: p}
 	if err := pages.throttle(r, action.RateLimit, "form:page:"+pg.path()+"|"+name); err != nil {
 		return web.Fail(err)
 	}
@@ -267,7 +267,7 @@ func (pg *Page[D, U]) formActionStates(r *web.Request, operation schema.Operatio
 	return states, nil
 }
 
-func (pg *Page[D, U]) showParts(p *Panel[U], r *web.Request, data *D, operation schema.Operation, props *pages.PagesShow) (inertia.Props, error) {
+func (pg *Page[D, U]) showParts(p *panel, r *web.Request, data *D, operation schema.Operation, props *pages.PagesShow) (inertia.Props, error) {
 	user, page := auth.User[U](r), &props.Page
 	if pg.heading != nil {
 		page.Title = pg.heading(r, user, data)

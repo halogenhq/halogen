@@ -232,7 +232,7 @@ func (r *Resource[M, U]) searchGlobally(ctx context.Context, text string) ([]Glo
 		searched.SearchMode = schema.SearchModeContains
 	}
 	terms := text
-	panel, _ := ctx.Value(panelKey{}).(*Panel[U])
+	panel, _ := ctx.Value(panelKey{}).(*panel)
 	if (s.split != nil && !*s.split) || (s.split == nil && panel != nil && panel.palette.withoutSplit) {
 		terms = `"` + strings.ReplaceAll(text, `"`, "") + `"`
 	}
@@ -330,33 +330,33 @@ func (r *Resource[M, U]) searchResult(ctx context.Context, record *M) (*GlobalSe
 	return result, nil
 }
 
-type searchPalette[U any] struct {
+type searchPalette struct {
 	disabled     bool
 	withoutSplit bool
 	debounce     *time.Duration
 	bindings     []string
-	providers    []GlobalSearchProvider[U]
+	providers    []searchProvider
 }
 
 // WithoutGlobalSearch leaves the records out of the command palette.
 func (p *Panel[U]) WithoutGlobalSearch() *Panel[U] {
-	p.palette.disabled = true
+	p.engine.palette.disabled = true
 	return p
 }
 
 // WithoutSplitGlobalSearchTerms makes the whole phrase the panel default.
 func (p *Panel[U]) WithoutSplitGlobalSearchTerms() *Panel[U] {
-	p.palette.withoutSplit = true
+	p.engine.palette.withoutSplit = true
 	return p
 }
 
 // GlobalSearchDebounce sets how long the palette waits after a keystroke.
 func (p *Panel[U]) GlobalSearchDebounce(delay time.Duration) *Panel[U] {
-	p.checks.sets("GlobalSearchDebounce")
+	p.engine.checks.sets("GlobalSearchDebounce")
 	if delay < 0 || delay > 5*time.Second {
-		p.checks.problem(fmt.Errorf("GlobalSearchDebounce must be between zero and five seconds"))
+		p.engine.checks.problem(fmt.Errorf("GlobalSearchDebounce must be between zero and five seconds"))
 	}
-	p.palette.debounce = &delay
+	p.engine.palette.debounce = &delay
 	return p
 }
 
@@ -365,12 +365,12 @@ func (p *Panel[U]) GlobalSearchDebounce(delay time.Duration) *Panel[U] {
 // fails to boot without one, since the palette is how the keyboard reaches
 // the panel's pages.
 func (p *Panel[U]) GlobalSearchKeyBindings(keys ...string) *Panel[U] {
-	p.checks.sets("GlobalSearchKeyBindings")
-	p.palette.bindings = append([]string{}, keys...)
+	p.engine.checks.sets("GlobalSearchKeyBindings")
+	p.engine.palette.bindings = append([]string{}, keys...)
 	return p
 }
 
-func (p *Panel[U]) paletteOptions() *schema.GlobalSearch {
+func (p *panel) paletteOptions() *schema.GlobalSearch {
 	if p.palette.disabled {
 		return nil
 	}
@@ -390,13 +390,13 @@ func (p *Panel[U]) paletteOptions() *schema.GlobalSearch {
 	return &schema.GlobalSearch{Debounce: delay.Milliseconds(), KeyBindings: cmp.Or(strings.Join(p.palette.bindings, " "), "mod+k")}
 }
 
-func (p *Panel[U]) searchRoute(route *routing.Router) {
+func (p *panel) searchRoute(route *routing.Router) {
 	if p.paletteOptions() != nil {
 		reading(route).Get("/global-search", p.globalSearch).Name("global-search").Middleware(middleware.ThrottlePerMinute(60).WithBucket("halogen.global-search"))
 	}
 }
 
-func (p *Panel[U]) globalSearch(r *web.Request) *web.Response {
+func (p *panel) globalSearch(r *web.Request) *web.Response {
 	text := strings.TrimSpace(r.URL.Query().Get("search"))
 	if chars := []rune(text); len(chars) > 1000 {
 		text = strings.TrimSpace(string(chars[:1000]))
@@ -412,7 +412,7 @@ func (p *Panel[U]) globalSearch(r *web.Request) *web.Response {
 	return web.JSON(groups).WithHeader("Cache-Control", "no-store")
 }
 
-func (p *Panel[U]) searchGroups(ctx context.Context, text string) ([]GlobalSearchGroup, error) {
+func (p *panel) searchGroups(ctx context.Context, text string) ([]GlobalSearchGroup, error) {
 	type target struct {
 		search anyResource
 		order  int
@@ -427,7 +427,7 @@ func (p *Panel[U]) searchGroups(ctx context.Context, text string) ([]GlobalSearc
 	slices.SortStableFunc(targets, func(a, b target) int { return cmp.Compare(a.order, b.order) })
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	providers := p.searchProviders()
+	providers := p.palette.providers
 	groups := make([]GlobalSearchGroup, len(targets)+len(providers))
 	failures := make([]error, len(groups))
 	var wg sync.WaitGroup
@@ -451,7 +451,7 @@ func (p *Panel[U]) searchGroups(ctx context.Context, text string) ([]GlobalSearc
 			defer func() { <-slots }()
 			group, err := providerGroup(ctx, provider, text)
 			if ctx.Err() == context.DeadlineExceeded {
-				slog.WarnContext(ctx, "Global search timed out", "provider", provider.ID())
+				slog.WarnContext(ctx, "Global search timed out", "provider", provider.id)
 				return
 			}
 			failures[len(targets)+i], groups[len(targets)+i] = err, group

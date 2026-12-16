@@ -10,14 +10,13 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
 
 // One endpoint takes the runs, so no two actions may share a name.
-func (s *panelShell[U]) bindMenu() []error {
+func (s *panelShell) bindMenu(user reflect.Type) []error {
 	var problems []error
-	s.menuActions = map[*navigation.MenuItem[U]]*bind.Action{}
+	s.menuActions = map[*bind.MenuItem]*bind.Action{}
 	names := map[string]bool{}
 	for _, group := range s.menu {
 		for _, item := range group {
@@ -25,10 +24,10 @@ func (s *panelShell[U]) bindMenu() []error {
 				problems = append(problems, fmt.Errorf("halogen: %w", err))
 				continue
 			}
-			if item.Action() == nil {
+			if item.Action == nil {
 				continue
 			}
-			action, err := item.Action().BindMenuAction(bind.ActionTarget{User: reflect.TypeFor[U]()})
+			action, err := item.Action.BindMenuAction(bind.ActionTarget{User: user})
 			if err != nil {
 				problems = append(problems, fmt.Errorf("halogen: the user menu: %w", err))
 				continue
@@ -45,13 +44,13 @@ func (s *panelShell[U]) bindMenu() []error {
 	return problems
 }
 
-func (s *panelShell[U]) menuItem(r *web.Request, item *navigation.MenuItem[U]) (schema.MenuItem, bool, error) {
+func (s *panelShell) menuItem(r *web.Request, item *bind.MenuItem) (schema.MenuItem, bool, error) {
 	return resolveMenuItem(r, item, s.menuActions[item])
 }
 
-func resolveMenuItem[U any](ctx context.Context, item *navigation.MenuItem[U], action *bind.Action) (schema.MenuItem, bool, error) {
+func resolveMenuItem(ctx context.Context, item *bind.MenuItem, action *bind.Action) (schema.MenuItem, bool, error) {
 	shown, ok, err := item.Resolve(ctx)
-	if err != nil || !ok || item.Action() == nil {
+	if err != nil || !ok || item.Action == nil {
 		return shown, ok, err
 	}
 	if action.Visible != nil && !action.Visible(ctx, nil) {
@@ -76,7 +75,7 @@ func resolveMenuItem[U any](ctx context.Context, item *navigation.MenuItem[U], a
 	return shown, true, nil
 }
 
-func (s *panelShell[U]) menuAction(name string) (*bind.Action, bool) {
+func (s *panelShell) menuAction(name string) (*bind.Action, bool) {
 	for _, action := range s.menuActions {
 		if action.Schema.Name == name {
 			return action, true
@@ -86,11 +85,11 @@ func (s *panelShell[U]) menuAction(name string) (*bind.Action, bool) {
 	return nil, false
 }
 
-func (p *Panel[U]) userMenuRoute(route *routing.Router) *routing.Route {
+func (p *panel) userMenuRoute(route *routing.Router) *routing.Route {
 	return precognitive(route).Post("/user-menu/actions/{action}", p.runUserMenuAction)
 }
 
-func (p *Panel[U]) runUserMenuAction(r *web.Request) *web.Response {
+func (p *panel) runUserMenuAction(r *web.Request) *web.Response {
 	action, ok := p.shell.menuAction(r.PathValue("action"))
 	if !ok {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
@@ -99,8 +98,8 @@ func (p *Panel[U]) runUserMenuAction(r *web.Request) *web.Response {
 	return p.runMenuAction(r, action, "user-menu|"+action.Schema.Name)
 }
 
-func (p *Panel[U]) runMenuAction(r *web.Request, action *bind.Action, throttle string) *web.Response {
-	pages := &resourcePages[U]{panel: p}
+func (p *panel) runMenuAction(r *web.Request, action *bind.Action, throttle string) *web.Response {
+	pages := &resourcePages{panel: p}
 	if err := pages.offers(r, action, nil); err != nil {
 		return web.Fail(err)
 	}

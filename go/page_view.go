@@ -264,7 +264,7 @@ func modalContent(ctx context.Context, content *bind.Infolist, record any) (*sch
 
 // Loaded records keep to their resource's scope and policy; a model without a resource in the panel loads whole.
 func loadRelations[M any](ctx context.Context, stored *M, relations []bind.Relation) error {
-	panel, _ := ctx.Value(panelKey{}).(requestPanel)
+	panel, _ := ctx.Value(panelKey{}).(*panel)
 	var loaded, denied []bind.Relation
 	scoped := map[string]scopedResource{}
 	for _, relation := range relations {
@@ -413,7 +413,7 @@ func hiddenEntries(ctx context.Context, all []bind.Entry, record any) (map[strin
 	return hidden, nil
 }
 
-func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, page *pages.ResourcesView) error {
+func (pg *resourcePages) viewEntries(r *web.Request, record any, page *pages.ResourcesView) error {
 	reads, ok := pg.resource.(entryReads)
 	if !ok {
 		return nil
@@ -449,7 +449,7 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, page *pages.
 	return nil
 }
 
-func (pg *resourcePages[U]) recordView(r *web.Request) *web.Response {
+func (pg *resourcePages) recordView(r *web.Request) *web.Response {
 	trace := newTrace(pg.resource, "view")
 	record, err := trace.query(r, func(r *web.Request) (any, error) { return pg.resource.find(r, r.PathValue("record")) })
 	if err != nil {
@@ -469,7 +469,7 @@ func (pg *resourcePages[U]) recordView(r *web.Request) *web.Response {
 	return web.JSON(view).WithHeader("Cache-Control", "no-store")
 }
 
-func (pg *resourcePages[U]) recordViewOf(r *web.Request, record any) (schema.RecordView, error) {
+func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.RecordView, error) {
 	attributes, err := pg.resource.attributes(r, record)
 	if err != nil {
 		return schema.RecordView{}, err
@@ -526,7 +526,7 @@ func (pg *resourcePages[U]) recordViewOf(r *web.Request, record any) (schema.Rec
 	return view, err
 }
 
-func (pg *resourcePages[U]) infolistView(r *web.Request, record any, reads entryReads, shown recordEntries, view schema.RecordView) (schema.RecordView, error) {
+func (pg *resourcePages) infolistView(r *web.Request, record any, reads entryReads, shown recordEntries, view schema.RecordView) (schema.RecordView, error) {
 	declared, err := pg.resource.declaredFor(r)
 	if err != nil {
 		return view, err
@@ -549,7 +549,7 @@ func (pg *resourcePages[U]) infolistView(r *web.Request, record any, reads entry
 	return view, nil
 }
 
-func (pg *resourcePages[U]) formEntries(r *web.Request, record any, operation schema.Operation, attributes schema.ResourceRecord, urls map[string]string) error {
+func (pg *resourcePages) formEntries(r *web.Request, record any, operation schema.Operation, attributes schema.ResourceRecord, urls map[string]string) error {
 	reads, ok := pg.resource.(entryReads)
 	if !ok {
 		return nil
@@ -564,7 +564,7 @@ func (pg *resourcePages[U]) formEntries(r *web.Request, record any, operation sc
 	return nil
 }
 
-func (pg *resourcePages[U]) shownRecordAction(r *web.Request, what string, named reflect.Type, url *bind.Action, record any) (*schema.EntryAction, error) {
+func (pg *resourcePages) shownRecordAction(r *web.Request, what string, named reflect.Type, url *bind.Action, record any) (*schema.EntryAction, error) {
 	var items []bind.ActionItem
 	if url != nil {
 		items = []bind.ActionItem{{Action: url}}

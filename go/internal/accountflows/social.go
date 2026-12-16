@@ -19,13 +19,13 @@ import (
 
 // HasSocialProviders reports whether the panel offers a social login,
 // whose buttons show on its login page.
-func (a *Accounts[U]) HasSocialProviders() bool {
+func (a *Accounts) HasSocialProviders() bool {
 	return a.SocialProviders != nil
 }
 
 var providerName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
-func (a *Accounts[U]) socialProblems() []error {
+func (a *Accounts) socialProblems() []error {
 	var problems []error
 	if a.SocialProviders != nil && len(a.SocialProviders) == 0 {
 		problems = append(problems, errors.New("halogen: SocialLogin needs at least one provider"))
@@ -72,7 +72,7 @@ func builtinClient(ctx context.Context, name social.Provider) (client *config.OA
 
 // The panel names its own callback, so that each panel may offer the same provider. A provider of the application's own
 // keeps its client, whose RedirectURI names one.
-func (a *Accounts[U]) socialClient(ctx context.Context, name social.Provider) *config.OAuthClient {
+func (a *Accounts) socialClient(ctx context.Context, name social.Provider) *config.OAuthClient {
 	configured, _ := builtinClient(ctx, name)
 	if configured == nil {
 		return nil
@@ -85,7 +85,7 @@ func (a *Accounts[U]) socialClient(ctx context.Context, name social.Provider) *c
 
 // SocialButtons returns the login page's buttons in declaration order,
 // leaving out the built-in providers whose client isn't configured.
-func (a *Accounts[U]) SocialButtons(ctx context.Context) []schema.SocialLoginProvider {
+func (a *Accounts) SocialButtons(ctx context.Context) []schema.SocialLoginProvider {
 	buttons := []schema.SocialLoginProvider{}
 	for _, provider := range a.SocialProviders {
 		p := provider.BindProvider()
@@ -109,7 +109,7 @@ func (a *Accounts[U]) SocialButtons(ctx context.Context) []schema.SocialLoginPro
 	return buttons
 }
 
-func (a *Accounts[U]) socialRedirect(r *web.Request, p accountsession.SocialProvider) *web.Response {
+func (a *Accounts) socialRedirect(r *web.Request, p accountsession.SocialProvider) *web.Response {
 	if !configured(r, p.Name) {
 		return web.Abort(404)
 	}
@@ -117,7 +117,7 @@ func (a *Accounts[U]) socialRedirect(r *web.Request, p accountsession.SocialProv
 	return social.RedirectWith(r, p.Name, social.Options{Client: a.socialClient(r, p.Name), Scopes: p.Scopes})
 }
 
-func (a *Accounts[U]) socialCallback(r *web.Request, p accountsession.SocialProvider) *web.Response {
+func (a *Accounts) socialCallback(r *web.Request, p accountsession.SocialProvider) *web.Response {
 	if !configured(r, p.Name) {
 		return web.Abort(404)
 	}
@@ -150,7 +150,7 @@ func (a *Accounts[U]) socialCallback(r *web.Request, p accountsession.SocialProv
 		return web.Fail(err)
 	}
 	if user != nil {
-		allowed, err := auth.Can(auth.WithUser(r, user), a.services.Access())
+		allowed, err := a.services.Access.Allows(a.users.With(r, user))
 		if err != nil {
 			return web.Fail(err)
 		}

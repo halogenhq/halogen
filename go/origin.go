@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"path"
+	"reflect"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -34,9 +35,9 @@ type origin struct {
 	FormattingLocale string `json:"formattingLocale,omitzero"`
 }
 
-func originOf(req *web.Request, p interface{ panelID() string }, slug string) origin {
+func originOf(req *web.Request, p *panel, slug string) origin {
 	at := origin{
-		Panel:            p.panelID(),
+		Panel:            p.id,
 		Resource:         slug,
 		Owner:            auth.ID(req),
 		Locale:           i18n.Locale(req),
@@ -50,7 +51,7 @@ func originOf(req *web.Request, p interface{ panelID() string }, slug string) or
 	return at
 }
 
-func (r *Resource[M, U]) originAt(req *web.Request, p *Panel[U]) origin {
+func (r *Resource[M, U]) originAt(req *web.Request, p *panel) origin {
 	if r.relation == nil || r.relation.at.Relation == "" {
 		return resourceOrigin(req, p, r)
 	}
@@ -134,15 +135,15 @@ func (o origin) enter(ctx context.Context) context.Context {
 }
 
 // The user is restored even when the panel no longer admits them, as a failure still has to tell them.
-func restoreRequest[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*Panel[U], *web.Request, error) {
+func restoreRequest(ctx context.Context, at origin, user auth.Authenticatable) (*panel, *web.Request, error) {
 	if user == nil {
 		return nil, nil, auth.DenyAsNotFound()
 	}
-	p, err := panelFor[U](ctx, at.Panel)
+	p, err := panelFor(ctx, at.Panel, reflect.TypeOf(user).Elem())
 	if err != nil {
 		return nil, nil, err
 	}
-	request, err := http.NewRequestWithContext(auth.WithUser(ctx, user), http.MethodGet, "/", nil)
+	request, err := http.NewRequestWithContext(p.users.With(ctx, user), http.MethodGet, "/", nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -157,12 +158,12 @@ func restoreRequest[U auth.Authenticatable](ctx context.Context, at origin, user
 		}
 	}
 
-	return p, req.WithContext(context.WithValue(bind.WithFormDefaults(resolved, p.formDefaults), panelKey{}, requestPanel(p))), nil
+	return p, req.WithContext(context.WithValue(bind.WithFormDefaults(resolved, p.formDefaults), panelKey{}, p)), nil
 }
 
-func (p *Panel[U]) admitAgain(req *web.Request, user *U) (context.Context, error) {
+func (p *panel) admitAgain(req *web.Request, user auth.Authenticatable) (context.Context, error) {
 	ctx := req.Context()
-	if err := auth.Authorize(ctx, p.access()); err != nil {
+	if err := p.access(ctx); err != nil {
 		return nil, err
 	}
 	if p.tenancy != nil {
@@ -176,12 +177,12 @@ func (p *Panel[U]) admitAgain(req *web.Request, user *U) (context.Context, error
 	return ctx, nil
 }
 
-func restore[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*Panel[U], transfers[U], *web.Request, error) {
+func restore(ctx context.Context, at origin, user auth.Authenticatable) (*panel, transfers, *web.Request, error) {
 	p, req, err := restoreRequest(ctx, at, user)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	resource, ok := p.transferResource(at).(transfers[U])
+	resource, ok := p.transferResource(at).(transfers)
 	if at.Relation != "" {
 		resource, ok = p.managerTransfers(at)
 	}
@@ -193,7 +194,7 @@ func restore[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*
 }
 
 // The panel must admit the user still, and they may have lost the tenant since.
-func resume[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*Panel[U], transfers[U], context.Context, error) {
+func resume(ctx context.Context, at origin, user auth.Authenticatable) (*panel, transfers, context.Context, error) {
 	p, resource, req, err := restore(ctx, at, user)
 	if err != nil {
 		return nil, nil, nil, err
@@ -202,7 +203,7 @@ func resume[U auth.Authenticatable](ctx context.Context, at origin, user *U) (*P
 		return nil, nil, nil, err
 	}
 	if at.Parent != "" || at.Relation != "" {
-		pages := &resourcePages[U]{panel: p, resource: p.transferResource(at)}
+		pages := &resourcePages{panel: p, resource: p.transferResource(at)}
 		if resource, err = pages.resolveTransfer(req.WithContext(ctx), at.Relation); err != nil {
 			return nil, nil, nil, err
 		}

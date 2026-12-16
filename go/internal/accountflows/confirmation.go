@@ -28,13 +28,15 @@ import (
 // Scope puts the request's account scope on its context, for the public
 // accounts package and the guests' reads, and sends a visit that a page or
 // an action locked for a password confirmation to confirm it.
-func (a *Accounts[U]) Scope(r *web.Request, next web.Next) *web.Response {
+func (a *Accounts) Scope(r *web.Request, next web.Next) *web.Response {
 	scope := &accountsession.Scope{
 		Request: r,
 		Guest:   a.IsGuestRead(r),
 		Path:    a.services.Path,
 		Require: a.ConfirmationRequired,
-		Switch:  func(ctx context.Context, target any) error { return a.authorizeSwitch(ctx, target.(*U)) },
+		Switch: func(ctx context.Context, target any) error {
+			return a.authorizeSwitch(ctx, target.(auth.Authenticatable))
+		},
 	}
 	if a.EmailChangeVerification {
 		scope.Change = func(r *web.Request, user any, email string) error {
@@ -71,7 +73,7 @@ func isPasswordConfirmed(ctx context.Context) bool {
 // CheckAction refuses action until the user confirms their password, when
 // the action requires a confirmation and allowed, its authorization, lets
 // it run. A precognitive request only validates, so it passes.
-func (a *Accounts[U]) CheckAction(r *web.Request, action schema.Action, allowed error, precognitive bool) error {
+func (a *Accounts) CheckAction(r *web.Request, action schema.Action, allowed error, precognitive bool) error {
 	if allowed != nil || precognitive || action.RequiresPasswordConfirmation == nil || !*action.RequiresPasswordConfirmation || isPasswordConfirmed(r) {
 		return allowed
 	}
@@ -82,7 +84,7 @@ func (a *Accounts[U]) CheckAction(r *web.Request, action schema.Action, allowed 
 // ConfirmationRequired refuses r until the user confirms their password,
 // and remembers the page to return to, which reopens the action named
 // action, without keeping a submitted body.
-func (a *Accounts[U]) ConfirmationRequired(r *web.Request, action string) error {
+func (a *Accounts) ConfirmationRequired(r *web.Request, action string) error {
 	if scope := accountsession.From(r); scope != nil {
 		target := r.Referer()
 		if action == "" && r.Method == http.MethodGet {
@@ -113,7 +115,7 @@ func returnTo(panel, referer, run, action, record string) string {
 	return page.RequestURI()
 }
 
-func (a *Accounts[U]) enabled(user *U) []string {
+func (a *Accounts) enabled(user auth.Authenticatable) []string {
 	if a.services.Factors == nil {
 		return nil
 	}
@@ -121,8 +123,8 @@ func (a *Accounts[U]) enabled(user *U) []string {
 	return a.services.Factors.Enabled(user)
 }
 
-func (a *Accounts[U]) showConfirmation(r *web.Request) *web.Response {
-	user := auth.User[U](r)
+func (a *Accounts) showConfirmation(r *web.Request) *web.Response {
+	user := a.users.Current(r)
 	intended, _ := r.Session().Value[string](a.services.Intended)
 	props := pages.AuthConfirmPassword{URL: urls.To(r, a.services.Path+"/confirm-password"), CancelURL: cmp.Or(intended, urls.To(r, a.services.Path)), Providers: []schema.MultiFactorChallengeProvider{}, Provider: schema.Null[string](), ResendURL: schema.Null[string]()}
 	enabled := a.enabled(user)
@@ -136,12 +138,12 @@ func (a *Accounts[U]) showConfirmation(r *web.Request) *web.Response {
 			props.Providers = append(props.Providers, schema.MultiFactorChallengeProvider{ID: id, Label: a.services.Trans(r, "auth.multi_factor."+id+".label", nil), Input: schema.MultiFactorChallengeInput{Type: schema.MultiFactorChallengeInputTypeCode, Length: new(6)}})
 		}
 		if selected == "email" && !r.IsPrefetch() {
-			if !IsPrepared(r, *user) {
+			if !IsPrepared(r, user) {
 				err := a.services.Factors.SendEmailCode(r, a.services.Path, user)
 				if _, limited := errors.AsType[*rate.TooManyAttemptsError](err); err != nil && !limited {
 					return web.Fail(err)
 				}
-				MarkPrepared(r, *user)
+				MarkPrepared(r, user)
 			}
 			props.ResendURL = schema.NewNullable(props.URL + "/codes")
 		}
@@ -150,21 +152,21 @@ func (a *Accounts[U]) showConfirmation(r *web.Request) *web.Response {
 	return pages.RenderInBrowser(r, props)
 }
 
-func (a *Accounts[U]) resend(r *web.Request) *web.Response {
+func (a *Accounts) resend(r *web.Request) *web.Response {
 	var answer struct {
 		Provider string `json:"provider"`
 	}
 	if err := r.ValidateInto(&answer); err != nil {
 		return web.Fail(err)
 	}
-	user := auth.User[U](r)
+	user := a.users.Current(r)
 	if answer.Provider != "email" || !slices.Contains(a.enabled(user), "email") {
 		return web.Abort(404)
 	}
 	if err := a.services.Factors.SendEmailCode(r, a.services.Path, user); err != nil {
 		return web.Fail(err)
 	}
-	MarkPrepared(r, *user)
+	MarkPrepared(r, user)
 	a.notify(r, a.services.Trans(r, "auth.multi_factor.challenge.code_sent", nil), schema.StatusSuccess, false)
 
 	return web.Back()
@@ -173,7 +175,7 @@ func (a *Accounts[U]) resend(r *web.Request) *web.Response {
 // The next answer from the address waits as long for its turn.
 const confirmationTurn = 10 * time.Second
 
-func (a *Accounts[U]) confirm(r *web.Request) *web.Response {
+func (a *Accounts) confirm(r *web.Request) *web.Response {
 	var answer struct {
 		Password string `json:"password"`
 		Provider string `json:"provider"`
@@ -183,7 +185,7 @@ func (a *Accounts[U]) confirm(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	panel := a.services.Path
-	user := auth.User[U](r)
+	user := a.users.Current(r)
 	enabled := a.enabled(user)
 	field, key := "password", "auth.password_confirmation.invalid"
 	if len(enabled) > 0 {

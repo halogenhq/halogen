@@ -6,7 +6,7 @@ import (
 	"halogenhq.dev/halogen/internal/testhook"
 )
 
-func (p *Panel[U]) isolationTargets(resource anyResource) testhook.IsolationTargets {
+func (p *panel) isolationTargets(resource anyResource) testhook.IsolationTargets {
 	var targets testhook.IsolationTargets
 	model := resource.modelType()
 	for _, other := range p.resources {

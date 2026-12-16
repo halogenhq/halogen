@@ -27,7 +27,7 @@ import (
 // Register refuses a panel whose renderer's bundle has no ssr.js
 // ([RendererBundle.Assets]).
 func (p *Panel[U]) SSR() *Panel[U] {
-	p.ssr = true
+	p.engine.ssr = true
 
 	return p
 }
@@ -48,6 +48,10 @@ type ServerRendering struct {
 // and false for a panel without [Panel.SSR]. The application has registered
 // the panel.
 func (p *Panel[U]) ServerRendering() (ServerRendering, bool, error) {
+	return p.engine.ServerRendering()
+}
+
+func (p *panel) ServerRendering() (ServerRendering, bool, error) {
 	if !p.ssr {
 		return ServerRendering{}, false, nil
 	}
@@ -63,7 +67,7 @@ func (p *Panel[U]) ServerRendering() (ServerRendering, bool, error) {
 	return ServerRendering{Bundle: content, Messages: messages, Version: p.version}, true, nil
 }
 
-func (p *Panel[U]) ssrProblems() []error {
+func (p *panel) ssrProblems() []error {
 	assets := p.rendererBundle.Assets
 	if !p.ssr || assets == nil || bundle.HasFile(assets, ssr.File) {
 		return nil
@@ -72,7 +76,7 @@ func (p *Panel[U]) ssrProblems() []error {
 	return []error{fmt.Errorf("halogen: the %s panel: the renderer %s's bundle has no %s, which SSR renders the pages with: update the renderer, or drop SSR", p.id, p.rendererBundle.ID, ssr.File)}
 }
 
-func (p *Panel[U]) ssrFindings(ctx context.Context) ([]string, error) {
+func (p *panel) ssrFindings(ctx context.Context) ([]string, error) {
 	cfg := config.From(ctx)
 	rendering, ok, err := p.ServerRendering()
 	if !ok || !cfg.Inertia.SSR {

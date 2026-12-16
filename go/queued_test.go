@@ -78,14 +78,14 @@ func TestAnImportsWorkFilesNameItAndNoOtherFileDoes(t *testing.T) {
 func TestAQueuedBulkRunsToastKeepsTheActionsTitles(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{})
 	panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
-	if problems := panel.languages.boot(); len(problems) > 0 {
+	if problems := panel.engine.languages.boot(); len(problems) > 0 {
 		t.Fatal(problems)
 	}
 	action := &bind.Action{SuccessTitle: "Every reader got the email", FailureTitle: "Not every reader got the email"}
 	run := &queuedRun{Kind: queuedBulk, Label: "Email the readers", Keys: []string{"1", "2"}, Chunk: chunkOf(action, 2), SuccessTitle: action.SuccessTitle, FailureTitle: action.FailureTitle}
 
 	// A cancelled run attempted none of its records.
-	toast, err := panel.finishRun(client.Context(), run, true)
+	toast, err := panel.engine.finishRun(client.Context(), run, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestAQueuedRunKeepsWhatProductionTellsOfItsError(t *testing.T) {
 		for _, debug := range []string{"false", "true"} {
 			client := laraveltest.New(t, laravel.Options{}, laraveltest.Env(map[string]string{"APP_DEBUG": debug}))
 			panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
-			if problems := panel.languages.boot(); len(problems) > 0 {
+			if problems := panel.engine.languages.boot(); len(problems) > 0 {
 				t.Fatal(problems)
 			}
 			resource := stories(t, func(map[string]*bind.Input) {})
@@ -128,7 +128,7 @@ func TestAQueuedRunKeepsWhatProductionTellsOfItsError(t *testing.T) {
 				Prepare:   func(*web.Request) (any, error) { return nil, nil },
 				Handle:    func(context.Context, any, any) (*bind.Result, error) { return nil, test.failure },
 			}}}
-			pages := &resourcePages[storyUser]{panel: panel, resource: resource}
+			pages := &resourcePages{panel: panel.engine, resource: resource}
 			run := &queuedRun{Action: "reserve", Kind: queuedRecord, Keys: []string{"7"}, Input: jsontext.Value("{}"), Chunk: 1}
 
 			outcomes, err := pages.runQueued(submit(http.MethodPost, "{}").WithContext(auth.WithUser(client.Context(), &storyUser{ID: 1})), run)

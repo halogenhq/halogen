@@ -36,7 +36,7 @@ func (r *Resource[M, U]) optionForms(ctx context.Context) (map[string]optionForm
 		return nil, err
 	}
 	forms := map[string]optionForm{}
-	panel, ok := ctx.Value(panelKey{}).(requestPanel)
+	panel, ok := ctx.Value(panelKey{}).(*panel)
 	if !ok {
 		return forms, nil
 	}
@@ -93,7 +93,7 @@ func (r *Resource[M, U]) optionOf(record any) (key, title string, err error) {
 	return fmt.Sprint(value), fmt.Sprint(named), err
 }
 
-func (pg *resourcePages[U]) optionFormOf(r *web.Request, granted func(bind.OptionForms) bool) (*resourcePages[U], error) {
+func (pg *resourcePages) optionFormOf(r *web.Request, granted func(bind.OptionForms) bool) (*resourcePages, error) {
 	offered, err := pg.resource.optionForms(r)
 	if err != nil {
 		return nil, err
@@ -104,10 +104,10 @@ func (pg *resourcePages[U]) optionFormOf(r *web.Request, granted func(bind.Optio
 	}
 
 	// The related resource is the panel's, of its users.
-	return &resourcePages[U]{panel: pg.panel, resource: form.related.(resourceFor[U])}, nil
+	return &resourcePages{panel: pg.panel, resource: form.related.(anyResource)}, nil
 }
 
-func (pg *resourcePages[U]) optionFormCreate(r *web.Request) *web.Response {
+func (pg *resourcePages) optionFormCreate(r *web.Request) *web.Response {
 	related, err := pg.optionFormOf(r, func(grant bind.OptionForms) bool { return grant.Create })
 	if err != nil {
 		return web.Fail(err)
@@ -130,7 +130,7 @@ func (pg *resourcePages[U]) optionFormCreate(r *web.Request) *web.Response {
 	})
 }
 
-func (pg *resourcePages[U]) optionFormStore(r *web.Request) *web.Response {
+func (pg *resourcePages) optionFormStore(r *web.Request) *web.Response {
 	related, err := pg.optionFormOf(r, func(grant bind.OptionForms) bool { return grant.Create })
 	if err != nil {
 		return web.Fail(err)
@@ -151,7 +151,7 @@ func (pg *resourcePages[U]) optionFormStore(r *web.Request) *web.Response {
 	return pg.chooseOption(r, related, record)
 }
 
-func (pg *resourcePages[U]) optionFormEdit(r *web.Request) *web.Response {
+func (pg *resourcePages) optionFormEdit(r *web.Request) *web.Response {
 	related, err := pg.optionFormOf(r, func(grant bind.OptionForms) bool { return grant.Edit })
 	if err != nil {
 		return web.Fail(err)
@@ -215,7 +215,7 @@ func (pg *resourcePages[U]) optionFormEdit(r *web.Request) *web.Response {
 }
 
 // The modal holds no version, so a save that another save overtook is a 409.
-func (pg *resourcePages[U]) optionFormUpdate(r *web.Request) *web.Response {
+func (pg *resourcePages) optionFormUpdate(r *web.Request) *web.Response {
 	related, err := pg.optionFormOf(r, func(grant bind.OptionForms) bool { return grant.Edit })
 	if err != nil {
 		return web.Fail(err)
@@ -239,7 +239,7 @@ func (pg *resourcePages[U]) optionFormUpdate(r *web.Request) *web.Response {
 	return pg.chooseOption(r, related, record)
 }
 
-func (pg *resourcePages[U]) chooseOption(r *web.Request, related *resourcePages[U], record any) *web.Response {
+func (pg *resourcePages) chooseOption(r *web.Request, related *resourcePages, record any) *web.Response {
 	key, title, err := related.resource.(optionFormTarget).optionOf(record)
 	if err != nil {
 		return web.Fail(err)

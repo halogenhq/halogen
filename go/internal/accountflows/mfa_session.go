@@ -100,7 +100,7 @@ func SetupSecret(r *web.Request, panel string) string {
 
 // Pending reloads the account whose password passed and checks that its
 // password and second step still stand.
-func (m *MultiFactor[U]) Pending(r *web.Request, panel string) (user *U, remember, expired bool, err error) {
+func (m *MultiFactor) Pending(r *web.Request, panel string) (user auth.Authenticatable, remember, expired bool, err error) {
 	if !r.Session().Has(pendingKey) {
 		return nil, false, false, nil
 	}
@@ -108,11 +108,11 @@ func (m *MultiFactor[U]) Pending(r *web.Request, panel string) (user *U, remembe
 	if !ok {
 		return nil, false, true, nil
 	}
-	user, err = (auth.ModelUsers[U]{}).Find(r, value.ID)
+	user, err = m.users.Find(r, value.ID)
 	if err != nil {
 		return nil, false, false, err
 	}
-	if user == nil || value.Password != (*user).AuthPassword() || !m.IsEnabled(user) {
+	if user == nil || value.Password != user.AuthPassword() || !m.IsEnabled(user) {
 		return nil, false, true, nil
 	}
 

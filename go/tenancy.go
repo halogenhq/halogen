@@ -17,7 +17,6 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/tenant"
-	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/tenancy"
 )
 
@@ -26,16 +25,16 @@ func tenantOf(ctx context.Context) (tenant.Current, bool) {
 	return tenant.Of(ctx)
 }
 
-type members[U any] interface {
+type members interface {
 	model() reflect.Type
 	keyType() reflect.Type
 	// attribute is the slug attribute's column, or "" for the route key.
-	boot(attribute string) error
-	identify(r *web.Request, user *U) (tenant.Current, error)
-	defaultTenant(ctx context.Context, user *U) (tenant.Current, bool, error)
-	memberships(ctx context.Context, user *U) ([]tenant.Current, error)
+	boot(user auth.Authenticatable, attribute string) error
+	identify(r *web.Request, user auth.Authenticatable) (tenant.Current, error)
+	defaultTenant(ctx context.Context, user auth.Authenticatable) (tenant.Current, bool, error)
+	memberships(ctx context.Context, user auth.Authenticatable) ([]tenant.Current, error)
 	// A delivery under the tenant asks it again before it reaches the user.
-	membership(ctx context.Context, user *U, key string) (tenant.Current, bool, error)
+	membership(ctx context.Context, user auth.Authenticatable, key string) (tenant.Current, bool, error)
 	// record is a pointer to a tenant, and one of another model gives false.
 	currentOf(record any) (tenant.Current, bool, error)
 }
@@ -52,8 +51,8 @@ type members[U any] interface {
 // user's default tenant; a user of none goes to the TenantRegistration
 // page, or gets a 403 when the panel has none.
 func (p *Panel[U]) Tenant[T any]() *Panel[U] {
-	p.checks.sets("Tenant")
-	p.tenancy = &tenants[U, T]{}
+	p.engine.checks.sets("Tenant")
+	p.engine.tenancy = &tenants[T]{}
 
 	return p
 }
@@ -65,8 +64,8 @@ func (p *Panel[U]) Tenant[T any]() *Panel[U] {
 // model or the field isn't a column of it, and with a TenantDomain, whose
 // host label is the route key.
 func (p *Panel[U]) TenantSlugAttribute[T, V any](field func(t *T) *V) *Panel[U] {
-	p.checks.sets("TenantSlugAttribute")
-	p.tenantOptions.attribute = func() (reflect.Type, string, error) {
+	p.engine.checks.sets("TenantSlugAttribute")
+	p.engine.tenantOptions.attribute = func() (reflect.Type, string, error) {
 		probe, t := bind.NewProbe[T]()
 		resolved, err := probe.Resolve(field(t))
 
@@ -82,11 +81,11 @@ func (p *Panel[U]) TenantSlugAttribute[T, V any](field func(t *T) *V) *Panel[U] 
 // fails to boot when prefix isn't one path segment of letters, digits, -
 // and _.
 func (p *Panel[U]) TenantRoutePrefix(prefix string) *Panel[U] {
-	p.checks.sets("TenantRoutePrefix")
+	p.engine.checks.sets("TenantRoutePrefix")
 	if !isSegment(prefix) {
-		p.checks.problem(fmt.Errorf("the tenants' route prefix %q isn't one path segment of letters, digits, - and _", prefix))
+		p.engine.checks.problem(fmt.Errorf("the tenants' route prefix %q isn't one path segment of letters, digits, - and _", prefix))
 	}
-	p.tenantOptions.prefix = prefix
+	p.engine.tenantOptions.prefix = prefix
 
 	return p
 }
@@ -95,7 +94,7 @@ func (p *Panel[U]) TenantRoutePrefix(prefix string) *Panel[U] {
 // once the panel found the tenant and checked that the user belongs to it,
 // as Filament's tenantMiddleware: it may read the tenant with tenancy.Key.
 func (p *Panel[U]) TenantMiddleware(middleware ...web.Middleware) *Panel[U] {
-	p.tenantOptions.middleware = append(p.tenantOptions.middleware, middleware...)
+	p.engine.tenantOptions.middleware = append(p.engine.tenantOptions.middleware, middleware...)
 
 	return p
 }
@@ -119,27 +118,27 @@ func (p *Panel[U]) TenantMiddleware(middleware ...web.Middleware) *Panel[U] {
 // and with a TenantSlugAttribute or a TenantRoutePrefix, which shape the
 // tenant's path.
 func (p *Panel[U]) TenantDomain(domain string) *Panel[U] {
-	p.checks.sets("TenantDomain")
+	p.engine.checks.sets("TenantDomain")
 	if problem := tenant.DomainProblem(domain); problem != "" {
-		p.checks.problem(fmt.Errorf("%s", problem))
+		p.engine.checks.problem(fmt.Errorf("%s", problem))
 	}
-	p.tenantOptions.domain = domain
+	p.engine.tenantOptions.domain = domain
 
 	return p
 }
 
-type tenantOptions[U auth.Authenticatable] struct {
+type tenantOptions struct {
 	attribute       func() (reflect.Type, string, error)
 	column          string
 	prefix          string
 	domain          string
 	middleware      []web.Middleware
-	menuItems       []*navigation.MenuItem[U]
-	menuActions     map[*navigation.MenuItem[U]]*bind.Action
+	menuItems       []*bind.MenuItem
+	menuActions     map[*bind.MenuItem]*bind.Action
 	withoutSwitcher bool
 	withoutMenu     bool
-	registration    PanelPage[U]
-	profile         PanelPage[U]
+	registration    anyPage
+	profile         anyPage
 	billing         tenantBilling
 	billingSlug     string
 	requires        bool
@@ -151,17 +150,17 @@ func isSegment(segment string) bool {
 	})
 }
 
-type tenants[U, T any] struct {
+type tenants[T any] struct {
 	keyColumn string
 	// The slug attribute's column, or else the model's route key.
 	segmentColumn string
 }
 
-func (t *tenants[U, T]) model() reflect.Type {
+func (t *tenants[T]) model() reflect.Type {
 	return reflect.TypeFor[T]()
 }
 
-func (t *tenants[U, T]) keyType() reflect.Type {
+func (t *tenants[T]) keyType() reflect.Type {
 	key, err := model.KeyField(t.model())
 	if err != nil {
 		return nil
@@ -170,11 +169,10 @@ func (t *tenants[U, T]) keyType() reflect.Type {
 	return key.Type
 }
 
-func (t *tenants[U, T]) boot(attribute string) error {
+func (t *tenants[T]) boot(user auth.Authenticatable, attribute string) error {
 	tenants := t.model()
-	if _, ok := any((*U)(nil)).(tenancy.HasTenants[T]); !ok {
-		user := reflect.TypeFor[U]().Name()
-		return fmt.Errorf("its users belong to no tenants: implement tenancy.HasTenants[%s] on %s, with Tenants and CanAccessTenant", tenants.Name(), user)
+	if _, ok := user.(tenancy.HasTenants[T]); !ok {
+		return fmt.Errorf("its users belong to no tenants: implement tenancy.HasTenants[%s] on %s, with Tenants and CanAccessTenant", tenants.Name(), reflect.TypeOf(user).Elem().Name())
 	}
 	if _, ok := any((*T)(nil)).(tenancy.Tenant); !ok {
 		return fmt.Errorf("its tenants, %s, have no name for the tenant menu: implement tenancy.Tenant on %s, with TenantName", tenants.Name(), tenants.Name())
@@ -194,12 +192,12 @@ func (t *tenants[U, T]) boot(attribute string) error {
 	return nil
 }
 
-func (t *tenants[U, T]) identify(r *web.Request, user *U) (tenant.Current, error) {
+func (t *tenants[T]) identify(r *web.Request, user auth.Authenticatable) (tenant.Current, error) {
 	record, err := model.Query[T]().FromRouteBy(r, "tenant", t.segmentColumn)
 	if err != nil {
 		return tenant.Current{}, err
 	}
-	allowed, err := any(user).(tenancy.HasTenants[T]).CanAccessTenant(r, &record)
+	allowed, err := user.(tenancy.HasTenants[T]).CanAccessTenant(r, &record)
 	if err != nil {
 		return tenant.Current{}, err
 	}
@@ -210,10 +208,10 @@ func (t *tenants[U, T]) identify(r *web.Request, user *U) (tenant.Current, error
 	return t.current(&record)
 }
 
-func (t *tenants[U, T]) defaultTenant(ctx context.Context, user *U) (tenant.Current, bool, error) {
-	member := any(user).(tenancy.HasTenants[T])
+func (t *tenants[T]) defaultTenant(ctx context.Context, user auth.Authenticatable) (tenant.Current, bool, error) {
+	member := user.(tenancy.HasTenants[T])
 	var record *T
-	if chooser, ok := any(user).(tenancy.HasDefaultTenant[T]); ok {
+	if chooser, ok := user.(tenancy.HasDefaultTenant[T]); ok {
 		chosen, err := chooser.DefaultTenant(ctx)
 		if err != nil {
 			return tenant.Current{}, false, err
@@ -236,8 +234,8 @@ func (t *tenants[U, T]) defaultTenant(ctx context.Context, user *U) (tenant.Curr
 	return current, err == nil, err
 }
 
-func (t *tenants[U, T]) memberships(ctx context.Context, user *U) ([]tenant.Current, error) {
-	all, err := any(user).(tenancy.HasTenants[T]).Tenants(ctx)
+func (t *tenants[T]) memberships(ctx context.Context, user auth.Authenticatable) ([]tenant.Current, error) {
+	all, err := user.(tenancy.HasTenants[T]).Tenants(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -253,8 +251,8 @@ func (t *tenants[U, T]) memberships(ctx context.Context, user *U) ([]tenant.Curr
 	return memberships, nil
 }
 
-func (t *tenants[U, T]) membership(ctx context.Context, user *U, key string) (tenant.Current, bool, error) {
-	member := any(user).(tenancy.HasTenants[T])
+func (t *tenants[T]) membership(ctx context.Context, user auth.Authenticatable, key string) (tenant.Current, bool, error) {
+	member := user.(tenancy.HasTenants[T])
 	all, err := member.Tenants(ctx)
 	if err != nil {
 		return tenant.Current{}, false, err
@@ -275,7 +273,7 @@ func (t *tenants[U, T]) membership(ctx context.Context, user *U, key string) (te
 	return tenant.Current{}, false, nil
 }
 
-func (t *tenants[U, T]) currentOf(record any) (tenant.Current, bool, error) {
+func (t *tenants[T]) currentOf(record any) (tenant.Current, bool, error) {
 	typed, ok := record.(*T)
 	if !ok {
 		return tenant.Current{}, false, nil
@@ -285,7 +283,7 @@ func (t *tenants[U, T]) currentOf(record any) (tenant.Current, bool, error) {
 	return current, true, err
 }
 
-func (t *tenants[U, T]) current(record *T) (tenant.Current, error) {
+func (t *tenants[T]) current(record *T) (tenant.Current, error) {
 	key, err := model.RouteKey(record, t.keyColumn)
 	if err != nil {
 		return tenant.Current{}, err
@@ -309,7 +307,7 @@ func (t *tenants[U, T]) current(record *T) (tenant.Current, error) {
 }
 
 // The jobs that a request dispatches carry it too.
-func (p *Panel[U]) tenantRouting() tenant.Routing {
+func (p *panel) tenantRouting() tenant.Routing {
 	return tenant.Routing{
 		Panel:     p.id,
 		Path:      p.path,
@@ -319,11 +317,11 @@ func (p *Panel[U]) tenantRouting() tenant.Routing {
 	}
 }
 
-func (p *Panel[U]) withTenant(ctx context.Context, current tenant.Current) context.Context {
+func (p *panel) withTenant(ctx context.Context, current tenant.Current) context.Context {
 	return tenant.With(ctx, current, p.tenantRouting())
 }
 
-func (p *Panel[U]) tenantRoutePath() string {
+func (p *panel) tenantRoutePath() string {
 	parameter := "{tenant}"
 	if p.tenantOptions.column != "" {
 		parameter = "{tenant:" + p.tenantOptions.column + "}"
@@ -335,7 +333,7 @@ func (p *Panel[U]) tenantRoutePath() string {
 	return "/" + parameter
 }
 
-func (p *Panel[U]) tenantPath(r *web.Request) string {
+func (p *panel) tenantPath(r *web.Request) string {
 	segment := r.PathValue("tenant")
 	if p.tenancy == nil || segment == "" || p.tenantOptions.domain != "" {
 		return ""
@@ -347,11 +345,11 @@ func (p *Panel[U]) tenantPath(r *web.Request) string {
 	return "/" + url.PathEscape(segment)
 }
 
-func (p *Panel[U]) isOutsideTenant(r *web.Request) bool {
+func (p *panel) isOutsideTenant(r *web.Request) bool {
 	return p.tenancy != nil && r.PathValue("tenant") == ""
 }
 
-func (p *Panel[U]) tenantGroup(member *routing.Router, register func(route *routing.Router)) {
+func (p *panel) tenantGroup(member *routing.Router, register func(route *routing.Router)) {
 	group := member.Prefix(p.tenantRoutePath())
 	if p.tenantOptions.domain != "" {
 		group = member.Domain(p.tenantOptions.domain)
@@ -360,7 +358,7 @@ func (p *Panel[U]) tenantGroup(member *routing.Router, register func(route *rout
 }
 
 // A tenant's host may differ from the page's, which only a full page load reaches.
-func (p *Panel[U]) redirectAcross(url string) *web.Response {
+func (p *panel) redirectAcross(url string) *web.Response {
 	if p.tenancy != nil && p.tenantOptions.domain != "" {
 		return inertia.Location(url)
 	}
@@ -369,8 +367,8 @@ func (p *Panel[U]) redirectAcross(url string) *web.Response {
 }
 
 // A tenant that the user may not access is a 404, like one that doesn't exist.
-func (p *Panel[U]) identifyTenant(r *web.Request, next web.Next) *web.Response {
-	user := auth.User[U](r)
+func (p *panel) identifyTenant(r *web.Request, next web.Next) *web.Response {
+	user := p.users.Current(r)
 	if user == nil {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
@@ -382,8 +380,8 @@ func (p *Panel[U]) identifyTenant(r *web.Request, next web.Next) *web.Response {
 	return next(r.WithContext(p.withTenant(r.Context(), current)))
 }
 
-func (p *Panel[U]) defaultTenant(r *web.Request) *web.Response {
-	current, ok, err := p.tenancy.defaultTenant(r, auth.User[U](r))
+func (p *panel) defaultTenant(r *web.Request) *web.Response {
+	current, ok, err := p.tenancy.defaultTenant(r, p.users.Current(r))
 	if err != nil {
 		return web.Fail(err)
 	}

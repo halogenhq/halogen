@@ -71,7 +71,7 @@ func (r *Resource[M, U]) holdsAll(ctx context.Context, keys []any) (bool, error)
 	return count == len(keys), err
 }
 
-func (p *Panel[U]) resourceOf(model reflect.Type) (scopedResource, bool) {
+func (p *panel) resourceOf(model reflect.Type) (scopedResource, bool) {
 	for _, resource := range p.resources {
 		if scoped, ok := resource.(scopedResource); ok && scoped.modelType() == model {
 			return scoped, true
@@ -259,7 +259,7 @@ func (r *Resource[M, U]) searchResultLabel(ctx context.Context, record *M, input
 
 func (r *Resource[M, U]) itemOptionLabels(ctx context.Context, record *M, access bind.Access) (schema.OptionLabels, error) {
 	labels := schema.OptionLabels{}
-	panel, ok := ctx.Value(panelKey{}).(requestPanel)
+	panel, ok := ctx.Value(panelKey{}).(*panel)
 	if !ok {
 		return labels, nil
 	}
@@ -358,7 +358,7 @@ func boundQuery(ctx context.Context, query optionsQuery) bind.OptionsQuery {
 }
 
 // A locked select is a 403: the page's option labels already show its choice, and nothing is searched.
-func (pg *resourcePages[U]) fieldOptions(r *web.Request) *web.Response {
+func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 	field := r.PathValue("field")
 	related, ok := pg.resource.fieldRelated(field)
 	if !ok {
@@ -402,7 +402,7 @@ func (pg *resourcePages[U]) fieldOptions(r *web.Request) *web.Response {
 	return web.JSON(nonNil(found))
 }
 
-func (pg *resourcePages[U]) filterOptions(r *web.Request) *web.Response {
+func (pg *resourcePages) filterOptions(r *web.Request) *web.Response {
 	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return web.Fail(err)
 	}
@@ -425,7 +425,7 @@ func (pg *resourcePages[U]) filterOptions(r *web.Request) *web.Response {
 	return web.JSON(nonNil(found))
 }
 
-func (pg *resourcePages[U]) related(r *web.Request, model reflect.Type) (anyResource, error) {
+func (pg *resourcePages) related(r *web.Request, model reflect.Type) (anyResource, error) {
 	resource, ok := pg.panel.resourceOf(model)
 	if !ok {
 		return nil, web.Errorf(http.StatusForbidden, "Forbidden")

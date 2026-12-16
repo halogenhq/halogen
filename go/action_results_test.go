@@ -15,7 +15,7 @@ import (
 )
 
 func TestARunThatDidPartOfItsWorkShowsAWarningThatListsItsSteps(t *testing.T) {
-	panel := &Panel[storyUser]{}
+	panel := &panel{}
 	if problems := panel.languages.boot(); len(problems) > 0 {
 		t.Fatal(problems)
 	}
@@ -43,7 +43,7 @@ func TestARunThatDidPartOfItsWorkShowsAWarningThatListsItsSteps(t *testing.T) {
 }
 
 func TestARunThatLeadsWhereThePanelDoesntLinkFails(t *testing.T) {
-	panel := &Panel[storyUser]{}
+	panel := &panel{}
 	r := web.NewRequest(httptest.NewRequest(http.MethodPost, "/admin/posts/5/actions/pay", nil))
 	for _, result := range []*bind.Result{
 		{Redirect: "javascript:alert(1)", Leads: bind.LeadsExternal},

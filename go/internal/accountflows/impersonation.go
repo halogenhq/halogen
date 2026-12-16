@@ -3,7 +3,6 @@ package accountflows
 import (
 	"context"
 	"fmt"
-	"reflect"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/event"
@@ -19,7 +18,7 @@ import (
 
 // ImpersonationBanner returns the link back to the original account for the
 // user whom an impersonation acts as, or nil.
-func (a *Accounts[U]) ImpersonationBanner(r *web.Request) *schema.Impersonation {
+func (a *Accounts) ImpersonationBanner(r *web.Request) *schema.Impersonation {
 	if !r.HasSession() {
 		return nil
 	}
@@ -33,28 +32,28 @@ func (a *Accounts[U]) ImpersonationBanner(r *web.Request) *schema.Impersonation 
 
 // CheckImpersonation refuses an ImpersonateAction that owner offers in a
 // panel without Impersonation, by the action's type, whatever its name.
-func (a *Accounts[U]) CheckImpersonation(owner string, action *bind.Action) []error {
-	if !a.Impersonation && action.Type == reflect.TypeFor[accounts.ImpersonateAction[U]]() {
+func (a *Accounts) CheckImpersonation(owner string, action *bind.Action) []error {
+	if !a.Impersonation && action.Impersonates {
 		return []error{fmt.Errorf("halogen: %s offers ImpersonateAction: enable Impersonation on the panel", owner)}
 	}
 
 	return nil
 }
 
-func (a *Accounts[U]) authorizeSwitch(ctx context.Context, target *U) error {
-	actor := auth.User[U](ctx)
+func (a *Accounts) authorizeSwitch(ctx context.Context, target auth.Authenticatable) error {
+	actor := a.users.Current(ctx)
 	scope := accountsession.From(ctx)
-	if actor == nil || scope == nil || scope.Request.Session().Has(accountsession.ImpersonatorKey) || !any(actor).(accounts.HasImpersonation).CanImpersonate() {
+	if actor == nil || scope == nil || scope.Request.Session().Has(accountsession.ImpersonatorKey) || !actor.(accounts.HasImpersonation).CanImpersonate() {
 		return auth.Deny(a.services.Trans(ctx, "auth.impersonation.denied", nil))
 	}
-	eligible := !any(target).(accounts.HasImpersonation).CanImpersonate()
-	if policy, ok := any(target).(interface{ CanBeImpersonated() bool }); ok {
+	eligible := !target.(accounts.HasImpersonation).CanImpersonate()
+	if policy, ok := target.(interface{ CanBeImpersonated() bool }); ok {
 		eligible = policy.CanBeImpersonated()
 	}
-	if !eligible || (*actor).AuthIdentifier() == (*target).AuthIdentifier() {
+	if !eligible || actor.AuthIdentifier() == target.AuthIdentifier() {
 		return auth.Deny(a.services.Trans(ctx, "auth.impersonation.protected", nil))
 	}
-	allowed, err := auth.Can(auth.WithUser(ctx, target), a.services.Access())
+	allowed, err := a.services.Access.Allows(a.users.With(ctx, target))
 	if err != nil {
 		return err
 	}
@@ -65,7 +64,7 @@ func (a *Accounts[U]) authorizeSwitch(ctx context.Context, target *U) error {
 	return nil
 }
 
-func (a *Accounts[U]) start(r *web.Request) *web.Response {
+func (a *Accounts) start(r *web.Request) *web.Response {
 	if !r.HasValidSignature() {
 		return web.Abort(403)
 	}
@@ -74,7 +73,7 @@ func (a *Accounts[U]) start(r *web.Request) *web.Response {
 	if err := limitLink(r, "halogen.impersonation", panel, actor); err != nil {
 		return web.Fail(err)
 	}
-	target, err := (auth.ModelUsers[U]{}).Find(r, r.PathValue("user"))
+	target, err := a.users.Find(r, r.PathValue("user"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -84,12 +83,12 @@ func (a *Accounts[U]) start(r *web.Request) *web.Response {
 	if err := a.authorizeSwitch(r, target); err != nil {
 		return web.Fail(err)
 	}
-	if err := loginQuietly(r, target); err != nil {
+	if err := a.loginQuietly(r, target); err != nil {
 		return web.Fail(err)
 	}
-	state := accountsession.Impersonation{Panel: panel, Actor: actor, Target: (*target).AuthIdentifier()}
+	state := accountsession.Impersonation{Panel: panel, Actor: actor, Target: target.AuthIdentifier()}
 	r.Session().Put(accountsession.ImpersonatorKey, state)
-	Pass(r, *target)
+	Pass(r, target)
 	inertia.ClearHistory(r)
 	dispatch(r, accounts.ImpersonationStarted{Panel: panel, Actor: actor, Impersonated: state.Target, IP: r.IP()})
 
@@ -97,28 +96,28 @@ func (a *Accounts[U]) start(r *web.Request) *web.Response {
 }
 
 // Neither the impersonated user nor the one who comes back logged in, so a listener of Laravel's LoggedIn hears neither.
-func loginQuietly[U auth.Authenticatable](r *web.Request, user *U) error {
-	return auth.Login(r.WithContext(event.Muted(r.Context())), user, false)
+func (a *Accounts) loginQuietly(r *web.Request, user auth.Authenticatable) error {
+	return a.users.Login(r.WithContext(event.Muted(r.Context())), user, false)
 }
 
-func (a *Accounts[U]) stop(r *web.Request) *web.Response {
+func (a *Accounts) stop(r *web.Request) *web.Response {
 	panel := a.services.Path
 	state, ok := r.Session().Value[accountsession.Impersonation](accountsession.ImpersonatorKey)
 	if !ok || state.Panel != panel || state.Target != auth.ID(r) {
 		return web.Abort(404)
 	}
-	actor, err := (auth.ModelUsers[U]{}).Find(r, state.Actor)
+	actor, err := a.users.Find(r, state.Actor)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if actor == nil {
 		return web.Abort(404)
 	}
-	if err := loginQuietly(r, actor); err != nil {
+	if err := a.loginQuietly(r, actor); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Forget(accountsession.ImpersonatorKey)
-	Pass(r, *actor)
+	Pass(r, actor)
 	inertia.ClearHistory(r)
 	dispatch(r, accounts.ImpersonationStopped{Panel: panel, Actor: state.Actor, Impersonated: state.Target})
 	a.notify(r, a.services.Trans(r, "auth.impersonation.stopped", nil), schema.StatusSuccess, false)

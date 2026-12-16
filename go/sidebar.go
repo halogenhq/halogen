@@ -75,11 +75,11 @@ func (s *Sidebar) length(width string) *string {
 //
 //	panel.Sidebar(halogen.NewSidebar().FullyCollapsible().Width("18rem"))
 func (p *Panel[U]) Sidebar(sidebar *Sidebar) *Panel[U] {
-	p.checks.sets("Sidebar")
-	p.look.sidebar = sidebar
+	p.engine.checks.sets("Sidebar")
+	p.engine.look.sidebar = sidebar
 	if sidebar != nil {
 		for _, problem := range sidebar.problems {
-			p.checks.problem(problem)
+			p.engine.checks.problem(problem)
 		}
 	}
 

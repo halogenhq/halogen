@@ -19,6 +19,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
@@ -75,37 +76,63 @@ type ActivityPanel[U auth.Authenticatable] struct {
 	Choice    func(context.Context, string, int) string
 }
 
-type panelActivity[U auth.Authenticatable] struct {
-	log       ActivityLog[U]
-	page      func() auth.Ability[U]
+// activityLog is an ActivityLog, which a panel hands itself in the types of its users.
+type activityLog interface {
+	HasTable(ctx context.Context) (bool, error)
+	Prune(ctx context.Context, panel string, before time.Time) error
+	listen(app *laravel.Registrar, p *panel)
+	index(r *web.Request, p *panel) *web.Response
+	timeline(r *web.Request, p *panel, resource ActivityResource, key string) *inertia.Prop
+}
+
+type activityOf[U auth.Authenticatable] struct{ ActivityLog[U] }
+
+func (a activityOf[U]) listen(app *laravel.Registrar, p *panel) {
+	a.Listen(app, activityPanelOf[U](p))
+}
+
+func (a activityOf[U]) index(r *web.Request, p *panel) *web.Response {
+	return a.Index(r, activityPanelOf[U](p))
+}
+
+func (a activityOf[U]) timeline(r *web.Request, p *panel, resource ActivityResource, key string) *inertia.Prop {
+	return a.Timeline(r, activityPanelOf[U](p), resource, key)
+}
+
+type panelActivity struct {
+	log       activityLog
+	page      users.Check
 	retention time.Duration
 }
 
 // ActivityLog records the panel's writes and shows their timelines on View pages.
 func (p *Panel[U]) ActivityLog(log ActivityLog[U]) *Panel[U] {
-	p.checks.sets("ActivityLog")
-	p.activity.log = storeOrNone(log)
+	p.engine.checks.sets("ActivityLog")
+	p.engine.activity.log = nil
+	if log = storeOrNone(log); log != nil {
+		p.engine.activity.log = activityOf[U]{log}
+	}
 	return p
 }
 
 // ActivityLogPage gives the users whom the ability that ability returns
 // allows the Activity page, as ActivityLogPage(policies.ViewActivity).
 func (p *Panel[U]) ActivityLogPage(ability func() auth.Ability[U]) *Panel[U] {
-	p.checks.sets("ActivityLogPage")
-	if p.activity.log == nil || ability == nil {
-		p.checks.problem(fmt.Errorf("ActivityLogPage needs ActivityLog and an access ability"))
+	p.engine.checks.sets("ActivityLogPage")
+	if p.engine.activity.log == nil || ability == nil {
+		p.engine.checks.problem(fmt.Errorf("ActivityLogPage needs ActivityLog and an access ability"))
 	}
-	p.activity.page = ability
+	p.engine.activity.page = users.CheckOf(ability)
 	return p
 }
 
 // ActivityLogRetention gives halogen:prune the age beyond which it removes entries.
 func (p *Panel[U]) ActivityLogRetention(age time.Duration) *Panel[U] {
-	p.checks.sets("ActivityLogRetention")
-	if p.activity.log == nil || age <= 0 {
-		p.checks.problem(fmt.Errorf("ActivityLogRetention needs ActivityLog and a positive duration"))
+	p.engine.checks.sets("ActivityLogRetention")
+	if p.engine.activity.log == nil || age <= 0 {
+		p.engine.checks.problem(fmt.Errorf("ActivityLogRetention needs ActivityLog and a positive duration"))
 	}
-	p.activity.retention = age
+	p.engine.activity.retention = age
 	return p
 }
 
@@ -144,23 +171,23 @@ func activityResourceOf(resource anyResource) ActivityResource {
 	}
 }
 
-func (p *Panel[U]) activityPanel() ActivityPanel[U] {
+func activityPanelOf[U auth.Authenticatable](p *panel) ActivityPanel[U] {
 	resources := make([]ActivityResource, len(p.resources))
 	for i, resource := range p.resources {
 		resources[i] = activityResourceOf(resource)
 	}
 
-	return ActivityPanel[U]{Path: p.path, Resources: resources, User: p.panelUser, Message: p.trans, Choice: p.transChoice,
+	return ActivityPanel[U]{Path: p.path, Resources: resources, User: func(user *U) (schema.PanelUser, error) { return p.panelUser(users.Held(user)) }, Message: p.trans, Choice: p.transChoice,
 		IsCurrent: func(ctx context.Context) bool { return ctx.Value(panelKey{}) == p }}
 }
 
-func (p *Panel[U]) listenForActivity(app *laravel.Registrar) {
+func (p *panel) listenForActivity(app *laravel.Registrar) {
 	if p.activity.log != nil {
-		p.activity.log.Listen(app, p.activityPanel())
+		p.activity.log.listen(app, p)
 	}
 }
 
-func (p *Panel[U]) activityFindings(ctx context.Context) []string {
+func (p *panel) activityFindings(ctx context.Context) []string {
 	if p.activity.log == nil {
 		return nil
 	}
@@ -174,7 +201,7 @@ func (p *Panel[U]) activityFindings(ctx context.Context) []string {
 	return nil
 }
 
-func (p *Panel[U]) pruneActivity(ctx context.Context) error {
+func (p *panel) pruneActivity(ctx context.Context) error {
 	if p.activity.retention == 0 {
 		return nil
 	}
@@ -183,13 +210,13 @@ func (p *Panel[U]) pruneActivity(ctx context.Context) error {
 
 const activitySlug = "activity"
 
-func (p *Panel[U]) activityRoute(route *routing.Router) {
+func (p *panel) activityRoute(route *routing.Router) {
 	if p.activity.page != nil {
 		route.Get("/"+activitySlug, func(r *web.Request) *web.Response {
-			if err := auth.Authorize(r, p.activity.page()); err != nil {
+			if err := p.activity.page(r); err != nil {
 				return web.Fail(err)
 			}
-			return p.activity.log.Index(r, p.activityPanel())
+			return p.activity.log.index(r, p)
 		}).Name(activitySlug + ".index")
 	}
 }
@@ -215,7 +242,7 @@ func withActors(location string, actors []auth.Authenticatable) string {
 	return location
 }
 
-func (pg *resourcePages[U]) viewWithActivity(r *web.Request, record any, page pages.ResourcesView, keyed inertia.Props) *web.Response {
+func (pg *resourcePages) viewWithActivity(r *web.Request, record any, page pages.ResourcesView, keyed inertia.Props) *web.Response {
 	log := pg.panel.activity
 	res := pg.resource
 	if log.log == nil || !res.hasActivityLog() {
@@ -233,9 +260,9 @@ func (pg *resourcePages[U]) viewWithActivity(r *web.Request, record any, page pa
 		return web.Fail(err)
 	}
 	page.HasActivity = new(true)
-	page.Activity = log.log.Timeline(r, pg.panel.activityPanel(), activityResourceOf(res), fmt.Sprint(key))
+	page.Activity = log.log.timeline(r, pg.panel, activityResourceOf(res), fmt.Sprint(key))
 	if log.page != nil {
-		can, err := isAllowed(auth.Authorize(r, log.page()))
+		can, err := log.page.Allows(r)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -435,7 +462,7 @@ func (s actionSnapshot) dispatch(ctx context.Context, record any, slug, key, nam
 	return dispatchWrite(ctx, ActionRan{Panel: panelOf(ctx), Resource: slug, Key: key, Action: name, Actor: auth.ID(ctx), Changes: changes})
 }
 
-func (pg *resourcePages[U]) deleteWithEvent(ctx context.Context, writes anyResource, record any, name, batch string) error {
+func (pg *resourcePages) deleteWithEvent(ctx context.Context, writes anyResource, record any, name, batch string) error {
 	snapshot := snapshotOf(pg.resource, record)
 	if err := writes.destroy(ctx, record); err != nil {
 		return err

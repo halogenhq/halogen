@@ -22,7 +22,7 @@ type narrowedIndex interface {
 	indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query any) any, limit int) (recordList, error)
 }
 
-func (p *Panel[U]) tableData(r *web.Request, model reflect.Type, defaults bind.TableDefaults) (schema.TableWidgetData, error) {
+func (p *panel) tableData(r *web.Request, model reflect.Type, defaults bind.TableDefaults) (schema.TableWidgetData, error) {
 	resource, ok := p.resourceOf(model)
 	if !ok {
 		return schema.TableWidgetData{}, &web.Error{Status: http.StatusNotFound}
@@ -79,7 +79,7 @@ func (p *Panel[U]) tableData(r *web.Request, model reflect.Type, defaults bind.T
 		return schema.TableWidgetData{}, err
 	}
 	// The related resource is the panel's, of its users.
-	pg := (&resourcePages[U]{panel: p, resource: resource.(resourceFor[U])}).reading()
+	pg := (&resourcePages{panel: p, resource: resource.(anyResource)}).reading()
 	data := schema.TableWidgetData{
 		Resource:      declared,
 		Records:       listing.Records,

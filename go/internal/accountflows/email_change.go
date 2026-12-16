@@ -17,7 +17,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func (a *Accounts[U]) requestChange(r *web.Request, user accounts.HasEmailChangeVerification, email string) error {
+func (a *Accounts) requestChange(r *web.Request, user accounts.HasEmailChangeVerification, email string) error {
 	panel := a.services.Path
 	id, old := user.AuthIdentifier(), user.EmailForVerification()
 	if _, err := rate.Attempt(r, "halogen.email_change.request:"+panel+"|"+id, rate.PerMinute(2)); err != nil {
@@ -46,10 +46,10 @@ func (a *Accounts[U]) requestChange(r *web.Request, user accounts.HasEmailChange
 	return nil
 }
 
-func (a *Accounts[U]) verifyChange(r *web.Request) *web.Response { return a.applyChange(r, false) }
-func (a *Accounts[U]) revertChange(r *web.Request) *web.Response { return a.applyChange(r, true) }
+func (a *Accounts) verifyChange(r *web.Request) *web.Response { return a.applyChange(r, false) }
+func (a *Accounts) revertChange(r *web.Request) *web.Response { return a.applyChange(r, true) }
 
-func (a *Accounts[U]) applyChange(r *web.Request, revert bool) *web.Response {
+func (a *Accounts) applyChange(r *web.Request, revert bool) *web.Response {
 	if !r.HasValidSignature() {
 		return web.Abort(403)
 	}
@@ -68,14 +68,14 @@ func (a *Accounts[U]) applyChange(r *web.Request, revert bool) *web.Response {
 	}
 	expired := false
 	err := cache.Lock("halogen.email_change.lock:"+panel+"|"+id, 10*time.Second).BlockRun(r, 10*time.Second, func(ctx context.Context) error {
-		found, err := (auth.ModelUsers[U]{}).Find(ctx, id)
+		found, err := a.users.Find(ctx, id)
 		if err != nil {
 			return err
 		}
 		if found == nil {
 			return web.Errorf(404, "Not Found")
 		}
-		user := any(found).(accounts.HasEmailChangeVerification)
+		user := found.(accounts.HasEmailChangeVerification)
 		old := user.EmailForVerification()
 		if old != from && (!revert || old != email) {
 			expired = true

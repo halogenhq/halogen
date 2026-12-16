@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -17,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountflows"
+	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
@@ -30,12 +30,21 @@ const (
 	setupPath     = factorPath + "/set-up"
 )
 
+// multiFactorSettings is an accounts.MultiFactorAuthentication of the panel's user type.
+type multiFactorSettings interface {
+	BindMultiFactorAuthentication() accountsession.Factors
+}
+
 // MultiFactorAuthentication challenges every session of a user with a second
 // factor. It replaces the providers that MultiFactorAuthenticationProvider
 // added before it.
 func (p *Panel[U]) MultiFactorAuthentication(m *accounts.MultiFactorAuthentication[U]) *Panel[U] {
-	p.checks.sets("MultiFactorAuthentication")
-	p.mfa = m
+	p.engine.checks.sets("MultiFactorAuthentication")
+	p.engine.mfa = nil
+	if m != nil {
+		p.engine.mfa = m
+	}
+
 	return p
 }
 
@@ -45,20 +54,22 @@ func (p *Panel[U]) MultiFactorAuthentication(m *accounts.MultiFactorAuthenticati
 // message, beside the host's own. A later MultiFactorAuthentication
 // replaces it.
 func (p *Panel[U]) MultiFactorAuthenticationProvider(provider accounts.MultiFactorAuthenticationProvider[U]) *Panel[U] {
-	if p.mfa == nil {
-		p.mfa = accounts.NewMultiFactorAuthentication[U]()
+	settings, ok := p.engine.mfa.(*accounts.MultiFactorAuthentication[U])
+	if !ok {
+		settings = accounts.NewMultiFactorAuthentication[U]()
+		p.engine.mfa = settings
 	}
-	p.mfa.Provider(provider)
+	settings.Provider(provider)
 
 	return p
 }
 
-func (p *Panel[U]) factorProblems() []error {
+func (p *panel) factorProblems() []error {
 	if p.mfa == nil {
 		p.factors = nil
 		return nil
 	}
-	p.factors = accountflows.NewMultiFactor(p.mfa)
+	p.factors = accountflows.NewMultiFactor(p.users, p.mfa.BindMultiFactorAuthentication())
 	var problems []error
 	if p.profile == nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel needs a Profile where users manage multi-factor authentication", p.id))
@@ -69,7 +80,7 @@ func (p *Panel[U]) factorProblems() []error {
 	return append(problems, p.bindFactorActions()...)
 }
 
-func (p *Panel[U]) bindFactorActions() []error {
+func (p *panel) bindFactorActions() []error {
 	var problems []error
 	p.factorActions = map[string][]*bind.Action{}
 	for _, provider := range p.factors.Providers() {
@@ -78,13 +89,9 @@ func (p *Panel[U]) bindFactorActions() []error {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's multi-factor authentication provider ID %q isn't one of its own in kebab case, such as sms: app and email are the built-in providers'", p.id, id))
 			continue
 		}
-		managed, ok := provider.(accounts.MultiFactorAuthenticationProviderActions)
-		if !ok {
-			continue
-		}
 		names := map[string]bool{}
-		for _, item := range managed.Actions() {
-			action, err := item.BindMenuAction(bind.ActionTarget{User: reflect.TypeFor[U]()})
+		for _, item := range provider.Actions() {
+			action, err := item.BindMenuAction(bind.ActionTarget{User: p.users.Type()})
 			if err != nil {
 				problems = append(problems, fmt.Errorf("halogen: the %s panel's multi-factor authentication provider %s: %w", p.id, id, err))
 				continue
@@ -101,7 +108,7 @@ func (p *Panel[U]) bindFactorActions() []error {
 	return problems
 }
 
-func (p *Panel[U]) factorRoutes(route, member *routing.Router) *routing.Router {
+func (p *panel) factorRoutes(route, member *routing.Router) *routing.Router {
 	if p.factors == nil {
 		return member
 	}
@@ -120,7 +127,7 @@ func (p *Panel[U]) factorRoutes(route, member *routing.Router) *routing.Router {
 	return challenged.Middleware(web.MiddlewareFunc(p.requireSetup))
 }
 
-func (p *Panel[U]) factorManagement(challenged *routing.Router) {
+func (p *panel) factorManagement(challenged *routing.Router) {
 	if p.factors.HasApp() {
 		challenged.Get(factorPath+"/app/create", p.createAuthenticator)
 		challenged.Post(factorPath+"/app", p.manageAuthenticator)
@@ -138,11 +145,11 @@ func (p *Panel[U]) factorManagement(challenged *routing.Router) {
 	}
 }
 
-func (p *Panel[U]) afterPassword(r *web.Request, user *U, remember bool) *web.Response {
+func (p *panel) afterPassword(r *web.Request, user auth.Authenticatable, remember bool) *web.Response {
 	if p.factors != nil {
 		accountflows.Forget(r)
 		if p.factors.IsEnabled(user) {
-			if err := accountflows.Begin(r, p.path, *user, remember); err != nil {
+			if err := accountflows.Begin(r, p.path, user, remember); err != nil {
 				return web.Fail(err)
 			}
 			return web.Redirect(urls.To(r, p.path+challengePath))
@@ -151,23 +158,23 @@ func (p *Panel[U]) afterPassword(r *web.Request, user *U, remember bool) *web.Re
 	return p.finishLogin(r, user, remember)
 }
 
-func (p *Panel[U]) finishLogin(r *web.Request, user *U, remember bool) *web.Response {
-	if err := auth.Login(r, user, remember); err != nil {
+func (p *panel) finishLogin(r *web.Request, user auth.Authenticatable, remember bool) *web.Response {
+	if err := p.users.Login(r, user, remember); err != nil {
 		return web.Fail(err)
 	}
 	if p.factors != nil && p.factors.IsEnabled(user) {
-		accountflows.Pass(r, *user)
+		accountflows.Pass(r, user)
 	}
-	dispatch(r, LoggedIn{Panel: p.path, Actor: (*user).AuthIdentifier(), IP: r.IP()})
+	dispatch(r, LoggedIn{Panel: p.path, Actor: user.AuthIdentifier(), IP: r.IP()})
 	return p.redirectIntended(r)
 }
 
-func (p *Panel[U]) factorGate(r *web.Request, user *U) string {
+func (p *panel) factorGate(r *web.Request, user auth.Authenticatable) string {
 	if p.factors == nil || user == nil {
 		return ""
 	}
 	if p.factors.IsEnabled(user) {
-		if !accountflows.HasPassed(r, *user) {
+		if !accountflows.HasPassed(r, user) {
 			return challengePath
 		}
 	} else if p.factors.IsRequired(user) {
@@ -176,21 +183,21 @@ func (p *Panel[U]) factorGate(r *web.Request, user *U) string {
 	return ""
 }
 
-func (p *Panel[U]) requireChallenge(r *web.Request, next web.Next) *web.Response {
-	if p.factorGate(r, auth.User[U](r)) == challengePath {
+func (p *panel) requireChallenge(r *web.Request, next web.Next) *web.Response {
+	if p.factorGate(r, p.users.Current(r)) == challengePath {
 		return p.requireFactor(r, challengePath, "auth.multi_factor.challenge.required")
 	}
 	return next(r)
 }
 
-func (p *Panel[U]) requireSetup(r *web.Request, next web.Next) *web.Response {
-	if p.factorGate(r, auth.User[U](r)) == setupPath {
+func (p *panel) requireSetup(r *web.Request, next web.Next) *web.Response {
+	if p.factorGate(r, p.users.Current(r)) == setupPath {
 		return p.requireFactor(r, setupPath, "auth.multi_factor.set_up.required")
 	}
 	return next(r)
 }
 
-func (p *Panel[U]) requireFactor(r *web.Request, path, key string) *web.Response {
+func (p *panel) requireFactor(r *web.Request, path, key string) *web.Response {
 	if r.ExpectsJSON() {
 		return web.Fail(web.Errorf(http.StatusForbidden, "%s", p.trans(r, key, nil)))
 	}
@@ -203,29 +210,29 @@ type factorAnswer struct {
 	Recovery string `json:"recovery_code"`
 }
 
-func (p *Panel[U]) attemptFactor(r *web.Request, user *U) (factorAnswer, error) {
+func (p *panel) attemptFactor(r *web.Request, user auth.Authenticatable) (factorAnswer, error) {
 	var input factorAnswer
 	if err := r.ValidateInto(&input); err != nil {
 		return input, err
 	}
 	input.Code = strings.TrimSpace(input.Code)
 	input.Recovery = strings.TrimSpace(input.Recovery)
-	_, err := rate.Attempt(r, "halogen.mfa:"+p.path+":"+(*user).AuthIdentifier(), rate.PerMinute(5))
+	_, err := rate.Attempt(r, "halogen.mfa:"+p.path+":"+user.AuthIdentifier(), rate.PerMinute(5))
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		p.throttledToast(r, tooMany)
 	}
 	return input, err
 }
 
-func (p *Panel[U]) invalidFactor(r *web.Request, recovery bool) *web.Response {
+func (p *panel) invalidFactor(r *web.Request, recovery bool) *web.Response {
 	if recovery {
 		return web.Invalid("recovery_code", p.trans(r, "auth.multi_factor.challenge.invalid_recovery_code", nil))
 	}
 	return web.Invalid("code", p.trans(r, "auth.multi_factor.challenge.invalid", nil))
 }
 
-func (p *Panel[U]) challenge(r *web.Request) *web.Response {
-	user := auth.User[U](r)
+func (p *panel) challenge(r *web.Request) *web.Response {
+	user := p.users.Current(r)
 	logged := user != nil
 	var remember bool
 	if logged {
@@ -249,7 +256,7 @@ func (p *Panel[U]) challenge(r *web.Request) *web.Response {
 		if user == nil {
 			return web.Redirect(p.loginURL(r))
 		}
-		if err := auth.Authorize(auth.WithUser(r, user), p.access()); err != nil {
+		if err := p.access(p.users.With(r, user)); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -293,11 +300,11 @@ func (p *Panel[U]) challenge(r *web.Request) *web.Response {
 	if !logged {
 		return p.finishLogin(r, user, remember)
 	}
-	accountflows.Pass(r, *user)
+	accountflows.Pass(r, user)
 	return p.redirectIntended(r)
 }
 
-func (p *Panel[U]) showChallenge(r *web.Request, user *U, enabled []string, logged bool) *web.Response {
+func (p *panel) showChallenge(r *web.Request, user auth.Authenticatable, enabled []string, logged bool) *web.Response {
 	provider := r.URL.Query().Get("provider")
 	if !slices.Contains(enabled, provider) {
 		provider = enabled[0]
@@ -323,23 +330,23 @@ func (p *Panel[U]) showChallenge(r *web.Request, user *U, enabled []string, logg
 		}
 	}
 	if provider == "email" && !r.IsPrefetch() {
-		if !accountflows.IsPrepared(r, *user) {
+		if !accountflows.IsPrepared(r, user) {
 			err := p.factors.SendEmailCode(r, p.path, user)
 			if _, throttled := errors.AsType[*rate.TooManyAttemptsError](err); err != nil && !throttled {
 				return web.Fail(err)
 			}
-			accountflows.MarkPrepared(r, *user)
+			accountflows.MarkPrepared(r, user)
 		}
 		props.ResendURL = schema.NewNullable(props.URL + "/codes")
 	}
 	return pages.RenderInBrowser(r, props)
 }
 
-func (p *Panel[U]) factorChallenge(r *web.Request, user *U) accounts.Challenge[U] {
-	return accounts.Challenge[U]{User: user, Panel: p.path, Session: r.Session().ID()}
+func (p *panel) factorChallenge(r *web.Request, user auth.Authenticatable) accountsession.Challenge {
+	return accountsession.Challenge{User: user, Panel: p.path, Session: r.Session().ID()}
 }
 
-func (p *Panel[U]) runFactorAction(id string) func(r *web.Request) *web.Response {
+func (p *panel) runFactorAction(id string) func(r *web.Request) *web.Response {
 	return func(r *web.Request) *web.Response {
 		name := r.PathValue("action")
 		at := slices.IndexFunc(p.factorActions[id], func(action *bind.Action) bool { return action.Schema.Name == name })
@@ -351,7 +358,7 @@ func (p *Panel[U]) runFactorAction(id string) func(r *web.Request) *web.Response
 	}
 }
 
-func (p *Panel[U]) factorStates(ctx context.Context, user *U) ([]schema.MultiFactorAuthenticationProviderState, error) {
+func (p *panel) factorStates(ctx context.Context, user auth.Authenticatable) ([]schema.MultiFactorAuthenticationProviderState, error) {
 	var states []schema.MultiFactorAuthenticationProviderState
 	for _, provider := range p.factors.Providers() {
 		state := schema.MultiFactorAuthenticationProviderState{ID: provider.ID(), Label: provider.Label(ctx), IsEnabled: provider.IsEnabled(user)}

@@ -120,7 +120,7 @@ func (r *Resource[M, U]) discussionOn(ctx context.Context, record any, may func(
 
 // The prune runs for no user, so no scope narrows the keys.
 func (r *Resource[M, U]) existingKeys(ctx context.Context, keys []string) ([]string, error) {
-	field, err := keyFieldType[M]()
+	field, err := keyFieldType(reflect.TypeFor[M]())
 	if err != nil {
 		return nil, err
 	}
@@ -160,11 +160,11 @@ func (c *discussionContext) ref(panel string) discussions.ContextRef {
 	return discussions.ContextRef{Panel: panel, ContextType: c.contextType, Key: c.key}
 }
 
-func (p *Panel[U]) discusses(resource anyResource) bool {
+func (p *panel) discusses(resource anyResource) bool {
 	return p.discussions.store != nil && resource.hasDiscussions() && !resource.isNested()
 }
 
-func (p *Panel[U]) recordDiscussion(ctx context.Context, resource anyResource, key DiscussionKey) (*discussionContext, error) {
+func (p *panel) recordDiscussion(ctx context.Context, resource anyResource, key DiscussionKey) (*discussionContext, error) {
 	if !p.discusses(resource) {
 		return nil, nil
 	}
@@ -176,7 +176,7 @@ func (p *Panel[U]) recordDiscussion(ctx context.Context, resource anyResource, k
 	return p.recordContext(ctx, resource, record)
 }
 
-func (p *Panel[U]) recordContext(ctx context.Context, resource anyResource, record *RecordDiscussion) (*discussionContext, error) {
+func (p *panel) recordContext(ctx context.Context, resource anyResource, record *RecordDiscussion) (*discussionContext, error) {
 	verb := "edit"
 	if record.CanView {
 		verb = "show"
@@ -214,7 +214,7 @@ type discussedPage interface {
 	canModerateDiscussion(ctx context.Context) (bool, error)
 }
 
-func (p *Panel[U]) pageDiscussion(ctx context.Context, page discussedPage, key string) (*discussionContext, error) {
+func (p *panel) pageDiscussion(ctx context.Context, page discussedPage, key string) (*discussionContext, error) {
 	if p.discussions.store == nil || !page.hasDiscussions() {
 		return nil, nil
 	}
@@ -245,7 +245,7 @@ func (p *Panel[U]) pageDiscussion(ctx context.Context, page discussedPage, key s
 	}, nil
 }
 
-func (p *Panel[U]) currentPageDiscussion(ctx context.Context, page discussedPage) (*discussionContext, error) {
+func (p *panel) currentPageDiscussion(ctx context.Context, page discussedPage) (*discussionContext, error) {
 	return p.pageDiscussion(ctx, page, discussionTenant(ctx))
 }
 
@@ -257,7 +257,7 @@ func discussionTenant(ctx context.Context) string {
 	return ""
 }
 
-func (p *Panel[U]) storedDiscussion(ctx context.Context, contextType, key string) (*discussionContext, error) {
+func (p *panel) storedDiscussion(ctx context.Context, contextType, key string) (*discussionContext, error) {
 	for _, resource := range p.resources {
 		if !resource.isNested() && resource.Labels().Slug == contextType {
 			return p.recordDiscussion(ctx, resource, DiscussionKey{Primary: key})
@@ -273,9 +273,9 @@ func (p *Panel[U]) storedDiscussion(ctx context.Context, contextType, key string
 }
 
 // ctx may carry another user, whose request asks; a panel with tenants reaches nobody without a tenant.
-func (p *Panel[U]) reach(ctx context.Context, user *U, contextType, key, tenant string) (*discussionContext, error) {
-	ctx = auth.WithUser(ctx, user)
-	if allowed, err := isAllowed(auth.Authorize(ctx, p.access())); !allowed || err != nil {
+func (p *panel) reach(ctx context.Context, user auth.Authenticatable, contextType, key, tenant string) (*discussionContext, error) {
+	ctx = p.users.With(ctx, user)
+	if allowed, err := p.access.Allows(ctx); !allowed || err != nil {
 		return nil, err
 	}
 	if p.tenancy != nil {
@@ -296,7 +296,7 @@ func (p *Panel[U]) reach(ctx context.Context, user *U, contextType, key, tenant 
 	return found, err
 }
 
-func (p *Panel[U]) mayFollowPageDiscussion(ctx context.Context, segment string) (bool, error) {
+func (p *panel) mayFollowPageDiscussion(ctx context.Context, segment string) (bool, error) {
 	if p.discussions.store == nil {
 		return false, nil
 	}
@@ -309,13 +309,13 @@ func (p *Panel[U]) mayFollowPageDiscussion(ctx context.Context, segment string) 
 	return false, nil
 }
 
-func (p *Panel[U]) mayRead(ctx context.Context, user *U, discussion *discussionContext) (bool, error) {
+func (p *panel) mayRead(ctx context.Context, user auth.Authenticatable, discussion *discussionContext) (bool, error) {
 	reached, err := p.reach(ctx, user, discussion.contextType, discussion.key, discussion.tenant)
 
 	return reached != nil, err
 }
 
-func (pg *resourcePages[U]) discussionProp(r *web.Request, record any) (*inertia.Prop, error) {
+func (pg *resourcePages) discussionProp(r *web.Request, record any) (*inertia.Prop, error) {
 	p := pg.panel
 	if !p.discusses(pg.resource) {
 		return nil, nil
@@ -335,7 +335,7 @@ func (pg *resourcePages[U]) discussionProp(r *web.Request, record any) (*inertia
 	return p.liveDiscussion(prop, shown), nil
 }
 
-func (p *Panel[U]) pageDiscussionProp(ctx context.Context, page discussedPage) (*inertia.Prop, error) {
+func (p *panel) pageDiscussionProp(ctx context.Context, page discussedPage) (*inertia.Prop, error) {
 	shown, err := p.currentPageDiscussion(ctx, page)
 	if err != nil || shown == nil {
 		return nil, err
@@ -351,7 +351,7 @@ func (p *Panel[U]) pageDiscussionProp(ctx context.Context, page discussedPage) (
 	return p.liveDiscussion(prop, shown), nil
 }
 
-func (p *Panel[U]) discussionOf(ctx context.Context, discussion *discussionContext) (*schema.Discussion, error) {
+func (p *panel) discussionOf(ctx context.Context, discussion *discussionContext) (*schema.Discussion, error) {
 	if discussion == nil {
 		return nil, nil
 	}
@@ -373,7 +373,7 @@ func (p *Panel[U]) discussionOf(ctx context.Context, discussion *discussionConte
 	return shown, nil
 }
 
-func (p *Panel[U]) liveDiscussion(prop *inertia.Prop, discussion *discussionContext) *inertia.Prop {
+func (p *panel) liveDiscussion(prop *inertia.Prop, discussion *discussionContext) *inertia.Prop {
 	if discussion.channel == "" || !p.broadcasting.isConnected() {
 		return prop
 	}
@@ -382,7 +382,7 @@ func (p *Panel[U]) liveDiscussion(prop *inertia.Prop, discussion *discussionCont
 }
 
 // A broadcast that fails is reported, and the write, which committed, stands.
-func (p *Panel[U]) announceMessage(ctx context.Context, discussion *discussionContext, id string) {
+func (p *panel) announceMessage(ctx context.Context, discussion *discussionContext, id string) {
 	if !p.broadcasting.enabled || discussion.channel == "" {
 		return
 	}
@@ -392,8 +392,8 @@ func (p *Panel[U]) announceMessage(ctx context.Context, discussion *discussionCo
 	}
 }
 
-func keyFieldType[M any]() (reflect.Type, error) {
-	field, err := model.KeyField(reflect.TypeFor[M]())
+func keyFieldType(of reflect.Type) (reflect.Type, error) {
+	field, err := model.KeyField(of)
 
 	return field.Type, err
 }
