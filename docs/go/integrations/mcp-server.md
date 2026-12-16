@@ -94,7 +94,7 @@ A credential makes 120 tool calls a minute, of which 30 may write or run an acti
 
 `WriteRateLimit` leaves 20 writes and actions a minute, and `RateLimit` would change the total. A call over a limit gets the error `rate_limited`, with `retryAfter` in seconds.
 
-A client's writes dispatch the panel's own write events, whose `Actor` is the user and whose `Origin` has the `Kind` `schema.ActivityOriginKindMCP` with the client's name. The [activity log](../resources/activity-log.md) shows both.
+Each call opens the [span](../deployment/observability.md) `halogen.mcp`, which names its tool and its resource, and neither its arguments nor its rows. A client's writes dispatch the panel's own write events, whose `Actor` is the user and whose `Origin` has the `Kind` `schema.ActivityOriginKindMCP` with the client's name. The [activity log](../resources/activity-log.md) shows both.
 
 ## See also
 
