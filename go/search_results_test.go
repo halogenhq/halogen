@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -18,36 +19,38 @@ import (
 
 var zones = []schema.SelectOption{form.Option("Asia/Ho_Chi_Minh", "Ho Chi Minh City"), form.Option("Europe/Berlin", "Berlin")}
 
+func searchZones(_ context.Context, search string) ([]schema.SelectOption, error) {
+	var found []schema.SelectOption
+	for _, zone := range zones {
+		if search == "" || zone.Label == search {
+			found = append(found, zone)
+		}
+	}
+
+	return found, nil
+}
+
+func zoneLabels(_ context.Context, values []string) ([]schema.SelectOption, error) {
+	var labelled []schema.SelectOption
+	for _, zone := range zones {
+		if slices.Contains(values, zone.Value) {
+			labelled = append(labelled, zone)
+		}
+	}
+
+	return labelled, nil
+}
+
 func TestASearchResultsSelectFindsLabelsAndChecksItsChoices(t *testing.T) {
 	store := editableClippings{
 		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Asia/Ho_Chi_Minh"}, {Name: "hue.png", Note: "Moon/Base"}}},
 		versions:  map[string]string{},
 	}
-	search := func(_ context.Context, search string) ([]schema.SelectOption, error) {
-		var found []schema.SelectOption
-		for _, zone := range zones {
-			if search == "" || zone.Label == search {
-				found = append(found, zone)
-			}
-		}
-		return found, nil
-	}
-	labels := func(_ context.Context, values []string) ([]schema.SelectOption, error) {
-		var labelled []schema.SelectOption
-		for _, zone := range zones {
-			for _, value := range values {
-				if zone.Value == value {
-					labelled = append(labelled, zone)
-				}
-			}
-		}
-		return labelled, nil
-	}
 	renderer := halogentest.NewFixtureRenderer()
 	resource := halogen.NewStoreResource(store, func(c *clipping) *string { return &c.Name }).
 		Policy(clippingPolicy()).
 		Form(func(c *clipping) *form.Form {
-			return form.New(form.NewSelect(&c.Note).SearchResultsFunc(search).OptionLabelsFunc(labels))
+			return form.New(form.NewSelect(&c.Note).SearchResultsFunc(searchZones).OptionLabelsFunc(zoneLabels))
 		}).
 		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }).
 		WithoutViewPage().WithoutCreatePage().RecordActions().EditHeaderActions()
@@ -123,17 +126,6 @@ func TestASearchResultsSelectInAListOfAListChecksItsChoices(t *testing.T) {
 	stops := db.JSON[[]tourStop]{V: []tourStop{{Place: "Hanoi", Timezone: "Asia/Ho_Chi_Minh"}, {Place: "Base", Timezone: "Moon/Base"}}}
 	store := &tours{rows: []tour{{Name: "vietnam", Days: db.JSON[[]tourDay]{V: []tourDay{{Label: "Day one", Stops: stops}}}}}}
 	stop := func() string { return store.rows[0].Days.V[0].Stops.V[1].Timezone }
-	labels := func(_ context.Context, values []string) ([]schema.SelectOption, error) {
-		var labelled []schema.SelectOption
-		for _, zone := range zones {
-			for _, value := range values {
-				if zone.Value == value {
-					labelled = append(labelled, zone)
-				}
-			}
-		}
-		return labelled, nil
-	}
 	allowed := func(context.Context, *staffer) error { return nil }
 	each := func(*tour) auth.Ability[staffer] { return allowed }
 	all := func() auth.Ability[staffer] { return allowed }
@@ -147,7 +139,7 @@ func TestASearchResultsSelectInAListOfAListChecksItsChoices(t *testing.T) {
 					form.NewRepeater(&d.Stops).Schema(func(s *tourStop) []form.Component {
 						return []form.Component{
 							form.NewTextInput(&s.Place),
-							form.NewSelect(&s.Timezone).SearchResultsFunc(func(context.Context, string) ([]schema.SelectOption, error) { return zones, nil }).OptionLabelsFunc(labels),
+							form.NewSelect(&s.Timezone).SearchResultsFunc(searchZones).OptionLabelsFunc(zoneLabels),
 						}
 					}),
 				}
@@ -176,4 +168,51 @@ func TestASearchResultsSelectInAListOfAListChecksItsChoices(t *testing.T) {
 	if zone := stop(); zone != "Europe/Berlin" {
 		t.Errorf("the save wrote %q", zone)
 	}
+}
+
+type visit struct {
+	Guide    string              `json:"guide"`
+	Timezone string              `json:"timezone"`
+	Stops    db.JSON[[]tourStop] `json:"stops"`
+}
+
+// Only the user 1 submits the page.
+func TestASchemaPagesSelectFindsItsResultsForWhomItsSubmitAllows(t *testing.T) {
+	page := halogen.NewPage[visit]("Visit", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Form(func(v *visit) *form.Form {
+			return form.New(
+				form.NewTextInput(&v.Guide),
+				form.NewSelect(&v.Timezone).SearchResultsFunc(searchZones).OptionLabelsFunc(zoneLabels),
+				form.NewRepeater(&v.Stops).Schema(func(s *tourStop) []form.Component {
+					return []form.Component{
+						form.NewTextInput(&s.Place),
+						form.NewSelect(&s.Timezone).SearchResultsFunc(searchZones).OptionLabelsFunc(zoneLabels),
+					}
+				}),
+			)
+		}).
+		MountFunc(func(context.Context, *staffer) (*visit, error) {
+			return &visit{Guide: "Ada", Timezone: "Asia/Ho_Chi_Minh", Stops: db.JSON[[]tourStop]{V: []tourStop{{Place: "Gate", Timezone: "Europe/Berlin"}}}}, nil
+		}).
+		SubmitFunc(func(context.Context, *staffer, visit) (*halogen.Notification, error) { return nil, nil }).
+		SubmitFor(func() auth.Ability[staffer] {
+			return func(_ context.Context, s *staffer) error { return auth.Allow(s.ID == 1) }
+		})
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).Pages(page)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
+	guide, reader := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
+	berlin := map[string]any{"value": "Europe/Berlin", "label": "Berlin"}
+
+	for _, field := range []string{"timezone", "stops.timezone"} {
+		options := "/admin/visit/fields/" + field + "/options"
+		guide.GetJSON(options + "?search=Berlin").AssertOK().AssertJSON([]map[string]any{berlin})
+		reader.GetJSON(options).AssertForbidden()
+	}
+	guide.GetJSON("/admin/visit/fields/guide/options").AssertNotFound()
+
+	// A user who may only read the page sees what its selects hold.
+	reader.Get("/admin/visit").AssertOK().
+		AssertPropMissing("page.submit").
+		AssertProp("optionLabels", map[string]any{"timezone": "Ho Chi Minh City", "stops.timezone": []map[string]any{berlin}})
 }

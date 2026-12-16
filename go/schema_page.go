@@ -328,6 +328,15 @@ func (pg *schemaPage) sidebarPlace() (name string, group i18n.Label) {
 	return "the " + pg.path() + " page", pg.navigation.group
 }
 
+// The panel puts its resource's name before a record page's problems.
+func (pg *schemaPage) place(name string) string {
+	if pg.record != nil {
+		return "its " + name + " record page"
+	}
+
+	return "halogen: the " + name + " page"
+}
+
 func (pg *schemaPage) boot() error {
 	if pg.booted {
 		return pg.bootErr
@@ -335,19 +344,23 @@ func (pg *schemaPage) boot() error {
 	pg.booted = true
 	var problems []error
 	if pg.title == "" {
-		problems = append(problems, errors.New("halogen: a schema page has no title: give NewPage one"))
+		problem := "halogen: a schema page has no title: give NewPage one"
+		if pg.record != nil {
+			problem = "a record page has no title: give NewRecordPage one"
+		}
+		problems = append(problems, errors.New(problem))
 	}
 	if !names.IsKebab(pg.slug) {
-		problems = append(problems, fmt.Errorf("halogen: the %q page's slug %q isn't in kebab case: set one with Slug, such as %q", pg.title, pg.slug, names.Kebab(pg.slug)))
+		problems = append(problems, fmt.Errorf("%s's slug %q isn't in kebab case: set one with Slug, such as %q", pg.place(strconv.Quote(pg.title)), pg.slug, names.Kebab(pg.slug)))
 	}
 	if pg.access == nil {
-		problems = append(problems, fmt.Errorf("halogen: the %s page has no access ability: give NewPage the ability that lets a user open it", pg.slug))
+		problems = append(problems, fmt.Errorf("%s has no access ability: give NewPage the ability that lets a user open it", pg.place(pg.slug)))
 	}
 	var bound bind.Form
 	if pg.form != nil {
 		var err error
 		if bound, err = pg.form(); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: the %s page's form: %w", pg.slug, err))
+			problems = append(problems, fmt.Errorf("%s's form: %w", pg.place(pg.slug), err))
 		}
 		pg.declared, pg.inputs, pg.adjustments, pg.entries = bound.Schema, bound.Inputs, bound.Adjustments, bound.Entries
 	}
@@ -497,6 +510,13 @@ func (pg *schemaPage) show(p *panel, r *web.Request) *web.Response {
 		record, err := pg.recordOf(data, access)
 		if err != nil {
 			return web.Fail(err)
+		}
+		labels, err := pg.optionLabels(r, p, record)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if len(labels) > 0 {
+			props.OptionLabels = schema.NewNullable(labels)
 		}
 		if err := pg.showEntries(r, data, record, props.EntryURLs, pg.operation(true, denial == nil)); err != nil {
 			return web.Fail(err)
