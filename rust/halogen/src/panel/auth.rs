@@ -223,8 +223,8 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// ```
     ///
     /// Each provider's button shows once its client ID and secret are configured, and leads to
-    /// `{panel}/auth/{provider}/redirect`; the provider sends the user back to
-    /// `{panel}/auth/{provider}/callback`, which its `*_REDIRECT_URI` names. The user type's
+    /// `{panel}/auth/{provider}/redirect`; the provider sends the user back to the panel's own
+    /// `{panel}/auth/{provider}/callback`, which its OAuth app must allow. The user type's
     /// [`HasSocialLogin`] links the provider's profile to a user, then the panel's access rule and the
     /// user's second factor follow, as after a password, throttled as the login is.
     ///

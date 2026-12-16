@@ -86,7 +86,7 @@ func TestAccountsEmailChangeWaitsForVerificationAndCanBeReverted(t *testing.T) {
 }
 
 func TestAccountsSocialLoginLinksVerifiedStaffAndKeepsTheirSecondFactor(t *testing.T) {
-	client := tests.New(t, laraveltest.Env(map[string]string{"GITHUB_CLIENT_ID": "test", "GITHUB_CLIENT_SECRET": "test", "GITHUB_REDIRECT_URI": "/admin/auth/github/callback"}))
+	client := tests.New(t, laraveltest.Env(map[string]string{"GITHUB_CLIENT_ID": "test", "GITHUB_CLIENT_SECRET": "test"}))
 	guest := client.Client.NewBrowser().WithoutRedirects()
 	guest.Get("/admin/login").AssertOK().AssertProp("socialProviders.0.label", "GitHub").AssertProp("socialProviders.0.url", "http://example.com/admin/auth/github/redirect")
 	guest.Get("/admin/auth/google/redirect").AssertNotFound()

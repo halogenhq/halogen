@@ -51,17 +51,36 @@ func (a *Accounts[U]) socialProblems() []error {
 
 // Another provider's client is the application's to check.
 func configured(ctx context.Context, name social.Provider) bool {
+	client, builtin := builtinClient(ctx, name)
+
+	return !builtin || client != nil
+}
+
+func builtinClient(ctx context.Context, name social.Provider) (client *config.OAuthClient, builtin bool) {
 	clients := config.From(ctx).Social
 	switch name {
 	case social.GitHub:
-		return clients.GitHub != nil
+		return clients.GitHub, true
 	case social.Google:
-		return clients.Google != nil
+		return clients.Google, true
 	case social.Microsoft:
-		return clients.Microsoft != nil
+		return clients.Microsoft, true
 	default:
-		return true
+		return nil, false
 	}
+}
+
+// The panel names its own callback, so that each panel may offer the same provider. A provider of the application's own
+// keeps its client, whose RedirectURI names one.
+func (a *Accounts[U]) socialClient(ctx context.Context, name social.Provider) *config.OAuthClient {
+	configured, _ := builtinClient(ctx, name)
+	if configured == nil {
+		return nil
+	}
+	client := *configured
+	client.RedirectURI = a.services.Path + "/auth/" + string(name) + "/callback"
+
+	return &client
 }
 
 // SocialButtons returns the login page's buttons in declaration order,
@@ -95,7 +114,7 @@ func (a *Accounts[U]) socialRedirect(r *web.Request, p accountsession.SocialProv
 		return web.Abort(404)
 	}
 
-	return social.RedirectWith(r, p.Name, social.Options{Scopes: p.Scopes})
+	return social.RedirectWith(r, p.Name, social.Options{Client: a.socialClient(r, p.Name), Scopes: p.Scopes})
 }
 
 func (a *Accounts[U]) socialCallback(r *web.Request, p accountsession.SocialProvider) *web.Response {
@@ -106,7 +125,7 @@ func (a *Accounts[U]) socialCallback(r *web.Request, p accountsession.SocialProv
 		a.notify(r, a.services.Trans(r, "auth.social."+key, nil), schema.StatusDanger, false)
 		return web.Redirect(urls.To(r, a.services.Login))
 	}
-	profile, err := social.User(r, p.Name)
+	profile, err := social.UserWith(r, p.Name, social.Options{Client: a.socialClient(r, p.Name)})
 	if errors.Is(err, social.ErrDenied) {
 		return refuse("cancelled")
 	}

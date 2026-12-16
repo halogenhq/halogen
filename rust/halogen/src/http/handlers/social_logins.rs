@@ -1,4 +1,5 @@
 use laravel::auth::{Auth, social};
+use laravel::config::social::Credentials;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 
@@ -24,7 +25,7 @@ pub(crate) async fn redirect<U: HasSocialLogin, I: PanelId>(
     Params(provider): Params<String>,
 ) -> laravel::Result<Redirect> {
     let provider = offered(&panel, &provider)?;
-    social::provider(provider.name().to_owned())
+    login_with(&panel, provider)
         .scopes(provider.scopes.iter().cloned())
         .redirect()
 }
@@ -37,7 +38,7 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
 ) -> laravel::Result<Redirect> {
     let provider = offered(&panel, &provider)?;
     let login = panel.login_url();
-    let profile = match social::user(provider.name().to_owned()).await {
+    let profile = match login_with(&panel, provider).user().await {
         Ok(profile) => profile,
         Err(social::Error::Denied) => {
             notify(&panel, "auth.social.cancelled")?;
@@ -100,6 +101,19 @@ fn offered<'a, U: PanelUser>(panel: &'a AnyPanel<U>, name: &str) -> laravel::Res
         .as_ref()
         .and_then(|social| social.providers.iter().find(|provider| provider.name() == name))
         .ok_or_else(|| laravel::abort(404))
+}
+
+// The panel names its own callback, so that each panel may offer the same provider. Without a client, Laravel answers
+// with a `404` and logs the variables to set.
+fn login_with<U: PanelUser>(panel: &AnyPanel<U>, provider: &Provider) -> social::PendingRedirect {
+    let login = social::provider(provider.name().to_owned());
+    match laravel::config().social.client(provider.name()) {
+        Some(client) => login.client(Credentials {
+            redirect: Some(panel.url(&format!("/auth/{}/callback", provider.name()))),
+            ..client.clone()
+        }),
+        None => login,
+    }
 }
 
 fn notify<U: PanelUser>(panel: &AnyPanel<U>, key: &str) -> laravel::Result<()> {
