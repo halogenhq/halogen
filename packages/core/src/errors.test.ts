@@ -35,7 +35,7 @@ describe('refusedWriteToasts', () => {
 });
 
 describe('errorsUnder', () => {
-    it("names the fields under a name by their own, and leaves the others out", () => {
+    it('names the fields under a name by their own, and leaves the others out', () => {
         const errors = { columns: 'Choose one.', 'options.campaign': 'Too long.', 'options.links.0.url': 'Invalid.' };
         expect(errorsUnder(errors, 'options')).toEqual({ campaign: 'Too long.', 'links.0.url': 'Invalid.' });
     });
