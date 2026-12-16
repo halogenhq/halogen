@@ -427,6 +427,11 @@ impl<R: ModelResource> Actions<R> {
         ActionBadges::of(self.record_less(), user, states)
     }
 
+    /// Whether one of the actions that run on no record reads a badge for the user.
+    pub fn has_count_badges(&self) -> bool {
+        self.record_less().any(RecordLessAction::has_count_badge)
+    }
+
     /// The action named `name` that runs on no record and on the server. Any other name, such as a
     /// record action's or the export's, is a `404`.
     pub fn find_record_less(&self, name: &str) -> laravel::Result<&RecordLessAction<R::User>> {

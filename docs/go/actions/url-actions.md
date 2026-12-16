@@ -59,7 +59,7 @@ An `action.NewResourceURLAction[U]` is a link on no record, for a list's or a cr
 
 ::include[../../../go/examples/shop/docs/actions/url-actions/admin/products.go#actions/url-actions/5]{meta='title="admin/products.go"'}
 
-An admin sees **Drafts** with the number of products still being written up, and opens the list filtered to them. The count runs on the resource's `ScopedQuery`, so it holds only the records the user reaches. It loads after the page, so a slow count doesn't hold up the list, and **Drafts** keeps room for it meanwhile. A `nil` badge shows none, or the fixed one that the trigger's `CountBadge` sets.
+An admin sees **Drafts** with the number of products still being written up, and opens the list filtered to them. The count runs on the resource's `ScopedQuery`, so it holds only the records the user reaches. It loads after the page, so a slow count doesn't hold up the list, and **Drafts** keeps room for it meanwhile. It loads again with the tabs' counts as a product is saved from the list, and as the list polls or updates live. A `nil` badge shows none, or the fixed one that the trigger's `CountBadge` sets.
 
 `IndexHeaderActions` and `CreateHeaderActions` take the link beside the resource's own actions. It has no endpoint, so a request to run it answers `404`. A link without a URL stops the boot:
 

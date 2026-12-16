@@ -754,6 +754,11 @@ impl<R: ModelResource> BulkActions<R> {
         ActionBadges::of(self.record_less(), user, states)
     }
 
+    /// Whether one of the toolbar's actions that run on no record reads a badge for the user.
+    pub fn has_count_badges(&self) -> bool {
+        self.record_less().any(RecordLessAction::has_count_badge)
+    }
+
     /// The action of the toolbar named `name` that runs on no record and on the server. Any other
     /// name is a `404`.
     pub fn find_record_less(&self, name: &str) -> laravel::Result<&RecordLessAction<R::User>> {

@@ -663,6 +663,11 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
         })
     }
 
+    // An added action reads no badge.
+    fn has_count_badges(&self, page: RecordLessPage) -> bool {
+        self.inner.schema().has_count_badges(page)
+    }
+
     fn page_headers(&self) -> PageHeaders {
         let mut headers = self.inner.schema().page_headers();
         headers

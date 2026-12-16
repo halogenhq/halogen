@@ -62,7 +62,7 @@ A resource schema is a once prop. Visits sharing that schema can leave `resource
 
 Counts load after the page. The badges of the sub-navigation, the relation managers' tabs, the list's tabs and the actions without a record are each a deferred prop of the `default` group. The shell asks for `navigationBadges` by itself.
 
-An action whose `countBadge` is `true` has its badge in `actionBadges`, by its name. Draw its trigger with room for a count until the prop arrives. An action missing from the map shows its fixed `badge`, or none. A partial reload that asks for `actionStates` asks for `actionBadges` too.
+An action whose `countBadge` is `true` has its badge in `actionBadges`, by its name. Draw its trigger with room for a count until the prop arrives. An action missing from the map shows its fixed `badge`, or none. A partial reload that asks for `actionStates` asks for `actionBadges` too, as does a list's reload after a write, a poll or a live update, which brings its `tabCounts`.
 
 A list's `pageSummaries` come with its records, and `allSummaries` in a deferred group of its own, `summaries`. Until the browser receives them, draw the footer's labels with a placeholder for each value. A partial reload of a list's records leaves `allSummaries` as it was: ask for it again after a change of the search, the filters or the tab, and hide the earlier values until the answer arrives. `null` means that no column the user sees sums its values.
 
