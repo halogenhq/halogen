@@ -7,11 +7,11 @@ pub(super) fn column_types() -> TokenStream {
         // A column of any other type gets no rule, and `new` rejects a unique field on it.
         struct Lookup<T>(::laravel::model::Column<ResourceModel, T>);
 
-        trait Typed {
+        trait Decoded {
             fn rule(&self) -> ::core::option::Option<::laravel::validation::Unique>;
         }
 
-        impl<T: ::halogen::json::DeserializeOwned + ::core::convert::Into<::laravel::db::Value<'static>>> Typed
+        impl<T: ::halogen::json::DeserializeOwned + ::core::convert::Into<::laravel::db::Value<'static>>> Decoded
             for Lookup<T>
         {
             fn rule(&self) -> ::core::option::Option<::laravel::validation::Unique> {
@@ -21,11 +21,11 @@ pub(super) fn column_types() -> TokenStream {
             }
         }
 
-        trait Untyped {
+        trait Undecoded {
             fn rule(&self) -> ::core::option::Option<::laravel::validation::Unique>;
         }
 
-        impl<T> Untyped for &Lookup<T> {
+        impl<T> Undecoded for &Lookup<T> {
             fn rule(&self) -> ::core::option::Option<::laravel::validation::Unique> {
                 ::core::option::Option::None
             }

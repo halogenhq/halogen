@@ -5,7 +5,6 @@ use syn::Ident;
 use super::lifecycle::Lifecycle;
 
 pub(super) struct FormRecords<'a> {
-    pub(super) resource: &'a Ident,
     pub(super) user: &'a syn::Path,
     pub(super) lifecycle: &'a Lifecycle,
     pub(super) form_record_actions: &'a TokenStream,
@@ -14,7 +13,6 @@ pub(super) struct FormRecords<'a> {
 
 pub(super) fn form_records(parts: FormRecords) -> TokenStream {
     let FormRecords {
-        resource,
         user,
         lifecycle,
         form_record_actions,
@@ -60,7 +58,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 }
                 _ => {
                     let entries = resource.form.entry_states(operation, read.record(), &attributes)?;
-                    let mut record = edit_form(resource).page_record(read.record()).await?;
+                    let mut record = resource.edit_form().page_record(read.record()).await?;
                     #mutate_before_fill
                     (record, entries, ::core::option::Option::None, ::std::vec::Vec::new())
                 }

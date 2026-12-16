@@ -43,7 +43,9 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 #[derive(Clone, Copy, Default)]
                 struct Scope<'a>(::core::marker::PhantomData<&'a ()>);
 
-                impl #resource {
+                struct Typed;
+
+                impl Typed {
                     fn current_scope(&self) -> Scope<'_> {
                         Scope(::core::marker::PhantomData)
                     }
@@ -72,7 +74,11 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 #[derive(Clone, Copy, Default)]
                 struct Scope<'a>(::core::option::Option<&'a #configuration>);
 
-                impl #resource {
+                struct Typed {
+                    configuration: #configuration,
+                }
+
+                impl Typed {
                     fn current_scope(&self) -> Scope<'_> {
                         Scope(::core::option::Option::Some(&self.configuration))
                     }

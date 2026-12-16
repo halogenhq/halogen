@@ -512,7 +512,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             quote! {
                 let join_values = match action {
                     ::halogen::relation_manager::ManagerAction::Attach => {
-                        ::core::option::Option::Some(join_values(&self.manager.join_row_form, user, input).await?)
+                        ::core::option::Option::Some(join_values(&self.typed.manager.join_row_form, user, input).await?)
                     }
                     _ => ::core::option::Option::None,
                 };
@@ -530,7 +530,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     let join_row_schema = join_row.as_ref().map(|_| {
         quote! {
             if entry.action() == ::halogen::relation_manager::ManagerAction::Attach {
-                let (form, _) = self.manager.join_row_form.schema_for(user).await?;
+                let (form, _) = self.typed.manager.join_row_form.schema_for(user).await?;
                 schema.schema.get_or_insert_with(::std::vec::Vec::new).extend(form.components);
             }
         }
@@ -591,7 +591,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     };
     // The header action named `action` that links records: Attach or Associate.
     let find_link = quote! {
-        self.manager.header_actions.iter().find(|candidate| {
+        self.typed.manager.header_actions.iter().find(|candidate| {
             candidate.action().name() == action
                 && candidate.action() != ::halogen::relation_manager::ManagerAction::Create
         })
@@ -944,11 +944,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 related: &'a dyn ::halogen::Resource<#user>,
             ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::relation_manager::BoundRelation<#user> + 'a>> {
                 let typed = ::std::sync::Arc::new(Typed {
+                    manager: self,
                     owner: ::core::clone::Clone::clone(owner.downcast_ref::<OwnerModel>()?),
                     related,
                 });
                 ::core::result::Result::Ok(::std::boxed::Box::new(Bound {
-                    manager: self,
                     typed: ::std::sync::Arc::clone(&typed),
                     resource: ::halogen::macro_support::DeclaredResource::related(&self.parts, typed, related),
                 }))
@@ -957,7 +957,6 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
         /// The manager bound to its owner record, a resource of the owner's related records.
         struct Bound<'a> {
-            manager: &'a #resource,
             typed: ::std::sync::Arc<Typed<'a>>,
             resource: ::halogen::macro_support::DeclaredResource<'a, #user>,
         }
@@ -966,6 +965,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
         /// The manager's typed code, over its owner record and the related model's resource.
         struct Typed<'a> {
+            manager: &'a #resource,
             owner: OwnerModel,
             related: &'a dyn ::halogen::Resource<#user>,
         }
@@ -973,16 +973,18 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         impl Typed<'_> {
             fn current_scope(&self) -> Scope<'_> {
                 Scope {
+                    manager: self.manager,
                     owner: &self.owner,
                     related: self.related,
                 }
             }
         }
 
-        /// The owner record and the related model's resource, through which a manager reaches its
+        /// The manager, its owner record and the related model's resource, through which it reaches its
         /// records. It is `Copy` by hand rather than by derive, which would bound a manager's user
         /// parameter by `Copy` too.
         struct Scope<'a> {
+            manager: &'a #resource,
             owner: &'a OwnerModel,
             related: &'a dyn ::halogen::Resource<#user>,
         }
@@ -1164,7 +1166,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ::std::boxed::Box::pin(async move {
                     let mut items = ::std::vec::Vec::new();
                     let related = self.typed.related;
-                    for entry in self.manager.header_actions.iter() {
+                    for entry in self.typed.manager.header_actions.iter() {
                         let allowed = match entry.action() {
                             ::halogen::relation_manager::ManagerAction::Create => related.authorization().can_create(user).await?,
                             _ => related.authorization().can_view_any(::core::option::Option::Some(user)).await?,

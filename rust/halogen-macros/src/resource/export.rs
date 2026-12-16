@@ -47,7 +47,17 @@ pub(super) struct ExportCode {
 }
 
 pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> ExportCode {
-    let Declaration { resource, user, .. } = *declaration;
+    let Declaration {
+        resource,
+        user,
+        manager,
+        ..
+    } = *declaration;
+    // A resource is a newtype of its declared resource, and a relation manager holds its parts beside its header.
+    let parts = match manager {
+        None => quote!(resource.0),
+        Some(_) => quote!(resource.parts),
+    };
     let export_plan = format_ident!("{resource}ExportPlan");
     let export_chunk = format_ident!("{resource}ExportChunk");
     let export_finished = format_ident!("{resource}ExportFinished");
@@ -111,8 +121,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                 async fn then(self) -> ::laravel::Result<()> {
                     // The file's format is one of the export's, which the resource declares.
                     let resource = #resource::new();
-                    let action = resource
-                        .0
+                    let action = #parts
                         .export
                         .as_ref()
                         .ok_or_else(|| ::laravel::Error::msg("the resource no longer has an export"))?;

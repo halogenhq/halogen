@@ -83,3 +83,47 @@ pub(super) fn page_heading(declaration: &Declaration) -> syn::Result<(TokenStrea
     };
     Ok((method, words_records))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::resource::declared;
+
+    #[test]
+    fn a_resource_words_its_pages_with_one_heading_hook() {
+        let hooks = quote!(
+            impl halogen::ResourceHooks for PostResource {
+                async fn page_heading(page: RecordLessPage, user: &User, _: &()) -> laravel::Result<PageHeading> {
+                    Ok(PageHeading::default())
+                }
+
+                async fn record_heading(
+                    page: ResourcePage<'_, Post>,
+                    user: &User,
+                    _: &(),
+                ) -> laravel::Result<PageHeading> {
+                    Ok(PageHeading::default())
+                }
+            }
+        );
+        declared(quote!(model = Post, policy = PostPolicy), hooks, |declaration| {
+            let error = page_heading(declaration).unwrap_err().to_string();
+            assert!(error.starts_with("`record_heading` words every page"), "{error}");
+        });
+        let record = quote!(
+            impl halogen::ResourceHooks for PostResource {
+                async fn record_heading(
+                    page: ResourcePage<'_, Post>,
+                    user: &User,
+                    _: &(),
+                ) -> laravel::Result<PageHeading> {
+                    Ok(PageHeading::default())
+                }
+            }
+        );
+        declared(quote!(model = Post, policy = PostPolicy), record, |declaration| {
+            let (_, words_records) = page_heading(declaration).unwrap();
+            assert!(words_records);
+        });
+    }
+}

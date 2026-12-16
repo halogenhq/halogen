@@ -118,7 +118,8 @@ impl Saving {
         let create_using = match &manager {
             Some(_) => quote! {
                 if self.replaceable {
-                    resource
+                    scope
+                        .manager
                         .header_actions
                         .iter()
                         .find(|entry| entry.action() == ::halogen::relation_manager::ManagerAction::Create)
@@ -289,7 +290,7 @@ pub(super) fn write_facts(facts: Facts) -> TokenStream {
 
 // A save of one record, with the resource's hooks and the extra input that it took from the form.
 pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, saving: &Saving) -> TokenStream {
-    let Declaration { resource, user, .. } = *declaration;
+    let Declaration { user, .. } = *declaration;
     let Lifecycle {
         input,
         before_create,
@@ -368,8 +369,7 @@ pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, savin
                 form: ::halogen::macro_support::FormInput,
             ) -> ::halogen::macro_support::BoxFuture<'_, ::halogen::ErasedRecord<'static>> {
                 ::std::boxed::Box::pin(async move {
-                    let (resource, scope, user) = (self.resource, self.scope, self.user);
-                    let _ = resource;
+                    let (scope, user) = (self.scope, self.user);
                     let using = #create_using;
                     let record = create_record(form, scope, user, using).await?;
                     tenant_created(&record, #creates_itself || using.is_some()).await?;

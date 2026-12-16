@@ -431,7 +431,6 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         delete_record_write: &delete_record_write,
     });
     let form_records = form_records(FormRecords {
-        resource,
         user,
         lifecycle: &lifecycle,
         form_record_actions: &mode.form_record_actions,

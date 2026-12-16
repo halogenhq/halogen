@@ -127,7 +127,7 @@ pub(super) struct EngineParts<'a> {
 }
 
 pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStream {
-    let Declaration { resource, user, .. } = *declaration;
+    let Declaration { user, .. } = *declaration;
     let EngineParts {
         mode,
         after_save,

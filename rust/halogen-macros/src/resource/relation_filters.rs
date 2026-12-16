@@ -1,5 +1,5 @@
 use proc_macro2::TokenStream;
-use quote::{quote, quote_spanned};
+use quote::quote_spanned;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{Expr, Ident, LitStr};
@@ -23,7 +23,7 @@ pub(super) fn relation_filters(
     relation_filters: &[Relationship],
     relationships: &[Relationship],
 ) -> RelationFilters {
-    let Declaration { model, user, .. } = *declaration;
+    let Declaration { model, .. } = *declaration;
     let names: Vec<LitStr> = relation_filters
         .iter()
         .map(|filter| relation_name(&filter.key))
