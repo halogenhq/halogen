@@ -181,6 +181,10 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 		"run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...",
 		"run: git diff --exit-code -- ../go/dist",
 	)
+	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
+		"uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 ",
+		"      edition: go\n      package: github.com/acme/acme-halogen-link-checker/go\n      plugin: linkchecker.New\n      renderers: fixture\n",
+	)
 	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "tags: ['go/v*']", `GOPROXY=proxy.golang.org go list -m "github.com/acme/acme-halogen-link-checker/go@${TAG#go/}"`)
 	assertHolds(t, read(t, base, root+"ui/vite.config.ts"), "outDir: '../go/dist'", "entry: 'src/link-checker.ts'", "fileName: () => 'link-checker.js'")
 	assertHolds(t, read(t, base, root+"ui/package.json"), `"name": "acme-halogen-link-checker"`, `"build": "vite build --config vite.config.ts"`)
@@ -197,6 +201,9 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 	assertHolds(t, read(t, base, root+"go/dist/redirects-notice.js"), "import('../resources/js/halogen/redirects-notice.schema').RedirectsNoticeProps")
 	assertHolds(t, read(t, base, root+"ui/tests/elements.test.ts"), "load: () => import('../../go/dist/redirects.js'),")
 	assertHolds(t, read(t, base, root+".github/workflows/ci.yml"), "name: test (${{ matrix.database }})", "run: npm test")
+	if compatibility := read(t, base, root+".github/workflows/compatibility.yml"); !strings.HasSuffix(compatibility, "      plugin: redirects.New\n") {
+		t.Errorf("custom elements are checked on every renderer:\n%s", compatibility)
+	}
 
 	client.Command("make:halogen-plugin Feeds --module").AssertFailed().AssertErrorOutputContains("--module needs --repository")
 }

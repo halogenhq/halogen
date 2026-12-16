@@ -356,6 +356,10 @@ fn make_crate(
         (path(".gitignore"), "plugin.crate.gitignore.stub"),
         (path(".github/dependabot.yml"), "plugin.crate.dependabot.yml.stub"),
         (path(".github/workflows/ci.yml"), "plugin.crate.ci.yml.stub"),
+        (
+            path(".github/workflows/compatibility.yml"),
+            "plugin.crate.compatibility.yml.stub",
+        ),
         (path(".github/workflows/release.yml"), "plugin.crate.release.yml.stub"),
         (path("package.json"), "plugin.crate.package.json.stub"),
     ];
@@ -394,6 +398,12 @@ fn make_crate(
         .unwrap_or_default();
     let frontend = Frontend::of(project, &plugin);
     let database = Database::of(project, &plugin, options.migration);
+    // The check runs on every renderer by default, which custom elements take.
+    let renderers = if element {
+        String::new()
+    } else {
+        format!("\n      renderers: {}", renderer.id())
+    };
     let values = [
         &plugin.values()[..],
         &[
@@ -415,6 +425,7 @@ fn make_crate(
             ("bundle_check", frontend.bundle_check),
             ("bundle_files", &frontend.bundle_files),
             ("readme_frontend", &frontend.readme),
+            ("renderers", &renderers),
             ("test_job", &database.test_job),
             ("include_note", database.include_note),
             ("include_database", database.include),
@@ -810,6 +821,19 @@ mod tests {
         ] {
             assert!(ci.contains(line), "{line}\n{ci}");
         }
+        // The plugin directory's check in a workflow of its own, which doesn't fail the crate's CI.
+        let compatibility = project.read(&format!("{root}/.github/workflows/compatibility.yml"));
+        assert!(
+            compatibility.contains("uses: halogenhq/plugins/.github/workflows/compatibility.yml@v1 "),
+            "{compatibility}"
+        );
+        assert!(
+            compatibility.ends_with(
+                "    with:\n      edition: rust\n      package: halogen-link-checker\n      \
+                 plugin: halogen_link_checker::LinkChecker\n      renderers: fixture\n"
+            ),
+            "{compatibility}"
+        );
         let release = project.read(&format!("{root}/.github/workflows/release.yml"));
         assert!(release.contains("rust-lang/crates-io-auth-action@"), "{release}");
         assert!(release.contains("id-token: write"), "{release}");
@@ -990,6 +1014,12 @@ mod tests {
         let ci = project.read(&format!("{root}/.github/workflows/ci.yml"));
         assert!(ci.contains("database: [sqlite, postgres]"), "{ci}");
         assert!(!ci.contains("mysql"), "{ci}");
+        // Custom elements are checked on every renderer.
+        let compatibility = project.read(&format!("{root}/.github/workflows/compatibility.yml"));
+        assert!(
+            compatibility.ends_with("      plugin: halogen_rating::Rating\n"),
+            "{compatibility}"
+        );
         let readme = project.read(&format!("{root}/README.md"));
         assert!(!readme.contains("## Migrations"), "{readme}");
         assert!(

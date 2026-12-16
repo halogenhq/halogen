@@ -31,6 +31,8 @@ The panel installs the rest: the plugin's settings{{ readme_installs }}, once fo
 |---|---|
 | {{ halogen_minor }} | 0.1 |
 
+The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each of these Halogen releases.
+
 ## Development
 
 The module lives in `go/` and is released by its tags, `go/vX.Y.Z`, which the Go module proxy fetches. The tests run on SQLite in memory, or on the database that `DATABASE_URL` names:

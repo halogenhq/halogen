@@ -29,6 +29,8 @@ Each field of `{{ plugin }}Config` reads the environment variable that its `#[en
 |---|---|
 | {{ halogen_minor }} | 0.1 |
 
+The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each of these Halogen releases.
+
 ## Development
 
 halogen enables laravel-rust's `database` feature and leaves the database driver to the application, and that feature compiles only beside a driver. The crate's tests enable {{ readme_drivers }} in its dev-dependencies, and a check of the crate alone names one, as its CI and docs.rs do:
