@@ -172,11 +172,6 @@
       "reason": "streamed exports need keyset paging, including sorts on related columns (T70.24)"
     },
     {
-      "page": "tables/search",
-      "phase": "P70",
-      "reason": "a table sends no searchLabels, so the search box can't name a search target that no column shows, as the page's first sample does (T70.27)"
-    },
-    {
       "page": "tables/text-input-column",
       "phase": "P70",
       "reason": "IP address fields and decimal input mode for prices in the shared preview need T70.24"
