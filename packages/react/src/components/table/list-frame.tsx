@@ -1,7 +1,8 @@
 import type { Resource, SavedViews, TableLayout } from '@halogenhq/core';
-import type { ReactNode, Ref } from 'react';
+import { use, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { RenderHook } from '@/components/render-hook';
 import { Suspense } from '@/components/suspense';
+import { TabCountsContext } from '@/components/table/late-props';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { cn } from '@/lib/cn';
@@ -22,7 +23,6 @@ type Props = {
     onLayout: (layout: TableLayout) => void;
     // The query's tab, or the table's default, or its first.
     tab: string | undefined;
-    tabCounts: Record<string, number> | null | undefined;
     onTab: (name: string) => void;
     // A sidebar of filters, on its side of the list.
     sidebar: { side: 'start' | 'end'; content: ReactNode } | null;
@@ -40,7 +40,6 @@ export function ListFrame({
     url,
     onLayout,
     tab,
-    tabCounts,
     onTab,
     sidebar,
     children,
@@ -89,10 +88,9 @@ export function ListFrame({
                             <Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-13.25" />
                         }
                     >
-                        <DataTableTabs
+                        <CountedTabs
                             tabs={tabs}
                             active={tab}
-                            counts={tabCounts ?? undefined}
                             countLimit={resource.table.countLimit}
                             label={resource.navigationLabel}
                         />
@@ -111,4 +109,8 @@ export function ListFrame({
             {modals}
         </div>
     );
+}
+
+function CountedTabs(props: Omit<ComponentProps<typeof DataTableTabs>, 'counts'>) {
+    return <DataTableTabs {...props} counts={use(TabCountsContext) ?? undefined} />;
 }

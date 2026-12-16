@@ -26,6 +26,7 @@ import {
     useId,
     useMemo,
     useRef,
+    type ComponentProps,
     type CSSProperties,
     type MouseEvent as ReactMouseEvent,
     type ReactNode,
@@ -45,7 +46,7 @@ import {
 } from '@/components/table/data-table-cells';
 import { DataTableReorder, ReorderHead } from '@/components/table/data-table-reorder';
 import { RecordRow, RecordRows } from '@/components/table/data-table-row';
-import type { FooterSummaries } from '@/components/table/data-table-summary';
+import { SummariesContext } from '@/components/table/late-props';
 import type { ListTable } from '@/components/table/use-list-table';
 import type { RowStateOf } from '@/components/table/use-rows-context';
 import { SortableInstructions } from '@/components/fields/sortable';
@@ -53,8 +54,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { isSelected } from '@/hooks/use-bulk-selection';
-import { cn } from '@/lib/cn';
 import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import type { ListFeatures } from '@/lib/table-features';
@@ -125,7 +126,6 @@ type Props = {
     };
     isCollapsed: (group: RecordGroup | null) => boolean;
     empty: ReactNode;
-    summaries?: FooterSummaries | null;
     // Where the rows send their order as they move: `{panel}/{resource}`.
     reordering?: { base: string };
 };
@@ -144,21 +144,20 @@ export function DataTableGrid({
     groupProps,
     isCollapsed,
     empty,
-    summaries,
     reordering,
 }: Props) {
     const t = useTranslator();
     const rows = use(RowsContext)!;
+    const instructions = useId();
     // Carries the density and the shadows of the columns that scroll.
     const frame = useRef<HTMLDivElement>(null);
     const head = useRef<HTMLTableSectionElement>(null);
-    const instructions = useId();
     const heading = resource.table.heading;
     const columns = table.getVisibleLeafColumns();
+    const { columnPinning } = table.state;
     useStickyHeader(tableRef, head);
     useScrollEdges(frame, tableRef);
     usePinnedOffsets(tableRef, JSON.stringify(columnPinning));
-    const { columnPinning } = table.state;
     const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
     const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
     const cellLayout = useMemo<CellLayout>(
@@ -377,19 +376,22 @@ export function DataTableGrid({
                         )}
                     </RecordRows>
                 )}
-                {summaries && table.getRowModel().rows.length > 0 && (
-                    <Suspense>
-                        <DataTableSummary
-                            cells={summaryCells}
-                            schemaColumns={schemaColumns}
-                            summaries={summaries}
-                            label={resource.pluralModelLabel}
-                        />
-                    </Suspense>
+                {table.getRowModel().rows.length > 0 && (
+                    <Summary cells={summaryCells} schemaColumns={schemaColumns} label={resource.pluralModelLabel} />
                 )}
             </Table>
             {reordering && <SortableInstructions id={instructions} />}
         </div>
+    );
+}
+
+function Summary(props: Omit<ComponentProps<typeof DataTableSummary>, 'summaries'>) {
+    const summaries = use(SummariesContext);
+    if (!summaries) return null;
+    return (
+        <Suspense>
+            <DataTableSummary {...props} summaries={summaries} />
+        </Suspense>
     );
 }
 
