@@ -112,7 +112,7 @@ func fetch(ctx context.Context, address string, limit int) (*fetched, error) {
 	if err != nil {
 		return nil, classify(ctx, address, err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	switch {
 	case response.StatusCode >= 500:
 		return nil, &unavailableFetch{fmt.Sprintf("`%s` answered %d", address, response.StatusCode)}
