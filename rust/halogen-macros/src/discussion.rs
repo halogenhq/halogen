@@ -393,10 +393,13 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
                 if parsed.is_empty() {
                     return ::core::result::Result::Ok(::std::vec::Vec::new());
                 }
-                let existing = ResourceModel::query()
-                    .filter(meta.key.is_in(parsed.iter().map(|(_, key)| ::core::clone::Clone::clone(key))))
-                    .pluck(meta.key)
-                    .await?;
+                let existing: ::std::collections::HashSet<<ResourceModel as ::laravel::model::Model>::Key> =
+                    ResourceModel::query()
+                        .filter(meta.key.is_in(parsed.iter().map(|(_, key)| ::core::clone::Clone::clone(key))))
+                        .pluck(meta.key)
+                        .await?
+                        .into_iter()
+                        .collect();
                 ::core::result::Result::Ok(
                     parsed
                         .into_iter()
