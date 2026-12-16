@@ -1077,7 +1077,8 @@ pub trait ResourceGlobalSearch<U>: Send + Sync {
     /// when the policy doesn't let `user` `view_any` its records, in which case no query runs, or the
     /// search holds no term. The query reads the records of the resource's `query` scope that match
     /// each term in one of the searchable columns that `user` may see, then the resource's
-    /// `modify_global_search_query`, up to its results limit, and keeps each record that the policy
+    /// `modify_global_search_query`, up to its results limit, the most relevant to a full-text
+    /// search first and then those of the highest keys, and keeps each record that the policy
     /// lets `user` `view` or `update`, linked to its View page, or else its Edit page, unless the
     /// resource's `global_search_result_url` gives another. A nested resource finds none here: its
     /// records are found under their parent records, through [`search_nested`](Self::search_nested).

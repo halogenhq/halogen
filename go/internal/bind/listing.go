@@ -57,15 +57,16 @@ func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query s
 
 // Found returns limit of the records of b that search finds in searched's
 // columns and that narrow keeps, the most relevant to a full-text search
-// first, then in narrow's order, if any.
+// first, then in narrow's order, if any, and then the highest key first.
 func Found[M any](ctx context.Context, b *model.Builder[M], searched Searched, search, key string, narrow func(*model.Builder[M]) *model.Builder[M], limit int) ([]M, error) {
 	matching, _, err := Search(ctx, b, searched, search)
 	if err != nil {
 		return nil, err
 	}
 	order := searched.relevance(db.From(ctx).Dialect(), search)
+	matching = ordered(narrow(ordered(matching, order)), []orderTerm{{column: key, descending: true}})
 
-	return page(ctx, narrow(b), narrow(ordered(matching, order)), order, key, 0, limit)
+	return page(ctx, narrow(b), matching, order, key, 0, limit)
 }
 
 func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, filtered map[string]*db.Query) []orderTerm {

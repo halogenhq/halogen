@@ -110,6 +110,7 @@ pub(super) fn global_search(
             builder
         }),
     );
+    let key = quote!(<ResourceModel as ::laravel::model::Model>::META.key);
     let title = call(
         "global_search_result_title",
         quote!(record),
@@ -353,7 +354,7 @@ pub(super) fn global_search(
             #start
             let builder = trashed_scope(builder, ::core::option::Option::None);
             let builder = global_searched(builder, &table, &global, &columns, search).await?;
-            let builder = #modify.limit(global.limit());
+            let builder = #modify.order_by(#key.desc()).limit(global.limit());
             #load_parents
             let records = trace.query(builder.get()).await?;
             let actions: ::std::vec::Vec<::halogen::action::UrlAction<ResourceModel>> = #actions;
@@ -436,7 +437,7 @@ pub(super) fn global_search(
                     let builder = scoped(user, scope);
                     let builder = trashed_scope(builder, ::core::option::Option::None);
                     let builder = global_searched(builder, &table, &global, &columns, search).await?;
-                    let builder = #modify.limit(global.limit());
+                    let builder = #modify.order_by(#key.desc()).limit(global.limit());
                     let records = trace.query(builder.get()).await?;
                     let mut found = ::std::vec::Vec::new();
                     for record in &records {

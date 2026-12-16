@@ -62,7 +62,9 @@ Set `global_search_results_limit` to five for orders and give the group sort pos
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/7]{meta='title="src/admin/resources/orders.rs"'}
 
-The limit must be positive and defaults to ten. Positions default to zero. Ties follow registration order. Groups have neither a total count nor pagination. Search options require attributes.
+The limit must be positive and defaults to ten. A full-text search ranks the matches first. The order that `modify_global_search_query` adds comes next, and the highest keys come first among the rest.
+
+Positions default to zero. Ties follow registration order. Groups have neither a total count nor pagination. Search options require attributes.
 
 ```text
 `global_search_results_limit` tunes the global search, which needs the columns it looks in: `globally_searchable_attributes = [Order::title, (Order::user, User::name)]`

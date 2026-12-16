@@ -105,7 +105,8 @@ func GlobalSearchRelationship[R, V any](relation **R, field func(*R) *V) any {
 	})
 }
 
-// GlobalSearchResultsLimit sets the maximum number of matches, ten by default.
+// GlobalSearchResultsLimit sets the maximum number of matches, ten by
+// default: the most relevant to a full-text search, then the highest keys.
 func (r *Resource[M, U]) GlobalSearchResultsLimit(limit int) *Resource[M, U] {
 	r.search.limit = &limit
 	return r
