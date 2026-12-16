@@ -221,7 +221,7 @@ impl Page {
 }
 
 // The attributes of a record that its row carries: its route key, its title, and the table's columns with the columns
-// of their descriptions.
+// of their descriptions that it doesn't withhold.
 fn row_attributes(
     route_key: &str,
     title: Option<&str>,
@@ -233,7 +233,7 @@ fn row_attributes(
             || title == Some(name)
             || table
                 .iter_columns()
-                .any(|column| column.name() == name || column.description() == Some(name))
+                .any(|column| column.name() == name || (column.description() == Some(name) && !table.is_withheld(name)))
     };
     names.iter().copied().filter(|name| is_shown(name)).collect()
 }
@@ -517,5 +517,17 @@ mod tests {
             ["id", "title", "votes", "author_id"]
         );
         assert_eq!(row_attributes("id", None, &table, names), ["id", "votes", "author_id"]);
+    }
+
+    #[test]
+    fn a_row_leaves_out_a_description_that_the_table_withholds() {
+        let table = TableSpec::from(Table::<Article>::new().columns((
+            TextColumn::new(Article::votes).description(Article::author_id),
+            TextColumn::new(Article::author_id).hidden(),
+        )));
+        assert_eq!(
+            row_attributes("id", None, &table, &["id", "votes", "author_id"]),
+            ["id", "votes"]
+        );
     }
 }
