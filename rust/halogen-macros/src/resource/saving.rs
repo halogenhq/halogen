@@ -340,15 +340,13 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         #add_child_changes
                         let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                         let key = key_value(&record)?;
-                        ::halogen::macro_support::boxed(|| {
-                            ::laravel::event::dispatch(::halogen::events::RecordCreated {
-                                panel,
-                                resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
-                                key,
-                                actor,
-                                origin,
-                                changes,
-                            })
+                        ::halogen::macro_support::dispatch(::halogen::events::RecordCreated {
+                            panel,
+                            resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
+                            key,
+                            actor,
+                            origin,
+                            changes,
                         })
                         .await?;
                         #after_create
@@ -429,15 +427,13 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         if !changes.is_empty() {
                             let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                             let key = key_value(&record)?;
-                            ::halogen::macro_support::boxed(|| {
-                                ::laravel::event::dispatch(::halogen::events::RecordUpdated {
-                                    panel,
-                                    resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
-                                    key,
-                                    actor,
-                                    origin,
-                                    changes,
-                                })
+                            ::halogen::macro_support::dispatch(::halogen::events::RecordUpdated {
+                                panel,
+                                resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
+                                key,
+                                actor,
+                                origin,
+                                changes,
                             })
                             .await?;
                         }

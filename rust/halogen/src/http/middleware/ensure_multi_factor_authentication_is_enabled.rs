@@ -1,7 +1,7 @@
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
-use super::detour;
+use super::{detour, request_user};
 use crate::{Admin, Panel, PanelId, PanelUser};
 
 pub(crate) const SET_UP_PATH: &str = "/multi-factor-authentication/set-up";
@@ -14,7 +14,7 @@ impl<U: PanelUser, P: PanelId> Middleware for EnsureMultiFactorAuthenticationIsE
         let Some(multi_factor_authentication) = &self.0.auth.multi_factor_authentication else {
             return Ok(next.run(request).await);
         };
-        let Some(user) = request.user::<U>().await? else {
+        let Some(user) = request_user::<U>(&request).await? else {
             return Ok(next.run(request).await);
         };
         if multi_factor_authentication.is_enabled(&user) || !multi_factor_authentication.is_required(&user).await? {

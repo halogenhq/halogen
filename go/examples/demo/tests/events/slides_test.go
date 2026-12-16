@@ -58,10 +58,7 @@ func TestUploadedSlidesJoinTheMeetupsUnderTheirOwnNames(t *testing.T) {
 	halogentest.CallAction(organiser.WithoutRedirects(), "/admin/forge/meetups/"+itoa(rust.ID), "upload-slides", map[string]any{"slides": []string{slides}}).
 		AssertFound()
 
-	saved, err := model.Find[models.Meetup](client.Context(), rust.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Meetup](rust.ID)
 	if len(saved.Slides.V) != 2 || saved.Slides.V[0] != "slides/intro.pdf" {
 		t.Fatalf("the meetup holds the decks %v", saved.Slides.V)
 	}
@@ -98,10 +95,7 @@ func TestAnActionsUploadServesThatActionAlone(t *testing.T) {
 		AssertUnprocessable().
 		AssertInvalidMessage("slides", "The selected slides is invalid.")
 
-	saved, err := model.Find[models.Meetup](client.Context(), rust.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Meetup](rust.ID)
 	if len(saved.Slides.V) != 0 {
 		t.Errorf("a refused token reached the meetup: %v", saved.Slides.V)
 	}

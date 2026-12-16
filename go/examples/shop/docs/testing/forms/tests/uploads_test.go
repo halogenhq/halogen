@@ -39,10 +39,7 @@ func TestAnAdminAddsAPhotoToAProduct(t *testing.T) {
 		Update(t, admin.Client, product.Slug, input).
 		AssertRedirect("/admin/products/linen-apron/edit")
 
-	saved, err := model.Find[models.Product](client.Context(), product.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Product](product.ID)
 	images := saved.Images.V
 	if len(images) != 1 || !strings.HasPrefix(images[0], "products/") {
 		t.Fatalf("the product's photos are %v", images)

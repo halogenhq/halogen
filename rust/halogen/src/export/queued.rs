@@ -332,6 +332,19 @@ pub(crate) fn workplace_owner(owner: &str, workplace: &Workplace) -> String {
     format!("{owner}/{}", hex(&workplace.key()))
 }
 
+// The URL of the panel that wrote the file at `path`, as `workplace_owner` names its directory. A run queued outside a
+// request has none.
+pub(crate) fn panel_url(path: &str) -> Option<String> {
+    let directory = path.split('/').nth(2)?;
+    let key = (0..directory.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(directory.get(at..at + 2)?, 16).ok())
+        .collect::<Option<Vec<u8>>>()?;
+    let key = String::from_utf8(key).ok()?;
+    let (url, _) = key.split_once(' ')?;
+    (!url.is_empty()).then(|| url.to_owned())
+}
+
 // Under the manager's path, so that a download through another owner's manager finds nothing.
 pub(crate) fn place(resource: &str, manager: Option<&Managed>) -> String {
     match manager {

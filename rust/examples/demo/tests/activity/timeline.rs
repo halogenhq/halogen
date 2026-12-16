@@ -153,7 +153,7 @@ async fn an_edit_through_claude_reads_via_claude_and_never_shows_its_token(app: 
     let admin = staff(Role::Admin).await?;
     let editor = staff(Role::Editor).await?;
     let post = draft(&editor, "Async traits, a year on").await?;
-    let token = "01KCJ2Q3NB4S1V3W9X7Y5Z6A8M";
+    let token = "01kcj2q3nb4s1v3w9x7y5z6a8m";
 
     // The editor asked Claude, connected through the panel's MCP server, to tighten the title: the
     // write records the client that made it, which the MCP server keeps as the request's origin.

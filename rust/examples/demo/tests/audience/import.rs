@@ -5,18 +5,23 @@
 //! sheet is imported on a durable workflow, which goes on where it was when a worker stops, and which
 //! the organizer follows and can cancel among their runs.
 
+use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use app::admin::resources::SubscriberResource;
 use app::models::{Role, Subscriber, SubscriberStatus, User};
+use app::write::Write;
 use halogen::import::{DurableImport, IMPORTED_ROWS_TABLE, QueuedImport};
 use halogen::testing::ImportMapping;
 use halogen::testing::prelude::*;
 use halogen::{Notification, Status};
 use laravel::db::{self, Json};
 use laravel::model::create;
+use laravel::storage::Disk;
+use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
-use laravel::{notification, queue, workflow};
+use laravel::time::ToSpan;
+use laravel::{notification, queue, storage, workflow};
 use rust_xlsxwriter::Workbook;
 
 use crate::support::{forge, staff};
@@ -489,5 +494,69 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_failed_rows_through_an
         .acting_as_past_challenge(&moderator)
         .await
         .assert_not_found();
+    Ok(())
+}
+
+/// The work files of `import` and the record of a row, written again as those of an import that started `days` ago, whose
+/// ID this returns.
+async fn started(disk: &Disk, import: &QueuedImport, days: i64, is_lowercase: bool) -> laravel::Result<String> {
+    let started = laravel::now().timestamp() - (24 * days).hours();
+    let id = ulid::Ulid::from_parts(started.as_millisecond().unsigned_abs(), u128::from(is_lowercase)).to_string();
+    let id = if is_lowercase { id.to_lowercase() } else { id };
+    let paths: Vec<String> = disk.all_files("halogen-files").try_collect().await?;
+    for path in paths.iter().filter(|path| path.contains(import.id())) {
+        disk.copy(path, &path.replace(import.id(), &id)).await?;
+    }
+    db::table(IMPORTED_ROWS_TABLE)
+        .insert(db::values! { import_id: &id, line: 0_i64 })
+        .await?;
+    Ok(id)
+}
+
+#[laravel::test]
+async fn a_prune_forgets_the_rows_of_its_panels_old_imports_alone(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let store = async || {
+        let resource = SubscriberResource::default();
+        let importer = halogen::ResourceImports::<User>::importer(&resource).expect("the subscribers import");
+        let headers = vec!["Email".to_owned()];
+        let rows = vec![vec!["reader@example.com".to_owned()]];
+        QueuedImport::store(
+            "subscribers",
+            &moderator,
+            importer,
+            None,
+            headers,
+            vec![("email".to_owned(), 0)],
+            rows,
+        )
+        .await
+    };
+    let sheet = app.halogen::<User>().tenant(&forge).scope(&store).await?;
+    let pitches = app
+        .halogen::<User>()
+        .panel::<Write>()
+        .tenant(&forge)
+        .scope(&store)
+        .await?;
+    // The newsroom's panel keeps an import for two days, and the contributors' for a week.
+    for is_lowercase in [true, false] {
+        started(&disk, &sheet, 3, is_lowercase).await?;
+    }
+    let mut kept = BTreeSet::new();
+    for is_lowercase in [true, false] {
+        kept.insert(started(&disk, &sheet, 1, is_lowercase).await?);
+        kept.insert(started(&disk, &pitches, 3, is_lowercase).await?);
+    }
+
+    app.command("halogen:prune").await.assert_successful();
+    let recorded: Vec<String> = db::table(IMPORTED_ROWS_TABLE).pluck("import_id").await?;
+    assert_eq!(recorded.into_iter().collect::<BTreeSet<_>>(), kept);
+    for id in kept {
+        let paths: Vec<String> = disk.all_files("halogen-files").try_collect().await?;
+        assert!(paths.iter().any(|path| path.contains(&id)), "{id} keeps its work files");
+    }
     Ok(())
 }

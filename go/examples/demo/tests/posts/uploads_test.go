@@ -112,9 +112,8 @@ func TestACoverTooNarrowForTheWebsiteIsRefusedWithTheFieldsLabel(t *testing.T) {
 
 func TestTheListShowsALicensedCoverOnlyToWhomMayViewThePost(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
 	cover := func(role models.Role) any {
-		rows := tests.As(t, client, role).Get("/admin/forge/posts?search=" + url.QueryEscape(postTitle(t, ctx, 22))).
+		rows := tests.As(t, client, role).Get("/admin/forge/posts?search=" + url.QueryEscape(client.Find[models.Post](22).Title)).
 			AssertOK().
 			Prop[[]map[string]any]("records.data")
 		for _, row := range rows {
@@ -211,14 +210,4 @@ func TestTheContentHasNoH1AndKeepsItsImagesPrivate(t *testing.T) {
 	author.WithoutRedirects().PatchJSON(edit, map[string]any{"title": "Illustrated", "content": "<p>Gone</p>"}).
 		AssertRedirect(edit + "/edit")
 	client.Disk("local").AssertMissing(path)
-}
-
-func postTitle(t *testing.T, ctx context.Context, id int64) string {
-	t.Helper()
-	post, err := model.Query[models.Post]().WhereEq("id", id).First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return post.Title
 }

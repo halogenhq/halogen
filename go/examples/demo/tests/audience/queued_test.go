@@ -130,7 +130,7 @@ func TestAQueuedRunStopsOnceItsMemberLeavesTheTitle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := model.Detach(ctx, moderator, "publications", forge.ID); err != nil {
+	if _, err := model.Detach(ctx, moderator, forge); err != nil {
 		t.Fatal(err)
 	}
 

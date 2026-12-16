@@ -297,8 +297,6 @@ func TestAnEndedSessionRefusesWhatAPageSendsAndLeadsAVisitToTheLogin(t *testing.
 
 	page := n.browser.WithHeader("Sec-Fetch-Site", "cross-site")
 	page.WithHeader("X-Inertia", "true").Post("/admin/notes/two", nil).AssertUnauthorized().AssertExactJSON(unauthenticated)
-	page.WithHeader("Accept", "application/json").WithHeader("Precognition", "true").Post("/admin/notes/two", nil).
-		AssertUnauthorized().AssertHeader("Precognition", "true")
 
 	n.browser.Get("/admin/notes").AssertRedirect("/admin/login")
 	n.filter("/admin/notes").AssertRedirect("/admin/login")

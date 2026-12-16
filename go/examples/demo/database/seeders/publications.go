@@ -51,7 +51,7 @@ func attachStaff(ctx context.Context, publication *models.Publication, emails ..
 		if err != nil {
 			return err
 		}
-		if err := model.Attach(ctx, publication, "users", user.ID); err != nil {
+		if err := model.Attach(ctx, publication, user); err != nil {
 			return err
 		}
 	}

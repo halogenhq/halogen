@@ -51,10 +51,9 @@ func TestAWizardInAModalValidatesEachStepBeforeTheRun(t *testing.T) {
 
 	// The first step's fields alone, as the wizard checks them before the
 	// next step opens.
-	step := editor.WithHeader("Precognition", "true").WithHeader("Precognition-Validate-Only", "venue")
+	step := editor.WithPrecognition().WithHeader("Precognition-Validate-Only", "venue")
 	step.PostJSON("/admin/tally/actions/schedule-meetup", map[string]any{"venue": "The Hall"}).
-		AssertStatus(http.StatusNoContent).
-		AssertHeader("Precognition-Success", "true")
+		AssertSuccessfulPrecognition()
 	step.PostJSON("/admin/tally/actions/schedule-meetup", map[string]any{"venue": ""}).
 		AssertStatus(http.StatusUnprocessableEntity)
 	if len(scheduled) != 0 {

@@ -56,12 +56,12 @@ The second migration gives `imported_rows` a primary key over the import ID and 
 
 Each row commits with its receipt. A repeated job can skip the lines it already wrote. [The doctor](doctor.md#the-imports-tables) checks the receipt table on each importing model's connection and the workflow tables for the default database store.
 
-Find a run by `halogen.import.{Resource}` or `halogen.import.{Manager}`. Use the run ID for the operation you need. Cancellation stops further dispatch, though an active chunk can finish. Retry resumes a failed step with its input and receipts.
+List an import's runs by its workflow's name, the path of the type that the macro generates beside the resource or the manager, as [Imports](../resources/imports.md) describes. Use a run's ID for the operation you need. Cancellation stops further dispatch, though an active chunk can finish. Retry resumes a failed step with its input and receipts.
 
 ```shell
-./halogen-shop workflow:list --name=halogen.import.ProductResource
-./halogen-shop workflow:cancel 01K7XRWX0E4CMFRGZ8F5T0XFJN
-./halogen-shop workflow:retry 01K7XRWX0E4CMFRGZ8F5T0XFJN
+./halogen-shop workflow:list --name=app::admin::resources::products::ProductResourceImport
+./halogen-shop workflow:cancel 0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10
+./halogen-shop workflow:retry 0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10
 ```
 
 Users can also follow and cancel imports in their queued runs.

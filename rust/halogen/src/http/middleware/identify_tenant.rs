@@ -1,6 +1,7 @@
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
+use super::request_user;
 use crate::{Admin, Panel, PanelId, PanelUser};
 
 pub(crate) struct IdentifyTenant<U, P: PanelId = Admin>(pub Panel<U, P>);
@@ -16,7 +17,7 @@ impl<U: PanelUser, P: PanelId> Middleware for IdentifyTenant<U, P> {
             .current_route()
             .is_some_and(|route| route.param("tenant").is_some());
         if has_tenant {
-            let user = request.user::<U>().await?.ok_or_else(|| laravel::abort(404))?;
+            let user = request_user::<U>(&request).await?.ok_or_else(|| laravel::abort(404))?;
             members.identify(&mut request, &user, panel.tenancy.attribute()).await?;
         }
         Ok(next.run(request).await)

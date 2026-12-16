@@ -2,6 +2,7 @@ package console
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -255,7 +256,7 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 	}
 	client.Command("make:halogen-page RegisterTeam --tenant-registration --model Team").AssertSuccessful().
 		AssertErrorOutputContains("List it with `.TenantRegistration(RegisterTeamPage())` on the panel.")
-	assertHolds(t, read(t, base, "admin/register_team.go"), `halogen.NewPage[NewTeam, models.User]("Register team", policies.CreateTeam)`, `model.Attach(ctx, &tenant, "users", user.ID)`)
+	assertHolds(t, read(t, base, "admin/register_team.go"), `halogen.NewPage[NewTeam, models.User]("Register team", policies.CreateTeam)`, `model.Attach(ctx, &tenant, user)`)
 	client.Command("make:halogen-page Team --tenant-profile").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/team.go"), `Slug("team")`, "tenancy.Key[uint64](ctx)", "policies.UpdateTeam(&tenant)(ctx, user)")
 
@@ -266,6 +267,77 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 	client.Command("make:halogen-page Other --form --read-only").AssertFailed().AssertErrorOutputContains("one kind of page")
 	client.Command("make:halogen-page Other --element").AssertFailed().AssertErrorOutputContains("pass --custom")
 	client.Command("make:halogen-page Other --model Team").AssertFailed().AssertErrorOutputContains("tenant page's model")
+}
+
+// A renamed call of the model package may keep its text valid and stop compiling in the host.
+func TestTheTenantPagesThatMakePageWritesCompile(t *testing.T) {
+	client, base := application(t)
+	module, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(path, source string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(base, path)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(base, path), []byte(source), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The module's own requirements, which the build finds where the test's did.
+	write("go.mod", strings.Replace(read(t, module, "go.mod"), "module halogenhq.dev/halogen\n", "module app\n", 1)+
+		"\nrequire halogenhq.dev/halogen v0.0.0\n\nreplace halogenhq.dev/halogen => "+module+"\n")
+	write("go.sum", read(t, module, "go.sum"))
+	write("models/user.go", `package models
+
+import "strconv"
+
+type User struct {
+	ID int64
+}
+
+func (u User) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
+func (User) AuthPassword() string      { return "" }
+func (User) AuthRememberToken() string { return "" }
+`)
+	write("models/team.go", `package models
+
+type Team struct {
+	ID    uint64
+	Name  string
+	Slug  string
+	Users []User `+"`model:\"belongs_to_many\"`"+`
+}
+`)
+	write("policies/team.go", `package policies
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"app/models"
+)
+
+func CreateTeam() auth.Ability[models.User] {
+	return func(context.Context, *models.User) error { return nil }
+}
+
+func UpdateTeam(*models.Team) auth.Ability[models.User] {
+	return CreateTeam()
+}
+`)
+
+	client.Command("make:halogen-page RegisterTeam --tenant-registration --model Team").AssertSuccessful()
+	client.Command("make:halogen-page Team --tenant-profile").AssertSuccessful()
+
+	build := exec.Command("go", "build", "./...")
+	build.Dir = base
+	build.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOWORK=off")
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("the generated pages don't compile: %v\n%s", err, output)
+	}
 }
 
 func TestMakeActionWritesEachKindWithTheTestThatRunsIt(t *testing.T) {

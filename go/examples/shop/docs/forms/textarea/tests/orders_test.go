@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen/halogentest"
 
 	"shop/database/factories"
@@ -30,10 +28,7 @@ func TestDeliveryInstructions(t *testing.T) {
 	}
 	input["notes"] = "  Gift wrap.\nRing twice.  "
 	orders.Update(t, browser, order.Number, input).AssertRedirectContains("/edit")
-	saved, err := model.Find[models.Order](client.Context(), order.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Order](order.ID)
 	if saved.Notes == nil || *saved.Notes != "Gift wrap.\nRing twice." {
 		t.Error("expected two lines without surrounding spaces")
 	}

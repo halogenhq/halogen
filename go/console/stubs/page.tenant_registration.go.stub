@@ -53,7 +53,7 @@ func {{.Page}}() *halogen.Page[New{{.Tenant}}, models.User] {
 				return nil, err
 			}
 
-			return nil, model.Attach(ctx, &tenant, "users", user.ID)
+			return nil, model.Attach(ctx, &tenant, user)
 		}).
 		RedirectFunc(func(ctx context.Context, _ *models.User, data New{{.Tenant}}) (string, error) {
 			return tenancy.URL(ctx, &models.{{.Tenant}}{Slug: data.Slug})

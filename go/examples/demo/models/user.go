@@ -213,7 +213,7 @@ func (User) FindForSocialLogin(ctx context.Context, profile *social.Profile) (*U
 		return nil, nil
 	}
 
-	return auth.ModelUsers[User]{}.FindForLogin(ctx, email)
+	return auth.ModelUsers[User]{}.FindByEmail(ctx, email)
 }
 
 // CanImpersonate lets only admins see a colleague's panel.

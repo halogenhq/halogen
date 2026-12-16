@@ -42,10 +42,7 @@ func TestAnEditorKeepsAColleaguesContactDetailsOnTheirOwnPage(t *testing.T) {
 	editor.From(path).PatchJSON(path, map[string]any{"email": "editor@example.com"}).AssertUnprocessable().AssertJSONPath("errors.email.0", "A colleague already has this address.")
 	editor.From(path).PatchJSON(path, map[string]any{"email": "freelance.desk@example.com", "timezone": "Europe/Berlin"}).
 		AssertRedirect(path)
-	moved, err := model.Find[models.User](client.Context(), writer.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	moved := client.Find[models.User](writer.ID)
 	if moved.Email != "freelance.desk@example.com" || moved.Timezone == nil || *moved.Timezone != "Europe/Berlin" {
 		t.Errorf("the writer's details are %q in %v", moved.Email, moved.Timezone)
 	}

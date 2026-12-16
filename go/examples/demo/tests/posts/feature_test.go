@@ -53,7 +53,7 @@ func TestOneActionFeaturesAPostOrUnfeaturesIt(t *testing.T) {
 	}{{post, true, "Featured on the home page."}, {pinned, false, "Taken off the home page."}} {
 		ran := halogentest.CallAction(browser.From("/admin/forge/posts"), "/admin/forge/posts/"+key(run.post), "feature", nil)
 		halogentest.AssertNotified(t, ran, schema.StatusSuccess, run.toast)
-		if stored := postWithID(t, ctx, run.post.ID); stored.Featured != run.featured {
+		if stored := client.Find[models.Post](run.post.ID); stored.Featured != run.featured {
 			t.Errorf("%s is featured %v", run.post.Title, stored.Featured)
 		}
 	}
@@ -82,7 +82,7 @@ func TestAWriterLearnsWhoFeaturesPosts(t *testing.T) {
 	browser.Get("/admin/forge/posts?per_page=100").AssertOK().
 		AssertProp("recordActions."+key+".feature.authorizationNotification", "An editor features posts on the home page.")
 	halogentest.CallAction(browser, "/admin/forge/posts/"+key, "feature", nil).AssertForbidden()
-	if postWithID(t, ctx, post.ID).Featured {
+	if client.Find[models.Post](post.ID).Featured {
 		t.Error("the author featured their post")
 	}
 }

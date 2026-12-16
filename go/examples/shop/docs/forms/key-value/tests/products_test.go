@@ -35,10 +35,7 @@ func TestSpecificationsAreSaved(t *testing.T) {
 			"specifications": specifications,
 		}).
 		AssertRedirectContains("/edit")
-	saved, err := model.Find[models.Product](client.Context(), product.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Product](product.ID)
 	if saved.Specifications == nil || !maps.Equal(saved.Specifications.V, specifications) {
 		t.Errorf("the product's specifications are %v", saved.Specifications)
 	}

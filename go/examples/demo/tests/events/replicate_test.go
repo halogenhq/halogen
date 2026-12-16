@@ -38,7 +38,7 @@ func TestAMeetupIsDuplicatedAsNextMonthsThroughItsForm(t *testing.T) {
 	if !april.StartsAt.Equal(startsAt.AddDate(0, 1, 0)) || april.EndsAt == nil || !april.EndsAt.Equal(endsAt.AddDate(0, 1, 0)) || len(april.Slides.V) != 0 {
 		t.Errorf("the copy is %+v", april)
 	}
-	if kept, _ := model.Find[models.Meetup](ctx, march.ID); len(kept.Slides.V) != 1 {
+	if kept := client.Find[models.Meetup](march.ID); len(kept.Slides.V) != 1 {
 		t.Errorf("this month's slides moved: %v", kept.Slides.V)
 	}
 

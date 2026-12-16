@@ -1,0 +1,37 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A select whose options depend on another field is checked against the parent that the form holds, as the browser asks when the editor leaves it: a subcategory of News under Opinion answers 422, and one of its own section 204.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "headers": { "precognition": "true", "precognition-validate-only": "subcategory_id" },
+                "json": { "title": "", "category_id": 7, "subcategory_id": 2, "version": 0 }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "precognition": "true" },
+                "json": { "message": "$any", "errors": { "subcategory_id": ["The selected subcategory is invalid."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "headers": { "precognition": "true", "precognition-validate-only": "subcategory_id" },
+                "json": { "title": "", "category_id": 4, "subcategory_id": 6, "version": 0 }
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true" } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "category_id": 1, "subcategory_id": 2, "version": 0, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

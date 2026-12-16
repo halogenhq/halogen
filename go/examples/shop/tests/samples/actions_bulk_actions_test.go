@@ -7,7 +7,6 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
-	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -55,15 +54,15 @@ func TestSaleRollsBackButCopyingUsesTheSelectedSlugs(t *testing.T) {
 	halogentest.AssertNotification(t, page, halogen.NewNotification("Put on sale: done for 0, skipped 2.").
 		Body(active.Name+" not attempted: "+draft.Name+" isn't in the store. "+draft.Name+" failed: "+draft.Name+" isn't in the store.").
 		Status(schema.StatusDanger))
-	saved, err := model.Find[models.Product](client.Context(), active.ID)
-	if err != nil || saved.SalePrice != nil {
-		t.Fatalf("sale price %v, error %v", saved.SalePrice, err)
+	saved := client.Find[models.Product](active.ID)
+	if saved.SalePrice != nil {
+		t.Fatalf("sale price %v", saved.SalePrice)
 	}
 	copied := halogentest.CallAction(browser.From(list), list+"/"+active.Slug, "copy-category-to-selected", bulk.Selection{Products: []string{active.Slug, draft.Slug}})
 	halogentest.AssertNotified(t, copied, schema.StatusSuccess, "Products recategorized: 1.")
-	other, err := model.Find[models.Product](client.Context(), draft.ID)
-	if err != nil || other.CategoryID != active.CategoryID {
-		t.Fatalf("category %d, error %v", other.CategoryID, err)
+	other := client.Find[models.Product](draft.ID)
+	if other.CategoryID != active.CategoryID {
+		t.Fatalf("category %d", other.CategoryID)
 	}
 }
 

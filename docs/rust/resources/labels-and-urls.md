@@ -125,7 +125,7 @@ Relation groups and URL, client and notification actions take keys of their own 
 
 ## Avoid reserved paths [#avoid-the-panels-own-paths]
 
-The panel's fixed routes win over a resource's, even for a method they don't accept. A resource on one of their paths would reach the wrong route or answer `405`, so the boot check refuses it:
+A fixed route of the panel wins over a resource's for the methods that it takes. A resource on one of their paths would lose those requests to the panel, so the boot check refuses it:
 
 ```text
 CustomerResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another

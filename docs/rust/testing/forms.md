@@ -23,7 +23,7 @@ Visit Create as an admin. Shop's product form should include the SKU and categor
 
 The field assertions take a column of the resource's model, a key of its extra input, or a `FieldPath`. A column of another model doesn't compile. A field in a repeater's items is `FieldPath::item(Customer::addresses, Address::city)`, in a builder's blocks `FieldPath::block(Category::page, PageBlock::banner, BannerBlock::image)`, and a `belongs_to_many` select `FieldPath::relationship(Product::tags)`.
 
-For [validation](../forms/validation.md) without a save, send a `precognitive()` request. Check the result with `assert_precognition_valid` or `assert_precognition_invalid([Product::sku])`.
+For [validation](../forms/validation.md) without a save, send a `precognitive()` request. Check the result with `assert_successful_precognition` or `assert_precognition_invalid([Product::sku])`.
 
 ## Check hidden, disabled and read-only fields
 

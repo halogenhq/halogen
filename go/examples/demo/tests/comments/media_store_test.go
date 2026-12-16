@@ -168,18 +168,15 @@ func TestARenameFollowsTheImageIntoItsArticles(t *testing.T) {
 	if _, err := (stores.MediaStore{}).Update(ctx, "hanoi-meetup-room.jpg", "", renamed("hanoi-meetup-hall.jpg"), tests.Staff(t, ctx, models.RoleEditor)); err != nil {
 		t.Fatal(err)
 	}
-	now, err := model.Find[models.Post](ctx, shown.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	now := client.Find[models.Post](shown.ID)
 	if want := `<p>The room filled early.</p><img alt="The room" data-id="posts/hanoi-meetup-hall.jpg">`; now.Content == nil || *now.Content != want {
 		t.Errorf("the article shows %v", now.Content)
 	}
 	if now.LockVersion != shown.LockVersion+1 {
 		t.Errorf("the article's version is %d: an edit page opened before the rename must save a stale version", now.LockVersion)
 	}
-	untouched, err := model.Find[models.Post](ctx, other.ID)
-	if err != nil || *untouched.Content != near || untouched.LockVersion != other.LockVersion {
-		t.Errorf("another article changed: %+v, %v", untouched, err)
+	untouched := client.Find[models.Post](other.ID)
+	if *untouched.Content != near || untouched.LockVersion != other.LockVersion {
+		t.Errorf("another article changed: %+v", untouched)
 	}
 }

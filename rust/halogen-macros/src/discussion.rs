@@ -176,14 +176,12 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                 panel: &str,
                 context_type: &str,
             ) -> ::laravel::Result<::std::vec::Vec<::std::string::String>> {
-                let mut keys = #ident::query()
+                #ident::query()
+                    .distinct()
                     .filter(#ident::panel.eq(panel))
                     .filter(#ident::context_type.eq(context_type))
                     .pluck(#ident::context_key)
-                    .await?;
-                keys.sort();
-                keys.dedup();
-                ::core::result::Result::Ok(keys)
+                    .await
             }
 
             async fn forget(panel: &str, context_type: &str, keys: &[::std::string::String]) -> ::laravel::Result<u64> {
@@ -384,24 +382,31 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
         ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::std::string::String>> {
             ::std::boxed::Box::pin(async move {
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
-                let parsed: ::std::vec::Vec<<ResourceModel as ::laravel::model::Model>::Key> = keys
-                    .iter()
-                    .filter_map(|key| ::halogen::macro_support::parse_key(key).ok())
-                    .collect();
+                // A key is compared parsed, since the database may write it otherwise than the message holds it, as a ULID in
+                // another case.
+                let parsed: ::std::vec::Vec<(&::std::string::String, <ResourceModel as ::laravel::model::Model>::Key)> =
+                    keys.iter()
+                        .filter_map(|key| {
+                            ::core::option::Option::Some((key, ::halogen::macro_support::parse_key(key).ok()?))
+                        })
+                        .collect();
                 if parsed.is_empty() {
                     return ::core::result::Result::Ok(::std::vec::Vec::new());
                 }
-                ResourceModel::query()
-                    .filter(meta.key.is_in(parsed))
-                    .pluck(meta.key)
-                    .await?
-                    .iter()
-                    .map(|key| {
-                        ::core::result::Result::Ok(::halogen::activity_log::key_text(&::halogen::macro_support::to_wire(
-                            ::halogen::json::to_value(key)?,
-                        )))
-                    })
-                    .collect()
+                let existing: ::std::collections::HashSet<<ResourceModel as ::laravel::model::Model>::Key> =
+                    ResourceModel::query()
+                        .filter(meta.key.is_in(parsed.iter().map(|(_, key)| ::core::clone::Clone::clone(key))))
+                        .pluck(meta.key)
+                        .await?
+                        .into_iter()
+                        .collect();
+                ::core::result::Result::Ok(
+                    parsed
+                        .into_iter()
+                        .filter(|(_, key)| existing.contains(key))
+                        .map(|(text, _)| ::core::clone::Clone::clone(text))
+                        .collect(),
+                )
             })
         }
     }

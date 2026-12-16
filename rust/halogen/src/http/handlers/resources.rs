@@ -19,6 +19,7 @@ use crate::http::memo;
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
+use crate::macro_support::boxed;
 use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_badges};
 use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
@@ -708,7 +709,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         .reads()
         .view_record(Some(&user), &key, &panel.entry_resources(&**resource))
         .await?;
-    let page = record_page(&panel, &user, resource, &key, &request, record, Operation::View).await?;
+    let page = boxed(|| record_page(&panel, &user, resource, &key, &request, record, Operation::View)).await?;
     Ok(page.into_response())
 }
 
@@ -860,7 +861,7 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Page> {
     let resource = &panel.resource_at(&user, &slug).await?;
     let record = resource.reads().edit_record(&user, &key).await?;
-    record_page(&panel, &user, resource, &key, &request, record, Operation::Edit).await
+    boxed(|| record_page(&panel, &user, resource, &key, &request, record, Operation::Edit)).await
 }
 
 async fn record_page<U: PanelUser>(
@@ -889,8 +890,8 @@ async fn record_page<U: PanelUser>(
     render_hook::enter(HookPage::record(resource.identity().slug(), record_key.clone()));
     hydrate_extra_inputs(&resource.schema().form_fields(), &mut record)?;
     let (mut visible, access) = match locked_form.filter(|_| operation == Operation::Edit) {
-        Some(locked) => with_form(&**resource, user, locked).await?,
-        None => visible_schema(&**resource, user).await?,
+        Some(locked) => boxed(|| with_form(&**resource, user, locked)).await?,
+        None => boxed(|| visible_schema(&**resource, user)).await?,
     };
     if infolist.is_some() {
         visible.infolist = infolist;
@@ -935,20 +936,20 @@ async fn record_page<U: PanelUser>(
         _ => (PageComponent::ResourcesEdit, Operation::Edit),
     };
     if operation == Operation::Edit {
-        let form_actions = form_action_runs::states(&**resource, user, operation, Some(key)).await?;
+        let form_actions = boxed(|| form_action_runs::states(&**resource, user, operation, Some(key))).await?;
         nodes.extend(icon_nodes::of(&form_actions));
         props = props.with("formActions", form_actions);
     }
     let query_string = request.uri().query().unwrap_or_default();
-    let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
+    let (tabs, managers) = boxed(|| manager_props(panel, user, resource, key, query_string, page)).await?;
     nodes.extend(icon_nodes::of(&tabs));
     let location = match page {
         Operation::View => Location::Record(WidgetPage::View, key.to_owned()),
         _ => Location::Record(WidgetPage::Edit, key.to_owned()),
     };
-    let widgets = resource_props(panel, user, resource, location, query_string).await?;
+    let widgets = boxed(|| resource_props(panel, user, resource, location, query_string)).await?;
     let icon_nodes = if resource.navigation().sub_navigation().is_empty() {
-        if let Some(cluster_navigation) = cluster_navigation_props(panel, user, resource, true).await? {
+        if let Some(cluster_navigation) = boxed(|| cluster_navigation_props(panel, user, resource, true)).await? {
             props.extend(cluster_navigation);
         }
         let cluster = resource.identity().cluster();
@@ -957,7 +958,7 @@ async fn record_page<U: PanelUser>(
             cluster::icon_nodes(panel, user, cluster, resource.identity().slug()),
         )
     } else {
-        if let Some(badges) = sub_navigation_badges(panel, user, resource, key).await? {
+        if let Some(badges) = boxed(|| sub_navigation_badges(panel, user, resource, key)).await? {
             props = props.with("subNavigationBadges", badges);
         }
         let (items, named) = (
@@ -998,10 +999,10 @@ async fn record_page<U: PanelUser>(
         _ => inertia::Prop::value(record),
     };
     if operation == Operation::View {
-        props = crate::activity_log::timeline::record_props(panel, user, resource, key, props).await?;
+        props = boxed(|| crate::activity_log::timeline::record_props(panel, user, resource, key, props)).await?;
         props = crate::ai::account::record_props(panel, user, resource, key, props);
     }
-    props = crate::discussions::context::record_props(panel, user, resource, key, props).await?;
+    props = boxed(|| crate::discussions::context::record_props(panel, user, resource, key, props)).await?;
     let props = props
         .with("resource", schema_prop)
         .with("record", record)

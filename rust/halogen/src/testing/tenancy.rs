@@ -448,7 +448,7 @@ where
         let update = || panel.update_raw::<R>(&other.key, &other.forged);
         let writes = [
             (update(), "update"),
-            (update().header("precognition", "true"), "Precognition update"),
+            (update().precognitive(), "Precognition update"),
             (panel.call_action::<R, DeleteAction>(&other.key, ()), "`DeleteAction`"),
             (
                 panel.call_bulk_action::<R, DeleteBulkAction>([&other.key], ()),

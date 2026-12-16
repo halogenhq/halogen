@@ -2,6 +2,7 @@ use laravel::db::{self, AssertSqlSafe, Condition, Connection, Driver, Expr, Valu
 use laravel::model::Model;
 
 use crate::form::StoredFiles;
+use crate::macro_support::{boxed, pinned};
 use crate::model_column::table_rows;
 use crate::table::SearchMode;
 use crate::table::search::{contains_pattern, quote_identifier};
@@ -89,14 +90,11 @@ pub fn text_matches<M: Model>(column: &str, term: &str, folded: bool, mode: Sear
 /// refuses it as busy. On SQLite, the transaction first takes the write lock with a write that
 /// changes no row, waiting for the other writers, as `BEGIN IMMEDIATE` would (U24), so that a
 /// check and its write see the same row.
-///
-/// The write is boxed, so that the transaction's own futures hold it by pointer: on the `sync`
-/// queue an import's whole run nests inside the request that starts it.
 pub async fn transaction<M: Model, T>(
     enabled: bool,
     write: impl AsyncFnOnce() -> laravel::Result<T>,
 ) -> laravel::Result<T> {
-    let write = Box::pin(write());
+    let write = pinned(|| write());
     if !enabled {
         return write.await;
     }
@@ -106,10 +104,8 @@ pub async fn transaction<M: Model, T>(
         .transaction(async move |_| {
             if sqlite {
                 let key = M::META.key.name();
-                table_rows::<M>()
-                    .filter(raw!("1 = 0"))
-                    .update(Values::new().set(key, col(key)))
-                    .await?;
+                let none = table_rows::<M>().filter(raw!("1 = 0"));
+                boxed(|| none.update(Values::new().set(key, col(key)))).await?;
             }
             write.await
         })

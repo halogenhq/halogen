@@ -918,8 +918,14 @@ fn go_pages_mirror_rust_pages() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
+/// Each edition's guide to a release, which holds the changes that its own hosts make.
+fn is_upgrade_guide(name: &str) -> bool {
+    name.strip_prefix("upgrade/")
+        .is_some_and(|guide| guide.starts_with(|first: char| first.is_ascii_digit()))
+}
+
 /// A Go page has its Rust page's H2 and H3 anchors in order, so the site's switch between
-/// the editions keeps the reader's place.
+/// the editions keeps the reader's place. An upgrade guide has its edition's changes.
 #[test]
 fn go_headings_match_rust_headings() {
     let rust_pages = pages_in(&rust_dir());
@@ -933,6 +939,7 @@ fn go_headings_match_rust_headings() {
     };
     let problems: Vec<_> = pages_in(&go_dir())
         .iter()
+        .filter(|(name, _)| !is_upgrade_guide(name))
         .filter_map(|(name, page)| {
             let rust = sections(rust_pages.get(name)?);
             (sections(page) != rust).then(|| {
@@ -1118,13 +1125,19 @@ fn every_test_sample_is_in_a_test_target() {
 }
 
 /// A Go page includes regions of Go Shop under the IDs that its Rust page includes, so
-/// the editions' samples line up, and every region of Go Shop carries such an ID.
+/// the editions' samples line up, and every region of Go Shop carries such an ID. An
+/// upgrade guide's samples are its edition's own.
 #[test]
 fn go_includes_name_regions_their_rust_page_includes() {
-    let rust_samples: BTreeSet<String> = pages_in(&rust_dir())
-        .values()
-        .flat_map(|page| {
-            Page::read(page)
+    let go_guides = pages_in(&go_dir())
+        .into_iter()
+        .filter(|(name, _)| is_upgrade_guide(name));
+    let samples: BTreeSet<String> = pages_in(&rust_dir())
+        .into_iter()
+        .filter(|(name, _)| !is_upgrade_guide(name))
+        .chain(go_guides)
+        .flat_map(|(_, page)| {
+            Page::read(&page)
                 .includes
                 .into_iter()
                 .map(|include| include.region)
@@ -1135,7 +1148,7 @@ fn go_includes_name_regions_their_rust_page_includes() {
     let mut shop_regions = BTreeMap::new();
     for file in files(&shop, "go") {
         let found = regions(&fs::read_to_string(&file).unwrap());
-        for id in found.iter().filter(|id| !rust_samples.contains(*id)) {
+        for id in found.iter().filter(|id| !samples.contains(*id)) {
             problems.push(format!(
                 "{}: the region `{id}` is no Rust sample's: name it after the sample it translates",
                 relative(&file)
@@ -1152,8 +1165,7 @@ fn go_includes_name_regions_their_rust_page_includes() {
                 problems.push(format!("{at}: `{}` is no file of Go Shop", include.path));
                 continue;
             };
-            if page_of(&include.region) != name || !rust_samples.contains(&include.region)
-            {
+            if page_of(&include.region) != name || !samples.contains(&include.region) {
                 problems.push(format!(
                     "{at}: docs/rust/{name}.md includes no `{}`: include a region by its Rust sample's ID",
                     include.region

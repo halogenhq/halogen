@@ -5,7 +5,6 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
@@ -62,10 +61,7 @@ func TestViewAndDashboard(t *testing.T) {
 	staff := client.Create(factories.User.State(factories.Staff))
 	item := client.Create(factories.OrderItem)
 	other := client.Create(factories.OrderItem)
-	order, err := model.Find[models.Order](client.Context(), item.OrderID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	order := client.Find[models.Order](item.OrderID)
 	browser := client.ActingAs(&staff)
 	manager := halogentest.NewRelationManager("/admin/orders/"+order.Number, "items")
 	page := browser.Get(manager.ViewPageURL()).AssertOK()

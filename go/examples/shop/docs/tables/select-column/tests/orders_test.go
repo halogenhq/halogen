@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -25,10 +24,7 @@ func TestStaffMoveAnOrderToProcessing(t *testing.T) {
 	saved := halogentest.UpdateColumn(browser, record, "status", models.OrderStatusProcessing, nil)
 	halogentest.AssertNotified(t, saved, schema.StatusSuccess, "Order saved")
 	halogentest.UpdateColumn(browser, record, "status", "lost", nil).AssertUnprocessable().AssertInvalid("status")
-	stored, err := model.Find[models.Order](client.Context(), order.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	stored := client.Find[models.Order](order.ID)
 	if stored.Status != models.OrderStatusProcessing {
 		t.Fatalf("status is %s", stored.Status)
 	}

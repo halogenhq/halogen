@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"go.laravel.com/model"
-
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
@@ -39,10 +37,7 @@ func TestAMembersChoiceIsSavedWithTheirSettings(t *testing.T) {
 	c := client(t, choice.Panel())
 	admin := c.Create(factories.User)
 	c.ActingAs(&admin).Client.From("/admin").WithoutRedirects().PutJSON("/admin/locale", map[string]string{"locale": "es"}).AssertRedirect("/admin")
-	saved, err := model.Find[models.User](c.Context(), admin.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := c.Find[models.User](admin.ID)
 	if saved.Locale == nil || *saved.Locale != "es" {
 		t.Fatalf("the member's locale is %v", saved.Locale)
 	}

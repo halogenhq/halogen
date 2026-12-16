@@ -57,7 +57,7 @@ func RegisterPublication() *halogen.Page[NewPublication, models.User] {
 			if err := model.Create(ctx, &publication); err != nil {
 				return nil, err
 			}
-			return nil, model.Attach(ctx, &publication, "users", user.ID)
+			return nil, model.Attach(ctx, &publication, user)
 		}).
 		RedirectFunc(func(ctx context.Context, _ *models.User, data NewPublication) (string, error) {
 			return tenancy.URL(ctx, &models.Publication{Slug: data.Slug})

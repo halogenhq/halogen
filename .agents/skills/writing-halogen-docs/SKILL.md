@@ -164,11 +164,12 @@ Shop and its docs crates format at 90 columns (`rustfmt.toml`). Look at the mark
 
 The site labels such a sample “Doesn't compile”. The compiler's error follows it right away in a `text` block, whose lines that begin with `error` the docs test looks up in the case's `.stderr`. `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` writes the expected diagnostics, on the toolchain that `rust/rust-toolchain.toml` pins and with the committed lock file. Check that the diff shows the intended failure, then run it again without the override.
 
-Upgrade guides are ordered by minor version, newest first after the index. The newest one is checked against the code, and the docs test holds every older one to a single frozen file. All of them are Rust only, and a release with a Go migration gets a Go guide.
+Upgrade guides are ordered by minor version, newest first after the index. The newest one is checked against the code, and the docs test holds every older one to a single frozen file. A release with a Go migration has a Go guide too, as 0.4 does, under the Rust guide's title and type. Its headings and its regions' names are its own, since the docs test compares neither with Rust's. The older guides are Rust only.
 
 | Guide | Code before | Code after |
 |---|---|---|
-| The newest, `upgrade/0-4` | Rejected cases in `tests/compile_fail/upgrade/v0_4/` | `docs/upgrade/src/v0_4.rs`, and `docs/upgrade/tests/samples/v0_4.rs` for a test |
+| Rust's newest, `upgrade/0-4` | Rejected cases in `tests/compile_fail/upgrade/v0_4/` | `docs/upgrade/src/v0_4.rs`, and `docs/upgrade/tests/samples/v0_4.rs` for a test |
+| Go's `upgrade/0-4` | Tables of the calls, with the errors that `go build` prints for them | `docs/upgrade/0-4/` in Go Shop |
 | `upgrade/0-3` and `upgrade/0-2` | `samples/upgrade/0-3.rs` and `0-2.rs` | The same file |
 
 The guide of the next release freezes the one before it, in one change:
@@ -242,7 +243,7 @@ Paths here start at `go/examples/shop/`.
 
 Two variants of one name go in separate directories. Setup goes in a neighbouring file outside the region, such as `shop.go`, and the imports that the reader needs inside it.
 
-A Go region's ID is one that its Rust page includes, and a page may include a subset. A Go include has no `preview`: the site draws the Rust sample's scene by the shared ID. `tests/scenes` holds the Go sample to the same part of that scene, through a map for each kind: `scenes` for forms, layouts, tables, infolists and record actions, `inputScenes` for a modal's fields, `pageScenes`, `widgetScenes` and `toastScenes`. Its test fails on a region that has a frozen scene and no entry.
+A Go region's ID is one that its Rust page includes, or an upgrade guide's own, and a page may include a subset. A Go include has no `preview`: the site draws the Rust sample's scene by the shared ID. `tests/scenes` holds the Go sample to the same part of that scene, through a map for each kind: `scenes` for forms, layouts, tables, infolists and record actions, `inputScenes` for a modal's fields, `pageScenes`, `widgetScenes` and `toastScenes`. Its test fails on a region that has a frozen scene and no entry.
 
 ## Write a shared page
 
@@ -389,8 +390,8 @@ Sentences average fewer than 20 words, paragraphs hold at most five sentences an
 
 - **Navigation.** Each folder lists its pages and subfolders. The outline matches Rust's bands, sections, titles and pages, and Shared's.
 - **Front matter.** Each page has a body, a title and a description, only the keys above, and related pages and prerequisites that exist.
-- **Editions.** Go has Rust's titles, types, filtered sidebars and ordered H2 and H3 anchors. The missing list and the `Rust only` marks account for every gap.
-- **Samples.** No page has a `rust` or `go` fence, and Shared has no include. A Rust include names a region under its page's ID in a file of Shop, its page includes every Rust region, and a region in a library holds no test. Every Go region has an ID that a Rust page includes.
+- **Editions.** Go has Rust's titles, types, filtered sidebars and, outside the upgrade guides, ordered H2 and H3 anchors. The missing list and the `Rust only` marks account for every gap.
+- **Samples.** No page has a `rust` or `go` fence, and Shared has no include. A Rust include names a region under its page's ID in a file of Shop, its page includes every Rust region, and a region in a library holds no test. Every Go region has an ID that a Rust page or a Go upgrade guide includes.
 - **Frozen and rejected samples.** A frozen sample sits in its page's file and waits for a phase that isn't done, or belongs to a historic upgrade guide, which includes nothing else. A rejected case has its `.stderr`, and a quoted error is in it.
 - **Previews.** Each has alt text, a library sample on a page of a previewed section and a scene file.
 - **Words.** No page of any set uses a rejected one.

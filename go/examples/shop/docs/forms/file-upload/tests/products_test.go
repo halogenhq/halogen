@@ -39,10 +39,7 @@ func TestAProductKeepsItsOwnManual(t *testing.T) {
 		From(record+"/edit").
 		Patch(record, stolen).
 		AssertRedirectBackWithErrors("manual")
-	saved, err := model.Find[models.Product](client.Context(), product.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := client.Find[models.Product](product.ID)
 	if saved.Manual != nil {
 		t.Errorf("the product's manual is %s", *saved.Manual)
 	}
