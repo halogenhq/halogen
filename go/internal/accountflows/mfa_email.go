@@ -3,7 +3,6 @@ package accountflows
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"fmt"
 	"math/big"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/internal/names"
 )
 
 type emailCode struct {
@@ -27,7 +27,7 @@ type emailCode struct {
 }
 
 func (m *MultiFactor) emailKey(r *web.Request, panel string, user auth.Authenticatable) string {
-	return fmt.Sprintf("halogen.email.code:%s:%s:%x", panel, user.AuthIdentifier(), sha256.Sum256([]byte(r.Session().ID())))
+	return names.CacheKey("halogen.email.code", panel, user.AuthIdentifier(), r.Session().ID())
 }
 
 // SendEmailCode replaces the code of this browser alone, twice a minute per

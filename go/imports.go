@@ -639,7 +639,7 @@ func (r *resource) retryImport(p *panel, req *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !found || run.files != im.work() {
+	if !found || run.list != im.uniqueKey() {
 		return web.Abort(http.StatusNotFound)
 	}
 	kept, err := im.storage().Use(req).Exists(req, im.chunkFile(0))

@@ -1,7 +1,7 @@
 package audience
 
 import (
-	"encoding/hex"
+	"crypto/sha256"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -508,7 +508,7 @@ func TestAListThatLoadsAsASheetIsTriedAgainGoesOnFollowingIt(t *testing.T) {
 	moderator, list := tests.AsUser(client.NewBrowser(), member), "/admin/forge/subscribers"
 
 	// The lock that a change of the moderator's runs holds.
-	lock := cache.Lock("halogen.queued-runs."+hex.EncodeToString(fmt.Append(nil, member.ID))+":lock", time.Minute)
+	lock := cache.Lock(fmt.Sprintf("halogen.queued-runs:%x:lock", sha256.Sum256(fmt.Append(nil, member.ID))), time.Minute)
 	if acquired, err := lock.Acquire(ctx); err != nil || !acquired {
 		t.Fatalf("the runs are locked: %v", err)
 	}

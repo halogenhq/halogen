@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/testhook"
 )
 
@@ -39,7 +40,7 @@ func Import(browser *webtest.Client, resource, name string, file []byte, mapping
 func AssertImportQueued(t testing.TB, fake *queuetest.Fake, slug string, chunks int) queue.Batched {
 	t.Helper()
 	for _, batch := range slices.Backward(fake.Batches()) {
-		if batch.Name != "halogen.import."+slug {
+		if batch.Name != names.Stored("halogen.import."+slug) {
 			continue
 		}
 		if len(batch.Jobs) != chunks {

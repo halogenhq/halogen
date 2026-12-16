@@ -754,7 +754,7 @@ func (e *queuedExport) plan(ctx context.Context, user auth.Authenticatable) erro
 		ranges[i] = p.jobs.exportRange(*e, i, user)
 	}
 	done := p.jobs.exportDone(*e, user)
-	_, err = queue.NewBatch(ranges...).Name("halogen.export." + e.Origin.Resource).Then(done).Catch(done).Dispatch(ctx)
+	_, err = queue.NewBatch(ranges...).Name(e.Origin.batchName("export")).Then(done).Catch(done).Dispatch(ctx)
 
 	return err
 }

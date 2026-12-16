@@ -190,17 +190,17 @@ async fn resume<U: PanelUser>(
         return Err(laravel::abort(404));
     }
     throttle(panel, &format!("halogen.imports:{}", owner(user)), START_LIMIT).await?;
-    let work = work_of(&owner(user), place, import);
+    let list = list_key(&owner(user), &Workplace::current(), place);
     let run = import_run(import)
         .await?
-        .filter(|run| run.files == work)
+        .filter(|run| run.list == list)
         .ok_or_else(|| laravel::abort(404))?;
+    let work = work_of(&owner(user), place, import);
     if !is_kept(importer.file_disk().or(panel.files.disk.as_deref()), &work).await? {
         return not_resumed(panel);
     }
     let is_resumed = match run.status {
         RunStatus::Failed => {
-            let list = list_key(&owner(user), &Workplace::current(), place);
             let (is_resumed, waits) = in_turn(&list, |going| async move {
                 let is_resumed = match going {
                     Some(going) => going == run.id,

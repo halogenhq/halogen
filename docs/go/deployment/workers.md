@@ -60,7 +60,7 @@ An import whose run fails keeps its files and receipts, and its user gets an **I
 
 A batch's callback resumes the run. The queue runs that callback once and logs its error, so the run also reads its batch every ten minutes and goes on once the batch has finished or was pruned. An import whose callback was lost finishes at most ten minutes late.
 
-An operator works on any run by its ID. The workflow is named `halogen.import:` and the panel's user type, such as `halogen.import:models.User`, with the resource's slug in its `resource` attribute and a relation manager's relation in its `relation` attribute. A cancelled run dispatches no more chunks, and a chunk that is running may finish.
+An operator works on any run by its ID. The workflow is named `halogen.import:` and the panel's user type, such as `halogen.import:models.User`, with the resource's slug in its `resource` attribute and a relation manager's relation in its `relation` attribute. Its `list` attribute is `halogen.import.{user}/{panel}/{tenant}/{list}`, with each key percent-encoded, and one over 255 characters is its first 190, a dot and its SHA-256. A cancelled run dispatches no more chunks, and a chunk that is running may finish.
 
 ```shell
 laravel workflow:list --name halogen.import:models.User --attribute resource=customers

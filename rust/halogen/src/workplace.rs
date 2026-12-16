@@ -62,7 +62,8 @@ impl Workplace {
 
     // The panel by its name, since its URL has the host that each request came to.
     pub(crate) fn name(&self) -> String {
-        format!("{} {}", self.panel.as_deref().unwrap_or_default(), self.tenant_key())
+        let tenant = crate::resource::key_segment(&self.tenant_key());
+        format!("{}/{tenant}", self.panel.as_deref().unwrap_or_default())
     }
 
     fn tenant_key(&self) -> String {
@@ -178,7 +179,7 @@ mod tests {
                 token: "01K7XRWX0E4CMFRGZ8F5T0XFJN".into(),
             },
         };
-        assert_eq!(workplace.name(), "app::write::Write@app::models::User 1");
+        assert_eq!(workplace.name(), "app::write::Write@app::models::User/1");
         let json = serde_json::to_value(&workplace).unwrap();
         assert_eq!(
             json["origin"],

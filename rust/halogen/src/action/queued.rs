@@ -15,6 +15,7 @@ use serde_json::{Map, Value, json};
 
 use super::{ActionDefinition, BulkOutcome, RecordOutcome};
 use crate::broadcast::gathered;
+use crate::hash::cache_key;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
@@ -170,10 +171,7 @@ impl QueuedRun {
     /// `halogen.action.{resource}.{relation}.{action}` for a relation manager's, which
     /// `halogen::testing` asserts on.
     pub fn batch_name(&self) -> String {
-        match &self.manager {
-            Some(manager) => format!("{BATCH_PREFIX}{}.{}.{}", self.resource, manager.relation, self.action),
-            None => format!("{BATCH_PREFIX}{}.{}", self.resource, self.action),
-        }
+        crate::export::batch_name("action", &self.resource, self.manager.as_ref(), Some(&self.action))
     }
 
     /// How many jobs run it: one for each chunk of its keys, and one for a run on none.
@@ -218,8 +216,6 @@ fn started_key(batch: &str) -> String {
 fn ended_key(run: &str) -> String {
     format!("halogen.queued-run.{run}.outcome")
 }
-
-pub(crate) const BATCH_PREFIX: &str = "halogen.action.";
 
 /// The names of the [queued](ActionDefinition::queued) actions of `places`, each a list's actions as
 /// the schema has them, whose runs tell their user how they went in a database notification.
@@ -520,7 +516,7 @@ impl Followed {
 }
 
 fn runs_key(owner: &str) -> String {
-    format!("halogen.queued-runs.{owner}")
+    cache_key("halogen.queued-runs", &[&crate::export::owner_key(owner)])
 }
 
 const RUNS_LOCK_SECONDS: i64 = 5;
