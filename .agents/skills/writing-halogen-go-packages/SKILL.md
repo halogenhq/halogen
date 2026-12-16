@@ -1,6 +1,6 @@
 ---
 name: writing-halogen-go-packages
-description: Writes and changes Halogen's Go module, halogenhq.dev/halogen in go/, a package of Laravel for Go. Covers where each concern lives (panel, resources, builders, accounts, tenancy, plugins, internal packages), the panel's Register and its boot problems, its middleware stack on app.Bare, routes and their names, accounts and the account flows, the sealed PanelResource and the record stores, builders over field pointers and the probe that resolves them, labels from catalogs, validation, writes, hooks, versions and transactions, uploads, the runs of actions, typed page props and toasts, the root view and the renderer's bundle, queued work, and what halogentest, the HTTP cases, builder parity and the preview scenes ask of a change. Use for any change under go/ outside the example applications' own domain.
+description: Writes and changes Halogen's Go module, halogenhq.dev/halogen in go/, a package of Laravel for Go. Covers where each concern lives (panel, resources, builders, accounts, tenancy, plugins, internal packages), what a host lists and what a panel registers, the registry of an application's panels, the boot problems, its middleware stack on app.Bare, routes and their names, accounts and the account flows, the sealed PanelResource and the record stores, builders over field pointers and the probe that resolves them, labels from catalogs, validation, writes, hooks, versions and transactions, uploads, the runs of actions, typed page props and toasts, the root view and the renderer's bundle, queued work, and what halogentest, the HTTP cases, builder parity and the preview scenes ask of a change. Use for any change under go/ outside the example applications' own domain.
 ---
 
 # Writing Halogen's Go packages
@@ -23,12 +23,13 @@ Before you write against Laravel for Go, read its guide for the version that the
 | Relation managers | `relation_manager.go`, `relation_pages.go` |
 | Pages of the panel's own | `schema_page.go`, `record_page.go`, `custom_page.go`, `dashboard.go`, `cluster.go` |
 | Plugins and assets | `plugin*.go`, `assetmodules.go`, `renderer.go`, `custom_elements.go` |
+| What the panels of one application share | `internal/registry`: the panels, their places, the plugins they installed and the stores they registered |
 | Tenants | `tenancy*.go`, with package `tenancy` for what a host implements |
 | The rest, a file each | Global search, the activity log, discussions, collaboration, notifications, saved views, exports, imports, broadcasting, the doctor |
 
 The builders are `form`, `table`, `entries`, `action`, `widgets`, `export`, `imports` and `navigation`. None imports the root package. What a builder declares is bound to a type of `internal/bind`, which the root package reads, so the panel never imports a builder to know what it built. A builder names a wire value through `schema` (D71).
 
-The stores that keep rows in the host's database are packages of their own, behind an interface of the root package: `activitylog`, `collaboration`, `databasenotifications`, `discussions`, `savedviews`. `console` writes their migrations and holds the generators, which write Go from `console/stubs` and a renderer's files from the stubs of its bundle.
+The stores that keep rows in the host's database are packages of their own, behind an interface of the root package: `activitylog`, `collaboration`, `databasenotifications`, `discussions`, `savedviews`. `console.New[U]()` is the package of the commands. It writes the stores' migrations and holds the generators, which write Go from `console/stubs` and a renderer's files from the stubs of its bundle.
 
 Code that two of these share goes to the `internal` package whose comment already describes it. Read the package comments with `go doc` before adding one.
 
@@ -53,7 +54,14 @@ A resource hands its form, table and infolist functions a probe, a zero value of
 
 ## Boot
 
-`NewPanel("admin", policies.ViewPanel)` takes the panel's ID and the policy function that lets its users in. Laravel for Go may call a package's `Register` more than once, so every call must leave the same panel. `Register` runs `Check`, then installs plugins, assets, views, listeners, the schedule and the routes.
+A host lists `console.New[models.User]()` and its panels in `laravel.Options.Packages`, and nothing else, in any order.
+
+`NewPanel("admin", policies.ViewPanel)` takes the panel's ID and the policy function that lets its users in. Laravel for Go may call a package's `Register` more than once, as `laravel.Migrations` does, so every call must leave the same panel. `Register` runs `Check`, then registers the renderer and the stores, installs plugins, and adds assets, views, listeners, the schedule and the routes.
+
+- **What a panel brings goes through `app.Packages`.** Laravel registers one package of each type, and the application's own value wins over a panel's. So a renderer, a store and any part that two panels may share is a `laravel.Package`, with no state of its own.
+- **What the panels share is in the registry.** `registry.For(app)` gives a `Register` the application's `registry.Panels`, a `laravel.Builder`, and `registry.From(ctx)` gives it to a command, a job and a handler. Never keep a panel, a mount or a plugin in a package variable: a process can hold several applications, as a test binary does.
+- **One store of a type.** `registry.Panels.Keep` compares the store that a panel brings with the one registered before, by value, and refuses a different one with both owners named.
+- **A plugin installs once** for its ID, with the first panel's value (`registry.Panels.Install`). Its `Install` takes the registrar that a package's `Register` takes, so it can add a package of its own with `app.Packages`.
 
 - **Nothing panics.** A builder keeps its problems and returns them when it binds. `Check` joins those of every resource, page, plugin and setting with `errors.Join`, so a host reads the whole list at once.
 - **A problem names its place and its fix**, with the code to write: `its policy leaves out Delete: set each to the application's ability, such as Delete: policies.DeletePost, ...`.
@@ -145,7 +153,7 @@ Props that read the same rows share one `sync.OnceValues`, so a partial reload o
 
 `views/app.html` paints the panel's layout, or the login card, before the bundle runs, from the props that `layout.Of` reads, with the navigation's icons drawn from the `iconNodes` of its groups. It preloads the module of the page's messages, then the chunks of the entry and of the first page from Vite's manifest (`Bundle.Preloads` in `internal/bundle`), prefetches those of the panel's other pages (`Bundle.Prefetches`), and writes the import map that gives every asset module the panel's one core, registry and framework.
 
-A `Renderer` returns its `RendererBundle`: an ID, its npm package, its built files and the stubs of the generators. `Check` refuses a bundle built for another schema version, which `version.json` records. The package itself serves the files under `/vendor/halogen-<id>/`. `react.React` does so on a route of its own: a browser that accepts Brotli gets the copy that the build wrote beside a file (`bundle.Brotli`), and any other file is compressed with gzip on the request. Nothing in the module outside `react` and the examples names a UI framework, which `npm run neutrality:check` holds.
+A `Renderer` returns its `RendererBundle`: an ID, its npm package, its built files and the stubs of the generators. `Check` refuses a bundle built for another schema version, which `version.json` records. It is a `laravel.Package`, which the panel registers and which serves the files under `/vendor/halogen-<id>/`. `react.React` does so on a route of its own: a browser that accepts Brotli gets the copy that the build wrote beside a file (`bundle.Brotli`), and any other file is compressed with gzip on the request. Nothing in the module outside `react` and the examples names a UI framework, which `npm run neutrality:check` holds.
 
 The host's files that the panel's pages load from the public directory get routes too (`assets.ServePublic`): the theme, the stylesheets, and a public asset module with its chunks. The framework would serve them uncompressed and with no `Cache-Control`. Each is compressed with gzip once, and immutable at its content hash, or at its own name when that holds one. In debug mode a file is read again, and `assets.CurrentURL` gives the page its hash of the moment.
 
@@ -167,7 +175,7 @@ The panel's Inertia version is a hash of the bundle, its stylesheets, its theme 
 
 ## Queued work
 
-A job, a workflow or a listener has no request. `origin` in `origin.go` is what it carries: the panel, the tenant, the resource with its parent or relation, the user's key, the locale and the time zone. `restoreRequest` builds a request from it, and `admitAgain` asks the panel and the tenant about the user again, since they may have lost either. `jobError` and `stepError` stop the retries of a denial and of a missing record.
+A job, a workflow or a listener has no request. `origin` in `origin.go` is what it carries: the panel, the tenant, the resource with its parent or relation, the user's key, the locale and the time zone. `registeredPanel` finds the panel by its ID in the application's registry. `restoreRequest` builds a request from it, and `admitAgain` asks the panel and the tenant about the user again, since they may have lost either. `jobError` and `stepError` stop the retries of a denial and of a missing record.
 
 ## What a change is checked by
 
