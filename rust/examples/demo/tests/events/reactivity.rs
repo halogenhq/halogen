@@ -119,9 +119,7 @@ async fn live_changes_share_the_live_validation_throttle(app: Application) -> la
         .tenant(&forge)
         .store::<MeetupResource>(FormData::new())
         .acting_as_past_challenge(&organiser)
-        .header("accept", "application/json")
-        .header("precognition", "true")
-        .header("precognition-validate-only", "title")
+        .precognitive_only([Meetup::title])
         .await
         .assert_status(422);
     change().await.assert_status(429).assert_header_present("retry-after");

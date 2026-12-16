@@ -369,10 +369,10 @@ async fn an_allowed_action_runs_with_its_modals_input(app: Application) {
         .call_page_action::<ReportsPage, Archive>(ArchiveInput {
             reason: "precognitive".into(),
         })
-        .header("precognition", "true")
+        .precognitive()
         .acting_as(&EDITOR)
         .await
-        .assert_no_content();
+        .assert_successful_precognition();
     assert!(!ARCHIVED.lock().unwrap().contains(&"precognitive".to_owned()));
 
     // The wizard's "Next" validates the step's fields, whose `after_validation` fills the next step.
@@ -381,11 +381,11 @@ async fn an_allowed_action_runs_with_its_modals_input(app: Application) {
             city: "Da Nang".into(),
             office: String::new(),
         })
-        .header("precognition", "true")
+        .precognitive()
         .header("precognition-validate-only", "city")
         .acting_as(&EDITOR)
         .await;
-    next.assert_no_content();
+    next.assert_successful_precognition();
     let header = next.header("halogen-form-state").expect("the step's changes");
     let state: serde_json::Value =
         serde_json::from_str(&percent_encoding::percent_decode_str(header).decode_utf8().unwrap()).unwrap();

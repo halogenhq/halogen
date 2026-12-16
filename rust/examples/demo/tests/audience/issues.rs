@@ -52,17 +52,8 @@ fn issue(number: i32, sections: Value) -> Value {
 fn step(request: TestRequest, user: &User, fields: &str) -> TestRequest {
     request
         .acting_as_past_challenge(user)
-        .header("accept", "application/json")
-        .header("precognition", "true")
+        .precognitive()
         .header("precognition-validate-only", fields)
-}
-
-#[track_caller]
-fn assert_valid(response: &TestResponse) {
-    response
-        .assert_no_content()
-        .assert_header("precognition", "true")
-        .assert_header("precognition-success", "true");
 }
 
 /// The names of the fields that a JSON response's errors name, in order.
@@ -98,7 +89,9 @@ async fn a_step_is_validated_alone_and_writes_nothing(app: Application) -> larav
 
     // The sections, which a later step asks for, aren't validated yet.
     let invalid_sections = json!([{ "type": "story", "data": { "title": "" } }]);
-    assert_valid(&step(store(issue(1, invalid_sections.clone())), &editor, "number,subject").await);
+    step(store(issue(1, invalid_sections.clone())), &editor, "number,subject")
+        .await
+        .assert_successful_precognition();
     let response = step(store(issue(1, invalid_sections)), &editor, "number,subject,sections").await;
     assert_invalid(
         &response,
@@ -177,7 +170,9 @@ async fn an_edits_step_validates_without_saving_or_conflicting(app: Application)
     };
 
     assert_invalid(&step(update(""), &editor, "subject").await, &["subject"]);
-    assert_valid(&step(update("After"), &editor, "subject").await);
+    step(update("After"), &editor, "subject")
+        .await
+        .assert_successful_precognition();
     assert_eq!(Issue::find_or_fail(saved.id).await?.subject, "Before");
     Ok(())
 }

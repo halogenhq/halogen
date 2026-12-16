@@ -414,13 +414,13 @@ async fn a_precognitive_associate_or_dissociate_checks_the_reviews_and_writes_no
         .acting_as_past_challenge(&editor)
         .precognitive()
         .await
-        .assert_precognition_valid();
+        .assert_successful_precognition();
     reviews
         .call_action::<DissociateAction>(own.id, ())
         .acting_as_past_challenge(&editor)
         .precognitive()
         .await
-        .assert_precognition_valid();
+        .assert_successful_precognition();
     // A post that the author reviews already is no post to associate, as the run finds it.
     reviews
         .link::<AssociateAction>([own.id])
@@ -811,7 +811,7 @@ async fn a_managers_modal_validates_without_writing(app: Application) -> laravel
             .precognitive_only([Post::title])
     };
     store("").await.assert_precognition_invalid([Post::title]);
-    store("Draft").await.assert_precognition_valid();
+    store("Draft").await.assert_successful_precognition();
 
     // The edit modal's, on its `update` route, where an older version is no conflict yet.
     let update = |title: &str| {
@@ -821,7 +821,7 @@ async fn a_managers_modal_validates_without_writing(app: Application) -> laravel
             .precognitive_only([Post::title])
     };
     update("").await.assert_precognition_invalid([Post::title]);
-    update("After").await.assert_precognition_valid();
+    update("After").await.assert_successful_precognition();
 
     // A row's Delete, which has no modal, is authorized and stops before it deletes.
     posts
@@ -829,7 +829,7 @@ async fn a_managers_modal_validates_without_writing(app: Application) -> laravel
         .acting_as_past_challenge(&owner)
         .precognitive()
         .await
-        .assert_precognition_valid();
+        .assert_successful_precognition();
 
     assert_eq!(Post::query().count().await?, 1, "a step creates nothing");
     assert_eq!(

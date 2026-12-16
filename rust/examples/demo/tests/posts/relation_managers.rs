@@ -156,17 +156,11 @@ async fn a_precognitive_attach_or_detach_checks_the_tags_and_links_nothing(app: 
         .halogen()
         .tenant(&forge)
         .relation_manager::<PostResource, TagsRelationManager>(post.id);
-    let precognitive = |request: TestRequest| {
-        request
-            .acting_as_past_challenge(&editor)
-            .header("accept", "application/json")
-            .header("precognition", "true")
-    };
+    let precognitive = |request: TestRequest| request.acting_as_past_challenge(&editor).precognitive();
 
     precognitive(tags.link::<AttachAction>([laravel.id]))
         .await
-        .assert_no_content()
-        .assert_header("precognition-success", "true");
+        .assert_successful_precognition();
     // A tag that the post has is no tag to attach, as the run finds it.
     precognitive(tags.link::<AttachAction>([rust.id]))
         .await
@@ -174,8 +168,7 @@ async fn a_precognitive_attach_or_detach_checks_the_tags_and_links_nothing(app: 
         .assert_invalid(&["records"]);
     precognitive(tags.call_action::<DetachAction>(rust.id, ()))
         .await
-        .assert_no_content()
-        .assert_header("precognition-success", "true");
+        .assert_successful_precognition();
     assert_eq!(linked(&post).await?, ["Rust"], "the join table is unchanged");
     Ok(())
 }
