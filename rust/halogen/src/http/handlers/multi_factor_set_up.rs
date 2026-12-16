@@ -3,6 +3,7 @@ use laravel::prelude::*;
 use laravel::session::Session;
 
 use crate::PanelId;
+use crate::auth::confirmation;
 use crate::http::handlers::multi_factor_challenge::multi_factor_authentication;
 use crate::icon_nodes;
 use crate::schema::PageComponent;
@@ -17,7 +18,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     let continue_url = mfa
         .is_enabled(&user)
         .then(|| session.pull::<String>("url.intended").unwrap_or_else(|| panel.url("")));
-    let state = mfa.state(&user).await?;
+    let state = mfa.state(&user, panel.root_url(confirmation::PATH)).await?;
     Ok(inertia::render(
         PageComponent::AuthSetUpRequiredMultiFactorAuthentication,
         props! {

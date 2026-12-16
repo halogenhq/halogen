@@ -133,9 +133,10 @@ func (t *TextInput) URL() *TextInput {
 
 // Password masks the input, and never fills it with the record's value. A
 // blank password isn't written, so that leaving it empty on the edit page
-// keeps the current one.
+// keeps the current one. Its column may be left out of the record's JSON
+// with json:"-", as a password's hash is.
 func (t *TextInput) Password() *TextInput {
-	t.password = true
+	t.password, t.writeOnly = true, true
 	t.inputType = schema.TextInputTypePassword
 
 	return t

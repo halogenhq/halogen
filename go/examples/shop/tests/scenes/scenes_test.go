@@ -73,6 +73,7 @@ import (
 	iconentry "shop/docs/infolists/icon-entry/admin"
 	keyvalueentry "shop/docs/infolists/key-value-entry/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
+	textentry "shop/docs/infolists/text-entry/admin"
 	compose "shop/docs/layouts/compose/admin"
 	content "shop/docs/layouts/content/admin"
 	fusedgroup "shop/docs/layouts/fused-group/admin"
@@ -335,6 +336,33 @@ var scenes = map[string]func() resource{
 	"infolists/repeatable-entry/1":  customerInfolist(repeatableentry.OrdersInfolist),
 	"infolists/repeatable-entry/4":  customerInfolist(repeatableentry.AddressesInfolist),
 	"infolists/repeatable-entry/7":  customerInfolist(repeatableentry.PlainAddressesInfolist),
+	"infolists/text-entry/1":        orderInfolist(textentry.OrderInfolist),
+	"infolists/text-entry/4":        orderInfolist(textentry.NumberInfolist),
+	"infolists/text-entry/5":        productInfolist(textentry.StockInfolist),
+	"infolists/text-entry/6":        productInfolist(textentry.ShortNameInfolist),
+	"infolists/text-entry/7":        productInfolist(textentry.TwoWordsInfolist),
+	"infolists/text-entry/8":        orderInfolist(textentry.NotesLineInfolist),
+	"infolists/text-entry/9":        productInfolist(textentry.HeadlineInfolist),
+	"infolists/text-entry/10":       productInfolist(textentry.SKUInfolist),
+	"infolists/text-entry/11":       orderInfolist(textentry.ShipsToInfolist),
+	"infolists/text-entry/12":       orderInfolist(textentry.GreenPinInfolist),
+	"infolists/text-entry/13":       orderInfolist(textentry.PinAfterInfolist),
+	"infolists/text-entry/14":       orderInfolist(textentry.StatusInfolist),
+	"infolists/text-entry/15":       productInfolist(textentry.GreenNameInfolist),
+	"infolists/text-entry/16":       orderInfolist(textentry.PlacedDayInfolist),
+	"infolists/text-entry/17":       orderInfolist(textentry.ShippedInfolist),
+	"infolists/text-entry/18":       orderInfolist(textentry.PlacedTimeInfolist),
+	"infolists/text-entry/19":       orderInfolist(textentry.LongDateInfolist),
+	"infolists/text-entry/20":       orderInfolist(textentry.SecondsInfolist),
+	"infolists/text-entry/22":       orderInfolist(textentry.WarehouseTimeInfolist),
+	"infolists/text-entry/24":       productInfolist(textentry.PriceInfolist),
+	"infolists/text-entry/25":       orderInfolist(textentry.TotalInfolist),
+	"infolists/text-entry/27":       customerInfolist(textentry.TagLinesInfolist),
+	"infolists/text-entry/28":       customerInfolist(textentry.TagBulletsInfolist),
+	"infolists/text-entry/29":       customerInfolist(textentry.OrderNumbersInfolist),
+	"infolists/text-entry/30":       productInfolist(textentry.KeywordsInfolist),
+	"infolists/text-entry/32":       productInfolist(textentry.DescriptionInfolist),
+	"infolists/text-entry/33":       productInfolist(textentry.CategoryInfolist),
 	"layouts/grid-and-flex/1":       func() resource { return gridandflex.Products() },
 	"layouts/grid-and-flex/2":       product(gridandflex.NameAndSKUForm),
 	"layouts/grid-and-flex/3":       customer(gridandflex.CustomerForm),

@@ -45,7 +45,7 @@ Client setup and the token exchange belong to the shared [connection guide](../.
 
 ## Match the assertion to a user
 
-An identity is an issuer, a tenant and a subject. The first assertion links it to the user whose verified address equals its `email`, and later ones find that user by the link, whatever their address. An assertion never creates an account.
+An identity is an issuer, a tenant and a subject. The first assertion links it to the user whose verified address equals its `email`, when its `email_verified` is `true`, and later ones find that user by the link, whatever their address. An address that the provider didn't verify links no one. An assertion never creates an account.
 
 The user must still pass the panel's access rule. A user whom the application shut out stays out, even when the identity provider approved the client.
 
@@ -62,6 +62,7 @@ The user must still pass the panel's access rule. A user whom the application sh
 | `iat`, `nbf` | Not in the future |
 | `jti` | Not used before |
 | `resource` | The URL of the panel's MCP server, if supplied |
+| `email`, `email_verified` | An address and `true`, for an identity that no user is linked to yet |
 
 Time checks allow 60 seconds of skew. The panel remembers an assertion's `jti` until it expires, in the application's cache, so instances share a store such as `database` or `redis`. It caches the issuer's keys as well, and fetches them again for an unknown key at most once a minute.
 

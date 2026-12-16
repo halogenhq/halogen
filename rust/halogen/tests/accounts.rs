@@ -1,24 +1,30 @@
 //! A panel's accounts, on users in memory who log in with a username and get their email elsewhere,
 //! which The Forge's staff don't: the limits that a login's other spellings and answers sent at once
 //! can't outrun, the password reset by email, Laravel's own events beside the panel's, the logins of
-//! a remember cookie, and the callback that each panel names for a social login.
+//! a remember cookie, the login that confirms it's a member without a password, and the callback that
+//! each panel names for a social login.
 
 use std::borrow::Cow;
 use std::sync::{Mutex, PoisonError};
 
+use halogen::action::UserMenuAction;
 use halogen::auth::social::Provider;
 use halogen::auth::{HasSocialLogin, NewAccount, Registration};
 use halogen::events::{
     AuthorizationDenied, LoggedIn, PasswordConfirmationFailed, PasswordConfirmed, PasswordResetRequested,
 };
 use halogen::testing::prelude::*;
-use halogen::{Panel, PanelId};
-use laravel::auth::{Authenticatable, ResetPasswordEmail, UserProvider, events as laravel_events, social};
+use halogen::{Action, ActionDefinition, ActionResult, MenuItem, Panel, PanelId};
+use laravel::auth::{
+    Access, Auth, Authenticatable, ResetPasswordEmail, UserProvider, events as laravel_events, social,
+};
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
 use laravel::http::Request;
 use laravel::mail::Address;
+use laravel::prelude::{Redirect, Router};
 use laravel::rate_limit::Limit;
+use laravel::session::Session;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::{cache, event, mail, task};
@@ -72,6 +78,14 @@ fn eve() -> Member {
     }
 }
 
+/// A member who only logs in with a social provider or the application's single sign-on.
+fn sam() -> Member {
+    Member {
+        password: None,
+        ..Member::new(3, "sam")
+    }
+}
+
 impl Authenticatable for Member {
     type Id = i64;
 
@@ -101,6 +115,7 @@ impl HasSocialLogin for Member {
         Ok(match profile.id.as_str() {
             "1" => Some(Self::new(1, "ada")),
             "2" => Some(eve()),
+            "3" => Some(sam()),
             _ => None,
         })
     }
@@ -169,11 +184,40 @@ impl Registration for Register {
     }
 }
 
+/// Logs the member out of their other devices, once they confirmed it's them.
+#[derive(Action)]
+struct LogOutOtherDevices;
+
+impl UserMenuAction<Member> for LogOutOtherDevices {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition.requires_password_confirmation()
+    }
+
+    async fn authorize(_user: &Member) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_user: &Member, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("Logged out."))
+    }
+}
+
+/// The application's single sign-on.
+async fn single_sign_on(auth: Auth<Member>, session: Session) -> laravel::Result<Redirect> {
+    auth.login(&sam()).await?;
+    halogen::auth::record_login(&session, &sam())?;
+    Ok(Redirect::to("/admin"))
+}
+
 fn admin() -> Panel<Member> {
     Panel::new(Member::is_staff)
         .renderer::<Fixture>()
         .timebox(1.millisecond())
         .password_reset()
+        .password_confirmation(15.minutes())
+        .user_menu_items([MenuItem::action::<LogOutOtherDevices>()])
         .registration::<Register>()
         .social_login([Provider::github()])
 }
@@ -192,11 +236,16 @@ fn configure(admin: Panel<Member>) -> ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_services(|app| {
-            app.instance(Members(Mutex::new(vec![Member::new(1, "ada"), eve()])));
+            app.instance(Members(Mutex::new(vec![Member::new(1, "ada"), eve(), sam()])));
         })
         .with_auth(|auth, _| {
             auth.session::<Members>();
             auth.remember_for(30.days());
+        })
+        .with_routing(|routing, _| {
+            routing.web(|route: &mut Router| {
+                route.get("/sso/callback", single_sign_on);
+            });
         })
         .with_providers(|providers| {
             providers.add(admin);
@@ -532,6 +581,42 @@ async fn a_social_login_dispatches_laravels_events_once_each(app: Application) {
     let blocked = events.dispatched::<laravel_events::LoginThrottled>();
     assert_eq!(blocked.len(), 1);
     assert_eq!(blocked[0].login, "github:1");
+}
+
+async fn log_out_other_devices(app: &Application, login: &TestResponse) -> TestResponse {
+    app.post("/admin/user-menu/actions/log-out-other-devices")
+        .with_cookies_from(login)
+        .json(json!({}))
+        .await
+}
+
+#[laravel::test(app = create)]
+async fn a_recent_login_confirms_its_a_member_without_a_password_alone(app: Application) {
+    app.freeze_time();
+    let by_password = login(&app, "ada", "password").await;
+    log_out_other_devices(&app, &by_password).await.assert_status(423);
+
+    let _social = social::fake().with(social::Provider::GITHUB, social::User::fake("3"));
+    for path in ["/admin/auth/github/callback", "/sso/callback"] {
+        let logged_in = app.get(path).await;
+        logged_in.assert_redirect_to("/admin");
+        log_out_other_devices(&app, &logged_in).await.assert_redirect();
+
+        // The confirm page then has nothing to ask, so it offers to log in again.
+        app.travel(15.minutes());
+        log_out_other_devices(&app, &logged_in).await.assert_status(423);
+        app.get("/admin/confirm-password")
+            .with_cookies_from(&logged_in)
+            .await
+            .assert_halogen()
+            .equals("providers", json!([]))
+            .equals("hasPassword", false);
+        app.post("/admin/confirm-password")
+            .with_cookies_from(&logged_in)
+            .json(json!({ "password": "" }))
+            .await
+            .assert_invalid(&["password"]);
+    }
 }
 
 /// The value of the cookie that remembers ada on the site, for a browser whose session ended.

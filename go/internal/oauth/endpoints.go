@@ -59,22 +59,6 @@ func (e *Endpoints) Token(r *web.Request) *web.Response {
 	if id == "" {
 		return InvalidClient("the request has no `client_id`").Response()
 	}
-	_, err = rate.Attempt(r, "halogen.oauth-token.client:"+id, clientLimit)
-	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		return web.Fail(tooMany).WithHeader("Cache-Control", "no-store")
-	}
-	if err != nil {
-		return web.Fail(err)
-	}
-	tokens, err := e.tokens(r, id, parameters)
-	if err != nil {
-		return failure(r, err)
-	}
-
-	return tokens.Response()
-}
-
-func (e *Endpoints) tokens(r *web.Request, id string, parameters Parameters) (*Tokens, error) {
 	// An identity provider's grant needs no browser, so its client may come here before its document was ever read.
 	known := e.Server.KnownClient
 	if parameters["grant_type"] == JWTBearer {
@@ -82,8 +66,25 @@ func (e *Endpoints) tokens(r *web.Request, id string, parameters Parameters) (*T
 	}
 	client, err := known(r, id)
 	if err != nil {
-		return nil, err
+		return failure(r, err)
 	}
+	// Counted once the client is known, so that made-up IDs neither spend a client's budget nor fill the cache.
+	_, err = rate.Attempt(r, "halogen.oauth-token.client:"+client.ClientID, clientLimit)
+	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+		return web.Fail(tooMany).WithHeader("Cache-Control", "no-store")
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	tokens, err := e.tokens(r, client, parameters)
+	if err != nil {
+		return failure(r, err)
+	}
+
+	return tokens.Response()
+}
+
+func (e *Endpoints) tokens(r *web.Request, client *Client, parameters Parameters) (*Tokens, error) {
 	resource, asked := e.Resource(r), parameters["resource"]
 	if asked != "" && !IsResource(asked, resource) {
 		return nil, InvalidTarget("the `resource` isn't this panel's MCP server")
@@ -275,7 +276,7 @@ func (e *Endpoints) Register(r *web.Request) *web.Response {
 	}
 	other := func(kind string) bool { return kind != "authorization_code" && kind != "refresh_token" }
 	switch {
-	case len(asked.RedirectURIs) == 0 || len(asked.RedirectURIs) > maxRedirectURIs || slices.ContainsFunc(asked.RedirectURIs, isNotRedirectURI):
+	case !hasRedirectURIs(asked.RedirectURIs):
 		return (&Error{"invalid_redirect_uri", "a client registers one to ten redirect URIs, each HTTPS or HTTP on the loopback address, without a fragment"}).Response()
 	case asked.TokenEndpointAuthMethod != nil && *asked.TokenEndpointAuthMethod != "none":
 		return invalidMetadata("every client is public: its `token_endpoint_auth_method` is `none`")
@@ -314,17 +315,23 @@ func httpsOnly(uri string) *string {
 	return &uri
 }
 
-func isNotRedirectURI(uri string) bool {
+// IsRedirectURI reports whether uri may take a user back to a client: HTTPS,
+// or HTTP on the loopback address, with a host and without a fragment.
+func IsRedirectURI(uri string) bool {
 	parsed, err := url.Parse(uri)
 	if err != nil || parsed.Hostname() == "" || strings.ContainsAny(uri, "# \t\r\n") {
-		return true
+		return false
 	}
 	switch parsed.Scheme {
 	case "https":
-		return false
+		return true
 	case "http":
-		return !slices.Contains([]string{"127.0.0.1", "::1", "localhost"}, parsed.Hostname())
+		return slices.Contains([]string{"127.0.0.1", "::1", "localhost"}, parsed.Hostname())
 	}
 
-	return true
+	return false
+}
+
+func hasRedirectURIs(uris []string) bool {
+	return len(uris) > 0 && len(uris) <= maxRedirectURIs && !slices.ContainsFunc(uris, func(uri string) bool { return !IsRedirectURI(uri) })
 }

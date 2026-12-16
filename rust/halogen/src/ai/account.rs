@@ -117,6 +117,11 @@ impl Offer {
         }
     }
 
+    // What a client's consent may grant as well: no client gets more than the user's own token.
+    pub(crate) fn offers(&self, scope: Scope) -> bool {
+        self.scopes.contains(&scope)
+    }
+
     pub(crate) fn lifetime(&self, days: u16) -> Result<laravel::time::Span, Refusal> {
         if self.lifetimes.contains(&days) {
             Ok(i64::from(days).days())

@@ -1,15 +1,27 @@
 // The staff's second factor: a new editor, whom the panel requires one of, sets up their authenticator app before
 // anything else, from its QR code or its setup key, and keeps the recovery codes that it shows once. Their next login
 // asks for a code, and the one after takes a recovery code instead. The admin adds a passkey on their profile, with
-// the browser's virtual authenticator, logs in with it, and removes it. axe finds no violation on the set-up and
-// challenge pages.
+// the browser's virtual authenticator, logs in with it, and removes it, and confirms it's them before each change. axe
+// finds no violation on the set-up, challenge and confirm pages.
 // The verification link comes from the emails that the `log` mailer writes to SERVER_LOG, as in auth-pages.spec.ts.
 // It adds a staff member whose email is unique to the run.
 import { readFileSync } from 'node:fs';
 
 import type { Page } from '@playwright/test';
 
-import { appCode, audit, CHALLENGE, expect, logInThroughForm, signIn, submitLogin, test, toast } from './support';
+import {
+    appCode,
+    audit,
+    CHALLENGE,
+    expect,
+    logInThroughForm,
+    SECRETS,
+    signIn,
+    STAFF,
+    submitLogin,
+    test,
+    toast,
+} from './support';
 
 const SET_UP = '/admin/multi-factor-authentication/set-up';
 
@@ -28,6 +40,15 @@ async function logOut(page: Page, name: string) {
     await page.getByRole('button', { name }).click();
     await page.getByRole('menuitem', { name: 'Log out' }).click();
     await page.waitForURL('/admin/login');
+}
+
+/** Confirms it's the admin, whom a change of a factor sent to the confirm page, which leads back to their profile. */
+async function confirmAsAdmin(page: Page) {
+    await page.waitForURL('/admin/confirm-password');
+    await page.getByRole('heading', { name: "Confirm it's you" }).waitFor();
+    await audit(page, 'the confirm page');
+    await page.getByLabel('Code', { exact: true }).fill(await appCode(SECRETS[STAFF.admin]));
+    await page.waitForURL('/admin/forge/profile');
 }
 
 test("a new editor sets their authenticator app up, then logs in with a code and a recovery code", async ({
@@ -138,6 +159,8 @@ test('the admin adds a passkey on their profile, logs in with it, and removes it
     await page.goto('/admin/forge/profile');
     const section = page.getByRole('group', { name: 'Multi-factor authentication' });
     await section.getByRole('button', { name: 'Add a passkey' }).click();
+    await confirmAsAdmin(page);
+    await section.getByRole('button', { name: 'Add a passkey' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add a passkey' });
     await dialog.getByLabel('Name', { exact: true }).fill('Newsroom laptop');
     await dialog.getByRole('button', { name: 'Add a passkey' }).click();
@@ -157,8 +180,13 @@ test('the admin adds a passkey on their profile, logs in with it, and removes it
 
     // The seed's admin keeps only their app, as every other scenario expects.
     await page.goto('/admin/forge/profile');
-    await section.getByRole('button', { name: 'Remove' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+    const remove = async () => {
+        await section.getByRole('button', { name: 'Remove' }).click();
+        await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+    };
+    await remove();
+    await confirmAsAdmin(page);
+    await remove();
     await expect(toast(page, 'Passkey removed.')).toBeVisible();
     await expect(section.getByText('Newsroom laptop')).toBeHidden();
 });

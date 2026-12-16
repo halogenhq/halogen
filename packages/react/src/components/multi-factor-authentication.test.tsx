@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import type { MultiFactorAuthenticationState } from '@halogenhq/core';
-import { http } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { HttpResponseError } from '@inertiajs/core';
+import { http, router } from '@inertiajs/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MultiFactorAuthentication } from '@/components/multi-factor-authentication';
 import { english } from '@/test/catalog';
@@ -36,6 +37,7 @@ const state = (overrides: Partial<MultiFactorAuthenticationState> = {}): MultiFa
     email: { isEnabled: false, codeLength: 6 },
     passkeys: undefined,
     isRequired: false,
+    confirmUrl: '/admin/confirm-password',
     ...overrides,
 });
 
@@ -101,6 +103,50 @@ describe('MultiFactorAuthentication', () => {
         );
         expect((screen.getByLabelText('Setup key') as HTMLInputElement).value).toBe('JBSWY3DPEHPK3PXP');
         expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy();
+    });
+
+    it("leads a user who hasn't confirmed it's them recently to the confirm page, before they enter anything", async () => {
+        const locked = new HttpResponseError('Locked', { status: 423, data: '{}', headers: {} });
+        const request = vi.fn(() => Promise.reject(locked));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        render(<MultiFactorAuthentication state={state({ email: undefined })} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Set up' }));
+        await waitFor(() => expect(visit).toHaveBeenCalledWith('/admin/confirm-password'));
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('turns a factor off and replaces the recovery codes without a code, which the confirm page asks for', () => {
+        const remove = vi.spyOn(router, 'delete').mockImplementation(() => {});
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        render(
+            <MultiFactorAuthentication
+                state={state({
+                    app: { ...state().app!, isEnabled: true },
+                    email: { isEnabled: true, codeLength: 6 },
+                })}
+            />,
+        );
+        const [app, email] = screen.getAllByRole('button', { name: 'Turn off' });
+        fireEvent.click(app);
+        let dialog = screen.getByRole('alertdialog', { name: 'Turn off the authenticator app?' });
+        expect(within(dialog).queryByLabelText('Code')).toBeNull();
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+        expect(remove).toHaveBeenLastCalledWith('/admin/multi-factor-authentication/app', expect.any(Object));
+
+        fireEvent.click(email);
+        dialog = screen.getByRole('alertdialog', { name: 'Turn off email codes?' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+        expect(remove).toHaveBeenLastCalledWith('/admin/multi-factor-authentication/email', expect.any(Object));
+
+        fireEvent.click(screen.getByRole('button', { name: 'New recovery codes' }));
+        dialog = screen.getByRole('alertdialog', { name: 'New recovery codes' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'New recovery codes' }));
+        expect(post).toHaveBeenCalledExactlyOnceWith(
+            '/admin/multi-factor-authentication/app/recovery-codes',
+            {},
+            expect.any(Object),
+        );
     });
 
     it('shows the recovery codes that the server flashed once, until the user says they saved them', () => {

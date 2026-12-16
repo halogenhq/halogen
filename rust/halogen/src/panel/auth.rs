@@ -99,7 +99,8 @@ impl<U> Clone for Auth<U> {
 
 impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Sends guests to the application's own login page, marked `#[laravel::auth::page(login)]`,
-    /// instead of the panel's.
+    /// instead of the panel's. That page calls [`record_login`](crate::auth::record_login) once it
+    /// logged a user in.
     pub fn without_login(mut self) -> Self {
         self.checks.sets("login");
         self.auth.login = None;
@@ -295,13 +296,16 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// How long a user's confirmation that it's them lasts, which the actions that
-    /// [require it](crate::ActionDefinition::requires_password_confirmation) ask for: three hours unless
-    /// set, as Laravel's `auth.password_timeout`, as in `.password_confirmation(15.minutes())`.
+    /// How long a user's confirmation that it's them lasts, which every change of their second factors
+    /// and the actions that [require it](crate::ActionDefinition::requires_password_confirmation) ask
+    /// for: three hours unless set, as Laravel's `auth.password_timeout`, as in
+    /// `.password_confirmation(15.minutes())`.
     ///
-    /// The confirm page, `{panel}/confirm-password`, asks for the user's password, or for a code or a
-    /// passkey of their second factor when they turned one on, and keeps when they answered in the
-    /// session, for that user alone. It allows 5 wrong answers a minute for a user from an address and
+    /// The confirm page, `{panel}/confirm-password`, asks for the user's password, or for a code, a
+    /// passkey or a recovery code when they turned a second factor on, and keeps when they answered in
+    /// the session, for that user alone. A user with neither, whose
+    /// [`auth_password`](laravel::auth::Authenticatable::auth_password) is `None`, confirms by logging
+    /// in. It allows 5 wrong answers a minute for a user from an address and
     /// the [`login_rate_limit`](Self::login_rate_limit) for the address, and dispatches
     /// [`PasswordConfirmed`](crate::events::PasswordConfirmed) or
     /// [`PasswordConfirmationFailed`](crate::events::PasswordConfirmationFailed).

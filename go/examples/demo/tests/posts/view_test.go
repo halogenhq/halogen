@@ -4,12 +4,14 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
@@ -140,14 +142,62 @@ func TestTheViewPageShowsTheInfolistRatherThanTheForm(t *testing.T) {
 func TestOnlyAnAdminReceivesAPostsFee(t *testing.T) {
 	client := tests.New(t)
 
-	admin := halogentest.ReadInfolist(t, tests.As(t, client, models.RoleAdmin).Get("/admin/forge/posts/2").AssertOK()).
-		AssertInfolistEntryState("fee", 2000000)
+	page := tests.As(t, client, models.RoleAdmin).Get("/admin/forge/posts/2").AssertOK()
+	admin := halogentest.ReadInfolist(t, page).AssertInfolistEntryState("fee", 2000000)
 	if fee := admin.Entry("fee"); !is(t, fee["numeric"], `{"currency": "VND", "locale": "vi-VN"}`) {
 		t.Errorf("the admin's fee is %v", fee)
 	}
+	if paid := section(t, page, "Fee"); paid == nil || !slices.Equal(names(paid), []any{"fee"}) {
+		t.Errorf("the admin's fee section is %v", paid)
+	}
 
-	halogentest.ReadInfolist(t, tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts/2").AssertOK()).
-		AssertInfolistEntryHidden("fee")
+	// Neither the section, its entry nor the value reaches an editor.
+	page = tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts/2").AssertOK().AssertPropMissing("record.fee")
+	halogentest.ReadInfolist(t, page).AssertInfolistEntryHidden("fee")
+	if paid := section(t, page, "Fee"); paid != nil {
+		t.Errorf("an editor receives the fee section %v", paid)
+	}
+}
+
+func TestAnArticleShowsItsPrivateImagesBySignedURLsButNeverRunsAScript(t *testing.T) {
+	client := tests.New(t)
+	post := client.Find[models.Post](5)
+	content := `<p>Read <strong>this</strong></p><script>alert(1)</script><img data-id="posts/hanoi-meetup-room.jpg" alt="The room" onerror="alert(2)">`
+	if err := model.Update(client.Context(), &post, map[string]any{"content": content}); err != nil {
+		t.Fatal(err)
+	}
+
+	article := tests.As(t, client, models.RoleEditor).Get("/admin/forge/posts/5").AssertOK().Prop[string]("record.content")
+	if !strings.Contains(article, "<strong>this</strong>") || strings.Contains(article, "<script") || strings.Contains(article, "alert") {
+		t.Errorf("the article shows as %s", article)
+	}
+	if !strings.Contains(article, `data-id="posts/hanoi-meetup-room.jpg"`) || !strings.Contains(article, "signature=") {
+		t.Errorf("the article's image shows as %s", article)
+	}
+}
+
+func TestACoverShowsByASignedURLUnlessItsFileIsGone(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	post := client.Find[models.Post](5)
+	if err := model.Update(ctx, &post, map[string]any{"cover": "covers/view.png", "cover_licensed": true}); err != nil {
+		t.Fatal(err)
+	}
+	editor := tests.As(t, client, models.RoleEditor)
+
+	page := editor.Get("/admin/forge/posts/5").AssertOK().AssertProp("record.cover", nil)
+	if cover := entry(t, page, "cover"); cover["placeholder"] != "No cover" {
+		t.Errorf("a cover without its file shows %v", cover)
+	}
+
+	if err := storage.Use("local").Put(ctx, "covers/view.png", []byte("pixels")); err != nil {
+		t.Fatal(err)
+	}
+	cover := editor.Get("/admin/forge/posts/5").AssertOK().Prop[string]("record.cover")
+	if !strings.Contains(cover, "signature=") {
+		t.Fatalf("the licensed cover shows as %s", cover)
+	}
+	editor.Get(cover).AssertOK()
 }
 
 func TestPublishAndTheOriginalFollowTheirEntriesAsThePostOffersThem(t *testing.T) {

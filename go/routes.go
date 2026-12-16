@@ -68,12 +68,12 @@ func (p *panel) routes(route *routing.Router) {
 		signedIn := route.Middleware(append([]web.Middleware{p.accounts.MembersOnly(p.authenticate), p.accounts.MembersOnly(p.admit)}, p.serving.authMiddleware...)...)
 		// Who logs out leaves the page, whether or not the session has ended.
 		signedIn.Without(panelsession.Ended{}).Post("/logout", p.logout).Name("logout")
-		member := p.factorRoutes(open, p.emailVerificationRoutes(signedIn))
-		p.accounts.Mount(open, guest, signedIn, member, accountflows.Services{
+		challenged, member := p.factorRoutes(open, p.emailVerificationRoutes(signedIn))
+		p.accounts.Mount(open, guest, signedIn, challenged, member, accountflows.Services{
 			Path: p.path, Login: p.loginPath(), RegistrationSlug: p.registrationSlug(), LoginField: p.loginField, Intended: p.intendedKey(),
 			Access: p.access, Factors: p.factors, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
 			Trans: p.trans, Throttled: p.throttled, PasswordField: p.newPasswordSchema,
-			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink, RedirectIntended: p.redirectIntended,
+			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink,
 			LoginFailed: p.loginFailed, LockedOut: p.lockedOut,
 			Notify: func(ctx context.Context, toast schema.Notification) { (&Notification{toast: toast}).send(ctx) },
 		})

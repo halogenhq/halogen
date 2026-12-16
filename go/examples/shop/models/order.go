@@ -172,6 +172,10 @@ type Order struct {
 	ItemsCount *int64 `json:"items_count,omitzero" model:"count"`
 	// ItemsSumQuantity is how many units the order's lines hold together.
 	ItemsSumQuantity *int64 `json:"items_sum_quantity,omitzero" model:"sum=items.quantity"`
+	// ItemsAvgUnitPrice is the average price of the order's lines.
+	ItemsAvgUnitPrice *float64 `json:"items_avg_unit_price,omitzero" model:"avg=items.unit_price"`
+	// ItemsExists is whether the order has any line.
+	ItemsExists *bool `json:"items_exists,omitzero" model:"exists=items"`
 }
 
 // RouteKeyName names an order in its URLs by its number.

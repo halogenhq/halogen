@@ -43,26 +43,20 @@ const UploadLifetime = 24 * time.Hour
 
 const linkLifetime = 30 * time.Minute
 
-// The visibilities of a Storage.
-const (
-	Public  = "public"
-	Private = "private"
-)
-
 // Storage is the disk that holds a field's, a column's or an entry's files,
 // and whether their URLs are public.
 type Storage struct {
 	// Disk is the disk's name, or "" for the default disk.
 	Disk string
-	// Visibility is Public, Private, or "" for the disk's: public for the
-	// disk named public, private for any other.
-	Visibility string
+	// Visibility is the files', or "" for the disk's: public for the disk
+	// named public, private for any other.
+	Visibility schema.FileVisibility
 }
 
 // IsPublic reports whether the files have public URLs.
 func (s Storage) IsPublic() bool {
 	if s.Visibility != "" {
-		return s.Visibility == Public
+		return s.Visibility == schema.FileVisibilityPublic
 	}
 
 	return s.Disk == "public"

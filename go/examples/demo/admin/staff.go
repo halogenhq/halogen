@@ -101,7 +101,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 					CircleCropper().
 					Disk("public").
 					Directory("avatars").
-					Visibility(form.FileVisibilityPublic).
+					Visibility(schema.FileVisibilityPublic).
 					MaxSize(1024).
 					HiddenOn(schema.OperationCreate),
 				// Only the profile tells when the email was verified.

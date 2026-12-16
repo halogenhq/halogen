@@ -45,6 +45,8 @@ The lookup uses `verified_email()` and returns the first matching user. An unver
 
 For a persistent link, store `profile.provider` and `profile.id` together. That pair can identify the account across email changes. If you create users from provider profiles, apply your sign-up requirements before returning a user.
 
+Leave the password of such a user null, and have `auth_password()` return `None`. A recent login then [confirms who they are](password-confirmation.md#what-counts-as-a-confirmation). With a random hash in its place, the panel asks for a password that nobody knows, until the user [sets one by email](password-reset.md).
+
 ## Apply admission and challenges
 
 The panel checks [admission](panel-access.md) for a matched account, then challenges users with an enabled second factor. Completed login dispatches `LoggedIn` and follows the intended redirect.

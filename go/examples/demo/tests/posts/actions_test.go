@@ -2,6 +2,8 @@ package posts
 
 import (
 	"net/http"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -144,6 +146,43 @@ func TestAnEditorSyncsThePartnerFeedFromTheListsHeader(t *testing.T) {
 	halogentest.AssertHeaderActionHidden(t, author.Get("/admin/forge/posts").AssertOK(), "sync-partner-feed")
 	halogentest.CallResourceAction(author, "/admin/forge/posts", "sync-partner-feed", nil).AssertForbidden()
 	feed.AssertSentCount(1)
+}
+
+func TestThePagesHeadersOfferThePostsActions(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.As(t, client, models.RoleEditor)
+	offered := func(page *webtest.Response) []string {
+		var names []string
+		for _, action := range page.Prop[[]map[string]any]("headerActions") {
+			names = append(names, action["name"].(string))
+		}
+		return names
+	}
+
+	// A draft that ran nowhere else has no original to open.
+	edit := editor.Get("/admin/forge/posts/5/edit").AssertOK().AssertPropMissing("actionStates.open-original")
+	if names := offered(edit); !slices.Equal(names, []string{"publish", "change-author", "open-original", "preview", "delete"}) {
+		t.Errorf("the edit page's header offers %v", names)
+	}
+	halogentest.AssertHeaderActionVisible(t, edit, "preview")
+
+	syndicated := forgePost(t, ctx, func(query *model.Builder[models.Post]) *model.Builder[models.Post] {
+		return query.WhereNotNull("canonical_url")
+	})
+	id := strconv.FormatInt(syndicated.ID, 10)
+	view := editor.Get("/admin/forge/posts/"+id).AssertOK().
+		AssertProp("actionStates.open-original.url", *syndicated.CanonicalURL).
+		AssertProp("actionStates.add-comment.url", "http://localhost/admin/forge/comments/create?fill%5Bpost_id%5D="+id)
+	if names := offered(view); !slices.Equal(names, []string{"publish", "change-author", "open-original", "preview", "add-comment", "edit"}) {
+		t.Errorf("the View page's header offers %v", names)
+	}
+
+	// A writer moderates no comment.
+	writer, own := writtenBy(t, ctx, models.RoleAuthor)
+	page := tests.AsUser(client, &writer).Get("/admin/forge/posts/" + strconv.FormatInt(own.ID, 10)).AssertOK()
+	halogentest.AssertHeaderActionHidden(t, page, "add-comment")
+	halogentest.AssertHeaderActionVisible(t, page, "preview")
 }
 
 func TestAPartnerFeedThatDoesntAnswerFilesNothingAndSaysSo(t *testing.T) {

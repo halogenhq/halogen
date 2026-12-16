@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/httpclient"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
+	"go.laravel.com/urls"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
@@ -57,8 +58,9 @@ import (
 // a save that would give a post another one's slug writes nothing, its tags
 // included. A post's writer and the editors talk it over in its review
 // thread, which the board and the moderators read. A writer starts no post
-// past MaxDrafts unpublished ones.
-func Posts() *Resource[models.Post] {
+// past MaxDrafts unpublished ones. A moderator who reads a post files a
+// comment on it through comments, the panel's own.
+func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 	posts := panels.NewResource[models.Post]()
 
 	return posts.
@@ -406,9 +408,23 @@ func Posts() *Resource[models.Post] {
 		// or by their spreadsheet.
 		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{}), action.NewImportAction()).
 		// The editor publishes, hands over and opens the original of the post
-		// they're reading or editing, as from its row.
-		EditHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewDeleteAction()).
-		ViewHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewEditAction()).
+		// they're reading or editing, as from its row, and previews it as the
+		// website will show it.
+		EditHeaderActions(
+			publish(posts),
+			action.NewRecordAction(ChangeAuthor{posts: posts}),
+			openOriginal(),
+			previewPost(),
+			action.NewDeleteAction(),
+		).
+		ViewHeaderActions(
+			publish(posts),
+			action.NewRecordAction(ChangeAuthor{posts: posts}),
+			openOriginal(),
+			previewPost(),
+			addComment(comments),
+			action.NewEditAction(),
+		).
 		RecordSubNavigation(postPages()).PageHeadingFunc(postHeading("posts.subheading"))
 }
 
@@ -769,6 +785,27 @@ func openOriginal() *action.URLAction[models.Post] {
 			return *post.CanonicalURL, nil
 		}).
 		OpenURLInNewTab()
+}
+
+// The link works for a day, and the writer may send it to whoever they
+// interviewed to check their quotes.
+func previewPost() *action.URLAction[models.Post] {
+	return action.NewURLAction[models.Post]("Preview").
+		URLFunc(func(ctx context.Context, post *models.Post) (string, error) {
+			return urls.TemporarySignedRoute(ctx, "posts.preview", 24*time.Hour, post.ID)
+		}).
+		OpenURLInNewTab()
+}
+
+// As when a reader sends their comment by email and a moderator files it.
+func addComment(comments *Resource[models.Comment]) *action.URLAction[models.Post] {
+	return action.NewURLAction[models.Post]("Add comment").
+		URLFunc(func(ctx context.Context, post *models.Post) (string, error) {
+			return comments.CreateURL(ctx, func(data *form.FormData[models.Comment]) {
+				data.Set(&data.Record().PostID, post.ID)
+			})
+		}).
+		VisibleFor(policies.CreateComment)
 }
 
 func uniqueSlug(ctx context.Context, post *models.Post) error {

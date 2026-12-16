@@ -6,6 +6,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
 
 	"demo/models"
@@ -35,6 +36,7 @@ func TestAProfileUnderATitlesPrefixManagesTheSecondFactor(t *testing.T) {
 	browser.PostJSON("/press/login", map[string]string{"email": author.Email, "password": "password"}).AssertRedirect("/press")
 
 	browser.Get("/press/publication/forge/profile").AssertOK().AssertProp("panel.path", "/press/publication/forge")
+	halogentest.ConfirmPassword(browser, "/press", "password").AssertRedirect("/press")
 	browser.GetJSON("/press/publication/forge/multi-factor-authentication/app/create").AssertOK()
 	browser.GetJSON("/press/forge/multi-factor-authentication/app/create").AssertNotFound()
 }

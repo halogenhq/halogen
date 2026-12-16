@@ -97,7 +97,8 @@ type AssertionRequest struct {
 // Assertion is an ID-JAG that passed every check.
 type Assertion struct {
 	Identity
-	// Email is the user's address, as the provider asserts it.
+	// Email is the user's address, when the provider asserts that it
+	// verified it, and empty otherwise.
 	Email     string
 	Grant     ai.Grant
 	ExpiresAt time.Time
@@ -260,6 +261,8 @@ type claims struct {
 	Scope     *string `json:"scope"`
 	Tenant    string  `json:"tenant"`
 	Email     string  `json:"email"`
+	// An address that the provider didn't verify may belong to anyone, so it links no account.
+	EmailVerified any `json:"email_verified"`
 }
 
 // Every check of the draft's section 4.4.1 but the jti's single use.
@@ -305,10 +308,15 @@ func (p *IdentityProvider) verify(signed *jose.JSONWebSignature, keys []jwk, req
 		return nil, "", err
 	}
 
-	return &Assertion{
+	assertion := &Assertion{
 		Identity: Identity{Issuer: *claims.Issuer, Tenant: claims.Tenant, Subject: *claims.Subject},
-		Email:    claims.Email, Grant: grant, ExpiresAt: expiresAt,
-	}, *claims.ID, nil
+		Grant:    grant, ExpiresAt: expiresAt,
+	}
+	if claims.EmailVerified == true {
+		assertion.Email = claims.Email
+	}
+
+	return assertion, *claims.ID, nil
 }
 
 // The provider's other scopes are dropped.

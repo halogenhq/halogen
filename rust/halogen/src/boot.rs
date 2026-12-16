@@ -16,7 +16,7 @@ use crate::page::{AnyPage, Page, Registered};
 use crate::panel;
 use crate::plugin::{AssetModule, Target};
 use crate::renderer::PanelRenderer;
-use crate::resource::Resource;
+use crate::resource::{Resource, TableAnswer};
 use crate::schema::{self, ActionItem, names};
 use crate::widgets::WidgetConfiguration;
 
@@ -79,8 +79,10 @@ impl BootChecks {
             &schema.table,
             &resource.schema().page_headers(),
         ));
+        // A filter that one user can't see stays in the form's layout, which names every filter.
+        let every_filter = resource.schema().table_schema_for(&TableAnswer::default());
         self.problems
-            .extend(crate::table::filters_form_problems(name, &schema.table));
+            .extend(crate::table::filters_form_problems(name, &every_filter));
         self.problems.extend(crate::table::columns::editable_problems(
             name,
             &schema.table,

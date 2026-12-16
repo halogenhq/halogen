@@ -23,7 +23,8 @@
             }
         },
         "multiFactorAuthentication": {
-            "isRequired": false
+            "isRequired": false,
+            "confirmUrl": ""
         }
     },
     "cases": [

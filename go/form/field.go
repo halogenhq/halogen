@@ -29,6 +29,8 @@ type field[F any] struct {
 	ptr  any
 	// column, when set, resolves the field's column in place of ptr, as a relationship's field does.
 	column func(probe *bind.Probe) (bind.Field, error)
+	// writeOnly takes a column that the record's JSON leaves out, which the field never shows.
+	writeOnly bool
 
 	label               string
 	labelKey            *i18n.Label
@@ -644,6 +646,10 @@ func attributeOf(label string) string {
 func (f *field[F]) columnOf(probe *bind.Probe) (bind.Field, error) {
 	if f.column != nil {
 		return f.column(probe)
+	}
+
+	if f.writeOnly {
+		return probe.ResolveWriteOnly(f.ptr)
 	}
 
 	return probe.Resolve(f.ptr)

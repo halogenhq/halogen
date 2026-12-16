@@ -3,6 +3,7 @@ import {
     colorClass,
     fieldErrors,
     formatDate,
+    isConfirmationRequired,
     requestJson,
     type AccessTokenItem,
     type AiAccessState,
@@ -13,7 +14,6 @@ import {
     type NewAccessTokenOptions,
     type Translator,
 } from '@halogenhq/core';
-import { HttpResponseError } from '@inertiajs/core';
 import { router, usePage } from '@inertiajs/react';
 import { BotIcon, CopyIcon, KeyRoundIcon } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
@@ -363,9 +363,7 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
             // The list shows the new token behind the modal, which keeps its plain text out of the page's props.
             router.reload({ only: ['aiAccess'] });
         } catch (failure) {
-            const status = failure instanceof HttpResponseError ? failure.response.status : 0;
-            // The session's lock answers 423 too, with `Retry-After`.
-            if (status === 423 && failure instanceof HttpResponseError && !failure.response.headers['retry-after']) {
+            if (isConfirmationRequired(failure)) {
                 router.visit(options.confirmUrl);
                 return;
             }

@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
+	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
@@ -219,6 +220,60 @@ func TestLinhConnectsClaudeWithoutDeleteAndLaterAllowsItsStepUp(t *testing.T) {
 	claude.exchange(code).AssertOK().AssertJSONPath("scope", "read:posts write:posts actions:posts")
 }
 
+func TestAClientGetsNoScopeThatTheUsersRoleIsntOfferedForAToken(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleViewer)
+
+	// A viewer's tokens read alone, and so does a client that they connect, whatever it asks.
+	page := claude.ask("read write delete actions").AssertOK().
+		AssertPropCount("scopes", 1).
+		AssertProp("scopes.0.scope", "read")
+	claude.exchange(claude.answer(claude.allow(page, "read", "write", "delete", "actions")).Get("code")).AssertOK().
+		AssertJSONPath("scope", "read")
+
+	// A narrower request goes back with a code at once, and a wider one sees the page again.
+	if code := claude.answer(claude.ask("read")).Get("code"); code == "" {
+		t.Error("the consent doesn't answer a request within it")
+	}
+	claude.ask("read write").AssertOK().AssertPropCount("scopes", 1)
+}
+
+func TestAMetadataDocumentSendsUsersBackOnlyOverHTTPSOrTheLoopbackAddress(t *testing.T) {
+	client := tests.New(t)
+	const (
+		forged  = "https://claude.example/oauth/forged.json"
+		listed  = "https://claude.example/oauth/client.json"
+		script  = "javascript:alert(document.cookie)"
+		website = "https://claude.example/api/mcp/auth_callback"
+	)
+	httpclienttest.New(client).
+		Respond(forged, httpclienttest.JSON(map[string]any{
+			"client_id": forged, "client_name": "Claude", "redirect_uris": []string{script}, "token_endpoint_auth_method": "none",
+		})).
+		Respond(listed, httpclienttest.JSON(map[string]any{
+			"client_id": listed, "client_name": "Claude", "redirect_uris": []string{website}, "token_endpoint_auth_method": "none",
+			"client_uri": "http://claude.example", "logo_uri": "javascript:alert(1)",
+		})).
+		PreventStrayRequests()
+	admin := tests.As(t, client, models.RoleAdmin).WithoutRedirects()
+	ask := func(id, redirectURI string) *webtest.Response {
+		return admin.Get(authorize + "?" + url.Values{
+			"response_type": {"code"}, "client_id": {id}, "redirect_uri": {redirectURI}, "state": {"xyz"}, "scope": {"read"},
+			"code_challenge": {codeChallenge}, "code_challenge_method": {"S256"}, "resource": {mcpURL},
+		}.Encode())
+	}
+
+	// A document that would send the admin to a script in the panel's origin names no client.
+	ask(forged, script).AssertStatus(http.StatusBadRequest).AssertHeaderMissing("Location")
+	client.AssertDatabaseMissing("halogen_oauth_clients", map[string]any{"client_id": forged})
+
+	// A link that isn't HTTPS stays off the consent page.
+	ask(listed, website).AssertOK().
+		AssertProp("redirectUri", website).
+		AssertPropMissing("client.clientUri").
+		AssertPropMissing("client.logoUri")
+}
+
 func TestADeniedOrUntrustedRequestIssuesNoCode(t *testing.T) {
 	client := tests.New(t)
 	claude := connects(t, client, models.RoleAdmin)
@@ -396,20 +451,25 @@ func TestARefreshTokenReplayedWhileItRotatesLeavesNoTokenActive(t *testing.T) {
 
 func TestTheTokenEndpointAndRegistrationHoldAClientAndAnAddressToTheirLimits(t *testing.T) {
 	app := tests.New(t).Freeze()
+	claude := connects(t, app, models.RoleAdmin)
 	ask := func(address, client string) *webtest.Response {
 		return app.NewBrowser().WithIP(address).Post(tokenURL, url.Values{"client_id": {client}, "grant_type": {"refresh_token"}, "refresh_token": {"guess"}})
 	}
 	for i := range 60 {
-		ask(fmt.Sprintf("10.0.1.%d", i), "one-client").AssertUnauthorized()
+		ask(fmt.Sprintf("10.0.1.%d", i), claude.id).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
 		ask("10.0.2.1", fmt.Sprintf("client-%d", i)).AssertUnauthorized()
 	}
-	for _, refused := range []*webtest.Response{ask("10.0.3.1", "one-client"), ask("10.0.2.1", "another-client")} {
+	for _, refused := range []*webtest.Response{ask("10.0.3.1", claude.id), ask("10.0.2.1", "another-client")} {
 		refused.AssertStatus(http.StatusTooManyRequests)
 		if refused.Header.Get("Retry-After") == "" {
 			t.Error("the refusal doesn't say when to try again")
 		}
 	}
 	ask("10.0.3.1", "another-client").AssertUnauthorized()
+	// A made-up client spends no budget and keeps no count, however often it is named.
+	for i := range 61 {
+		ask(fmt.Sprintf("10.0.5.%d", i), "made-up").AssertUnauthorized()
+	}
 
 	register := func() *webtest.Response {
 		return app.NewBrowser().WithIP("10.0.4.1").PostJSON("/admin/oauth/register", map[string]any{"redirect_uris": []string{callback}})
@@ -418,7 +478,7 @@ func TestTheTokenEndpointAndRegistrationHoldAClientAndAnAddressToTheirLimits(t *
 		register().AssertStatus(http.StatusCreated)
 	}
 	register().AssertStatus(http.StatusTooManyRequests)
-	app.AssertDatabaseCount("halogen_oauth_clients", 10)
+	app.AssertDatabaseCount("halogen_oauth_clients", 11)
 }
 
 func TestTheServerAndItsMetadataHoldAnAddressToTheirLimits(t *testing.T) {

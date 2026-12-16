@@ -15,7 +15,7 @@ type ResourcesCreate struct {
 	HeaderActions       []schema.ActionItem                 `json:"headerActions"`
 	Heading             *schema.PageHeading                 `json:"heading,omitzero"`
 	IconNodes           *inertia.Prop                       `json:"iconNodes,omitzero"`
-	OptionLabels        schema.OptionLabels                 `json:"optionLabels"`
+	OptionLabels        *inertia.Prop                       `json:"optionLabels,omitzero"`
 	Resource            *inertia.Prop                       `json:"resource,omitzero"`
 	SubNavigation       []schema.SubNavigationItem          `json:"subNavigation,omitzero"`
 	SubNavigationBadges *inertia.Prop                       `json:"subNavigationBadges,omitzero"`

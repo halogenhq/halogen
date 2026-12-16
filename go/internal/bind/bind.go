@@ -195,13 +195,25 @@ func (p *Probe) Type() reflect.Type {
 // whose JSON name differs from the column's, since a form writes a field
 // from the request's value under its column's name.
 func (p *Probe) Resolve(ptr any) (Field, error) {
+	return p.resolve(ptr, false)
+}
+
+// ResolveWriteOnly resolves ptr as Resolve does, and takes a column that the
+// record's JSON leaves out with json:"-" too, such as a password's hash, for
+// a field that never shows the stored value and writes the request's by its
+// column.
+func (p *Probe) ResolveWriteOnly(ptr any) (Field, error) {
+	return p.resolve(ptr, true)
+}
+
+func (p *Probe) resolve(ptr any, writeOnly bool) (Field, error) {
 	target := reflect.ValueOf(ptr)
 	if target.Kind() != reflect.Pointer || target.IsNil() {
 		return Field{}, fmt.Errorf("%T isn't a pointer to a field of the %s that the function receives", ptr, p.Model())
 	}
-	field, found, err := p.find(target)
+	field, found, err := p.find(target, writeOnly)
 	if !found && p.extra != nil {
-		field, found, err = p.extra.find(target)
+		field, found, err = p.extra.find(target, writeOnly)
 		field.Extra = true
 	}
 	if err != nil {
@@ -214,7 +226,7 @@ func (p *Probe) Resolve(ptr any) (Field, error) {
 	return field, nil
 }
 
-func (p *Probe) find(target reflect.Value) (Field, bool, error) {
+func (p *Probe) find(target reflect.Value, writeOnly bool) (Field, bool, error) {
 	for _, field := range p.fields {
 		value, err := p.value.Elem().FieldByIndexErr(field.Index)
 		if err != nil {
@@ -227,7 +239,7 @@ func (p *Probe) find(target reflect.Value) (Field, bool, error) {
 		if isEncrypted(value.Type()) {
 			return Field{}, true, fmt.Errorf("%s's %s column is a crypt.Encrypted, which never leaves the server: show what it may tell with a computed column, such as table.NewComputedTextColumn, and write it from an action's input or a hook", p.Model(), field.Column)
 		}
-		if name := jsonName(p.value.Elem().Type(), field.Index); name != field.Column {
+		if name := jsonName(p.value.Elem().Type(), field.Index); name != field.Column && (!writeOnly || name != "") {
 			return Field{}, true, fmt.Errorf("%s's %s column is %q in JSON: tag it json:%q, the name its form and table use", p.Model(), field.Column, name, field.Column)
 		}
 

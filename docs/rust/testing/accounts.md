@@ -30,15 +30,17 @@ To test the challenge itself, sign in with a user who has a second factor. Carry
 - Submit `recovery_code` twice. Only one request can spend it, even if both arrive together.
 - For a passkey, register a `FakeAuthenticator`'s credential. Read the `passkeyOptions` prop of the challenge at `?provider=passkey`, and post `{ "provider": "passkey", "code": .. }` with `authenticator.get(&options, 1)` as the code. It needs the `testing` and `passkeys` features.
 
-`FakeAuthenticator::new()` holds one passkey with a fixed key, and `with_id(id)` names its credential. `create(&options)` returns what `navigator.credentials.create` returns for the options that the panel's `/admin/multi-factor-authentication/passkeys/create` answers, and you post it to `/admin/multi-factor-authentication/passkeys` with a name. `get` signs an assertion with a counter that grows with each use. Both sign for the relying party of `APP_URL`, as the panel's passkeys do. Exercise the browser's own prompt in a [browser test](browser-tests.md).
+`FakeAuthenticator::new()` holds one passkey with a fixed key, and `with_id(id)` names its credential. `create(&options)` returns what `navigator.credentials.create` returns for the options that the panel's `/admin/multi-factor-authentication/passkeys/create` answers, and you post it to `/admin/multi-factor-authentication/passkeys` with a name. Both requests need a [confirmation](#confirm-the-password), as every change of a factor does. `get` signs an assertion with a counter that grows with each use. Both sign for the relying party of `APP_URL`, as the panel's passkeys do. Exercise the browser's own prompt in a [browser test](browser-tests.md).
 
 Check the rate limit on the sixth attempt in a minute. On a tenant panel the challenge runs outside the tenant path. Success takes the user to their default tenant.
 
 ## Confirm the password
 
-A protected Inertia visit redirects to `/admin/confirm-password` when confirmation is missing. A JSON request returns `423`. Submit a password or an enabled factor's code. Check for `422` on invalid input and a return to the original page on success. Inspect the [confirmation events](../reference/events.md).
+A protected Inertia visit redirects to `/admin/confirm-password` when confirmation is missing. A JSON request returns `423`. Submit a password, or an enabled factor's code or recovery code. Check for `422` on invalid input and a return to the original page on success. Inspect the [confirmation events](../reference/events.md).
 
-Use `with_password_confirmed(&user)` to set the confirmation time. Advance past the timeout and check that the panel asks again. Try a different user in the same session too.
+Use `with_password_confirmed(&user)` to set the confirmation time, on a request that runs a protected action or changes a second factor. Advance past the timeout and check that the panel asks again. Try a different user in the same session too.
+
+`acting_as` starts a session without a login. To test what a [login stands for](../users-and-access/password-confirmation.md#what-counts-as-a-confirmation), such as the set-up that the panel requires, post the login form and carry its cookies.
 
 ## Impersonate a user
 

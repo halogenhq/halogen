@@ -1,7 +1,6 @@
 package staff
 
 import (
-	"context"
 	"crypto/sha256"
 	"fmt"
 	"hash/crc32"
@@ -13,7 +12,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
@@ -27,15 +25,6 @@ import (
 // Where the profile's New token posts, and its Revoke deletes.
 const tokensURL = "/admin/forge/access-tokens"
 
-// confirmed returns a browser of its own that acts as user, past their second factor and a password that they confirmed.
-func confirmed(client *laraveltest.Client, user *models.User) *webtest.Client {
-	acting := client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
-		return halogentest.WithMultiFactorChallengePassed(ctx, user)
-	})
-
-	return halogentest.WithPasswordConfirmed(acting, user).Client.WithoutRedirects().From(profile)
-}
-
 func readToken(name string, resources ...string) map[string]any {
 	return map[string]any{"name": name, "scopes": []string{"read"}, "resources": resources, "expiresInDays": 30}
 }
@@ -44,7 +33,7 @@ func TestAnEditorCreatesAReadTokenForPostsAndCommentsThatShowsOnce(t *testing.T)
 	client := tests.New(t)
 	events := eventtest.New(client)
 	editor := tests.Staff(t, client.Context(), models.RoleEditor)
-	browser := confirmed(client, editor)
+	browser := confirmed(client, editor).From(profile)
 
 	created := browser.PostJSON(tokensURL, readToken("Claude Code", "posts", "comments")).AssertOK().
 		AssertHeader("Cache-Control", "no-store").
@@ -93,7 +82,7 @@ func TestANewTokenWaitsForARecentConfirmationAndOpensAgainAfterIt(t *testing.T) 
 
 func TestAViewerIsOfferedReadAloneAndAForgedWriteIsRefused(t *testing.T) {
 	client := tests.New(t)
-	viewer := confirmed(client, tests.Staff(t, client.Context(), models.RoleViewer))
+	viewer := confirmed(client, tests.Staff(t, client.Context(), models.RoleViewer)).From(profile)
 
 	offer := halogentest.ReadAIAccess(t, viewer.Get(profile).AssertOK()).NewToken
 	if offer == nil || !slices.Equal(offer.Scopes, []string{"read"}) || !slices.Equal(offer.ExpiresInDays, []int{7, 30, 90}) || !offers(offer, "posts") {
@@ -112,7 +101,7 @@ func TestAViewerIsOfferedReadAloneAndAForgedWriteIsRefused(t *testing.T) {
 
 func TestNewTokenLeavesOutTheSubscribersWhoseDataStaysOutOfAIClients(t *testing.T) {
 	client := tests.New(t)
-	moderator := confirmed(client, tests.Staff(t, client.Context(), models.RoleModerator))
+	moderator := confirmed(client, tests.Staff(t, client.Context(), models.RoleModerator)).From(profile)
 
 	offer := halogentest.ReadAIAccess(t, moderator.Get(profile).AssertOK()).NewToken
 	// The comments open their reads, updates, deletes and two bulk actions to AI clients.

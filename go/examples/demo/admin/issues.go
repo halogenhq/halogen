@@ -255,7 +255,7 @@ func sections(i *models.Issue) *form.Builder {
 					Image().
 					Disk("public").
 					Directory("sponsors").
-					Visibility(form.FileVisibilityPublic).
+					Visibility(schema.FileVisibilityPublic).
 					MaxSize(1024),
 			}
 		}).Icon(schema.IconBadgeDollarSign).MaxItems(1).Columns(2)).

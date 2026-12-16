@@ -127,7 +127,7 @@ func TestAccountsConfirmationUsesThePasswordUnlessASecondFactorIsEnabled(t *test
 	emails := mailtest.New(client)
 	author := tests.As(t, client, models.RoleAuthor).WithoutRedirects()
 	const confirm = "/admin/confirm-password"
-	author.Get(confirm).AssertOK().AssertProp("provider", nil).AssertProp("providers", []any{})
+	author.Get(confirm).AssertOK().AssertProp("provider", nil).AssertProp("providers", []any{}).AssertProp("hasPassword", true)
 	halogentest.ConfirmPassword(author, "/admin", "wrong").AssertUnprocessable().AssertInvalid("password")
 	halogentest.ConfirmPassword(author, "/admin", "password").AssertRedirect("/admin")
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.PasswordConfirmed) bool { return e.Actor == "3" })
