@@ -10,7 +10,7 @@ export function isChartEmpty(chart: Chart): boolean {
 }
 
 // Short on the chart's axis, and with its year in the tooltip and the table.
-export type BucketStyle = 'short' | 'long';
+type BucketStyle = 'short' | 'long';
 
 // The locale and the time zone default to the browser's.
 type BucketOptions = {
