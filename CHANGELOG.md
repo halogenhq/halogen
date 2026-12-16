@@ -199,6 +199,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: a resource with a `Repeater::has_many` saves an editable cell, an undo and an update through the HTTP API or the MCP server, each of which always conflicted. The version that the API and the MCP server give covers the repeater's records, so a change to one is a change of the record.
 - Go: an undo puts a record back though a record of its `form.NewHasManyRepeater` changed since, where it reported a conflict.
 - Go: `make:halogen-theme --module` writes a theme that `ThemePreset` takes.
+- Go: a create page, a create modal and a relation manager's form send the labels of the records that their relationship selects start on, from the URL's `fill` or a default, where the select showed the record's key. A record that the select doesn't offer the user gets none.
 - Rust: a page's source table that expands its rows refuses to boot, since no endpoint of the page reads a row's expansion.
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.
 - Rust: an import that ends deletes the record of its rows before its files, so a prune finds what a stop between the two leaves.
