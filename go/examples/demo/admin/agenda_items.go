@@ -26,7 +26,7 @@ func AgendaItems(meetups *halogen.Resource[models.Meetup, models.User]) *halogen
 		ParentResource(meetups, func(a *models.AgendaItem) **models.Meetup { return &a.Meetup }).
 		NavigationLabel("Agenda").
 		ParentNavigationBadgeFunc(func(ctx context.Context, _ *models.User, m *models.Meetup) (*schema.NavigationBadge, error) {
-			n, err := model.Related[models.AgendaItem](m, "agenda_items").WhereEq("confirmed", false).Count(ctx)
+			n, err := model.Related[models.AgendaItem](m).WhereEq("confirmed", false).Count(ctx)
 			if err != nil || n == 0 {
 				return nil, err
 			}

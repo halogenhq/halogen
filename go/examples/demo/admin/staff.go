@@ -150,7 +150,7 @@ func (DownloadFeeStatement) Authorize(ctx context.Context, user *models.User, _ 
 
 // Handle streams the statement of member's posts that carry a fee.
 func (DownloadFeeStatement) Handle(ctx context.Context, member *models.User, _ *models.User, _ struct{}) (*action.Result, error) {
-	posts := model.Query[models.Post]().Where("user_id", "=", member.ID).WhereNotNull("fee").Latest("created_at")
+	posts := model.Query[models.Post]().Where("user_id", "=", member.ID).WhereNotNull("fee").Latest()
 
 	return action.Download(member.Name+" fee statement.csv", func(w io.Writer) error {
 		rows := csv.NewWriter(w)

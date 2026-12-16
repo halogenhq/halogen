@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 )
 
 // Edition is one of the newsletter's editions, which a reader subscribes to.
@@ -45,6 +46,8 @@ const (
 
 // Subscriber is a reader of the newsletter.
 type Subscriber struct {
+	model.Model
+
 	ID int64 `json:"id"`
 	// PublicationID is the title whose newsletter the reader subscribes to.
 	PublicationID int64            `json:"publication_id"`
@@ -128,6 +131,8 @@ const (
 // Issue is an issue of the newsletter, composed in the panel and sent to the
 // subscribers.
 type Issue struct {
+	model.Model
+
 	ID int64 `json:"id"`
 	// PublicationID is the title that the issue belongs to.
 	PublicationID int64 `json:"publication_id"`
@@ -156,6 +161,8 @@ type Issue struct {
 // Setting is the publication's settings: the one row that the Settings page
 // edits.
 type Setting struct {
+	model.Model
+
 	ID       int64   `json:"id"`
 	SiteName string  `json:"site_name"`
 	Tagline  *string `json:"tagline"`

@@ -374,7 +374,7 @@ func tagKeys(t *testing.T, ctx context.Context) map[string]string {
 
 func assertTags(t *testing.T, ctx context.Context, post *models.Post, names ...string) {
 	t.Helper()
-	tags, err := model.Related[models.Tag](post, "tags").OrderBy("name").Get(ctx)
+	tags, err := model.Related[models.Tag](post).OrderBy("name").Get(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

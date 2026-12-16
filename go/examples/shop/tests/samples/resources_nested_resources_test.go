@@ -36,7 +36,7 @@ func TestAnOrdersLinesLiveUnderIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines, err := model.Related[models.OrderItem](&order, "items").Get(client.Context())
+	lines, err := model.Related[models.OrderItem](&order).Get(client.Context())
 	if err != nil || len(lines) == 0 {
 		t.Fatalf("the order has %d lines, %v", len(lines), err)
 	}

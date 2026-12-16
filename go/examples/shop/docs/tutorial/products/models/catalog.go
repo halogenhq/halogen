@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/schema"
@@ -65,6 +66,8 @@ func (s ProductStatus) Icon() schema.Icon {
 
 // Product belongs to a category and uses its slug in URLs.
 type Product struct {
+	model.Model
+
 	ID          int64           `json:"id"`
 	CategoryID  int64           `json:"category_id"`
 	Name        string          `json:"name"`
@@ -93,6 +96,8 @@ func (Product) RouteKeyName() string {
 
 // Category is a shelf of the catalog, under another one or at its top.
 type Category struct {
+	model.Model
+
 	ID        int64     `json:"id"`
 	ParentID  *int64    `json:"parent_id"`
 	Name      string    `json:"name"`

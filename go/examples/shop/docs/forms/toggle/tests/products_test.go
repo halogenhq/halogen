@@ -33,7 +33,7 @@ func TestAdminsFeatureAProduct(t *testing.T) {
 			"featured":    true,
 		}).
 		AssertRedirect("/admin/products/" + product.Slug + "/edit")
-	product = client.Find[models.Product](product.ID)
+	client.Refresh(&product)
 	if !product.Featured {
 		t.Error("the product isn't featured")
 	}

@@ -27,7 +27,7 @@ type newComment struct {
 // from, and announces it to the title's moderation queue: any other post is
 // a 404.
 func Store(r *web.Request) *web.Response {
-	post, err := model.FromRoute[models.Post](r, "post")
+	post, err := model.FromRoute[models.Post](r)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -263,7 +263,7 @@ func events(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	latest, err := model.Query[models.Post]().Latest("created_at").First(ctx)
+	latest, err := model.Query[models.Post]().Latest().First(ctx)
 	if err != nil {
 		return err
 	}

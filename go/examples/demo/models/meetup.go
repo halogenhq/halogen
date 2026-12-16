@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 )
 
 // MeetupKind is what happens at a meetup.
@@ -65,6 +66,8 @@ type Speaker struct {
 // Meetup is a community meetup: a talk, a workshop or a social evening, at a
 // venue or online.
 type Meetup struct {
+	model.Model
+
 	ID int64 `json:"id"`
 	// VenueID is where the meetup takes place: none for an online meetup.
 	VenueID  *int64     `json:"venue_id"`
@@ -121,6 +124,8 @@ type Meetup struct {
 // AgendaItem is a slot of a meetup's programme, which the meetup form writes
 // in order.
 type AgendaItem struct {
+	model.Model
+
 	ID       int64  `json:"id"`
 	MeetupID int64  `json:"meetup_id"`
 	Title    string `json:"title"`

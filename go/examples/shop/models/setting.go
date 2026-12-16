@@ -13,6 +13,8 @@ import (
 // Setting is the store's settings: the one row that the panel's settings
 // page edits.
 type Setting struct {
+	model.Model
+
 	ID int64 `json:"id"`
 	// StoreName is the name on the storefront and on the customers' emails.
 	StoreName string `json:"store_name"`
