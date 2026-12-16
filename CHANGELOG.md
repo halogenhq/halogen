@@ -119,6 +119,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The limits of a login, a sign-up and a reset count the spellings of one login together. `ána@example.com` had a limit of its own, though a database can match it to `ana@example.com`.
 - A password confirmation counts against its limits before it's checked, where parallel requests got more tries than the limit allows.
 - Go: the panel's remember cookie lasts as long as `RememberFor` on the application's `auth.Session` says, where it always lasted 400 days.
+- A toast, a bulk or queued run's reason and a failed import row tell an error's public message, as Laravel words it: what the error's author wrote for the user, without the context that a developer added for the log. So do Rust's HTTP API and MCP server.
+- Rust: the HTTP API and the MCP server tell a server's failure as Laravel does, with its message under `APP_DEBUG` or when it was raised for the user. In production the API gives no `detail` and the MCP server `Server Error`, where it said `The tool failed.`
+- Go: a queued run keeps `Not Found` for a record that a query didn't find, also under `APP_DEBUG`, since others read the outcome later.
 
 ## [0.4.0] - 2026-12-16
 
