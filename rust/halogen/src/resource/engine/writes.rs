@@ -341,21 +341,21 @@ pub(crate) async fn update_record(
             }
         }
         check_written_cell(engine.table(), &record)?;
+        let mut stored = edit.model.json(&record)?;
+        if !edit.writes.children.is_empty() {
+            add_children(&edit, &record, &mut stored, false, false).await?;
+        }
         let validated = validate(
             engine,
             writer,
             edit.form,
             Operation::Edit,
-            Some(&record),
+            Some((&record, &stored)),
             input,
             imported,
         );
         let mut form = trace.validate(validated).await?;
         let save = engine.save(&mut form, replaceable)?;
-        let mut stored = edit.model.json(&record)?;
-        if !edit.writes.children.is_empty() {
-            add_children(&edit, &record, &mut stored, false, false).await?;
-        }
         let key = edit.model.key_of(&record)?;
         files = boxed(|| form.store_files(edit.form, engine.slug(), Some(&stored), Some(&key), &item_keys)).await?;
         let links = take_links(&edit, &mut form);
@@ -424,18 +424,20 @@ pub(crate) async fn transaction<T>(
     transaction_on(&model.connection()?, write).await
 }
 
+// An update's record comes with its JSON, which holds the items of its has-many repeaters.
 fn validate<'a>(
     engine: &'a dyn ResourceEngine,
     writer: &'a dyn Writer,
     form: &'a FormSpec,
     operation: Operation,
-    record: Option<&'a ErasedRecord<'a>>,
+    record: Option<(&'a ErasedRecord<'a>, &'a Value)>,
     input: Map<String, Value>,
     imported: &'a [&'a str],
 ) -> BoxFuture<'a, FormInput> {
     Box::pin(async move {
         let edit = engine.edit_form();
         let model = edit.model;
+        let (record, stored) = record.unzip();
         let rules = engine.rules(record)?;
         let key = record.map(|record| model.key_value(record)).transpose()?;
         // The rule ignores the edited record, then the field's `unique_where` changes it. A field's `unique_in` names
@@ -459,9 +461,7 @@ fn validate<'a>(
         };
         // An edit's conditions read the record's values for the fields its input leaves out, and the keys that its
         // relations link for its `#[belongs_to_many]` fields.
-        let mut stored = record
-            .map(|record| record_object(model, model.json(record)?))
-            .transpose()?;
+        let mut stored = stored.map(|stored| record_object(model, stored.clone())).transpose()?;
         if let (Some(record), Some(stored)) = (record, stored.as_mut()) {
             for link in &edit.writes.links {
                 stored.insert(link.name().to_owned(), link.linked(record).await?);

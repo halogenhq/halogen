@@ -449,6 +449,34 @@ impl ItemKeys {
         self.key.as_deref()
     }
 
+    /// The related record whose key the item at `path` carries, such as `agenda_items.1.talks.0`, among those that
+    /// `record`, the form's stored record, holds. None for any other item.
+    pub(crate) fn stored<'r>(
+        &self,
+        form: &FormSpec,
+        path: &str,
+        record: &'r Map<String, Value>,
+    ) -> Option<&'r Map<String, Value>> {
+        let (mut keys, mut stored, mut outer) = (self, record, None::<&HasMany>);
+        let mut steps = path.split('.');
+        while let Some(field) = steps.next() {
+            let has_many = match outer {
+                Some(outer) => outer.has_many(field),
+                None => form.has_many(field),
+            }?;
+            keys = keys.list(field).get(steps.next()?.parse::<usize>().ok()?)?;
+            let key = keys.key()?;
+            stored = stored
+                .get(field)?
+                .as_array()?
+                .iter()
+                .filter_map(Value::as_object)
+                .find(|record| record.get(has_many.key()).and_then(option_text).as_deref() == Some(key))?;
+            outer = Some(has_many);
+        }
+        Some(stored)
+    }
+
     /// The keys of the items of the has-many repeater `field`.
     pub fn list(&self, field: &str) -> &[ItemKeys] {
         self.lists

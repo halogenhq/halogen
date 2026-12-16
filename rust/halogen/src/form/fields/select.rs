@@ -14,8 +14,8 @@ use serde_json::{Map, Value};
 
 use crate::Icon;
 use crate::form::{
-    Field, FieldAccess, FormSpec, FormValue, List, MAX_ITEMS_FOR_PROCESSING, Operation, RuleKind, field, item_fields,
-    located,
+    Field, FieldAccess, FormSpec, FormValue, ItemKeys, List, MAX_ITEMS_FOR_PROCESSING, Operation, RuleKind, field,
+    item_fields, located,
 };
 use crate::i18n::Label;
 use crate::model_column::{Boolean, Marker, ModelColumn};
@@ -1106,12 +1106,11 @@ impl FormSpec {
         &self,
         operation: Operation,
         input: &Map<String, Value>,
+        keys: &ItemKeys,
         record: Option<&Map<String, Value>>,
     ) -> laravel::Result<()> {
-        let stored = |name: &str| match operation {
-            Operation::Create => None,
-            Operation::Edit | Operation::View => record.and_then(|record| record.get(name)),
-        };
+        let record = record.filter(|_| operation != Operation::Create);
+        let stored = |name: &str| record.and_then(|record| record.get(name));
         let kept = |name: &str, value: &Value| stored(name).is_some_and(|stored| texts(stored) == texts(value));
         let mut errors = InvalidInput::new();
         for field in self.fields() {
@@ -1154,10 +1153,9 @@ impl FormSpec {
                 errors.add(field.name(), format!("The selected {label} is invalid."));
             }
         }
-        let held = match (operation, record) {
-            (Operation::Edit | Operation::View, Some(record)) => item_fields(self.fields(), record),
-            _ => Vec::new(),
-        };
+        let held = record
+            .map(|record| item_fields(self.fields(), record))
+            .unwrap_or_default();
         for item in item_fields(self.fields(), input) {
             let field = item.field;
             let (Some(options), Some(value)) = (field.options_from(), item.values.get(field.name())) else {
@@ -1167,21 +1165,31 @@ impl FormSpec {
             if chosen.is_empty() {
                 continue;
             }
-            let parent = |values: &Map<String, Value>, name: &str| values.get(name).cloned().unwrap_or(Value::Null);
-            let parents: Vec<Value> = options.parents.iter().map(|name| parent(item.values, name)).collect();
+            // A related record keeps a parent that its item leaves out, as of a field that the user may not change.
+            let related = record.and_then(|record| keys.stored(self, &item.item, record));
+            let parents: Vec<Value> = options
+                .parents
+                .iter()
+                .map(|name| {
+                    item.values
+                        .get(*name)
+                        .or_else(|| related?.get(*name))
+                        .cloned()
+                        .unwrap_or(Value::Null)
+                })
+                .collect();
             // An item that one of the record's items matches, choice and parents, keeps its choice.
-            let kept = held.iter().any(|stored| {
-                stored.path == item.path
-                    && stored
-                        .values
-                        .get(field.name())
-                        .is_some_and(|stored| texts(stored) == chosen)
-                    && options
-                        .parents
-                        .iter()
-                        .zip(&parents)
-                        .all(|(name, value)| texts(&parent(stored.values, name)) == texts(value))
-            });
+            let kept =
+                held.iter().any(|stored| {
+                    stored.path == item.path
+                        && stored
+                            .values
+                            .get(field.name())
+                            .is_some_and(|stored| texts(stored) == chosen)
+                        && options.parents.iter().zip(&parents).all(|(name, value)| {
+                            stored.values.get(*name).map(texts).unwrap_or_default() == texts(value)
+                        })
+                });
             if kept {
                 continue;
             }
@@ -1252,13 +1260,15 @@ mod tests {
     use std::time::Duration;
 
     use laravel::db::Json;
-    use laravel::validation::{Rule, ValidationError};
+    use laravel::validation::{Rule, Rules, ValidationError};
     use serde::Deserialize;
     use serde_json::{Map, json};
 
     use super::*;
-    use crate::form::{CheckboxList, Form, FormComponent, FormComponentSpec, Operation, Radio};
-    use crate::model_column::fixtures::Post;
+    use crate::form::{
+        CheckboxList, Form, FormComponent, FormComponentSpec, FormInput, Operation, Radio, Repeater, TextInput,
+    };
+    use crate::model_column::fixtures::{Comment, Post};
     use crate::options::fixtures::Status as Stage;
 
     struct Column<T>(&'static str, PhantomData<fn() -> T>);
@@ -1634,7 +1644,11 @@ mod tests {
         } else {
             Operation::Create
         };
-        match ready(form.spec.check_dependent_options(operation, &input, record.as_ref())) {
+        let keys = ItemKeys::default();
+        match ready(
+            form.spec
+                .check_dependent_options(operation, &input, &keys, record.as_ref()),
+        ) {
             Ok(()) => Vec::new(),
             Err(error) => error
                 .downcast_ref::<InvalidInput>()
@@ -1693,6 +1707,57 @@ mod tests {
     }
 
     #[test]
+    fn a_dependent_choice_of_a_related_record_reads_the_parent_that_its_item_may_not_change() {
+        let form = Form::<Post>::new().components((Repeater::has_many(Post::comments).schema(|item| {
+            item.components((
+                TextInput::new(Comment::VOTES).editable_for(|_: &()| false),
+                Select::new(Comment::PIN).options_with(Comment::VOTES, |votes: i32| async move {
+                    Ok(match votes {
+                        1 => vec![("a", "A"), ("b", "B")],
+                        _ => vec![("c", "C")],
+                    })
+                }),
+            ))
+        }),));
+        let object = |value: Value| match value {
+            Value::Object(values) => values,
+            _ => unreachable!(),
+        };
+        let record = object(json!({ "comments": [
+            { "id": 3, "votes": 2, "pin": "c" },
+            { "id": 7, "votes": 1, "pin": "a" },
+            { "id": 8, "votes": 1, "pin": "gone" },
+        ] }));
+        let save = |item: Value| {
+            let saved = ready(FormInput::validate(
+                &form.spec,
+                Operation::Edit,
+                &(),
+                object(json!({ "comments": [item] })),
+                Some(&record),
+                Rules::new(),
+                &[],
+                &[],
+                |_| -> Rule { unreachable!("no field is unique") },
+            ));
+            saved.map(|_| ()).map_err(|error| {
+                let invalid = error.downcast_ref::<InvalidInput>().expect("an error bag");
+                invalid.errors().keys().cloned().collect::<Vec<_>>()
+            })
+        };
+        let refused = Err(vec!["comments.0.pin".to_owned()]);
+        assert_eq!(save(json!({ "id": 7, "pin": "a" })), Ok(()));
+        assert_eq!(save(json!({ "id": 7, "pin": "b" })), Ok(()));
+        assert_eq!(save(json!({ "id": 8, "pin": "gone" })), Ok(()), "a kept choice");
+        assert_eq!(
+            save(json!({ "id": 7, "votes": 2, "pin": "c" })),
+            refused,
+            "a forged parent"
+        );
+        assert_eq!(save(json!({ "pin": "b" })), refused, "an item of no record");
+    }
+
+    #[test]
     fn a_multiple_dependent_select_chooses_among_the_options() {
         let list = Column::<Json<Vec<String>>>("cities", PhantomData);
         let form = Form::<Post>::new().components((Select::new(list)
@@ -1701,7 +1766,12 @@ mod tests {
             }),));
         let check = |input: Value| {
             let Value::Object(input) = input else { unreachable!() };
-            ready(form.spec.check_dependent_options(Operation::Create, &input, None)).is_ok()
+            let keys = ItemKeys::default();
+            ready(
+                form.spec
+                    .check_dependent_options(Operation::Create, &input, &keys, None),
+            )
+            .is_ok()
         };
         assert!(check(json!({ "title": "ab", "cities": ["a", "b"] })));
         assert!(check(json!({ "title": "cd", "cities": [] })));
@@ -1756,7 +1826,12 @@ mod tests {
             } else {
                 Operation::Create
             };
-            ready(form.spec.check_dependent_options(operation, &input, record.as_ref())).is_ok()
+            let keys = ItemKeys::default();
+            ready(
+                form.spec
+                    .check_dependent_options(operation, &input, &keys, record.as_ref()),
+            )
+            .is_ok()
         };
         assert!(check(json!({ "city_id": 10, "floor": 2, "room": "10-2" }), None));
         assert!(

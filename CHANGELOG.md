@@ -262,6 +262,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the panel refuses to boot with `SearchModeEngine` over a model that tags no field for its search, where the list's first search failed.
 - Go: a save checks the choice of a dependent select in a repeater's item or a builder's block against the options of its own item, where any value passed.
 - Go: the panel refuses to boot with a `Unique` in an action's modal, which checked nothing.
+- Rust: a save keeps an unchanged choice in an item of a has-many repeater when the user may not edit the field that its options depend on, or when the options don't list it, where it refused the whole form.
 
 ## [0.4.0] - 2026-12-16
 
