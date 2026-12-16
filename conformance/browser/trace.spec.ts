@@ -77,14 +77,16 @@ test('a letter typed in the post form', async ({ browser }) => {
 
 test('a row selected in the posts list', async ({ browser }) => {
     const page = await opened(browser, 'Posts list');
-    const boxes = await posts(page).getByRole('checkbox', { name: 'Select row' }).all();
+    const boxes = (await posts(page).getByRole('checkbox', { name: 'Select row' }).all()).slice(0, 9);
     const bar = page.getByRole('region', { name: 'Selected posts' });
     // The first selection loads the bar of the selection's actions.
     await boxes[0].click();
     await bar.waitFor();
     await boxes[0].click();
     await bar.waitFor({ state: 'detached' });
-    // Clicks at places read beforehand, so that finding each box isn't counted as the page's work.
+    // Clicks at places read beforehand, so that finding each box isn't counted as the page's work. The rows sit in the
+    // middle of the window, clear of the header and the selection's bar.
+    await boxes[4].evaluate((box) => box.scrollIntoView({ block: 'center' }));
     const places = await Promise.all(boxes.map(async (box) => (await box.boundingBox())!));
     const toggle = async () => {
         for (const { x, y, width, height } of places) await page.mouse.click(x + width / 2, y + height / 2);
