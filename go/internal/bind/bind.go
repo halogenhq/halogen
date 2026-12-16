@@ -41,6 +41,10 @@ type Field struct {
 	Index []int
 	// Type is the field's Go type.
 	Type reflect.Type
+	// Extra is whether the field is one of the form's extra input, the struct
+	// beside the model that its hooks receive: Index is then a path in that
+	// struct, and no record holds the field.
+	Extra bool
 }
 
 // Label returns the label that a field or a column derives from its column's
@@ -70,6 +74,8 @@ type Probe struct {
 	formActions []FormAction
 	entries     []Entry
 	stepHooks   []StepHook
+	// The form's extra input, if any.
+	extra *Probe
 	// Only a resource's create and edit form has wizard steps that may run an AfterValidation.
 	stepHooksAllowed bool
 	childrenAllowed  bool
@@ -158,6 +164,14 @@ func ProbeOver(record any) *Probe {
 	return probe
 }
 
+// WithExtra lets the probe resolve the fields of extra too, a form's extra
+// input beside the model, as fields that no record holds.
+func (p *Probe) WithExtra(extra *Probe) *Probe {
+	p.extra = extra
+
+	return p
+}
+
 // Value returns the probe, the pointer to the model whose fields' pointers
 // name the fields that it resolves.
 func (p *Probe) Value() any {
@@ -185,6 +199,22 @@ func (p *Probe) Resolve(ptr any) (Field, error) {
 	if target.Kind() != reflect.Pointer || target.IsNil() {
 		return Field{}, fmt.Errorf("%T isn't a pointer to a field of the %s that the function receives", ptr, p.Model())
 	}
+	field, found, err := p.find(target)
+	if !found && p.extra != nil {
+		field, found, err = p.extra.find(target)
+		field.Extra = true
+	}
+	if err != nil {
+		return Field{}, err
+	}
+	if !found {
+		return Field{}, fmt.Errorf("a field of type %s isn't a column of %s: pass a pointer to one of its columns' fields, such as &p.Name", target.Type().Elem(), p.Model())
+	}
+
+	return field, nil
+}
+
+func (p *Probe) find(target reflect.Value) (Field, bool, error) {
 	for _, field := range p.fields {
 		value, err := p.value.Elem().FieldByIndexErr(field.Index)
 		if err != nil {
@@ -195,16 +225,16 @@ func (p *Probe) Resolve(ptr any) (Field, error) {
 			continue
 		}
 		if isEncrypted(value.Type()) {
-			return Field{}, fmt.Errorf("%s's %s column is a crypt.Encrypted, which never leaves the server: show what it may tell with a computed column, such as table.NewComputedTextColumn, and write it from an action's input or a hook", p.Model(), field.Column)
+			return Field{}, true, fmt.Errorf("%s's %s column is a crypt.Encrypted, which never leaves the server: show what it may tell with a computed column, such as table.NewComputedTextColumn, and write it from an action's input or a hook", p.Model(), field.Column)
 		}
 		if name := jsonName(p.value.Elem().Type(), field.Index); name != field.Column {
-			return Field{}, fmt.Errorf("%s's %s column is %q in JSON: tag it json:%q, the name its form and table use", p.Model(), field.Column, name, field.Column)
+			return Field{}, true, fmt.Errorf("%s's %s column is %q in JSON: tag it json:%q, the name its form and table use", p.Model(), field.Column, name, field.Column)
 		}
 
-		return Field{Column: field.Column, Index: field.Index, Type: value.Type()}, nil
+		return Field{Column: field.Column, Index: field.Index, Type: value.Type()}, true, nil
 	}
 
-	return Field{}, fmt.Errorf("a field of type %s isn't a column of %s: pass a pointer to one of its columns' fields, such as &p.Name", target.Type().Elem(), p.Model())
+	return Field{}, false, nil
 }
 
 func isEncrypted(t reflect.Type) bool {

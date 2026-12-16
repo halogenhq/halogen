@@ -14,6 +14,8 @@ import (
 	"go.laravel.com/broadcasttest"
 	"go.laravel.com/cache"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mail"
+	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/notificationtest"
 	"go.laravel.com/queuetest"
@@ -41,7 +43,7 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	queue, workflows := queuetest.New(client), workflowtest.New(client)
+	queue, workflows, emails := queuetest.New(client), workflowtest.New(client), mailtest.New(client)
 
 	// The organizer's sheet names the address "E-mail", which the import
 	// guesses, and leaves a known reader's last name blank, which keeps the
@@ -74,6 +76,8 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 	if err != nil {
 		t.Fatalf("the new reader isn't on the list: %v", err)
 	}
+	// Only the create form asks whether to send the confirmation email.
+	emails.AssertQueuedTimes[mail.Message](0)
 	if mai.PublicationID != forge.ID || mai.Source != "import" || mai.Status != models.SubscriberStatusPending || mai.Locale != "vi" {
 		t.Errorf("the new reader is %+v", mai)
 	}

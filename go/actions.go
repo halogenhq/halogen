@@ -146,7 +146,7 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
 			}
 			if action.Builtin == bind.BuiltinEdit && action.Save != nil && (place != placeRecord || !r.editsInModal()) {
-				problems = append(problems, fmt.Errorf("its %s actions hold the Edit action with a SaveFunc, which replaces the write of the modal that a simple resource's list or a relation manager's rows edit in, but this Edit opens the edit page, whose save is the resource's own: drop the SaveFunc", what[place]))
+				problems = append(problems, fmt.Errorf("its %s actions hold the Edit action with a SaveFunc, which replaces the write of the modal that a simple resource's list or a relation manager's rows edit in, but this Edit opens the edit page: replace its save with the resource's SaveRecordFunc", what[place]))
 			}
 			seen[action.Schema.Name] = true
 		}

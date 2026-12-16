@@ -25,7 +25,7 @@ func TestThePaletteOffersCreateForWhatEachRoleMayCreate(t *testing.T) {
 			t.Errorf("an editor's palette offers %+v, without %+v", editor, want)
 		}
 	}
-	// Staff join by invitation, and an agenda's slot is added on its
+	// Only admins add a colleague, and an agenda's slot is added on its
 	// meetup's Agenda page.
 	for _, label := range []string{"staff member", "agenda item"} {
 		if slices.ContainsFunc(editor, func(resource schema.CreatableResource) bool { return resource.ModelLabel == label }) {

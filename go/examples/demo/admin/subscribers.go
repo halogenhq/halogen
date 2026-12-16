@@ -2,10 +2,13 @@ package admin
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/mail"
 	"go.laravel.com/model"
+	"go.laravel.com/urls"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -20,6 +23,14 @@ import (
 	"demo/models"
 	"demo/policies"
 )
+
+// SubscriberInput is what the create form asks besides the reader's columns.
+type SubscriberInput struct {
+	// SendConfirmation mails a reader whom the team adds the link that
+	// confirms their address. One who already confirmed by phone or at a
+	// meetup doesn't need it.
+	SendConfirmation bool `json:"send_confirmation"`
+}
 
 // Subscribers is each title's newsletter readers, whom the community team
 // looks up for support and adds one after another from support requests, so
@@ -40,7 +51,8 @@ func Subscribers() *Resource[models.Subscriber] {
 			Export:  policies.ExportSubscribers,
 		}).
 		CreatePageRedirectFunc(func(*models.Subscriber) halogen.RedirectPage { return halogen.RedirectPageIndex }).
-		Form(func(s *models.Subscriber) *form.Form {
+		AfterCreate(sendConfirmation).
+		FormWithExtra(func(s *models.Subscriber, in *SubscriberInput) *form.Form {
 			return form.New(
 				// Addresses are stored lowercased, so that a reader can't
 				// subscribe twice in two cases.
@@ -58,6 +70,13 @@ func Subscribers() *Resource[models.Subscriber] {
 				form.NewRadio(&s.Locale).Label("Language").Options(locales...).Default("en").Inline(),
 				form.NewCheckboxList(&s.Interests).Label("Editions").Options(editions()...).Columns(2).ColumnSpanFull(),
 				form.NewHidden(&s.Source).Default("panel"),
+				form.NewToggle(&in.SendConfirmation).
+					Label("Send confirmation email").
+					HelperText("Mails the link that confirms the address, as the website does.").
+					Default(true).
+					VisibleOn(schema.OperationCreate).
+					VisibleWhen(form.Field(&s.Status).Eq(models.SubscriberStatusPending)).
+					ColumnSpanFull(),
 			).Columns(2)
 		}).
 		// A reader's page: their address to copy, where they stand in the
@@ -179,6 +198,28 @@ func Subscribers() *Resource[models.Subscriber] {
 		// which the team selects, emails and exports, and a partner's closed list
 		// is unsubscribed whole.
 		ToolbarActions(action.NewExportBulkAction(), action.NewBulkAction(UnsubscribeSelected{}), action.NewBulkCollectionAction(EmailSelectedSubscribers{}), action.NewDeleteBulkAction())
+}
+
+func sendConfirmation(ctx context.Context, subscriber *models.Subscriber) error {
+	if subscriber.Status != models.SubscriberStatusPending || !form.Extra[SubscriberInput](ctx).SendConfirmation {
+		return nil
+	}
+	link, err := urls.SignedRoute(ctx, "subscriptions.confirm", subscriber.ID)
+	if err != nil {
+		return err
+	}
+	if err := mail.To(mail.Addr(subscriber.Email)).Queue(ctx, mail.Message{
+		Subject: "Confirm your subscription to The Forge",
+		Text:    fmt.Sprintf("Hi %s,\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n%s", subscriber.FirstName, link),
+	}); err != nil {
+		return err
+	}
+
+	return halogen.NewNotification("Confirmation email sent").
+		MarkdownBody(fmt.Sprintf("The link in it confirms **%s**.", subscriber.Email)).
+		Status(schema.StatusInfo).
+		Color(schema.ColorInfo).
+		Send(ctx)
 }
 
 // UnsubscribeSelected stops sending the newsletter to the selected readers,
