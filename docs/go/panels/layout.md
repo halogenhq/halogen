@@ -71,7 +71,7 @@ Pagination, partial reloads and prefetched visits leave the content in place. A 
 
 The dialog of an action loads its code when the pointer presses its button or focus reaches it, and its data with the click. Charts, tables inside a page and the larger form controls load when the page has one, with a placeholder of the same size in their place.
 
-A visit to a different URL focuses the heading and announces the title. Reloading the same URL preserves focus. Cross-origin links load a full document.
+A visit to a different URL focuses the heading and announces the title. Reloading the same URL preserves focus. Cross-origin links load a full document. See [Where a panel spends its time](../concepts/performance.md) for the costs of deferred data and page code.
 
 ## See also
 

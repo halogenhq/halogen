@@ -55,7 +55,7 @@ Complete the dashboard by registering both charts after the overview.
 
 Reload `/admin` and check **Orders by status**. Ship a recent pending order and revisit the dashboard. Pending should fall by one and Shipped should rise by one. The order still contributes the same amount to revenue.
 
-Both roles see the same totals because both can read the same orders and customers. Each chart loads separately. Deferring its query changes when it runs, so check the underlying indexes as the order history grows.
+Both roles see the same totals because both can read the same orders and customers. Each chart loads separately. Deferring its query changes when it runs, so [check its cost](../concepts/performance.md) as the order history grows.
 
 ## What you built
 

@@ -91,3 +91,4 @@ An edit form follows its record's channel whatever the list's settings. Fields t
 - Reference: [Stats widgets](../widgets/stats.md)
 - How-to: [Add tabs to a list](../tables/tabs.md)
 - Reference: [Broadcast wire data](../../shared/broadcasts.md)
+- Explanation: [Where a panel spends its time](../concepts/performance.md)
