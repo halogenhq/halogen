@@ -17,6 +17,7 @@ import (
 	timepicker "shop/docs/forms/time-picker/admin"
 	trees "shop/docs/forms/tree-selects/admin"
 	compose "shop/docs/layouts/compose/admin"
+	content "shop/docs/layouts/content/admin"
 )
 
 func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
@@ -58,6 +59,7 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/tree-selects/2":        func() resource { return trees.Products() },
 		"forms/tree-selects/3":        product(trees.ExpandedCategories),
 		"layouts/compose/6":           customer(compose.NarrowForm),
+		"layouts/content/11":          order(content.DeletionForm),
 	} {
 		t.Run(id, func(t *testing.T) {
 			halogentest.AssertResourceBoots(t, build())

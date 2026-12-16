@@ -65,6 +65,7 @@ import (
 	keyvalueentry "shop/docs/infolists/key-value-entry/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
 	compose "shop/docs/layouts/compose/admin"
+	content "shop/docs/layouts/content/admin"
 	fusedgroup "shop/docs/layouts/fused-group/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
 	broadcast "shop/docs/notifications/broadcast/admin"
@@ -120,6 +121,17 @@ var scenes = map[string]func() resource{
 	"layouts/compose/4":     order(compose.ShippingTabs),
 	"layouts/compose/5":     customer(compose.Contact),
 	"layouts/compose/7":     product(compose.Contents),
+	"layouts/content/1":     func() resource { return content.Orders() },
+	"layouts/content/2":     order(content.AddressCheckForm),
+	"layouts/content/3":     order(content.GiftOrderForm),
+	"layouts/content/4":     order(content.AddressWarningForm),
+	"layouts/content/5":     order(content.GiftIconForm),
+	"layouts/content/6":     order(content.GreenGiftForm),
+	"layouts/content/7":     order(content.CopyBelowForm),
+	"layouts/content/8":     order(content.CopyBesideForm),
+	"layouts/content/9":     customer(content.AddressesForm),
+	"layouts/content/10":    order(content.RefundPolicyForm),
+	"layouts/content/12":    order(content.PackingStepsForm),
 
 	"forms/radio/1":           func() resource { return radio.Orders() },
 	"forms/radio/3":           order(radio.Rates),
