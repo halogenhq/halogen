@@ -22,7 +22,7 @@ filament: Toggle
 
 **Binds to:** a `bool` field.
 
-**Compiles only on:** a `bool` field, since `form.NewToggle` takes a `*bool`. The switch starts off on the Create page, and a create writes `false` when the request leaves the field out, unless a default turns it on. The server refuses a value that isn't a boolean. A column that may hold no value needs a third state, which belongs in a select or a radio group.
+**Compiles only on:** a `bool` field, since `form.NewToggle` takes a `*bool`. The switch starts off on the Create page, and a create writes `false` when the request leaves the field out, unless a default turns it on. The server refuses a value that isn't a boolean. For a choice that also allows an empty value, use a [select](select.md) or a radio group.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -39,17 +39,17 @@ admin/products.go:40:20: cannot use &p.Name (value of type *string) as *bool val
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Initial value](#default) | `Default` | `bool` | Use a fixed Create value, including when a writable field is omitted from the create request. |
-| [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (bool, error)` | Compute the Create value for the request, such as for the user on `ctx`. |
+| [Initial value](#default) | `Default` | `bool` | Start a create on or off. |
+| [Initial value from the user](#default_with) | `DefaultFunc` | `func(ctx context.Context) (bool, error)` | Compute the Create value for the request. |
 | [Active icon](#on_icon) | `OnIcon` | `schema.Icon` | Draw the icon inside the switch while it is on. |
 | [Inactive icon](#off_icon) | `OffIcon` | `schema.Icon` | Draw the icon inside the switch while it is off. |
-| [Active color](#on_color) | `OnColor` | `schema.Color` | Color the switch while it is on; the default is `schema.ColorPrimary`. |
-| [Inactive color](#off_color) | `OffColor` | `schema.Color` | Color the switch while it is off; the default is `schema.ColorGray`. |
-| [Label above the switch](#without_inline) | `WithoutInline` | nothing | Move the label above the switch. |
-| [Required agreement](#accepted) | `Accepted` | nothing | Require the switch on and mark the control required. |
-| [Required refusal](#declined) | `Declined` | nothing | Require the switch off, on the server. |
+| [Active color](#on_color) | `OnColor` | `schema.Color` | Color the switch while it is on. |
+| [Inactive color](#off_color) | `OffColor` | `schema.Color` | Color the switch while it is off. |
+| [Label above the switch](#without_inline) | `WithoutInline` | None | Move the label above the switch. |
+| [Required agreement](#accepted) | `Accepted` | None | Require the switch on and mark the control required. |
+| [Required refusal](#declined) | `Declined` | None | Require the switch off, on the server. |
 
-The setters that every field shares, such as `Label`, `HelperText`, `ColumnSpanFull` and `VisibleFor`, are in the [form package's documentation](https://pkg.go.dev/halogenhq.dev/halogen/form). `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
+[Field basics](field-basics.md) covers the setters that every field shares, such as `Label`, `HelperText` and `VisibleFor`, and [Validation rules](validation-rules.md) the messages of `Accepted` and `Declined`. `Rules` adds any of Laravel for Go's [validation rules](https://laravel.com/go/docs/0.x/validation).
 
 ## Values
 
@@ -57,7 +57,7 @@ The Create page starts from the default, and the Edit page shows the stored valu
 
 ### Initial value [#default]
 
-`Default` sets the value that the Create page starts with, which a create also writes when the request leaves the field out. The Edit page shows the stored value.
+`Default` sets the value that the Create page starts with, which a create also writes when the request leaves the field out.
 
 ::include[../../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/3]{meta='title="admin/products.go"'}
 
@@ -73,17 +73,17 @@ The Create page starts from the default, and the Edit page shows the stored valu
 
 ## Look
 
-These options change how the switch looks. They don't change the value that the record stores.
+These options change how the switch looks and leave the stored value alone.
 
 ### Active icon [#on_icon]
 
-`OnIcon` draws the icon in the switch's thumb while the switch is on. Pass one of the [built-in icons](../panels/icons.md#built-in-names), such as `schema.IconStar`, or a custom one.
+`OnIcon` draws the icon in the switch's thumb while the switch is on. It takes one of the [built-in icons](../panels/icons.md#built-in-names), such as `schema.IconStar`, or a custom one.
 
 [`Toggle.OnIcon` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Toggle.OnIcon)
 
 ### Inactive icon [#off_icon]
 
-`OffIcon` draws the icon in the switch's thumb while the switch is off. With both set, the thumb shows which state the switch is in without its color:
+`OffIcon` draws the icon in the switch's thumb while the switch is off. With both set, the thumb shows the switch's state without its color:
 
 ::include[../../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/5]{meta='title="admin/products.go"'}
 
@@ -105,7 +105,7 @@ These options change how the switch looks. They don't change the value that the 
 
 ### Label above the switch [#without_inline]
 
-The label sits beside the switch. `WithoutInline` moves it above the switch, as other fields place theirs:
+The label sits beside the switch. `WithoutInline` moves it above the switch, where other fields place theirs:
 
 ::include[../../../go/examples/shop/docs/forms/toggle/admin/products.go#forms/toggle/7]{meta='title="admin/products.go"'}
 
@@ -113,29 +113,29 @@ The label sits beside the switch. `WithoutInline` moves it above the switch, as 
 
 ## Rules
 
-The rules run on every write, including a request that never shows the switch.
+The rules run on every write, including a request that never shows the switch. Setting both stops the boot with `a toggle can't require both on and off: keep Accepted or Declined`.
 
 ### Required agreement [#accepted]
 
-`Accepted` requires the switch on, with Laravel for Go's `accepted` rule, and marks the control required. Setting `Declined` beside it stops the boot.
+`Accepted` requires the switch on, with Laravel for Go's `accepted` rule, and marks the control required.
 
 [`Toggle.Accepted` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Toggle.Accepted)
 
 ### Required refusal [#declined]
 
-`Declined` requires the switch off, with the `declined` rule, on the server. Setting `Accepted` beside it stops the boot.
+`Declined` requires the switch off, with the `declined` rule, on the server.
 
 [`Toggle.Declined` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Toggle.Declined)
 
 ## Testing
 
-Send the value that the user switches to, then read the record to check what was saved. A save goes back to the record's edit page, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirect`:
+Send the value that the user switches to, then read the record to check what was saved. A save goes back to the record's Edit page, which [Laravel for Go's testing guide](https://laravel.com/go/docs/0.x/testing) asserts with `AssertRedirect`. [Test forms](../testing/forms.md) covers the rest of a form's tests.
 
 ::include[../../../go/examples/shop/docs/forms/toggle/tests/products_test.go#forms/toggle/8]{meta='title="tests/products_test.go"'}
 
 ## See also
 
-- Reference: [CheckboxList](checkbox-list.md)
-- Reference: [Slider](slider.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Reference: [Flash data, validation and errors](../../shared/flash-and-errors.md)
+- How-to: [Validate input](validation.md)
+- Reference: [Field basics](field-basics.md)
+- Explanation: [Form values and their lifecycle](form-state.md)
+- Testing: [Test forms](../testing/forms.md)
