@@ -59,6 +59,12 @@ func (p *panel) resourceOf(model reflect.Type) (*resource, bool) {
 	return nil, false
 }
 
+func (p *panel) hasResourceOf(model reflect.Type) bool {
+	_, ok := p.resourceOf(model)
+
+	return ok
+}
+
 func narrowingProblems(inputs []bind.Input, user reflect.Type) []error {
 	var problems []error
 	for path, input := range bind.FieldsOf(inputs, "") {
@@ -243,11 +249,17 @@ func (r *resource) defaultLabels(ctx context.Context, fill map[string]jsontext.V
 			start[column] = input.Default
 		}
 	}
-	labels, err := itemOptionLabels(ctx, r.inputs, func() (schema.ResourceRecord, error) { return start, nil })
+
+	return startLabels(ctx, panel, recordInputs(r.inputs), start)
+}
+
+// startLabels names the choices that start, the values that a form of inputs starts on, makes.
+func startLabels(ctx context.Context, panel *panel, inputs []bind.Input, start schema.ResourceRecord) (schema.OptionLabels, error) {
+	labels, err := itemOptionLabels(ctx, inputs, func() (schema.ResourceRecord, error) { return start, nil })
 	if err != nil {
 		return nil, err
 	}
-	for _, input := range recordInputs(r.inputs) {
+	for _, input := range inputs {
 		var chosen any
 		value, ok := start[input.Field.Column]
 		if !ok || input.OptionLabels == nil || input.Related == nil && !input.SearchResults || json.Unmarshal(value, &chosen) != nil {
@@ -466,6 +478,44 @@ func (pg *resourcePages) fieldOptions(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(nonNil(found))
+}
+
+// formOptions answers for a select of a form that belongs to no resource: a dashboard's filters or an action's modal.
+func (p *panel) formOptions(r *web.Request, inputs []bind.Input) *web.Response {
+	access, err := bind.ResolveAccess(r, inputs)
+	if err != nil {
+		return web.Fail(err)
+	}
+	field := r.PathValue("field")
+	owner, _, _ := strings.Cut(field, ".")
+	for path, input := range optionFields(inputs) {
+		if path != field {
+			continue
+		}
+		if access.IsHidden(owner) || access.IsLocked(owner) {
+			return web.Abort(http.StatusForbidden)
+		}
+		return p.selectOptions(r, input)
+	}
+
+	return web.Abort(http.StatusNotFound)
+}
+
+func (p *panel) selectOptions(r *web.Request, input bind.Input) *web.Response {
+	query := optionsQueryOf(r)
+	if input.Related != nil {
+		related, err := (&resourcePages{panel: p}).related(r, input.Related)
+		if err != nil {
+			return web.Fail(err)
+		}
+		query.Related = related
+	}
+	options, err := input.Options(r, boundQuery(r, query))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(nonNil(options))
 }
 
 func (pg *resourcePages) filterOptions(r *web.Request) *web.Response {

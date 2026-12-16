@@ -852,6 +852,20 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         TestFormState::new(self.app.post(url), input, Target::NoRecord)
     }
 
+    /// Fetches the options of the select on `field` of the modal of the record action `A` on the record
+    /// whose route key is `key`, filtered by the [`search`](Self::search):
+    /// `action_options::<PostResource, ChangeAuthor>(post.id, ChangeAuthorInput::user_id)`. It is
+    /// authorized as the run, as [`action_form_state`](Self::action_form_state) is.
+    #[track_caller]
+    pub fn action_options<R, A>(&self, key: impl Display, field: impl IntoFieldPath<A::Input>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: Action<R>,
+    {
+        let path = format!("/actions/{}/fields/{}/options", A::NAME, field.into_field_path());
+        self.app.get(self.record_url::<R>(key, &path))
+    }
+
     /// Runs the resource action `A`, which runs on no record, with the `input` its modal collects, as
     /// a page's header or the table's toolbar does:
     /// `call_resource_action::<PostResource, SyncPartnerFeed>(())`. An action that isn't one of the
@@ -878,6 +892,18 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         TestFormState::new(self.app.post(self.url::<R>(&path)), input, Target::NoRecord)
     }
 
+    /// Fetches the options of the select on `field` of the modal of the resource action `A`, as
+    /// [`action_options`](Self::action_options) does for a record action's.
+    #[track_caller]
+    pub fn resource_action_options<R, A>(&self, field: impl IntoFieldPath<A::Input>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: ResourceAction<R>,
+    {
+        let path = format!("/actions/{}/fields/{}/options", A::NAME, field.into_field_path());
+        self.app.get(self.url::<R>(&path))
+    }
+
     /// Changes a live field of the modal of the bulk action `A`, as
     /// [`action_form_state`](Self::action_form_state) does for a record action's. It names no record,
     /// so the user needs `view_any` alone.
@@ -889,6 +915,19 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         let path = format!("/bulk-actions/{}/form-state", A::NAME);
         TestFormState::new(self.app.post(self.url::<R>(&path)), input, Target::NoRecord)
+    }
+
+    /// Fetches the options of the select on `field` of the modal of the bulk action `A`, as
+    /// [`action_options`](Self::action_options) does for a record action's. It names no record, so the
+    /// user needs `view_any` alone.
+    #[track_caller]
+    pub fn bulk_action_options<R, A>(&self, field: impl IntoFieldPath<A::Input>) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: BulkAction<R>,
+    {
+        let path = format!("/bulk-actions/{}/fields/{}/options", A::NAME, field.into_field_path());
+        self.app.get(self.url::<R>(&path))
     }
 
     /// Runs the bulk action `A` on the records whose route keys are `keys`, with the `input` its
@@ -1021,16 +1060,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         P: RecordPage,
         P::Resource: Resource<U> + Default,
     {
-        let field = field.into_field_path();
-        let mut url = format!(
-            "{}/fields/{field}/options",
-            self.record_page_url::<P::Resource>(key, P::SLUG)
-        );
-        if !self.query.is_empty() {
-            url.push('?');
-            url.push_str(&self.query);
-        }
-        self.app.get(url)
+        let page = self.record_page_url::<P::Resource>(key, P::SLUG);
+        self.options_under(&page, field.into_field_path().as_str())
     }
 
     /// Uploads `file` for the file field at `field` of the record page `P`'s form on the record whose
@@ -1088,7 +1119,12 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 
     #[track_caller]
     fn panel_page_options<P: PanelPage<User = U>>(&self, field: &str) -> TestRequest {
-        let mut url = format!("{}/fields/{field}/options", self.page_url::<P>());
+        self.options_under(&self.page_url::<P>(), field)
+    }
+
+    #[track_caller]
+    fn options_under(&self, owner: &str, field: &str) -> TestRequest {
+        let mut url = format!("{owner}/fields/{field}/options");
         if !self.query.is_empty() {
             url.push('?');
             url.push_str(&self.query);
@@ -1139,6 +1175,20 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     {
         let url = format!("{}/actions/{}/form-state", self.page_url::<P>(), A::NAME);
         TestFormState::new(self.app.post(url), input, Target::NoRecord)
+    }
+
+    /// Fetches the options of the select on `field` of the modal of the page action `A`, as
+    /// [`action_options`](Self::action_options) does for a record action's.
+    #[track_caller]
+    pub fn page_action_options<P, A>(&self, field: impl IntoFieldPath<A::Input>) -> TestRequest
+    where
+        P: PanelPage<User = U>,
+        A: PageAction<P>,
+    {
+        self.options_under(
+            &format!("{}/actions/{}", self.page_url::<P>(), A::NAME),
+            field.into_field_path().as_str(),
+        )
     }
 
     /// Runs the form action `A` of the form of the schema page `P`, whose state is `input`:
@@ -1451,6 +1501,39 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
         TestFormState::new(self.app.post(self.url(&path)), input, Target::NoRecord)
     }
 
+    /// Fetches the options of the select on `field` of the modal of the row action `A` on the related
+    /// record whose route key is `key`, whose label contains `search`, as
+    /// [`TestPanel::action_options`] does for a resource's.
+    #[track_caller]
+    pub fn action_options<A: Action<M>>(
+        &self,
+        key: impl Display,
+        field: impl IntoFieldPath<A::Input>,
+        search: &str,
+    ) -> TestRequest {
+        let key = key_segment(&key.to_string());
+        self.options_under(
+            &format!("/{key}/actions/{}", A::NAME),
+            field.into_field_path().as_str(),
+            search,
+        )
+    }
+
+    /// Fetches the options of the select on `field` of the modal of the toolbar action `A`, whose
+    /// label contains `search`, as [`TestPanel::bulk_action_options`] does for a resource's.
+    #[track_caller]
+    pub fn bulk_action_options<A: BulkAction<M>>(
+        &self,
+        field: impl IntoFieldPath<A::Input>,
+        search: &str,
+    ) -> TestRequest {
+        self.options_under(
+            &format!("/bulk-actions/{}", A::NAME),
+            field.into_field_path().as_str(),
+            search,
+        )
+    }
+
     /// Runs the toolbar action `A`, such as `DetachBulkAction`, on the related records whose route
     /// keys are `keys`, with the `input` its modal collects.
     #[track_caller]
@@ -1504,11 +1587,16 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
     /// `search`.
     #[track_caller]
     pub fn options(&self, field: impl IntoFieldPath<M::Model>, search: &str) -> TestRequest {
-        let field = field.into_field_path();
+        self.options_under("", field.into_field_path().as_str(), search)
+    }
+
+    #[track_caller]
+    fn options_under(&self, owner: &str, field: &str, search: &str) -> TestRequest {
         let search = form_urlencoded::Serializer::new(String::new())
             .append_pair("search", search)
             .finish();
-        self.app.get(self.url(&format!("/fields/{field}/options?{search}")))
+        self.app
+            .get(self.url(&format!("{owner}/fields/{field}/options?{search}")))
     }
 
     /// Starts an export of the owner's related records that the manager's table, as

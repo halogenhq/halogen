@@ -8,7 +8,7 @@ use halogen::action::{ActionDefinition, PageAction, PageActions, PanelAction};
 use halogen::ai::{Mcp, Scope};
 use halogen::api::{Api, ApiAccess};
 use halogen::events::{AuthorizationDenied, Origin};
-use halogen::form::{Form, Operation, TextInput};
+use halogen::form::{Form, Operation, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_panel_boots, assert_security_event};
@@ -190,6 +190,31 @@ impl PanelAction<User> for EmptyCatalog {
     }
 }
 
+#[derive(Input, Serialize, Deserialize)]
+struct LendBookInput {
+    book_id: i64,
+}
+
+/// Lends a book, chosen among those that the books' resource offers.
+#[derive(Action)]
+struct LendBook;
+
+impl PanelAction<User> for LendBook {
+    type Input = LendBookInput;
+
+    fn definition(definition: ActionDefinition<(), LendBookInput>) -> ActionDefinition<(), LendBookInput> {
+        definition.schema((Select::relationship(LendBookInput::book_id, Book::title).required(),))
+    }
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_user: &User, _input: LendBookInput) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::none())
+    }
+}
+
 /// A panel without pages whose API runs actions of its own.
 fn api_with_actions() -> Panel<User> {
     Panel::new(any_user::<User>)
@@ -308,6 +333,22 @@ fn a_panel_s_action_that_nothing_opens_or_that_it_adds_twice_fails_to_boot() {
     );
     let report = boot_report(&api_with_actions().action::<TakeStock>());
     assert!(report.contains("it adds the action `take-stock` twice"), "{report}");
+}
+
+#[test]
+fn a_panel_s_action_that_relates_to_a_model_without_a_resource_fails_to_boot() {
+    let panel = Panel::new(any_user::<User>)
+        .without_ui()
+        .access_tokens::<AccessTokens>()
+        .action::<LendBook>()
+        .api(Api::new().action::<LendBook>());
+    let report = boot_report(&panel);
+    assert!(
+        report.contains(
+            "the panel's action `lend-book` relates its `book_id` to a model that the panel has no resource for"
+        ),
+        "{report}"
+    );
 }
 
 #[laravel::test(app = api_with_actions_app)]

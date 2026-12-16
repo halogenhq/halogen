@@ -46,9 +46,6 @@ export type RunOptions = {
     // Whether the modal shows only once the page has authorized the action on its record, as it does for a deep link: a
     // refusal shows as a toast, and no modal.
     authorize?: boolean;
-    // Where the modal's selects search in place of the runner's `resourceUrl`, as a relation manager's Attach and
-    // Associate search the records to link under their own URL.
-    optionsUrl?: string;
 };
 
 // Runs the actions of a page's records, and holds the one modal that they open.

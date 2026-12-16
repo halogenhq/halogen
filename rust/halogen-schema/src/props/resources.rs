@@ -805,6 +805,13 @@ pub struct RecordVersions(pub BTreeMap<String, Value>);
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct OptionLabels(pub BTreeMap<String, OptionLabel>);
 
+impl OptionLabels {
+    /// Whether no field has a label.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 /// What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
 /// field's records, or the records that a select in a list's items chose across the items.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

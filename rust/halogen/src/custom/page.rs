@@ -13,7 +13,7 @@ use serde::de::DeserializeOwned;
 use super::handler::{PageHandlers, Run};
 use crate::action::PageActions;
 use crate::cluster::ClusterInfo;
-use crate::form::{FileRules, Operation};
+use crate::form::{FileRules, FormSpec, Operation};
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::navigation::Badge;
@@ -280,6 +280,10 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
             let form = self.actions.form(user, action).await?;
             form.upload_rules(user, path, Operation::Create).await
         })
+    }
+
+    fn modal_forms(&self) -> Vec<(&str, &FormSpec)> {
+        self.actions.modal_forms()
     }
 
     fn cluster(&self) -> Option<ClusterInfo> {

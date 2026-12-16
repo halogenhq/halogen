@@ -308,8 +308,9 @@ func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 
 // A select's records are bounded by the scope and the policy of their model's resource, so the panel needs one.
 func (p *panel) partProblems(booted map[*resource]bool) []error {
-	var problems []error
+	problems := p.menuModalProblems()
 	for _, part := range p.partsOf(booted) {
+		problems = append(problems, p.modalProblems(part.owner, bind.Actions(part.actions))...)
 		var unlabeled []string
 		for _, action := range bind.Actions(part.actions) {
 			problems = append(problems, p.accounts.CheckImpersonation(part.owner, action)...)
@@ -324,14 +325,42 @@ func (p *panel) partProblems(booted map[*resource]bool) []error {
 		if len(unlabeled) > 0 {
 			problems = append(problems, fmt.Errorf("halogen: %s has an empty label on %s: give each a label, as in Label(\"Publish\")", part.owner, strings.Join(unlabeled, ", ")))
 		}
-		hasResource := func(related reflect.Type) bool { _, ok := p.resourceOf(related); return ok }
-		for _, children := range unrelatedChildren(part.inputs, hasResource) {
+		for _, children := range unrelatedChildren(part.inputs, p.hasResourceOf) {
 			problems = append(problems, fmt.Errorf("halogen: %s: its %s repeater writes the records of %s, which the panel has no resource of: add that model's resource, whose policy decides who writes them", part.owner, children.Relation.Name, children.Relation.Related))
 		}
-		for _, field := range unrelatedSelects(part.inputs, hasResource) {
+		for _, field := range unrelatedSelects(part.inputs, p.hasResourceOf) {
 			problems = append(problems, fmt.Errorf("halogen: %s: its %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes", part.owner, field.Field.Column, field.Related))
 		}
 		problems = append(problems, p.linkProblems(part.owner, part.links)...)
+	}
+
+	return problems
+}
+
+// The menus' actions and the multi-factor providers' stand on no page.
+func (p *panel) menuModalProblems() []error {
+	byName := func(actions map[*bind.MenuItem]*bind.Action) []*bind.Action {
+		return slices.SortedFunc(maps.Values(actions), func(a, b *bind.Action) int { return strings.Compare(a.Schema.Name, b.Schema.Name) })
+	}
+	problems := p.modalProblems(p.owner("user menu", ""), byName(p.shell.menuActions))
+	problems = append(problems, p.modalProblems(p.owner("tenant menu", ""), byName(p.tenantOptions.menuActions))...)
+	for _, id := range slices.Sorted(maps.Keys(p.factorActions)) {
+		problems = append(problems, p.modalProblems(p.owner("multi-factor authentication provider "+id, ""), p.factorActions[id])...)
+	}
+
+	return problems
+}
+
+func (p *panel) modalProblems(owner string, actions []*bind.Action) []error {
+	var problems []error
+	for _, action := range actions {
+		for _, field := range unrelatedSelects(action.Inputs, p.hasResourceOf) {
+			problems = append(problems, fmt.Errorf("halogen: %s: the %s action's %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers", owner, action.Schema.Name, field.Field.Column, field.Related))
+		}
+		for _, problem := range narrowingProblems(action.Inputs, p.users.Type()) {
+			problems = append(problems, fmt.Errorf("halogen: %s: the %s action's modal: %w", owner, action.Schema.Name, problem))
+		}
+		problems = append(problems, p.modalProblems(owner, action.Footers)...)
 	}
 
 	return problems

@@ -201,18 +201,12 @@ fn a_run_validates_and_decodes_the_input() {
     let publish = actions.find("publish").unwrap();
     let mut note = record("mine");
     for invalid in [json!({ "note": "far too long" }), json!({})] {
-        let error = ready(publish.run(&(), &mut note, input(invalid), &Relationships::none())).unwrap_err();
+        let error = ready(publish.run(&(), &mut note, input(invalid), None)).unwrap_err();
         assert_eq!(error.status().as_u16(), 422);
     }
     assert_eq!(title_of(&note), "mine");
 
-    let _ = ready(publish.run(
-        &(),
-        &mut note,
-        input(json!({ "note": "Done", "extra": 1 })),
-        &Relationships::none(),
-    ))
-    .unwrap();
+    let _ = ready(publish.run(&(), &mut note, input(json!({ "note": "Done", "extra": 1 })), None)).unwrap();
     assert_eq!(title_of(&note), "Done");
 }
 
@@ -296,9 +290,9 @@ fn a_resource_action_runs_on_no_record_beside_the_record_actions() {
         Some(404)
     );
     let tidy = actions.find_record_less("tidy").unwrap();
-    let error = ready(tidy.run(&(), input(json!({})), &Relationships::none())).unwrap_err();
+    let error = ready(tidy.run(&(), input(json!({})), None)).unwrap_err();
     assert_eq!(error.status().as_u16(), 422);
-    let ran = ready(tidy.run(&(), input(json!({ "note": "Swept" })), &Relationships::none())).unwrap();
+    let ran = ready(tidy.run(&(), input(json!({ "note": "Swept" })), None)).unwrap();
     assert_eq!(ran.notification, ActionResult::success("Swept").notification);
 
     let sweep = actions.find_record_less("sweep").unwrap();
@@ -620,7 +614,7 @@ fn the_builtin_page_actions_open_their_pages() {
     );
 
     let edit = actions.find("edit").unwrap();
-    let (result, _) = ready(edit.run(&(), &mut record("mine"), Map::new(), &Relationships::none())).unwrap();
+    let (result, _) = ready(edit.run(&(), &mut record("mine"), Map::new(), None)).unwrap();
     assert_eq!(result.redirect, Some(Redirect::Visit("/notes/mine/edit".into())));
 }
 
@@ -811,12 +805,10 @@ fn a_record_allows_the_bulk_actions_that_its_closures_and_policy_allow() {
 fn a_bulk_run_validates_its_input_once_and_runs_on_each_record() {
     let actions = bulk_actions();
     let rename = actions.find("rename-selected").unwrap();
-    let error = ready(rename.prepare(&(), Map::new(), &Relationships::none()))
-        .err()
-        .unwrap();
+    let error = ready(rename.prepare(&(), Map::new())).err().unwrap();
     assert_eq!(error.status().as_u16(), 422);
 
-    let run = ready(rename.prepare(&(), input(json!({ "title": "Done" })), &Relationships::none())).unwrap();
+    let run = ready(rename.prepare(&(), input(json!({ "title": "Done" })))).unwrap();
     let mut notes = [record("a"), record("b")];
     for note in &mut notes {
         ready(run.run(note)).unwrap();
@@ -906,14 +898,7 @@ fn renames() -> ActionsSpec<()> {
 
 fn opened(name: &str, title: &str, parent: Option<Value>) -> laravel::Result<schema::ActionModal> {
     let attributes = json!({ "title": title });
-    ready(renames().modal(
-        &(),
-        &record(title),
-        &attributes,
-        name,
-        parent.map(input),
-        &Relationships::none(),
-    ))
+    ready(renames().modal(&(), &record(title), &attributes, name, parent.map(input)))
 }
 
 #[test]
@@ -978,13 +963,7 @@ fn a_footer_action_runs_at_its_parents_endpoint_under_its_own_authorization() {
     let duplicate = actions.find("rename.duplicate").unwrap();
     assert_eq!(duplicate.name(), "duplicate");
     let mut note = record("draft");
-    let _ = ready(duplicate.run(
-        &(),
-        &mut note,
-        input(json!({ "title": "Copy" })),
-        &Relationships::none(),
-    ))
-    .unwrap();
+    let _ = ready(duplicate.run(&(), &mut note, input(json!({ "title": "Copy" })), None)).unwrap();
     assert_eq!(title_of(&note), "Copy");
     let denial = ready(duplicate.authorize(&(), &record("sealed"))).unwrap_err();
     assert_eq!(denial.to_string(), "Sealed notes stay single.");
@@ -1023,9 +1002,9 @@ fn steps_lay_the_modal_out_as_a_wizard_that_a_run_validates_whole() {
     assert_eq!(schema[0]["schema"][0]["children"][0]["label"], json!("Note"));
     let rewrite = actions.find("rewrite").unwrap();
     let mut note = record("draft");
-    let error = ready(rewrite.run(&(), &mut note, Map::new(), &Relationships::none())).unwrap_err();
+    let error = ready(rewrite.run(&(), &mut note, Map::new(), None)).unwrap_err();
     assert_eq!(error.status().as_u16(), 422);
-    let _ = ready(rewrite.run(&(), &mut note, input(json!({ "note": "Done" })), &Relationships::none())).unwrap();
+    let _ = ready(rewrite.run(&(), &mut note, input(json!({ "note": "Done" })), None)).unwrap();
     assert_eq!(title_of(&note), "Done");
 }
 

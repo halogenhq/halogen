@@ -158,8 +158,8 @@ An action is a host's type whose methods declare it (`Definition`, `Authorize`, 
 - `RequiresVersion` runs on the record read again with its row locked. Each record of a bulk run has a transaction of its own, and `Atomic` gives the whole run one.
 - An all-matching selection is counted in the list's scope, to one past `MaxSelectableRecords`.
 - A resource action and a page action lock nothing, so their `Handle` opens a transaction when its writes need one.
-- A request that asks about the input alone, by Precognition or for a live field at `{action URL}/form-state`, reaches the run's own handler, which answers it through `asked` once the run is authorized.
-- A modal's select asks the form of the resource, or of the relation manager, for its options, their policy and their scope. The panel refuses one whose counterpart the form lacks (`modal_selects.go`), and `validate.Choices` checks the choice at the run.
+- A request that asks about the input alone, by Precognition, for a live field at `{action URL}/form-state` or for a select's options at `{action URL}/fields/{field}/options`, reaches the run's own handler, which answers it through `asked` once the run is authorized.
+- A modal's select has options of its own, under its own query and the related resource's policy and scope. `validate.Choices` checks the choice at the run, and the panel refuses a relationship select of a model that it has no resource of (`modalProblems`).
 
 ## Pages and props
 

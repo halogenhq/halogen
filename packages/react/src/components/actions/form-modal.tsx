@@ -7,7 +7,6 @@ import {
     type Component,
     type FormStore,
     type FormValues,
-    type OptionLabels,
     type UploadTarget,
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
@@ -431,8 +430,9 @@ function ActionForm(props: ActionFormProps) {
                     <WizardActions value={{ submit: run, cancel, local: true }}>
                         <FormRenderer
                             store={store}
-                            resourceUrl={options.optionsUrl ?? resourceUrl}
-                            optionLabels={loaded.modal?.optionLabels as OptionLabels | undefined}
+                            resourceUrl={resourceUrl}
+                            optionsUrl={url}
+                            optionLabels={loaded.modal?.optionLabels}
                             columns={{}}
                             files={target && { target }}
                         />

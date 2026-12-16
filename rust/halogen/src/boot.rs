@@ -92,14 +92,6 @@ impl BootChecks {
             &format!("{name}'s form"),
             &resource.schema().form_actions(),
         ));
-        let unrelated = crate::action::unrelated_selects(&schema);
-        if !unrelated.is_empty() {
-            self.problems.push(format!(
-                "{name}'s form has no relationship select of the same column and title as {}: an action's \
-                 relationship select chooses among the records that the form's does",
-                unrelated.join(", "),
-            ));
-        }
     }
 
     pub(crate) fn cluster(&mut self, cluster: &ClusterInfo) {

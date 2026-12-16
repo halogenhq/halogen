@@ -11,18 +11,17 @@ use super::definition::{ActionDefinition, ActionSpec, Authorization, Denied, Fil
 use super::impersonate::ImpersonateAction;
 use super::modal::RecordModal;
 use super::queued::assert_queueable;
-use super::relationships::Relationships;
 use super::result::{ActionResult, is_downloading};
 #[cfg(feature = "dev-mcp")]
 use super::run::declared_input;
 use super::run::{
-    ModalAccess, Runner, Typed, check_modal, input_json_schema, modal_access, modal_with, throttle, validated,
-    validated_with_files,
+    ModalAccess, Runner, Typed, check_modal, input_json_schema, modal_access, modal_with, option_labels, throttle,
+    validated, validated_with_files,
 };
 use super::url::{UrlAbility, UrlActionSpec, safe_url};
 use super::{Action, Definition, Footer};
 use crate::auth::confirmation;
-use crate::form::{FormSpec, StoredFiles};
+use crate::form::{FormSpec, StoredFiles, UploadTarget};
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, ReplacedDelete, ReplacedSave};
@@ -326,6 +325,16 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         self.running()?.form.as_ref().ok_or_else(|| laravel::abort(404))
     }
 
+    pub(super) fn modal_forms<'a>(&'a self, forms: &mut Vec<(&'a str, &'a FormSpec)>) {
+        let Kind::Run(run) = &self.kind else {
+            return;
+        };
+        forms.extend(run.form.iter().map(|form| (self.name(), form)));
+        for footer in &run.footers {
+            footer.action.modal_forms(forms);
+        }
+    }
+
     pub(super) fn footer(&self, name: &str) -> laravel::Result<&Self> {
         Ok(&self.running()?.footer(name)?.action)
     }
@@ -336,11 +345,10 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         user: &U,
         record: &ErasedRecord<'_>,
         input: Map<String, Value>,
-        relationships: &Relationships<'_, U>,
     ) -> laravel::Result<Value> {
         let run = self.running()?;
         let footer = run.footer(name)?;
-        let values = validated(run.form.as_ref(), user, input, relationships).await?;
+        let values = validated(run.form.as_ref(), user, input).await?;
         (footer.fill)(record, user, values)
     }
 
@@ -350,7 +358,6 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         record: &ErasedRecord<'_>,
         attributes: &Map<String, Value>,
         fill: Option<Value>,
-        relationships: &Relationships<'_, U>,
     ) -> laravel::Result<schema::ActionModal> {
         let run = self.running()?;
         let mut modal = schema::ActionModal::default();
@@ -360,8 +367,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         };
         if let Some(fill) = fill {
             let values = run.shown_fill(user, fill).await?;
-            let components = self.schema.schema.as_deref().unwrap_or_default();
-            modal.option_labels = relationships.labels(user, components, &values).await?;
+            modal.option_labels = option_labels(run.form.as_ref(), user, &values).await?;
             modal.fill = Some(values);
         }
         self.record_modal.apply(&mut modal, user, record, attributes).await?;
@@ -482,25 +488,25 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         run.runner.authorize(user, record).await?.authorize()
     }
 
-    /// Validates `input` against the action's modal, checks its relationship selects against
-    /// `relationships`, decodes it into the action's input and runs the action on `record`. The
-    /// selected records' keys in `input`, for an action that reads them, pass as they are, so the
-    /// caller narrows them to its scope first. Call [`authorize`](Self::authorize) first.
+    /// Validates `input` against the action's modal, decodes it into the action's input and runs the
+    /// action on `record`. The selected records' keys in `input`, for an action that reads them, pass
+    /// as they are, so the caller narrows them to its scope first. Call
+    /// [`authorize`](Self::authorize) first.
     ///
     /// A download action's run, outside its download's link, stops once the input is valid, with
     /// the [pending download](ActionResult::is_pending_download) that the link runs with. So does a
     /// queued action's outside its job, with the [pending run](ActionResult::is_pending_queue) that
     /// the job runs with.
     ///
-    /// The run stores the uploads that the modal's file fields submit, and returns them with the
-    /// result, for the caller to [`settle`](StoredFiles::settle) as a save does. A run that fails
+    /// The run stores the files that the modal's file fields uploaded for `uploads`, and returns them
+    /// with the result, for the caller to [`settle`](StoredFiles::settle) as a save does. A run that fails
     /// settles them itself.
-    pub async fn run(
+    pub(crate) async fn run(
         &self,
         user: &U,
         record: &mut ErasedRecord<'static>,
         mut input: Map<String, Value>,
-        relationships: &Relationships<'_, U>,
+        uploads: Option<&UploadTarget>,
     ) -> laravel::Result<(ActionResult, StoredFiles)> {
         let Run { runner, form, .. } = self.running()?;
         let form = form.as_ref();
@@ -515,7 +521,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         });
         let downloads = self.downloads && !is_downloading();
         if downloads || (self.queued && !super::queued::is_running()) {
-            runner.check(validated(form, user, input.clone(), relationships).await?)?;
+            runner.check(validated(form, user, input.clone()).await?)?;
             if let Some((field, keys)) = selected {
                 input.insert(field.to_owned(), keys);
             }
@@ -529,7 +535,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         if self.undoable {
             super::undo::collect();
         }
-        let (mut values, files) = validated_with_files(form, user, input, relationships).await?;
+        let (mut values, files) = validated_with_files(form, user, input, uploads).await?;
         if let Some((field, keys)) = selected {
             values.insert(field.to_owned(), keys);
         }

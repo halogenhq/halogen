@@ -6,18 +6,17 @@ use laravel::prelude::*;
 use laravel::session::Session;
 use serde_json::{Map, Value};
 
-use super::field_options::{parent, search};
 use super::resources::respond;
 use super::{form_action_runs, verification};
 use crate::PanelId;
 use crate::auth::confirmation;
 use crate::form::StoredFiles;
-use crate::form::options::{form_option_labels, form_options, related_models};
+use crate::form::options::{FieldOptions, OptionsQuery, form_option_labels, form_options, related_models};
 use crate::http::precognition::{self, Precognition};
 use crate::icon_nodes;
 use crate::page::{AnyPage, MountedRecord, Page, Registered, TABLE, denial, mounted_record, object, transaction};
 use crate::panel::AnyPanel;
-use crate::schema::{self, PageComponent, SelectOption, Status};
+use crate::schema::{self, PageComponent, Status};
 use crate::tenancy::Segments;
 use crate::widgets::{Location, props};
 use crate::{ActionResult, Notification, Panel};
@@ -66,7 +65,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     };
     let option_labels = match &record {
         Some(record) if !related_models(page.form()).is_empty() => {
-            Some(form_option_labels(&panel, &user, page.form(), record).await?)
+            Some(form_option_labels(Some(&panel), &user, page.form(), record).await?)
         }
         _ => None,
     };
@@ -200,21 +199,13 @@ pub(crate) async fn options<P: Page, I: PanelId>(
     Authenticated(user): Authenticated<P::User>,
     Params(Segments(field)): Params<Segments<String>>,
     request: Request,
-) -> laravel::Result<Json<Vec<SelectOption>>> {
+) -> laravel::Result<Json<FieldOptions>> {
     let page = panel.find_page::<P>()?;
     P::authorize(&user).await?.authorize()?;
     P::authorize_submit(&user).await?.authorize()?;
     let access = page.form().access(&user).await?;
-    let search = search(&request);
-    let options = form_options(
-        &panel,
-        &user,
-        page.form(),
-        &access,
-        &field,
-        search.as_deref(),
-        parent(&request),
-    )
-    .await?;
-    Ok(Json(options))
+    let query = OptionsQuery::of(&request);
+    Ok(Json(
+        form_options(&panel, &user, page.form(), &access, &field, query).await?,
+    ))
 }

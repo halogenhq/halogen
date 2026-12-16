@@ -338,6 +338,7 @@ func (p *panel) aiProblems() []error {
 	for _, unbound := range p.bindActions() {
 		problem("%w", unbound)
 	}
+	problems = append(problems, p.modalProblems(p.owner("own actions", ""), p.ai.boundActions)...)
 	if p.ai.mcp != nil {
 		p.ai.mcp.Actions = slices.Clone(p.ai.mcp.Actions)
 		for _, unresolved := range p.openActionProblems("its MCP server opens", p.ai.mcp.Actions) {
