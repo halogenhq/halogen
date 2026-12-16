@@ -165,6 +165,21 @@ func TestARangeOfNullableEndsRequiresEachWhileTheOtherIsFilled(t *testing.T) {
 	}
 }
 
+func TestAStartThatIsntNullableRequiresTheWholeRange(t *testing.T) {
+	build := func(m *meetup) *form.Form {
+		return form.New(form.NewDateRangePicker(&m.DoorsAt, &m.EndsAt).Label("When"))
+	}
+	for _, end := range component(t, bindMeetup(t, build), 0)["children"].([]any) {
+		if end := end.(map[string]any); end["required"] != true {
+			t.Errorf("the browser doesn't mark %v required", end["name"])
+		}
+	}
+	want := map[string][]string{"ends_at": {"The ends at field is required."}}
+	if got := meetupErrors(t, build, `{"doors_at": "2026-03-05T18:00:00Z", "ends_at": null}`); !equalErrors(got, want) {
+		t.Errorf("an open end answers %v, not %v", got, want)
+	}
+}
+
 func TestAPickersSecondsFollowThePanelUnlessItOrItsStepsSay(t *testing.T) {
 	bound := bindMeetup(t, func(m *meetup) *form.Form {
 		return form.New(
