@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/mcp"
@@ -53,6 +54,12 @@ func Comments() *Resource[models.Comment] {
 		// they confirm.
 		MCP(func(*models.Comment) *mcp.Access {
 			return mcp.NewReadAccess().Update().Delete().BulkAction[ApproveSelected]().BulkAction[MarkSelectedAsSpam]()
+		}).
+		// A moderator's hourly script, on her personal access token, approves
+		// the pending comments of trusted readers in one call and flags the
+		// rest.
+		API(func(*models.Comment) *api.Access {
+			return api.NewReadAccess().BulkAction[ApproveSelected]().BulkAction[MarkSelectedAsSpam]()
 		}).
 		// A comment reads with its post, which its title names.
 		QueryFunc(func(query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {

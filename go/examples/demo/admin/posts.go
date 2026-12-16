@@ -22,6 +22,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
@@ -108,6 +109,10 @@ func Posts(comments *Resource[models.Comment]) *Resource[models.Post] {
 				Action[Publish]().
 				WithoutFields(&p.Fee)
 		}).
+		// The newsroom's weekly digest script lists the week's published
+		// posts by category, and its search-engine script rewrites a post's
+		// SEO title, both without the writers' fees.
+		API(func(p *models.Post) *api.Access { return api.NewReadAccess().Update().WithoutFields(&p.Fee) }).
 		Policy(Policy[models.Post]{
 			ViewAny: policies.ViewAnyPosts,
 			Create:  policies.CreatePost,

@@ -135,6 +135,9 @@ func (p *panel) openExposures(resource *resource) []bind.Exposure {
 	if exposure := resource.exposures[bind.InterfaceMCP]; p.ai.mcp != nil && exposure.IsOpen() {
 		open = append(open, exposure)
 	}
+	if exposure := resource.exposures[bind.InterfaceAPI]; p.ai.api != nil && exposure.IsOpen() {
+		open = append(open, exposure)
+	}
 
 	return open
 }
