@@ -4,9 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Go: the panel's MCP server, which `MCP(mcp.New())` serves at `{panel}/mcp` to personal access tokens and OAuth clients, with the tools of the Rust edition. Its reads, writes and actions pass the checks of the panel's pages, its user confirms what can't be undone, and a queued action is a task that the client follows. A resource's `MCP` function opens more than its reads.
+- Go: `Destructive` in an action's definition has an AI client ask its user before a run.
+- `halogentest.NewMCP` calls a panel's MCP server in a test.
+
 ### Changed
 
 - The MCP server and the HTTP API count calls by user alone, across their tokens and clients. An OAuth client that many users connect had one budget for all of them.
+- Go: the HTTP API counts a call against an action's rate limit once its input is valid, answers a malformed body for an action of the panel or of a page with a `422` before it asks the action's policy, and asks no version for a bulk action of a resource `WithoutVersionCheck`.
+
+### Fixed
+
+- Go: a record's own pages open on a resource `WithoutViewPage` for whom the policy's `View` allows, where they answered `404`.
 
 ## [0.4.0] - 2026-12-17
 
