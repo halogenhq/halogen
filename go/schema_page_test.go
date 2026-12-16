@@ -224,6 +224,56 @@ func TestAReadOnlyPageRefusesWhatSendsItsState(t *testing.T) {
 	}
 }
 
+func TestAPagesFormRefusesAUniqueRule(t *testing.T) {
+	page := halogen.NewPage[preferences]("Preferences", everyone).
+		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme).Unique()) }).
+		SubmitFunc(func(context.Context, *user, preferences) (*halogen.Notification, error) { return nil, nil })
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Renderer(halogentest.NewFixtureRenderer()).Pages(page))
+	if want := "halogen: the preferences page: its form can't have the unique rule of theme, which needs a table: name the column that it checks, as in UniqueIn(func(p *models.Product) *string { return &p.SKU }), or with UniqueInWhere in place of UniqueWhere"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
+func TestARecordPageRefusesWhatSendsItsStateAndAUniqueRule(t *testing.T) {
+	panels := halogen.For[staffer]()
+	page := func(title string) *halogen.RecordPage[greeting, clipping, staffer] {
+		return panels.NewRecordPage[greeting, clipping](title).
+			Form(func(p *greeting) *form.Form {
+				return form.New(
+					form.NewTextInput(&p.Name).Unique().AfterStateUpdated(greet(p)),
+					form.NewTextInput(&p.Message).SuffixAction(action.NewFormAction(shout{})),
+				)
+			})
+	}
+	saved := page("Welcome").SubmitFunc(func(context.Context, *staffer, *clipping, greeting) (*halogen.Notification, error) { return nil, nil })
+	resource := clippingResource(editableClippings{versions: map[string]string{}}).
+		WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
+		RecordSubNavigation(panels.NewSubNavigation[clipping]().Edit().Page(page("Greeting")).Page(saved))
+	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).Resources(resource)
+
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
+	if err == nil {
+		t.Fatal("the application started")
+	}
+	for _, want := range []string{
+		"its greeting record page: its form can't have the unique rule of name, which needs a table",
+		"its greeting record page: its read-only form can't run the form actions shout: only a resource's create and edit forms and the form of a schema page that submits run them",
+		"its greeting record page: its read-only form can't run the AfterStateUpdated of name: only the forms of a resource and of a schema page that submits send their state",
+		"its welcome record page: its form can't have the unique rule of name, which needs a table",
+		"its welcome record page: its form can't run the form actions shout: only a resource's create and edit forms and the form of a schema page that submits run them",
+		"its welcome record page: its form can't run the AfterStateUpdated of name: only the forms of a resource and of a schema page that submits send their state",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot error doesn't say %q:\n%v", want, err)
+		}
+	}
+	if repeated := "resource: halogen: "; strings.Contains(err.Error(), repeated) {
+		t.Errorf("the boot error says %q:\n%v", repeated, err)
+	}
+}
+
 type overview struct {
 	Visits int `json:"visits"`
 }
