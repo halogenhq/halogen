@@ -164,6 +164,8 @@ export default defineConfig({
         emptyOutDir: true,
         // The manifest of every entry and chunk, which the renderer contract requires beside the entries.
         manifest: 'manifest.json',
+        // The licenses of the packages that the scripts hold, which ask for their notice in every copy.
+        license: { fileName: 'licenses.md' },
         // Every font is a file of its own: the panel's `font-src 'self'` refuses a `data:` URL.
         assetsInlineLimit: 0,
         rolldownOptions: {
