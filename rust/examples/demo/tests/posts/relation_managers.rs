@@ -9,10 +9,11 @@ use halogen::action::{AttachAction, DetachAction, DetachBulkAction};
 use halogen::events::{ActionRan, BulkActionRan, RecordCreated};
 use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, assert_write_event};
-use laravel::event;
 use laravel::model::create;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
+use laravel::{db, event, task};
 use serde_json::Value;
 
 use crate::support::{draft, forge, staff};
@@ -131,6 +132,46 @@ async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) 
         .await
         .assert_redirect();
     assert_eq!(linked(&post).await?, ["Laravel", "React"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_attach_that_loses_a_race_finds_the_tag_attached(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&editor, "Tagged").await?;
+    let rust = create!(Tag {
+        publication: &forge,
+        name: "Rust",
+        handle: "rust"
+    })
+    .await?;
+    let tags = app
+        .halogen()
+        .tenant(&forge)
+        .relation_manager::<PostResource, TagsRelationManager>(post.id);
+
+    // Another editor's attach holds the tag until its transaction ends, which this one waits for.
+    let theirs = db::transaction(async |_| {
+        Tag::query()
+            .filter(Tag::id.eq(rust.id))
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        post.tags().attach([&rust]).await?;
+        task::sleep(500.milliseconds()).await;
+        Ok(())
+    });
+    let mine = tags
+        .link::<AttachAction>([rust.id])
+        .acting_as_past_challenge(&editor)
+        .into_future();
+    let (theirs, mine) = task::join!(theirs, mine);
+    theirs?;
+
+    mine.assert_unprocessable()
+        .assert_invalid_messages(&[("records", "The selected record is invalid.")]);
+    assert_eq!(linked(&post).await?, ["Rust"]);
     Ok(())
 }
 

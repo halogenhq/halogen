@@ -98,6 +98,30 @@ async fn uploaded_slides_join_the_meetups_under_their_own_names(app: Application
             (path.clone(), "Async Rust.pdf".to_owned()),
         ])
     );
+
+    // The disk keeps the deck under a random name, and its download has the speaker's.
+    let edit = app
+        .halogen()
+        .tenant(&forge)
+        .edit::<MeetupResource>(rust.id)
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_halogen();
+    let url = |prop: &str| {
+        edit.prop(prop)
+            .and_then(|urls| urls["slides"][path.as_str()].as_str())
+            .unwrap_or_else(|| panic!("the deck's URL in {prop}"))
+            .to_owned()
+    };
+    app.get(&url("downloadUrls"))
+        .await
+        .assert_ok()
+        .assert_download("Async Rust.pdf")
+        .assert_header("content-type", "application/pdf");
+    app.get(&url("fileUrls"))
+        .await
+        .assert_ok()
+        .assert_header_missing("content-disposition");
     Ok(())
 }
 

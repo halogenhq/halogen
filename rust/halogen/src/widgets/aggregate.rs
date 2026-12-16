@@ -1367,19 +1367,20 @@ mod tests {
         assert_eq!(combine(Function::Avg, rows.iter()), 0.1);
     }
 
+    // `conformance/vectors/averages.json` holds the cases that every language's averages answer alike.
     #[test]
-    fn a_decimal_average_is_rounded_half_even_to_the_scale_of_its_sum() {
-        assert_eq!(decimal_average(Some(decimal("10.00")), 3), Some(decimal("3.33")));
-        assert_eq!(decimal_average(Some(decimal("0.05")), 2), Some(decimal("0.02")));
-        assert_eq!(decimal_average(Some(decimal("0.07")), 2), Some(decimal("0.04")));
-        assert_eq!(decimal_average(Some(decimal("-0.05")), 2), Some(decimal("-0.02")));
-        assert_eq!(decimal_average(Some(decimal("-0.07")), 2), Some(decimal("-0.04")));
-        assert_eq!(
-            decimal_average(Some(decimal("0.07")), 2).map(|average| average.to_string()),
-            Some("0.04".into())
-        );
-        assert_eq!(decimal_average(Some(decimal("7")), 2), Some(decimal("4")));
-        assert_eq!(decimal_average(Some(decimal("-10.00")), 4), Some(decimal("-2.50")));
+    fn a_decimal_average_rounds_a_tie_away_from_zero_at_the_scale_of_its_sum() {
+        let vectors: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../conformance/vectors/averages.json"))
+                .expect("the average vectors are JSON");
+        let cases = vectors["cases"].as_array().expect("the average cases");
+        assert!(!cases.is_empty());
+        for case in cases {
+            let text = |key: &str| case[key].as_str().expect("the sum and the average are text");
+            let count = case["count"].as_i64().expect("the count is an integer");
+            let average = decimal_average(Some(decimal(text("sum"))), count).map(|average| average.to_string());
+            assert_eq!(average.as_deref(), Some(text("average")), "{case}");
+        }
     }
 
     #[test]
