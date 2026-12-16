@@ -55,8 +55,16 @@ async fn the_doctor_tool_finds_a_writers_posts_without_an_index(app: Application
     Ok(())
 }
 
+// No database: `refresh_database` refuses any environment but `testing`, and a closed server reads none.
 fn in_production() -> Application {
-    app::testing::configure().with_env("APP_ENV", "production").create()
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "production"),
+            ("APP_URL", "http://localhost"),
+            ("OTEL_SDK_DISABLED", "true"),
+        ])
+        .create()
 }
 
 #[laravel::test(app = in_production)]
