@@ -70,3 +70,9 @@ func TestTheDashboardsPendingCommentsOfferTheQueuesActions(t *testing.T) {
 		t.Error("the widget's rows offer no action")
 	}
 }
+
+func TestApproveAndMarkAsSpamLeadEachRowOfTheQueue(t *testing.T) {
+	client := tests.New(t)
+	tests.As(t, client, models.RoleModerator).Get(queue).AssertOK().
+		AssertProp("resource.table.recordActionsPosition", "beforeColumns")
+}
