@@ -731,12 +731,13 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 
     #[track_caller]
     fn upload_for(&self, target: &[(&str, String)], field: &str, file: Attachment) -> TestRequest {
-        let mut form: Vec<(&str, &str)> = target.iter().map(|(name, value)| (*name, value.as_str())).collect();
-        form.push(("field", field));
+        let query = form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(target.iter().map(|(name, value)| (*name, value.as_str())))
+            .append_pair("field", field)
+            .finish();
         self.app
-            .post(format!("{}/uploads", self.path))
+            .post(format!("{}/uploads?{query}", self.path))
             .header("accept", "application/json")
-            .form(form)
             .attach("file", file)
     }
 

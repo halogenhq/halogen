@@ -29,8 +29,9 @@ pub enum UploadTarget {
     },
 }
 
-/// The multipart form of `POST {panel}/uploads`, beside its `file`: what the upload is for and the
-/// field that takes the file.
+/// The query string of `POST {panel}/uploads`, whose multipart form holds the `file` alone: what the
+/// upload is for and the field that takes the file, which the server authorizes before it reads the
+/// body.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UploadRequest {
     /// What the upload is for.

@@ -137,8 +137,8 @@ func imagesIn(doc *crdt.Doc) [][2]string {
 }
 
 func attach(browser *webtest.Client, post models.Post) *webtest.Response {
-	return browser.WithHeader("Accept", "application/json").Upload("/admin/forge/uploads",
-		url.Values{"resource": {"posts"}, "field": {"content"}, "record": {strconv.FormatInt(post.ID, 10)}},
+	target := url.Values{"resource": {"posts"}, "field": {"content"}, "record": {strconv.FormatInt(post.ID, 10)}}
+	return browser.WithHeader("Accept", "application/json").Upload("/admin/forge/uploads?"+target.Encode(), nil,
 		webtest.FakeImage("file", "pipeline.png", 64, 48))
 }
 

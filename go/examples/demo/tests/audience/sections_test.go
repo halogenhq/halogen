@@ -104,7 +104,7 @@ func TestAnIssueCarriesOneSponsorAtMostWithItsLogo(t *testing.T) {
 	}
 
 	logo := writer.WithHeader("Accept", "application/json").
-		Upload("/admin/forge/uploads", url.Values{"resource": {"issues"}, "field": {"sections.sponsor.logo"}}, webtest.FakeImage("file", "ferris.png", 120, 40)).
+		Upload("/admin/forge/uploads?"+url.Values{"resource": {"issues"}, "field": {"sections.sponsor.logo"}}.Encode(), nil, webtest.FakeImage("file", "ferris.png", 120, 40)).
 		AssertOK().
 		JSON[map[string]string]()["token"]
 	heading := map[string]any{"type": "heading", "data": map[string]any{"content": "This week"}}
