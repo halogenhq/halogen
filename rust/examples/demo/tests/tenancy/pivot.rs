@@ -7,7 +7,7 @@ use app::policies::AdminPolicy;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Panel, PanelId, tenancy};
+use halogen::{Panel, PanelId, Status, tenancy};
 use halogen_react::React;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -72,8 +72,10 @@ async fn a_writer_whom_a_service_puts_on_the_title_is_on_it_once(app: Applicatio
         .tenant(&forge)
         .store_raw::<RosterResource>(json!({ "name": "Mai Tran" }))
         .acting_as(&admin)
+        .follow_redirects()
         .await
-        .assert_redirect_contains("/press/forge/roster");
+        .assert_halogen()
+        .assert_notified(Status::Success, "User created");
 
     let writer = User::first_where(User::name.eq("Mai Tran"))
         .await?

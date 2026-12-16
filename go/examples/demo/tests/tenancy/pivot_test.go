@@ -10,7 +10,9 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"demo/models"
@@ -87,10 +89,11 @@ func TestANameIsUniqueWithinTheTitleThatTheJoinTableLinks(t *testing.T) {
 func TestAWriterWhomAServicePutsOnTheTitleIsOnItOnce(t *testing.T) {
 	client := tests.New(t, withPanel(rosterDesk()))
 	ctx := client.Context()
-	admin := tests.As(t, client, models.RoleAdmin).WithoutRedirects()
+	admin := tests.As(t, client, models.RoleAdmin)
 
-	admin.PostJSON("/press/forge/roster", map[string]any{"name": "Mai Tran"}).AssertFound()
+	admin.WithoutRedirects().PostJSON("/press/forge/roster", map[string]any{"name": "Mai Tran"}).AssertFound()
 
+	halogentest.AssertNotified(t, admin.Get("/press/forge/roster").AssertOK(), schema.StatusSuccess, "User created")
 	writer, err := model.Query[models.User]().WhereEq("name", "Mai Tran").With("publications").First(ctx)
 	if err != nil {
 		t.Fatal(err)
