@@ -19,7 +19,7 @@ Before you write against Laravel for Go, read its guide for the version that the
 | A resource | `resource.go`, its setters, policy and boot; `resource_*.go`, one file for each part; `resource_contract.go`, what the panel needs of it; `required_columns.go`; `store_resource.go` and `store.go`, records outside a model's table |
 | What a request sees of it | `schema_answer.go`, the answer, the schema that it builds and its key; `record_decisions.go`, what the policy says of each record of a page |
 | Its pages | `pages.go` and `page_view.go`, with `projection.go` and `internal/wire`, which write the rows, `states.go`, `options.go`, `option_form.go`, `summaries.go`, `list_groups.go`, `lazy_tables.go`, `scroll.go`, `editable_columns.go` and `reorderings.go` |
-| Its writes | `writes.go`, `precognition.go`, `upload.go`, `softdeletes.go`, `events.go` |
+| Its writes | `writes.go`, `children.go`, the related records of a has-many repeater, `precognition.go`, `upload.go`, `softdeletes.go`, `events.go` |
 | Actions | `actions.go` places them, `action_runs.go` and `selection.go` run them, `queued.go` runs them from the queue, `resource_undo.go` undoes them |
 | Relation managers | `relation_manager.go`, `relation_pages.go` |
 | Pages of the panel's own | `schema_page.go`, `record_page.go`, `custom_page.go`, `dashboard.go`, `cluster.go` |
@@ -133,10 +133,10 @@ A resource over records outside a table takes a `TableSource` and a key. What it
 
 Each field that the operation writes becomes a rule over a scratch `new(M)`, with what `RulesFunc` adds, and the framework's `ValidateInto` binds, checks and answers a failure. The write copies the validated fields to the record and nothing else, so a column that no field shows never changes.
 
-A create validates, stores the files, fills what `FillOnCreateFunc` sets, then runs `MutateBeforeCreate`, `BeforeCreate`, the insert or `CreateRecordFunc`, the links, `AfterCreate` and the event. A save checks `FormLockedFunc`, validates and stores the files, then runs `MutateBeforeSave`, `BeforeSave`, the links, the update, `AfterSave` and the event. An error from a hook stops the write.
+A create validates, stores the files, fills what `FillOnCreateFunc` sets, then runs `MutateBeforeCreate`, `BeforeCreate`, the insert or `CreateRecordFunc`, the links, the related records, `AfterCreate` and the event. A save checks `FormLockedFunc`, validates and stores the files, then runs `MutateBeforeSave`, `BeforeSave`, the links, the update, the related records, `AfterSave` and the event. An error from a hook stops the write.
 
 - `FormData.Set` reaches only a column that a field of the form writes.
-- A save that carries a version, or whose form may lock, opens a transaction, reads the record again with its row locked, authorizes it again, and compares the version: the `Version` column, or `updated_at`, or a hash of the edit record. An overtaken save returns a `*ConflictError` and writes nothing.
+- A save that carries a version, or whose form may lock, opens a transaction, reads the record again with its row locked, authorizes it again, and compares the version: the `Version` column, or `updated_at`, or a hash of the edit record. The version of a form with a has-many repeater covers the related records, which it reads and locks with the record. An overtaken save returns a `*ConflictError` and writes nothing.
 - Files end as the write does. A create or save with file fields runs in `db.Transaction` whatever the panel sets. `stored.Hold(ctx)` marks where the write may name the files, and `defer func() { stored.Settle(req, err) }()` ends them by the transaction's outcome once the request finishes: a commit deletes the uploads and the replaced files, a rollback the copies, and an unknown outcome keeps them all. Outside a transaction, a write that fails after `Hold` keeps them all too.
 - A write's event goes through `dispatchWrite`. Outside a transaction the record is saved already, so a listener's error is reported and the write answers as saved, as `db.Transaction` does for a listener that fails after its commit.
 - A relation manager's writes are its own: its form, rules, hooks and toasts, never the related resource's. A rule that both must keep goes in both.

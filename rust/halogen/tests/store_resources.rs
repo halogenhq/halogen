@@ -298,7 +298,7 @@ impl ReleasePolicy {
     }
 
     pub fn delete(_user: &User, _release: &Release) -> bool {
-        false
+        true
     }
 }
 
@@ -316,6 +316,23 @@ impl halogen::StoreHooks for ReleaseResource {
 
     fn table(table: Table<Release>) -> Table<Release> {
         table.columns((TextColumn::new(Release::name),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+            .add::<EditAction>()
+            .add_with::<DeleteAction>(DeleteAction::delete_with(Self::withdraw))
+    }
+}
+
+/// The releases that a delete withdrew.
+static WITHDRAWN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+impl ReleaseResource {
+    /// Withdraws a release, whose record stays.
+    async fn withdraw(release: Release, _user: &User) -> laravel::Result<()> {
+        WITHDRAWN.lock().unwrap().push(release.name);
+        Ok(())
     }
 }
 
@@ -597,6 +614,19 @@ async fn a_form_without_the_version_check_keeps_its_own_version_field(app: Appli
         .assert_redirect();
     let releases = app.resolve::<Releases>().await;
     assert_eq!(releases.releases.lock().unwrap()[0].version, "0.2.0");
+}
+
+#[laravel::test(app = create)]
+async fn a_precognitive_delete_stops_before_the_write_that_replaces_it(app: Application) {
+    let delete = || {
+        app.halogen::<User>()
+            .call_action::<ReleaseResource, DeleteAction>("halogen", ())
+            .acting_as(&WRITER)
+    };
+    delete().precognitive().await.assert_successful_precognition();
+    assert!(WITHDRAWN.lock().unwrap().is_empty());
+    delete().await.assert_redirect();
+    assert_eq!(*WITHDRAWN.lock().unwrap(), ["halogen"]);
 }
 
 #[laravel::test(app = create)]

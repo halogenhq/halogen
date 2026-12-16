@@ -1,55 +1,61 @@
 use std::any::{TypeId, type_name};
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
 use schemars::Schema;
 use serde_json::{Map, Value};
 
-use super::builtin::{Replica, ReplicateAction, ViewAction, assert_not_builtin};
-use super::definition::{ActionDefinition, Authorization, Denied, PerRecord, RateLimit, Words};
+use super::builtin::{ReplacedWrite, Replica, ReplicateAction, ViewAction, assert_not_builtin};
+use super::definition::{ActionDefinition, ActionSpec, Authorization, Denied, FillFn, PerRecord, RateLimit, Words};
 use super::impersonate::ImpersonateAction;
 use super::modal::RecordModal;
 use super::queued::assert_queueable;
 use super::relationships::Relationships;
 use super::result::{ActionResult, is_downloading};
-use super::run::{ModalAccess, Runner, Typed, check_modal, erase_fill, throttle};
-use super::url::{UrlAbility, UrlAction, UrlActionSpec, safe_url};
-use super::{Action, Definition, Footer, Model, User};
+#[cfg(feature = "dev-mcp")]
+use super::run::declared_input;
+use super::run::{
+    ModalAccess, Runner, Typed, check_modal, input_json_schema, modal_access, modal_upload_rules, modal_with, throttle,
+    validated, validated_with_files,
+};
+use super::url::{UrlAbility, UrlActionSpec, safe_url};
+use super::{Action, Definition, Footer};
 use crate::auth::confirmation;
-use crate::form::StoredFiles;
+use crate::form::{FileRules, FormSpec, StoredFiles};
 use crate::i18n::Label;
 use crate::icon_nodes;
 use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, ReplacedDelete, ReplacedSave};
-use crate::{NotificationAction, PanelUser, schema};
+use crate::{NotificationAction, PanelUser, ResourcePage, schema};
 
 /// An action that [`Actions::add`] or [`Actions::add_url`] registered, with its type erased.
 ///
 /// [`Actions::add`]: super::Actions::add
 /// [`Actions::add_url`]: super::Actions::add_url
-pub struct RecordAction<R: ModelResource> {
+pub struct RecordAction<U> {
     pub(super) schema: schema::Action,
     source: Cow<'static, str>,
     words: Words,
     visible: Option<RecordFn<bool>>,
     disabled: Option<RecordFn<bool>>,
     authorization: Authorization,
-    per_record: PerRecord<R::Model>,
+    per_record: PerRecord,
     rate_limit: Option<RateLimit>,
-    fill: Option<Box<FillFn<R>>>,
+    fill: Option<Box<FillFn<U>>>,
     record_modal: RecordModal,
     selected_records: Option<&'static str>,
-    pub(super) kind: Kind<R>,
+    pub(super) kind: Kind<U>,
     downloads: bool,
-    replica: Option<Replica<R::Model>>,
+    replica: Option<Replica>,
     pub(super) requires_version: bool,
     undoable: bool,
     queued: bool,
     destructive: bool,
-    write: Option<super::builtin::ReplacedWrite<R>>,
+    write: Option<ReplacedWrite<U>>,
     impersonates: bool,
 }
 
-impl<R: ModelResource> std::fmt::Debug for RecordAction<R> {
+impl<U> std::fmt::Debug for RecordAction<U> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("RecordAction")
@@ -63,11 +69,29 @@ impl<R: ModelResource> std::fmt::Debug for RecordAction<R> {
     }
 }
 
-pub(super) type FillFn<R> = dyn Fn(&Model<R>, &User<R>) -> laravel::Result<Value> + Send + Sync;
-
-pub(super) enum Kind<R: ModelResource> {
-    Run(Box<dyn Runner<R>>, Option<RecordFn<Option<String>>>),
+pub(super) enum Kind<U> {
+    Run(Box<Run<U>>),
     Url(RecordFn<Option<String>>, Option<UrlAbility>),
+}
+
+pub(super) struct Run<U> {
+    runner: Box<dyn Runner<U>>,
+    form: Option<FormSpec>,
+    footers: Vec<Footer<U>>,
+    // The page that a built-in action opens in place of a run.
+    page: Option<RecordFn<Option<String>>>,
+    view_url: ViewUrlFn,
+}
+
+type ViewUrlFn = fn(&ErasedRecord<'_>) -> laravel::Result<String>;
+
+struct Declared<U> {
+    name: &'static str,
+    source: &'static str,
+    action: TypeId,
+    resource: TypeId,
+    runner: Box<dyn Runner<U>>,
+    view_url: ViewUrlFn,
 }
 
 /// Whether a record offers an action to a user.
@@ -90,80 +114,94 @@ pub enum ActionState {
     Hidden,
 }
 
-impl<R: ModelResource> RecordAction<R> {
-    pub(super) fn new<A: Action<R>>(configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
-        assert_not_builtin::<A>(A::NAME);
-        let mut definition = configure(A::definition(ActionDefinition::new()));
-        check_modal(A::NAME, definition.form.as_ref());
+impl<U: Send + Sync + 'static> RecordAction<U> {
+    pub(super) fn new<A, R>(configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self
+    where
+        A: Action<R>,
+        R: ModelResource<User = U>,
+    {
+        let declared = Declared {
+            name: A::NAME,
+            source: type_name::<A>(),
+            action: TypeId::of::<A>(),
+            resource: TypeId::of::<R>(),
+            runner: Box::new(Typed::<A, R>(PhantomData)),
+            view_url: |record| R::page_url(ResourcePage::View(record.downcast_ref()?)),
+        };
+        Self::defined(declared, configure(A::definition(ActionDefinition::new())).spec)
+    }
+
+    fn defined(declared: Declared<U>, mut definition: ActionSpec) -> Self {
+        let Declared { name, action, .. } = declared;
+        assert_not_builtin(action, name);
+        check_modal(name, definition.form.as_ref());
         assert!(
-            !definition.in_modal || TypeId::of::<A>() == TypeId::of::<ViewAction>(),
-            "the action `{}` can't open in a modal: only `ViewAction` has a page to show in one",
-            A::NAME,
+            !definition.in_modal || action == TypeId::of::<ViewAction>(),
+            "the action `{name}` can't open in a modal: only `ViewAction` has a page to show in one",
         );
-        let fill = definition
-            .fill
-            .take()
-            .map(|fill| erase_fill::<R, A::Input>(A::NAME, fill));
-        assert_queueable(A::NAME, &definition);
-        let record_modal = std::mem::take(&mut definition.record_modal);
-        let per_record = std::mem::take(&mut definition.per_record);
+        let fill = definition.fill.take().map(|fill| {
+            fill.take::<U, _>(|user, panel_user| {
+                format!("the action `{name}`'s `fill` takes a `{user}`, but its resource's user is a `{panel_user}`")
+            })
+        });
+        assert_queueable(name, &definition);
         assert!(
             !definition.atomic && definition.titles.is_empty(),
-            "the action `{}` runs on one record: only a bulk action is atomic or has its toast's titles",
-            A::NAME,
+            "the action `{name}` runs on one record: only a bulk action is atomic or has its toast's titles",
         );
-        let replica = std::mem::take(&mut definition.replica);
-        let replica = if TypeId::of::<A>() == TypeId::of::<ReplicateAction>() {
-            Some(replica)
+        let replica = if action == TypeId::of::<ReplicateAction>() {
+            Some(std::mem::take(&mut definition.replica))
         } else {
             assert!(
-                !replica.is_set(),
-                "the action `{}` makes no copy: only `ReplicateAction` has excluded attributes or mutates its data",
-                A::NAME,
+                !definition.replica.is_set(),
+                "the action `{name}` makes no copy: only `ReplicateAction` has excluded attributes or mutates its data",
             );
             None
         };
-        let selected_records = definition.selected_records.take();
-        let write = definition.write.take().map(super::builtin::ReplacedWrite::new::<A>);
-        let footers: Vec<Footer<R, A::Input>> = std::mem::take(&mut definition.footers)
+        let write = definition
+            .write
+            .take()
+            .map(|write| ReplacedWrite::of(action, declared.source, write));
+        let footers: Vec<Footer<U>> = std::mem::take(&mut definition.footers)
             .into_iter()
             .map(|entry| {
-                *entry.footer.downcast().unwrap_or_else(|_| {
-                    panic!(
-                        "the footer action `{}` of `{}` is an action of another resource",
-                        entry.name,
-                        A::NAME
-                    )
-                })
+                let footer = (entry.resource == declared.resource).then(|| entry.footer.downcast());
+                match footer {
+                    Some(Ok(footer)) => *footer,
+                    _ => panic!(
+                        "the footer action `{}` of `{name}` is an action of another resource",
+                        entry.name
+                    ),
+                }
             })
             .collect();
-        let width = definition.modal.width();
         let words = definition.words();
-        let mut schema = definition.to_schema(A::NAME);
-        schema.modal_content = record_modal.content_schema();
+        let mut schema = definition.to_schema(name);
+        schema.modal_content = definition.record_modal.content_schema();
         // The modal loads its footer actions' states on its record, which hide or disable them.
-        schema.record_modal = fill.is_some() || record_modal.is_set() || !footers.is_empty();
+        schema.record_modal = fill.is_some() || definition.record_modal.is_set() || !footers.is_empty();
         schema.extra_footer_actions = footers.iter().map(|footer| footer.action.schema.clone()).collect();
-        schema.modal_width = width.or_else(|| schema.default_modal_width());
-        schema.selected_records_field = selected_records.map(str::to_owned);
-        let runner = Box::new(Typed::<A, R> {
-            form: definition.form,
-            footers,
-            action: PhantomData,
-        });
+        schema.modal_width = definition.modal.width().or_else(|| schema.default_modal_width());
+        schema.selected_records_field = definition.selected_records.map(str::to_owned);
         Self {
             schema,
-            source: Cow::Borrowed(type_name::<A>()),
+            source: Cow::Borrowed(declared.source),
             words,
             visible: definition.visible,
             disabled: definition.disabled,
             authorization: definition.authorization,
-            per_record,
+            per_record: definition.per_record,
             rate_limit: definition.rate_limit,
             fill,
-            record_modal,
-            selected_records,
-            kind: Kind::Run(runner, definition.url),
+            record_modal: definition.record_modal,
+            selected_records: definition.selected_records,
+            kind: Kind::Run(Box::new(Run {
+                runner: declared.runner,
+                form: definition.form,
+                footers,
+                page: definition.url,
+                view_url: declared.view_url,
+            })),
             downloads: definition.downloads,
             replica,
             requires_version: definition.requires_version,
@@ -171,12 +209,12 @@ impl<R: ModelResource> RecordAction<R> {
             queued: definition.queued,
             destructive: definition.destructive,
             write,
-            impersonates: TypeId::of::<A>() == TypeId::of::<ImpersonateAction>(),
+            impersonates: action == TypeId::of::<ImpersonateAction>(),
         }
     }
 
     pub(super) fn from_url(action: UrlActionSpec) -> Self {
-        assert_not_builtin::<UrlAction<R::Model>>(&action.name);
+        assert_not_builtin(TypeId::of::<UrlActionSpec>(), &action.name);
         let schema = action.to_schema();
         let source = Cow::Owned(action.source());
         let words = action.words();
@@ -187,9 +225,8 @@ impl<R: ModelResource> RecordAction<R> {
             )
         });
         if let Some(ability) = &action.ability {
-            ability.assert_user::<R::User>(&action.name);
+            ability.assert_user::<U>(&action.name);
         }
-        let ability = action.ability;
         Self {
             schema,
             source,
@@ -202,7 +239,7 @@ impl<R: ModelResource> RecordAction<R> {
             fill: None,
             record_modal: RecordModal::default(),
             selected_records: None,
-            kind: Kind::Url(url, ability),
+            kind: Kind::Url(url, action.ability),
             downloads: false,
             replica: None,
             requires_version: false,
@@ -242,18 +279,18 @@ impl<R: ModelResource> RecordAction<R> {
             .map_or_else(|| self.schema.label.clone(), Label::text)
     }
 
-    pub(super) fn access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, ModalAccess> {
+    pub(super) fn access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, ModalAccess> {
         Box::pin(async move {
-            let Kind::Run(runner, _) = &self.kind else {
+            let Kind::Run(run) = &self.kind else {
                 return Ok(ModalAccess::default());
             };
             let mut access = ModalAccess {
-                form: runner.modal_access(user).await?,
+                form: modal_access(run.form.as_ref(), user).await?,
                 content: self.record_modal.content_access(user).await?,
                 footers: Vec::new(),
             };
-            for footer in runner.footers() {
-                access.footers.push(footer.access(user).await?);
+            for footer in &run.footers {
+                access.footers.push(footer.action.access(user).await?);
             }
             Ok(access)
         })
@@ -261,75 +298,74 @@ impl<R: ModelResource> RecordAction<R> {
 
     pub(super) fn schema_with(&self, access: &ModalAccess) -> schema::Action {
         let mut schema = self.localized_schema();
-        if let Kind::Run(runner, _) = &self.kind {
-            schema.schema = runner.modal_with(&access.form);
+        if let Kind::Run(run) = &self.kind {
+            schema.schema = modal_with(run.form.as_ref(), &access.form);
             if let Some(content) = &access.content {
                 schema.modal_content = self.record_modal.content_schema_for(content);
             }
-            let footers = runner.footers().into_iter().zip(&access.footers);
-            for (footer, (action, access)) in schema.extra_footer_actions.iter_mut().zip(footers) {
-                *footer = action.schema_with(access);
+            let footers = run.footers.iter().zip(&access.footers);
+            for (shown, (footer, access)) in schema.extra_footer_actions.iter_mut().zip(footers) {
+                *shown = footer.action.schema_with(access);
             }
         }
         schema
     }
 
-    pub(super) fn footer(&self, name: &str) -> laravel::Result<&Self> {
+    fn running(&self) -> laravel::Result<&Run<U>> {
         match &self.kind {
-            Kind::Run(runner, _) => runner.footers().into_iter().find(|footer| footer.name() == name),
-            Kind::Url(..) => None,
+            Kind::Run(run) => Ok(run),
+            Kind::Url(..) => Err(laravel::abort(404)),
         }
-        .ok_or_else(|| laravel::abort(404))
+    }
+
+    pub(super) async fn upload_rules(&self, user: &U, path: &str) -> laravel::Result<FileRules> {
+        modal_upload_rules(self.running()?.form.as_ref(), user, path).await
+    }
+
+    pub(super) fn footer(&self, name: &str) -> laravel::Result<&Self> {
+        Ok(&self.running()?.footer(name)?.action)
     }
 
     pub(super) async fn footer_fill(
         &self,
         name: &str,
-        user: &R::User,
-        record: &R::Model,
+        user: &U,
+        record: &ErasedRecord<'_>,
         input: Map<String, Value>,
-        relationships: &Relationships<'_, R::User>,
+        relationships: &Relationships<'_, U>,
     ) -> laravel::Result<Value> {
-        match &self.kind {
-            Kind::Run(runner, _) => runner.footer_fill(name, user, record, input, relationships).await,
-            Kind::Url(..) => Err(laravel::abort(404)),
-        }
+        let run = self.running()?;
+        let footer = run.footer(name)?;
+        let values = validated(run.form.as_ref(), user, input, relationships).await?;
+        (footer.fill)(record, user, values)
     }
 
     pub(super) async fn modal(
         &self,
-        user: &R::User,
-        record: &R::Model,
+        user: &U,
+        record: &ErasedRecord<'_>,
         attributes: &Map<String, Value>,
         fill: Option<Value>,
-        relationships: &Relationships<'_, R::User>,
+        relationships: &Relationships<'_, U>,
     ) -> laravel::Result<schema::ActionModal> {
-        let Kind::Run(runner, _) = &self.kind else {
-            return Err(laravel::abort(404));
-        };
+        let run = self.running()?;
         let mut modal = schema::ActionModal::default();
         let fill = match fill {
             Some(fill) => Some(fill),
             None => self.fill.as_ref().map(|fill| fill(record, user)).transpose()?,
         };
         if let Some(fill) = fill {
-            let values = match runner.shown_fill(user, fill).await? {
-                Value::Object(values) => values,
-                _ => Map::new(),
-            };
+            let values = run.shown_fill(user, fill).await?;
             let components = self.schema.schema.as_deref().unwrap_or_default();
             modal.option_labels = relationships.labels(user, components, &values).await?;
             modal.fill = Some(values);
         }
-        self.record_modal
-            .apply(&mut modal, user, &erased::<R>(record), attributes)
-            .await?;
-        let footers = runner.footers();
-        if !footers.is_empty() {
-            let mut states = std::collections::BTreeMap::new();
-            for footer in footers {
-                if let Some(state) = footer.record_state(user, record).await? {
-                    states.insert(footer.name().to_owned(), state);
+        self.record_modal.apply(&mut modal, user, record, attributes).await?;
+        if !run.footers.is_empty() {
+            let mut states = BTreeMap::new();
+            for Footer { action, .. } in &run.footers {
+                if let Some(state) = action.record_state(user, record).await? {
+                    states.insert(action.name().to_owned(), state);
                 }
             }
             modal.icon_nodes = icon_nodes::of(&states);
@@ -343,24 +379,24 @@ impl<R: ModelResource> RecordAction<R> {
     /// and the denial has a message; disabled when its `disabled` closure says so. A URL action is
     /// hidden on the records that it gives no URL that it may open, and from the users whom its
     /// `visible_for` ability denies.
-    pub async fn state(&self, user: &R::User, record: &R::Model) -> laravel::Result<ActionState> {
+    pub async fn state(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<ActionState> {
         if !self.is_visible(record) {
             return Ok(ActionState::Hidden);
         }
-        let runner = match &self.kind {
-            Kind::Run(runner, _) => runner,
+        let run = match &self.kind {
+            Kind::Run(run) => run,
             Kind::Url(url, ability) => {
                 let allowed = match ability {
                     Some(ability) => ability.allows(self.name(), user).await?,
                     None => true,
                 };
-                return Ok(match (allowed, safe_url(url, &erased::<R>(record))) {
+                return Ok(match (allowed, safe_url(url, record)) {
                     (true, Some(_)) => ActionState::Enabled,
                     _ => ActionState::Hidden,
                 });
             }
         };
-        let access = runner.authorize(user, record).await?;
+        let access = run.runner.authorize(user, record).await?;
         if !access.allowed() {
             return Ok(match (self.authorization.denied, self.authorization.message(access)) {
                 (Denied::Tooltip, Some(message)) => ActionState::Disabled { tooltip: Some(message) },
@@ -383,21 +419,20 @@ impl<R: ModelResource> RecordAction<R> {
     ///
     /// Fails for an action that collects input or opens a URL, which a toast can't run, and when the
     /// resource's URLs do.
-    pub async fn undo_offer(&self, user: &R::User, record: &R::Model) -> laravel::Result<Option<NotificationAction>> {
-        if self.schema.schema.is_some() || !matches!(self.kind, Kind::Run(_, None)) {
-            return Err(laravel::Error::msg(format!(
-                "the action `{}` undoes a run from its toast, which can't open a modal or a page",
-                self.name()
-            )));
-        }
+    pub async fn undo_offer(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<Option<NotificationAction>> {
+        let run = match &self.kind {
+            Kind::Run(run) if self.schema.schema.is_none() && run.page.is_none() => run,
+            _ => {
+                return Err(laravel::Error::msg(format!(
+                    "the action `{}` undoes a run from its toast, which can't open a modal or a page",
+                    self.name()
+                )));
+            }
+        };
         if self.state(user, record).await? != ActionState::Enabled {
             return Ok(None);
         }
-        let url = format!(
-            "{}/actions/{}",
-            R::page_url(crate::ResourcePage::View(record))?,
-            self.name()
-        );
+        let url = format!("{}/actions/{}", (run.view_url)(record)?, self.name());
         Ok(Some(NotificationAction::undo_run(self.label_text(), self.name(), url)))
     }
 
@@ -406,8 +441,8 @@ impl<R: ModelResource> RecordAction<R> {
     /// action has no URL, so that its trigger can't open the page.
     pub async fn record_state(
         &self,
-        user: &R::User,
-        record: &R::Model,
+        user: &U,
+        record: &ErasedRecord<'_>,
     ) -> laravel::Result<Option<schema::RecordActionState>> {
         let mut state = match self.state(user, record).await? {
             ActionState::Hidden => return Ok(None),
@@ -422,8 +457,8 @@ impl<R: ModelResource> RecordAction<R> {
             },
             ActionState::Enabled => schema::RecordActionState {
                 url: match &self.kind {
-                    Kind::Url(url, _) | Kind::Run(_, Some(url)) => safe_url(url, &erased::<R>(record)),
-                    Kind::Run(_, None) => None,
+                    Kind::Url(url, _) => safe_url(url, record),
+                    Kind::Run(run) => run.page.as_ref().and_then(|url| safe_url(url, record)),
                 },
                 ..schema::RecordActionState::default()
             },
@@ -435,14 +470,12 @@ impl<R: ModelResource> RecordAction<R> {
     /// Checks that `record` offers the action to `user`. A request for an action that the record
     /// hides or disables is a `403`, with the message of `authorize`'s denial. A URL action has no
     /// endpoint: a request for one is a `404`.
-    pub async fn authorize(&self, user: &R::User, record: &R::Model) -> laravel::Result<()> {
-        let Kind::Run(runner, _) = &self.kind else {
-            return Err(laravel::abort(404));
-        };
+    pub async fn authorize(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<()> {
+        let run = self.running()?;
         if !self.is_visible(record) || self.is_disabled(record) {
             return Err(laravel::abort(403));
         }
-        runner.authorize(user, record).await?.authorize()
+        run.runner.authorize(user, record).await?.authorize()
     }
 
     /// Validates `input` against the action's modal, checks its relationship selects against
@@ -460,14 +493,13 @@ impl<R: ModelResource> RecordAction<R> {
     /// settles them itself.
     pub async fn run(
         &self,
-        user: &R::User,
-        record: &mut R::Model,
+        user: &U,
+        record: &mut ErasedRecord<'static>,
         mut input: Map<String, Value>,
-        relationships: &Relationships<'_, R::User>,
+        relationships: &Relationships<'_, U>,
     ) -> laravel::Result<(ActionResult, StoredFiles)> {
-        let Kind::Run(runner, _) = &self.kind else {
-            return Err(laravel::abort(404));
-        };
+        let Run { runner, form, .. } = self.running()?;
+        let form = form.as_ref();
         if self.replica.is_some() {
             return Err(laravel::Error::msg(
                 "a `ReplicateAction` runs through its resource, which creates the copy",
@@ -477,25 +509,40 @@ impl<R: ModelResource> RecordAction<R> {
             let keys = input.remove(field).unwrap_or_else(|| Value::Array(Vec::new()));
             (field, keys)
         });
-        if self.downloads && !is_downloading() {
-            runner.check(user, input.clone(), relationships).await?;
+        let downloads = self.downloads && !is_downloading();
+        if downloads || (self.queued && !super::queued::is_running()) {
+            runner.check(validated(form, user, input.clone(), relationships).await?)?;
             if let Some((field, keys)) = selected {
                 input.insert(field.to_owned(), keys);
             }
-            return Ok((ActionResult::pending_download(input), StoredFiles::default()));
-        }
-        if self.queued && !super::queued::is_running() {
-            runner.check(user, input.clone(), relationships).await?;
-            if let Some((field, keys)) = selected {
-                input.insert(field.to_owned(), keys);
-            }
-            let label = self.label_text();
-            return Ok((ActionResult::pending_queue(input, label), StoredFiles::default()));
+            let pending = if downloads {
+                ActionResult::pending_download(input)
+            } else {
+                ActionResult::pending_queue(input, self.label_text())
+            };
+            return Ok((pending, StoredFiles::default()));
         }
         if self.undoable {
             super::undo::collect();
         }
-        runner.run(user, record, input, selected, relationships).await
+        let (mut values, files) = validated_with_files(form, user, input, relationships).await?;
+        if let Some((field, keys)) = selected {
+            values.insert(field.to_owned(), keys);
+        }
+        let run = match runner.run(user, record, values) {
+            Ok(run) => run,
+            Err(error) => {
+                files.discard().await;
+                return Err(error);
+            }
+        };
+        match run.await {
+            Ok(result) => Ok((result, files)),
+            failed => {
+                files.settle(&failed).await;
+                failed.map(|result| (result, StoredFiles::default()))
+            }
+        }
     }
 
     /// Whether a run carries the record's version as the page or the row showed it (see
@@ -517,9 +564,12 @@ impl<R: ModelResource> RecordAction<R> {
     /// # Errors
     ///
     /// When a field's policy method fails.
-    pub async fn input_json_schema(&self, user: &R::User) -> laravel::Result<Option<Schema>> {
+    pub async fn input_json_schema(&self, user: &U) -> laravel::Result<Option<Schema>> {
         match &self.kind {
-            Kind::Run(runner, _) => Ok(Some(runner.input_json_schema(user).await?)),
+            Kind::Run(run) => {
+                let input = input_json_schema(run.form.as_ref(), user, || run.runner.json_schema());
+                Ok(Some(input.await?))
+            }
             Kind::Url(..) => Ok(None),
         }
     }
@@ -527,14 +577,14 @@ impl<R: ModelResource> RecordAction<R> {
     #[cfg(feature = "dev-mcp")]
     pub(crate) fn declared_input(&self) -> Option<Schema> {
         match &self.kind {
-            Kind::Run(runner, _) => Some(runner.declared_input()),
+            Kind::Run(run) => Some(declared_input(run.form.as_ref(), || run.runner.json_schema())),
             Kind::Url(..) => None,
         }
     }
 
     /// What the copy of the built-in [`ReplicateAction`] leaves out and changes, which its
     /// resource creates through the create form, rather than [`run`](Self::run).
-    pub fn replica(&self) -> Option<&Replica<R::Model>> {
+    pub(crate) fn replica(&self) -> Option<&Replica> {
         self.replica.as_ref()
     }
 
@@ -542,9 +592,9 @@ impl<R: ModelResource> RecordAction<R> {
     /// write path calls when the action edits in a modal.
     ///
     /// [`EditAction::save_with`]: super::EditAction::save_with
-    pub fn replaced_save(&self) -> Option<&ReplacedSave<R::Model, R::User>> {
+    pub fn replaced_save(&self) -> Option<&ReplacedSave<U>> {
         match &self.write {
-            Some(super::builtin::ReplacedWrite::Save(using)) => Some(using),
+            Some(ReplacedWrite::Save(using)) => Some(using),
             _ => None,
         }
     }
@@ -553,9 +603,9 @@ impl<R: ModelResource> RecordAction<R> {
     /// write path calls rather than [`run`](Self::run).
     ///
     /// [`DeleteAction::delete_with`]: super::DeleteAction::delete_with
-    pub fn replaced_delete(&self) -> Option<&ReplacedDelete<R::Model, R::User>> {
+    pub fn replaced_delete(&self) -> Option<&ReplacedDelete<U>> {
         match &self.write {
-            Some(super::builtin::ReplacedWrite::Delete(using)) => Some(using),
+            Some(ReplacedWrite::Delete(using)) => Some(using),
             _ => None,
         }
     }
@@ -564,20 +614,38 @@ impl<R: ModelResource> RecordAction<R> {
         self.impersonates
     }
 
-    fn is_visible(&self, record: &R::Model) -> bool {
-        self.visible
-            .as_ref()
-            .is_none_or(|visible| visible.call(&erased::<R>(record)))
+    fn is_visible(&self, record: &ErasedRecord<'_>) -> bool {
+        self.visible.as_ref().is_none_or(|visible| visible.call(record))
     }
 
-    fn is_disabled(&self, record: &R::Model) -> bool {
-        self.disabled
-            .as_ref()
-            .is_some_and(|disabled| disabled.call(&erased::<R>(record)))
+    fn is_disabled(&self, record: &ErasedRecord<'_>) -> bool {
+        self.disabled.as_ref().is_some_and(|disabled| disabled.call(record))
     }
 }
 
-impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
+impl<U> Run<U> {
+    fn footer(&self, name: &str) -> laravel::Result<&Footer<U>> {
+        self.footers
+            .iter()
+            .find(|footer| footer.action.schema.name == name)
+            .ok_or_else(|| laravel::abort(404))
+    }
+}
+
+impl<U: Send + Sync + 'static> Run<U> {
+    async fn shown_fill(&self, user: &U, fill: Value) -> laravel::Result<Map<String, Value>> {
+        let Some(form) = &self.form else {
+            return Ok(Map::new());
+        };
+        let Value::Object(mut values) = form.format_states(fill)? else {
+            return Ok(Map::new());
+        };
+        form.access(user).await?.hide_in(&mut values);
+        Ok(values)
+    }
+}
+
+impl<U: PanelUser> RecordAction<U> {
     /// Refuses a run when `sent`, the version that the page or a client read, isn't `current`, the
     /// locked record's: a `409` whose message, "The post changed since you opened it.", names the
     /// record by `model_label`, and which the page shows as a danger toast. The page sends a version
@@ -595,7 +663,7 @@ impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
         if current.is_some_and(|current| version_text(current) == sent) {
             return Ok(());
         }
-        let panel = crate::panel::current::<R::User>().await?;
+        let panel = crate::panel::current::<U>().await?;
         Err(laravel::abort_with(
             409,
             panel.trans("actions.changed_since_opened", &[("label", &model_label)]),
@@ -608,8 +676,8 @@ impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
     /// that checks it, and a queued action the request that queues it, rather than its job. A run that
     /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) the user
     /// hasn't given recently is a `423`.
-    pub async fn throttle(&self, user: &R::User, slug: &str, key: &str) -> laravel::Result<()> {
-        confirmation::require::<R::User>(&self.schema, Some((slug, key))).await?;
+    pub async fn throttle(&self, user: &U, slug: &str, key: &str) -> laravel::Result<()> {
+        confirmation::require::<U>(&self.schema, Some((slug, key))).await?;
         if (self.downloads && !is_downloading()) || (self.queued && super::queued::is_running()) {
             return Ok(());
         }
@@ -622,9 +690,4 @@ pub(crate) fn version_text(version: &Value) -> String {
         Value::String(text) => text.clone(),
         other => other.to_string(),
     }
-}
-
-// The record as the closures of the action's definition read it.
-pub(super) fn erased<R: ModelResource>(record: &R::Model) -> ErasedRecord<'_> {
-    ErasedRecord::new(type_name::<R>(), record)
 }

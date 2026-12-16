@@ -98,14 +98,14 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// The modal's heading, which defaults to the action's label, followed by the record's title for a
     /// record action, as `Publish “Hello”`.
     pub fn modal_heading(mut self, heading: impl Into<Label>) -> Self {
-        self.modal.heading = Some(heading.into());
+        self.spec.modal.heading = Some(heading.into());
         self
     }
 
     /// The modal's heading on each record, such as `|comment| format!("Approve {}'s comment?",
     /// comment.author_name)`, in place of [`modal_heading`](Self::modal_heading).
     pub fn modal_heading_with(mut self, heading: impl Fn(&M) -> String + Send + Sync + 'static) -> Self {
-        self.record_modal.heading = Some(RecordFn::new(heading));
+        self.spec.record_modal.heading = Some(RecordFn::new(heading));
         self
     }
 
@@ -113,14 +113,14 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// [`modal_description_with`](Self::modal_description_with) sets it, a confirmation, which has no
     /// fields, content or footer actions, asks whether to go on, and any other modal has none.
     pub fn modal_description(mut self, description: impl Into<Label>) -> Self {
-        self.modal.description = Some(description.into());
+        self.spec.modal.description = Some(description.into());
         self
     }
 
     /// The text under the modal's heading on each record, in place of
     /// [`modal_description`](Self::modal_description).
     pub fn modal_description_with(mut self, description: impl Fn(&M) -> String + Send + Sync + 'static) -> Self {
-        self.record_modal.description = Some(RecordFn::new(description));
+        self.spec.record_modal.description = Some(RecordFn::new(description));
         self
     }
 
@@ -136,35 +136,35 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             content.to_schema().lazy_sections().is_empty(),
             "an action's modal shows its content at once, so it has no lazy section",
         );
-        self.record_modal.content = Some(content.into());
+        self.spec.record_modal.content = Some(content.into());
         self
     }
 
     /// The label of the modal's button that runs the action, which defaults to the action's label,
     /// so that the button says what it does.
     pub fn modal_submit_action_label(mut self, label: impl Into<Label>) -> Self {
-        self.modal.submit_action_label = Some(label.into());
+        self.spec.modal.submit_action_label = Some(label.into());
         self
     }
 
     /// The icon beside the modal's heading. A danger action's defaults to a warning sign, and any other has none
     /// unless set.
     pub fn modal_icon(mut self, icon: Icon) -> Self {
-        self.modal.icon = Some(icon);
+        self.spec.modal.icon = Some(icon);
         self
     }
 
     /// The color of the icon beside the modal's heading, such as [`Color::Success`] for an approval,
     /// which defaults to the action's own.
     pub fn modal_icon_color(mut self, color: Color) -> Self {
-        self.modal.icon_color = Some(color);
+        self.spec.modal.icon_color = Some(color);
         self
     }
 
     /// How wide the modal is at most, which defaults to [`Width::Medium`] for a confirmation or
     /// a slide-over, and to [`Width::TwoExtraLarge`] for a modal with fields.
     pub fn modal_width(mut self, width: Width) -> Self {
-        self.modal.width = Some(width);
+        self.spec.modal.width = Some(width);
         self
     }
 
@@ -172,43 +172,43 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// short confirmation, [`Alignment::Start`] or [`Alignment::End`]. It defaults to the center for a
     /// modal of [`Width::Small`], and to the start otherwise, with the buttons at the end.
     pub fn modal_alignment(mut self, alignment: Alignment) -> Self {
-        self.modal.alignment = Some(alignment);
+        self.spec.modal.alignment = Some(alignment);
         self
     }
 
     /// Keeps the modal's heading in view while a long content scrolls under it, as a slide-over's
     /// stays.
     pub fn sticky_modal_header(mut self) -> Self {
-        self.modal.sticky_header = true;
+        self.spec.modal.sticky_header = true;
         self
     }
 
     /// Keeps the modal's buttons in view while a long content scrolls above them, as a slide-over's
     /// stay.
     pub fn sticky_modal_footer(mut self) -> Self {
-        self.modal.sticky_footer = true;
+        self.spec.modal.sticky_footer = true;
         self
     }
 
     /// Leaves the modal open when the user clicks outside it, for a form that would be costly to
     /// fill again. Escape, the close button and Cancel still close it.
     pub fn without_closing_by_clicking_away(mut self) -> Self {
-        self.modal.without_closing_by_clicking_away = true;
+        self.spec.modal.without_closing_by_clicking_away = true;
         self
     }
 
     /// Opens the modal as a panel that slides over from the side of the page, which leaves room for
     /// a long form.
     pub fn slide_over(mut self) -> Self {
-        self.modal.slide_over = true;
+        self.spec.modal.slide_over = true;
         self
     }
 
     /// Slides the modal over from `position`, such as [`SlideOverPosition::Start`] for an action
     /// that the start of a row triggers, rather than from the end of the page.
     pub fn slide_over_position(mut self, position: SlideOverPosition) -> Self {
-        self.modal.slide_over = true;
-        self.modal.slide_over_position = Some(position);
+        self.spec.modal.slide_over = true;
+        self.spec.modal.slide_over_position = Some(position);
         self
     }
 }
@@ -237,7 +237,7 @@ mod tests {
             .sticky_modal_footer()
             .without_closing_by_clicking_away()
             .slide_over_position(SlideOverPosition::Start);
-        let schema = serde_json::to_value(definition.to_schema("publish")).unwrap();
+        let schema = serde_json::to_value(definition.spec.to_schema("publish")).unwrap();
         assert_eq!(schema["modalHeading"], json!("Publish the post?"));
         assert_eq!(schema["modalDescription"], json!("Readers see it at once."));
         assert_eq!(schema["modalSubmitActionLabel"], json!("Publish"));
@@ -254,7 +254,7 @@ mod tests {
 
     #[test]
     fn the_renderer_picks_the_modal_defaults() {
-        let schema = serde_json::to_value(ActionDefinition::<(), ()>::new().to_schema("publish")).unwrap();
+        let schema = serde_json::to_value(ActionDefinition::<(), ()>::new().spec.to_schema("publish")).unwrap();
         for key in [
             "modalHeading",
             "modalDescription",
@@ -281,9 +281,9 @@ mod tests {
             .modal_heading_with(|_| "Publish it?".into())
             .modal_description_with(|_| "It goes live.".into())
             .content(Infolist::new().components((TextEntry::new(Post::TITLE),)));
-        assert!(definition.record_modal.is_set());
+        assert!(definition.spec.record_modal.is_set());
         assert_eq!(
-            serde_json::to_value(definition.record_modal.content_schema()).unwrap()["components"][0]["name"],
+            serde_json::to_value(definition.spec.record_modal.content_schema()).unwrap()["components"][0]["name"],
             json!("title")
         );
 
@@ -291,6 +291,7 @@ mod tests {
         let mut modal = schema::ActionModal::default();
         ready(
             definition
+                .spec
                 .record_modal
                 .apply(&mut modal, &(), &record(&Post), &attributes),
         )

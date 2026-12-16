@@ -1,16 +1,17 @@
-use std::any::{Any, TypeId, type_name};
+use std::any::TypeId;
 use std::sync::Arc;
 
 use laravel::auth::Access;
 use serde_json::{Map, Value};
 
+use super::definition::ForUser;
 use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
-use crate::form::FormData;
 use crate::relation_manager::{
     CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction, ManagerModal,
 };
 use crate::resource::{
-    CreateWrite, DeleteWrite, ModelResource, RecordAbility, ReplacedCreate, ReplacedDelete, ReplacedSave, SaveWrite,
+    CreateWrite, DeleteWrite, ErasedRecord, ModelResource, RecordAbility, ReplacedCreate, ReplacedDelete, ReplacedSave,
+    SaveWrite,
 };
 use crate::schema::BuiltinActionName;
 use crate::{Color, Icon, PanelUser, ResourcePage};
@@ -59,47 +60,29 @@ pub struct DeleteBulkAction;
 #[derive(Debug)]
 pub struct ReplicateAction;
 
-/// What a copy of a record of the model `M` leaves out and changes, which a
-/// [`ReplicateAction`]'s definition sets.
-pub struct Replica<M> {
+// What a `ReplicateAction` leaves out of a copy, and changes in it.
+#[derive(Default)]
+pub(crate) struct Replica {
     pub(super) excluded: Vec<&'static str>,
-    pub(super) mutate: Option<BoxMutation<M>>,
+    pub(super) mutate: Option<Box<Mutation>>,
 }
 
-impl<M> std::fmt::Debug for Replica<M> {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("Replica").finish_non_exhaustive()
-    }
-}
+type Mutation = dyn Fn(Map<String, Value>, &ErasedRecord<'_>) -> Map<String, Value> + Send + Sync;
 
-type BoxMutation<M> = Box<dyn Fn(&mut FormData<M>, &M) + Send + Sync>;
-
-impl<M> Default for Replica<M> {
-    fn default() -> Self {
-        Self {
-            excluded: Vec::new(),
-            mutate: None,
-        }
-    }
-}
-
-impl<M> Replica<M> {
+impl Replica {
     pub(super) fn is_set(&self) -> bool {
         !self.excluded.is_empty() || self.mutate.is_some()
     }
 
-    /// The input of the copy of `record`, from `values`, the record's values of the form's fields:
-    /// without the excluded columns, and as the mutation changes them.
-    pub fn input(&self, mut values: Map<String, Value>, record: &M) -> Map<String, Value> {
+    // The input of the copy of `record`, from `values`, the record's values of the form's fields.
+    pub(crate) fn input(&self, mut values: Map<String, Value>, record: &ErasedRecord<'_>) -> Map<String, Value> {
         for column in &self.excluded {
             values.remove(*column);
         }
-        let Some(mutate) = &self.mutate else {
-            return values;
-        };
-        let mut data = FormData::from_values(values);
-        mutate(&mut data, record);
-        data.into_values()
+        match &self.mutate {
+            Some(mutate) => mutate(values, record),
+            None => values,
+        }
     }
 }
 
@@ -125,7 +108,7 @@ impl CreateAction {
     /// boot.
     pub fn create_with<M, U, F>(write: F) -> impl FnOnce(ManagerModal<M>) -> ManagerModal<M>
     where
-        M: Send + 'static,
+        M: Send + Sync + 'static,
         U: Send + Sync + 'static,
         F: for<'a> CreateWrite<'a, M, U> + Send + Sync + 'static,
     {
@@ -146,13 +129,13 @@ impl EditAction {
     /// values and the user, and runs the after hooks, the write events and the log.
     pub fn save_with<M, U, F>(write: F) -> impl FnOnce(ActionDefinition<M>) -> ActionDefinition<M>
     where
-        M: Send + 'static,
+        M: Send + Sync + 'static,
         U: Send + Sync + 'static,
         F: for<'a> SaveWrite<'a, M, U> + Send + Sync + 'static,
     {
         let write = ReplacedSave::new(write);
         move |mut definition| {
-            definition.write = Some(Box::new(write));
+            definition.spec.write = Some(ForUser::new::<U, _>(write));
             definition
         }
     }
@@ -166,24 +149,23 @@ impl DeleteAction {
     /// `write` with the record and the user, and runs `after_delete`, `RecordDeleted` and the log.
     pub fn delete_with<M, U, F>(write: F) -> impl FnOnce(ActionDefinition<M>) -> ActionDefinition<M>
     where
-        M: Send + 'static,
+        M: Send + Sync + 'static,
         U: Send + Sync + 'static,
         F: for<'a> DeleteWrite<'a, M, U> + Send + Sync + 'static,
     {
         let write = ReplacedDelete::new(write);
         move |mut definition| {
-            definition.write = Some(Box::new(write));
+            definition.spec.write = Some(ForUser::new::<U, _>(write));
             definition
         }
     }
 
-    /// What a delete of a record of `R` answers once it has deleted it: its toast, the list, and on
-    /// a resource that soft-deletes its records, the restore that undoes it.
-    pub async fn deleted<R: ModelResource<User: PanelUser>>() -> laravel::Result<ActionResult> {
-        let panel = crate::panel::current::<R::User>().await?;
-        let result =
-            ActionResult::success(panel.trans("resources.deleted", &[])).redirect(R::page_url(ResourcePage::Index)?);
-        Ok(if R::SOFT_DELETES {
+    // What a delete of a record answers once it has deleted it: its toast, the list, whose URL is `index`, and the
+    // restore that undoes it, for a record that went to the `trash`.
+    pub(crate) async fn deleted<U: PanelUser>(index: String, trash: bool) -> laravel::Result<ActionResult> {
+        let panel = crate::panel::current::<U>().await?;
+        let result = ActionResult::success(panel.trans("resources.deleted", &[])).redirect(index);
+        Ok(if trash {
             result.undo::<super::RestoreAction>()
         } else {
             result
@@ -191,27 +173,29 @@ impl DeleteAction {
     }
 }
 
-pub(super) enum ReplacedWrite<R: ModelResource> {
-    Save(ReplacedSave<R::Model, R::User>),
-    Delete(ReplacedDelete<R::Model, R::User>),
+pub(super) enum ReplacedWrite<U> {
+    Save(ReplacedSave<U>),
+    Delete(ReplacedDelete<U>),
 }
 
-impl<R: ModelResource> ReplacedWrite<R> {
-    pub(super) fn new<A: 'static>(write: Box<dyn Any + Send + Sync>) -> Self {
-        let action = type_name::<A>();
-        let wrong_types = format!(
-            "the write that `{action}` makes in place of the model's takes a `{}` and a `{}`, the resource's model and the panel's user",
-            type_name::<R::Model>(),
-            type_name::<R::User>()
-        );
-        if TypeId::of::<A>() == TypeId::of::<EditAction>() {
-            return Self::Save(*write.downcast().unwrap_or_else(|_| panic!("{wrong_types}")));
+impl<U: 'static> ReplacedWrite<U> {
+    // The write that the definition of `action`, whose type is named `source`, replaces.
+    pub(super) fn of(action: TypeId, source: &str, write: ForUser) -> Self {
+        let mismatch = |user: &str, panel_user: &str| {
+            format!(
+                "the write that `{source}` makes in place of the model's takes a `{user}`, but the panel's user is a \
+                 `{panel_user}`"
+            )
+        };
+        if action == TypeId::of::<EditAction>() {
+            return Self::Save(write.take::<U, _>(mismatch));
         }
-        if TypeId::of::<A>() == TypeId::of::<DeleteAction>() {
-            return Self::Delete(*write.downcast().unwrap_or_else(|_| panic!("{wrong_types}")));
+        if action == TypeId::of::<DeleteAction>() {
+            return Self::Delete(write.take::<U, _>(mismatch));
         }
         panic!(
-            "the action `{action}` writes nothing to replace: only `EditAction` takes `save_with` and `DeleteAction` `delete_with`"
+            "the action `{source}` writes nothing to replace: only `EditAction` takes `save_with` and `DeleteAction` \
+             `delete_with`"
         )
     }
 }
@@ -310,7 +294,7 @@ impl<R: ModelResource<User: PanelUser>> Action<R> for DeleteAction {
 
     async fn handle(record: &mut R::Model, user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
         R::delete(user, record).await?;
-        Self::deleted::<R>().await
+        Self::deleted::<R::User>(R::page_url(ResourcePage::Index)?, R::SOFT_DELETES).await
     }
 }
 
@@ -420,7 +404,7 @@ unlink_actions! {
 }
 
 // The renderer would show it as the built-in.
-pub(super) fn assert_not_builtin<A: 'static>(name: &str) {
+pub(super) fn assert_not_builtin(action: TypeId, name: &str) {
     let builtins = [
         TypeId::of::<EditAction>(),
         TypeId::of::<ViewAction>(),
@@ -437,7 +421,7 @@ pub(super) fn assert_not_builtin<A: 'static>(name: &str) {
         TypeId::of::<super::ForceDeleteBulkAction>(),
     ];
     assert!(
-        builtins.contains(&TypeId::of::<A>()) || BuiltinActionName::ALL.iter().all(|builtin| builtin.as_str() != name),
+        builtins.contains(&action) || BuiltinActionName::ALL.iter().all(|builtin| builtin.as_str() != name),
         "the action `{name}` takes the name of a built-in action: rename its type",
     );
 }

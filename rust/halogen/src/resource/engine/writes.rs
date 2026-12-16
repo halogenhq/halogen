@@ -511,7 +511,7 @@ fn validate<'a>(
     })
 }
 
-fn record_object(model: &ModelFacts, json: Value) -> laravel::Result<Map<String, Value>> {
+pub(super) fn record_object(model: &ModelFacts, json: Value) -> laravel::Result<Map<String, Value>> {
     match json {
         Value::Object(attributes) => Ok(attributes),
         _ => Err(laravel::Error::msg(format!(

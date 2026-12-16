@@ -42,7 +42,8 @@ func (r *resource) replicate(req *web.Request, action *bind.Action, record any) 
 	copied := r.model.Copy(record)
 	var inputs []bind.Input
 	for _, input := range r.inputs {
-		if input.Writes(schema.OperationCreate) && !input.Password && !slices.Contains(action.Excluded, input.Field.Column) {
+		// A related record stays the record's own.
+		if input.Writes(schema.OperationCreate) && input.Children == nil && !input.Password && !slices.Contains(action.Excluded, input.Field.Column) {
 			inputs = append(inputs, input)
 		}
 	}
@@ -50,7 +51,7 @@ func (r *resource) replicate(req *web.Request, action *bind.Action, record any) 
 	if action.Mutate != nil {
 		values := &bind.FormValues{Written: inputs, Field: func(column string) (bind.Input, bool) {
 			input, ok := r.input(column, schema.OperationCreate)
-			return input, ok && input.Link == nil
+			return input, ok && input.Link == nil && input.Children == nil
 		}}
 		action.Mutate(copied, values, record)
 		if values.Err != nil {

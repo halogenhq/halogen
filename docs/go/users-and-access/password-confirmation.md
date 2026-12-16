@@ -11,7 +11,7 @@ prerequisites:
   - actions/write-an-action
 ---
 
-An admin who cancels an order must have confirmed their identity recently. The panel asks for the password if the admin has no second factor. Otherwise it asks for a code from an enabled factor.
+An admin who cancels an order must have confirmed their identity recently. The panel asks for the password if the admin has no second factor. Otherwise it asks for one of their [second factors](mfa.md), by a code or a passkey.
 
 ## Protect the action
 
@@ -54,5 +54,5 @@ Test the action with the clock frozen. Check the order after the `423` and again
 ## See also
 
 - Explanation: [Users and access](index.md)
-- Testing: [Test authorization](../testing/authorization.md)
+- Testing: [Test account flows](../testing/accounts.md)
 - How-to: [Trace requests and audit security](../deployment/observability.md)

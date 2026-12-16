@@ -378,8 +378,13 @@ func (r *resource) storeFiles(req *web.Request, written *written, record any) (*
 		attached.Key = fmt.Sprint(key)
 	}
 	names := func(column string) (bind.Input, bool) { return r.input(column, schema.OperationEdit) }
-	settled, inputs, err := upload.StoreForm(req, files.ResourceTarget(r.labels.Slug), written.inputs, names, written.scratch, stored)
-	written.inputs = inputs
+	inputs, items := slices.Clone(written.inputs), map[string][]any{}
+	for _, list := range written.children {
+		inputs = append(inputs, list.input)
+		items[list.input.Field.Column] = list.items
+	}
+	settled, inputs, err := upload.StoreForm(req, files.ResourceTarget(r.labels.Slug), inputs, names, written.scratch, stored, items)
+	written.inputs = slices.DeleteFunc(inputs, func(input bind.Input) bool { return input.Children != nil })
 
 	return settled, err
 }

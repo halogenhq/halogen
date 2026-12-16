@@ -177,6 +177,9 @@ type Input struct {
 	// Format, when set, turns the column's value, as the record's JSON
 	// writes it, into the value that the form starts with.
 	Format func(stored jsontext.Value) (jsontext.Value, error)
+	// Canonical, when set, gives one text to the values of the column that
+	// engines write differently, such as a time with its fractional seconds.
+	Canonical func(stored jsontext.Value) (jsontext.Value, error)
 	// Link, when set, makes the field write a belongs-to-many relationship's
 	// join rows in place of a column.
 	Link *Link
@@ -202,6 +205,9 @@ type Input struct {
 	// Items, when set, makes the field a list of items, a repeater's or a
 	// builder's, each of which the write validates with its own form.
 	Items *Items
+	// Children, when set, makes the items a has-many relationship's related
+	// records, which a save writes in place of a column.
+	Children *Children
 	// Distinct is whether no two items of the list that holds the field may
 	// hold the same value.
 	Distinct bool

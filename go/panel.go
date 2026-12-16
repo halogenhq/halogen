@@ -326,6 +326,11 @@ func (p *panel) register(app *laravel.Registrar) error {
 	if err := errors.Join(p.filesDiskProblems(app.Config().Filesystems)...); err != nil {
 		return err
 	}
+	if p.factors != nil && p.factors.HasPasskeys() {
+		if err := accountflows.CheckPasskeyURL(app.Config().App.URL); err != nil {
+			return fmt.Errorf("halogen: the %s panel's %w", p.id, err)
+		}
+	}
 	if p.discussions.store != nil {
 		p.jobs.registerDiscussionEmail(app)
 	}

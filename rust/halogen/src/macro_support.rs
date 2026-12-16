@@ -7,10 +7,11 @@
 //! the generated code lives in the application's crate, and they change with the macros, outside the
 //! stability promise of the rest of the crate.
 
-pub use crate::action::bulk::{BulkOutcome, BulkRun};
+pub use crate::action::actions::ActionsSpec;
+pub use crate::action::bulk::{BulkActionsSpec, BulkOutcome};
 pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
 pub use crate::action::input::{InputOf, Normalize, input_json_schema, normalize_input};
-pub use crate::action::queued::{TimeBudget, finish_run, follow_run, queued_actions, run_chunk};
+pub use crate::action::queued::{finish_run, follow_run, queued_actions, run_chunk};
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::auth::app_authentication::remaining_recovery_codes;
 pub use crate::console::default_order::default_order;
@@ -26,7 +27,7 @@ pub use crate::model_database::{connection, is_null, lost_race, transaction};
 pub use crate::page::nested_problems;
 pub use crate::resource::attributes::{attribute_of, attributes_of};
 pub use crate::resource::decisions::{Decisions, ReadRecord, decided, reading};
-pub use crate::resource::engine::actions::{BulkRuns, RecordRun, run_action, run_bulk};
+pub use crate::resource::engine::actions::{ActionRun, Selected, run_action, run_bulk, run_related_action};
 pub use crate::resource::engine::boot::table_problems;
 pub use crate::resource::engine::children::ChildFact;
 pub use crate::resource::engine::columns::{
@@ -34,12 +35,12 @@ pub use crate::resource::engine::columns::{
     UntypedColumn, ValueColumnType,
 };
 pub use crate::resource::engine::deletes::{
-    Deleting, RecordDelete, Trash, delete, deleted_twice, force_delete, restorable, restore, restore_key,
+    DeleteWrite, Deleting, RecordDelete, Trash, delete, deleted_twice, force_delete, restorable, restore, restore_key,
 };
 pub use crate::resource::engine::export::{export, export_chunk, plan_export};
 pub use crate::resource::engine::finders::{
-    find_key, first_record, key_value, record_json, record_object, required_columns, route_key, route_key_by_key,
-    route_key_of, tree_node,
+    find_key, first_record, key_value, record_json, required_columns, route_key, route_key_by_key, route_key_of,
+    tree_node,
 };
 pub use crate::resource::engine::global_search::global_searched;
 pub use crate::resource::engine::imports::{has_imported_rows_table, import_row, imported_lines, prune_imported_rows};
@@ -59,7 +60,6 @@ pub use crate::resource::engine::writes::{
     EditForm, Mask, PlainColumn, RecordSave, SavedPage, SecretColumn, WriteFacts, changes, store, update,
 };
 pub use crate::resource::engine::{ResourceEngine, RowAnswers, VersionedActions};
-pub use crate::resource::pages::replicated;
 pub use crate::resource::writes::database_transactions;
 pub use crate::resource::{
     Abilities, BoxFuture, ExposedActions, ExposedSchema, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
@@ -167,7 +167,7 @@ pub fn by_route_key<'k, M: ?Sized>(
 
 /// Whether one of `places`, a resource's rows and record pages' headers, shows
 /// [`ImpersonateAction`](crate::action::ImpersonateAction).
-pub fn offers_impersonation<R: crate::ModelResource>(places: &[&crate::action::Actions<R>]) -> bool {
+pub fn offers_impersonation<U: Send + Sync + 'static>(places: &[&ActionsSpec<U>]) -> bool {
     places.iter().any(|actions| actions.offers_impersonation())
 }
 
@@ -418,19 +418,6 @@ pub fn action_url(url: String, action: &str, key: &(impl laravel::url::RoutePara
         .append_pair("record", &key.to_route_param())
         .finish();
     format!("{url}?{query}")
-}
-
-/// The route keys that a run of a record action sends in `value`, the input's field that
-/// [`access_selected_records`](crate::ActionDefinition::access_selected_records) names: those that
-/// decode as the model's route key, as [`decode_key`] reads them. Another value than a list, or a
-/// list of more than `limit`, the table's `max_selectable_records`, is a `422`.
-pub fn selected_keys<K: serde::de::DeserializeOwned>(value: Option<Value>, limit: u64) -> laravel::Result<Vec<K>> {
-    let keys = match value {
-        None | Some(Value::Null) => Vec::new(),
-        Some(Value::Array(keys)) if keys.len() as u64 <= limit => keys,
-        Some(_) => return Err(laravel::abort(422)),
-    };
-    Ok(keys.iter().filter_map(decode_key).collect())
 }
 
 /// A JSON value as a query string's text.

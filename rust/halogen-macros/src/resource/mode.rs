@@ -3,8 +3,6 @@ use quote::{format_ident, quote, quote_spanned};
 use syn::spanned::Spanned;
 
 use super::Context;
-use super::bulk::{RunReport, bulk_items, bulk_run};
-use super::columns::title_name;
 use super::doctor::doctor;
 use super::nesting::{NestedImpl, Nesting, nesting};
 use super::soft_deleting::{SoftDeleting, soft_deleting};
@@ -24,7 +22,6 @@ pub(crate) struct Mode {
     pub can_create: TokenStream,
     pub authorize_view_any: TokenStream,
     pub authorize_create: TokenStream,
-    pub run_bulk_action: TokenStream,
     pub run_action: TokenStream,
     pub relation_managers: TokenStream,
     pub owner: TokenStream,
@@ -35,6 +32,8 @@ pub(crate) struct Mode {
     pub boot_checks: TokenStream,
     pub doctor: TokenStream,
     pub resource_methods: TokenStream,
+    /// What the engine of a relation manager answers in place of a resource's.
+    pub engine_methods: TokenStream,
     pub nested: Option<NestedImpl>,
 }
 
@@ -163,20 +162,6 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
     let discussion_items = args
         .discussions
         .then(|| crate::discussion::resource_items(policy, user));
-    let title_name = title_name(args.record_title_attribute.as_ref());
-    let bulk_items = bulk_items(
-        context,
-        quote!(true),
-        quote!(trace.write(run.run(user, record)).await?;),
-        title_name,
-        RunReport {
-            version: quote!(current_version(resource, record)),
-            changes: quote!(changes(
-                ::core::option::Option::Some(before),
-                ::core::option::Option::Some(record)
-            )),
-        },
-    );
     let Nesting {
         scope_items,
         urls,
@@ -223,7 +208,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             #page_url
 
             async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
-                delete_record(&::halogen::macro_support::bound_slug(&#labels.slug), user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
+                delete_record(&::halogen::macro_support::bound_slug(&#labels.slug), user, ::core::clone::Clone::clone(record)).await
             }
 
             #trash_model_resource
@@ -433,97 +418,6 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
 
         #narrow_items
 
-        /// A record action's run as the engine drives it: the typed action, with the user who runs
-        /// it, behind the record that the engine reads.
-        struct ActionRun<'a> {
-            resource: &'a #resource,
-            user: &'a #user,
-            action: &'a ::halogen::action::RecordAction<#resource>,
-            relationships: ::halogen::action::Relationships<'a, #user>,
-            related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-        }
-
-        impl ::halogen::macro_support::RecordRun for ActionRun<'_> {
-            fn name(&self) -> &str {
-                self.action.name()
-            }
-
-            fn authorize<'a>(&'a self, record: &'a ::halogen::ErasedRecord<'a>) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                ::std::boxed::Box::pin(async move { self.action.authorize(self.user, record.downcast_ref()?).await })
-            }
-
-            fn throttle<'a>(&'a self, key: &'a str) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                ::std::boxed::Box::pin(self.action.throttle(self.user, &self.resource.labels.slug, key))
-            }
-
-            fn replicate<'a>(
-                &'a self,
-                record: &'a ::halogen::ErasedRecord<'a>,
-            ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ::halogen::ActionResult>> {
-                let replica = self.action.replica()?;
-                // The copy is created as the create page creates a record, from the values of the
-                // record's edit page, with the create's own transaction and `RecordCreated`.
-                ::core::option::Option::Some(::std::boxed::Box::pin(async move {
-                    let record: &ResourceModel = record.downcast_ref()?;
-                    let values = ::halogen::macro_support::record_object::<ResourceModel>(edit_record(self.resource, record)?)?;
-                    let input = replica.input(values, record);
-                    let writer = ::std::boxed::Box::new(::halogen::macro_support::Writing::new(self.user, self.related));
-                    let engine = self.resource.engine(::core::option::Option::Some(self.user));
-                    let form = &self.resource.form;
-                    let saved = ::halogen::macro_support::store(engine, writer, form, input, ::core::option::Option::None, false).await?;
-                    ::halogen::macro_support::replicated(self.resource, saved).await
-                }))
-            }
-
-            fn selected_records_field(&self) -> ::core::option::Option<&'static str> {
-                self.action.selected_records_field()
-            }
-
-            fn requires_version(&self) -> bool {
-                self.action.requires_version()
-            }
-
-            fn check_version<'a>(
-                &'a self,
-                sent: ::core::option::Option<&'a str>,
-                current: ::core::option::Option<&'a Value>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                ::std::boxed::Box::pin(async move {
-                    let label = self.resource.labels.model_label.text();
-                    self.action.check_version(sent, current, &label).await
-                })
-            }
-
-            fn run<'a>(
-                &'a self,
-                record: &'a mut ::halogen::ErasedRecord<'static>,
-                input: Map<String, Value>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, (::halogen::ActionResult, ::halogen::form::StoredFiles)> {
-                ::std::boxed::Box::pin(async move {
-                    let record: &mut ResourceModel = record.downcast_mut()?;
-                    // `DeleteAction::delete_with` deletes through the resource's path, with the action's write.
-                    match self.action.replaced_delete() {
-                        ::core::option::Option::Some(using) => {
-                            let slug = ::halogen::ResourceIdentity::<#user>::slug(self.resource);
-                            let deleted = ::core::clone::Clone::clone(&*record);
-                            delete_record(slug, self.user, deleted, ::core::option::Option::Some(using)).await?;
-                            ::core::result::Result::Ok((
-                                ::halogen::action::DeleteAction::deleted::<#resource>().await?,
-                                ::halogen::form::StoredFiles::default(),
-                            ))
-                        }
-                        ::core::option::Option::None => self.action.run(self.user, record, input, &self.relationships).await,
-                    }
-                })
-            }
-
-            fn written_by(&self) -> ::laravel::Result<(::std::string::String, Value, ::halogen::events::Origin)> {
-                ::halogen::macro_support::written_by(self.user)
-            }
-        }
-
-        #bulk_items
-
         /// What `user` may see of the View page's infolist on `record`, whose entries' suffix actions
         /// are among the resource's record actions and its View page's header's.
         async fn infolist_access(
@@ -542,16 +436,16 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         items,
         resource_items: quote!(#urls #configured_urls),
         action_fields: quote! {
-            record_actions: ::halogen::action::Actions<#resource>,
-            toolbar_actions: ::halogen::action::BulkActions<#resource>,
+            record_actions: ::halogen::macro_support::ActionsSpec<#user>,
+            toolbar_actions: ::halogen::macro_support::BulkActionsSpec<#user>,
             /// The list's header actions.
-            index_actions: ::halogen::action::Actions<#resource>,
+            index_actions: ::halogen::macro_support::ActionsSpec<#user>,
             /// The create page's header actions.
-            create_actions: ::halogen::action::Actions<#resource>,
+            create_actions: ::halogen::macro_support::ActionsSpec<#user>,
             /// The edit page's header actions.
-            edit_actions: ::halogen::action::Actions<#resource>,
+            edit_actions: ::halogen::macro_support::ActionsSpec<#user>,
             /// The View page's header actions.
-            view_actions: ::halogen::action::Actions<#resource>,
+            view_actions: ::halogen::macro_support::ActionsSpec<#user>,
             relation_managers: ::std::vec::Vec<::halogen::relation_manager::RelationManager<#user>>,
             header_widgets: ::std::vec::Vec<::halogen::widgets::WidgetConfiguration<#user>>,
             footer_widgets: ::std::vec::Vec<::halogen::widgets::WidgetConfiguration<#user>>,
@@ -559,7 +453,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             sub_navigation: ::std::vec::Vec<::halogen::SubNavigationPage<#user>>,
             /// The built-in actions that run without a place of their own, such as the Restore under
             /// a delete's toast.
-            hidden_actions: ::halogen::action::Actions<#resource>,
+            hidden_actions: ::halogen::macro_support::ActionsSpec<#user>,
             /// What the resource opens to the panel's MCP server.
             mcp: ::halogen::Exposure,
             /// What the resource opens to the panel's HTTP API.
@@ -581,19 +475,19 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             api,
         ),
         row_states: quote! {
-            let mut actions = resource.record_actions.states(user, model).await?;
+            let mut actions = resource.record_actions.states(user, record).await?;
             if let ::core::option::Option::Some(version) = &version {
                 resource.record_actions.set_version(&mut actions, version);
             }
             row.record_actions = ::core::option::Option::Some(actions);
-            row.bulk_actions = resource.toolbar_actions.allowed(user, model).await?;
+            row.bulk_actions = resource.toolbar_actions.allowed(user, record).await?;
         },
         form_record_actions: quote! {
             let actions = match operation {
                 ::halogen::form::Operation::View => &resource.view_actions,
                 _ => &resource.edit_actions,
             };
-            let mut action_states = actions.states(user, model).await?;
+            let mut action_states = actions.states(user, read.record()).await?;
             if actions.requires_version() {
                 if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
                     actions.set_version(&mut action_states, version);
@@ -626,7 +520,6 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             #refuse_create
             trace.authorize(#create_ability).await?.authorize()?;
         },
-        run_bulk_action: bulk_run(database_transactions, user),
         run_action: quote! {
             let _ = scope;
             // The pages' header actions run here too, such as the edit page's Delete.
@@ -636,15 +529,9 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 .or_else(|_| self.edit_actions.find(action))
                 .or_else(|_| self.view_actions.find(action))
                 .or_else(|_| self.hidden_actions.find(action))?;
-            let run = ActionRun {
-                resource: self,
-                user,
-                action,
-                relationships: ::halogen::action::Relationships::new(self, related).for_action(action.name()),
-                related,
-            };
+            let run = ::halogen::macro_support::ActionRun::new(self, user, action, related);
             let engine = self.engine(::core::option::Option::Some(user));
-            ::halogen::macro_support::run_action(engine, &run, key, input, version, #database_transactions).await
+            ::halogen::macro_support::run_action(engine, run, key, input, version, #database_transactions).await
         },
         relation_managers: quote!(&self.relation_managers),
         owner: quote! {
@@ -720,7 +607,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                         .or_else(|_| self.view_actions.find(undo))
                         .or_else(|_| self.hidden_actions.find(undo))?;
                     let record = find(::core::option::Option::Some(user), key, self.current_scope()).await?;
-                    action.undo_offer(user, &record).await
+                    action.undo_offer(user, &::halogen::ErasedRecord::new(&self.labels.slug, &record)).await
                 })
             }
 
@@ -745,6 +632,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 })
             }
         },
+        engine_methods: TokenStream::new(),
         nested: bound,
         doctor: doctor(args, user),
     }

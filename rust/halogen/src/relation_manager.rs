@@ -47,7 +47,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::action::form_action::form_actions_problem;
-use crate::action::{Actions, BulkActions, RecordLessAction};
+use crate::action::{ActionsSpec, BulkActionsSpec, RecordLessAction};
 use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{FormInput, FormSpec, OPTIONS_LIMIT, Operation, has_uploads, item_form_fields};
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
@@ -795,9 +795,9 @@ impl HeaderAction {
     }
 
     /// The create that [`CreateAction::create_with`] puts in place of the relation's insert: none without
-    /// one, or when it takes another model than `M` or another user than `U`, which
-    /// [`has_replaced_write`](Self::has_replaced_write) tells apart.
-    pub fn replaced_create<M: 'static, U: 'static>(&self) -> Option<&crate::ReplacedCreate<M, U>> {
+    /// one, or when it takes another user than `U`, which [`has_replaced_write`](Self::has_replaced_write)
+    /// tells apart.
+    pub fn replaced_create<U: 'static>(&self) -> Option<&crate::ReplacedCreate<U>> {
         self.modal.write.as_deref()?.downcast_ref()
     }
 
@@ -941,8 +941,8 @@ pub fn join_row_problems(manager: &str, row: &str, form: &FormSpec, columns: &[&
 pub fn link_problems<M: ModelResource>(
     manager: &str,
     header_actions: &HeaderActions<M>,
-    record_actions: &Actions<M>,
-    toolbar_actions: &BulkActions<M>,
+    record_actions: &ActionsSpec<M::User>,
+    toolbar_actions: &BulkActionsSpec<M::User>,
     compiled: &[BuiltinActionName],
 ) -> Vec<String> {
     use BuiltinActionName::{Associate, Attach, Detach, Dissociate};
@@ -1420,11 +1420,11 @@ mod tests {
 
     #[test]
     fn an_action_whose_write_the_manager_does_not_compile_keeps_the_panel_from_booting() {
-        use crate::action::{AttachAction, DetachAction, DissociateBulkAction};
+        use crate::action::{Actions, AttachAction, BulkActions, DetachAction, DissociateBulkAction};
 
         let header = HeaderActions::<Tags>::new().add::<AttachAction>();
-        let rows = Actions::<Tags>::new().add::<DetachAction>();
-        let toolbar = BulkActions::<Tags>::new().add::<DissociateBulkAction>();
+        let rows = Actions::<Tags>::new().add::<DetachAction>().into();
+        let toolbar = BulkActions::<Tags>::new().add::<DissociateBulkAction>().into();
         let problems =
             |compiled: &[BuiltinActionName]| link_problems("TagsManager", &header, &rows, &toolbar, compiled);
         assert_eq!(

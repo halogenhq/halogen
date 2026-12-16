@@ -16,7 +16,6 @@ import (
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/internal/accountflows"
-	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/pages"
@@ -79,8 +78,8 @@ func (p *panel) bindFactorActions() []error {
 	p.factorActions = map[string][]*bind.Action{}
 	for _, provider := range p.factors.Providers() {
 		id := provider.ID()
-		if !names.IsKebab(id) || id == "app" || id == "email" {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's multi-factor authentication provider ID %q isn't one of its own in kebab case, such as sms: app and email are the built-in providers'", p.id, id))
+		if !names.IsKebab(id) || slices.Contains([]string{"app", "email", "passkey"}, id) {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel's multi-factor authentication provider ID %q isn't one of its own in kebab case, such as sms: app, email and passkey are the built-in providers'", p.id, id))
 			continue
 		}
 		names := map[string]bool{}
@@ -108,9 +107,7 @@ func (p *panel) factorRoutes(route, member *routing.Router) *routing.Router {
 	}
 	route.Get(challengePath, p.challenge).Name("multi-factor-authentication.challenge")
 	route.Post(challengePath, p.challenge)
-	if p.factors.HasEmail() {
-		route.Post(challengePath+"/codes", p.challenge)
-	}
+	route.Post(challengePath+"/codes", p.challenge)
 	challenged := member.Middleware(web.MiddlewareFunc(p.requireChallenge))
 	challenged.Get(setupPath, p.showSetup).Name("multi-factor-authentication.set-up")
 	p.factorManagement(challenged)
@@ -132,6 +129,11 @@ func (p *panel) factorManagement(challenged *routing.Router) {
 		challenged.Post(factorPath+"/email/codes", p.sendEmailCode)
 		challenged.Post(factorPath+"/email", p.manageEmail)
 		challenged.Delete(factorPath+"/email", p.manageEmail)
+	}
+	if p.factors.HasPasskeys() {
+		challenged.Get(factorPath+"/passkeys/create", p.createPasskey)
+		challenged.Post(factorPath+"/passkeys", p.storePasskey)
+		challenged.Delete(factorPath+"/passkeys/{passkey}", p.destroyPasskey)
 	}
 	// One route per provider: a {provider} segment would meet the tenant's.
 	for _, provider := range p.factors.Providers() {
@@ -211,11 +213,17 @@ func (p *panel) attemptFactor(r *web.Request, user auth.Authenticatable) (factor
 	}
 	input.Code = strings.TrimSpace(input.Code)
 	input.Recovery = strings.TrimSpace(input.Recovery)
+
+	return input, p.countFactorAttempt(r, user)
+}
+
+func (p *panel) countFactorAttempt(r *web.Request, user auth.Authenticatable) error {
 	_, err := rate.Attempt(r, "halogen.mfa:"+p.path+":"+user.AuthIdentifier(), rate.PerMinute(5))
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		p.throttledToast(r, tooMany)
 	}
-	return input, err
+
+	return err
 }
 
 func (p *panel) invalidFactor(r *web.Request, recovery bool) *web.Response {
@@ -256,34 +264,27 @@ func (p *panel) challenge(r *web.Request) *web.Response {
 	}
 	enabled := p.factors.Enabled(user)
 	if r.Method == http.MethodGet {
-		return p.showChallenge(r, user, enabled, logged)
+		return p.showChallenge(r, user, logged)
 	}
 	if strings.HasSuffix(r.URL.Path, "/codes") {
 		var input factorAnswer
 		if err := r.ValidateInto(&input); err != nil {
 			return web.Fail(err)
 		}
-		if input.Provider != "email" || !slices.Contains(enabled, "email") {
+		if !slices.Contains(enabled, input.Provider) {
 			return web.Fail(web.Errorf(404, "Not Found"))
 		}
-		return p.mailCode(r, user)
+		return p.sendCode(r, user, input.Provider)
 	}
 	input, err := p.attemptFactor(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if input.Provider == "" {
-		input.Provider = enabled[0]
-	}
 	var accepted bool
-	provider, custom := p.factors.ProviderOf(input.Provider)
-	switch {
-	case custom && slices.Contains(enabled, input.Provider) && input.Recovery == "":
-		accepted, err = provider.Verify(r, p.factorChallenge(r, user), input.Code)
-	case input.Recovery != "" || input.Provider == "app":
-		accepted, err = p.factors.VerifyApp(r, user, input.Code, input.Recovery)
-	case input.Provider == "email" && slices.Contains(enabled, "email"):
-		accepted, err = p.factors.VerifyEmailCode(r, p.path, user, input.Code)
+	if input.Recovery != "" {
+		accepted, err = p.factors.VerifyApp(r, user, "", input.Recovery)
+	} else {
+		accepted, err = p.factors.Verify(r, p.path, user, input.Provider, input.Code)
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -298,46 +299,22 @@ func (p *panel) challenge(r *web.Request) *web.Response {
 	return p.redirectIntended(r)
 }
 
-func (p *panel) showChallenge(r *web.Request, user auth.Authenticatable, enabled []string, logged bool) *web.Response {
-	provider := r.URL.Query().Get("provider")
-	if !slices.Contains(enabled, provider) {
-		provider = enabled[0]
+func (p *panel) showChallenge(r *web.Request, user auth.Authenticatable, logged bool) *web.Response {
+	asked, err := p.factors.Ask(r, p.path, user, p.trans)
+	if err != nil {
+		return web.Fail(err)
 	}
 	state := p.factors.State(user)
 	props := pages.AuthMultiFactorChallenge{
-		Provider: provider, IsLoggedIn: logged, HasRecovery: state.App != nil && state.App.IsEnabled && state.App.RecoveryCodesRemaining > 0,
-		URL: urls.To(r, p.path+challengePath), LoginURL: p.loginURL(r), ResendURL: schema.Null[string](),
+		Provider: asked.Provider, Providers: asked.Providers, PasskeyOptions: asked.PasskeyOptions, IsLoggedIn: logged,
+		HasRecovery: state.App != nil && state.App.IsEnabled && state.App.RecoveryCodesRemaining > 0,
+		URL:         urls.To(r, p.path+challengePath), LoginURL: p.loginURL(r), ResendURL: schema.Null[string](),
 	}
-	for _, id := range enabled {
-		offered := schema.MultiFactorChallengeProvider{
-			ID: id, Label: p.trans(r, "auth.multi_factor."+id+".label", nil),
-			Input: schema.MultiFactorChallengeInput{Type: schema.MultiFactorChallengeInputTypeCode, Length: new(6)},
-		}
-		if custom, ok := p.factors.ProviderOf(id); ok {
-			offered.Label, offered.Input = custom.Label(r), custom.Input()
-		}
-		props.Providers = append(props.Providers, offered)
-	}
-	if custom, ok := p.factors.ProviderOf(provider); ok && !r.IsPrefetch() {
-		if err := custom.Prepare(r, p.factorChallenge(r, user)); err != nil {
-			return web.Fail(err)
-		}
-	}
-	if provider == "email" && !r.IsPrefetch() {
-		if !accountflows.IsPrepared(r, user) {
-			err := p.factors.SendEmailCode(r, p.path, user)
-			if _, throttled := errors.AsType[*rate.TooManyAttemptsError](err); err != nil && !throttled {
-				return web.Fail(err)
-			}
-			accountflows.MarkPrepared(r, user)
-		}
+	if asked.CodeSent {
 		props.ResendURL = schema.NewNullable(props.URL + "/codes")
 	}
-	return pages.RenderInBrowser(r, props)
-}
 
-func (p *panel) factorChallenge(r *web.Request, user auth.Authenticatable) accountsession.Challenge {
-	return accountsession.Challenge{User: user, Panel: p.path, Session: r.Session().ID()}
+	return pages.RenderInBrowser(r, props)
 }
 
 func (p *panel) runFactorAction(id string) func(r *web.Request) *web.Response {

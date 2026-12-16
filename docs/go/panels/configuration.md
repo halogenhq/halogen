@@ -99,7 +99,7 @@ Each file field also enforces its own size limit. The panel prunes its files eve
 | `EmailVerification` | Off | [Verified-address gate](../users-and-access/email-verification.md) |
 | `EmailChangeVerification` | Off | [Verify replacement addresses](../users-and-access/email-change.md) |
 | `SocialLogin` | Off | [Provider buttons](../users-and-access/social-login.md) |
-| `MultiFactorAuthentication`, `MultiFactorAuthenticationProvider` | Off | Second factors, set up on the profile |
+| `MultiFactorAuthentication`, `MultiFactorAuthenticationProvider` | Off | [Second factors](../users-and-access/mfa.md), set up on the profile |
 | `PasswordConfirmation` | Three hours | [Recent identity confirmation](../users-and-access/password-confirmation.md) |
 | `Impersonation` | Off | [Act as another user](../users-and-access/impersonation.md) |
 | `GuestAccess` | Off | [Public read policies](../users-and-access/guest-access.md) |

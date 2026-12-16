@@ -1,5 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::quote;
+use syn::Ident;
 
 use super::Declaration;
 use super::lifecycle::Lifecycle;
@@ -7,6 +8,7 @@ use super::saving::Saving;
 use super::version::Version;
 
 pub(super) struct RecordWrites<'a> {
+    pub(super) resource: &'a Ident,
     pub(super) user: &'a syn::Path,
     pub(super) lifecycle: &'a Lifecycle,
     pub(super) saving: &'a Saving,
@@ -44,6 +46,7 @@ pub(super) fn delete_record_write(
 
 pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
     let RecordWrites {
+        resource,
         user,
         lifecycle,
         saving,
@@ -103,7 +106,7 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
             form: ::halogen::macro_support::FormInput,
             scope: Scope<'_>,
             user: &#user,
-            using: ::core::option::Option<&::halogen::ReplacedCreate<ResourceModel, #user>>,
+            using: ::core::option::Option<&::halogen::ReplacedCreate<#user>>,
         ) -> ::laravel::Result<ResourceModel> {
             let _ = (scope, user);
             if let ::core::option::Option::Some(using) = using {
@@ -112,7 +115,8 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
                 form.finish()?;
                 #relate_data
                 let data = tenant_data(data)?;
-                let record = using.call(data, user).await?;
+                let values = ::halogen::macro_support::form_values(data);
+                let record: ResourceModel = using.call(::core::stringify!(#resource), values, user).await?.downcast()?;
                 #relate_created
                 return ::core::result::Result::Ok(record);
             }
@@ -124,14 +128,15 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
             record: &mut ResourceModel,
             form: ::halogen::macro_support::FormInput,
             user: &#user,
-            using: ::core::option::Option<&::halogen::ReplacedSave<ResourceModel, #user>>,
+            using: ::core::option::Option<&::halogen::ReplacedSave<#user>>,
         ) -> ::laravel::Result<()> {
             let _ = user;
             if let ::core::option::Option::Some(using) = using {
                 let mut form = form;
-                let data = form.take_data::<ResourceModel>();
+                let values = ::halogen::macro_support::form_values(form.take_data::<ResourceModel>());
                 form.finish()?;
-                *record = using.call(::core::clone::Clone::clone(&*record), data, user).await?;
+                let saved = ::halogen::ErasedRecord::owned(::core::stringify!(#resource), ::core::clone::Clone::clone(&*record));
+                *record = using.call(saved, values, user).await?.downcast()?;
                 #increment_saved
                 return ::core::result::Result::Ok(());
             }
@@ -145,7 +150,7 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
         struct Delete<'a, M> {
             slug: &'a str,
             user: &'a #user,
-            using: ::core::option::Option<&'a ::halogen::ReplacedDelete<M, #user>>,
+            write: ::core::option::Option<::halogen::macro_support::DeleteWrite<'a>>,
             record: ::core::option::Option<M>,
             deleted: ::core::option::Option<M>,
         }
@@ -165,8 +170,8 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
                 };
                 #keep_deleted
                 let user = self.user;
-                match self.using {
-                    ::core::option::Option::Some(using) => using.call(record, user),
+                match self.write.take() {
+                    ::core::option::Option::Some(write) => write(::halogen::ErasedRecord::owned(self.slug, record)),
                     ::core::option::Option::None => ::std::boxed::Box::pin(#delete_record_write),
                 }
             }
@@ -182,12 +187,11 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
             slug: &str,
             user: &#user,
             record: ResourceModel,
-            using: ::core::option::Option<&::halogen::ReplacedDelete<ResourceModel, #user>>,
         ) -> ::laravel::Result<()> {
             let mut hooks = Delete {
                 slug,
                 user,
-                using,
+                write: ::core::option::Option::None,
                 record: ::core::option::Option::Some(record),
                 deleted: ::core::option::Option::None,
             };

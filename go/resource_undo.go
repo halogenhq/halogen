@@ -72,7 +72,7 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 		return err
 	}
 	if run.resource.checksVersion() {
-		v, err := run.resource.recordVersion(ctx, record)
+		v, err := run.resource.formVersion(ctx, record)
 		if err != nil {
 			return err
 		}

@@ -34,11 +34,11 @@ type (
 // favicon and blue from the public directory. A member resets a forgotten
 // password from the login page, keeps their name and password on their
 // profile, where they turn on a second factor, codes from an authenticator
-// app with recovery codes or codes by email, and finds what waits for them,
-// such as a product that runs low, behind the bell. Its pickers leave out
-// the seconds, since orders are placed and shipped to the minute. The Stock
-// alerts plugin tells the admins at the end of the sidebar how many products
-// run low, and downloads their list.
+// app with recovery codes, codes by email or a passkey, and finds what waits
+// for them, such as a product that runs low, behind the bell. Its pickers
+// leave out the seconds, since orders are placed and shipped to the minute.
+// The Stock alerts plugin tells the admins at the end of the sidebar how
+// many products run low, and downloads their list.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel).
 		BrandName("Shop").
@@ -55,7 +55,8 @@ func Panel() *halogen.Panel[models.User] {
 		Profile(ProfilePage()).
 		MultiFactorAuthentication(accounts.NewMultiFactorAuthentication().
 			App(accounts.NewAppAuthentication().Recoverable()).
-			Email(accounts.NewEmailAuthentication())).
+			Email(accounts.NewEmailAuthentication()).
+			Passkeys(accounts.NewPasskeyAuthentication())).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		DatabaseNotifications(Notifications).
 		SavedViews(savedviews.New("saved_views")).

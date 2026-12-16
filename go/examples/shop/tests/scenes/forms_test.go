@@ -13,6 +13,7 @@ import (
 	hidden "shop/docs/forms/hidden/admin"
 	phone "shop/docs/forms/one-time-code-input/admin"
 	radio "shop/docs/forms/radio/admin"
+	repeater "shop/docs/forms/repeater/admin"
 	richeditor "shop/docs/forms/rich-editor/admin"
 	selects "shop/docs/forms/select/admin"
 	textarea "shop/docs/forms/textarea/admin"
@@ -48,6 +49,11 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/hidden/3":              order(hidden.CounterForm),
 		"forms/one-time-code-input/3": inputForm(phone.SubmitCode),
 		"forms/radio/6":               order(radio.Counter),
+		"forms/repeater/13":           customer(repeater.LongStreetsForm),
+		"forms/repeater/24":           customer(repeater.ConfirmedDeletionForm),
+		"forms/repeater/29":           customer(repeater.CustomerOrdersForm),
+		"forms/repeater/30":           category(repeater.ManualsForm),
+		"forms/repeater/31":           order(repeater.StockedItemsForm),
 		"forms/rich-editor/3":         product(richeditor.ShortToolbarForm),
 		"forms/rich-editor/6":         product(richeditor.TableToolsForm),
 		"forms/rich-editor/7":         product(richeditor.BrandColorsForm),

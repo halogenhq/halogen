@@ -151,11 +151,6 @@ pub(super) fn edit_form(resource: &Ident, edit_attributes: &TokenStream) -> Toke
             }
         }
 
-        /// The record, projected to the attributes that the edit and View pages show.
-        fn edit_record(resource: &#resource, model: &ResourceModel) -> ::laravel::Result<Value> {
-            edit_form(resource).edit_record(&::halogen::ErasedRecord::new(::core::stringify!(#resource), model))
-        }
-
         /// The record's version token (D24), which an action that requires one compares.
         fn current_version(
             resource: &#resource,
