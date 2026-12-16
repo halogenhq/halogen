@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use super::server::Caller;
 use super::tools::Answer;
 use crate::PanelUser;
+use crate::action::queued::{self, RunState};
 use crate::panel::AnyPanel;
 
 const TTL_MS: u64 = 24 * 60 * 60 * 1000;
@@ -24,7 +25,6 @@ struct Handle {
     credential: String,
     batch: BatchId,
     action: String,
-    records: usize,
 }
 
 pub(super) fn started<U: PanelUser>(
@@ -32,7 +32,6 @@ pub(super) fn started<U: PanelUser>(
     caller: &Caller<U>,
     batch: BatchId,
     action: &str,
-    records: usize,
 ) -> laravel::Result<CreateTaskResult> {
     let handle = Handle {
         panel: panel.path.to_string(),
@@ -41,7 +40,6 @@ pub(super) fn started<U: PanelUser>(
         credential: caller.ai.credential_key(),
         batch,
         action: action.to_owned(),
-        records,
     };
     let id = laravel::crypt::encrypt(&handle)?;
     let now = timestamp(laravel::now().timestamp());
@@ -51,12 +49,17 @@ pub(super) fn started<U: PanelUser>(
     Ok(CreateTaskResult::new(task))
 }
 
+// A run that ended reports each record's outcome, as the HTTP API's run does, from what its finish kept for them.
 pub(super) async fn get<U: PanelUser>(
     panel: &AnyPanel<U>,
     caller: &Caller<U>,
     id: &str,
 ) -> Result<GetTaskResult, ErrorData> {
     let (handle, batch) = find(panel, caller, id).await?;
+    let run = queued::find_run(&caller.ai.user, &handle.batch.to_string())
+        .await
+        .map_err(internal)?
+        .ok_or_else(not_found)?;
     let task = |status: TaskStatus| {
         Task::new(
             id,
@@ -67,29 +70,31 @@ pub(super) async fn get<U: PanelUser>(
         .with_ttl_ms(TTL_MS)
         .with_poll_interval_ms(POLL_INTERVAL_MS)
     };
-    let detailed = if batch.is_cancelled() {
-        DetailedTask::new(task(TaskStatus::Cancelled), TaskPayload::Cancelled)
-    } else if batch.is_finished() {
-        let result = Answer {
-            about: format!("the end of the queued run of {}", handle.action),
-            value: json!({
-                "action": handle.action,
-                "records": handle.records,
-                "jobs": counts(&batch),
-            }),
+    let detailed = match run.status {
+        RunState::Cancelled => DetailedTask::new(task(TaskStatus::Cancelled), TaskPayload::Cancelled),
+        RunState::Finished => {
+            let result = Answer {
+                about: format!("the end of the queued run of {}", handle.action),
+                value: json!({
+                    "action": handle.action,
+                    "records": run.records.unwrap_or_default(),
+                    "jobs": counts(&batch),
+                }),
+            }
+            .into_result();
+            let result = match serde_json::to_value(result) {
+                Ok(Value::Object(result)) => result,
+                _ => return Err(ErrorData::internal_error("The task's result failed.", None)),
+            };
+            DetailedTask::new(task(TaskStatus::Completed), TaskPayload::Completed { result })
         }
-        .into_result();
-        let result = match serde_json::to_value(result) {
-            Ok(Value::Object(result)) => result,
-            _ => return Err(ErrorData::internal_error("The task's result failed.", None)),
-        };
-        DetailedTask::new(task(TaskStatus::Completed), TaskPayload::Completed { result })
-    } else {
-        let message = format!("{}% of the jobs ran.", batch.progress());
-        DetailedTask::new(
-            task(TaskStatus::Working).with_status_message(message),
-            TaskPayload::Working,
-        )
+        RunState::Queued => {
+            let message = format!("{}% of the jobs ran.", run.progress);
+            DetailedTask::new(
+                task(TaskStatus::Working).with_status_message(message),
+                TaskPayload::Working,
+            )
+        }
     };
     Ok(GetTaskResult::new(detailed))
 }
