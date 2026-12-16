@@ -12,14 +12,67 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  go:
+  copies:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
     permissions:
       contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-copies
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [go, go/examples/shop, go/examples/demo, go/examples/demo/plugins/redirects]
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-go
+      - run: test -z "$(gofmt -l .)"
+      - if: ${{ !cancelled() }}
+        run: go mod tidy -diff
+      - if: ${{ !cancelled() && matrix.module == 'go' }}
+        run: go generate ./schema && test -z "$(git status --porcelain -- .)"
+      - if: ${{ !cancelled() }}
+        run: go vet ./...
+      - if: ${{ !cancelled() }}
+        run: go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...
+
+  test:
+    name: test (${{ matrix.module }}, ${{ matrix.engine }})
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [go/examples/shop, go/examples/demo, go/examples/demo/plugins/redirects]
+        engine: [SQLite, PostgreSQL]
+        include:
+          - module: go
+            engine: none
+          - engine: SQLite
+            url: 'sqlite::memory:'
+          - engine: PostgreSQL
+            url: postgres://postgres:password@127.0.0.1:5432/halogen
+            postgres: postgres:19
     services:
       postgres:
-        image: postgres:19
+        image: ${{ matrix.postgres || '' }}
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen
@@ -27,21 +80,18 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/use-copies
       - uses: ./.github/actions/setup-go
-      - run: go vet ./...
+      # The module's own tests register no driver and open no database.
+      - if: matrix.module == 'go'
+        run: go test ./...
         working-directory: go
-      - if: ${{ !cancelled() }}
-        run: go vet ./...
-        working-directory: go/examples/shop
-      - if: ${{ !cancelled() }}
-        run: go vet ./...
-        working-directory: go/examples/demo
-      - if: ${{ !cancelled() }}
-        run: go vet ./...
-        working-directory: go/examples/demo/plugins/redirects
+      - if: matrix.module != 'go'
+        run: go test ./...
+        working-directory: ${{ matrix.module }}
+        env:
+          DATABASE_URL: ${{ matrix.url }}
