@@ -896,7 +896,7 @@ pub(crate) fn reason<U: PanelUser>(panel: &AnyPanel<U>, error: &laravel::Error) 
     }
     // A policy's denial says why, and a bare `abort(403)` only its status's reason.
     let status = error.status();
-    let message = error.to_string();
+    let message = laravel::errors::public_message(error);
     match status.as_u16() {
         404 => panel.trans("imports.row.not_found", &[]),
         403 if status.canonical_reason() == Some(message.as_str()) => panel.trans("imports.row.forbidden", &[]),
