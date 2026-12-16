@@ -32,6 +32,7 @@ type ResourcesEdit struct {
 	ActionStates             *inertia.Prop               `json:"actionStates,omitzero"`
 	CanView                  *inertia.Prop               `json:"canView,omitzero"`
 	Discussion               *inertia.Prop               `json:"discussion,omitzero"`
+	DownloadURLs             *inertia.Prop               `json:"downloadUrls,omitzero"`
 	EntryURLs                map[string]string           `json:"entryUrls"`
 	FileURLs                 *inertia.Prop               `json:"fileUrls,omitzero"`
 	FooterWidgets            []schema.Widget             `json:"footerWidgets"`
@@ -121,6 +122,7 @@ type ResourcesView struct {
 	AIAccess                 schema.Nullable[schema.AIAccessState] `json:"aiAccess,omitzero"`
 	CanView                  bool                                  `json:"canView"`
 	Discussion               *inertia.Prop                         `json:"discussion,omitzero"`
+	DownloadURLs             *inertia.Prop                         `json:"downloadUrls,omitzero"`
 	EntryURLs                map[string]string                     `json:"entryUrls"`
 	FileURLs                 *inertia.Prop                         `json:"fileUrls,omitzero"`
 	FooterWidgets            []schema.Widget                       `json:"footerWidgets"`

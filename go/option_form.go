@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -125,6 +126,7 @@ func (pg *resourcePages[U]) optionFormCreate(r *web.Request) *web.Response {
 		IconNodes:    icons.Of(declared.Form),
 		OptionLabels: schema.OptionLabels{},
 		FileURLs:     schema.FileURLs{},
+		DownloadURLs: schema.FileURLs{},
 	})
 }
 
@@ -173,7 +175,11 @@ func (pg *resourcePages[U]) optionFormEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	fileURLs, err := related.fileURLs(r, attributes, canView)
+	fileURLs, err := upload.FileURLs(r, related.resource.formInputs(), attributes, canView)
+	if err != nil {
+		return web.Fail(err)
+	}
+	downloadURLs, err := upload.DownloadURLs(r, related.resource.formInputs(), attributes, canView)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -204,6 +210,7 @@ func (pg *resourcePages[U]) optionFormEdit(r *web.Request) *web.Response {
 		RecordKey:    &key,
 		OptionLabels: optionLabels,
 		FileURLs:     fileURLs,
+		DownloadURLs: downloadURLs,
 	})
 }
 

@@ -19,7 +19,7 @@ impl<U: PanelUser, P: PanelId> Middleware for RequirePasswordConfirmation<U, P> 
         let referer = request.header("referer").map(str::to_owned);
         let (reads, page) = (is_session_read_only(&request), whole_page(&request));
         let response = next.run(request).await;
-        if recent || !visit || response.status() != StatusCode::LOCKED {
+        if !visit || response.status() != StatusCode::LOCKED || !confirmation::is_required() {
             return Ok(response);
         }
         if let Some(page) = page {

@@ -6,11 +6,9 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 	"math"
-	"math/big"
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -172,8 +170,8 @@ func (s *StatAggregate[M]) Sum[V Summable](ctx context.Context, column func(m *M
 
 // Avg returns the average of column over the query's rows as a stat, null
 // when there is none. A numeric.Decimal column's average is divided
-// exactly, rounded half to even to the scale of the column's sum, and sent
-// as text.
+// exactly, rounded to the scale of the column's sum, a tie away from zero,
+// and sent as text.
 func (s *StatAggregate[M]) Avg[V Summable](ctx context.Context, column func(m *M) *V) (*Stat, error) {
 	return s.stat(ctx, over(functionAvg, column))
 }
@@ -309,33 +307,7 @@ func decimalAverage(sum *numeric.Decimal, count int64) *numeric.Decimal {
 	if sum == nil || count == 0 {
 		return nil
 	}
-	scale := max(sum.Scale(), 0)
-	quotient, ok := new(big.Rat).SetString(sum.String())
-	if !ok {
-		return nil
-	}
-	quotient.Quo(quotient, new(big.Rat).SetInt64(count))
-	quotient.Mul(quotient, new(big.Rat).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil)))
-	whole, remainder := new(big.Int).QuoRem(quotient.Num(), quotient.Denom(), new(big.Int))
-	twice := new(big.Int).Lsh(new(big.Int).Abs(remainder), 1)
-	if c := twice.Cmp(quotient.Denom()); c > 0 || c == 0 && whole.Bit(0) == 1 {
-		whole.Add(whole, big.NewInt(int64(quotient.Num().Sign())))
-	}
-	digits := new(big.Int).Abs(whole).String()
-	if len(digits) <= scale {
-		digits = strings.Repeat("0", scale-len(digits)+1) + digits
-	}
-	text := digits
-	if scale > 0 {
-		text = digits[:len(digits)-scale] + "." + digits[len(digits)-scale:]
-	}
-	if whole.Sign() < 0 {
-		text = "-" + text
-	}
-	average, err := numeric.Parse(text)
-	if err != nil {
-		return nil
-	}
+	average := sum.Div(numeric.FromInt(count), sum.Scale())
 
 	return &average
 }

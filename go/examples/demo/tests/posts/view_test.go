@@ -289,10 +289,30 @@ func eager() *halogen.Panel[models.User] {
 		Resources(posts, admin.Staff(posts), admin.Categories(), admin.Tags())
 }
 
-func TestAnAuthorThatTheQueryLoadsStaysHiddenFromAModerator(t *testing.T) {
-	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+func withEager() laraveltest.Option {
+	return laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, eager())
-	}))
+	})
+}
+
+func TestAnAuthorThatTheQueryLoadsIsReadOnce(t *testing.T) {
+	log, listen := listening()
+	client := tests.New(t, withEager(), listen)
+	writer, post := writtenBy(t, client.Context(), models.RoleAuthor)
+	editor := tests.As(t, client, models.RoleEditor)
+	log.take()
+
+	editor.Get("/eager/forge/eager-posts/"+strconv.FormatInt(post.ID, 10)).AssertOK().AssertProp("record.user__name", writer.Name)
+
+	staff := slices.DeleteFunc(log.take(), func(sql string) bool { return !reads(sql, "users") })
+	slices.Sort(staff)
+	if once := slices.Compact(slices.Clone(staff)); len(once) != len(staff) {
+		t.Errorf("the page reads a member of staff twice: %q", staff)
+	}
+}
+
+func TestAnAuthorThatTheQueryLoadsStaysHiddenFromAModerator(t *testing.T) {
+	client := tests.New(t, withEager())
 	ctx := client.Context()
 	writer, post := writtenBy(t, ctx, models.RoleAuthor)
 

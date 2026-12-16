@@ -47,6 +47,7 @@ export default function Show({
     page,
     record,
     fileUrls,
+    downloadUrls,
     entryUrls,
     optionLabels,
     formActions,
@@ -103,7 +104,7 @@ export default function Show({
                         entryUrls={entryUrls}
                         optionLabels={optionLabels ?? undefined}
                         columns={page.form.columns}
-                        files={{ target: { page: page.slug }, urls: fileUrls }}
+                        files={{ target: { page: page.slug }, urls: fileUrls, downloadUrls }}
                         tableOfContents={page.form.tableOfContents}
                         fillsPage
                     />

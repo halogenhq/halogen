@@ -100,7 +100,6 @@ pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &
 pub(super) fn sorting(
     index_names: &impl ToTokens,
     index_row_of: &impl ToTokens,
-    relation_sort_values: &impl ToTokens,
     resource: &impl ToTokens,
     user: &impl ToTokens,
 ) -> TokenStream {
@@ -577,127 +576,6 @@ pub(super) fn sorting(
                     trash: ::core::clone::Clone::clone(&self.trash),
                 }
             }
-
-            /// The condition that a record comes after `model` in this order, as the records of the
-            /// next page of a keyset do: on the first column where they differ, it sorts after
-            /// `model`'s, by the column's direction and its NULL order. An error when `model` didn't
-            /// load the value of a column, such as a count or a relationship's title.
-            fn after(&self, model: &ResourceModel) -> ::laravel::Result<::laravel::db::Condition> {
-                self.after_values(|name| sort_value(model, name))
-            }
-
-            /// The condition that a record comes after the one whose value in each level's
-            /// column `value` gives, as `after` tells it.
-            fn after_values(
-                &self,
-                value: impl Fn(&str) -> ::laravel::Result<::core::option::Option<::laravel::db::Expr>>,
-            ) -> ::laravel::Result<::laravel::db::Condition> {
-                use ::halogen::table::Nulls;
-                let mut ties: ::std::vec::Vec<::laravel::db::Condition> = ::std::vec::Vec::new();
-                let mut after: ::std::vec::Vec<::laravel::db::Condition> = ::std::vec::Vec::new();
-                for level in &self.levels {
-                    let (name, ordering) = (level.name.as_str(), level.ordering);
-                    let target = sort_target(name, ordering, &self.trash);
-                    let value = value(name)?;
-                    let later = |value: ::laravel::db::Expr| match level.direction {
-                        ::laravel::db::Direction::Asc => target.clone().gt(value),
-                        ::laravel::db::Direction::Desc => target.clone().lt(value),
-                    };
-                    let nulls = ordering.filter(|_| is_nullable(name)).map(|ordering| ordering.nulls);
-                    let next = match (value.clone(), nulls) {
-                        (::core::option::Option::Some(value), ::core::option::Option::None) => {
-                            ::core::option::Option::Some(later(value))
-                        }
-                        (::core::option::Option::Some(value), ::core::option::Option::Some(Nulls::Last)) => {
-                            ::core::option::Option::Some(target.clone().is_null() | later(value))
-                        }
-                        (::core::option::Option::Some(value), ::core::option::Option::Some(Nulls::First)) => {
-                            ::core::option::Option::Some(target.clone().is_not_null() & later(value))
-                        }
-                        (::core::option::Option::None, ::core::option::Option::Some(Nulls::First)) => {
-                            ::core::option::Option::Some(target.clone().is_not_null())
-                        }
-                        (::core::option::Option::None, _) => ::core::option::Option::None,
-                    };
-                    if let ::core::option::Option::Some(next) = next {
-                        after.push(::laravel::db::all(ties.iter().cloned().chain([next])));
-                    }
-                    ties.push(match value {
-                        ::core::option::Option::Some(value) => target.eq(value),
-                        ::core::option::Option::None => target.is_null(),
-                    });
-                }
-                ::core::result::Result::Ok(::laravel::db::any(after))
-            }
-        }
-
-        /// The pages of `matching`'s records in `sort`'s order, `CHUNK_SIZE` at a time, with the
-        /// relations of the `shown` columns: each page starts after the last record of the page
-        /// before it, a keyset on the sort's columns and the key, so that reading a page costs the
-        /// same however far into the records it is.
-        fn keyset_pages(
-            matching: ::laravel::db::Builder<ResourceModel>,
-            sort: Sort,
-            shown: ::std::vec::Vec<::std::string::String>,
-            slug: ::std::string::String,
-        ) -> ::laravel::stream::BoxStream<'static, ::laravel::Result<::std::vec::Vec<ResourceModel>>> {
-            ::std::boxed::Box::pin(::laravel::stream::try_stream! {
-                // A page loads what its sort's columns read of the last record beside what it shows.
-                let mut loaded: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
-                for level in sort.levels.iter().filter(|level| matches!(level.by, By::Column)) {
-                    if !loaded.contains(&level.name.as_str()) {
-                        loaded.push(&level.name);
-                    }
-                }
-                let mut after: ::core::option::Option<::laravel::db::Condition> = ::core::option::Option::None;
-                // An order through a method or a group's labels has no keyset: its pages start at
-                // an offset.
-                let mut offset = 0;
-                loop {
-                    let mut builder = eager(::core::clone::Clone::clone(&matching), &loaded, &sort.trash);
-                    if let ::core::option::Option::Some(after) = after.take() {
-                        builder = builder.filter(after);
-                    }
-                    let mut page = in_order(builder, &sort).limit(::halogen::export::CHUNK_SIZE);
-                    if !sort.is_keyset() {
-                        page = page.offset(offset);
-                    }
-                    let page: ::std::vec::Vec<ResourceModel> =
-                        ::halogen::macro_support::Trace::new(&slug, "export").query(page.get()).await?;
-                    let ::core::option::Option::Some(last) = page.last() else {
-                        break;
-                    };
-                    let is_last = (page.len() as u64) < ::halogen::export::CHUNK_SIZE;
-                    offset += ::halogen::export::CHUNK_SIZE;
-                    if sort.is_keyset() {
-                        after = ::core::option::Option::Some(sort.after(last)?);
-                    }
-                    yield page;
-                    if is_last {
-                        break;
-                    }
-                }
-            })
-        }
-
-        /// The value of `model`'s column `name` that a sort orders it by, bound as the column's type,
-        /// or `None` for NULL: the model's own column, a relationship's column from its loaded
-        /// related record's title, or a count from its loaded count.
-        fn sort_value(
-            model: &ResourceModel,
-            name: &str,
-        ) -> ::laravel::Result<::core::option::Option<::laravel::db::Expr>> {
-            #relation_sort_values
-            let ::core::option::Option::Some(column) =
-                <ResourceModel as ::laravel::model::Model>::META.columns.iter().find(|column| column.name == name)
-            else {
-                return ::core::result::Result::Err(::laravel::Error::msg(::std::format!(
-                    "{} can't page after a record by `{name}`, which isn't one of its columns",
-                    ::core::stringify!(#resource),
-                )));
-            };
-            let value = (column.value)(model).into_owned();
-            ::core::result::Result::Ok((!is_null(&value)).then(|| ::laravel::db::expr(value)))
         }
 
         /// How a sort orders a column beyond its direction (D41).

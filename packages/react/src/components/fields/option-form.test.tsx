@@ -24,6 +24,7 @@ const venue: OptionForm = {
     recordKey: 'toong-hub',
     optionLabels: { city_id: 'Hanoi' },
     fileUrls: { photos: { 'venues/hub.jpg': '/storage/venues/hub.jpg' } },
+    downloadUrls: {},
 };
 
 describe('OptionFormDialog', () => {

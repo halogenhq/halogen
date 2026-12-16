@@ -212,6 +212,16 @@ func TestAResetsAndASignUpsOtherSpellingsShareTheirLimit(t *testing.T) {
 	}
 }
 
+func TestSignUpsInAnotherScriptHaveLimitsOfTheirOwn(t *testing.T) {
+	client := twoPanels(t)
+	for i, username := range []string{"李伟", "王芳", "ひろ", "さくら"} {
+		signedUp := client.Client.NewBrowser().WithIP(fmt.Sprintf("10.0.9.%d", i+1)).PostJSON("/admin/register", map[string]any{"username": username})
+		if signedUp.AssertStatus(422); isThrottled(signedUp) {
+			t.Errorf("%s is throttled", username)
+		}
+	}
+}
+
 // verifiedAtOnce returns how many of twelve answers sent at once were verified, each from a session of its own, so
 // that no session lock orders them.
 func verifiedAtOnce(t *testing.T, client *laraveltest.Client, user func(answer int64) *colleague) int {

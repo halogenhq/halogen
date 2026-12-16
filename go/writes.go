@@ -16,7 +16,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/event"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
@@ -43,17 +42,18 @@ func (e *ConflictError) Error() string {
 	return "halogen: the record changed since the version that the save carries"
 }
 
-// A create that links records runs in a transaction, with its hooks and its event, so that a link that fails creates nothing.
+// A create that links records or stores files runs in a transaction, with its hooks and its event, so that a link that
+// fails creates nothing and the files end as the record does.
 func (r *Resource[M, U]) store(req *web.Request) (any, error) {
 	if r.records != nil {
 		return r.createStored(req)
 	}
-	if _, precognitive := precognitionOf(req); precognitive || !r.links() {
+	if _, precognitive := precognitionOf(req); precognitive || !r.links() && !r.takesFiles(req) {
 		return r.insert(req)
 	}
 
 	var record any
-	err := upload.InWriteTransaction(req, func(ctx context.Context) error {
+	err := db.Transaction(req, func(ctx context.Context) error {
 		var err error
 		record, err = r.insert(req.WithContext(ctx))
 		return err
@@ -72,7 +72,7 @@ func (r *Resource[M, U]) insert(req *web.Request) (_ any, err error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = stored.Settle(req, err) }()
+	defer func() { stored.Settle(req, err) }()
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
 	}
@@ -102,14 +102,13 @@ func (r *Resource[M, U]) insert(req *web.Request) (_ any, err error) {
 			return nil, fmt.Errorf("halogen: the %s relation manager's foreign key: %w", r.labels.Slug, err)
 		}
 	}
+	// A replaced create may write before it fails.
+	stored.Hold(req)
 	if r.createRecord == nil {
 		if err := model.Create(req, record); err != nil {
 			return nil, err
 		}
-		stored.Hold(req)
 	} else {
-		// A replaced create may write before it fails.
-		stored.Hold(req)
 		created, err := r.createRecord(req, record)
 		if err != nil {
 			return nil, err
@@ -158,7 +157,7 @@ func (r *Resource[M, U]) insert(req *web.Request) (_ any, err error) {
 		return nil, err
 	}
 
-	return record, event.Dispatch(req, RecordCreated{
+	return record, dispatchWrite(req, RecordCreated{
 		Panel:    panelOf(req),
 		Resource: r.labels.Slug,
 		Key:      key,
@@ -167,7 +166,8 @@ func (r *Resource[M, U]) insert(req *web.Request) (_ any, err error) {
 	})
 }
 
-// A version, a form that may lock, a link or a tree's check needs the transaction, which reads the record again, locked.
+// A version, a form that may lock, a link, a file or a tree's check needs the transaction, which reads the record
+// again, locked, for a version or a form that may lock.
 func (r *Resource[M, U]) update(req *web.Request, record any) error {
 	if r.records != nil {
 		return r.updateStored(req, record.(*M))
@@ -184,11 +184,11 @@ func (r *Resource[M, U]) update(req *web.Request, record any) error {
 	_, precognitive := precognitionOf(req)
 	checked := ok && !r.withoutVersionCheck && !precognitive
 	locks := checked || r.formLocked != nil && !precognitive
-	if !locks && (precognitive || !r.links() && !r.hasTree()) {
+	if !locks && (precognitive || !r.links() && !r.hasTree() && !r.takesFiles(req)) {
 		return r.saveForm(req, record.(*M))
 	}
 
-	return upload.InWriteTransaction(req, func(ctx context.Context) error {
+	return db.Transaction(req, func(ctx context.Context) error {
 		req := req.WithContext(ctx)
 		if !locks {
 			return r.saveForm(req, record.(*M))
@@ -257,7 +257,7 @@ func (r *Resource[M, U]) saveForm(req *web.Request, record *M) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() { err = stored.Settle(req, err) }()
+	defer func() { stored.Settle(req, err) }()
 	if r.mutateBeforeSave != nil {
 		data, values := r.formData(&written, schema.OperationEdit)
 		if err := r.mutateBeforeSave(req, data, record); err != nil {
@@ -297,10 +297,10 @@ func (r *Resource[M, U]) saveForm(req *web.Request, record *M) (err error) {
 		// overwrite its links.
 		values[r.updatedAt.Column] = date.Now(req).UTC().Truncate(db.From(req).TimePrecision())
 	}
+	stored.Hold(req)
 	if err := r.save(req, record, values); err != nil {
 		return err
 	}
-	stored.Hold(req)
 	if r.afterSave != nil {
 		if err := r.afterSave(req, record); err != nil {
 			return err
@@ -319,7 +319,7 @@ func (r *Resource[M, U]) saveForm(req *web.Request, record *M) (err error) {
 		return err
 	}
 
-	return event.Dispatch(req, RecordUpdated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
+	return dispatchWrite(req, RecordUpdated{Panel: panelOf(req), Resource: r.labels.Slug, Key: key, Actor: auth.ID(req), Changes: changes})
 }
 
 // The built-in Edit's SaveFunc or Delete's DeleteFunc, in place of the model's write.
@@ -401,6 +401,11 @@ func (r *Resource[M, U]) links() bool {
 	}
 
 	return slices.ContainsFunc(r.inputs, func(input bind.Input) bool { return input.Link != nil })
+}
+
+// An import's file holds no uploads.
+func (r *Resource[M, U]) takesFiles(ctx context.Context) bool {
+	return ctx.Value(importedKey{}) == nil && slices.ContainsFunc(r.inputs, upload.TakesUploads)
 }
 
 // The check reads the tree with its rows locked.

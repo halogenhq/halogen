@@ -4,6 +4,10 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"log/slog"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/db"
+	"go.laravel.com/event"
 )
 
 // A panel dispatches an event for each write of its resources and for each
@@ -153,6 +157,18 @@ type ImportStarted struct {
 	Actor    string
 	// Rows is how many rows the file holds.
 	Rows int
+}
+
+// Outside a transaction the write is saved already, so a listener's failure is reported, as db.Transaction reports one
+// that comes after its commit. Inside one, only a listener that runs at dispatch fails, and the write with it.
+func dispatchWrite(ctx context.Context, e any) error {
+	err := event.Dispatch(ctx, e)
+	if err == nil || db.InTransaction(ctx) {
+		return err
+	}
+	laravel.Report(ctx, err)
+
+	return nil
 }
 
 type securityEvent interface {

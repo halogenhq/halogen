@@ -32,7 +32,9 @@ An error stops the remaining stages. Whether an earlier database change survives
 
 ## Transaction boundaries
 
-The panel can wrap writes in database transactions. A resource can choose its own setting. Some operations require a transaction regardless of the default. For example, a has-many repeater needs its parent and child changes to succeed together.
+The panel can wrap writes in database transactions. A resource can choose its own setting. Some operations require a transaction regardless of the default. A has-many repeater needs its parent and child changes to succeed together, and a form with a [file upload](../forms/file-upload.md) needs its stored files to end as the record does.
+
+The files follow the transaction's outcome. Once it commits, Halogen deletes the uploads the save took and the files the record dropped. Once it rolls back, Halogen deletes the copies it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them.
 
 A versioned save compares the submitted version with a locked row. Without the lock, two requests could read the same version, both pass the comparison and overwrite each other. Checks that depend on a form lock also need a consistent record.
 
@@ -62,7 +64,7 @@ Only pending and processing orders pass `is_open()`. For other states the hook r
 
 `restock_cancelled_order` checks the resource and the change to cancelled. It uses the numeric event key to find the order's items. For each product it can still find, it increments stock by the item's quantity.
 
-`#[listener(at_dispatch)]` runs this work during dispatch. If the save uses a transaction, the stock changes share it. Other listeners wait for commit. Jobs carry the actor and panel context. A configured activity log uses the events to build record history and needs its own store.
+`#[listener(at_dispatch)]` runs this work during dispatch. If the save uses a transaction, the stock changes share it, and its error rolls the save back. Other listeners wait for commit. Once the record is saved, a listener's error can't undo the save: the error is reported, and the user reads that the order saved, with its files. Jobs carry the actor and panel context. A configured activity log uses the events to build record history and needs its own store.
 
 Test the transition and the resulting stock with the listener running. Decide what should happen if an order reopens and gets cancelled again.
 

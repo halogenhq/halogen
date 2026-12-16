@@ -49,7 +49,7 @@ Set `Sum::label` to head the result **Revenue**. `locale("en-US")` fixes that su
 
 The server reads all the aggregates of the visible page in one query and those of all its groups in another, and sends both with the rows. It sums every match in a request of its own, so a slow total never holds the rows or the tabs' counts back. A sum keeps the column's numeric type. Integer sums above the safe numeric range travel as text. Decimal sums travel as text to preserve every digit.
 
-Integer and floating-point averages return a float. For a `Decimal` average, Halogen divides the exact sum by the count and rounds half-even to the sum's scale. For example, `10.00`, `10.00` and `10.01` average to `10.00`. On SQLite the stored values determine the scale.
+Integer and floating-point averages return a float. For a `Decimal` average, Halogen divides the exact sum by the count and rounds to the sum's scale, with a tie away from zero as Laravel and the databases round it. For example, `10.00` and `10.25` average to `10.13`, and `10.00`, `10.00` and `10.01` to `10.00`. On SQLite the stored values determine the scale.
 
 `Count` skips nulls. With no values, sums and counts show zero. Averages and ranges show **None**.
 

@@ -86,8 +86,9 @@ pub struct ModelOwner<M, C, B> {
     pub condition: fn() -> Option<C>,
     /// Writes the request's tenant into a create.
     pub fill: fn(B) -> laravel::Result<B>,
-    /// Links a created record to the request's tenant, when a join table holds its owners.
-    pub attach: for<'a> fn(&'a M) -> BoxFuture<'a, ()>,
+    /// Links a created record to the request's tenant, when a join table holds its owners, unless
+    /// the create was replaced and linked it already.
+    pub attach: for<'a> fn(&'a M, bool) -> BoxFuture<'a, ()>,
 }
 
 impl<M, C, B> std::fmt::Debug for ModelOwner<M, C, B> {
@@ -476,7 +477,7 @@ mod tests {
         fn fill(create: Vec<&'static str>) -> laravel::Result<Vec<&'static str>> {
             Ok(create)
         }
-        fn attach(_: &Owned) -> BoxFuture<'_, ()> {
+        fn attach(_: &Owned, _: bool) -> BoxFuture<'_, ()> {
             Box::pin(async { Ok(()) })
         }
         let owner = ModelOwner::<Owned, &'static str, Vec<&'static str>> {

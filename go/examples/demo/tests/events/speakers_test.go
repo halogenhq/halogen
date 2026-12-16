@@ -36,7 +36,7 @@ func speaker(name string) map[string]any {
 	return map[string]any{"name": name, "topic": "Async Rust", "minutes": 30, "keynote": false}
 }
 
-func errors(t *testing.T, response *webtest.Response) map[string][]string {
+func fieldErrors(t *testing.T, response *webtest.Response) map[string][]string {
 	t.Helper()
 	response.AssertUnprocessable()
 
@@ -48,7 +48,7 @@ func errors(t *testing.T, response *webtest.Response) map[string][]string {
 func errorNames(t *testing.T, response *webtest.Response) []string {
 	t.Helper()
 
-	return slices.Sorted(maps.Keys(errors(t, response)))
+	return slices.Sorted(maps.Keys(fieldErrors(t, response)))
 }
 
 func meetups(t *testing.T, ctx context.Context) int {
@@ -149,7 +149,7 @@ func TestTwoSpeakersCanNotShareAGitHubAccount(t *testing.T) {
 	if got := errorNames(t, invalid); !slices.Equal(got, []string{"speakers.3.github"}) {
 		t.Errorf("the errors name %v", got)
 	}
-	if got := errors(t, invalid)["speakers.3.github"]; !slices.Equal(got, []string{"The GitHub account field has a duplicate value."}) {
+	if got := fieldErrors(t, invalid)["speakers.3.github"]; !slices.Equal(got, []string{"The GitHub account field has a duplicate value."}) {
 		t.Errorf("the fourth speaker's account fails %v", got)
 	}
 	if meetups(t, ctx) != 0 {

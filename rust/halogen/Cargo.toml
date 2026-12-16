@@ -113,6 +113,10 @@ crc32fast = "1.5.6"
 webauthn-rs = { version = "0.6.2", default-features = false, features = ["danger-allow-state-serialisation"], optional = true }
 # A passkey's user handle, which the authenticator keeps for the user.
 uuid = { version = "1.29.3", features = ["v5"], optional = true }
+# Read a login as a database's collation matches it, for the key that its throttle counts: compatibility forms
+# decomposed, without marks and invisible characters.
+unicode-normalization = "0.1.26"
+unicode-properties = { version = "0.1.5", default-features = false, features = ["general-category"] }
 # Verifies an identity provider's ID-JAG against its JWK set, for enterprise-managed authorization, on the
 # pure-Rust crypto that WebAuthn's passkeys already build.
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }

@@ -102,7 +102,7 @@ The value is any of Go's number types or a string. An integer past 2^53 travels 
 
 A sum, a minimum or a maximum keeps the column's kind of number. An integer travels as a JSON number up to 2^53 and as text past it, and a `numeric.Decimal` always travels as text, which the card formats as a number with every digit kept.
 
-An average of an integer or a float column is a float, which the database computes. An average of a `numeric.Decimal` column, such as an order's `Total`, is exact: one query reads the column's sum and its count of values, and Halogen divides them as decimals and rounds half-even to the sum's scale. On PostgreSQL that scale is the column's, so the average of orders of `10.00` and `10.25` is `10.12`. SQLite stores a decimal as an integer or a float and sums it as a float, so there the scale is the float's: orders of `10.00`, `10.00` and `10.01` average `10.003333333333333`.
+An average of an integer or a float column is a float, which the database computes. An average of a `numeric.Decimal` column, such as an order's `Total`, is exact: one query reads the column's sum and its count of values, and Halogen divides them as decimals and rounds to the sum's scale, with a tie away from zero as the databases round it. On PostgreSQL that scale is the column's, so the average of orders of `10.00` and `10.25` is `10.13`. SQLite stores a decimal as an integer or a float and sums it as a float, so there the scale is the float's: orders of `10.00`, `10.00` and `10.01` average `10.003333333333333`.
 
 [Aggregate API](https://pkg.go.dev/halogenhq.dev/halogen/widgets#StatAggregate).
 

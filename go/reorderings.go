@@ -9,12 +9,10 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
-	"go.laravel.com/event"
 	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -71,7 +69,7 @@ func (r *Resource[M, U]) reorder(req *web.Request) (bool, error) {
 	}
 	keys := input.Keys
 	changed := false
-	err = upload.InWriteTransaction(req, func(ctx context.Context) error {
+	err = db.Transaction(req, func(ctx context.Context) error {
 		found, err := r.scoped(ctx).WhereIn(r.routeKey, keys).LockForUpdate().Get(ctx)
 		if err != nil {
 			return err
@@ -147,7 +145,7 @@ func (r *Resource[M, U]) place(ctx context.Context, record *M, position int64) e
 		return err
 	}
 
-	return event.Dispatch(ctx, RecordUpdated{
+	return dispatchWrite(ctx, RecordUpdated{
 		Panel: panelOf(ctx), Resource: r.labels.Slug, Key: key, Actor: auth.ID(ctx),
 		Changes: []FieldChange{{Field: order.Column, Old: old, New: placed}},
 	})

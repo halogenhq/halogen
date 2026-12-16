@@ -282,6 +282,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
     } = transactions;
     let take_version = &version.take;
     let edit_action_write = &saving.edit_action_write;
+    let creates_itself = saving.creates_itself;
     quote! {
         impl #write_target {
             /// Creates a record from `input`, as the create page writes it, or an import's row with
@@ -332,7 +333,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         #mutate_before_create
                         #before_create
                         let record = ::halogen::macro_support::boxed(|| trace.write(create_record(form, scope, user, using))).await?;
-                        tenant_created(&record).await?;
+                        tenant_created(&record, #creates_itself || using.is_some()).await?;
                         #sync_create
                         #write_create_children
                         let #extended_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
@@ -340,7 +341,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         #add_child_changes
                         let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                         let key = key_value(&record)?;
-                        ::halogen::macro_support::dispatch(::halogen::events::RecordCreated {
+                        ::halogen::macro_support::dispatch_write(::halogen::events::RecordCreated {
                             panel,
                             resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
                             key,
@@ -353,7 +354,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         ::halogen::macro_support::boxed(|| saved(user, &record, scope, true)).await
                     })
                     .await;
-                    settle(files, saved.is_ok()).await?;
+                    files.settle(&saved).await;
                     saved
                 })
             }
@@ -427,7 +428,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         if !changes.is_empty() {
                             let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                             let key = key_value(&record)?;
-                            ::halogen::macro_support::dispatch(::halogen::events::RecordUpdated {
+                            ::halogen::macro_support::dispatch_write(::halogen::events::RecordUpdated {
                                 panel,
                                 resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
                                 key,
@@ -441,7 +442,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(::halogen::macro_support::boxed(|| saved(user, &record, scope, false)).await?))
                     })
                     .await;
-                    settle(files, updated.is_ok()).await?;
+                    files.settle(&updated).await;
                     updated
                 })
             }

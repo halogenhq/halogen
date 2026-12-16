@@ -12,7 +12,7 @@ use laravel::auth::Access;
 use laravel::routing::Router;
 
 pub(crate) use self::breadcrumbs::record_breadcrumbs;
-pub(crate) use self::form::{denial, has_committed, mounted_record, object, settle, unique_in};
+pub(crate) use self::form::{MountedRecord, denial, mounted_record, object, unique_in};
 pub use self::options::PageOptions;
 pub use self::record::RecordPage;
 pub(crate) use self::record::{AnyRecordPage, RecordFrame, Submitted};
@@ -28,6 +28,7 @@ use crate::PanelUser;
 use crate::cluster::ClusterInfo;
 use crate::form::FileRules;
 use crate::i18n::Label;
+use crate::model_database::transaction_on;
 use crate::navigation::{Badge, NavigationParent};
 use crate::resource::BoxFuture;
 use crate::schema::Icon;
@@ -137,7 +138,7 @@ pub(crate) fn transaction<'a, T: Send + 'a>(enabled: bool, write: BoxFuture<'a, 
     if !enabled {
         return write;
     }
-    Box::pin(laravel::db::transaction(async move |_| write.await))
+    Box::pin(async move { transaction_on(&laravel::db::default_connection()?, write).await })
 }
 
 pub(crate) trait AnyPage<U>: Send + Sync + 'static {

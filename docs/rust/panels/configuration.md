@@ -70,7 +70,7 @@ This `panel()` enables transactions and unsaved-change alerts. It imports `Redir
 
 ::include[../../../rust/examples/shop/docs/panels/src/configuration.rs#panels/configuration/2]{meta='title="src/admin/mod.rs"'}
 
-A resource can override the redirects. The transactions cover the pages' writes too: a schema page's submit, each page's header actions and a custom page's handlers. Versioned updates use a transaction to hold their row lock. Rolling back a write leaves external side effects in place.
+A resource can override the redirects. The transactions cover the pages' writes too: a schema page's submit, each page's header actions and a custom page's handlers. Versioned updates use a transaction to hold their row lock, and a save with file fields uses one to end its files as the record does, whatever the panel sets. Rolling back a write leaves external side effects in place.
 
 ## Files
 

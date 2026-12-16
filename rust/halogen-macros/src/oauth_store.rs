@@ -164,23 +164,26 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                     .order_by(#consents::created_at.desc())
                     .get()
                     .await?;
-                let mut connected = ::std::vec::Vec::with_capacity(rows.len());
-                for row in rows {
-                    let client = #clients::query()
-                        .filter(#clients::id.eq(::core::clone::Clone::clone(&row.oauth_client_id)))
-                        .first()
-                        .await?;
-                    if let #some(client) = client {
-                        let to_client = #to_client;
-                        connected.push(#oauth::ConnectedClient {
-                            client: to_client(client),
+                if rows.is_empty() {
+                    return #ok(::std::vec::Vec::new());
+                }
+                let keys: ::std::vec::Vec<_> =
+                    rows.iter().map(|row| ::core::clone::Clone::clone(&row.oauth_client_id)).collect();
+                let mut clients = #clients::query().filter(#clients::id.is_in(keys)).get().await?;
+                let to_client = #to_client;
+                // A user connects a client once, so each client answers one consent.
+                #ok(rows
+                    .into_iter()
+                    .filter_map(|row| {
+                        let client = clients.iter().position(|client| client.id == row.oauth_client_id)?;
+                        #some(#oauth::ConnectedClient {
+                            client: to_client(clients.swap_remove(client)),
                             grant: row.scopes.0,
                             issuer: row.issuer,
                             connected_at: row.created_at,
-                        });
-                    }
-                }
-                #ok(connected)
+                        })
+                    })
+                    .collect())
             }
 
             async fn revoke_consent(user: &#user, client: &str) -> ::laravel::Result<()> {

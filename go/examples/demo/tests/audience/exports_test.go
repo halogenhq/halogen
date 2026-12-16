@@ -73,6 +73,13 @@ func TestTheCommunityTeamExportsTheReadersSelectedForASponsorAsAWorkbook(t *test
 	download := admin.Get("/admin/forge/subscribers/exports/" + name).
 		AssertOK().
 		AssertDownload("subscribers.xlsx")
+	// A download that stops halfway goes on from where it stopped.
+	rest := admin.WithHeader("Range", "bytes=0-1").Get("/admin/forge/subscribers/exports/" + name).
+		AssertStatus(http.StatusPartialContent).
+		AssertDownload("subscribers.xlsx")
+	if rest.Body != "PK" {
+		t.Errorf("the workbook's first two bytes are %q", rest.Body)
+	}
 	workbook, err := excelize.OpenReader(bytes.NewReader([]byte(download.Body)))
 	if err != nil {
 		t.Fatal(err)

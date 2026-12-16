@@ -21,7 +21,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
-use crate::support::{forge, staff};
+use crate::support::{Queries, forge, names, staff};
 
 const MCP: &str = "http://localhost/admin/mcp";
 const ISSUER: &str = "http://localhost/admin";
@@ -582,6 +582,27 @@ async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Applica
             .assert_ok();
     }
     call(&app, &linh, access_token).await.assert_status(401);
+    Ok(())
+}
+
+#[laravel::test]
+async fn one_query_reads_the_clients_that_linh_connected(app: Application) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let (first, _) = connect(&app, &linh, "read").await;
+    let (second, _) = connect(&app, &linh, "read").await;
+    let clients = Queries::matching(|sql| names(sql, "halogen_oauth_clients"));
+
+    let connected = Oauth::<User>::of::<OauthClient>().connected_clients(&linh).await?;
+
+    let mut ids: Vec<&str> = connected
+        .iter()
+        .map(|connected| connected.client.client_id.as_str())
+        .collect();
+    ids.sort_unstable();
+    let mut expected = [first.as_str(), second.as_str()];
+    expected.sort_unstable();
+    assert_eq!(ids, expected);
+    assert_eq!(clients.count(), 1);
     Ok(())
 }
 
