@@ -111,6 +111,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.
 - Rust: an import that ends deletes the record of its rows before its files, so a prune finds what a stop between the two leaves.
 - Rust: `halogen:prune` keeps the discussion of a record whose key the messages hold in another case.
+- Rust: on the `sync` queue, a queued export or action ends though the browser left its request, which stopped it halfway.
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 - An action that opens after another shows none of what the first read of its record.
 - A poll or a prefetch never takes the toast of a save.

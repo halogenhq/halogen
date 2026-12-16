@@ -267,7 +267,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                 };
                 let start = ::laravel::workflow::Workflow::start(workflow).unique(import.unique_key());
                 let start = import.tokens().into_iter().fold(start, |start, token| start.claim(token));
-                match ::halogen::macro_support::on_own_task(start).await? {
+                match ::halogen::macro_support::enqueue(start).await? {
                     ::laravel::workflow::Started::Existing(_) => {
                         import.discard().await?;
                         ::core::result::Result::Err(::halogen::import::QueuedImport::already_running::<#user>().await?)

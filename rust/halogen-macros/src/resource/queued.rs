@@ -117,7 +117,7 @@ pub(super) fn queued(resource: &Ident, user: &syn::Path) -> Queued {
                         user: ::core::clone::Clone::clone(user),
                         run: ::core::clone::Clone::clone(&run),
                     });
-                let batch = ::halogen::macro_support::on_own_task(batch).await?;
+                let batch = ::halogen::macro_support::enqueue(batch).await?;
                 ::halogen::macro_support::follow_run(user, &run, batch).await?;
                 ::core::result::Result::Ok(batch)
             })
