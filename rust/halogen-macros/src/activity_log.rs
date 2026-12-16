@@ -138,14 +138,21 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             } else {
                 #user::query().filter(#user_meta.key.is_in(keys)).get().await?
             };
-            let mut sizes: ::std::collections::BTreeMap<::std::string::String, u64> =
-                ::std::collections::BTreeMap::new();
-            for batch in entries.iter().filter_map(|entry| entry.batch.as_deref()) {
-                if !sizes.contains_key(batch) {
-                    let size = #ident::query().filter(#ident::batch.eq(batch)).count().await?;
-                    sizes.insert(batch.to_owned(), size);
-                }
-            }
+            let batches: ::std::collections::BTreeSet<&str> =
+                entries.iter().filter_map(|entry| entry.batch.as_deref()).collect();
+            let sizes: ::std::collections::BTreeMap<::core::option::Option<::std::string::String>, i64> = if batches.is_empty() {
+                ::std::collections::BTreeMap::new()
+            } else {
+                #ident::query()
+                    .filter(#ident::batch.is_in(batches))
+                    .select_column(#ident::batch)
+                    .select((#ident::batch.expr(), #ident::batch.count().alias("size")))
+                    .group_by([#ident::batch])
+                    .get::<(::core::option::Option<::std::string::String>, i64)>()
+                    .await?
+                    .into_iter()
+                    .collect()
+            };
             ::core::result::Result::Ok(
                 entries
                     .into_iter()
@@ -155,7 +162,7 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
                             .iter()
                             .find(|user| ::core::option::Option::Some(#user_meta.key.get(user)) == entry.user_id.as_ref())
                             .cloned(),
-                        batch_size: entry.batch.as_ref().and_then(|batch| sizes.get(batch).copied()),
+                        batch_size: sizes.get(&entry.batch).and_then(|size| u64::try_from(*size).ok()),
                         origin: entry.origin.map(|origin| origin.0).unwrap_or_default(),
                         resource: entry.resource,
                         record_key: entry.record_key,
