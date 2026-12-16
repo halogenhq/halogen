@@ -1,4 +1,6 @@
-use laravel::db::{self, AfterCommitError, AssertSqlSafe, Condition, Connection, Driver, Expr, Value, col, raw};
+use laravel::db::{
+    self, AfterCommitError, AssertSqlSafe, Condition, Connection, DatabaseError, Driver, Expr, Value, col, raw,
+};
 use laravel::model::Model;
 
 use crate::macro_support::pinned;
@@ -78,6 +80,16 @@ pub fn text_matches<M: Model>(column: &str, term: &str, folded: bool, mode: Sear
         }
         (Driver::Postgres | Driver::MySql | Driver::MariaDb, false) => col(column).like_case_sensitive(pattern),
     })
+}
+
+/// Whether a write failed with `error` because another transaction took its unique key since this one read it.
+pub fn lost_race(error: &laravel::Error) -> bool {
+    // MariaDB refuses a key newer than the transaction's snapshot with its error 1020, not as a duplicate.
+    db::is_unique_violation(error)
+        || error
+            .downcast_ref::<DatabaseError>()
+            .and_then(DatabaseError::as_server_error)
+            .is_some_and(|server| server.mysql_errno == Some(1020))
 }
 
 /// Runs `write` in a transaction on `M`'s connection when `enabled`, so that the queries of the

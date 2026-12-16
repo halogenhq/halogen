@@ -539,7 +539,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ::halogen::relation_manager::ManagerAction::Attach => {
                     allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
                     #attach_call(scope.owner, &record #join_values).await.map_err(|error| {
-                        if !entry.allows_duplicates() && ::halogen::relation_manager::attached_since(&error) {
+                        if !entry.allows_duplicates() && ::halogen::macro_support::lost_race(&error) {
                             invalid()
                         } else {
                             error

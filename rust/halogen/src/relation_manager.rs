@@ -41,7 +41,6 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use laravel::db::{DatabaseError, is_unique_violation};
 use laravel::str::Str;
 use laravel::validation::{Rule, Rules};
 use serde::{Deserialize, Serialize};
@@ -181,16 +180,6 @@ pub trait BoundRelation<U>: Resource<U> {
     /// of the manager's records as [`index`](crate::ResourceReads::index) gives them, rendered as
     /// the columns show them, with one query.
     fn add_join_rows<'a>(&'a self, user: &'a U, records: &'a mut Value) -> BoxFuture<'a, ()>;
-}
-
-/// Whether an attach failed with `error` because another transaction has attached the record since this one read it.
-pub fn attached_since(error: &laravel::Error) -> bool {
-    // MariaDB refuses a key newer than the transaction's snapshot with its error 1020, not as a duplicate.
-    is_unique_violation(error)
-        || error
-            .downcast_ref::<DatabaseError>()
-            .and_then(DatabaseError::as_server_error)
-            .is_some_and(|server| server.mysql_errno == Some(1020))
 }
 
 /// The route keys of the records of `page`, a page of a list's records as
