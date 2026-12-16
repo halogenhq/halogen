@@ -405,6 +405,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
   - `gofmt`, `go vet`, golangci-lint and govulncheck are clean, and every exported name has a doc comment that starts with its name, as pkg.go.dev shows it;
   - the module's zip holds no example (`go/examples/*` stay nested modules) and its embedded copies (`go/react/dist`, `go/vue/dist`, `go/svelte/dist`, `go/lang/en.json`, `go/schema/contract/v1`) equal their sources at the tagged commit;
   - `.craft.yml` gains the second `github` target (`id: go`, `tagPrefix: go/v`, `tagOnly: true`), so `craft publish` tags `go/vX.Y.Z` on the commit of `vX.Y.Z`, and the release's `CHANGELOG.md` section describes the Go module's first release;
+  - each official plugin's `release.yml` gets back the template's `go` job and its Go steps in `check`, which P66's plugins leave out until this tag, and its next release tags its module `go/vX.Y.Z`, requiring Halogen's first Go version;
   - `go/README.md`, AGENTS.md and the Go skills describe the tagged module and how a host requires it by version, and the Go edition's docs are served at the release's version;
   - the tag is cut only on green CI and never moved; a bad Go version is retracted with a `retract` directive in the next release's `go.mod`.
 - **Which release:** the first product release after this task, 1.0 if P70 is done before P21 publishes it, otherwise the next 1.x minor; from then every release tags Go with the same number (D8).

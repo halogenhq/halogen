@@ -359,8 +359,6 @@ jobs:
       - run: cargo test -p halogen-shop --test docs_pages --profile ci --locked
         working-directory: rust
 
-  # The crate that `make:halogen-plugin --crate --migration --element` writes from Shop's console, outside the
-  # workspace, on this commit's halogen and halogen-react: what `halogenhq/plugin-template` holds for a fixed name.
   e2e:
     needs: frontend
     if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'e2e')

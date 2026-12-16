@@ -1,4 +1,4 @@
-name: ci
+name: go
 
 on:
   pull_request:
@@ -14,14 +14,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    working-directory: go
+
 jobs:
   # The Go module's formatting, vet, golangci-lint and the Go vulnerability database's advisories against its
   # dependencies, on each change and each week, at the linters' versions that Halogen's own CI runs.
   lint:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: go
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,43 +40,3 @@ jobs:
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 {{ test_job }}
-  # The bundle in go/dist, which the module embeds: {{ bundle_check }}.
-  bundle:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ui
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
-      - run: npm ci{{ frontend_steps }}
-
-  # The stylesheets' colors, each read from a design token, by `stylelint.config.mjs`. A plugin without one passes.
-  styles:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-      - run: npx --yes stylelint@18.2.0 --allow-empty-input '**/*.css'
-
-  # The workflows themselves, for the injections and excessive permissions that zizmor finds.
-  zizmor:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2

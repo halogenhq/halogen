@@ -25,39 +25,41 @@ Generate a maintenance banner with a custom element. `--repository` is required,
 laravel make:halogen-plugin MaintenanceBanner --module --element --repository https://github.com/acme/halogen-maintenance-banner
 ```
 
-The package and its release files are in `packages/halogen-maintenance-banner`.
+The command writes a repository in `packages/halogen-maintenance-banner`, with the module in `go/`.
 
-| File | Purpose |
+| Path | Purpose |
 |---|---|
 | `go/go.mod` | Module path, Go version and the version of Halogen that generated it |
 | `go/plugin.go` | Plugin, settings, installation and embedded module |
-| `go/dist/` | Files embedded by the module |
-| `go/resources/js/halogen/` | JSON Schema for the notice props with `--element` |
 | `go/plugin_test.go` | Conformance and application tests |
-| `ui/` | Private `package.json` with the frontend build or test scripts |
-| `README.md`, `CHANGELOG.md`, `LICENSE` | Installation, compatibility, release history and the MIT license |
+| `go/dist/`, `go/resources/js/` | Copies of what `ui/` builds: the files that the module embeds and the props schemas |
+| `go/README.md` | Installation and compatibility, for pkg.go.dev |
+| `ui/` | The frontend: the sources in `src/`, the props schemas in `resources/`, and a private `package.json` with the build and test scripts |
+| `README.md`, `CHANGELOG.md`, `LICENSE` | The table of editions, the release history and the MIT license |
 | `stylelint.config.mjs` | The rule that refuses a literal color |
-| `.github/workflows/` and `.github/dependabot.yml` | Checks, the directory's compatibility check, the release workflow and dependency updates |
+| `.github/` | The checks of each part, the directory's compatibility check, the release workflow and dependency updates |
 
-For a plugin that stores records, include `--migration`. This command generates a separate Link Checker module.
+For a plugin that stores records, include `--migration`. This command generates a separate Link Checker plugin.
 
 ```shell
 laravel make:halogen-plugin LinkChecker --module --element --migration --repository https://github.com/acme/halogen-link-checker
 ```
 
-| File | Addition |
+| Path | Addition |
 |---|---|
 | `go/migrations/<timestamp>_create_link_checker_table.go` | Table definition with engine-specific collation |
 | `go/migrations/migrations.go` | `All`, the list of the plugin's migrations |
 | `go/plugin.go` | Migrations added in `Install` |
 | `go/plugin_test.go` | The MySQL driver beside SQLite's and PostgreSQL's |
-| `.github/workflows/ci.yml` | Exercises SQLite, PostgreSQL, MySQL and MariaDB |
+| `.github/workflows/go.yml` | Exercises SQLite, PostgreSQL, MySQL and MariaDB |
 
-For local development, run the printed `go mod edit -replace` command and `go mod tidy`, then list `maintenancebanner.New[models.User]()` in the panel's `Plugins`. Put the package at the root of its own repository to run the generated workflows.
+For local development, run the printed `go mod edit -replace` command and `go mod tidy`, then list `maintenancebanner.New[models.User]()` in the panel's `Plugins`. The generated workflows run once the directory is a repository of its own.
+
+The [plugin template](https://github.com/halogenhq/plugin-template) holds what the command writes in both editions for a plugin named Example. Read it to see the whole repository and its workflows at work. Start your own plugin with the command, which writes your names in the place of Example's throughout.
 
 ## Lay out the module [#lay-out-the-crate]
 
-The [Redirects plugin](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/plugins/redirects/README.md) shows how a module with its own model keeps its source files, assets and tests. In a repository of its own, with the generator's layout, it holds:
+`make:halogen-plugin` writes the same layout in Laravel for Rust's edition, with the crate in `rust/`. A plugin of both editions is one repository with one frontend:
 
 ```text
 halogen-redirects/
@@ -67,17 +69,25 @@ halogen-redirects/
 │   ├── model.go, resource.go     its model, policy and resource
 │   ├── redirects_test.go         its tests and their fixture migrations
 │   ├── migrations/               the plugin's tables
-│   ├── dist/                     the modules and the compiled stylesheet, embedded
-│   └── resources/js/halogen/     its components' props schemas
+│   ├── dist/                     a copy of the built modules, embedded
+│   ├── resources/js/halogen/     a copy of the props schemas
+│   └── README.md
+├── rust/                         the crate, where the plugin has one
 ├── ui/
-│   ├── package.json
+│   ├── src/                      the modules' sources
 │   ├── css/redirects.css         the stylesheet's source
-│   └── tests/elements.test.ts    its custom elements against the element contract
+│   ├── resources/js/halogen/     the components' props schemas
+│   ├── tests/elements.test.ts    the custom elements against the element contract
+│   └── package.json
 ├── README.md, CHANGELOG.md
 └── LICENSE
 ```
 
-An application downloads the module in `go/` and nothing of `ui/`. Keep [migrations](#ship-the-plugins-tables), `dist/` and the props schemas in it, and [stylesheet sources](#style-the-plugins-elements) in `ui/`.
+To add the Rust edition, generate it under the same name in a Laravel for Rust application and lay its files over yours. `rust/` and `.github/workflows/rust.yml` are new files. The README, `ui/package.json`, `dependabot.yml`, `compatibility.yml` and `release.yml` each name every edition, so add the other edition's lines to them. The generators write every other file the same.
+
+An application downloads the module in `go/` and the repository's license, and nothing of `ui/`. Keep [migrations](#ship-the-plugins-tables) in `go/` and [stylesheet sources](#style-the-plugins-elements) in `ui/`.
+
+The [Redirects plugin](https://github.com/halogenhq/halogen/blob/main/go/examples/demo/plugins/redirects/README.md) shows a plugin module with a model of its own, inside Halogen's repository.
 
 ## Name the module [#name-the-crate]
 
@@ -87,7 +97,7 @@ Use the module's name with a leading `halogen-` removed for both `ID` and the em
 
 ## Version the module and its bundle [#version-the-crate-and-its-bundle]
 
-Follow Semantic Versioning and record releases in `CHANGELOG.md`. Keep `ID` stable. `halogen:doctor` reads the installed release from the build information that Go records in the binary, so the plugin declares no version of its own.
+Follow Semantic Versioning and record releases in `CHANGELOG.md`. Every edition has the same version. Keep `ID` stable. `halogen:doctor` reads the installed release from the build information that Go records in the binary, so the plugin declares no version of its own.
 
 The browser files implement one schema version. Return that integer from `Schema` and give it to each module's `Schema` call. A mismatch stops startup.
 
@@ -97,12 +107,12 @@ the maintenance-banner plugin (*maintenancebanner.Plugin[shop/models.User]) was 
 
 Rebuilding Go alone leaves prebuilt JavaScript unchanged. Rebuild and verify the browser files before changing their schema version.
 
-Stay below `v1.0.0` while your module requires an untagged Halogen, whose public API may change in any commit. Say in the README which Halogen version each release of yours was tested on, as `go list -m halogenhq.dev/halogen` prints it, and which Laravel minor that version runs on.
+Stay below `v1.0.0` while your module requires an untagged Halogen, whose public API may change in any commit. Say in the module's README which Halogen version each release of yours was tested on, as `go list -m halogenhq.dev/halogen` prints it.
 
-```md {title="README.md"}
-| github.com/acme/halogen-maintenance-banner/go | halogenhq.dev/halogen | go.laravel.com |
-|---|---|---|
-| v0.1.0 | v0.0.0-20261216213021-4bf327af4907 | 0.4 |
+```md {title="go/README.md"}
+| github.com/acme/halogen-maintenance-banner/go | halogenhq.dev/halogen |
+|---|---|
+| v0.1.0 | v0.0.0-20261216213021-4bf327af4907 |
 ```
 
 ## Make it a plugin of any panel
@@ -155,15 +165,17 @@ Document the optional constraint for consumers. Test it against a fixture table 
 
 ## Package the browser assets
 
-With `--element`, implement [the custom element](../../shared/custom-elements.md) in plain JavaScript. Register `MaintenanceBannerNotice`. Include `maintenance-banner.js`, its relative imports and `maintenance-banner.css` under `go/dist/`. Every renderer can load that module.
+`ui/` is the one source of the frontend. `npm run build` copies its output into `go/dist/` and the props schemas into `go/resources/js/`, and the `ui` workflow fails when a copy differs from what `ui/` builds. Edit the sources, run the build and commit both.
 
-For renderer components, the generator uses the renderer's `extensions.vite.config` template for `ui/vite.config.ts`. Follow the printed dependency commands. In `ui/`, `npm run build` bundles `src/maintenance-banner.ts` into `go/dist/maintenance-banner.js`. Ship every emitted chunk and keep the [import map dependencies](../../shared/asset-module-contract.md) external.
+With `--element`, implement [the custom element](../../shared/custom-elements.md) in plain JavaScript, which needs no bundler. Register `MaintenanceBannerNotice`. Include `maintenance-banner.js`, its relative imports and `maintenance-banner.css` under `ui/src/`. Every renderer can load that module.
+
+For renderer components, the generator uses the renderer's `extensions.vite.config` template for `ui/vite.config.ts`. Follow the printed dependency commands. `npm run build` bundles `ui/src/maintenance-banner.ts` into `ui/dist/` and copies every emitted chunk. Keep the [import map dependencies](../../shared/asset-module-contract.md) external. `npm run watch -- --outDir ../go/dist` bundles into the module on each change.
 
 The generated module names its renderer by ID, as `halogen.RendererID("react")`, and only the tests import the renderer's package. An application on another renderer installs the plugin without linking it. Offer custom elements beside it, and [that application's panel](../extending/asset-modules.md#targets) loads those.
 
 Keep `package.json` private when the module supplies everything. Publish to npm if applications import your frontend code directly. Declare compatible core and renderer peer dependencies and release the package alongside the module.
 
-If you support both editions, build the frontend once and embed it in each package. Keep IDs, settings, component names, schema versions and major and minor release numbers aligned.
+With both editions, `npm run build` copies the same files into each. Keep IDs, settings, component names and schema versions aligned.
 
 ## Style the plugin's elements
 
@@ -171,23 +183,26 @@ Compile the plugin's CSS independently of the application. `@halogenhq/core/plug
 
 ```css {title="ui/css/maintenance-banner.css"}
 @import '@halogenhq/core/plugin.css';
-@source '../../go/dist/*.js';
+@source '../src/*.js';
 ```
 
-Build the file named by `Stylesheets` in the banner module.
+Build the file named by `Stylesheets` in the banner module beside the elements, then copy them.
 
 ```shell
 cd ui
-npx @tailwindcss/cli -i css/maintenance-banner.css -o ../go/dist/maintenance-banner.css --minify
+npx @tailwindcss/cli -i css/maintenance-banner.css -o src/maintenance-banner.css --minify
+npm run build
 ```
 
-The `styles` job of the generated CI refuses a literal color in a rule, so the panel's colors and its dark mode reach the plugin's parts. Read a [token](../../shared/design-tokens.md) with `var()`, mix tokens with `color-mix()`, or put your own color in a custom property that has a value for each mode.
+Put the first command in front of the `build` script in `ui/package.json`, so CI builds the stylesheet before it compares the copies.
+
+The `styles` job of the `ui` workflow refuses a literal color in a rule, so the panel's colors and its dark mode reach the plugin's parts. Read a [token](../../shared/design-tokens.md) with `var()`, mix tokens with `color-mix()`, or put your own color in a custom property that has a value for each mode.
 
 The output includes the utilities your files use and reads the panel's token values for each mode and density. The panel and theme utilities take priority over the plugin's layer. See [Styling a plugin](../extending/asset-modules.md#styling-a-plugin).
 
 ## Ship the bundle in the module [#ship-the-bundle-in-the-crate]
 
-Commit the built files in the plugin repository. The Go module proxy serves the files that git tracks under `go/` at the release's tag, and an application builds nothing, so a file that isn't committed, or that `.gitignore` leaves out, never reaches it. Check the list for source, `dist/`, `resources/` and, for a plugin with tables, `migrations/`.
+Commit the copies in the plugin repository. The Go module proxy serves the files that git tracks under `go/` at the release's tag, and an application builds nothing, so a file that isn't committed, or that `.gitignore` leaves out, never reaches it. Check the list for source, `dist/`, `resources/` and, for a plugin with tables, `migrations/`.
 
 ```shell
 git ls-files go
@@ -243,21 +258,19 @@ Run `npm test` in `ui/` for `tests/elements.test.ts`. It uses `runPluginElements
 
 ## Check each change in CI
 
-The generated workflows run on pull requests, pushes to `main` and a weekly schedule. `ci.yml` holds these jobs:
+The generated workflows run on pull requests and pushes to `main`. `go.yml` and `compatibility.yml` run each week as well.
 
-| Job | Checks |
-|---|---|
-| `lint` | Formatting, `go vet`, golangci-lint and the Go vulnerability database with `govulncheck` |
-| `test` | Feature and conformance tests across the database matrix |
-| `bundle` | Renderer output rebuilt and compared with what git tracks of `go/dist`, which is what the module's zip holds, or element tests |
-| `styles` | Stylesheets without a literal color, by `stylelint.config.mjs` |
-| `zizmor` | Workflow permissions and injection risks |
+| Workflow | Job | Checks |
+|---|---|---|
+| `go.yml` | `lint` | Formatting, `go vet`, golangci-lint and the Go vulnerability database with `govulncheck` |
+| | `test` | Feature and conformance tests across the database matrix |
+| `ui.yml` | `build` | Element tests, and each edition's copies, as git tracks them, against what `ui/` builds |
+| | `styles` | Stylesheets without a literal color, by `stylelint.config.mjs` |
+| `zizmor.yml` | `zizmor` | Workflow permissions and injection risks |
 
-The matrix runs SQLite in memory and a service container for PostgreSQL 19. With migrations it adds MySQL 9.7 and MariaDB 12.3, and each job selects its own image and `DATABASE_URL`.
+The matrix runs SQLite in memory and a service container for PostgreSQL 19. With migrations it adds MySQL 9.7 and MariaDB 12.3, and each job selects its own image and `DATABASE_URL`. The workflows pin actions by commit and Dependabot proposes updates.
 
-For compiled CSS, add the stylesheet build to `bundle` before its check, which then fails on a stylesheet that isn't committed as the build writes it. The workflows pin actions by commit and Dependabot proposes updates.
-
-`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from `ci.yml`, whose result it leaves alone. The check takes the Halogen version that `go.mod` requires, and each later release that is compatible and not retracted. On each one it boots an application with the plugin, runs the conformance check on each renderer and opens the panel's home. While Halogen has no release, that is the required version alone, so a change on its `main` branch shows once you raise the requirement.
+`compatibility.yml` calls [the plugin directory's own check](https://github.com/halogenhq/plugins#check-a-plugin-in-its-own-ci), apart from the other workflows, whose results it leaves alone. The check takes the Halogen version that `go.mod` requires, and each later release that is compatible and not retracted. On each one it boots an application with the plugin, runs the conformance check on each renderer and opens the panel's home. While Halogen has no release, that is the required version alone, so a change on its `main` branch shows once you raise the requirement.
 
 The directory runs the same check on a listed plugin, so a failure here shows before it reaches your listing.
 
@@ -282,16 +295,20 @@ The check's database has no table but the plugin's, so let that resource answer 
 
 ## Publish
 
-Document installation, panel setters, environment variables and the versions that you tested in the README. List editions and renderers. Include any required user interface and application-owned foreign key migration. See [Install and configure a plugin](install.md) for what consumers need.
+Document installation, panel setters, environment variables and the versions that you tested in the module's README. List editions and renderers. Include any required user interface and application-owned foreign key migration. See [Install and configure a plugin](install.md) for what consumers need.
 
-A Go module has no registry to upload to. The module lives in `go/`, so its version is a tag with that prefix.
+A Go module has no registry to upload to: its version is a tag. Tag the plugin's version, which releases every edition:
 
 ```shell
-git tag go/v0.1.0
-git push origin go/v0.1.0
+git tag v0.1.0
+git push origin v0.1.0
 ```
 
-The tag runs the generated `release.yml`, which asks the Go module proxy for the version and needs no token. pkg.go.dev then lists it. The release can require Halogen's pseudo-version, and an application installs it with `go get github.com/acme/halogen-maintenance-banner/go`. The proxy keeps a version once it has served it, so fix a bad release with a higher version and a `retract` directive in its `go.mod`, and never move a tag.
+The `check` job of `release.yml` stops the release unless `CHANGELOG.md` has a section of the version and every package builds. The `go` job then tags the module `go/v0.1.0` on the same commit, since the module lives in `go/`, and asks the Go module proxy for it. It needs no token of yours. pkg.go.dev then lists the version. In a plugin of both editions, the `rust` job publishes the crate to crates.io.
+
+The jobs of the editions don't wait for each other. When one fails after `check`, run it again, so the editions stay at one version.
+
+The release can require Halogen's pseudo-version, and an application installs it with `go get github.com/acme/halogen-maintenance-banner/go`. The proxy keeps a version once it has served it, so fix a bad release with a higher version and a `retract` directive in its `go.mod`, and never move a tag.
 
 From v2, Go wants the major version in the module path, such as `github.com/acme/halogen-maintenance-banner/go/v2`.
 
