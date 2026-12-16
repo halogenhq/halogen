@@ -134,3 +134,89 @@ jobs:
         run: >-
           cargo nextest run --manifest-path examples/shop/docs/upgrade/Cargo.toml --cargo-profile ci --locked
           --no-fail-fast --test-threads 1
+
+  # Where a test's 2 MiB stack goes: each frame of an overflow, with its size.
+  stack:
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: tests
+          save: 'false'
+      - run: sudo apt-get update -q && sudo apt-get install -yq gdb
+      - run: cargo test -p halogen-demo --test posts --test staff --test audience --profile ci --no-run --locked
+      - run: |
+          cat > "$RUNNER_TEMP/frames.py" <<'PY'
+          import gdb
+
+          gdb.execute("set pagination off")
+          gdb.execute("set backtrace limit 4000")
+          gdb.execute("run")
+          frame, frames = gdb.newest_frame(), []
+          while frame is not None:
+              try:
+                  frames.append((int(frame.read_register("rsp")), frame.name() or "?"))
+                  frame = frame.older()
+              except gdb.error as error:
+                  print("stopped:", error)
+                  break
+          print("FRAMES", len(frames), "BYTES", frames[-1][0] - frames[0][0])
+          for index in range(len(frames) - 1):
+              size = frames[index + 1][0] - frames[index][0]
+              if size >= 2048:
+                  print(f"{index:5} {size:8} {frames[index][1][:260]}")
+          PY
+          measure() {
+            echo "::group::$1 $2"
+            binary=$(find target/ci/deps -maxdepth 1 -name "$1-*" -type f -executable | head -1)
+            (cd examples/demo && CARGO_MANIFEST_DIR="$PWD" timeout 300 gdb -batch -x "$RUNNER_TEMP/frames.py" \
+              --args "../../$binary" --exact "$2" --nocapture --test-threads 1) || true
+            echo "::endgroup::"
+          }
+          measure posts actions::changing_the_author_writes_it_and_dispatches_action_ran
+          measure posts crud::posts_are_updated_through_the_model_hooks_under_policy
+          measure staff form::the_password_section_saves_alone
+          measure staff list::staff_are_deleted_one_by_one_or_from_the_selection
+          measure audience export::only_the_member_who_exported_the_list_gets_its_workbook
+          measure audience subscribers::the_selected_readers_are_emailed_once_as_blind_copies
+
+  # The HTTP case that the port adds is Go's as well.
+  go-cases:
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DATABASE_URL: 'sqlite::memory:'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+      - uses: ./.github/actions/setup-go
+      - run: go test ./tests/conformance
+        working-directory: go/examples/demo
