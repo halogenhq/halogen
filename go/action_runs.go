@@ -641,7 +641,16 @@ func (pg *resourcePages[U]) delete(r *web.Request, trace trace, record any) *web
 		return web.Fail(err)
 	}
 
-	return pg.redirect(r, "index", "")
+	return pg.leaveRecord(r)
+}
+
+func (pg *resourcePages[U]) leaveRecord(r *web.Request) *web.Response {
+	list, err := pageURL(r, pg.resource, "index", "")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(keepListQuery(list, r.Referer()))
 }
 
 func (pg *resourcePages[U]) withEditWrite(r *web.Request) *web.Request {
@@ -748,7 +757,26 @@ func (p *Panel[U]) respondSending(r *web.Request, result *bind.Result, send func
 		return web.Back()
 	}
 
-	return web.Redirect(result.Redirect)
+	return web.Redirect(keepListQuery(result.Redirect, r.Referer()))
+}
+
+// A run that leads to the list that it started on keeps what the list showed, but the modal that it ran from. The
+// redirect keeps its own path, so a forged Referer can't lead elsewhere.
+func keepListQuery(to, referer string) string {
+	list, listErr := url.Parse(to)
+	page, err := url.Parse(referer)
+	if listErr != nil || err != nil || page.EscapedPath() != list.RequestURI() {
+		return to
+	}
+	query := slices.DeleteFunc(strings.Split(page.RawQuery, "&"), func(pair string) bool {
+		name, _, _ := strings.Cut(pair, "=")
+		return name == "" || name == "create" || name == "edit"
+	})
+	if len(query) == 0 {
+		return to
+	}
+
+	return to + "?" + strings.Join(query, "&")
 }
 
 // toastOf returns nil unless the run did part of its work, so that its own toast shows.

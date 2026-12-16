@@ -55,3 +55,27 @@ func TestARunThatLeadsWhereThePanelDoesntLinkFails(t *testing.T) {
 		}
 	}
 }
+
+func TestARedirectToTheListKeepsTheQueryOfTheListItCameFrom(t *testing.T) {
+	const list = "http://localhost/admin/posts"
+	for referer, want := range map[string]string{
+		"http://localhost/admin/posts?page=2":           list + "?page=2",
+		"https://app.test/admin/posts?search=a#top":     list + "?search=a",
+		"/admin/posts?tab=pending&search=a":             list + "?tab=pending&search=a",
+		"http://localhost/admin/posts?search=a&edit=12": list + "?search=a",
+		"http://localhost/admin/posts?create=1":         list,
+		"http://localhost/admin/posts":                  list,
+		"http://localhost/admin/posts?":                 list,
+		"http://localhost/admin/posts/1/edit?tab=2":     list,
+		"http://localhost/admin/posts-archive?page=2":   list,
+		"http://localhost?admin/posts":                  list,
+		"":                                              list,
+	} {
+		if got := keepListQuery(list, referer); got != want {
+			t.Errorf("a run from %q leads to %q, want %q", referer, got, want)
+		}
+	}
+	if got := keepListQuery(list+"?tab=mine", "/admin/posts?page=2"); got != list+"?tab=mine" {
+		t.Errorf("a run that leads to a query of its own leads to %q", got)
+	}
+}
