@@ -45,6 +45,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 	// The browser fetches the manifest without the user's cookies.
 	route.Get(p.path+"/manifest.webmanifest", p.showManifest).Name("halogen." + p.id + ".manifest")
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
+		route.Fallback(func(*web.Request) *web.Response { return web.Abort(http.StatusNotFound) })
 		// What a guest uses, the login page's form among them.
 		open := route.Without(panelsession.Ended{})
 		// A guest switches the language of the login page too.

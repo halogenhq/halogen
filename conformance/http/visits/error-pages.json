@@ -1,0 +1,54 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An error page keeps the panel's shell: a viewer is refused a post's edit page, whose sidebar then loads The Forge's badges as any page's does, a title that doesn't exist has no badge, and a page that the panel doesn't have is the panel's own 404.",
+    "persona": "viewer",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/1/edit" },
+            "response": {
+                "status": 403,
+                "component": "Halogen/Error",
+                "props": { "error": { "status": 403, "message": "$any" }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/1/edit",
+                "partial": { "component": "Halogen/Error", "only": ["navigationBadges"] }
+            },
+            "response": {
+                "status": 403,
+                "component": "Halogen/Error",
+                "props": {
+                    "navigationBadges": { "/admin/forge/comments": { "label": "$any", "color": "warning" }, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/nope" },
+            "response": {
+                "status": 404,
+                "component": "Halogen/Error",
+                "props": { "error": { "status": 404, "message": "$any" }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/nope",
+                "partial": { "component": "Halogen/Error", "only": ["navigationBadges"] }
+            },
+            "response": { "status": 404, "component": "Halogen/Error", "props": { "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/nope" },
+            "response": {
+                "status": 404,
+                "component": "Halogen/Error",
+                "props": { "error": { "status": 404, "message": "$any" }, "$etc": true }
+            }
+        }
+    ]
+}

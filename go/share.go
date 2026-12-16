@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"maps"
+	"net/http"
 	"slices"
 	"strconv"
 
@@ -92,6 +93,10 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	if member && p.hasLazyHookProps() {
 		page := p.hookPage(r.URL.Path, cmp.Or(base, p.path))
 		props["renderHookProps"] = inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
+			ctx, open, err := p.openPage(ctx, r, logged)
+			if err != nil || !open {
+				return map[string]jsontext.Value{}, err
+			}
 			return p.renderHookProps(ctx, page)
 		})
 	}
@@ -101,6 +106,10 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	}
 	if hasBadges {
 		badges := inertia.Optional(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
+			ctx, open, err := p.openPage(ctx, r, logged)
+			if err != nil || !open {
+				return map[string]schema.NavigationBadge{}, err
+			}
 			return p.shell.badges(ctx, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
 		})
 		if props["navigationBadges"], err = p.liveBadges(r, badges); err != nil {
@@ -109,6 +118,27 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	}
 
 	return props, nil
+}
+
+// Inertia renders an error page from the request that it received, so what the page asks for later enters the panel and
+// the URL's tenant here. It is false under a tenant that the user may not access.
+func (p *Panel[U]) openPage(ctx context.Context, r *web.Request, user *U) (context.Context, bool, error) {
+	if ctx.Value(panelKey{}) != nil {
+		return ctx, true, nil
+	}
+	ctx = context.WithValue(ctx, panelKey{}, requestPanel(p))
+	if p.tenancy == nil || p.isOutsideTenant(r) {
+		return ctx, true, nil
+	}
+	current, err := p.tenancy.identify(r, user)
+	switch {
+	case err == nil:
+		return p.withTenant(ctx, current), true, nil
+	case web.StatusOf(err) == http.StatusNotFound:
+		return ctx, false, nil
+	}
+
+	return ctx, false, err
 }
 
 type panelShell[U auth.Authenticatable] struct {

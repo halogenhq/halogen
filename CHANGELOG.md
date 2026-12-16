@@ -181,6 +181,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A visit that changes the address alone, such as a sort in the browser or a modal that closes, holds when a reload's answer lands at the same time.
 - Go: a logout from a page under a tenant logs the user out, where it answered `405`.
 - Go: the sidebar stays collapsed after a reload in a panel that doesn't set its `Sidebar`.
+- Go: an error page under a tenant loads the sidebar's badges and the render hooks' props, where the reload failed and the panel showed the server's error in a frame.
+- Go: an address under the panel's path that has no page answers the panel's own 404 page, where it answered the application's.
 
 ## [0.4.0] - 2026-12-16
 
