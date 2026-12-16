@@ -167,7 +167,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
     let bulk_items = bulk_items(
         context,
         quote!(true),
-        quote!(trace.write(run.run(user, &mut record)).await?;),
+        quote!(trace.write(run.run(user, record)).await?;),
         title_name,
         RunReport {
             version: quote!(current_version(resource, record)),
@@ -433,59 +433,93 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
 
         #narrow_items
 
-        /// Runs `action` on `record`, which the user may run it on, and dispatches `ActionRan` on
-        /// `slug`, the resource's path, which a nested resource's names under its parent record,
-        /// with what the action changed in the form's columns, keeping the version that the run left
-        /// the record at for an undoable run's undo. The files that the run stored settle as a
-        /// save's do.
-        async fn run_record_action(
-            resource: &#resource,
-            slug: &str,
-            user: &#user,
-            action: &::halogen::action::RecordAction<#resource>,
-            record: &mut ResourceModel,
-            input: Map<String, Value>,
-            relationships: &::halogen::action::Relationships<'_, #user>,
-        ) -> ::laravel::Result<::halogen::ActionResult> {
-            let before = ::core::clone::Clone::clone(&*record);
-            // `DeleteAction::delete_with` deletes through the resource's path, with the action's write.
-            let (result, files) = match action.replaced_delete() {
-                ::core::option::Option::Some(using) => {
-                    ::halogen::macro_support::boxed(|| {
-                        delete_record(slug, user, ::core::clone::Clone::clone(&*record), ::core::option::Option::Some(using))
-                    })
-                    .await?;
-                    (
-                        ::halogen::action::DeleteAction::deleted::<#resource>().await?,
-                        ::halogen::form::StoredFiles::default(),
-                    )
-                }
-                ::core::option::Option::None => {
-                    ::halogen::macro_support::boxed(|| action.run(user, record, input, relationships)).await?
-                }
-            };
-            // A download action's first request checked the run, which its link makes.
-            if result.is_pending_download() {
-                return ::core::result::Result::Ok(result);
+        /// A record action's run as the engine drives it: the typed action, with the user who runs
+        /// it, behind the record that the engine reads.
+        struct ActionRun<'a> {
+            resource: &'a #resource,
+            user: &'a #user,
+            action: &'a ::halogen::action::RecordAction<#resource>,
+            relationships: ::halogen::action::Relationships<'a, #user>,
+            related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
+        }
+
+        impl ::halogen::macro_support::RecordRun for ActionRun<'_> {
+            fn name(&self) -> &str {
+                self.action.name()
             }
-            let ran = async {
-                let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
-                let key = key_value(record)?;
-                ::halogen::macro_support::keep_undo_version(slug, &key, || current_version(resource, record))?;
-                ::halogen::macro_support::dispatch_write(::halogen::events::ActionRan {
-                    panel,
-                    resource: ::std::string::String::from(slug),
-                    key,
-                    actor,
-                    origin,
-                    action: action.name().into(),
-                    changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
+
+            fn authorize<'a>(&'a self, record: &'a ::halogen::ErasedRecord<'a>) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move { self.action.authorize(self.user, record.downcast_ref()?).await })
+            }
+
+            fn throttle<'a>(&'a self, key: &'a str) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(self.action.throttle(self.user, &self.resource.labels.slug, key))
+            }
+
+            fn replicate<'a>(
+                &'a self,
+                record: &'a ::halogen::ErasedRecord<'a>,
+            ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ::halogen::ActionResult>> {
+                let replica = self.action.replica()?;
+                // The copy is created as the create page creates a record, from the values of the
+                // record's edit page, with the create's own transaction and `RecordCreated`.
+                ::core::option::Option::Some(::std::boxed::Box::pin(async move {
+                    let record: &ResourceModel = record.downcast_ref()?;
+                    let values = ::halogen::macro_support::record_object::<ResourceModel>(edit_record(self.resource, record)?)?;
+                    let input = replica.input(values, record);
+                    let writer = ::halogen::macro_support::Writing::new(self.user, self.related);
+                    let engine = self.resource.engine(::core::option::Option::Some(self.user));
+                    let form = &self.resource.form;
+                    let saved = ::halogen::macro_support::store(engine, writer, form, input, ::core::option::Option::None, false).await?;
+                    ::halogen::macro_support::replicated(self.resource, saved).await
+                }))
+            }
+
+            fn selected_records_field(&self) -> ::core::option::Option<&'static str> {
+                self.action.selected_records_field()
+            }
+
+            fn requires_version(&self) -> bool {
+                self.action.requires_version()
+            }
+
+            fn check_version<'a>(
+                &'a self,
+                sent: ::core::option::Option<&'a str>,
+                current: ::core::option::Option<&'a Value>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    let label = self.resource.labels.model_label.text();
+                    self.action.check_version(sent, current, &label).await
                 })
-                .await
             }
-            .await;
-            files.settle(&ran).await;
-            ran.map(|()| result)
+
+            fn run<'a>(
+                &'a self,
+                record: &'a mut ::halogen::ErasedRecord<'static>,
+                input: Map<String, Value>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, (::halogen::ActionResult, ::halogen::form::StoredFiles)> {
+                ::std::boxed::Box::pin(async move {
+                    let record: &mut ResourceModel = record.downcast_mut()?;
+                    // `DeleteAction::delete_with` deletes through the resource's path, with the action's write.
+                    match self.action.replaced_delete() {
+                        ::core::option::Option::Some(using) => {
+                            let slug = ::halogen::ResourceIdentity::<#user>::slug(self.resource);
+                            let deleted = ::core::clone::Clone::clone(&*record);
+                            delete_record(slug, self.user, deleted, ::core::option::Option::Some(using)).await?;
+                            ::core::result::Result::Ok((
+                                ::halogen::action::DeleteAction::deleted::<#resource>().await?,
+                                ::halogen::form::StoredFiles::default(),
+                            ))
+                        }
+                        ::core::option::Option::None => self.action.run(self.user, record, input, &self.relationships).await,
+                    }
+                })
+            }
+
+            fn written_by(&self) -> ::laravel::Result<(::std::string::String, Value, ::halogen::events::Origin)> {
+                ::halogen::macro_support::written_by(self.user)
+            }
         }
 
         #bulk_items
@@ -586,18 +620,15 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             let _ = scope;
             ::core::result::Result::Ok(#view_any.await?.allowed())
         }),
-        can_create: quote!({
-            let _ = scope;
-            ::core::result::Result::Ok(#creates_and #create_ability.await?.allowed())
-        }),
+        can_create: quote!(::core::result::Result::Ok(#creates_and #create_ability.await?.allowed())),
         authorize_view_any: quote!(trace.authorize(#view_any).await?.authorize()?;),
         authorize_create: quote! {
             #refuse_create
             trace.authorize(#create_ability).await?.authorize()?;
         },
-        run_bulk_action: bulk_run(database_transactions, user, &quote!(true)),
+        run_bulk_action: bulk_run(database_transactions, user),
         run_action: quote! {
-            let name = action;
+            let _ = scope;
             // The pages' header actions run here too, such as the edit page's Delete.
             let action = self
                 .record_actions
@@ -605,49 +636,15 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 .or_else(|_| self.edit_actions.find(action))
                 .or_else(|_| self.view_actions.find(action))
                 .or_else(|_| self.hidden_actions.find(action))?;
-            let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), action.name());
-            let record = trace.query(find(user, key, scope)).await?;
-            trace.authorize(action.authorize(user, &record)).await?;
-            action.throttle(user, &self.labels.slug, key).await?;
-            if let ::core::option::Option::Some(replica) = action.replica() {
-                // The copy is created as the create page creates a record, from the values of the
-                // record's edit page, with the create's own transaction and `RecordCreated`.
-                let values = ::halogen::macro_support::record_object::<ResourceModel>(edit_record(self, &record)?)?;
-                let input = replica.input(values, &record);
-                let saved = self.store_input(&self.form, user, input, related, ::core::option::Option::None, ::core::option::Option::None).await?;
-                return ::halogen::macro_support::replicated(self, saved).await;
-            }
-            let relationships = ::halogen::action::Relationships::new(self, related).for_action(name);
-            let mut input = input;
-            // The selected records' keys reach the action only for the records in the scope.
-            if let ::core::option::Option::Some(field) = action.selected_records_field() {
-                let wanted: ::std::vec::Vec<RouteKey> =
-                    ::halogen::macro_support::selected_keys(input.remove(field), self.table.selection_limit())?;
-                let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-                let records: ::std::vec::Vec<ResourceModel> =
-                    trace.query(scoped(user, scope).filter(model_facts().route_key_column().is_in(wanted)).get()).await?;
-                let mut keys = ::std::vec::Vec::with_capacity(records.len());
-                for selected in &records {
-                    keys.push(::halogen::macro_support::attribute_of(selected, route_key_name)?);
-                }
-                input.insert(field.to_owned(), Value::Array(keys));
-            }
-            transaction(#database_transactions, async || {
-                // Inside the run's transaction, the row stays locked until it ends, and
-                // the locked row is authorized again, since a run that came first, such
-                // as a change of author, may have taken it out of the user's reach.
-                let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
-                trace.authorize(action.authorize(user, &record)).await?;
-                if action.requires_version() || version.is_some() {
-                    let current = current_version(self, &record)?;
-                    action.check_version(version, current.as_ref(), &self.labels.model_label.text()).await?;
-                }
-                ::halogen::macro_support::boxed(|| {
-                    trace.write(run_record_action(self, ::halogen::ResourceIdentity::<#user>::slug(self), user, action, &mut record, input, &relationships))
-                })
-                .await
-            })
-            .await
+            let run = ActionRun {
+                resource: self,
+                user,
+                action,
+                relationships: ::halogen::action::Relationships::new(self, related).for_action(action.name()),
+                related,
+            };
+            let engine = self.engine(::core::option::Option::Some(user));
+            ::halogen::macro_support::run_action(engine, &run, key, input, version, #database_transactions).await
         },
         relation_managers: quote!(&self.relation_managers),
         owner: quote! {
@@ -658,12 +655,12 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     return ::core::result::Result::Err(::laravel::abort(404));
                 }
             };
-            let model = find(user, key, scope).await?;
+            let model = find(::core::option::Option::Some(user), key, scope).await?;
             allows(scope, user, &model, ability).await?.authorize()?;
             ::core::result::Result::Ok(::halogen::ErasedRecord::owned(::halogen::ResourceIdentity::<#user>::slug(self), model))
         },
         record: quote! {
-            let model = find(user, key, scope).await?;
+            let model = find(::core::option::Option::Some(user), key, scope).await?;
             ::core::result::Result::Ok(::halogen::ErasedRecord::owned(::halogen::ResourceIdentity::<#user>::slug(self), model))
         },
         locked_record: quote! {
@@ -722,7 +719,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                         .or_else(|_| self.edit_actions.find(undo))
                         .or_else(|_| self.view_actions.find(undo))
                         .or_else(|_| self.hidden_actions.find(undo))?;
-                    let record = find(user, key, self.current_scope()).await?;
+                    let record = find(::core::option::Option::Some(user), key, self.current_scope()).await?;
                     action.undo_offer(user, &record).await
                 })
             }
@@ -833,7 +830,7 @@ impl Configured {
                 }
             },
             creates: Some(quote!(::halogen::ResourceConfiguration::has_create_page(
-                &self.configuration
+                &resource.configuration
             ))),
             methods: quote! {
                 #has_create_page

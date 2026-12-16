@@ -53,6 +53,8 @@ trait RecordFacts: Send + Sync {
 
     fn route_key(&self, text: &str) -> Option<Expr>;
 
+    fn decode_route_key(&self, value: &Value) -> Option<Expr>;
+
     fn parse_key(&self, text: &str) -> Option<Expr>;
 
     fn key(&self, value: &Value) -> Option<Expr>;
@@ -77,6 +79,10 @@ trait RecordFacts: Send + Sync {
     ) -> laravel::Result<Map<String, Value>>;
 
     fn attribute(&self, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<Value>;
+
+    fn copy(&self, record: &ErasedRecord<'_>) -> laravel::Result<ErasedRecord<'static>>;
+
+    fn column_value<'a>(&self, record: &'a ErasedRecord<'_>, name: &str) -> laravel::Result<Option<db::Value<'a>>>;
 }
 
 struct Of<M>(fn() -> Builder<M>);
@@ -92,6 +98,10 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr>> RecordFacts for Of<M> {
 
     fn route_key(&self, text: &str) -> Option<Expr> {
         parse_key::<<M as RouteModel>::Key>(text).ok().map(db::expr)
+    }
+
+    fn decode_route_key(&self, value: &Value) -> Option<Expr> {
+        decode_key::<<M as RouteModel>::Key>(value).map(db::expr)
     }
 
     fn parse_key(&self, text: &str) -> Option<Expr> {
@@ -144,6 +154,22 @@ impl<M: Model + Serialize + RouteModel<Key: IntoExpr>> RecordFacts for Of<M> {
 
     fn attribute(&self, record: &ErasedRecord<'_>, name: &str) -> laravel::Result<Value> {
         attribute_of(record.downcast_ref::<M>()?, name)
+    }
+
+    fn copy(&self, record: &ErasedRecord<'_>) -> laravel::Result<ErasedRecord<'static>> {
+        Ok(ErasedRecord::owned(
+            record.resource(),
+            record.downcast_ref::<M>()?.clone(),
+        ))
+    }
+
+    fn column_value<'a>(&self, record: &'a ErasedRecord<'_>, name: &str) -> laravel::Result<Option<db::Value<'a>>> {
+        let record = record.downcast_ref::<M>()?;
+        Ok(M::META
+            .columns
+            .iter()
+            .find(|column| column.name == name)
+            .map(|column| (column.value)(record)))
     }
 }
 
@@ -262,6 +288,11 @@ impl ModelFacts {
         self.record.route_key(text)
     }
 
+    // `None` for a JSON value that isn't a route key of the model's.
+    pub(crate) fn decode_route_key(&self, value: &Value) -> Option<Expr> {
+        self.record.decode_route_key(value)
+    }
+
     pub(crate) fn parse_route_keys<'k>(&self, texts: impl IntoIterator<Item = &'k String>) -> Vec<Expr> {
         texts
             .into_iter()
@@ -322,8 +353,49 @@ impl ModelFacts {
         self.record.attribute(record, name)
     }
 
+    pub(crate) fn is_trashed(&self, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
+        match self.deleted_at {
+            Some(name) => Ok(!self.attribute(record, name)?.is_null()),
+            None => Ok(false),
+        }
+    }
+
     pub(crate) fn key_of(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
         self.attribute(record, self.key)
+    }
+
+    // A copy of `record` that the engine keeps.
+    pub(crate) fn copy(&self, record: &ErasedRecord<'_>) -> laravel::Result<ErasedRecord<'static>> {
+        self.record.copy(record)
+    }
+
+    // The value that `record` holds in the model's column `name`, as the database takes it.
+    pub(crate) fn column_value<'a>(
+        &self,
+        record: &'a ErasedRecord<'_>,
+        name: &str,
+    ) -> laravel::Result<Option<db::Value<'a>>> {
+        self.record.column_value(record, name)
+    }
+
+    // The key of `record`, which a `unique` rule ignores on edit.
+    pub(crate) fn key_value(&self, record: &ErasedRecord<'_>) -> laravel::Result<db::Value<'static>> {
+        let value = self.column_value(record, self.key)?;
+        value.map(db::Value::into_owned).ok_or_else(|| {
+            laravel::Error::msg(format!(
+                "the columns of `{}` don't include its key `{}`",
+                self.name, self.key
+            ))
+        })
+    }
+
+    // The columns that a create must set.
+    pub(crate) fn required_columns(&self) -> Vec<&'static str> {
+        self.fields
+            .iter()
+            .filter(|field| field.required)
+            .map(|field| field.name)
+            .collect()
     }
 
     // The text that URLs and a bulk action's selection name `record` by.

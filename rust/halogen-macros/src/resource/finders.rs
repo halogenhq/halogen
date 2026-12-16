@@ -7,11 +7,6 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             ::halogen::macro_support::record_json(record)
         }
 
-        /// The route key of `record`, a record's attributes as its model serializes them.
-        fn route_key(record: &Value) -> ::laravel::Result<::std::string::String> {
-            ::halogen::macro_support::route_key::<ResourceModel>(record)
-        }
-
         fn route_key_of(record: &ResourceModel) -> ::laravel::Result<::std::string::String> {
             ::halogen::macro_support::route_key_of(record)
         }
@@ -19,8 +14,8 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
         /// The record that a URL names by its route key, which the schema advertises as
         /// `recordRouteKeyName`. A key that doesn't parse, or that no record of the user's
         /// scope has, is a `404`.
-        async fn find<'u>(
-            user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
+        async fn find(
+            user: ::core::option::Option<&#user>,
             key: &str,
             scope: Scope<'_>,
         ) -> ::laravel::Result<ResourceModel> {
@@ -38,11 +33,11 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             let ::core::result::Result::Ok(key) = ::halogen::macro_support::parse_key::<RouteKey>(key) else {
                 return ::core::result::Result::Ok(::core::option::Option::None);
             };
-            first(by_route_key(user, key, scope).lock_for_update()).await
+            first(by_route_key(::core::option::Option::Some(user), key, scope).lock_for_update()).await
         }
 
-        async fn find_by_route_key<'u>(
-            user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
+        async fn find_by_route_key(
+            user: ::core::option::Option<&#user>,
             key: RouteKey,
             scope: Scope<'_>,
         ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
@@ -50,8 +45,8 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
         }
 
         /// The record of the user's scope whose route key is `key`.
-        fn by_route_key<'u>(
-            user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
+        fn by_route_key(
+            user: ::core::option::Option<&#user>,
             key: RouteKey,
             scope: Scope<'_>,
         ) -> ::laravel::db::Builder<ResourceModel> {

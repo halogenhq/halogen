@@ -5,23 +5,23 @@ use syn::spanned::Spanned;
 use super::Declaration;
 
 pub(super) struct Lifecycle {
-    pub(super) take_extra_input: Option<TokenStream>,
+    // The type of the resource's extra input, which a create or save hook takes before the user.
+    pub(super) input: TokenStream,
     pub(super) extra_input_columns: Option<TokenStream>,
     pub(super) form_locked: TokenStream,
     pub(super) has_form_locked: bool,
-    pub(super) before_create: TokenStream,
-    pub(super) after_create: TokenStream,
-    pub(super) before_save: TokenStream,
-    pub(super) after_save: TokenStream,
-    pub(super) before_delete: TokenStream,
-    pub(super) after_delete: TokenStream,
-    // The model's `delete` takes the record, so `after_delete` gets a copy.
-    pub(super) keep_deleted: Option<TokenStream>,
+    // The paths of the write hooks that the resource declares.
+    pub(super) before_create: Option<TokenStream>,
+    pub(super) after_create: Option<TokenStream>,
+    pub(super) before_save: Option<TokenStream>,
+    pub(super) after_save: Option<TokenStream>,
+    pub(super) mutate_before_create: Option<TokenStream>,
+    pub(super) mutate_before_save: Option<TokenStream>,
+    pub(super) before_delete: Option<TokenStream>,
+    pub(super) after_delete: Option<TokenStream>,
     pub(super) replaced_create: Option<TokenStream>,
     pub(super) replaced_save: Option<TokenStream>,
     pub(super) replaced_delete: Option<TokenStream>,
-    pub(super) mutate_before_create: Option<TokenStream>,
-    pub(super) mutate_before_save: Option<TokenStream>,
     pub(super) mutate_before_fill: Option<TokenStream>,
 }
 
@@ -38,18 +38,11 @@ impl Lifecycle {
             }
             None => TokenStream::new(),
         };
-        // A create or save hook takes the resource's extra input before the user, `()` without one.
         let input = match extra_input {
-            Some(_) => quote!(&extra_input),
-            None => quote!(&()),
+            Some(input) => quote_spanned!(input.span()=> #input),
+            None => quote!(()),
         };
-        let write_hook = |name: &str, arguments: TokenStream| hook(name, quote!(#arguments #input, user));
-        let take_extra_input = extra_input.as_ref().map(|input| {
-            quote_spanned!(input.span()=>
-                let extra_input: #input = form.take_input()?;
-                let _ = &extra_input;
-            )
-        });
+        let call = |name: &str| function(name).map(|hook| declaration.call(hook));
         // The extra inputs' keys are columns of the form's model too, so that its fields take them.
         let extra_input_columns = extra_input.as_ref().map(|input| {
             quote_spanned!(input.span()=>
@@ -67,15 +60,6 @@ impl Lifecycle {
                 ::core::option::Option::None
             }),
         };
-        let before_create = write_hook("before_create", TokenStream::new());
-        let after_create = write_hook("after_create", quote!(&record,));
-        let before_save = write_hook("before_save", quote!(&record,));
-        let after_save = write_hook("after_save", quote!(&record,));
-        let before_delete = hook("before_delete", quote!(&record, user));
-        // The model's `delete` takes the record, so the hook sees a copy of it as it was.
-        let after_delete = hook("after_delete", quote!(&deleted, user));
-        let keep_deleted =
-            (!after_delete.is_empty()).then(|| quote!(let deleted = ::core::clone::Clone::clone(&record);));
         // S-AC-27: the resource's `create_record`, `save_record` and `delete_record` write in place of the
         // model, inside the generated path, as an action's `save_with` or `delete_with` does for that action alone.
         let replaced = |name: &str, arguments: TokenStream| {
@@ -87,20 +71,6 @@ impl Lifecycle {
         let replaced_create = replaced("create_record", quote!(data, user));
         let replaced_save = replaced("save_record", quote!(::core::clone::Clone::clone(&*record), data, user));
         let replaced_delete = replaced("delete_record", quote!(record, user));
-        // A `mutate_before_*` hook changes the form's values, typed by the model, once they are valid
-        // and before the model's setters take them.
-        let mutate = |name: &str, arguments: TokenStream| {
-            let call = write_hook(name, arguments);
-            (!call.is_empty()).then(|| {
-                quote! {
-                    let mut data = form.take_data::<ResourceModel>();
-                    #call
-                    form.put_data(data);
-                }
-            })
-        };
-        let mutate_before_create = mutate("mutate_before_create", quote!(&mut data,));
-        let mutate_before_save = mutate("mutate_before_save", quote!(&mut data, &record,));
         let mutate_before_fill = hook("mutate_before_fill", quote!(&mut data, model, user));
         let mutate_before_fill = (!mutate_before_fill.is_empty()).then(|| {
             quote! {
@@ -112,22 +82,21 @@ impl Lifecycle {
             }
         });
         Self {
-            take_extra_input,
+            input,
             extra_input_columns,
             form_locked,
             has_form_locked: function("form_locked").is_some(),
-            before_create,
-            after_create,
-            before_save,
-            after_save,
-            before_delete,
-            after_delete,
-            keep_deleted,
+            before_create: call("before_create"),
+            after_create: call("after_create"),
+            before_save: call("before_save"),
+            after_save: call("after_save"),
+            mutate_before_create: call("mutate_before_create"),
+            mutate_before_save: call("mutate_before_save"),
+            before_delete: call("before_delete"),
+            after_delete: call("after_delete"),
             replaced_create,
             replaced_save,
             replaced_delete,
-            mutate_before_create,
-            mutate_before_save,
             mutate_before_fill,
         }
     }

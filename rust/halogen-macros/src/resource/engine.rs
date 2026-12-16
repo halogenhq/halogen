@@ -1,8 +1,10 @@
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
+use syn::spanned::Spanned;
 use syn::{Ident, Path};
 
 use super::Declaration;
+use super::lifecycle::AfterSave;
 use super::mode::Mode;
 use super::projection::column_name;
 use super::relations::relation_name;
@@ -117,18 +119,40 @@ pub(super) fn column_fact(model: &TokenStream, column: &Ident, name: &TokenStrea
     })
 }
 
-pub(super) fn engine(
-    declaration: &Declaration,
-    mode: &Mode,
-    title_column: &TokenStream,
-    index_attributes: &TokenStream,
-) -> TokenStream {
+pub(super) struct EngineParts<'a> {
+    pub(super) mode: &'a Mode,
+    pub(super) after_save: &'a AfterSave,
+    pub(super) title_column: &'a TokenStream,
+    pub(super) index_attributes: &'a TokenStream,
+}
+
+pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStream {
     let Declaration { resource, user, .. } = *declaration;
+    let EngineParts {
+        mode,
+        after_save,
+        title_column,
+        index_attributes,
+    } = parts;
     let Mode {
         authorize_view_any,
+        authorize_create,
         row_states,
         ..
     } = mode;
+    let AfterSave {
+        create_page_redirect,
+        edit_page_redirect,
+        created_notification,
+        saved_notification,
+    } = after_save;
+    let take_input = match &declaration.args.input {
+        Some(input) => quote_spanned!(input.span()=> let input: #input = form.take_input()?;),
+        None => quote! {
+            let _ = form;
+            let input = ();
+        },
+    };
     quote! {
         /// The resource as one request of `user`, or of a guest, reads it within `scope`.
         struct Engine<'e> {
@@ -222,6 +246,97 @@ pub(super) fn engine(
                     }
                     ::core::result::Result::Ok(answers)
                 })
+            }
+
+            fn edit_form(&self) -> ::halogen::macro_support::EditForm<'_> {
+                edit_form(self.resource)
+            }
+
+            fn allows<'a>(
+                &'a self,
+                record: &'a ::halogen::ErasedRecord<'a>,
+                ability: ::halogen::RecordAbility,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
+                ::std::boxed::Box::pin(async move { allows(self.scope, self.user, record.downcast_ref()?, ability).await })
+            }
+
+            fn abilities<'a>(
+                &'a self,
+                record: &'a ::halogen::ErasedRecord<'a>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Abilities> {
+                ::std::boxed::Box::pin(async move { abilities(self.user, record.downcast_ref()?, self.scope).await })
+            }
+
+            fn authorize_create<'a>(
+                &'a self,
+                trace: ::halogen::macro_support::Trace<'a>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    let (resource, scope) = (self.resource, self.scope);
+                    let user = self.user.ok_or_else(|| ::laravel::abort(403))?;
+                    let _ = (resource, scope);
+                    #authorize_create
+                    ::core::result::Result::Ok(())
+                })
+            }
+
+            fn form_locked<'a>(
+                &'a self,
+                record: &'a ::halogen::ErasedRecord<'a>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::std::string::String>> {
+                ::std::boxed::Box::pin(async move {
+                    let user = self.user.ok_or_else(|| ::laravel::abort(403))?;
+                    ::core::result::Result::Ok(form_locked(record.downcast_ref()?, user).await)
+                })
+            }
+
+            fn rules(
+                &self,
+                record: ::core::option::Option<&::halogen::ErasedRecord<'_>>,
+            ) -> ::laravel::Result<::laravel::validation::Rules> {
+                let user = self.user.ok_or_else(|| ::laravel::abort(403))?;
+                let record = record.map(|record| record.downcast_ref::<ResourceModel>()).transpose()?;
+                ::core::result::Result::Ok(rules(user, record))
+            }
+
+            fn unique_rule(&self, column: &str) -> ::core::option::Option<::laravel::validation::Unique> {
+                unique_rule(column).map(tenant_unique)
+            }
+
+            fn decode(&self, form: &mut ::halogen::macro_support::FormInput) {
+                decode(form);
+            }
+
+            fn save(
+                &self,
+                form: &mut ::halogen::macro_support::FormInput,
+                replaceable: bool,
+            ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::macro_support::RecordSave + '_>> {
+                let user = self.user.ok_or_else(|| ::laravel::abort(403))?;
+                #take_input
+                ::core::result::Result::Ok(::std::boxed::Box::new(Save {
+                    resource: self.resource,
+                    slug: self.slug,
+                    user,
+                    scope: self.scope,
+                    replaceable,
+                    input,
+                }))
+            }
+
+            fn saved_page(
+                &self,
+                record: &::halogen::ErasedRecord<'_>,
+                created: bool,
+            ) -> ::laravel::Result<::halogen::macro_support::SavedPage> {
+                let (record, scope) = (record.downcast_ref::<ResourceModel>()?, self.scope);
+                let _ = (record, scope);
+                let (redirect, notification) = if created {
+                    (#create_page_redirect, #created_notification)
+                } else {
+                    (#edit_page_redirect, #saved_notification)
+                };
+                ::core::result::Result::Ok(::halogen::macro_support::SavedPage { redirect, notification })
             }
         }
     }

@@ -18,7 +18,6 @@ pub(crate) struct NestedImpl {
     pub target: TokenStream,
     pub slug: TokenStream,
     pub breadcrumbs: TokenStream,
-    pub write_target: TokenStream,
     pub methods: TokenStream,
 }
 
@@ -291,7 +290,6 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             target: quote!(Nested),
             slug: quote!(&self.slug),
             breadcrumbs: quote!(::core::clone::Clone::clone(&self.breadcrumbs)),
-            write_target: quote!(Nested),
             methods: parent_model_method,
         }),
     }

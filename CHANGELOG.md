@@ -64,7 +64,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Rust: `Form`, `Table`, `Infolist`, `ImportAction` and `ExportAction` hold their setters and their schema alone. What the panel reads of them, such as `Table::for_user` and `ExportAction::row_cap`, isn't public.
 - **Breaking:** Rust: `GlobalSearch` has no type parameter, and `ModelQuery` is `halogen::ModelQuery`.
 - **Breaking:** Rust: the items of a `RepeatableEntry` and the data of a page with a form are `Send + Sync`.
-- Rust: the code behind forms, tables and infolists is compiled once, in `halogen`, where an application compiled it again for each of its models.
+- Rust: the code behind forms, tables, infolists, writes, deletes, record and bulk actions and imports is compiled once, in `halogen`, where an application compiled it again for each of its resources. An import's workflow runs its steps in `halogen`, under the names and the payload that it had.
+- **Breaking:** Rust: `ChildWrites`, `ChildWrite`, `ChildPolicy`, `Children` and `kept_children_error` of `halogen::form`, which the resource macro's has-many writes used, aren't public.
 - **Breaking:** Rust: an import's run records the ID of each batch that it queues, so finish the running imports before you deploy.
 - Rust: an import's run reads its batch every ten minutes, as Go's does, and goes on once the batch has finished, where a lost callback left it waiting.
 - `halogen:prune` runs one at a time on servers that share a cache store, and passes over a file that another prune deleted. Go's scheduled pruning runs on one server each hour.

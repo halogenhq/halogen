@@ -254,7 +254,7 @@ impl FormSpec {
 /// the browser sends as a list of text or numbers, as text. `#[halogen::resource]` reads each one as
 /// the related model's key.
 #[derive(Debug, Clone, Copy)]
-pub struct RelatedKeys;
+pub(crate) struct RelatedKeys;
 
 impl FormValue for RelatedKeys {
     type Input = Vec<String>;
@@ -309,7 +309,7 @@ pub(crate) fn attached(value: &Value, linked: Option<&Value>) -> Option<Vec<Stri
 
 /// The error of a relationship field that chooses a record it may not: the usual `422`, with the
 /// `exists` rule's message, labelled as the form labels the field.
-pub fn invalid_choice(form: &FormSpec, field: &'static str) -> laravel::Error {
+pub(crate) fn invalid_choice(form: &FormSpec, field: &'static str) -> laravel::Error {
     let mut errors = InvalidInput::new();
     add_invalid_choice(&mut errors, form, field);
     errors.into()

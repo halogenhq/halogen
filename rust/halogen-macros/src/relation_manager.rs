@@ -562,11 +562,14 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     };
     // The writes of the built-in actions that unlink a record from the owner, on the locked `record`
     // that the action authorized, by the action's name: each arm is `true` once it has unlinked it.
-    let unlink_arms = {
+    // The writes of the built-in actions that unlink a record from the owner, on the locked record, `record` or
+    // `record_mut` as the caller holds it, that the action authorized, by the action's name: each arm is `true` once it
+    // has unlinked it.
+    let unlink = |record: TokenStream, record_mut: TokenStream| {
         let detach = uses.detach.map(|_| {
             quote! {
                 name if name == ::halogen::schema::BuiltinActionName::Detach.as_str() => {
-                    detach(scope.owner, &record).await?;
+                    detach(scope.owner, #record).await?;
                     true
                 }
             }
@@ -574,13 +577,14 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         let dissociate = uses.dissociate.map(|_| {
             quote! {
                 name if name == ::halogen::schema::BuiltinActionName::Dissociate.as_str() => {
-                    set_foreign_key(&mut record, Value::Null).await?;
+                    set_foreign_key(#record_mut, Value::Null).await?;
                     true
                 }
             }
         });
         quote!(#detach #dissociate)
     };
+    let unlink_arms = unlink(quote!(&record), quote!(&mut record));
     let title = &args.record_title_attribute;
     let title = title
         .as_ref()
@@ -723,13 +727,16 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     let bulk_items = resource::bulk::bulk_items(
         context,
         bulk_allows.clone(),
-        quote! {
-            let unlinked = match run.name() {
-                #unlink_arms
-                _ => false,
-            };
-            if !unlinked {
-                trace.write(run.run(user, &mut record)).await?;
+        {
+            let unlink_arms = unlink(quote!(&*record), quote!(&mut *record));
+            quote! {
+                let unlinked = match run.name() {
+                    #unlink_arms
+                    _ => false,
+                };
+                if !unlinked {
+                    trace.write(run.run(user, record)).await?;
+                }
             }
         },
         title_option.clone(),
@@ -844,9 +851,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
 
             fn has_imported_rows_table(&self) -> ::halogen::macro_support::BoxFuture<'_, bool> {
-                ::std::boxed::Box::pin(async move {
-                    connection()?.schema().has_table(::halogen::import::IMPORTED_ROWS_TABLE).await
-                })
+                ::halogen::macro_support::has_imported_rows_table(model_facts())
             }
 
             fn imported_rows_connection(&self) -> ::core::option::Option<&'static str> {
@@ -854,14 +859,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
 
             fn prune_imported_rows<'a>(&'a self, imports: &'a [::std::string::String]) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                ::std::boxed::Box::pin(async move {
-                    connection()?
-                        .table(::halogen::import::IMPORTED_ROWS_TABLE)
-                        .filter(::laravel::db::col("import_id").is_in(imports.iter().map(::std::string::String::as_str)))
-                        .delete()
-                        .await?;
-                    ::core::result::Result::Ok(())
-                })
+                ::halogen::macro_support::prune_imported_rows(model_facts(), imports)
             }
 
             fn export_file_disk(&self) -> ::core::option::Option<&str> {
@@ -1283,7 +1281,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 return ::core::result::Result::Err(::laravel::abort(403));
             }
         },
-        run_bulk_action: resource::bulk::bulk_run(database_transactions, user, &bulk_allows),
+        run_bulk_action: resource::bulk::bulk_run(database_transactions, user),
         // Edit and View open the manager's modals; Delete and the actions that unlink a record run on
         // the record read again and locked inside the run's transaction, under their own abilities;
         // the host's actions also need the related policy's `update`.
@@ -1302,7 +1300,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 let _ = (input, related);
                 // A Precognition request is authorized as the run is, and stops before it writes.
                 if ::halogen::macro_support::is_precognitive() {
-                    let record = trace.query(find(user, key, scope)).await?;
+                    let record = trace.query(find(::core::option::Option::Some(user), key, scope)).await?;
                     trace.authorize(action.authorize(user, &record)).await?;
                     if builtin(::halogen::schema::BuiltinActionName::Dissociate) {
                         #check_foreign_key
@@ -1333,7 +1331,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 })
                 .await;
             }
-            let record = trace.query(find(user, key, scope)).await?;
+            let record = trace.query(find(::core::option::Option::Some(user), key, scope)).await?;
             trace.authorize(action.authorize(user, &record)).await?;
             allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
             action.throttle(user, scope.related.identity().slug(), key).await?;

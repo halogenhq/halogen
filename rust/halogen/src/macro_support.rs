@@ -7,7 +7,7 @@
 //! the generated code lives in the application's crate, and they change with the macros, outside the
 //! stability promise of the rest of the crate.
 
-pub use crate::action::bulk::{BULK_CHUNK, BulkOutcome, BulkRun};
+pub use crate::action::bulk::{BulkOutcome, BulkRun};
 pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
 pub use crate::action::input::{InputOf, Normalize, input_json_schema, normalize_input};
 pub use crate::action::queued::{TimeBudget, finish_run, follow_run, queued_actions, run_chunk};
@@ -18,7 +18,6 @@ pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
 #[cfg(feature = "dev-mcp")]
 pub use crate::dev_mcp::{ModelUsers, OtherUsers, ResourceDeclaration, Users, policy_methods, resource_declaration};
 pub use crate::entries::infolist::InfolistSpec;
-pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::spec::FormSpec;
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
@@ -26,17 +25,24 @@ pub use crate::model_database::{connection, is_null, lost_race, transaction};
 pub use crate::page::nested_problems;
 pub use crate::resource::attributes::{attribute_of, attributes_of};
 pub use crate::resource::decisions::{Decisions, ReadRecord, decided, reading};
+pub use crate::resource::engine::actions::{BulkRuns, RecordRun, run_action, run_bulk};
 pub use crate::resource::engine::boot::table_problems;
+pub use crate::resource::engine::children::ChildFact;
 pub use crate::resource::engine::columns::{
     ColumnFact, ColumnType, NullableColumn, RequiredColumn, TextColumnType, TypedColumn, UnsearchedColumnType,
     UntypedColumn, ValueColumnType,
 };
+pub use crate::resource::engine::deletes::{
+    Deleting, RecordDelete, Trash, delete, deleted_twice, force_delete, restorable, restore, restore_key,
+};
 pub use crate::resource::engine::export::{export, export_chunk, plan_export};
 pub use crate::resource::engine::finders::{
-    find_key, finds_every_key, first_record, key_value, record_json, record_object, required_columns, route_key,
-    route_key_by_key, route_key_of, tree_node,
+    find_key, first_record, key_value, record_json, record_object, required_columns, route_key, route_key_by_key,
+    route_key_of, tree_node,
 };
 pub use crate::resource::engine::global_search::global_searched;
+pub use crate::resource::engine::imports::{has_imported_rows_table, import_row, imported_lines, prune_imported_rows};
+pub use crate::resource::engine::links::LinkFact;
 pub use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 pub use crate::resource::engine::model::ModelFacts;
 pub use crate::resource::engine::options::{
@@ -47,18 +53,20 @@ pub use crate::resource::engine::relations::{
     ReadsRelatedTitle, ReadsTitleAlone, RelatedTitle, RelationColumn, RelationFact,
 };
 pub use crate::resource::engine::viewer::Viewer;
+pub use crate::resource::engine::writer::{ChildAccess, Writer, Writing};
+pub use crate::resource::engine::writes::{
+    EditForm, Mask, PlainColumn, RecordSave, SavedPage, SecretColumn, WriteFacts, changes, store, update,
+};
 pub use crate::resource::engine::{ResourceEngine, RowAnswers, VersionedActions};
 pub use crate::resource::pages::replicated;
-pub use crate::resource::writes::{SaveTransactions, database_transactions, linked_change, takes_files};
+pub use crate::resource::writes::database_transactions;
 pub use crate::resource::{
     Abilities, BoxFuture, ExposedActions, ExposedSchema, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
     PageHeader, PageHeaders, RecordLessPage, RecordOptions, Reordering, ResourcePolicy, Revisions, SavedRecord,
     SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, bound_slug, configured_labels,
     decode_key, edit_attributes, exposed_schema, index_attributes, nested_parent, parse_key, registration_slug,
-    version_token,
 };
 pub use crate::resource_url::current_url;
-pub use crate::table::columns::check_written_cell;
 pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::reorder::check_reorder_keys;
 pub use crate::table::spec::TableSpec;

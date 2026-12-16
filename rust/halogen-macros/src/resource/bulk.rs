@@ -8,6 +8,10 @@ pub(crate) struct RunReport {
     pub(crate) changes: TokenStream,
 }
 
+/// A bulk action's run as the engine drives it: the typed run behind the records that the engine
+/// reads. `allows` is what the declaration asks of a record beside the action, `write` the run on
+/// `record`, `&mut ResourceModel`, in a span of `trace`, and `title` the column that titles the
+/// records in the outcome.
 pub(crate) fn bulk_items(
     context: &Context,
     allows: TokenStream,
@@ -18,60 +22,137 @@ pub(crate) fn bulk_items(
     let RunReport { version, changes } = report;
     let Context { resource, user, .. } = *context;
     quote! {
-        /// Runs a bulk action on the selected record whose route key is `key`, read again, locked,
-        /// and authorized again inside its run's transaction, as a record action's is: `false` when
-        /// it is gone, or the action no longer allows it. A record that changed since the user
-        /// selected it is skipped, for an action that requires versions.
-        async fn run_bulk_key(
-            resource: &#resource,
-            slug: &str,
-            user: &#user,
-            run: &::halogen::macro_support::BulkRun<'_, #resource>,
-            trace: ::halogen::macro_support::Trace<'_>,
-            key: &str,
-            scope: Scope<'_>,
-        ) -> ::laravel::Result<bool> {
-            let ::core::option::Option::Some(mut record) = find_locked(user, key, scope).await? else {
-                return ::core::result::Result::Ok(false);
-            };
-            if !trace.authorize(run.allows(user, &record)).await? || !#allows {
-                return ::core::result::Result::Ok(false);
-            }
-            if run.requires_version() {
-                run.check_version(key, current_version(resource, &record)?.as_ref()).await?;
-            }
-            let before = ::core::clone::Clone::clone(&record);
-            #write
-            bulk_action_ran(resource, scope, slug, user, run.name(), &before, &record).await?;
-            ::core::result::Result::Ok(true)
+        struct BulkActionRun<'a> {
+            resource: &'a #resource,
+            slug: &'a str,
+            user: &'a #user,
+            run: ::halogen::macro_support::BulkRun<'a, #resource>,
+            scope: Scope<'a>,
         }
 
-        /// Dispatches `BulkActionRan` with what the bulk action named `action` changed in the form's
-        /// columns of `record`, which was `before`, and keeps the version that the run left `record` at,
-        /// inside its transaction, for an undoable run's undo.
-        async fn bulk_action_ran(
-            resource: &#resource,
-            scope: Scope<'_>,
-            slug: &str,
-            user: &#user,
-            action: &str,
-            before: &ResourceModel,
-            record: &ResourceModel,
-        ) -> ::laravel::Result<()> {
-            let _ = (resource, scope);
-            let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
-            let key = key_value(record)?;
-            ::halogen::macro_support::keep_undo_version(slug, &key, || #version)?;
-            ::halogen::macro_support::dispatch_write(::halogen::events::BulkActionRan {
-                panel,
-                resource: ::std::string::String::from(slug),
-                key,
-                actor,
-                origin,
-                action: ::std::string::String::from(action),
-                changes: #changes,
-            })
-            .await
+        impl ::halogen::macro_support::BulkRuns for BulkActionRun<'_> {
+            fn name(&self) -> &str {
+                self.run.name()
+            }
+
+            fn is_atomic(&self) -> bool {
+                self.run.is_atomic()
+            }
+
+            fn is_all_records(&self) -> bool {
+                self.run.is_all_records()
+            }
+
+            fn requires_version(&self) -> bool {
+                self.run.requires_version()
+            }
+
+            fn is_stale(&self, key: &str, current: ::core::option::Option<&Value>) -> bool {
+                self.run.is_stale(key, current)
+            }
+
+            fn check_version<'a>(
+                &'a self,
+                key: &'a str,
+                current: ::core::option::Option<&'a Value>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(self.run.check_version(key, current))
+            }
+
+            fn outcome(&self, keys: &[::std::string::String]) -> ::halogen::action::BulkOutcome {
+                self.run.outcome(keys)
+            }
+
+            fn time_budget(&self) -> ::halogen::macro_support::BoxFuture<'_, ::halogen::macro_support::TimeBudget> {
+                ::std::boxed::Box::pin(::halogen::macro_support::TimeBudget::start::<#user>())
+            }
+
+            fn rejection<'a>(
+                &'a self,
+                record: &'a ::halogen::ErasedRecord<'a>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::action::RecordOutcome>> {
+                ::std::boxed::Box::pin(async move {
+                    let (user, run, scope) = (self.user, &self.run, self.scope);
+                    let _ = scope;
+                    let record: &ResourceModel = record.downcast_ref()?;
+                    if let ::core::option::Option::Some(rejected) = run.rejection(user, record).await? {
+                        return ::core::result::Result::Ok(::core::option::Option::Some(rejected));
+                    }
+                    if !#allows {
+                        return ::core::result::Result::Ok(::core::option::Option::Some(
+                            ::halogen::action::RecordOutcome::Rejected(::core::option::Option::None),
+                        ));
+                    }
+                    ::core::result::Result::Ok(::core::option::Option::None)
+                })
+            }
+
+            fn allows<'a>(&'a self, record: &'a ::halogen::ErasedRecord<'a>) -> ::halogen::macro_support::BoxFuture<'a, bool> {
+                ::std::boxed::Box::pin(async move {
+                    let (user, run, scope) = (self.user, &self.run, self.scope);
+                    let _ = scope;
+                    let record: &ResourceModel = record.downcast_ref()?;
+                    ::core::result::Result::Ok(run.allows(user, record).await? && #allows)
+                })
+            }
+
+            fn run<'a>(
+                &'a self,
+                trace: ::halogen::macro_support::Trace<'a>,
+                record: &'a mut ::halogen::ErasedRecord<'static>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    let (user, run, scope) = (self.user, &self.run, self.scope);
+                    let _ = scope;
+                    let record: &mut ResourceModel = record.downcast_mut()?;
+                    #write
+                    ::core::result::Result::Ok(())
+                })
+            }
+
+            fn run_all<'a>(
+                &'a self,
+                records: &'a mut ::std::vec::Vec<::halogen::ErasedRecord<'static>>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ActionResult> {
+                ::std::boxed::Box::pin(async move {
+                    let mut typed = ::std::vec::Vec::with_capacity(records.len());
+                    for record in ::core::mem::take(records) {
+                        typed.push(record.downcast::<ResourceModel>()?);
+                    }
+                    let result = self.run.run_all(self.user, &mut typed).await;
+                    records.extend(typed.into_iter().map(|record| ::halogen::ErasedRecord::owned(self.slug, record)));
+                    result
+                })
+            }
+
+            fn title(
+                &self,
+                record: &::halogen::ErasedRecord<'_>,
+            ) -> ::laravel::Result<::core::option::Option<::std::string::String>> {
+                record_title(record.downcast_ref()?)
+            }
+
+            fn version(&self, record: &::halogen::ErasedRecord<'_>) -> ::laravel::Result<::core::option::Option<Value>> {
+                let (resource, scope) = (self.resource, self.scope);
+                let _ = (resource, scope);
+                let record: &ResourceModel = record.downcast_ref()?;
+                #version
+            }
+
+            fn changes(
+                &self,
+                before: &::halogen::ErasedRecord<'_>,
+                record: &::halogen::ErasedRecord<'_>,
+            ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
+                let scope = self.scope;
+                let _ = scope;
+                let (before, record): (&ResourceModel, &ResourceModel) = (before.downcast_ref()?, record.downcast_ref()?);
+                ::core::result::Result::Ok(#changes)
+            }
+
+            fn written_by(&self) -> ::laravel::Result<(::std::string::String, Value, ::halogen::events::Origin)> {
+                ::halogen::macro_support::written_by(self.user)
+            }
         }
 
         /// The record's title, as a bulk action's outcome names it: the one that the resource's
@@ -93,121 +174,22 @@ pub(crate) fn bulk_items(
     }
 }
 
-pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, allows: &TokenStream) -> TokenStream {
+/// The body of `run_bulk_action`, which hands the typed run to the engine.
+pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path) -> TokenStream {
     quote! {
         let bulk_action = self.toolbar_actions.find(action)?;
         let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
-        let trace = ::halogen::macro_support::Trace::new(slug, bulk_action.name());
         bulk_action.throttle(user, slug).await?;
         let relationships = ::halogen::action::Relationships::new(self, related);
         let run = bulk_action.prepare(user, input, &relationships).await?.versions(versions);
-        let enabled = #database_transactions;
-        let mut outcome = run.outcome(keys);
-        // An atomic run and a collection's run take the records that the action allows together,
-        // in one transaction, once the selection is read.
-        let together = run.is_atomic() || run.is_all_records();
-        let mut allowed = ::std::vec::Vec::new();
-        // A run during the request stops between two records once it has spent its time, rather
-        // than meet the request's timeout halfway, and the toast tells what it didn't get to.
-        let budget = ::halogen::macro_support::TimeBudget::start::<#user>().await?;
-        for (index, chunk) in keys.chunks(::halogen::macro_support::BULK_CHUNK).enumerate() {
-            if !together && budget.is_spent() {
-                for key in &keys[index * ::halogen::macro_support::BULK_CHUNK..] {
-                    outcome.set(key, ::core::option::Option::None, budget.not_attempted());
-                }
-                break;
-            }
-            let keys: ::std::vec::Vec<RouteKey> =
-                chunk.iter().filter_map(|key| ::halogen::macro_support::parse_key(key).ok()).collect();
-            let records = trace.query(scoped(user, scope).filter(model_facts().route_key_column().is_in(keys)).get()).await?;
-            for record in records {
-                let key = route_key_of(&record)?;
-                let title = record_title(&record)?;
-                if let ::core::option::Option::Some(rejected) = trace.authorize(run.rejection(user, &record)).await? {
-                    outcome.set(&key, title, rejected);
-                    continue;
-                }
-                if !#allows {
-                    outcome.set(&key, title, ::halogen::action::RecordOutcome::Rejected(::core::option::Option::None));
-                    continue;
-                }
-                if together {
-                    // Not attempted until the run gets to it.
-                    outcome.set(&key, title, ::halogen::action::RecordOutcome::NotAttempted(::core::option::Option::None));
-                    allowed.push(key);
-                    continue;
-                }
-                if budget.is_spent() {
-                    outcome.set(&key, title, budget.not_attempted());
-                    continue;
-                }
-                // A run that fails, such as a delete that a foreign key restricts, rolls its
-                // record back, so that the outcome still tells what the others did.
-                let ran = transaction(enabled, async || run_bulk_key(self, slug, user, &run, trace, &key, scope).await).await;
-                outcome.record(&key, title, ran);
-            }
-        }
-        if allowed.is_empty() {
-            return ::core::result::Result::Ok(outcome);
-        }
-        if run.is_all_records() {
-            let ran = transaction(enabled, async || {
-                let mut records = ::std::vec::Vec::with_capacity(allowed.len());
-                let mut ran_on = ::std::vec::Vec::with_capacity(allowed.len());
-                for key in &allowed {
-                    let ::core::option::Option::Some(record) = find_locked(user, key, scope).await? else {
-                        continue;
-                    };
-                    if trace.authorize(run.allows(user, &record)).await? && #allows {
-                        if run.requires_version() && run.is_stale(key, current_version(self, &record)?.as_ref()) {
-                            continue;
-                        }
-                        records.push(record);
-                        ran_on.push(::core::clone::Clone::clone(key));
-                    }
-                }
-                let before = ::core::clone::Clone::clone(&records);
-                let result = trace.write(run.run_all(user, &mut records)).await?;
-                for (before, record) in before.iter().zip(&records) {
-                    bulk_action_ran(self, scope, slug, user, run.name(), before, record).await?;
-                }
-                ::core::result::Result::Ok((ran_on, result))
-            })
-            .await;
-            match ran {
-                ::core::result::Result::Ok((ran_on, result)) => {
-                    // A record that changed or left the user's reach since the selection was read
-                    // stays rejected.
-                    for key in allowed.iter().filter(|key| !ran_on.contains(key)) {
-                        outcome.set(key, ::core::option::Option::None, ::halogen::action::RecordOutcome::Rejected(::core::option::Option::None));
-                    }
-                    outcome.collect(&ran_on, result);
-                }
-                ::core::result::Result::Err(error) => outcome.fail_all(&allowed, &error),
-            }
-            return ::core::result::Result::Ok(outcome);
-        }
-        // Each record of an atomic run writes in a savepoint of the run's transaction, so that a
-        // `Skip` rolls back its record alone, and any other error the whole run, which then
-        // fails the record it came from, and leaves the others not attempted. The run promises
-        // that, so it takes its transaction even where the resource's writes run without one.
-        let mut failed = ::core::option::Option::None;
-        let ran = transaction(true, async || {
-            for key in &allowed {
-                match transaction(true, async || run_bulk_key(self, slug, user, &run, trace, key, scope).await).await {
-                    ::core::result::Result::Err(error) if !error.is::<::halogen::action::Skip>() => {
-                        failed = ::core::option::Option::Some(::core::clone::Clone::clone(key));
-                        return ::core::result::Result::Err(error);
-                    }
-                    ran => outcome.record(key, ::core::option::Option::None, ran),
-                }
-            }
-            ::core::result::Result::Ok(())
-        })
-        .await;
-        if let ::core::result::Result::Err(error) = ran {
-            outcome.roll_back(&allowed, failed.as_deref(), &error);
-        }
-        ::core::result::Result::Ok(outcome)
+        let run = BulkActionRun {
+            resource: self,
+            slug,
+            user,
+            run,
+            scope,
+        };
+        let engine = self.engine(::core::option::Option::Some(user));
+        ::halogen::macro_support::run_bulk(engine, &run, keys, #database_transactions).await
     }
 }

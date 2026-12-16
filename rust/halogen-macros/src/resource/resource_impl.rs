@@ -18,7 +18,6 @@ pub(super) struct ResourceImpl<'a> {
     pub(super) relation_filters: &'a [LitStr],
     pub(super) offer_related: &'a TokenStream,
     pub(super) capabilities: &'a TokenStream,
-    pub(super) create_action_write: &'a TokenStream,
     pub(super) page_methods: &'a TokenStream,
 }
 
@@ -730,7 +729,8 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
 
         fn can_create<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
             ::std::boxed::Box::pin(async move {
-                let scope = self.current_scope();
+                let (resource, scope) = (self, self.current_scope());
+                let _ = (resource, scope);
                 #can_create
             })
         }
@@ -875,7 +875,7 @@ fn read_methods(parts: &ResourceImpl) -> TokenStream {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
                 let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "edit");
-                let model = trace.query(find(user, key, scope)).await?;
+                let model = trace.query(find(::core::option::Option::Some(user), key, scope)).await?;
                 let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
                 let read = ::halogen::macro_support::ReadRecord::new(::halogen::ErasedRecord::owned(slug, model));
                 let model = read.record().downcast_ref::<ResourceModel>()?;
@@ -894,7 +894,6 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
     let ResourceImpl {
         user,
         mode,
-        create_action_write,
         page_methods,
         ..
     } = parts;
@@ -917,7 +916,8 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             input: Map<String, Value>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
-            self.store_input(&self.form, user, input, related, ::core::option::Option::None, #create_action_write)
+            let writer = ::halogen::macro_support::Writing::new(user, related);
+            ::halogen::macro_support::store(self.engine(::core::option::Option::Some(user)), writer, &self.form, input, ::core::option::Option::None, true)
         }
 
         fn store_with_form<'a>(
@@ -927,7 +927,8 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             input: Map<String, Value>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
-            self.store_input(form, user, input, related, ::core::option::Option::None, #create_action_write)
+            let writer = ::halogen::macro_support::Writing::new(user, related);
+            ::halogen::macro_support::store(self.engine(::core::option::Option::Some(user)), writer, form, input, ::core::option::Option::None, true)
         }
 
         fn update<'a>(
@@ -937,7 +938,8 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             input: Map<String, Value>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Update> {
-            self.update_input(user, key, input, related, ::core::option::Option::None)
+            let writer = ::halogen::macro_support::Writing::new(user, related);
+            ::halogen::macro_support::update(self.engine(::core::option::Option::Some(user)), writer, key, input, ::core::option::Option::None)
         }
 
         fn transaction<'a>(

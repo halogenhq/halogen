@@ -1,0 +1,641 @@
+use laravel::crypt::Encrypted;
+use laravel::db;
+use laravel::hash::PasswordHash;
+use laravel::model::Column;
+use laravel::validation::Rule;
+use serde_json::{Map, Value};
+
+use super::ResourceEngine;
+use super::children::{ChildFact, add_children, item_keys, take_children, write_children};
+use super::deletes::Trash;
+use super::finders::{find, find_locked};
+use super::links::{LinkFact, add_links, sync_links, take_links};
+use super::model::ModelFacts;
+use super::writer::Writer;
+use crate::events::{FieldChange, MASKED, RecordCreated, RecordUpdated};
+use crate::form::fields::relation::{RelatedKeys, invalid_choice};
+use crate::form::input::FormInput;
+use crate::form::spec::FormSpec;
+use crate::form::{ItemKeys, Operation, StoredFiles};
+use crate::macro_support::{boxed, dispatch_write, pinned};
+use crate::model_database::{is_null, transaction_on};
+use crate::resource::writes::{SaveTransactions, takes_files};
+use crate::resource::{BoxFuture, ErasedRecord, SavedRecord, Update, version_token};
+use crate::table::columns::check_written_cell;
+use crate::table::option_text;
+use crate::trace::Trace;
+use crate::{Notification, RecordAbility, schema};
+
+/// What the engine knows of a resource's writes, which `#[halogen::resource]` gathers once per
+/// resource.
+#[derive(Debug, Default)]
+pub struct WriteFacts {
+    /// The resource's own `database_transactions`, if it sets it.
+    pub database_transactions: Option<bool>,
+    /// Whether a save checks that the record doesn't nest under itself, which locks rows.
+    pub has_tree: bool,
+    /// Whether the resource's `form_locked` may lock a record's form.
+    pub has_form_locked: bool,
+    /// Whether the resource's `create_record` inserts its records.
+    pub creates_itself: bool,
+    /// Whether an update checks the version that its input carries (D24).
+    pub version_check: bool,
+    /// The column whose value is a record's version token: the resource's `version`, or else the
+    /// model's `updated_at`.
+    pub version_column: Option<&'static str>,
+    /// The columns of the form's fields, whose changes a write's event carries, each with whether
+    /// its type keeps its value secret (D25).
+    pub changed: Vec<(&'static str, bool)>,
+    /// The form's `#[belongs_to_many]` fields.
+    pub links: Vec<LinkFact>,
+    /// The form's has-many repeaters.
+    pub children: Vec<ChildFact>,
+    /// The writes of the resource's trash, when it soft-deletes its records.
+    pub trash: Option<Trash>,
+}
+
+/// A resource's form as its pages show a record and its saves write one.
+#[derive(Debug, Clone, Copy)]
+pub struct EditForm<'a> {
+    /// The form.
+    pub form: &'a FormSpec,
+    /// The attributes that the edit and View pages show, or `None` for a resource that shows them
+    /// all.
+    pub attributes: Option<&'a [&'static str]>,
+    /// What the engine knows of the model.
+    pub model: &'static ModelFacts,
+    /// What the engine knows of the writes.
+    pub writes: &'static WriteFacts,
+}
+
+impl EditForm<'_> {
+    /// `record`, projected to the attributes that the edit and View pages show.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the record isn't one of the model's, or doesn't serialize.
+    pub fn edit_record(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
+        let values = match self.attributes {
+            Some(names) => Value::Object(self.model.attributes(record, names, Map::new())?),
+            None => self.model.json(record)?,
+        };
+        self.form.format_states(values)
+    }
+
+    /// The record of the edit page: `record`'s edit record with the items of the has-many
+    /// repeaters, its version and the keys that the `#[belongs_to_many]` fields link.
+    pub fn page_record<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Value> {
+        Box::pin(async move {
+            let mut values = self.edit_record(record)?;
+            if !self.writes.children.is_empty() {
+                add_children(self, record, &mut values, false, true).await?;
+            }
+            if self.writes.version_check {
+                let version = self.version_of(record, &values)?;
+                if let Value::Object(values) = &mut values {
+                    values.insert("version".to_owned(), version);
+                }
+            }
+            add_links(self, record, &mut values).await?;
+            Ok(values)
+        })
+    }
+
+    /// The record's version token (D24), which an action that requires one compares, or `None` for
+    /// a resource without its version check.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`edit_record`](Self::edit_record) does.
+    pub fn current_version(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<Value>> {
+        if !self.writes.version_check {
+            return Ok(None);
+        }
+        // An action compares the record's own token, from its version column or `updated_at`, or else from its edit
+        // record, which the row's state and the run read alike, and which only a token made of it encodes.
+        if self.writes.children.is_empty()
+            && let Some(version) = self.version_column(record)?
+        {
+            return Ok(Some(version));
+        }
+        Ok(Some(self.version_of(record, &self.edit_record(record)?)?))
+    }
+
+    // A has-many repeater's related records change without the record, whose version column stays as it was, so the
+    // token is a hash of the column's value and of `projected`, the edit record, which holds them.
+    fn version_of(&self, record: &ErasedRecord<'_>, projected: &Value) -> laravel::Result<Value> {
+        let mut column = self.version_column(record)?;
+        if !self.writes.children.is_empty() {
+            column = column.map(|column| version_token(None, &Value::Array(vec![column, projected.clone()])));
+        }
+        Ok(version_token(column, projected))
+    }
+
+    fn version_column(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<Value>> {
+        let Some(name) = self.writes.version_column else {
+            return Ok(None);
+        };
+        Ok(self.model.column_value(record, name)?.and_then(token))
+    }
+
+    fn transactions(&self, declared: &FormSpec, imported: &[&str]) -> SaveTransactions {
+        SaveTransactions {
+            has_tree: self.writes.has_tree,
+            has_links: !self.writes.links.is_empty(),
+            has_children: !self.writes.children.is_empty(),
+            has_form_locked: self.writes.has_form_locked,
+            has_files: takes_files(declared, imported),
+        }
+    }
+}
+
+// A version column's value as a token: an integer, or a time as text.
+fn token(value: db::Value<'_>) -> Option<Value> {
+    Some(match value {
+        db::Value::SmallInteger(Some(value)) => value.into(),
+        db::Value::Integer(Some(value)) => value.into(),
+        db::Value::BigInteger(Some(value)) => value.into(),
+        db::Value::UnsignedInteger(Some(value)) => value.into(),
+        db::Value::Timestamp(Some(value)) => Value::String(value.to_string()),
+        db::Value::DateTime(Some(value)) => Value::String(value.to_string()),
+        _ => return None,
+    })
+}
+
+/// A save of one record as the resource's typed code makes it: its hooks, with the extra input that
+/// it took from the form, and the model's writes. A hook that the resource doesn't declare is `None`.
+pub trait RecordSave: Send + Sync {
+    /// The resource's `mutate_before_create`.
+    fn mutate_before_create<'a>(&'a self, form: &'a mut FormInput) -> Option<BoxFuture<'a, ()>>;
+
+    /// The resource's `before_create`.
+    fn before_create(&self) -> Option<BoxFuture<'_, ()>>;
+
+    /// Inserts the record that `form` describes through the model's setters, or through the
+    /// action's or the resource's replaced create.
+    fn create(&self, form: FormInput) -> BoxFuture<'_, ErasedRecord<'static>>;
+
+    /// The resource's `after_create`.
+    fn after_create<'a>(&'a self, record: &'a ErasedRecord<'a>) -> Option<BoxFuture<'a, ()>>;
+
+    /// The resource's `mutate_before_save`.
+    fn mutate_before_save<'a>(
+        &'a self,
+        form: &'a mut FormInput,
+        record: &'a ErasedRecord<'a>,
+    ) -> Option<BoxFuture<'a, ()>>;
+
+    /// The resource's `before_save`.
+    fn before_save<'a>(&'a self, record: &'a ErasedRecord<'a>) -> Option<BoxFuture<'a, ()>>;
+
+    /// Writes `form` to `record`, as [`create`](Self::create) inserts one.
+    fn update<'a>(&'a self, record: &'a mut ErasedRecord<'static>, form: FormInput) -> BoxFuture<'a, ()>;
+
+    /// The resource's `after_save`.
+    fn after_save<'a>(&'a self, record: &'a ErasedRecord<'a>) -> Option<BoxFuture<'a, ()>>;
+}
+
+/// The page and the toast that a resource's hooks choose for a record that a save wrote.
+#[derive(Debug, Default)]
+pub struct SavedPage {
+    /// The URL that the resource's `create_page_redirect` or `edit_page_redirect` gives.
+    pub redirect: Option<String>,
+    /// The toast that the resource's `created_notification` or `saved_notification` gives, if it
+    /// has one.
+    pub notification: Option<Option<Notification>>,
+}
+
+/// Creates a record from `input`, as the create page writes it, or an import's row with its
+/// columns, `imported`, through `declared`, the resource's form or a create option form's. The form
+/// writes an import's columns even when it shows them disabled or read-only. `replaceable` when the
+/// create action's `create_with` writes in place of the model.
+pub fn store<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    writer: Box<dyn Writer + 'a>,
+    declared: &'a FormSpec,
+    input: Map<String, Value>,
+    imported: Option<&'a [&'a str]>,
+    replaceable: bool,
+) -> BoxFuture<'a, SavedRecord> {
+    Box::pin(async move { store_record(&*engine, &*writer, declared, input, imported, replaceable).await })
+}
+
+pub(crate) async fn store_record(
+    engine: &dyn ResourceEngine,
+    writer: &dyn Writer,
+    declared: &FormSpec,
+    input: Map<String, Value>,
+    imported: Option<&[&str]>,
+    replaceable: bool,
+) -> laravel::Result<SavedRecord> {
+    let action = if imported.is_some() { "import" } else { "store" };
+    let trace = Trace::new(engine.slug(), action);
+    let imported = imported.unwrap_or_default();
+    engine.authorize_create(trace).await?;
+    let edit = engine.edit_form();
+    let item_keys = item_keys(&edit, &input);
+    let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
+    let transactions = edit.transactions(declared, imported).create(enabled);
+    let mut files = StoredFiles::default();
+    let created = transaction(edit.model, transactions, async || {
+        let validated = validate(engine, writer, declared, Operation::Create, None, input, imported);
+        let mut form = trace.validate(validated).await?;
+        let save = engine.save(&mut form, replaceable)?;
+        files = boxed(|| form.store_files(declared, engine.slug(), None, None, &item_keys)).await?;
+        let links = take_links(&edit, &mut form);
+        let children = take_children(&edit, &mut form, &item_keys);
+        if let Some(mutate) = save.mutate_before_create(&mut form) {
+            mutate.await?;
+        }
+        if let Some(hook) = save.before_create() {
+            hook.await?;
+        }
+        let record = trace.write(save.create(form)).await?;
+        let mut changes = changes(edit.model, edit.writes, None, Some(&record))?;
+        changes.extend(sync_links(&edit, &record, links, true).await?);
+        changes.extend(write_children(&edit, writer, &record, children, true, None).await?);
+        let (panel, actor, origin) = writer.written_by()?;
+        dispatch_write(RecordCreated {
+            panel,
+            resource: engine.slug().to_owned(),
+            key: edit.model.key_of(&record)?,
+            actor,
+            origin,
+            changes,
+        })
+        .await?;
+        if let Some(hook) = save.after_create(&record) {
+            hook.await?;
+        }
+        saved(engine, &record, true).await
+    })
+    .await;
+    files.settle(&created).await;
+    created
+}
+
+/// Updates the record whose route key is `key` from `input`, as [`store`] creates one: an
+/// import's row writes through the model, whatever the Edit action replaces.
+pub fn update<'a>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    writer: Box<dyn Writer + 'a>,
+    key: &'a str,
+    input: Map<String, Value>,
+    imported: Option<&'a [&'a str]>,
+) -> BoxFuture<'a, Update> {
+    Box::pin(async move { update_record(&*engine, &*writer, key, input, imported).await })
+}
+
+pub(crate) async fn update_record(
+    engine: &dyn ResourceEngine,
+    writer: &dyn Writer,
+    key: &str,
+    input: Map<String, Value>,
+    imported: Option<&[&str]>,
+) -> laravel::Result<Update> {
+    let edit = engine.edit_form();
+    let mut input = input;
+    let version = if edit.writes.version_check {
+        input.remove("version")
+    } else {
+        None
+    };
+    let action = if imported.is_some() { "import" } else { "update" };
+    let trace = Trace::new(engine.slug(), action);
+    let replaceable = imported.is_none();
+    let imported = imported.unwrap_or_default();
+    let mut record = trace.query(find(engine, key)).await?;
+    authorize_update(engine, &record, trace).await?;
+    let item_keys = item_keys(&edit, &input);
+    let enabled = writer.database_transactions(edit.writes.database_transactions).await?;
+    let transactions = edit
+        .transactions(edit.form, imported)
+        .update(enabled, version.is_some());
+    let mut files = StoredFiles::default();
+    let updated = transaction(edit.model, transactions, async || {
+        // Inside the write's transaction, the row stays locked until it ends, so that no other save comes between
+        // the checks and the write. The locked row is authorized again, since a save that came first may have taken
+        // it out of the user's reach.
+        if edit.writes.has_form_locked || version.is_some() {
+            record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
+            authorize_update(engine, &record, trace).await?;
+        }
+        let mut checked = None;
+        if let Some(version) = &version {
+            let mut theirs = edit.edit_record(&record)?;
+            if !edit.writes.children.is_empty() {
+                add_children(&edit, &record, &mut theirs, true, true).await?;
+                if let Value::Object(theirs) = &theirs {
+                    checked = Some(ItemKeys::of(edit.form, theirs));
+                }
+            }
+            let current = edit.version_of(&record, &theirs)?;
+            if current != *version {
+                // A conflict's record holds the keys, so that merging it never sends back keys that another save
+                // changed.
+                add_links(&edit, &record, &mut theirs).await?;
+                return Ok(Update::Conflict(schema::Conflict {
+                    theirs: record_object(edit.model, theirs)?,
+                    version: current,
+                }));
+            }
+        }
+        check_written_cell(engine.table(), &record)?;
+        let validated = validate(
+            engine,
+            writer,
+            edit.form,
+            Operation::Edit,
+            Some(&record),
+            input,
+            imported,
+        );
+        let mut form = trace.validate(validated).await?;
+        let save = engine.save(&mut form, replaceable)?;
+        let mut stored = edit.model.json(&record)?;
+        if !edit.writes.children.is_empty() {
+            add_children(&edit, &record, &mut stored, false, false).await?;
+        }
+        let key = edit.model.key_of(&record)?;
+        files = boxed(|| form.store_files(edit.form, engine.slug(), Some(&stored), Some(&key), &item_keys)).await?;
+        let links = take_links(&edit, &mut form);
+        let children = take_children(&edit, &mut form, &item_keys);
+        if let Some(mutate) = save.mutate_before_save(&mut form, &record) {
+            mutate.await?;
+        }
+        if let Some(hook) = save.before_save(&record) {
+            hook.await?;
+        }
+        let before = edit.model.copy(&record)?;
+        trace.write(save.update(&mut record, form)).await?;
+        let mut changes = changes(edit.model, edit.writes, Some(&before), Some(&record))?;
+        changes.extend(sync_links(&edit, &record, links, false).await?);
+        changes.extend(write_children(&edit, writer, &record, children, false, checked).await?);
+        if !changes.is_empty() {
+            let (panel, actor, origin) = writer.written_by()?;
+            dispatch_write(RecordUpdated {
+                panel,
+                resource: engine.slug().to_owned(),
+                key: edit.model.key_of(&record)?,
+                actor,
+                origin,
+                changes,
+            })
+            .await?;
+        }
+        if let Some(hook) = save.after_save(&record) {
+            hook.await?;
+        }
+        Ok(Update::Saved(saved(engine, &record, false).await?))
+    })
+    .await;
+    files.settle(&updated).await;
+    updated
+}
+
+// Fails unless the viewer may update `record`, whose form the resource's `form_locked` leaves open.
+async fn authorize_update(
+    engine: &dyn ResourceEngine,
+    record: &ErasedRecord<'_>,
+    trace: Trace<'_>,
+) -> laravel::Result<()> {
+    trace
+        .authorize(engine.allows(record, RecordAbility::Update))
+        .await?
+        .authorize()?;
+    if engine.edit_form().writes.has_form_locked
+        && let Some(reason) = engine.form_locked(record).await?
+    {
+        return Err(laravel::abort_with(409, reason));
+    }
+    Ok(())
+}
+
+// Boxed, since on the `sync` queue an import's whole run nests inside the request that starts it.
+pub(crate) async fn transaction<T>(
+    model: &ModelFacts,
+    enabled: bool,
+    write: impl AsyncFnOnce() -> laravel::Result<T>,
+) -> laravel::Result<T> {
+    let write = pinned(|| write());
+    if !enabled {
+        return write.await;
+    }
+    transaction_on(&model.connection()?, write).await
+}
+
+fn validate<'a>(
+    engine: &'a dyn ResourceEngine,
+    writer: &'a dyn Writer,
+    form: &'a FormSpec,
+    operation: Operation,
+    record: Option<&'a ErasedRecord<'a>>,
+    input: Map<String, Value>,
+    imported: &'a [&'a str],
+) -> BoxFuture<'a, FormInput> {
+    Box::pin(async move {
+        let edit = engine.edit_form();
+        let model = edit.model;
+        let rules = engine.rules(record)?;
+        let key = record.map(|record| model.key_value(record)).transpose()?;
+        // The rule ignores the edited record, then the field's `unique_where` changes it. A field's `unique_in` names
+        // another column, whose rule ignores the record when the column is its model's.
+        let mut unique = |column: &'static str| -> Rule {
+            let field = form.fields().find(|field| field.name() == column);
+            if let Some(rule) = field.and_then(|field| field.unique_in_rule(record.map(ErasedRecord::as_any))) {
+                return rule;
+            }
+            let rule = engine
+                .unique_rule(column)
+                .expect("`new` checks that every unique field has a rule");
+            let rule = match &key {
+                Some(key) => rule.ignore(key.clone()).ignore_column(model.key),
+                None => rule,
+            };
+            match field {
+                Some(field) => field.modify_unique(rule).into(),
+                None => rule.into(),
+            }
+        };
+        // An edit's conditions read the record's values for the fields its input leaves out, and the keys that its
+        // relations link for its `#[belongs_to_many]` fields.
+        let mut stored = record
+            .map(|record| record_object(model, model.json(record)?))
+            .transpose()?;
+        if let (Some(record), Some(stored)) = (record, stored.as_mut()) {
+            for link in &edit.writes.links {
+                stored.insert(link.name().to_owned(), link.linked(record).await?);
+            }
+        }
+        // A relationship that ignores the record being edited may not choose it.
+        let except = record.map(|record| model.route_key_of(record)).transpose()?;
+        let required = if edit.writes.creates_itself {
+            Vec::new()
+        } else {
+            model.required_columns()
+        };
+        let input = writer
+            .validate(
+                form,
+                operation,
+                input,
+                stored.as_ref(),
+                rules,
+                &required,
+                imported,
+                &mut unique,
+            )
+            .await?;
+        // The records that a `#[belongs_to_many]` field chooses must exist, so that a bad key is a field error rather
+        // than a foreign key violation.
+        for link in &edit.writes.links {
+            if !writer.has_related(link.name()) {
+                let keys = input.attached(link.name(), stored.as_ref()).unwrap_or_default();
+                if !link.finds_every_key(&keys).await? {
+                    return Err(invalid_choice(form, link.name()));
+                }
+            }
+        }
+        writer
+            .check_relationships(&input, form, stored.as_ref(), except.as_deref())
+            .await?;
+        // A Precognition request decodes the values as the write takes them, and stops before it.
+        let mut decode = |form: &mut FormInput| {
+            engine.decode(form);
+            for link in &edit.writes.links {
+                let _ = form.take::<RelatedKeys>(link.name());
+            }
+        };
+        writer.stop_precognition(&input, form, operation, &mut decode).await?;
+        Ok(input)
+    })
+}
+
+fn record_object(model: &ModelFacts, json: Value) -> laravel::Result<Map<String, Value>> {
+    match json {
+        Value::Object(attributes) => Ok(attributes),
+        _ => Err(laravel::Error::msg(format!(
+            "a record of `{}` serializes as something other than an object of its attributes",
+            model.name
+        ))),
+    }
+}
+
+// The record that a create, when `created`, or an update saved: its route key, which the page redirects to, what the
+// user may now do to it, its title, the one that the resource's `record_title` gives the record as saved or else its
+// title attribute's value, and the page and the toast that the resource's hooks choose.
+async fn saved(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>, created: bool) -> laravel::Result<SavedRecord> {
+    let model = engine.model();
+    let attributes = model.json(record)?;
+    let SavedPage { redirect, notification } = engine.saved_page(record, created)?;
+    let title = match engine.own_title(record)? {
+        Some(title) => Some(title),
+        None => engine
+            .title_attribute()
+            .and_then(|title| option_text(&attributes[title])),
+    };
+    Ok(SavedRecord {
+        key: model.route_key_in(&attributes)?,
+        model_key: attributes[model.key].clone(),
+        can: engine.abilities(record).await?,
+        title,
+        redirect,
+        notification,
+    })
+}
+
+/// What a write changed in the columns of the form's fields, from the record `before` to the
+/// record `after`: every column on a create or a delete, and those whose value changed on an
+/// update. A secret column's value is masked, as is the value of a column that the model doesn't
+/// serialize.
+///
+/// # Errors
+///
+/// Fails when a record isn't one of the model's, or doesn't serialize.
+pub fn changes(
+    model: &ModelFacts,
+    facts: &WriteFacts,
+    before: Option<&ErasedRecord<'_>>,
+    after: Option<&ErasedRecord<'_>>,
+) -> laravel::Result<Vec<FieldChange>> {
+    let json = |record: Option<&ErasedRecord<'_>>| record.map_or(Ok(Value::Null), |record| model.json(record));
+    let (old, new) = (json(before)?, json(after)?);
+    let mut changes = Vec::new();
+    for &(name, masked) in &facts.changed {
+        if !model.has_column(name) {
+            continue;
+        }
+        let old_value = before
+            .map(|record| model.column_value(record, name))
+            .transpose()?
+            .flatten();
+        let new_value = after
+            .map(|record| model.column_value(record, name))
+            .transpose()?
+            .flatten();
+        if before.is_some() && after.is_some() && old_value == new_value {
+            continue;
+        }
+        let shown = |json: &Value, value: Option<db::Value<'_>>| match value {
+            Some(value) if !is_null(&value) => match json.get(name) {
+                Some(json) if !masked => json.clone(),
+                _ => Value::String(MASKED.into()),
+            },
+            _ => Value::Null,
+        };
+        changes.push(FieldChange {
+            field: name.into(),
+            old: shown(&old, old_value),
+            new: shown(&new, new_value),
+        });
+    }
+    Ok(changes)
+}
+
+/// A column of a write's event (D25), whose type tells whether its value is secret: through
+/// autoref, [`SecretColumn`] answers for a password hash or an encrypted value, and [`PlainColumn`]
+/// for any other.
+#[derive(Debug)]
+pub struct Mask<M, T>(pub Column<M, T>);
+
+/// See [`Mask`].
+pub trait SecretColumn {
+    /// Whether the column's value is secret.
+    fn is_masked(&self) -> bool;
+}
+
+/// See [`Mask`].
+pub trait PlainColumn {
+    /// Whether the column's value is secret.
+    fn is_masked(&self) -> bool;
+}
+
+impl<M> SecretColumn for Mask<M, PasswordHash> {
+    fn is_masked(&self) -> bool {
+        true
+    }
+}
+
+impl<M> SecretColumn for Mask<M, Option<PasswordHash>> {
+    fn is_masked(&self) -> bool {
+        true
+    }
+}
+
+impl<M, T> SecretColumn for Mask<M, Encrypted<T>> {
+    fn is_masked(&self) -> bool {
+        true
+    }
+}
+
+impl<M, T> SecretColumn for Mask<M, Option<Encrypted<T>>> {
+    fn is_masked(&self) -> bool {
+        true
+    }
+}
+
+impl<M, T> PlainColumn for &Mask<M, T> {
+    fn is_masked(&self) -> bool {
+        false
+    }
+}
