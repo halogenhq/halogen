@@ -135,7 +135,7 @@ jobs:
           cargo nextest run --manifest-path examples/shop/docs/upgrade/Cargo.toml --cargo-profile ci --locked
           --no-fail-fast --test-threads 1
 
-  # The least stack that each test passes on, and where an overflow's stack goes, on 0.3, before the fix and after it.
+  # The least stack that each test passes on, and where an overflow's stack goes, on this branch and on main before it.
   stack:
     name: stack (${{ matrix.name }})
     needs: copies
@@ -147,9 +147,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Laravel 0.3, ref: fe96eb6b81227b0c9dde5c14adf05e997a55d550 }
-          - { name: before the fix, ref: c660c91f39eeccbac28454bc6f85738f12aa07db }
-          - { name: after the fix }
+          - { name: main on Laravel 0.3, ref: dcf476d2729097114b12c4a564311e10729e260b }
+          - { name: head }
     services:
       postgres:
         image: postgres:19
@@ -221,10 +220,11 @@ jobs:
           measure staff list::staff_are_deleted_one_by_one_or_from_the_selection
           measure audience export::only_the_member_who_exported_the_list_gets_its_workbook
           measure audience subscribers::the_selected_readers_are_emailed_once_as_blind_copies
+          measure audience subscribers::every_bounced_reader_but_two_is_unsubscribed_at_once
 
   # The same on a server's 2 MiB worker threads, as `cargo run` and a release build give them, with the queue inline.
   serve:
-    name: serve (${{ matrix.profile }}, ${{ matrix.ref || 'after the fix' }})
+    name: serve (${{ matrix.profile }}, ${{ matrix.name }})
     needs: copies
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -233,8 +233,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: ['', c660c91f39eeccbac28454bc6f85738f12aa07db]
-        profile: [ci, release]
+        include:
+          - { profile: ci, name: main on Laravel 0.3, ref: dcf476d2729097114b12c4a564311e10729e260b }
+          - { profile: ci, name: head }
+          - { profile: release, name: head }
     services:
       postgres:
         image: postgres:19
@@ -289,7 +291,7 @@ jobs:
                   self.jar = http.cookiejar.CookieJar()
                   self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
                   self.send("GET", "/admin/login")
-                  print("login", email, self.send("POST", "/admin/login", {"email": email, "password": "password"}))
+                  print("login", email, self.send("POST", "/admin/login", {"email": email, "password": "password"}), flush=True)
 
               def send(self, method, path, data=None):
                   token = next((c.value for c in self.jar if c.name.startswith("XSRF-TOKEN")), "")
@@ -333,6 +335,8 @@ jobs:
                       crashed = True
                       server = start(kib)
               server.kill(), server.wait()
+              if crashed and kib and kib <= 1280:
+                  break
           print("titles:", query(f"select title from posts where id = {post}"))
           print("exports told:", query("select count(*) from notifications"))
           log.seek(0)
@@ -342,6 +346,67 @@ jobs:
           cp examples/demo/.env.example examples/demo/.env
           (cd examples/demo && "../../$binary" key:generate && "../../$binary" migrate:fresh --seed --force) 2>&1 | tail -3
           python3 "$RUNNER_TEMP/serve.py" "$binary"
+
+  # What awaiting the logged-in user takes of the future that awaits it, in a crate with nothing but the framework.
+  user:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          measure() {
+            rm -rf "$RUNNER_TEMP/sizes" && mkdir -p "$RUNNER_TEMP/sizes/src" && cd "$RUNNER_TEMP/sizes"
+            cp "$GITHUB_WORKSPACE/rust/rust-toolchain.toml" .
+            cat > Cargo.toml <<TOML
+          [package]
+          name = "sizes"
+          version = "0.0.0"
+          edition = "2024"
+
+          [dependencies]
+          laravel-rust = { $1, features = ["database-sqlite"] }
+          serde = { version = "1", features = ["derive"] }
+          TOML
+            cat > src/main.rs <<'RS'
+          use laravel::auth::{Authenticatable, RememberToken};
+          use laravel::hash::PasswordHash;
+          use laravel::model::model;
+          use laravel::prelude::*;
+          use laravel::time::Timestamp;
+
+          #[model]
+          #[derive(Authenticatable)]
+          pub struct User {
+              pub id: i64,
+              pub name: String,
+              pub email: String,
+              pub email_verified_at: Option<Timestamp>,
+              #[serde(skip)]
+              pub password: PasswordHash,
+              #[serde(skip)]
+              pub remember_token: Option<RememberToken>,
+              pub created_at: Timestamp,
+              pub updated_at: Timestamp,
+          }
+
+          fn size<'a, F: Future + 'a>(_: impl FnOnce(&'a Request) -> F) -> usize {
+              size_of::<F>()
+          }
+
+          fn main() {
+              println!("User: {} bytes", size_of::<User>());
+              println!("request.user::<User>(): {} bytes", size(|request| request.user::<User>()));
+          }
+          RS
+            echo "SIZES of $1"
+            cargo run --quiet
+          }
+          measure 'version = "=0.3.0"'
+          measure 'git = "https://github.com/laravel/rust-framework", branch = "0.x"'
 
   # Names each future that is large enough to fill a test's stack.
   futures:
