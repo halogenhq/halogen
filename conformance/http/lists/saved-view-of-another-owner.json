@@ -21,7 +21,7 @@
                         "canShare": false,
                         "views": [
                             {
-                                "id": "01JFG7Q6TTWEEKSTVT0R1A1S00",
+                                "id": "01jfg7q6ttweekstvt0r1a1s00",
                                 "isDefault": false,
                                 "isOwn": false,
                                 "name": "This week's tutorials",
@@ -36,7 +36,7 @@
         {
             "request": {
                 "method": "PATCH",
-                "path": "/admin/forge/posts/saved-views/01JFG7Q6TTWEEKSTVT0R1A1S00",
+                "path": "/admin/forge/posts/saved-views/01jfg7q6ttweekstvt0r1a1s00",
                 "from": "/admin/forge/posts",
                 "json": { "name": "My tutorials" }
             },
@@ -45,7 +45,7 @@
         {
             "request": {
                 "method": "DELETE",
-                "path": "/admin/forge/posts/saved-views/01JFG7Q6TTWEEKSTVT0R1A1S00",
+                "path": "/admin/forge/posts/saved-views/01jfg7q6ttweekstvt0r1a1s00",
                 "from": "/admin/forge/posts"
             },
             "response": { "status": 404 }
@@ -53,7 +53,7 @@
         {
             "request": {
                 "method": "PATCH",
-                "path": "/admin/forge/posts/saved-views/01JFG7Q6TTWEEKSTVT0R1A1S00",
+                "path": "/admin/forge/posts/saved-views/01jfg7q6ttweekstvt0r1a1s00",
                 "persona": "editor",
                 "inertia": true,
                 "from": "/admin/forge/posts",
@@ -73,7 +73,7 @@
                 "props": {
                     "savedViews": {
                         "canShare": false,
-                        "views": [{ "id": "01JFG7Q6TTWEEKSTVT0R1A1S00", "isOwn": false, "name": "The desk's tutorials", "$etc": true }]
+                        "views": [{ "id": "01jfg7q6ttweekstvt0r1a1s00", "isOwn": false, "name": "The desk's tutorials", "$etc": true }]
                     }
                 }
             }

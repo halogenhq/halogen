@@ -32,7 +32,7 @@ pub async fn database() -> laravel::Result<()> {
 /// The key of a row made at `moment`, a discussion's message or an access token, which orders the rows by
 /// that moment, as a row made live is keyed, and stays the same from one run to the next.
 fn ulid_at(moment: Timestamp) -> Ulid {
-    Ulid::from_parts(moment.as_millisecond().unsigned_abs(), 0)
+    ulid::Ulid::from_parts(moment.as_millisecond().unsigned_abs(), 0).into()
 }
 
 /// The moment `days` from the run's date, at `hour:minute` UTC.
