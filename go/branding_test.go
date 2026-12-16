@@ -93,6 +93,12 @@ func TestTheSidebarCollapsesAsItsCookieSays(t *testing.T) {
 	if body := client.Get("/admin/login").Body; !strings.Contains(body, `"sidebar":{"breakpoint":"md","collapsible":"offcanvas","isCollapsed":true,"width":"18rem"}`) {
 		t.Errorf("the sidebar isn't collapsed as its cookie says:\n%s", body)
 	}
+
+	client = brandedClient(t, func(panel *halogen.Panel[user]) *halogen.Panel[user] { return panel })
+	client.SetCookie("sidebar_state", "false")
+	if body := client.Get("/admin/login").Body; !strings.Contains(body, `"sidebar":{"isCollapsed":true}`) {
+		t.Errorf("the sidebar that the panel doesn't set isn't collapsed as its cookie says:\n%s", body)
+	}
 }
 
 func TestTheBootRefusesBrandingThatBreaksOutOfItsTags(t *testing.T) {
