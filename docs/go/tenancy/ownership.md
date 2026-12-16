@@ -58,7 +58,7 @@ A supplier may belong to selected stores:
 
 ::include[../../../go/examples/shop/docs/tenancy/ownership/suppliers/suppliers.go#tenancy/ownership/4]{meta='title="admin/suppliers.go"'}
 
-The relationship targets the tenant model through a join table of the two keys, `store_supplier`. A relationship of another kind, such as a has-many, fails the boot. Creation attaches the record to the current store; additional memberships need application code or an authorized action.
+The relationship targets the tenant model through a join table of the two keys, `store_supplier`. A relationship of another kind, such as a has-many, fails the boot. Creation attaches the record to the current store. A `CreateRecordFunc` that attaches it itself leaves one link, since Halogen attaches only a store the record lacks. Additional memberships need application code or an authorized action.
 
 ## Keep values unique within a tenant
 

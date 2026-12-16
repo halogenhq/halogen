@@ -49,6 +49,8 @@ These maps describe controls the renderer may show. Every endpoint repeats autho
 
 `fileUrls` maps a field name to a map of stored paths and preview URLs. The stored path remains the field value. A private file's preview URL is signed and expires; don't persist that URL as the path.
 
+`downloadUrls` has the same shape, for the files of a `downloadable` field. Each URL is signed and expires, and it answers the file as an attachment under the name it had on the user's computer, where the field keeps that name, or else under its stored name. The server signs the name with the path, so a link can't be edited to download a file under another name.
+
 ## Paginators
 
 The `Records` union contains three objects. All have `data` and `per_page`. Pagination retains snake_case keys.

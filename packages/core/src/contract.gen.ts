@@ -3128,6 +3128,10 @@ export type PagesShowProps = SharedProps & {
      */
     discussion?: Discussion | null;
     /**
+     * The signed URLs that download the files of the mounted data's `downloadable` fields, under their original names where the field keeps them.
+     */
+    downloadUrls: FileUrls;
+    /**
      * The URLs that the entries link to, by name.
      */
     entryUrls: {
@@ -3448,6 +3452,10 @@ export type ResourcesEditProps = SharedProps & {
      */
     discussion?: Discussion | null;
     /**
+     * The signed URLs that download the files of the record's `downloadable` fields, under their original names where the field keeps them.
+     */
+    downloadUrls: FileUrls;
+    /**
      * The URLs that the record's entries link to, by name.
      */
     entryUrls: {
@@ -3571,6 +3579,10 @@ export type ResourcesViewProps = SharedProps & {
      * The record's discussion, for a user who may read it, when the resource has one.
      */
     discussion?: Discussion | null;
+    /**
+     * The signed URLs that download the files of the form's `downloadable` fields, under their original names where the field keeps them, which only the form needs.
+     */
+    downloadUrls?: FileUrls | null;
     /**
      * The URLs that the record's entries link to, by name.
      */
@@ -4707,6 +4719,10 @@ export interface OauthClientInfo {
  */
 export interface RecordView {
     /**
+     * The signed URLs that download the files of the form's `downloadable` fields, under their original names where the field keeps them, which only the form needs.
+     */
+    downloadUrls?: FileUrls;
+    /**
      * The URLs that the record's entries link to, by name.
      */
     entryUrls: {
@@ -5374,8 +5390,8 @@ export interface ColumnSummaries {
     };
 }
 /**
- * The URLs of the files that a record's file fields hold, by field and then by path, which the
- * edit and View pages preview them with. A private file's URL is signed, and expires.
+ * URLs of the files that a record's file fields hold, by field and then by path, which preview or
+ * download them. A signed URL expires.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
  * via the `definition` "FileUrls".
@@ -11933,6 +11949,10 @@ export interface Live {
  */
 export interface OptionForm {
     /**
+     * The signed URLs that download the files of the edited record's `downloadable` fields, under their original names where the field keeps them.
+     */
+    downloadUrls: FileUrls;
+    /**
      * The URLs of the files that the edited record's file fields hold.
      */
     fileUrls: FileUrls;
@@ -12081,6 +12101,10 @@ export interface RecordActionStates {
  * via the `definition` "RecordModal".
  */
 export interface RecordModal {
+    /**
+     * The signed URLs that download the files of the record's `downloadable` fields, under their original names where the field keeps them.
+     */
+    downloadUrls: FileUrls;
     /**
      * The URLs of the files that the record's file fields hold.
      */

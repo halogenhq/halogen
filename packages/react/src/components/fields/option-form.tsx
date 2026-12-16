@@ -132,6 +132,7 @@ function OptionFormBody({
                     files={{
                         target: { resource: form.resource, record: form.recordKey ?? undefined },
                         urls: form.fileUrls,
+                        downloadUrls: form.downloadUrls,
                     }}
                 />
             </FieldGroup>

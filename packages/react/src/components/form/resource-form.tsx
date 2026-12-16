@@ -53,6 +53,7 @@ type Props = {
     record?: ResourceRecord;
     optionLabels?: OptionLabels;
     fileUrls?: FileUrls;
+    downloadUrls?: FileUrls;
     // By the entry's name.
     entryUrls?: Record<string, string>;
     // What each action that runs on the server is for the user, by name.
@@ -93,6 +94,7 @@ function DraftedForm({
     record,
     optionLabels,
     fileUrls,
+    downloadUrls,
     entryUrls,
     formActions = {},
     draft,
@@ -330,6 +332,7 @@ function DraftedForm({
                                     record: record && recordKey(resource, record),
                                 },
                                 urls: fileUrls,
+                                downloadUrls,
                             }}
                             tableOfContents={resource.form.tableOfContents}
                             fillsPage

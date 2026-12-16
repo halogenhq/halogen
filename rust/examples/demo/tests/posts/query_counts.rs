@@ -15,6 +15,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
+use crate::edit_of;
 use crate::support::{forge, names, staff};
 
 /// The SQL of the queries from now on, read as `Queries` reads it: in lowercase, with its
@@ -141,6 +142,40 @@ async fn the_weekly_chart_counts_only_its_posts(app: Application) -> laravel::Re
         .has("widget:posts-per-week");
     // The chart stacks its weeks by section, so it reads the sections, and then their posts.
     log.assert_read(&["categories", "posts"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_save_reads_the_tags_it_links_no_more_once_they_are_linked(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let (editor, post, _) = list(&app).await?;
+    let rust = create!(Tag {
+        publication: &forge,
+        name: "Rust",
+        handle: "rust"
+    })
+    .await?;
+    let react = create!(Tag {
+        publication: &forge,
+        name: "React",
+        handle: "react"
+    })
+    .await?;
+    post.tags().attach([&rust]).await?;
+    let log = Log::start();
+    app.halogen()
+        .tenant(&forge)
+        .update::<PostResource>(post.id, edit_of(&post).set_relationship(Post::tags, [react.id]))
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+    let reads: Vec<String> = log
+        .take()
+        .into_iter()
+        .filter(|sql| sql.starts_with("select") && names(sql, "post_tag"))
+        .collect();
+    // To validate the field, to tell what changes, and for the sync itself.
+    assert_eq!(reads.len(), 3, "{reads:#?}");
     Ok(())
 }
 

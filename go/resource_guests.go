@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -20,7 +21,12 @@ func (pg *resourcePages[U]) guestForm(r *web.Request, record any, page *pages.Re
 	if err != nil {
 		return err
 	}
-	page.FileURLs = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) { return pg.fileURLs(ctx, attributes, true) })
+	page.FileURLs = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
+		return upload.FileURLs(ctx, pg.resource.formInputs(), attributes, true)
+	})
+	page.DownloadURLs = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) {
+		return upload.DownloadURLs(ctx, pg.resource.formInputs(), attributes, true)
+	})
 	page.OptionLabels = inertia.Lazy(func(context.Context) (schema.OptionLabels, error) {
 		return pg.resource.guestOptionLabels(r, record, func(model reflect.Type) (bool, error) {
 			related, ok := pg.panel.resourceOf(model)

@@ -3,7 +3,7 @@ use quote::quote;
 
 pub(super) fn database() -> TokenStream {
     quote! {
-        use ::halogen::macro_support::{is_null, settle};
+        use ::halogen::macro_support::is_null;
 
         fn connection() -> ::laravel::Result<::laravel::db::Connection> {
             ::halogen::macro_support::connection::<ResourceModel>()

@@ -71,26 +71,18 @@ pub(super) fn links(resource: &Ident, many: &[ManyRelationship]) -> Links {
             if let ::core::option::Option::Some(::core::option::Option::Some(keys)) = links.next() {
                 #many_to_many
                 let column = <#related as ::laravel::model::Model>::META.key;
-                let current_keys = async || -> ::laravel::Result<Value> {
-                    let keys = relation(record).query().order_by(column).pluck(column).await?;
-                    ::core::result::Result::Ok(Value::Array(
-                        keys.iter().map(|key| Value::String(::std::string::ToString::to_string(key))).collect(),
-                    ))
+                let before: ::core::option::Option<::std::vec::Vec<::std::string::String>> = if created {
+                    ::core::option::Option::None
+                } else {
+                    let keys = relation(record).query().pluck(column).await?;
+                    ::core::option::Option::Some(keys.iter().map(::std::string::ToString::to_string).collect())
                 };
-                let old = if created { Value::Null } else { current_keys().await? };
                 let keys = keys
                     .iter()
                     .map(|key| ::halogen::macro_support::parse_key::<#key>(key))
                     .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
-                relation(record).sync(keys).await?;
-                let new = current_keys().await?;
-                if old != new {
-                    changes.push(::halogen::events::FieldChange {
-                        field: ::std::string::String::from(#name),
-                        old,
-                        new,
-                    });
-                }
+                let synced = relation(record).sync(keys).await?;
+                changes.extend(::halogen::macro_support::linked_change(#name, before, &synced));
             }
         )
     });

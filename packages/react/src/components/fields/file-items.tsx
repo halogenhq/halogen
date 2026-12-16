@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-export type Item = { value: string; label: string; preview?: string; url?: string };
+export type Item = { value: string; label: string; preview?: string; url?: string; downloadUrl?: string };
 
 type ItemProps = {
     item: Item;
@@ -19,21 +19,21 @@ type ItemProps = {
 // With a `handle`, an item of the field's sortable list.
 export function FileItem({ item, layout, component, handle, children }: ItemProps) {
     const t = useTranslator();
-    const links = item.url && (
+    const links = (
         <>
-            {component.downloadable && (
+            {component.downloadable && item.downloadUrl && (
                 <Button
                     variant="ghost"
                     size="icon-sm"
                     aria-label={t('forms.fields.file_upload.download', {
                         label: item.label,
                     })}
-                    render={<a href={item.url} download={item.label} />}
+                    render={<a href={item.downloadUrl} download={item.label} />}
                 >
                     <DownloadIcon aria-hidden="true" />
                 </Button>
             )}
-            {component.openable && (
+            {component.openable && item.url && (
                 <Button
                     variant="ghost"
                     size="icon-sm"

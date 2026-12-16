@@ -72,15 +72,15 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
                 }
 
                 /// Links a created record to the request's tenant when the model's owner holds its
-                /// tenants in a join table.
-                async fn tenant_created(record: &ResourceModel) -> ::laravel::Result<()> {
+                /// tenants in a join table. A `replaced` create may have linked it already.
+                async fn tenant_created(record: &ResourceModel, replaced: bool) -> ::laravel::Result<()> {
                     if let ::core::option::Option::Some(owner) = ::halogen::macro_support::owner_of::<
                         ResourceModel,
                         ::laravel::db::Condition,
                         ::laravel::model::CreateBuilder<ResourceModel>,
                     >(::core::option::Option::None)
                     {
-                        (owner.attach)(record).await?;
+                        (owner.attach)(record, replaced).await?;
                     }
                     ::core::result::Result::Ok(())
                 }
@@ -139,7 +139,7 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
                 key: TenantKey,
             ) -> ::laravel::Result<::halogen::form::FormData<ResourceModel>>;
 
-            fn attach<'a>(self, record: &'a ResourceModel, key: TenantKey) -> ::halogen::macro_support::BoxFuture<'a, ()>;
+            fn attach<'a>(self, record: &'a ResourceModel, key: TenantKey, replaced: bool) -> ::halogen::macro_support::BoxFuture<'a, ()>;
         }
     );
     let items = quote! {
@@ -183,8 +183,8 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
                 ::core::result::Result::Ok(::halogen::macro_support::form_data(values))
             }
 
-            fn attach<'a>(self, record: &'a ResourceModel, key: TenantKey) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                let _ = (record, key);
+            fn attach<'a>(self, record: &'a ResourceModel, key: TenantKey, replaced: bool) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                let _ = (record, key, replaced);
                 ::std::boxed::Box::pin(async { ::core::result::Result::Ok(()) })
             }
         }
@@ -231,8 +231,8 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
                 ::core::result::Result::Ok(data)
             }
 
-            fn attach<'a>(self, record: &'a ResourceModel, key: TenantKey) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                let _ = (record, key);
+            fn attach<'a>(self, record: &'a ResourceModel, key: TenantKey, replaced: bool) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                let _ = (record, key, replaced);
                 ::std::boxed::Box::pin(async { ::core::result::Result::Ok(()) })
             }
         }
@@ -274,8 +274,14 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
                 ::core::result::Result::Ok(data)
             }
 
-            fn attach<'a>(self, record: &'a ResourceModel, key: TenantKey) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                ::std::boxed::Box::pin(async move { self(record).attach(::std::vec![key]).await })
+            fn attach<'a>(self, record: &'a ResourceModel, key: TenantKey, replaced: bool) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    if replaced {
+                        self(record).attach_missing(::std::vec![key]).await?;
+                        return ::core::result::Result::Ok(());
+                    }
+                    self(record).attach(::std::vec![key]).await
+                })
             }
         }
 
@@ -330,17 +336,17 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
             TenantOwner::fill_data(#owner, data, key)
         }
 
-        fn tenant_attach(record: &ResourceModel) -> ::halogen::macro_support::BoxFuture<'_, ()> {
+        fn tenant_attach(record: &ResourceModel, replaced: bool) -> ::halogen::macro_support::BoxFuture<'_, ()> {
             ::std::boxed::Box::pin(async move {
                 let key = ::halogen::tenancy::key::<TenantModel>()?;
-                TenantOwner::attach(#owner, record, key).await
+                TenantOwner::attach(#owner, record, key, replaced).await
             })
         }
 
-        /// Links a created record to the request's tenant through a join table, then checks that the
-        /// tenant owns it.
-        async fn tenant_created(record: &ResourceModel) -> ::laravel::Result<()> {
-            tenant_attach(record).await?;
+        /// Links a created record to the request's tenant through a join table, unless a `replaced`
+        /// create did, then checks that the tenant owns it.
+        async fn tenant_created(record: &ResourceModel, replaced: bool) -> ::laravel::Result<()> {
+            tenant_attach(record, replaced).await?;
             tenant_saved(record).await
         }
 

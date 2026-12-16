@@ -904,8 +904,8 @@ impl FormInput {
     /// The record holds the related records of its has-many repeaters, and `keys` the keys that the
     /// items of the input carried, which keep the files of the records that no item writes.
     ///
-    /// The save commits the returned files once it is written, which deletes the uploads and the
-    /// files the record no longer holds, or discards them when it fails.
+    /// Call this inside the write's transaction, and [`settle`](StoredFiles::settle) the returned files with what the
+    /// write answered.
     pub async fn store_files<M: 'static>(
         &mut self,
         form: &Form<M>,

@@ -240,6 +240,10 @@ pub struct ResourcesEditProps {
     /// The URLs of the files that the record's file fields hold.
     #[serde(default)]
     pub file_urls: FileUrls,
+    /// The signed URLs that download the files of the record's `downloadable` fields, under their
+    /// original names where the field keeps them.
+    #[serde(default)]
+    pub download_urls: FileUrls,
     /// The URLs that the record's entries link to, by name.
     #[serde(default)]
     pub entry_urls: BTreeMap<String, String>,
@@ -341,6 +345,14 @@ pub struct ResourcesViewProps {
         with = "serde_with::rust::double_option"
     )]
     pub file_urls: Option<Option<FileUrls>>,
+    /// The signed URLs that download the files of the form's `downloadable` fields, under their
+    /// original names where the field keeps them, which only the form needs.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "serde_with::rust::double_option"
+    )]
+    pub download_urls: Option<Option<FileUrls>>,
     /// The URLs that the record's entries link to, by name.
     #[serde(default)]
     pub entry_urls: BTreeMap<String, String>,
@@ -820,12 +832,16 @@ pub struct RecordModal {
     /// The URLs of the files that the record's file fields hold.
     #[serde(default)]
     pub file_urls: FileUrls,
+    /// The signed URLs that download the files of the record's `downloadable` fields, under their
+    /// original names where the field keeps them.
+    #[serde(default)]
+    pub download_urls: FileUrls,
     /// The form of a record that the resource's `form_locked` locks, every field read-only.
     pub locked_form: Option<Form>,
 }
 
-/// The URLs of the files that a record's file fields hold, by field and then by path, which the
-/// edit and View pages preview them with. A private file's URL is signed, and expires.
+/// URLs of the files that a record's file fields hold, by field and then by path, which preview or
+/// download them. A signed URL expires.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileUrls(pub BTreeMap<String, BTreeMap<String, String>>);
 
@@ -845,6 +861,9 @@ pub struct RecordView {
     pub option_labels: Option<OptionLabels>,
     /// The URLs of the files that the form's file fields hold, which only the form needs.
     pub file_urls: Option<FileUrls>,
+    /// The signed URLs that download the files of the form's `downloadable` fields, under their
+    /// original names where the field keeps them, which only the form needs.
+    pub download_urls: Option<FileUrls>,
     /// The URLs that the record's entries link to, by name.
     pub entry_urls: BTreeMap<String, String>,
     /// The states of the entries of the infolist's lazy sections, by section key.

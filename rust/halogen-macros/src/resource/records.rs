@@ -187,7 +187,7 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
                 }
             }
             let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
-            ::halogen::macro_support::dispatch(::halogen::events::RecordDeleted {
+            ::halogen::macro_support::dispatch_write(::halogen::events::RecordDeleted {
                 panel,
                 resource: slug.into(),
                 key,

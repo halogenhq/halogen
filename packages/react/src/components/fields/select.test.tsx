@@ -288,6 +288,7 @@ describe('SelectField', () => {
             form: { components: [{ component: 'TextInput', name: 'name', label: 'Name', required: true }] },
             optionLabels: {},
             fileUrls: {},
+            downloadUrls: {},
         };
         const request = vi.fn(async ({ url }: { url: string }) => ({
             data: JSON.stringify(url.endsWith('/option-form') ? tag : []),

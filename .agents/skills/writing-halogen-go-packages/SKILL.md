@@ -126,7 +126,8 @@ A create validates, stores the files, fills what `FillOnCreateFunc` sets, then r
 
 - `FormData.Set` reaches only a column that a field of the form writes.
 - A save that carries a version, or whose form may lock, opens a transaction, reads the record again with its row locked, authorizes it again, and compares the version: the `Version` column, or `updated_at`, or a hash of the edit record. An overtaken save returns a `*ConflictError` and writes nothing.
-- Files settle with the write. `defer func() { err = stored.Settle(req, err) }()` keeps them when it commits and deletes them when it fails. A write that stores files uses `upload.InWriteTransaction`, so that a rollback deletes them too.
+- Files end as the write does. A create or save with file fields runs in `db.Transaction` whatever the panel sets. `stored.Hold(ctx)` marks where the write may name the files, and `defer func() { stored.Settle(req, err) }()` ends them by the transaction's outcome once the request finishes: a commit deletes the uploads and the replaced files, a rollback the copies, and an unknown outcome keeps them all. Outside a transaction, a write that fails after `Hold` keeps them all too.
+- A write's event goes through `dispatchWrite`. Outside a transaction the record is saved already, so a listener's error is reported and the write answers as saved, as `db.Transaction` does for a listener that fails after its commit.
 - A relation manager's writes are its own: its form, rules, hooks and toasts, never the related resource's. A rule that both must keep goes in both.
 
 An action's modal, a query filter's form and a page's form write no model. `validate.Input` takes them through the same steps, from cleaning and access to defaults, and leaves out any member that no field declares.

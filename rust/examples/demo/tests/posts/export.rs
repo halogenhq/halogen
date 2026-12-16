@@ -154,8 +154,8 @@ async fn an_export_pages_through_ties_and_drafts_in_the_lists_order(app: Applica
             .await?;
     }
     let posts = Post::query().get().await?;
-    // Each page starts after the last post of the one before it, rather than at an offset.
-    let offsets = Queries::matching(|sql| names(sql, "posts") && names(sql, "offset"));
+    // One query reads the keys in the list's order, and the pages load by key.
+    let sorts = Queries::matching(|sql| names(sql, "posts") && sql.contains("order by"));
     let export = async |list: TestPanel<'_, User, Of<Post>>| -> laravel::Result<Vec<String>> {
         Ok(column(&list.export_rows::<PostResource>(&editor).await?, "ID"))
     };
@@ -181,7 +181,7 @@ async fn an_export_pages_through_ties_and_drafts_in_the_lists_order(app: Applica
         .tenant(&forge)
         .sort_relationship(Post::user, User::name, SortDirection::Asc);
     assert_eq!(export(authors).await?, ids(by_author));
-    assert_eq!(offsets.count(), 0);
+    assert_eq!(sorts.count(), 2, "an export sorts the posts once");
     Ok(())
 }
 

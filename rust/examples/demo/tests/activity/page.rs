@@ -2,7 +2,7 @@
 //! actor, resource, event and date, the link from a staff member's View page to their own entries,
 //! the entries that it leaves out of the records a viewer may not see, and those of another title.
 
-use app::admin::actions::Approve;
+use app::admin::actions::{Approve, ApproveSelected};
 use app::admin::resources::{CommentResource, PostResource, StaffResource, SubscriberResource};
 use app::models::{Post, Role, Subscriber, User};
 use halogen::action::DeleteAction;
@@ -15,7 +15,7 @@ use laravel::time::{Dates, ToSpan};
 use serde_json::Value;
 
 use crate::edit_of;
-use crate::support::{Masthead, anvil, draft, forge, pending_comment, staff};
+use crate::support::{Masthead, Queries, anvil, draft, forge, names, pending_comment, staff};
 
 /// The Activity page as `member` sees it with the query `pairs`, whose brackets the URL encodes.
 async fn activity(app: &Application, member: &User, pairs: &[(&str, String)]) -> AssertableHalogenPage {
@@ -130,6 +130,38 @@ async fn the_activity_page_filters_by_actor_resource_event_and_date(app: Applica
         sorted(rows(&activity(&app, admin, &posts).await)),
         [row("posts", "reindexed"), row("posts", "updated")]
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_page_counts_the_records_of_its_bulk_runs_in_one_query(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let post = Post::factory().recycle(&forge).create().await?;
+    for size in [2, 3] {
+        let mut comments = Vec::new();
+        for _ in 0..size {
+            comments.push(pending_comment(&post).await?.id);
+        }
+        app.halogen()
+            .tenant(&forge)
+            .call_bulk_action::<CommentResource, ApproveSelected>(comments, ())
+            .acting_as_past_challenge(&admin)
+            .await
+            .assert_redirect();
+    }
+
+    let counts = Queries::matching(|sql| names(sql, "activity_log") && sql.contains("count("));
+    let page = activity(&app, &admin, &[("filter[event][]", "approve-selected".to_owned())]).await;
+    let sizes: Vec<&Value> = page
+        .prop("records.data")
+        .and_then(Value::as_array)
+        .expect("the page lists its rows")
+        .iter()
+        .map(|row| &row["entry"]["batchSize"])
+        .collect();
+    assert_eq!(sizes, [3, 3, 3, 2, 2]);
+    assert_eq!(counts.count(), 1, "one query counts both runs");
     Ok(())
 }
 

@@ -1,0 +1,20 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A meetup's slides have a URL that shows each deck and one that downloads it, and its speakers' headshots, whose field offers no download, only the first.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/1/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": {
+                    "record": { "id": 1, "slides": ["slides/shipping-rust.pdf"], "$etc": true },
+                    "fileUrls": { "slides": { "slides/shipping-rust.pdf": "$any" }, "$etc": true },
+                    "downloadUrls": { "slides": { "slides/shipping-rust.pdf": "$any" } },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

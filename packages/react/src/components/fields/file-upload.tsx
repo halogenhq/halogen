@@ -26,8 +26,9 @@ type Props = FieldProps<FileUpload> & {
     target?: UploadTarget;
     // The field's name, or in a repeater's items, as `speakers.photo`.
     path?: string;
-    // The record's files, by path.
+    // The record's files, by path: the URLs that show them and those that download them.
     urls?: Record<string, string>;
+    downloadUrls?: Record<string, string>;
     // The value of the field that `fileNamesField` names: the names that the stored files had, by path.
     names?: unknown;
     // The form doesn't save until the returned function ends the upload.
@@ -59,7 +60,7 @@ let nextKey = 0;
 // save while a file uploads.
 export function FileUploadField(props: Props) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
-    const { target, path, urls, names, trackUpload } = props;
+    const { target, path, urls, downloadUrls, names, trackUpload } = props;
     const { name, readOnly, multiple, reorderable, image, avatar, acceptedFileTypes, minSize, maxSize, maxFiles } =
         component;
     const panel = usePanel();
@@ -89,6 +90,7 @@ export function FileUploadField(props: Props) {
         label: uploaded.get(item)?.name ?? storedFileName(names, item) ?? fileName(item),
         preview: previews ? (uploaded.get(item)?.preview ?? urls?.[item]) : undefined,
         url: urls?.[item],
+        downloadUrl: downloadUrls?.[item],
     }));
 
     const write = (next: string[]) => {

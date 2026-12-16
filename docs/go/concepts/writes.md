@@ -32,7 +32,9 @@ A failure stops every later stage. Invalid input never reaches the model. A hook
 
 ## Transaction boundaries
 
-`Panel.DatabaseTransactions` runs each create, save and delete in a database transaction with its hooks and its event, and a resource leaves it with `WithoutDatabaseTransactions`. A save that carries a version, a form that `FormLockedFunc` may lock, a tree select that leaves the record out and a create or save that links belongs-to-many records each take a transaction of their own, whatever the panel's setting.
+`Panel.DatabaseTransactions` runs each create, save and delete in a database transaction with its hooks and its event, and a resource leaves it with `WithoutDatabaseTransactions`. A save that carries a version, a form that `FormLockedFunc` may lock, a tree select that leaves the record out, and a create or save that links belongs-to-many records or takes a [file upload](../forms/file-upload.md) each take a transaction of their own, whatever the panel's setting.
+
+The files of a save follow its transaction's outcome. Once it commits, Halogen deletes the uploads the save took and the files the record dropped. Once it rolls back, Halogen deletes the copies it stored, and the uploads wait for the user to save again. When the database's answer to the commit is lost, every file stays, since the record may name them.
 
 A version comparison needs a locked row inside its transaction. Without that boundary, two saves could read the same version and both succeed. The save reads the record again with `LockForUpdate`, authorizes it again and checks the lock again before it compares.
 
@@ -58,7 +60,7 @@ This resource keeps a hook around an order's delete:
 
 ::include[../../../go/examples/shop/docs/concepts/writes/listeners/restock_cancelled_order.go#concepts/writes/2]{meta='title="listeners/restock_cancelled_order.go"'}
 
-The other listeners run after the commit. The jobs of a queued action, an export and an import carry the panel, the tenant and the user of the request that queued them. The panel's activity log reads the write events to show each record's history; dispatching an event alone creates no activity table.
+The other listeners run after the commit. Once the record is saved, a listener's error can't undo the write: the error is reported, and the user reads that the record saved, with its files. The jobs of a queued action, an export and an import carry the panel, the tenant and the user of the request that queued them. The panel's activity log reads the write events to show each record's history; dispatching an event alone creates no activity table.
 
 The restocking listener observes a status change. A real stock workflow also defines what a repeated cancel does and how inventory reconciles. Its test asserts the change the event carries and the stock that the database holds after it.
 

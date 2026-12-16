@@ -1,11 +1,19 @@
 package tenancy
 
 import (
+	"context"
+	"errors"
 	"net/url"
 	"strings"
 	"testing"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/webtest"
+
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -41,6 +49,33 @@ func TestAnAdminGivesTheTitleItsLogo(t *testing.T) {
 
 	// The tenant menu shows the new logo.
 	admin.Get("/admin/forge").AssertOK().AssertProp("panel.tenant.avatarUrl", "/storage/"+*saved.Logo)
+}
+
+func TestAProfileWhoseListenerFailsIsSavedWithItsLogo(t *testing.T) {
+	errCacheDown := errors.New("the website's cache is down")
+	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.Listeners = append(options.Listeners, laravel.Listen(func(context.Context, model.Updated[models.Publication]) error {
+			return errCacheDown
+		}))
+	}))
+	forge := title(t, client.Context(), "forge")
+	admin := tests.As(t, client, models.RoleAdmin)
+	token := admin.WithHeader("Accept", "application/json").
+		Upload("/admin/forge/uploads", url.Values{"page": {"publication"}, "field": {"logo"}}, webtest.FakeImage("file", "forge.png", 256, 256)).
+		AssertOK().
+		JSON[map[string]string]()["token"]
+
+	page := admin.From("/admin/forge/publication").
+		PatchJSON("/admin/forge/publication", map[string]any{"name": "The New Forge", "logo": token}).
+		AssertOK().
+		AssertReported(errCacheDown)
+
+	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Publication saved.")
+	saved := client.Find[models.Publication](forge.ID)
+	if saved.Name != "The New Forge" || saved.Logo == nil {
+		t.Fatalf("the title is %s with the logo %v", saved.Name, saved.Logo)
+	}
+	client.Disk("public").AssertExists(*saved.Logo)
 }
 
 func TestAnEditorUploadsNoLogo(t *testing.T) {

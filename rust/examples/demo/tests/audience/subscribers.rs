@@ -3,16 +3,20 @@
 //! on the queue, a chunk at a time, which the editor can cancel; the double opt-in that a new reader
 //! gets, the View page that support reads, and the list's charts.
 
+use std::io;
 use std::sync::{Arc, Mutex};
 
 use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, UnsubscribeSelected};
 use app::admin::resources::{SubscriberInput, SubscriberResource};
 use app::models::{Role, Subscriber, SubscriberStatus, User};
+use halogen::action::DeleteAction;
+use halogen::events::{ActionRan, RecordCreated, RecordDeleted, RecordUpdated};
 use halogen::table::SortDirection;
 use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, SavedViewChoice};
 use halogen::{Notification, NotificationAction, Status};
 use laravel::db::Json;
+use laravel::event::Event;
 use laravel::mail::{self, Message};
 use laravel::model::{create, row};
 use laravel::testing::TestResponse;
@@ -69,6 +73,65 @@ async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Applic
             .await
             .assert_forbidden();
     }
+    Ok(())
+}
+
+fn mailing_service_down() -> laravel::Result<()> {
+    Err(io::Error::other("the mailing service is down").into())
+}
+
+fn with_listeners_that_fail() -> Application {
+    app::testing::configure()
+        .with_events(|events, _| {
+            events.listen(async |_: Event<RecordCreated>| mailing_service_down());
+            events.listen(async |_: Event<RecordUpdated>| mailing_service_down());
+            events.listen(async |_: Event<RecordDeleted>| mailing_service_down());
+            events.listen(async |_: Event<ActionRan>| mailing_service_down());
+        })
+        .create()
+}
+
+/// The readers' writes run in no transaction, so each is saved by the time its listeners run.
+#[laravel::test(app = with_listeners_that_fail)]
+async fn a_reader_whose_listeners_fail_is_saved_all_the_same(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let panel = || app.halogen().tenant(&forge);
+    let input =
+        |first_name: &str| json!({ "email": "mai.pham@example.com", "first_name": first_name, "status": "pending" });
+
+    panel()
+        .store_raw::<SubscriberResource>(input("Mai"))
+        .acting_as_past_challenge(&admin)
+        .follow_redirects()
+        .await
+        .assert_reported::<io::Error>()
+        .assert_halogen()
+        .assert_notified(Status::Success, "Subscriber created");
+    let mai = Subscriber::first_where(Subscriber::email.eq("mai.pham@example.com"))
+        .await?
+        .expect("the reader is saved");
+
+    panel()
+        .update_raw::<SubscriberResource>(mai.id, input("Mai Anh"))
+        .acting_as_past_challenge(&admin)
+        .follow_redirects()
+        .await
+        .assert_reported::<io::Error>()
+        .assert_halogen()
+        .assert_notified(Status::Success, "Subscriber saved");
+    assert_eq!(Subscriber::find_or_fail(mai.id).await?.first_name, "Mai Anh");
+
+    panel()
+        .call_action::<SubscriberResource, DeleteAction>(mai.id, ())
+        .acting_as_past_challenge(&admin)
+        .follow_redirects()
+        .await
+        .assert_reported::<io::Error>()
+        .assert_halogen()
+        .assert_notified(Status::Success, "Deleted.");
+    app.assert_database_missing("subscribers", json!({ "id": mai.id }))
+        .await;
     Ok(())
 }
 

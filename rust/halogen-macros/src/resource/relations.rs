@@ -145,7 +145,6 @@ pub(super) fn relation_name(relation: &Ident) -> LitStr {
 pub(super) struct Relations {
     pub(super) keys: Vec<TokenStream>,
     pub(super) fns: TokenStream,
-    pub(super) sort_values: TokenStream,
     pub(super) boot_checks: TokenStream,
     pub(super) nullable: TokenStream,
     pub(super) texts: TokenStream,
@@ -170,7 +169,6 @@ pub(super) fn relations(
     let mut search_keys = Vec::new();
     let mut joins = Vec::new();
     let mut targets = Vec::new();
-    let mut sort_values = Vec::new();
     let mut checks = Vec::new();
     let mut group_checks = Vec::new();
     let mut nullable = Vec::new();
@@ -312,26 +310,6 @@ pub(super) fn relations(
                         return collated(&column, name, ordering);
                     }
                 ));
-                sort_values.push(quote_spanned!(span=>
-                    if name == #key {
-                        let value = match foreign_key(#relation_name).and_then(|_| (&TitleOf(&model.#relation, #model::#column)).read_title()) {
-                            ::core::option::Option::Some(title) => ::core::option::Option::Some(title),
-                            ::core::option::Option::None => model
-                                .#relation
-                                .try_loaded()
-                                .map(::halogen::json::to_value)
-                                .transpose()?
-                                .map(|related| related.get(::laravel::model::Column::name(&#model::#column)).cloned().unwrap_or(Value::Null)),
-                        };
-                        let ::core::option::Option::Some(value) = value else {
-                            return ::core::result::Result::Err(::laravel::Error::msg(::std::format!(
-                                "{} can't page after a record by `{name}` without its related record's title",
-                                ::core::stringify!(#resource),
-                            )));
-                        };
-                        return ::core::result::Result::Ok((&&::halogen::macro_support::Filtered(#model::#column)).literal(value));
-                    }
-                ));
                 checks.push(quote! {
                     if name == #key && foreign_key(#relation_name).is_none() {
                         problems.push(::std::format!(
@@ -372,13 +350,6 @@ pub(super) fn relations(
                             }
                             ::core::option::Option::None => ::laravel::model::Relation::count(ResourceModel::#relation),
                         });
-                    }
-                ));
-                sort_values.push(quote_spanned!(span=>
-                    if name == #key {
-                        return ::core::result::Result::Ok(::core::option::Option::Some(
-                            ::laravel::db::expr(model.#relation.count()),
-                        ));
                     }
                 ));
                 counts.push(key.clone());
@@ -703,7 +674,6 @@ pub(super) fn relations(
     Relations {
         keys,
         fns,
-        sort_values: quote!(#(#sort_values)*),
         boot_checks: boot_checks.unwrap_or_default(),
         nullable: quote!(#(#nullable)*),
         texts: quote!(#(#texts)*),

@@ -205,7 +205,8 @@
             "state": "value",
             "value": {
                 "optionLabels": {},
-                "fileUrls": {}
+                "fileUrls": {},
+                "downloadUrls": {}
             }
         },
         {

@@ -278,17 +278,22 @@ describe('FileUploadField', () => {
                 component={slides}
                 target={posts}
                 urls={{ 'slides/x1.pdf': '/storage/slides/x1.pdf' }}
+                downloadUrls={{ 'slides/x1.pdf': '/storage/slides/x1.pdf?signature=d0' }}
                 names={{ 'slides/x1.pdf': 'Async Rust.pdf' }}
                 {...props}
             />
         ));
         const download = screen.getByRole('link', { name: 'Download Async Rust.pdf' });
         expect([download.getAttribute('href'), download.getAttribute('download')]).toEqual([
-            '/storage/slides/x1.pdf',
+            '/storage/slides/x1.pdf?signature=d0',
             'Async Rust.pdf',
         ]);
         const open = screen.getByRole('link', { name: 'Open Async Rust.pdf' });
-        expect([open.getAttribute('target'), open.getAttribute('rel')]).toEqual(['_blank', 'noopener noreferrer']);
+        expect(['href', 'target', 'rel'].map((name) => open.getAttribute(name))).toEqual([
+            '/storage/slides/x1.pdf',
+            '_blank',
+            'noopener noreferrer',
+        ]);
         expect(screen.queryByRole('button', { name: 'Remove Async Rust.pdf' })).toBeNull();
     });
 

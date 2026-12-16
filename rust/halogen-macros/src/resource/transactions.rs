@@ -36,14 +36,18 @@ impl Transactions {
             None => quote!(::core::option::Option::None),
         };
         let database_transactions = quote!(::halogen::macro_support::database_transactions::<#user>(#declared).await);
-        let saves = quote! {
-            ::halogen::macro_support::SaveTransactions {
-                has_tree: #has_tree,
-                has_links: #has_links,
-                has_children: #has_children,
-                has_form_locked: #has_form_locked,
+        let saves = |form: TokenStream| {
+            quote! {
+                ::halogen::macro_support::SaveTransactions {
+                    has_tree: #has_tree,
+                    has_links: #has_links,
+                    has_children: #has_children,
+                    has_form_locked: #has_form_locked,
+                    has_files: ::halogen::macro_support::takes_files(#form, imported),
+                }
             }
         };
+        let (creates, updates) = (saves(quote!(declared)), saves(quote!(&self.form)));
         let sends_version = if version_check {
             quote!(version.is_some())
         } else {
@@ -73,8 +77,8 @@ impl Transactions {
         });
         let lock_versioned = (!has_form_locked).then(|| lock_record.clone());
         Self {
-            store: quote!((#saves).create(#database_transactions)),
-            update: quote!((#saves).update(#database_transactions, #sends_version)),
+            store: quote!((#creates).create(#database_transactions)),
+            update: quote!((#updates).update(#database_transactions, #sends_version)),
             database: database_transactions,
             declare_checked,
             check_form_locked,
