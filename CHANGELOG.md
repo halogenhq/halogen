@@ -71,6 +71,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen::auth::record_login`, and Go's `accounts.RecordLogin`, record a login that the application's own login page did, for the confirmations that a login stands for.
 - `@halogenhq/core` exports `isConfirmationRequired`, which tells the `423` of a missing confirmation from a lock's.
 - A text column of a relationship to several records takes `list`, `bulleted`, `limit_list` and `expandable_limited_list`, which format the list of their values. Go's `table.NewRelationshipTextColumn` takes such a relationship, as `&p.Tags`.
+- `StoreHooks` takes `mcp` and `api`, which open a resource over a record store to the MCP server and the HTTP API, and the boot checks what they open against the actions that the resource runs.
 
 ### Changed
 
@@ -211,6 +212,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a text entry's and a text column's `limit`, `words` and `limit_list` panic on 0 in Rust, and Go's `Limit`, `Words` and `LimitList` fail the boot below 1, where they dropped the count.
 - **Breaking:** a text entry's `file_attachments_disk` and `file_attachments_visibility`, and Go's `FileAttachmentsDisk` and `FileAttachmentsVisibility`, fail the boot without `html()` or `HTML`, which they did nothing without.
 - Go: the boot error of a missing sum field asks for a `*numeric.Decimal` over a decimal column and a `*float64` over a float, where it always asked for `*int64`.
+- **Breaking:** the contract's `AiAccessState` and `CreatedAccessToken` leave out `mcpUrl` in a panel that serves its HTTP API alone. It is an `Option<String>` in `halogen-schema` and a `*string` in Go's `schema`, and the token's dialog shows the MCP server's URL only in a panel that has one.
 
 ### Fixed
 
@@ -304,6 +306,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: the token endpoint counts a client's budget once it knows the client, so a made-up `client_id` spends none and leaves no count in the cache.
 - Rust: an identity assertion links an account by its `email` only when its `email_verified` is `true`.
 - Rust: a client's consent offers and grants only the scopes that a personal access token of the user may cover, where it granted what the client asked.
+- Rust: the account page offers personal access tokens in a panel whose HTTP API needs them and that serves no MCP server, which had no way to create one in its pages.
+- The OAuth consent page offers the resources that the MCP server opens to the user, as the client's token reaches that server alone. It offered every resource that the user lists.
+- Rust: `tasks/get` reports each record's outcome once a queued action's run ends, where it gave the jobs' counts alone.
+- Rust: a list of a resource with `ApiAccess::representation` reads its page's records in one query, where it read one record a row.
+- Rust: a resource with `without_fields` gives the MCP server and the HTTP API no value that its own closures compute, which could read a kept-out column: computed columns and entries leave their results, a title comes from the `record_title_attribute` or the route key in place of `record_title`, in a list, a read, a confirmation and the global search, whose details go too, and a run's outcomes, queued or not, carry none.
+- Rust: a resource over a record store under a tenant describes itself to the MCP server, which `describe-resources` skipped after a `404`.
 
 ## [0.4.0] - 2026-12-16
 

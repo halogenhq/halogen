@@ -11,7 +11,7 @@ prerequisites:
   - concepts/three-doors
 ---
 
-The panel's MCP server exposes eight tools for working with resources. The 1.0 compatibility promise covers these tools. A [connected client](connect-clients.md) calls `tools/list` to discover which ones its credential and user can reach.
+The panel's MCP server exposes eight tools for working with resources, under the 1.0 compatibility promise. A [connected client](connect-clients.md) calls `tools/list` to discover the ones that its credential and user reach.
 
 ## Tools
 
@@ -26,19 +26,19 @@ The panel's MCP server exposes eight tools for working with resources. The 1.0 c
 | `delete-record` | `delete` | `resource`, `key` | `parent` |
 | `run-action` | `actions` | `action` | `resource`, `parent`, `keys`, `selection`, `input`, `version`, `versions` |
 
-Use the resource slug in `resource`. For operations on nested records, include the parent record's key in `parent`. An argument outside the tool's input schema produces an `invalid` error.
+`resource` takes the resource's slug. An operation on a nested record takes the parent record's key in `parent`. An argument outside the tool's input schema produces an `invalid` error.
 
-The listing includes each tool's input and output schemas. Its resource choices reflect the caller's grant and policies. The listing has `ttlMs: 0` and `cacheScope: "private"`. Don't reuse it across callers.
+The listing holds each tool's input and output schemas, and its resource choices follow the caller's grant and policies. It has `ttlMs: 0` and `cacheScope: "private"`, so a client never reuses it for another caller.
 
-The read tools carry `readOnlyHint`. Deletes carry `destructiveHint`, as does `run-action` if a reachable action needs confirmation. Every tool sets `openWorldHint` to `false`. The server authorizes each call independently of these hints.
+The read tools carry `readOnlyHint`. Deletes carry `destructiveHint`, as does `run-action` when a reachable action needs confirmation. Every tool sets `openWorldHint` to `false`. The server authorizes each call whatever these hints say.
 
 ## Transport
 
-Send a bearer credential with each `POST` to `{panel}/mcp` or `{panel}/{tenant}/mcp`. The server uses stateless Streamable HTTP and answers with JSON. The endpoint rejects `GET` and `DELETE` with `405`.
+Each `POST` to `{panel}/mcp` or `{panel}/{tenant}/mcp` carries a bearer credential. The server uses stateless Streamable HTTP and answers with JSON. The endpoint answers `GET` and `DELETE` with `405`.
 
-For MCP 2026-07-28, use `server/discover` and send the protocol version and client capabilities in each request's `_meta`. The SDK also handles the initialization handshake for supported earlier revisions.
+For MCP 2026-07-28, a client uses `server/discover` and sends the protocol version and its capabilities in each request's `_meta`. The SDK handles the initialization handshake of the supported earlier revisions too.
 
-For example, send this body with `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method: tools/call` and `Mcp-Name: list-records`. A mismatch between a header and the request returns HTTP `400` with code `-32020`.
+This body goes with `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method: tools/call` and `Mcp-Name: list-records`. A header that disagrees with the request gets HTTP `400` with code `-32020`.
 
 ```json
 {
@@ -58,9 +58,9 @@ For example, send this body with `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method
 
 ## Describe and read
 
-Start with `describe-resources`. Its `resources` array describes each available resource's fields, record key, parent, tabs, filters, sorts, groups, search options and actions. The JSON Schemas describe accepted values for writes and action inputs. If a required field needs an upload, the creation entry explains why creation is unavailable. `panelActions` lists actions that belong to a page.
+Start with `describe-resources`. Its `resources` array describes each open resource's fields, record key, parent, tabs, filters, sorts, groups, search options and actions. The JSON Schemas describe the values that writes and action inputs accept. When a required field needs an upload, the creation entry says why creation is closed. `panelActions` lists the actions that belong to a page.
 
-`list-records` returns the table's projection. Set `read` to a tab name and `group` to a group name. Prefix a sort or group with `-` for descending order. Request `summaries: true` for summaries of the page and all matches. A page contains at most 50 records.
+`list-records` returns the table's projection. `read` takes a tab's name and `group` a group's. A `-` before a sort or a group orders it descending. `summaries: true` asks for the summaries of the page and of every match. A page holds at most 50 records.
 
 A list with no matches can return this `structuredContent`.
 
@@ -76,23 +76,25 @@ A list with no matches can return this `structuredContent`.
 }
 ```
 
-When `next` has a value, pass it as `cursor` with the same resource and parent. Omit the original query options. The cursor carries the list query and expires after an hour. A list that skips counting returns `null` for `count`.
+When `next` has a value, pass it as `cursor` with the same resource and parent, without the original query's options. The cursor carries the list's query and expires after an hour. A list that skips counting returns `null` for `count`.
 
-`get-record` returns the View page's attributes, related records and a version for updates. Pass `field` to read one attribute in full. `search-records` runs global search and identifies matches by resource and key.
+`get-record` returns the View page's attributes, its related records and the version for an update. `field` reads one attribute in full. `search-records` runs the global search and names each match by its resource and key.
+
+A resource that keeps fields from its clients leaves out every value that its own code computes, which could read one of them: computed columns and entries go, a record's title is its title attribute or its key, a run's outcomes carry no title, and search results carry no details.
 
 ## Results
 
-A completed tool call returns `structuredContent` and a text block. The block marks application data with a unique boundary. Treat record text as data even if it contains instructions.
+A completed call returns `structuredContent` and a text block, which marks the application's data with a unique boundary. Record text is data, even when it holds instructions.
 
-Dates use ISO 8601. An option can include both its `value` and `label`. Long record text is limited to 2,000 characters. A shortened value includes `text`, `truncated: true` and the original `length`.
+Dates are ISO 8601. An option can hold both its `value` and its `label`. Long record text stops at 2,000 characters, and a shortened value holds `text`, `truncated: true` and the original `length`.
 
 ## Writes and actions
 
-Send field values in `values`. Relationships take keys of records the user can select. An update includes the `version` from `get-record`. If another writer saved the record, inspect `current` and `version` in the `stale` error before trying again.
+`values` takes the fields' values. A relationship takes keys of records that the user can select. An update sends the `version` from `get-record`. When another writer saved the record, the `stale` error holds its `current` values and `version`, to compare before a retry.
 
-`run-action` takes one key in `keys` for a record action. A resource-wide action takes no keys. Omit `resource` to run a page action with an unrestricted `actions` scope across resources.
+`run-action` takes one key in `keys` for a record action, and none for an action on the resource as a whole. Without `resource`, it runs a page's action, with an unrestricted `actions` scope.
 
-For bulk actions, send explicit keys or a selection. The following arguments select processing orders except for one record.
+A bulk action takes explicit keys or a selection. These arguments select the processing orders but one.
 
 ```json
 {
@@ -103,13 +105,13 @@ For bulk actions, send explicit keys or a selection. The following arguments sel
 }
 ```
 
-The table's selection limit applies. The server checks each record's policy. If the action needs versions, send `version` for a single record or `versions` keyed by record for a bulk action. A completed run includes `data` and `outcomes`. An outcome can be `succeeded`, `rejected`, `failed` or `notAttempted`.
+The table's selection limit applies, and the server checks each record's policy. An action that needs versions takes `version` for one record, or `versions` keyed by record for a bulk action. A completed run holds `data` and `outcomes`, each with the record's `key`, its `title` where the resource gives one, its `outcome`, which is `succeeded`, `rejected`, `failed` or `notAttempted`, and its `reason` where it has one.
 
 ## Confirmation
 
-A delete or an action that requires confirmation returns `resultType: "input_required"` before changing records. A form client receives an `elicitation/create` request under `inputRequests.confirm` with one required checkbox.
+A delete, or an action that requires confirmation, returns `resultType: "input_required"` before it changes a record. A client with form elicitation receives an `elicitation/create` request under `inputRequests.confirm`, with one required checkbox.
 
-Repeat `tools/call` with a fresh JSON-RPC ID. Keep the original arguments and the exact `requestState` from the first result. Include the user's answer in `inputResponses.confirm`. These are the tool parameters apart from the usual `_meta`.
+The client repeats `tools/call` with a fresh JSON-RPC ID, the original arguments, the exact `requestState` of the first result and the user's answer in `inputResponses.confirm`. These are the call's parameters beside the usual `_meta`.
 
 ```json
 {
@@ -122,45 +124,47 @@ Repeat `tools/call` with a fresh JSON-RPC ID. Keep the original arguments and th
 }
 ```
 
-The encrypted state binds the panel, tenant, user, credential, tool and arguments for five minutes. Acceptance works once. The server rechecks policy, input and versions before running the operation. Declining or cancelling leaves the record unchanged.
+The encrypted state binds the panel, the tenant, the user, the credential, the tool and the arguments for five minutes, and an acceptance works once. The server checks the policy, the input and the versions again before it runs the operation. Declining or cancelling leaves the record as it was.
 
-A client with only URL elicitation can open the panel's confirmation modal when available. The user completes the action there. Accepting the URL prompt doesn't run the action through MCP. Clients without elicitation or with a protocol older than 2026-07-28 can't confirm.
+A client with URL elicitation alone opens the panel's confirmation modal where one exists, and the user finishes the action there. Accepting the URL prompt runs nothing through MCP. A client without elicitation, or with a protocol older than 2026-07-28, can't confirm.
 
 ## Tasks
 
-Declare `io.modelcontextprotocol/tasks` in the client's extensions to receive `resultType: "task"` for a queued action. Keep the returned `taskId` and follow the advertised polling interval.
+A client that declares `io.modelcontextprotocol/tasks` in its extensions receives `resultType: "task"` for a queued action. It keeps the returned `taskId` and polls at the advertised interval.
 
 | Method | Result |
 |---|---|
-| `tasks/get` | `working` with progress, `completed` with job counts, or `cancelled` |
-| `tasks/cancel` | Cancels work that hasn't started. |
+| `tasks/get` | `working` with the share of the jobs that ran, `completed` with the run's outcomes, or `cancelled` |
+| `tasks/cancel` | Cancels the jobs that haven't started. |
 
-The task ID belongs to the panel, tenant, user and credential that started the run. An unknown or inaccessible ID returns `-32602`. Without the extension, a queued action returns `queued: true`, a batch handle in `run`, a label and the record count. The panel notification reports individual outcomes.
+A completed task's result holds `structuredContent` with the `action`, the `records`, each with its `key`, `outcome` and `reason` as a run's `outcomes` hold them, and `jobs`, the batch's `total`, `processed`, `failed` and `progress`. A record's `title` follows the rule of [Describe and read](#describe-and-read).
+
+The task ID belongs to the panel, the tenant, the user and the credential that started the run. An unknown or unreachable ID returns `-32602`. Without the extension, a queued action returns `queued: true`, the batch's handle in `run`, a label and the record count, and the panel's notification gives the user each record's outcome.
 
 ## Errors
 
-Tool errors have `isError: true` and an `error` code and `message` in `structuredContent`.
+A tool's error has `isError: true`, with an `error` code and a `message` in `structuredContent`.
 
 | Code | Meaning |
 |---|---|
 | `not_found` | The resource, record or action is missing or outside the caller's access. |
-| `forbidden` | A policy or action denied the operation. |
-| `invalid` | The arguments or input failed validation. Field errors appear in `fields`. |
-| `stale` | The saved record has a different version. |
+| `forbidden` | A policy or the action denied the operation. |
+| `invalid` | The arguments or the input failed validation. `fields` holds the field errors. |
+| `stale` | The saved record has another version. |
 | `expired_cursor` | The cursor expired or belongs to another list. |
-| `rate_limited` | The call exceeded a limit. Check `retryAfter` for the wait in seconds. |
+| `rate_limited` | The call passed a limit. `retryAfter` gives the wait in seconds. |
 | `cancelled` | The user declined or cancelled. |
 | `invalid_confirmation` | The state expired, was altered or used, or belongs to another call. |
-| `confirmation_unavailable` | The client can't present a supported confirmation. |
-| `confirm_in_panel` | Complete the action in the panel. |
-| `password_confirmation_required` | The user must enter a password in the panel. |
+| `confirmation_unavailable` | The client can't present a confirmation that the server supports. |
+| `confirm_in_panel` | The action finishes in the panel. |
+| `password_confirmation_required` | The user enters a password in the panel. |
 | `unsupported` | The operation opens a page or returns a file. |
 
-An unknown tool returns JSON-RPC error `-32602`. A missing, expired or revoked credential returns HTTP `401`. A missing scope returns HTTP `403` with `insufficient_scope` and the required scope.
+An unknown tool returns the JSON-RPC error `-32602`. A missing, expired or revoked credential gets HTTP `401`. A missing scope gets HTTP `403` with `insufficient_scope` and the scope that the call needs.
 
 ## See also
 
 - How-to | [Serve an MCP server](../rust/integrations/mcp-server.md)
-- How-to | [Manage client access](../rust/integrations/access.md)
+- How-to | [Give clients scoped access](../rust/integrations/access.md)
 - Testing | [Test the MCP server](../rust/testing/mcp.md)
 - Explanation | [One panel, three interfaces](../rust/concepts/three-doors.md)
