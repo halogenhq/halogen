@@ -513,10 +513,12 @@ async fn a_remember_cookies_login_is_on_the_trail_once(app: Application) {
     back.assert_ok();
     let logged_in = events.dispatched::<LoggedIn>();
     assert_eq!(logged_in.len(), 2);
+    assert_eq!((logged_in[0].panel.as_str(), logged_in[0].remembered), ("/site", false));
     assert_eq!(
         (logged_in[1].panel.as_str(), &logged_in[1].actor),
         ("/admin", &json!(1))
     );
+    assert!(logged_in[1].remembered);
     app.get("/admin").with_cookies_from(&back).await.assert_ok();
     events.assert_dispatched_times::<LoggedIn>(2);
 }

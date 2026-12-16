@@ -429,7 +429,7 @@ func TestARememberCookiesLoginIsOnTheTrailOnce(t *testing.T) {
 
 	browser.Get("/admin").AssertOK()
 	loggedIn := events.Dispatched[halogen.LoggedIn]()
-	if len(loggedIn) != 2 || loggedIn[1].Panel != "/admin" || loggedIn[1].Actor != "1" {
+	if len(loggedIn) != 2 || loggedIn[0].Remembered || loggedIn[1].Panel != "/admin" || loggedIn[1].Actor != "1" || !loggedIn[1].Remembered {
 		t.Errorf("the logins are %+v", loggedIn)
 	}
 	browser.Get("/admin").AssertOK()

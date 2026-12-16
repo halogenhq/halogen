@@ -135,6 +135,7 @@ func (p *Panel[U]) stack() web.Stack {
 		web.MiddlewareFunc(panelsession.Loaded),
 		panelsession.Ended{Opens: p.accounts.IsGuestRead},
 		web.MiddlewareFunc(p.localize),
+		web.MiddlewareFunc(p.recordRememberedLogin),
 		inertia.Middleware{
 			RootView:       p.viewNamespace() + "::app",
 			Share:          p.share,
@@ -151,6 +152,19 @@ func (p *Panel[U]) stack() web.Stack {
 	}
 
 	return append(stack, p.serving.middleware...)
+}
+
+// Laravel's guard logs the user of a remember cookie in on one request, which Inertia's middleware or the CSRF check,
+// both further in, may answer.
+func (p *Panel[U]) recordRememberedLogin(r *web.Request, next web.Next) *web.Response {
+	if auth.ViaRemember(r) {
+		in := r.WithContext(context.WithValue(r.Context(), panelKey{}, requestPanel(p)))
+		if p.authorizeAccess(in) == nil {
+			dispatch(in, LoggedIn{Panel: p.path, Actor: auth.ID(r), IP: r.IP(), Remembered: true})
+		}
+	}
+
+	return next(r)
 }
 
 // tenancy.URL reads how the panel routes its tenants outside a tenant too, as on the page that registers one.

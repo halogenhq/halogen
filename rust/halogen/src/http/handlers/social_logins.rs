@@ -89,6 +89,7 @@ pub(crate) async fn callback<U: HasSocialLogin, I: PanelId>(
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
         ip,
+        remembered: false,
     })
     .await;
     Ok(Redirect::intended(dashboard::show::<U, I>, ()))

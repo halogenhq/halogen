@@ -36,7 +36,7 @@
 //! |---|---|---|
 //! | [`LoginFailed`] | A login with a wrong password or an unknown login, or by a user the panel denies | `warn` |
 //! | [`Lockout`] | A login over the throttle of its login or of its address | `warn` |
-//! | [`LoggedIn`] | A login | `info` |
+//! | [`LoggedIn`] | A login, or a remember cookie that logged its user in again | `info` |
 //! | [`LoggedOut`] | A logout | `info` |
 //! | [`PasswordResetRequested`] | A request for a reset link, whether or not the address has an account | `info` |
 //! | [`PasswordReset`] | A new password set through a reset link | `info` |
@@ -295,7 +295,8 @@ impl SecurityEvent for Lockout {
     }
 }
 
-/// A user logged in to the panel. Logged at `info`.
+/// A user logged in to the panel, or came back to it with a remember cookie after their session ended.
+/// Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct LoggedIn {
     /// The path of the panel, such as `/admin`.
@@ -304,11 +305,20 @@ pub struct LoggedIn {
     pub actor: Value,
     /// The client's IP address.
     pub ip: String,
+    /// Whether a remember cookie logged the user in. It is `false` for the login that asked for the
+    /// cookie.
+    pub remembered: bool,
 }
 
 impl SecurityEvent for LoggedIn {
     fn log(&self) {
-        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel login");
+        tracing::info!(
+            panel = %self.panel,
+            actor = %self.actor,
+            ip = %self.ip,
+            remembered = self.remembered,
+            "Panel login"
+        );
     }
 }
 

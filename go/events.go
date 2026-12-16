@@ -103,11 +103,15 @@ type Lockout struct {
 	IP    string
 }
 
-// LoggedIn is a user who logged in to the panel.
+// LoggedIn is a user who logged in to the panel, or who came back to it with
+// a remember cookie after their session ended.
 type LoggedIn struct {
 	Panel string
 	Actor string
 	IP    string
+	// Remembered is whether a remember cookie logged the user in. It is
+	// false for the login that asked for the cookie.
+	Remembered bool
 }
 
 // LoggedOut is a user who logged out of the panel.
@@ -164,7 +168,7 @@ func (e Lockout) log(ctx context.Context) {
 }
 
 func (e LoggedIn) log(ctx context.Context) {
-	slog.InfoContext(ctx, "Panel login", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
+	slog.InfoContext(ctx, "Panel login", "panel", e.Panel, "actor", e.Actor, "ip", e.IP, "remembered", e.Remembered)
 }
 
 func (e LoggedOut) log(ctx context.Context) {

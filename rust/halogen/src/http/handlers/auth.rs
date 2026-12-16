@@ -187,6 +187,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
         ip,
+        remembered: false,
     })
     .await;
     Ok(Redirect::intended(dashboard::show::<P::User, I>, ()))
