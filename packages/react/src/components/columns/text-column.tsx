@@ -205,7 +205,7 @@ export function TextColumnCell({
                 <Button
                     variant="link"
                     size="xs"
-                    className="h-auto px-0 text-primary-text"
+                    className="h-auto px-0 text-primary-text link-underline"
                     aria-expanded={expanded}
                     onClick={() => setExpanded(!expanded)}
                 >

@@ -53,8 +53,8 @@ struct Theme {
 }
 
 const LIGHT: Theme = Theme {
-    surfaces: [Rgb::new(0xf8, 0xf9, 0xfb), Rgb::new(0xf2, 0xf4, 0xf6), WHITE, WHITE],
-    dark_text: Rgb::new(0x12, 0x14, 0x18),
+    surfaces: [Rgb::new(0xfa, 0xfa, 0xf9), Rgb::new(0xf5, 0xf5, 0xf3), WHITE, WHITE],
+    dark_text: Rgb::new(0x15, 0x17, 0x13),
     is_dark: false,
     solid: |l| l.clamp(0.45, 0.8),
     solid_chroma: 1.0,
@@ -66,12 +66,12 @@ const LIGHT: Theme = Theme {
 
 const DARK: Theme = Theme {
     surfaces: [
-        Rgb::new(0x0d, 0x0e, 0x11),
-        Rgb::new(0x12, 0x14, 0x17),
-        Rgb::new(0x19, 0x1a, 0x1d),
-        Rgb::new(0x1f, 0x20, 0x23),
+        Rgb::new(0x0c, 0x0d, 0x0b),
+        Rgb::new(0x11, 0x12, 0x0f),
+        Rgb::new(0x18, 0x19, 0x16),
+        Rgb::new(0x1e, 0x1f, 0x1b),
     ],
-    dark_text: Rgb::new(0x0d, 0x0e, 0x11),
+    dark_text: Rgb::new(0x0c, 0x0d, 0x0b),
     is_dark: true,
     solid: |l| (l + 0.06).clamp(0.5, 0.85),
     solid_chroma: 0.85,

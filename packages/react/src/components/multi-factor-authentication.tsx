@@ -345,7 +345,7 @@ function EmailAuthentication({ base, email }: { base: string; email: EmailAuthen
                 submit={title}
                 length={email.codeLength}
                 footer={
-                    <Button variant="link" onClick={send}>
+                    <Button variant="link" className="link-underline" onClick={send}>
                         {t('auth.multi_factor.challenge.resend')}
                     </Button>
                 }
@@ -555,7 +555,11 @@ function ConfirmDialog(props: {
                                 {props.submit}
                             </SubmitButton>
                             {props.withRecoveryCode && (
-                                <Button variant="link" onClick={() => setRecovery((shown) => !shown)}>
+                                <Button
+                                    variant="link"
+                                    className="link-underline"
+                                    onClick={() => setRecovery((shown) => !shown)}
+                                >
                                     {t(
                                         recovery
                                             ? 'auth.multi_factor.app.use_code'

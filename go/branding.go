@@ -69,7 +69,7 @@ func (p *Panel[U]) Manifest() *Panel[U] {
 
 // ThemeColor sets the color of the browser's chrome around the panel, such
 // as a phone's status bar, in light and dark mode:
-// halogen.NewThemeColor("#f8f9fb").Dark("#0d0e11"), the page's own.
+// halogen.NewThemeColor("#fafaf9").Dark("#0c0d0b"), the page's own.
 func (p *Panel[U]) ThemeColor(color *ThemeColor) *Panel[U] {
 	p.engine.checks.sets("ThemeColor")
 	p.engine.look.themeColor = color
@@ -210,7 +210,7 @@ type ThemeColor struct {
 	problems    []error
 }
 
-// NewThemeColor returns the theme color color, a CSS color such as #f8f9fb,
+// NewThemeColor returns the theme color color, a CSS color such as #fafaf9,
 // in both modes.
 func NewThemeColor(color string) *ThemeColor {
 	c := &ThemeColor{light: color, dark: color}
@@ -230,7 +230,7 @@ func (c *ThemeColor) Dark(color string) *ThemeColor {
 // Any other value would break out of the attribute or the rule it goes in.
 func cssColorProblem(color string) []error {
 	if strings.TrimSpace(color) == "" || strings.ContainsAny(color, ";{}<>") {
-		return []error{fmt.Errorf("%q isn't a CSS color: give one such as #f8f9fb or oklch(0.982 0.003 265)", color)}
+		return []error{fmt.Errorf("%q isn't a CSS color: give one such as #fafaf9 or oklch(0.985 0.001 106)", color)}
 	}
 
 	return nil

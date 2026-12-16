@@ -141,7 +141,7 @@ export function TextEntryContent({ component, value }: { component: TextEntry; v
                 <Button
                     variant="link"
                     size="xs"
-                    className="h-auto px-0 text-primary-text"
+                    className="h-auto px-0 text-primary-text link-underline"
                     aria-expanded={expanded}
                     onClick={() => setExpanded(!expanded)}
                 >
