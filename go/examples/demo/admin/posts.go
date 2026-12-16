@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -865,7 +866,8 @@ func (SyncPartnerFeed) Authorize(ctx context.Context, user *models.User) error {
 func (SyncPartnerFeed) Handle(ctx context.Context, user *models.User, _ struct{}) (*action.Result, error) {
 	articles, err := httpclient.GetJSON[[]feedArticle](ctx, services.From(ctx).PartnerFeedURL)
 	if err != nil {
-		return nil, err
+		laravel.Report(ctx, err)
+		return action.Danger("The partners' feed doesn't answer. Try again later."), nil
 	}
 	publication, _ := tenancy.Key[int64](ctx)
 	var filed, updated int

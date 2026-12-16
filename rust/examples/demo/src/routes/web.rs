@@ -2,10 +2,11 @@ use laravel::auth::RedirectIfAuthenticated;
 use laravel::http::middleware::{Throttle, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, comments, posts, subscriptions, verification, welcome};
+use crate::http::handlers::{auth, comments, posts, style_guide, subscriptions, verification, welcome};
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
+    route.get("/style-guide", style_guide::show);
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::show_login);
         route.post("/login", auth::login);
