@@ -78,7 +78,7 @@ Set the frozen [CSS hooks](css-hooks.md) on the parts they name, with the values
 
 ## Build the shared runtime
 
-Produce `app.js`, `app.css`, `fonts.css`, `manifest.json`, `version.json`, core's three runtime entries and your framework's shared entries. Use the bundler's documented multi-entry configuration and keep each entry's exports. Entries and feature chunks share their implementation modules.
+Produce `app.js`, `app.css`, `fonts.css`, `manifest.json`, `version.json`, the four [runtime entries](renderer-contract.md#the-import-map) that every renderer shares and your framework's own. Use the bundler's documented multi-entry configuration and keep each entry's exports. Entries and feature chunks share their implementation modules.
 
 Write `version.json` from the `VERSION` that `@halogenhq/core` exports, in the build itself, such as a plugin that emits the file with the bundler's `emitFile`, so that the bundle always declares the schema version of the core it runs. The [schema version](renderer-contract.md#schema-version) section shows the React renderer's plugin.
 

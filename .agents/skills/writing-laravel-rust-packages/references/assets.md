@@ -42,8 +42,8 @@ The page links `fonts.css`, then the renderer's `app.css` or the host's theme in
 
 An asset module is the script that registers a host's or a plugin's components and pages (`AssetModule` in `plugin.rs`).
 
-- **`AssetModule::new::<T>(url)`** is a file of the public directory. **`AssetModule::embedded::<T>(namespace, files, path)`** is a plugin's, served at `/vendor/{namespace}/`.
-- **`T` is the target:** a renderer, or `halogen::CustomElements`. The panel loads its renderer's modules and the custom elements'. A plugin's custom-element module loads only where the plugin has none for the renderer, since both would register the same names. A host's module for another renderer fails the boot, a plugin's is left out.
+- **`AssetModule::new(target, url)`** is a file of the public directory. **`AssetModule::embedded(target, namespace, files, path)`** is a plugin's, served at `/vendor/{namespace}/`.
+- **The target** is a renderer's value, such as `React`, its ID as `RendererId("react")`, which a plugin uses so that it doesn't depend on the renderer's crate, or `halogen::CustomElements`. The panel loads its renderer's modules and the custom elements'. A plugin's custom-element module loads only where the plugin has none for the renderer, since both would register the same names. A host's module for another renderer fails the boot, a plugin's is left out.
 - **`.components([..])` and `.pages([..])`** list what the module registers. The boot refuses a component that no module lists, and a name that two modules of a page list.
 - **`.schema(version)`** is the schema version that a plugin's bundle was built for, which the boot compares with Halogen's.
 - **`.stylesheets([..])`** joins its stylesheets. A plugin's own imports core's `plugin.css`.
@@ -59,6 +59,6 @@ The host's Vite config writes `public/build/halogen-extensions/` with `extension
 
 `plugin::head` writes it before every module script, with one `modulepreload` per module and static import. It exists only where the panel loads a module.
 
-- Halogen's half is `SHARED_MODULES` in `plugin.rs`: `@halogenhq/core`, `@halogenhq/core/registry` and `@inertiajs/core`. Every renderer's bundle provides their `runtime/*.js` entries.
+- Halogen's half is `SHARED_MODULES` in `plugin.rs`: `@halogenhq/core`, `@halogenhq/core/registry`, `@inertiajs/core` and `@tiptap/core`. Every renderer's bundle provides their `runtime/*.js` entries.
 - The renderer adds its own `Renderer::SHARED_MODULES`, such as the framework and the package's host exports.
 - A host's module therefore shares the panel's core, registry, Inertia router and framework. The generated Vite config marks the same specifiers external, filled in from both lists, so the two can't drift apart.

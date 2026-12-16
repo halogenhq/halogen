@@ -17,8 +17,8 @@ An `AssetModule` loads a browser entry on the panel and lists the components it 
 
 | Method | Takes | Does |
 |---|---|---|
-| [`AssetModule::new::<T>`](#new) | Path under `public` | Loads an application entry for target `T`. |
-| [`AssetModule::embedded::<T>`](#embedded) | Namespace, `Embedded` files and entry path | Serves files packaged with a crate. |
+| [`AssetModule::new`](#new) | [Target](#targets) and path under `public` | Loads an application entry. |
+| [`AssetModule::embedded`](#embedded) | [Target](#targets), namespace, `Embedded` files and entry path | Serves files packaged with a crate. |
 | [`components`](#components) | Component names | Lists the module's registrations other than pages. |
 | [`pages`](#pages) | Page names | Lists the custom pages it registers. |
 | [`schema`](#schema) | `u32` | States the schema version that the module was built for. |
@@ -83,7 +83,17 @@ List the output under `stylesheets` and ship it with the crate, so the applicati
 
 ## Targets
 
+A module's first argument says what its components are written for:
+
+| Target | Loads on |
+|---|---|
+| A renderer's value, such as `React` | Panels that this renderer draws |
+| `RendererId("react")` | The same panels, named by the renderer's `ID` without its crate |
+| `CustomElements` | Panels of any renderer |
+
 An application can register modules for its renderer and for `CustomElements` together. A module for another renderer fails the boot check.
+
+A plugin names a renderer with `RendererId`, so it doesn't depend on `halogen-react`, and an application on another renderer never compiles that crate. The ID is a plain name, and the boot check refuses any other.
 
 Halogen chooses each plugin's modules on their own. When the plugin has a module for the panel's renderer, the panel loads that target's modules. Otherwise it loads the plugin's custom elements.
 
@@ -99,7 +109,7 @@ A resource that renders a component no loaded module lists fails the boot, and t
 
 ```text
 the panel at `/admin` can't boot:
-- ProductResource renders the component `StockStepper`, which none of the panel's asset modules lists: register it in one, and list it, as in `AssetModule::new::<R>(url).components(["StockStepper"])`
+- ProductResource renders the component `StockStepper`, which none of the panel's asset modules lists: register it in one, and list it, as in `AssetModule::new(R, url).components(["StockStepper"])`
 ```
 
 Two loaded modules that list one name fail the boot too, and the error names both entries:
@@ -148,7 +158,7 @@ The build empties `public/build/halogen-extensions/`, a directory of its own, an
 
 ## Testing
 
-Boot your panel to check targets, manifests, Vite manifests, chunks and local files. Run `assert_plugin_conforms::<User, P, R>()` for each renderer a plugin supports. Check props against their JSON Schema and run the loaders with [frontend conformance](../../shared/frontend-conformance.md).
+Boot your panel to check targets, manifests, Vite manifests, chunks and local files. Run `assert_plugin_conforms::<User, R>(plugin)` for each renderer a plugin supports. Check props against their JSON Schema and run the loaders with [frontend conformance](../../shared/frontend-conformance.md).
 
 ## See also
 

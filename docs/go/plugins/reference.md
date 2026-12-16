@@ -120,9 +120,9 @@ Every other setting holds one value:
 
 - the brand's name and logos, the favicon, the touch icon and the manifest, `Colors`, `Theme`, the default theme mode and the theme switcher, `ThemeColor`, the fonts, `Density`, the content widths and the sidebar
 - the panel's path, domain and renderer, its locale, formatting locale and time zone, the tenants' settings and billing, the home URL and `NavigationFunc`
-- where the [Content Security Policy](../deployment/csp.md#collect-violation-reports) reports go and whether it only reports
+- where the [Content Security Policy](../deployment/csp.md#collect-violation-reports) reports go
 - the login and password reset pages, the login, registration and password reset slugs, the login field and its limit, the profile and `MultiFactorAuthentication` as a whole
-- `FormDefaults`, the files disk and the upload limit, the session lock, the activity log, the saved views and the collaborative drafts
+- `FormDefaults`, the files disk and the upload limit, how long the session lock holds and waits, the activity log, the saved views and the collaborative drafts
 - where the toasts, the bell and the user menu sit
 
 A later call of the panel's replaces its earlier one. A plugin that sets one of them after your panel did, or after another plugin did, fails the boot, which names the panel, the plugin and the setting:
@@ -132,6 +132,24 @@ halogen: the admin panel: the midnight-theme plugin: it sets Colors, which the p
 ```
 
 Your panel settles it: drop its own call and leave the setting to the plugin, or configure the plugin without its own value, through a setter that the plugin offers. On a panel that leaves the colors unset, a theme plugin that sets them boots.
+
+### Settings that only the host sets
+
+A plugin's `Register` takes the panel with all of its setters, and the host would miss a call that weakens security. The boot refuses a plugin that makes one of these calls, whatever the host set:
+
+| Setter | What it weakens |
+|---|---|
+| `GuestAccess` | Guests read the resources whose policies admit them |
+| `AllowPublicFilesDisk` | Uploads, exports and failed import rows may sit on a public disk |
+| `WithoutHistoryEncryption` | Pages stay readable in the browser's history after a logout |
+| `WithoutSessionLock` | Writes of one session can overwrite each other |
+| `ContentSecurityPolicyReportOnly` | The browser reports a violation without blocking it |
+
+```text
+halogen: the admin panel: the stock-alerts plugin: it sets GuestAccess, which only the host may set, since it weakens the panel's security: drop it from the plugin, and let its docs ask the host to call GuestAccess where the host wants it
+```
+
+If your plugin needs one, name it in the README, with what it gives up. The application then decides and makes the call on its own panel.
 
 ## Dashboard widgets [#widgets]
 
@@ -237,6 +255,7 @@ A plugin listens to the resources' write events with the listeners that its `Ins
 | A plugin's module without a version, or with another than the plugin's | The plugin and the module |
 | A slug that a page or resource shares | Both owners and the slug |
 | A setting of one value that the panel or another plugin sets as well | The plugin, the setting and who set it first |
+| A security setting that only the host sets | The plugin and the setting |
 | A second factor whose ID isn't the provider's own in kebab case | The ID |
 | Two widgets of one name, or a `WithoutPanelWidgets` that leaves out no widget of the panel | The widget's name |
 | A component that the plugin's loaded modules don't list | The owner, the component and the renderer |
