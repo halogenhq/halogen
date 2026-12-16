@@ -22,7 +22,7 @@
 
 | Task | Scope | Size | Wave | Status |
 |---|---|---|---|---|
-| T75.1 | **CI that tells when Laravel moves.** The framework legs' four faults, a daily `laravel-next.yml` on both `0.x` branches that fails visibly, Dependabot pull requests for a new Laravel minor, and a new application's first install on Go | M | L0 | todo |
+| T75.1 | **CI that tells when Laravel moves.** The framework legs' four faults, a daily `laravel-next.yml` on both `0.x` branches that fails visibly, also once their version leaves Halogen's requirement, and a new application's first install on Go | M | L0 | todo |
 | T75.2 | **The newest release of every tool (D76).** TypeScript 7, Node 26, syn 3, brotli 9, the databases' newest releases in CI, and Halogen's crates pinned to each other | M | L0 | in progress |
 | T75.3 | **Rust on 0.4.** See the notes | M | L1 | todo |
 | T75.4 | **Go on 0.4.** See the notes | M | L1 | todo |

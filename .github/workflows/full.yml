@@ -2,8 +2,8 @@ name: full
 
 # The whole matrix, which nightly.yml runs on main each day and ci.yml on each push to a release branch (D73): both
 # Forges, Rust Shop, Go Shop's smoke cases and the Redirects plugin on every engine that Halogen supports (D41), each
-# framework's latest release and its 0.x branch, the browser suite on every engine with WebKit, a new application's
-# first install, and the web's links in the docs.
+# framework's latest patch, the browser suite on every engine with WebKit, each edition's first install in a new
+# application, and the web's links in the docs. laravel-next.yml runs the frameworks' 0.x branches.
 
 on:
   workflow_call:
@@ -167,98 +167,15 @@ jobs:
         run: go test ./...
         working-directory: go/examples/demo/plugins/redirects
 
-  # laravel-rust's latest release when it is newer than the lock file's, which every other job tests, and its 0.x
-  # branch, whose unreleased changes may break Halogen before a release does: that leg reports without failing the run.
-  rust-framework:
-    name: rust (laravel-rust ${{ matrix.laravel }})
+  # Each framework's latest patch, when it is newer than the minimum that every other job tests.
+  laravel:
     needs: copies
-    continue-on-error: ${{ matrix.laravel == '0.x' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        laravel: [latest, 0.x]
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: halogen
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
-      CONFIG: ${{ matrix.laravel == '0.x' && format('{0}/.github/laravel-rust-0.x.toml', github.workspace) || '' }}
-    defaults:
-      run:
-        working-directory: rust
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-        with:
-          name: full-copies
-      - uses: ./.github/actions/setup-rust
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
-        with:
-          tool: cargo-nextest@0.9.152
-          fallback: none
-      - id: update
-        run: |
-          cargo update -p laravel-rust ${CONFIG:+--config "$CONFIG"}
-          if git diff --quiet -- Cargo.lock; then echo changed=false; else echo changed=true; fi >> "$GITHUB_OUTPUT"
-      # The compile-fail cases hold the lock file's wording. Two units build at a time: Shop's docs crates and the
-      # previews' targets expand up to about 20 resources each, which together outgrow a hosted runner.
-      - if: steps.update.outputs.changed == 'true'
-        run: >-
-          cargo nextest run --workspace --cargo-profile ci --build-jobs 2 --no-fail-fast ${CONFIG:+--config "$CONFIG"}
-          -E 'not (test(=ui_compile_fail) | binary(=compile_fail))'
-
-  # Laravel for Go's latest tag when it is newer than go.mod's minimum, and its 0.x branch, as rust-framework does.
-  go-framework:
-    name: go (Laravel for Go ${{ matrix.laravel }})
-    needs: copies
-    continue-on-error: ${{ matrix.laravel == '0.x' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        laravel: [latest, 0.x]
-    env:
-      DATABASE_URL: 'sqlite::memory:'
-      LARAVEL: ${{ matrix.laravel }}
-    defaults:
-      run:
-        working-directory: go
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-        with:
-          name: full-copies
-      - uses: ./.github/actions/setup-go
-      # Shop, The Forge and its Redirects plugin require the module from its directory, so all four move together.
-      - id: update
-        run: |
-          for module in . examples/shop examples/demo examples/demo/plugins/redirects; do
-            (cd "$module" && go get "go.laravel.com@$LARAVEL" && go mod tidy)
-          done
-          if git diff --quiet -- '*go.mod'; then echo changed=false; else echo changed=true; fi >> "$GITHUB_OUTPUT"
-      - if: steps.update.outputs.changed == 'true'
-        run: |
-          for module in . examples/shop examples/demo examples/demo/plugins/redirects; do
-            (cd "$module" && go test ./...)
-          done
+    uses: ./.github/workflows/laravel.yml
+    with:
+      copies: full-copies
+      laravel: latest
 
   e2e:
     needs: copies
@@ -273,13 +190,13 @@ jobs:
   # The application of laravel-rust's skeleton at Halogen's floor, with Halogen installed as
   # docs/rust/getting-started/installation.md says and a resource generated for its `User`: what a newcomer compiles
   # first. The other generators then write beside it, so that a compiler reads what their templates give.
-  skeleton:
+  skeleton-rust:
     needs: copies
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
-    services:
+    services: &skeleton-services
       postgres:
         image: postgres:18
         env:
@@ -366,6 +283,63 @@ jobs:
       # and commit, as installation.md says; the next run holds the resource to it.
       - run: cargo test || test -s tests/snapshots/users.user.json
       - run: cargo test
+
+  # The same for Laravel for Go's skeleton and docs/go/getting-started/installation.md, up to a user who can log in. The
+  # other generators' output is compiled beside them, in go/console.
+  skeleton-go:
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services: *skeleton-services
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/skeleton
+    defaults:
+      run:
+        working-directory: skeleton
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+        with:
+          name: full-copies
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: laravel/go
+          ref: v0.3.0
+          path: skeleton
+          persist-credentials: false
+      - uses: ./.github/actions/setup-go
+      - run: go mod edit -replace halogenhq.dev/halogen=../go && go get halogenhq.dev/halogen
+      - run: |
+          sed -i \
+            -e 's|^\t"app/commands"$|\t"halogenhq.dev/halogen/console"\n\n&|' \
+            -e 's|^\(\t\tCommands: *\)commands.All,$|\1append(commands.All, console.Commands[models.User]()...),|' \
+            bootstrap/app.go
+          grep 'console.Commands' bootstrap/app.go
+      - run: cp .env.example .env && go run . key:generate
+      - run: go run . halogen:install --renderer halogenhq.dev/halogen/react </dev/null
+      - run: go run . make:halogen-resource User --generate </dev/null
+      # What the two commands print to add.
+      - run: |
+          sed -i 's|^\t\tRenderer(react.New())$|&.\n\t\tResources(Users())|' admin/panel.go
+          grep 'Resources(Users())' admin/panel.go
+          sed -i \
+            -e 's|^\t"halogenhq.dev/halogen/console"$|&\n\t"halogenhq.dev/halogen/react"|' \
+            -e 's|^\t"app/commands"$|\t"app/admin"\n&|' \
+            -e 's|^\treturn laravel.Options{$|\tpanel := admin.Panel()\n\n&|' \
+            -e 's|console.Commands\[models.User\]()\.\.\.),$|console.Commands[models.User](panel)...),\n\t\tPackages: []laravel.Package{react.New(), panel},|' \
+            bootstrap/app.go
+          grep 'Packages:' bootstrap/app.go
+      - run: go run . migrate
+      - run: go run . make:halogen-user --name "Olivia Martin" --email admin@example.com --password "correct horse 7 battery" --verified
+      - run: go run . halogen:doctor
+      - run: go vet ./...
+      # As on Rust, the first run writes the resource's schema for the newcomer to review and commit.
+      - run: go test ./... || test -s admin/testdata/snapshots/users.user.json
+      - run: go test ./...
 
   # The links of the docs, the READMEs, the changelog and the community files on the web, which ci.yml checks offline.
   links:
