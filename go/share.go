@@ -53,31 +53,36 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		}
 		user = &panelUser
 	}
-	panel, base, err := p.panel(r, logged, member)
-	if err != nil {
-		return nil, err
-	}
-	if logged == nil {
-		panel.LoginURL = new(p.loginURL(r))
-	}
 	var admitted *U
 	if member {
 		admitted = logged
 	}
-	if panel.HomeURL, err = p.homeURLFor(r, admitted); err != nil {
-		return nil, err
+	base := p.openBase(r, member)
+	shared := p.sharePanel(r, base, member)
+	if logged == nil {
+		shared["loginUrl"] = p.loginURL(r)
 	}
-	if panel.RenderHooks, err = p.visibleHooks(r, member); err != nil {
-		return nil, err
-	}
-	p.notifications.shell(&panel)
-	p.broadcasting.shell(&panel, member, panel.Path)
-	shared, err := propsOf(panel)
+	home, err := p.homeURLFor(r, admitted)
 	if err != nil {
 		return nil, err
 	}
+	if !home.IsZero() {
+		shared["homeUrl"] = home
+	}
+	hooks, err := p.visibleHooks(r, member)
+	if err != nil {
+		return nil, err
+	}
+	if len(hooks) > 0 {
+		shared["renderHooks"] = hooks
+	}
 	if base != "" {
 		p.shareNavigation(r, shared, logged, base)
+	}
+	hasBadges := member && base != "" && !optional.Value(p.shell.brand.WithoutNavigation) &&
+		p.shell.hasBadges(logged, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
+	if hasBadges {
+		shared["hasNavigationBadges"] = true
 	}
 	props := inertia.Props{
 		"auth":  schema.Auth{User: user, Impersonation: p.accounts.ImpersonationBanner(r)},
@@ -85,7 +90,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	}
 	p.shareTenant(r, shared, props, admitted)
 	if member && p.hasLazyHookProps() {
-		page := p.hookPage(r.URL.Path, panel.Path)
+		page := p.hookPage(r.URL.Path, cmp.Or(base, p.path))
 		props["renderHookProps"] = inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
 			return p.renderHookProps(ctx, page)
 		})
@@ -94,8 +99,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		p.notifications.share(r, props, (*logged).AuthIdentifier(), p.broadcasting.isConnected())
 		p.shareQueuedRuns(props, (*logged).AuthIdentifier(), base)
 	}
-	if optional.Value(panel.HasNavigationBadges) {
-		base := panel.Path
+	if hasBadges {
 		badges := inertia.Optional(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
 			return p.shell.badges(ctx, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
 		})
@@ -312,42 +316,67 @@ func (s *panelShell[U]) badges(ctx context.Context, targets []navigationTarget) 
 	return badges, nil
 }
 
-// base is "" for a denied user and for a member outside a tenant, who have no resources to open yet.
-func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, string, error) {
+// The members of the panel prop that no request changes, each encoded once as the panel registers.
+func (p *Panel[U]) fixedPanel() (inertia.Props, error) {
 	panel := p.shell.brand
 	panel.BrandName = p.brandName
-	panel.CatalogURL = p.catalogURL(r)
 	panel.Density = cmp.Or(panel.Density, schema.DensityComfortable)
-	panel.FormattingLocale = i18n.FormattingLocale(r)
-	panel.Locale = i18n.Locale(r)
 	panel.Locales = p.languages.offered
 	panel.LoginField = p.loginField
 	panel.IconNodes = icons.Named(slices.Collect(maps.Values(panel.Icons))...)
-	panel.Path = p.path
-	panel.Timezone = i18n.Timezone(r).String()
-	p.shareErrorNotifications(r, &panel)
-	p.shareLook(r, &panel)
+	if p.look.defaultMode != schema.ThemeModeSystem {
+		panel.DefaultThemeMode = p.look.defaultMode
+	}
+	if p.look.withoutSwitcher {
+		panel.WithoutThemeSwitcher = new(true)
+	}
 	if p.account.withoutRevealablePasswords {
 		panel.WithoutRevealablePasswords = new(true)
 	}
-	if p.accounts.IsGuestRead(r) {
-		return panel, p.path, nil
+	if p.errorNotifications.disabled {
+		panel.WithoutErrorNotifications = new(true)
 	}
-	if !member {
-		return panel, "", nil
+	p.notifications.shell(&panel)
+
+	return propsOf(panel)
+}
+
+// base is openBase's.
+func (p *Panel[U]) sharePanel(r *web.Request, base string, member bool) inertia.Props {
+	path := cmp.Or(base, p.path)
+	panel := maps.Clone(p.fixed)
+	panel["catalogUrl"] = p.catalogURL(r)
+	panel["formattingLocale"] = i18n.FormattingLocale(r)
+	panel["locale"] = i18n.Locale(r)
+	panel["path"] = path
+	panel["sidebar"] = p.look.sidebarSchema(r)
+	panel["timezone"] = i18n.Timezone(r).String()
+	if len(p.errorNotifications.statuses) > 0 {
+		panel["errorNotifications"] = p.errorNotifications.worded(r)
 	}
-	if p.isOutsideTenant(r) {
-		return panel, "", nil
+	if p.assets != nil && len(p.assets.modules) > 0 {
+		panel["assetModules"] = p.assets.moduleURLs(r)
 	}
-	// The renderer builds the URLs of the tenant's pages on the path.
-	base := p.base(r)
-	panel.Path = base
-	panel.GlobalSearch = p.paletteOptions()
-	if !optional.Value(panel.WithoutNavigation) && p.shell.hasBadges(user, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages)) {
-		panel.HasNavigationBadges = new(true)
+	if member && p.broadcasting.isConnected() {
+		panel["broadcasting"] = p.broadcasting.connectionAt(path)
+	}
+	if palette := p.paletteOptions(); member && base != "" && palette != nil {
+		panel["globalSearch"] = palette
 	}
 
-	return panel, base, nil
+	return panel
+}
+
+// "" for a denied user and for a member outside a tenant, who have no resources to open yet.
+func (p *Panel[U]) openBase(r *web.Request, member bool) string {
+	switch {
+	case p.accounts.IsGuestRead(r):
+		return p.path
+	case !member || p.isOutsideTenant(r):
+		return ""
+	}
+	// The renderer builds the URLs of the tenant's pages on the path.
+	return p.base(r)
 }
 
 func (p *Panel[U]) shareNavigation(r *web.Request, panel inertia.Props, user *U, base string) {

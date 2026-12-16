@@ -14,6 +14,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 
@@ -97,6 +98,7 @@ type Panel[U auth.Authenticatable] struct {
 	web     *laravel.Middleware
 	version string
 	assets  *panelAssets
+	fixed   inertia.Props
 	// csp with the broadcast server that the browser connects to.
 	served *contentSecurityPolicy
 }
@@ -321,6 +323,9 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	p.served = p.csp.clone()
 	if p.broadcasting.connection != nil {
 		p.served.add(DirectiveConnectSrc, websocketOrigin(p.broadcasting.connection))
+	}
+	if p.fixed, err = p.fixedPanel(); err != nil {
+		return err
 	}
 	if p.broadcasting.enabled {
 		app.Listeners(append(p.recordListeners(), p.importListeners()...)...)
