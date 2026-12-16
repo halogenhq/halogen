@@ -58,10 +58,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         request
             .session()?
             .put("url.intended", resume(&panel, referer.as_deref()));
-        return Err(laravel::abort_with(
-            423,
-            panel.trans("auth.password_confirmation.required", &[]),
-        ));
+        return Err(confirmation::refuse(&panel));
     }
     let created = tokens
         .create(&panel.mcp_settings(), &user, input.name.trim())
