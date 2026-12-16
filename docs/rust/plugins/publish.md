@@ -93,12 +93,12 @@ The browser files implement a particular schema version. Write that integer in `
 the `maintenance-banner` plugin (MaintenanceBanner) was built for schema version 1, but this Halogen's is version 2: update it to a release built for version 2
 ```
 
-Rebuilding Rust alone leaves prebuilt JavaScript unchanged. Rebuild and verify the browser files before changing their schema version. Set the supported `halogen` range in the manifest and show the corresponding plugin releases in the README.
+Rebuilding Rust alone leaves prebuilt JavaScript unchanged. Rebuild and verify the browser files before changing their schema version. Each Halogen minor runs on its own Laravel minor, so a plugin release supports one Halogen minor: set it in the manifest, and show which plugin releases go with which Halogen minor in the README.
 
 ```md {title="README.md"}
 | halogen | halogen-maintenance-banner |
 |---|---|
-| 0.2 | 0.1 |
+| 0.4 | 0.1 |
 ```
 
 ## Make it a plugin of any panel
@@ -194,16 +194,16 @@ Halogen enables the `database` feature of `laravel-rust`. The application normal
 cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings
 ```
 
-The generated manifest selects SQLite for docs.rs and includes SQLite and PostgreSQL for tests. With `--migration` it adds `database-mysql` for MySQL and MariaDB.
+The generated manifest requires the Halogen and Laravel for Rust releases that generated it, selects SQLite for docs.rs and includes SQLite and PostgreSQL for tests. With `--migration` it adds `database-mysql` for MySQL and MariaDB.
 
 ```toml {title="Cargo.toml"}
 [dependencies]
-halogen = { version = "0.2", default-features = false }
-laravel-rust = { version = "0.3", default-features = false }
+halogen = { version = "0.4.0", default-features = false }
+laravel-rust = { version = "0.4.0", default-features = false }
 
 [dev-dependencies]
-halogen = { version = "0.2", default-features = false, features = ["contract-checks"] }
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
+halogen = { version = "0.4.0", default-features = false, features = ["contract-checks"] }
+laravel-rust = { version = "0.4.0", default-features = false, features = ["database-sqlite", "database-postgres", "database-mysql"] }
 
 [package.metadata.docs.rs]
 features = ["laravel-rust/database-sqlite"]

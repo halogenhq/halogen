@@ -114,7 +114,7 @@ When `visible_for` withholds an indexed column, the schema reports `Contains` to
 ```toml {title="Cargo.toml"}
 [dependencies]
 halogen = { version = "0.4", features = ["search"] }
-laravel-rust = { version = "0.3", features = ["database-postgres"] }
+laravel-rust = { version = "0.4", features = ["database-postgres"] }
 ```
 
 The engine gives up to 1,000 keys, and the server applies the resource's scope, the tab, the filters and the sort to their records. Past that, the list asks the user to narrow the search. The panel's global search asks the engine too, when the user may search each text field of its index.
