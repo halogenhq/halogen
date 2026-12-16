@@ -9,15 +9,17 @@ import (
 	"slices"
 	"strings"
 
+	laravel "go.laravel.com"
+
 	"halogenhq.dev/halogen/internal/bundle"
 	"halogenhq.dev/halogen/schema"
 )
 
 // Renderer draws a panel's pages in the browser from the schema and props
-// that the panel sends. The application lists the renderer in
-// laravel.Options.Packages, which serves its bundle at /vendor/halogen-<id>/,
-// and a panel chooses it with Panel.Renderer.
+// that the panel sends. A panel chooses it with Panel.Renderer, and registers
+// it as the package that serves its bundle at /vendor/halogen-<id>/.
 type Renderer interface {
+	laravel.Package
 	// Bundle returns the renderer's built bundle, with what the import map
 	// and Halogen's generators need to know of it.
 	Bundle() RendererBundle

@@ -53,7 +53,7 @@ func TestARunOverTheActionsRateLimitShowsItsOwnToast(t *testing.T) {
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).CustomPages(
 		halogen.NewCustomPage(tallyPage{&count}).HeaderActions(action.NewPageAction(testEmail{&sent, onceAMinute})),
 	).AssetModules(testModule(renderer).Pages("Tally"))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
 
 	editor.WithoutRedirects().WithHeader("Referer", "/admin/tally").
@@ -80,7 +80,7 @@ func TestARateLimitedToastNeedsARateLimit(t *testing.T) {
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).CustomPages(
 		halogen.NewCustomPage(tallyPage{&count}).HeaderActions(action.NewPageAction(testEmail{new(int), unlimited})),
 	)
-	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
 	if err == nil || !strings.Contains(err.Error(), "the test-email action has a RateLimitedNotificationFunc but no rate limit to go over: set its RateLimit") {
 		t.Errorf("the boot error is %v", err)
 	}

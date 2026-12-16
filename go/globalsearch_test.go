@@ -48,7 +48,7 @@ func TestAProvidersResultsComeAsAGroupOfTheirOwnAfterTheResources(t *testing.T) 
 	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 		GlobalSearchProviders(help, unsafeHelp{}).
 		GlobalSearchKeyBindings("mod+k", "/")
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&member{ID: 1})
 
 	editor.Get("/admin").AssertOK().AssertProp("panel.globalSearch.keyBindings", "mod+k /")

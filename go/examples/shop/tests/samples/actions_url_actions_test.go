@@ -29,7 +29,7 @@ func TestTheLinksOpenWhatEachUserMayReach(t *testing.T) {
 			Renderer(react.New()).
 			DatabaseNotifications(shop.Notifications).
 			Resources(orders, urlactions.Customers(orders), products, shop.Categories().RecordActions(urlactions.AddProduct(products)), shop.OrderItems(), shop.Tags())
-		options.Packages = []laravel.Package{react.New(), shop.Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	admin := client.Create(factories.User)
 	staff := client.Create(factories.User.State(factories.Staff))

@@ -18,7 +18,7 @@ func guestClient(t *testing.T) *laraveltest.Client {
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", everyone).Renderer(renderer)
 
-	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 }
 
 func TestTheRootViewPaintsTheLoginsShellBeforeTheBundleRuns(t *testing.T) {
@@ -89,7 +89,7 @@ func TestTheRootViewPaintsARightToLeftLocaleRightToLeft(t *testing.T) {
 	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).
 		Locale("ar").
 		Translations("ar", []byte(`{"layout.direction": "rtl", "auth.login.fields.password": "كلمة المرور"}`))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	response := client.Get("/admin/login").AssertOK().AssertProp("panel.locale", "ar")
 	if want := `<html lang="ar" dir="rtl"`; !strings.Contains(response.Body, want) {

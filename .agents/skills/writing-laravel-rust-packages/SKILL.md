@@ -51,13 +51,15 @@ Database code splits by what it depends on:
 `panel/provider.rs` implements the provider. In short:
 
 ```rust
+fn providers(&self, providers: &mut Providers) {
+    providers.add(SharedServiceProvider);                                    // what the panels share, once
+    self.plugins_providers(providers);                                       // each plugin's `providers`
+}
+
 fn register(&self, app: &mut Registrar) {
+    app.builder::<PluginProviders>().add(self);                              // which the boot check compares
     let mut panel = self.with_plugins(Some(app.config()));                   // each plugin with its config section
-    PluginInstalls::services(&mut panel, app);                               // each plugin's `services`
-    app.discover(env!("CARGO_CRATE_NAME"));                                  // the #[command] and #[listener] functions
-    app.views().namespace("halogen", laravel::embed!("resources/views"));    // the view "halogen::app"
     app.instance(panel.clone());                                             // handlers take Inject<Panel<U, P>>
-    app.instance(Panels::default());                                         // every booted panel
     // … the renderer, the notifications' store, the broadcasts' and the activity log's listeners
     if panel.check().is_err() {
         return;                                                              // `boot` reports it; its routes could collide
@@ -67,13 +69,16 @@ fn register(&self, app: &mut Registrar) {
 }
 ```
 
+- **What registers once.** Laravel registers a child provider of one type once, whichever parent adds it.
+  - `SharedServiceProvider` holds what the panels share: Halogen's config, its `#[command]` and `#[listener]` functions, the view `halogen::app` and `Panels`. `HalogenServiceProvider<R>` adds it too.
+  - What several panels build up is an `app.builder::<T>()`, which belongs to the application: `PluginProviders`, and `RoutedFiles`, the bundles and public files that have a route. Never use a `static` for it, since a process can hold several applications, as a test binary does.
 - **Panels as types.**
   - `Panel::new(access)` is `Panel<U, Admin>`, whose ID is `admin`, and `.id::<Write>()` makes it `Panel<U, Write>`.
   - Every handler, middleware and route function is generic over the panel. A handler that a URL names serves one route alone, so each panel registers its own instantiations.
   - `Panel<U, P>` dereferences to `AnyPanel<U>`, which code that doesn't know `P` reads.
   - `.id` comes right after `Panel::new`. Pages, login pages, plugins and boot callbacks are bound to the panel they are added to, and the boot names what came before it.
 - **The registry.**
-  - `boot` mounts each panel into `Panels` (`panel/mounted.rs`), which refuses two panels of one user type with one ID, and two on one domain and path.
+  - `boot` mounts each panel into `Panels` (`panel/mounted.rs`), which refuses two panels of one user type with one ID, two on one domain and path, and two that keep their users' notifications in different models.
   - `panel::current::<U>()` finds the panel of the request, or of the request that queued the job, by the name in the hidden context. Without one it is the first panel of `U`. `halogen::is_panel::<W>()` compares that name with `W`'s.
   - `halogen:doctor`, `halogen:prune`, `halogen:openapi` and a discussion's delivery read `Panels`, so each panel's work runs under its own configuration.
 - **Discovery.** `app.discover` finds Halogen's `#[command]` and `#[listener]` functions alike (`events.md`, Discovering tagged listeners). The undo's listeners are `#[listener(at_dispatch)]`, so they hear a run's events inside its transaction (`action/undo.rs`).
@@ -82,8 +87,8 @@ fn register(&self, app: &mut Registrar) {
   - `page_with` and `custom_page_with` register a page with this panel's `PageOptions` (`page/options.rs`).
   - The first resource or page that names a cluster adds the cluster's page (`join_cluster`), so a cluster has no registration of its own.
 - **Plugins** (`plugin.rs`).
-  - `Plugin<U, P>` has a `Config` section, `config` (runs with the application's config files), `services` (container bindings), `register` (any of the panel's setters) and an async `boot`.
-  - A plugin that is added under a setting of the config files fails the boot, since its `config` and `services` never ran.
+  - `Plugin<U, P>` has a `Config` section, `providers` (the crate's own `ServiceProvider`, as any package's), `register` (any of the panel's setters) and an async `boot`.
+  - The providers are collected before any configuration, from a panel whose plugins registered with their sections' defaults. A plugin that another adds under a setting fails the boot unless its provider is added whatever the setting says (`PluginProviders::problems`).
   - `BootChecks::sets` (`boot.rs`) reports a plugin that sets a setting of one value which the host or another plugin set.
 - **The boot check** is `AnyPanel::check_with` (`boot.rs`). It joins the problems that the builders recorded with those of each concern's `problems` function and reports them all at once. `register` runs it without a configuration, `boot` with the final one, which locates the files disks and the public files. Add a check to its concern's `problems`.
 - **After the check**, each plugin's `boot` runs, then the host's `Panel::on_boot` callbacks. An error from either stops the startup.

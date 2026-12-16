@@ -10,6 +10,6 @@ import (
 )
 
 // Discussions keeps the discussions of the panel's records and pages in the
-// halogen_discussion_messages table. List it in Packages in bootstrap/app.go,
-// before the panel.
+// halogen_discussion_messages table. Each panel of the application takes the
+// same.
 var Discussions = discussions.New[models.User]("halogen_discussion_messages")

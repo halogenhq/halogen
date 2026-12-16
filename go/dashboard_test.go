@@ -146,7 +146,7 @@ func (figures) Content(context.Context, *widgets.Context[staffer, struct{}]) (*w
 
 func homeClient(t *testing.T, panel *halogen.Panel[staffer], renderer *halogentest.FixtureRenderer) (*laraveltest.Client, *webtest.Client) {
 	t.Helper()
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel.Renderer(renderer), renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel.Renderer(renderer)}})
 
 	return client, client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
 }

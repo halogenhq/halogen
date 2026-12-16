@@ -64,7 +64,7 @@ Inspect schema and environment findings with:
 laravel halogen:doctor
 ```
 
-The doctor checks the configured database for each panel that you pass to `console.Commands`; the panel's boot check covers declarations. Run both after adding relationships or changing migrations. Pass the same panel value that `Packages` lists, as Shop's options do in [Install Halogen](installation.md#add-the-dependencies-and-command-provider). With no panel, the command stops with a usage error that says so.
+The doctor checks the configured database for each panel that the application lists in `Packages`; the panel's boot check covers declarations. Run both after adding relationships or changing migrations. With no panel, the command stops with a usage error that says so.
 
 :::warning
 `migrate:fresh` drops every table on the configured connection, including tables that no migration created. Verify that `DATABASE_URL` names the disposable development database before resetting it.

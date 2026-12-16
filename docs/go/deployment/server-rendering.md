@@ -75,7 +75,7 @@ They go to `bootstrap/ssr` in the application's directory:
 | `halogen.json` | Each locale's messages, and the asset version of each panel that calls `SSR` |
 | `app.js` | The server, unless the application has [one of its own](#share-the-process-with-your-own-pages) |
 
-List the panels in `console.Commands`, as for the other `halogen:` commands. Then keep the process under the supervisor that keeps the application:
+Then keep the process under the supervisor that keeps the application:
 
 ```shell
 node bootstrap/ssr/app.js

@@ -21,6 +21,6 @@ func New(t testing.TB) *laraveltest.Client {
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 		Resources(trash.Products(), admin.Categories())
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{react.New(), panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 }

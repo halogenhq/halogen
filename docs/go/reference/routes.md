@@ -30,7 +30,7 @@ A route's name is `halogen.<panel>.<slug>.<verb>`, with Laravel's resource verbs
 
 ## The middleware stack
 
-The panel is a `laravel.Package`, which registers its routes with `Registrar.Bare` and Halogen's own stack. The application's `web` group would install another Inertia middleware, and two nested ones disagree on the asset version. List the panel with the renderer it draws with:
+The panel is a `laravel.Package`, which registers its routes with `Registrar.Bare` and Halogen's own stack. The application's `web` group would install another Inertia middleware, and two nested ones disagree on the asset version. List the panel beside Halogen's commands:
 
 ::include[../../../go/examples/shop/bootstrap/app.go#reference/routes/1]{meta='title="bootstrap/app.go"'}
 

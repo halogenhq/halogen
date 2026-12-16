@@ -1,0 +1,15 @@
+error[E0407]: method `config` is not a member of trait `Plugin`
+  --> tests/compile_fail/upgrade/v0_4/plugins_add_providers.rs:21:5
+   |
+21 | /     fn config(&self, config: &mut Config, env: &Env) {
+22 | |         config.discover(env!("CARGO_CRATE_NAME"), env);
+23 | |     }
+   | |_____^ not a member of trait `Plugin`
+
+error[E0407]: method `services` is not a member of trait `Plugin`
+  --> tests/compile_fail/upgrade/v0_4/plugins_add_providers.rs:25:5
+   |
+25 | /     fn services(&self, app: &mut Registrar) {
+26 | |         app.discover(env!("CARGO_CRATE_NAME"));
+27 | |     }
+   | |_____^ not a member of trait `Plugin`

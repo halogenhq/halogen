@@ -30,7 +30,7 @@ func TestPhoneCode(t *testing.T) {
 		customers := Customers().RecordActions(action.NewRecordAction(confirm))
 		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
 			DatabaseNotifications(Notifications).Resources(customers)
-		options.Packages = []laravel.Package{react.New(), Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	staff := client.Create(factories.User.State(factories.Staff))
 	customer := client.Create(factories.Customer)

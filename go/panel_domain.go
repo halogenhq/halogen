@@ -3,10 +3,7 @@ package halogen
 import (
 	"context"
 	"fmt"
-	"runtime"
 	"strings"
-	"sync"
-	"weak"
 
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
@@ -64,33 +61,6 @@ func (p *Panel[U]) mounted(route *routing.Router) *routing.Router {
 // Two panels on two hosts may share a path, so the domain leads it.
 func (p *Panel[U]) channelPath() string {
 	return strings.ToLower(p.serving.domain) + p.path
-}
-
-var mounts sync.Map
-
-type mount struct {
-	app    weak.Pointer[config.Config]
-	domain string
-	path   string
-}
-
-// Laravel may register a panel more than once, and each time it takes its own place again.
-func (p *Panel[U]) mountProblem(app *config.Config) error {
-	key := mount{app: weak.Make(app), domain: strings.ToLower(p.serving.domain), path: strings.TrimSuffix(p.path, "/")}
-	other, taken := mounts.LoadOrStore(key, p.id)
-	if !taken {
-		runtime.AddCleanup(app, func(key mount) { mounts.Delete(key) }, key)
-		return nil
-	}
-	if other == p.id {
-		return nil
-	}
-	host := ""
-	if key.domain != "" {
-		host = " on " + key.domain
-	}
-
-	return fmt.Errorf("halogen: the panels %s and %s are both at %s%s: give each its own path or domain", other, p.id, p.path, host)
 }
 
 // A request may be on a tenant's domain, which the panel's own pages aren't on.

@@ -55,7 +55,7 @@ func (m *MakePanel) Run(ctx context.Context, c *console.Console) error {
 	}
 	renderer := path.Base(m.renderer)
 	if m.renderer == "" || !token.IsIdentifier(renderer) || token.IsKeyword(renderer) {
-		return console.Usagef("--renderer names the import path of the renderer's package, which the application lists in its Packages")
+		return console.Usagef("--renderer names the import path of the renderer's package, whose New the panel draws with")
 	}
 	base := config.From(ctx).App.BasePath
 	module, err := modulePath(base)
@@ -94,7 +94,7 @@ func (m *MakePanel) Run(ctx context.Context, c *console.Console) error {
 	} else if !exists(err) {
 		return err
 	}
-	c.Infof("List it with `%s.Panel()` in Packages in `bootstrap/app.go`, after `%s.New()`, which the application lists once for every panel, and pass it to `console.Commands` beside the admin panel.", pkg, renderer)
+	c.Infof("List it with `%s.Panel()` in Packages in `bootstrap/app.go`.", pkg)
 	c.Warnf("The panel lets in whom viewPanel admits, nobody outside local development and tests: give it a rule of its own in `%s`, then open /%s.", filepath.ToSlash(file), id)
 
 	return nil

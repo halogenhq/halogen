@@ -1,6 +1,6 @@
 ---
 title: Plugins
-description: Install reusable panel features, configure each in code for its panel, and build packages that install themselves through the panel.
+description: Add reusable panel features, configure each in code for its panel, and build packages whose service providers the panel adds.
 type: explanation
 related:
   - plugins/install
@@ -27,7 +27,7 @@ For Stock Alerts, the section sets the number of units that trigger a warning. T
 
 ## What a plugin installs
 
-A plugin can add resources, pages, navigation, render hooks, routes and asset modules. Its `config` hook discovers settings. Its `services` hook registers migrations, commands, listeners and services. The panel provider calls each hook once per plugin ID across the application.
+A plugin can add resources, pages, navigation, render hooks, routes and asset modules to its panel. What belongs to the whole application, its settings, migrations, commands, listeners and services, comes from the `ServiceProvider` that the crate ships, as in any Laravel for Rust package. The panel adds that provider, and Laravel registers it once however many panels use the plugin.
 
 Each panel checks its registrations together. Duplicate slugs, missing configuration and incompatible assets stop startup. After those checks, `boot` can inspect the finished panel and reject unsupported settings.
 
@@ -37,7 +37,7 @@ A plugin crate embeds its browser files. Choose one that supports your renderer 
 
 ## Why it works this way
 
-Filament uses a fluent plugin object per panel. Halogen also gives each panel a typed value. The panel provider handles installation because the panel already knows which plugins it uses. You can add a crate and register the plugin without maintaining a separate provider.
+Filament uses a fluent plugin object per panel. Halogen also gives each panel a typed value. The panel adds the plugin's service provider because it already knows which plugins it uses. You add the crate and register the plugin, and `src/app.rs` lists the panel alone.
 
 Plugins run with your application's authority. Review their queries, routes and dependencies before installation. See [Extension points](../extending/index.md) for the choices a plugin author makes.
 

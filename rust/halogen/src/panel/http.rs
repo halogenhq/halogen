@@ -118,13 +118,13 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// `$panel->plugin(Plugin::make()->...)`. It registers its resources, pages, navigation items,
     /// render hooks, widgets and asset modules as the panel registers itself, with its section of
     /// the application's configuration, and its pages, handlers, hooks and jobs read this value with
-    /// [`halogen::plugin`](crate::plugin()). What the plugin installs in the application, its
-    /// migrations, listeners, commands and section, it installs once, whichever panels add it
-    /// ([`Plugin::services`]).
+    /// [`halogen::plugin`](crate::plugin()). The plugin's service providers, with its migrations,
+    /// listeners, commands and section, register once, whichever panels add it
+    /// ([`Plugin::providers`]).
     ///
     /// The panel fails to boot, naming the plugin, when another plugin has its ID, when it was built
-    /// for another [`schema::VERSION`](crate::schema::VERSION), when its section isn't set, when a
-    /// slug of its resources or pages is another's, when one of its asset modules doesn't list a
+    /// for another [`schema::VERSION`](crate::schema::VERSION), when its section isn't set or its
+    /// service provider isn't registered, when a slug of its resources or pages is another's, when one of its asset modules doesn't list a
     /// component that it renders, when it sets a setting of one value that this panel or another
     /// plugin set, and with any problem of what it adds.
     pub fn plugin_with<P: Plugin<U, I>>(mut self, plugin: P) -> Self {

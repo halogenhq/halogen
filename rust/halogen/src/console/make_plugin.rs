@@ -381,6 +381,8 @@ fn make_crate(
     uses.add("halogen", "PanelUser");
     uses.add("laravel::config", "Config");
     uses.add("laravel::config", "Env");
+    uses.add("laravel::foundation", "Providers");
+    uses.add("laravel::foundation", "ServiceProvider");
     if options.migration {
         uses.add("laravel::container", "Registrar");
     }
@@ -418,7 +420,7 @@ fn make_crate(
             ("include_database", database.include),
             ("mysql_driver", database.mysql_driver),
             ("migrations", &database.migrations),
-            ("services", &database.services),
+            ("register_migrations", &database.register_migrations),
             ("readme_database", &database.readme),
             ("readme_drivers", database.readme_drivers),
             ("readme_engines", &database.readme_engines),
@@ -526,7 +528,7 @@ struct Database {
     include: &'static str,
     mysql_driver: &'static str,
     migrations: String,
-    services: String,
+    register_migrations: String,
     readme: String,
     readme_drivers: &'static str,
     readme_engines: String,
@@ -548,7 +550,10 @@ impl Database {
             include: ", \"/database\", \"/build.rs\"",
             mysql_driver: ", \"database-mysql\"",
             migrations: format!("\n\n{}", part(project, "plugin.crate.migrations.rs.stub", &values)),
-            services: format!("\n\n{}", part(project, "plugin.crate.services.rs.stub", &values)),
+            register_migrations: format!(
+                "\n\n{}",
+                part(project, "plugin.crate.register-migrations.rs.stub", &values)
+            ),
             readme: format!("\n{}", project.render("plugin.crate.readme.database.md.stub", &values)),
             readme_drivers: "SQLite's, PostgreSQL's and MySQL's, which serves MariaDB too,",
             readme_engines: format!("\n{}", part(project, "plugin.crate.readme.engines.md.stub", &values)),
@@ -733,7 +738,7 @@ mod tests {
             lib.contains("config.discover(env!(\"CARGO_CRATE_NAME\"), env);"),
             "{lib}"
         );
-        assert!(!lib.contains("ServiceProvider"), "{lib}");
+        assert!(lib.contains("providers.add(LinkCheckerServiceProvider);"), "{lib}");
         assert!(
             lib.contains(r#"const BUNDLE: Embedded = laravel::embed!("dist");"#),
             "{lib}"
@@ -907,7 +912,9 @@ mod tests {
         for line in [
             "use laravel::container::Registrar;",
             "laravel::db::migrations!(fn migrations = \"database/migrations\");",
-            "    fn services(&self, app: &mut Registrar) {\n        app.migrations().add(migrations());\n    }",
+            "    fn register(&self, app: &mut Registrar) {\n        app.migrations().add(migrations());\n    }",
+            "    fn providers(&self, providers: &mut Providers) {\n        \
+             providers.add(LinkCheckerServiceProvider);\n    }",
         ] {
             assert!(lib.contains(line), "{line}\n{lib}");
         }

@@ -32,7 +32,7 @@ func TestTheRowsShowTheShipmentAtOnce(t *testing.T) {
 			Renderer(react.New()).
 			DatabaseNotifications(shop.Notifications).
 			Resources(orders, products, shop.Customers(), shop.OrderItems(), shop.Categories(), shop.Tags())
-		options.Packages = []laravel.Package{react.New(), shop.Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	admin := client.Create(factories.User)
 	order := client.Create(factories.Order)
@@ -67,7 +67,7 @@ func TestTheIneligibleActionsDontBoot(t *testing.T) {
 		options := bootstrap.Options()
 		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).DatabaseNotifications(shop.Notifications).
 			Resources(r, shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
-		options.Packages = []laravel.Package{react.New(), shop.Notifications, panel}
+		options.Packages = []laravel.Package{panel}
 		_, err := laravel.New(options)
 		want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: " + want
 		if err == nil || err.Error() != want {

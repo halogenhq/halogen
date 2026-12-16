@@ -397,6 +397,55 @@ pub mod codes_expire_after_a_length {
     //#endregion upgrade/0-4/lengths-of-time-after
 }
 
+pub mod plugins_add_providers {
+    //#region upgrade/0-4/plugin-providers-after
+    use halogen::{Panel, PanelId, PanelUser, Plugin};
+    use laravel::config::{Config, Env, Section};
+    use laravel::container::Registrar;
+    use laravel::foundation::{Providers, ServiceProvider};
+
+    /// How long a link has to answer, which the deploy sets.
+    #[derive(Clone, Section)]
+    pub struct LinkCheckerConfig {
+        #[env("LINK_CHECKER_TIMEOUT", default = 5)]
+        pub timeout: u64,
+    }
+
+    pub struct LinkCheckerServiceProvider;
+
+    impl ServiceProvider for LinkCheckerServiceProvider {
+        fn config(&self, config: &mut Config, env: &Env) {
+            config.discover(env!("CARGO_CRATE_NAME"), env);
+        }
+
+        fn register(&self, app: &mut Registrar) {
+            app.discover(env!("CARGO_CRATE_NAME"));
+        }
+    }
+
+    #[derive(Default)]
+    pub struct LinkChecker;
+
+    impl<U: PanelUser, P: PanelId> Plugin<U, P> for LinkChecker {
+        const ID: &'static str = "link-checker";
+        const SCHEMA: u32 = 1;
+        type Config = LinkCheckerConfig;
+
+        fn providers(&self, providers: &mut Providers) {
+            providers.add(LinkCheckerServiceProvider);
+        }
+
+        fn register(
+            &self,
+            panel: Panel<U, P>,
+            _config: &LinkCheckerConfig,
+        ) -> Panel<U, P> {
+            panel
+        }
+    }
+    //#endregion upgrade/0-4/plugin-providers-after
+}
+
 pub mod resets_go_by_email {
     //#region upgrade/0-4/password-resets-after
     use halogen::auth::{ResetPassword, ResetPasswordFields};

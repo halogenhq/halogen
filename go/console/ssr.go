@@ -5,11 +5,9 @@ import (
 	"context"
 	"fmt"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/console"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/ssr"
 )
 
@@ -19,24 +17,22 @@ import (
 // serves them, unless the application has one of its own. Run it on each
 // deploy, after the application's frontend builds and before
 // node bootstrap/ssr/app.js starts.
-type SSR[U auth.Authenticatable] struct {
-	panels []*halogen.Panel[U]
-}
+type SSR struct{}
 
 // Name returns the command's name.
-func (*SSR[U]) Name() string { return "halogen:ssr" }
+func (*SSR) Name() string { return "halogen:ssr" }
 
 // Description returns the command's summary.
-func (*SSR[U]) Description() string {
+func (*SSR) Description() string {
 	return "Write the panels' server-side rendering to bootstrap/ssr"
 }
 
 // Run writes the files of the panels that render on the server.
-func (s *SSR[U]) Run(ctx context.Context, c *console.Console) error {
+func (*SSR) Run(ctx context.Context, c *console.Console) error {
 	var renderer []byte
 	var panels ssr.Panels
 	var first string
-	for _, panel := range s.panels {
+	for _, panel := range panelsOf(ctx) {
 		rendering, ok, err := panel.ServerRendering()
 		if err != nil {
 			return fmt.Errorf("the %s panel: %w", panel.ID(), err)
@@ -53,7 +49,7 @@ func (s *SSR[U]) Run(ctx context.Context, c *console.Console) error {
 		panels.Add(rendering.Messages, rendering.Version)
 	}
 	if renderer == nil {
-		return console.Usagef("no panel renders on the server: add SSR() to one, and list the application's panels in console.Commands, as console.Commands[models.User](admin.Panel())")
+		return console.Usagef("no panel renders on the server: add SSR() to one")
 	}
 	isOwnServer, err := ssr.Write(config.From(ctx).App.BasePath, renderer, panels)
 	if err != nil {

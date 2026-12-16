@@ -24,9 +24,8 @@ func (uptime) Register(panel *halogen.Panel[operator]) {
 }
 
 func TestTheDoctorPrintsThePanelsPlugins(t *testing.T) {
-	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(renderer).Plugins(uptime{})
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}, Commands: Commands(panel)}, laraveltest.FakeDisk("local"))
+	panel := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer()).Plugins(uptime{})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{New[operator](), panel}}, laraveltest.FakeDisk("local"))
 
 	client.Command("halogen:doctor").AssertSuccessful().
 		AssertOutputContains("uptime (console.uptime)").
@@ -37,4 +36,17 @@ func TestTheDoctorPrintsThePanelsPlugins(t *testing.T) {
 		AssertOutputContains(`"module": "uptime/uptime.js",`).
 		AssertOutputContains(`"renderer": null`).
 		AssertOutputContains(`"settings": "none"`)
+}
+
+type customer struct{ operator }
+
+func TestTheCommandsReadThePanelsOfEveryUserWhereverTheyAreListed(t *testing.T) {
+	everyone := func() auth.Ability[customer] { return func(context.Context, *customer) error { return nil } }
+	staff := halogen.NewPanel[operator]("admin", func() auth.Ability[operator] { return func(context.Context, *operator) error { return nil } }).Renderer(halogentest.NewFixtureRenderer())
+	store := halogen.NewPanel[customer]("store", everyone).Renderer(halogentest.NewFixtureRenderer())
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{staff, New[operator](), store}}, laraveltest.FakeDisk("local"))
+
+	client.Command("halogen:doctor --json").AssertSuccessful().
+		AssertOutputContains(`"id": "admin"`).
+		AssertOutputContains(`"id": "store"`)
 }

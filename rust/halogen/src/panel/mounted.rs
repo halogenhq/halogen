@@ -34,6 +34,7 @@ struct Mounted {
     path: String,
     panel: Arc<dyn Any + Send + Sync>,
     plugins: Vec<InstalledPlugin>,
+    notifications: Option<(TypeId, &'static str)>,
     files: PanelFiles,
     doctor: PanelDoctor,
     discussions: Option<PanelDiscussions>,
@@ -52,6 +53,7 @@ impl Panels {
         let domain = panel.domain.as_deref().map(str::to_ascii_lowercase);
         let key = panel.id;
         let id = key.id;
+        let notifications = panel.notifications.database.as_ref().map(|store| store.model());
         for other in panels.iter() {
             if other.user == TypeId::of::<U>() && other.key.id == id {
                 return Err(format!(
@@ -66,6 +68,15 @@ impl Panels {
                 let at = if path.is_empty() { "/" } else { &path };
                 return Err(format!(
                     "the panels `{}` and `{id}` are both at `{at}`{host}: give each its own path or domain",
+                    other.key.id,
+                ));
+            }
+            if let (Some((kept, first)), Some((model, second))) = (other.notifications, notifications)
+                && kept != model
+            {
+                return Err(format!(
+                    "the panels `{}` and `{id}` keep their users' notifications in different models, `{first}` and \
+                     `{second}`, and a notification is stored in one: give both panels the same",
                     other.key.id,
                 ));
             }
@@ -89,6 +100,7 @@ impl Panels {
                 Arc::new(move || panel.server_rendering())
             },
             plugins: panel.installed_plugins.clone(),
+            notifications,
             #[cfg(feature = "dev-mcp")]
             development: Arc::clone(&panel) as Arc<dyn DevelopmentPanel>,
             panel,

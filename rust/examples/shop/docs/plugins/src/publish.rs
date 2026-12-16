@@ -9,6 +9,7 @@ pub mod make_plugin_any_panel {
     };
     use laravel::auth::Authenticatable;
     use laravel::config::{Config, Env, Section};
+    use laravel::foundation::{Providers, ServiceProvider};
     use serde::Serialize;
 
     const MODULE: &str = "maintenance-banner.js";
@@ -34,6 +35,15 @@ pub mod make_plugin_any_panel {
         type Props = MaintenanceBannerProps;
     }
 
+    /// Reads the crate's settings from the environment.
+    pub struct MaintenanceBannerServiceProvider;
+
+    impl ServiceProvider for MaintenanceBannerServiceProvider {
+        fn config(&self, config: &mut Config, env: &Env) {
+            config.discover(env!("CARGO_CRATE_NAME"), env);
+        }
+    }
+
     /// A banner above each signed-in page's heading.
     #[derive(Default)]
     pub struct MaintenanceBanner;
@@ -46,8 +56,8 @@ pub mod make_plugin_any_panel {
         const MANIFEST_DIR: Option<&'static str> = Some(env!("CARGO_MANIFEST_DIR"));
         type Config = MaintenanceBannerConfig;
 
-        fn config(&self, config: &mut Config, env: &Env) {
-            config.discover(env!("CARGO_CRATE_NAME"), env);
+        fn providers(&self, providers: &mut Providers) {
+            providers.add(MaintenanceBannerServiceProvider);
         }
 
         fn register(
@@ -88,6 +98,7 @@ pub mod make_generic_over_applications {
     use halogen::{Panel, PanelId, Plugin};
     use laravel::auth::Authenticatable;
     use laravel::container::Registrar;
+    use laravel::foundation::{Providers, ServiceProvider};
     use laravel::model::model;
     use laravel::time::Timestamp;
     use serde::Serialize;
@@ -146,6 +157,15 @@ pub mod make_generic_over_applications {
         }
     }
 
+    /// The announcements' table.
+    pub struct AnnouncementsServiceProvider;
+
+    impl ServiceProvider for AnnouncementsServiceProvider {
+        fn register(&self, app: &mut Registrar) {
+            app.migrations().add(migrations());
+        }
+    }
+
     /// The staff's announcements, in any panel of any user of the plugin's trait.
     #[derive(Default)]
     pub struct Announcements;
@@ -155,8 +175,8 @@ pub mod make_generic_over_applications {
         const SCHEMA: u32 = halogen::schema::VERSION;
         type Config = ();
 
-        fn services(&self, app: &mut Registrar) {
-            app.migrations().add(migrations());
+        fn providers(&self, providers: &mut Providers) {
+            providers.add(AnnouncementsServiceProvider);
         }
 
         fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {

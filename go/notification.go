@@ -172,15 +172,15 @@ func (n *Notification) localized(ctx context.Context) schema.Notification {
 }
 
 // SendToDatabase stores the notification in user's notifications at once,
-// through the channel of the databasenotifications package that the
-// application lists, which a panel's DatabaseNotifications shows:
+// through the channel of the store that a panel's DatabaseNotifications
+// takes and shows:
 //
 //	notification.Queue[any](ctx, halogen.NewNotification("Export ready"), user)
 //
 // stores it from the queue instead. It fails, and stores nothing, when an
 // action opens a URL whose scheme isn't http, https, mailto or tel, or when
-// the store fails. Laravel's notifications panic when the application lists
-// no databasenotifications package.
+// the store fails. Laravel's notifications panic when no panel of the
+// application takes a store.
 func (n *Notification) SendToDatabase(ctx context.Context, user auth.Authenticatable) error {
 	return notification.Send[any](ctx, &Notification{toast: n.localized(ctx)}, user)
 }

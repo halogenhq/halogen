@@ -38,7 +38,7 @@ func TestAReadOnlyTableOffersAndRunsNoneOfItsActions(t *testing.T) {
 		RecordActions(action.NewRecordAction(bookmark{})).
 		EditHeaderActions()
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).Resources(resource)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor, reader := client.ActingAs(&staffer{ID: 1}), client.ActingAs(&staffer{ID: 2})
 
 	editor.Get("/admin/clippings").AssertOK().
@@ -88,7 +88,7 @@ func TestAnEmptyListOffersItsHeadersActionByName(t *testing.T) {
 			return table.New(table.NewTextColumn(&c.Name)).EmptyStateAction[syncFeed]()
 		})
 	panel := halogen.NewPanel("admin", func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }).Renderer(renderer).Resources(resource)
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	client.ActingAs(&staffer{ID: 1}).Get("/admin/clippings").AssertOK().AssertProp("resource.table.emptyStateActions", []any{"sync-feed"})
 }

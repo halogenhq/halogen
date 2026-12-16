@@ -32,7 +32,6 @@ const elementCasesPackages = "@halogenhq/conformance @halogenhq/core @inertiajs/
 // boots, or with --module, as a Go module of its own under packages/, which
 // other applications install with go get.
 type MakePlugin struct {
-	panels     panels
 	dir        string
 	module     bool
 	vendor     string
@@ -84,7 +83,7 @@ func (m *MakePlugin) Run(ctx context.Context, c *console.Console) error {
 	}
 	// The plugin's test boots it on the panel's renderer, which a module
 	// that isn't custom elements is built for too.
-	renderer, err := m.panels.renderer(m.dir)
+	renderer, err := panelRenderer(ctx, m.dir)
 	if err != nil {
 		return err
 	}

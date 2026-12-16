@@ -110,6 +110,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go's `halogentest.ResourceSchema` takes the application's context, such as `client.Context()`, where the test's own was enough.
 - **Breaking:** a bulk action's run flashes its toast alone. `bulkOutcome` is gone from the flash and the contract, with `assert_outcome` and `bulk_outcome` of `halogen::testing` and `halogentest.AssertOutcome`: check the toast with `assert_notification` or `AssertNotification`. The HTTP API and the MCP server answer with each record's outcome as before.
 - **Breaking:** `RecordOutcome` and `Outcome` are in the contract's `records.schema.json`, and `halogen::action::BulkOutcome::to_schema` returns the records' outcomes.
+- **Breaking:** Rust: a plugin adds its crate's `ServiceProvider` in `Plugin::providers`, which takes the place of `Plugin::config` and `Plugin::services`.
+- **Breaking:** Rust: two panels that keep their users' notifications in different models refuse to boot, where one panel's bell stayed empty.
+- **Breaking:** Go: an application lists `console.New[models.User]()` and its panels, and nothing else. `console.New` takes the place of `console.Commands`, and a panel registers its renderer, its notifications and its discussions, which the application listed before it.
+- **Breaking:** Go: `halogen.Renderer` is a `laravel.Package`, and `DatabaseNotificationStore` and `DiscussionStore` have no `IsRegistered`.
+- Go: two panels with different stores of one type refuse to boot, and the message names both.
 - The toast of a bulk run gives its first three reasons, and counts the records of the others. Go's names the records that the run left, as Rust's does.
 - **Breaking:** a password reset goes by email, whatever field the panel's users log in with. `RequestPasswordResetFields`, `ResetPasswordFields` and `PasswordResetRequested` have `email` in place of `login`, and so does the page `Halogen/Auth/ResetPassword`. Rust finds the user with `UserProvider::find_by_email`.
 - **Breaking:** each panel names its own social callback, `{panel}/auth/{provider}/callback` on the request's host, so two panels can offer one provider. A panel reads no `*_REDIRECT_URI`.

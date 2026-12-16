@@ -64,7 +64,6 @@ func TestAPluginInstallsOnceWithEachPanelsOwnValue(t *testing.T) {
 			Plugins(&library{limit: 3, installs: &installs, booted: &booted}),
 		halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
 			Plugins(&library{limit: 5, installs: &installs}),
-		renderer,
 	}}
 	client := laraveltest.New(t, options)
 	if installs != 1 {
@@ -109,7 +108,6 @@ func TestAPluginsInstallErrorStopsTheApplication(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{
 		halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).Plugins(failingInstall{}),
-		renderer,
 	}})
 	if want := "halogen: the admin panel's failing plugin: FAILING_KEY isn't set"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the application starts without %q: %v", want, err)
@@ -160,7 +158,7 @@ func TestAPluginsModuleNamesItsRendererByID(t *testing.T) {
 	}
 	panel := halogen.NewPanel("admin", everyone).Renderer(renderer).
 		Plugins(banner{[]*halogen.AssetModule{module(halogen.RendererID("fixture")), module(halogen.RendererID("other"))}})
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	if modules := client.Get("/admin/login").AssertOK().Prop[[]string]("panel.assetModules"); len(modules) != 1 || !strings.Contains(modules[0], "/vendor/banner/banner.js?id=") {
 		t.Errorf("the panel loads the modules %v, want the one for its renderer alone", modules)
 	}

@@ -71,7 +71,7 @@ func TestAPanelAddsActionsAndColumnsToEveryResourceUnderItsPolicy(t *testing.T) 
 					return map[string]any{keys[0]: slug + ":" + keys[0]}, nil
 				}).Label("Pins").Toggleable())
 		})
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	editor := client.ActingAs(&staffer{ID: 1})
 
 	page := editor.Get("/admin/clippings").AssertOK().

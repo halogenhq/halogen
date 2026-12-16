@@ -42,7 +42,7 @@ func languagesClient(t *testing.T, configure func(panel *halogen.Panel[member]) 
 		Timezone("Asia/Ho_Chi_Minh").
 		TimezoneFunc(func(m *member) string { return m.Timezone })
 
-	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{configure(panel), renderer}})
+	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{configure(panel)}})
 }
 
 // loadCatalog returns the messages of the module at url, whose default export
@@ -183,7 +183,7 @@ func switcherClient(t *testing.T) (*laraveltest.Client, map[int64]string) {
 			return nil
 		})
 
-	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}), saved
+	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}}), saved
 }
 
 func TestTheUserMenuSwitchesToALocaleThatItOffers(t *testing.T) {
@@ -228,7 +228,7 @@ func TestChosenLocaleReadsTheSwitchersCookie(t *testing.T) {
 			chosen = append(chosen, i18n.ChosenLocale(r))
 			return i18n.ChosenLocale(r), nil
 		})
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	client.NewBrowser().Get("/admin/login").AssertOK().AssertProp("panel.locale", "en")
 	client.NewBrowser().WithCookie(i18n.LocaleCookie, "vi").Get("/admin/login").AssertOK().AssertProp("panel.locale", "vi")

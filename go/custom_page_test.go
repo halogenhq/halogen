@@ -104,7 +104,7 @@ func tallyClient(t *testing.T, count *int) (*laraveltest.Client, func(who staffe
 			HeaderActions(action.NewPageAction(resetTally{count})).
 			Handler(countUp{count}),
 	).AssetModules(testModule(renderer).Pages("Tally"))
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 
 	return client, func(who staffer) *webtest.Client {
 		return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &who) })

@@ -40,7 +40,7 @@ func TestAGrantHookAnswersBeforeThePolicy(t *testing.T) {
 			}
 			return nil, nil
 		})
-	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	as := func(id int64) *webtest.Client {
 		return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: id}) })
 	}

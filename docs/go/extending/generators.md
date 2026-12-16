@@ -148,7 +148,7 @@ A generator writes its files and prints the line that adds what they declare to 
 | `make:halogen-page` | `.Pages(ReportsPage())`, `.CustomPages(halogen.NewCustomPage(CalendarPage{}))` with `--custom`, or an account or tenant page's own setter, such as `.Profile(AccountPage())` |
 | `make:halogen-relation-manager` | `.RelationManagers(CustomerOrders())` on the owner's resource |
 | `make:halogen-plugin` | `.Plugins(plugins.Reviews{})`, for a plugin of the application |
-| `make:halogen-panel` | The panel's entry in `Packages` in `bootstrap/app.go`, after its renderer, and in `console.Commands` |
+| `make:halogen-panel` | The panel's entry in `Packages` in `bootstrap/app.go` |
 
 `make:halogen-plugin --module` adds nothing to the application. It writes the module under `packages/`, where it publishes from a repository of its own, and prints the `go get`, or the `go mod edit -replace` while you develop it, and the `.Plugins(..)` line that install it. [Build a plugin](../plugins/build.md) walks through a plugin.
 

@@ -55,7 +55,7 @@ func newApp(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 
 	return laraveltest.New(t, laravel.Options{
 		Drivers:  []db.Driver{sqlite.Driver, postgres.Driver{{if .Migration}}, mysql.Driver{{end}}},
-		Packages: []laravel.Package{{"{"}}{{.Renderer}}, panel()},
+		Packages: []laravel.Package{panel()},
 	}, with...)
 }
 

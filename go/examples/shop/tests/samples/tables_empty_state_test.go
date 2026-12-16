@@ -23,7 +23,7 @@ import (
 func TestTheEmptyListOffersTheSync(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).Resources(emptystate.Products())
-		options.Packages = []laravel.Package{react.New(), panel}
+		options.Packages = []laravel.Package{panel}
 	}))
 	admin := client.Create(factories.User)
 	list := client.ActingAs(&admin).Get("/admin/products").AssertOK()
@@ -42,7 +42,7 @@ func TestTheEmptyStatesActionIsOneOfTheHeaders(t *testing.T) {
 			return table.New(table.NewTextColumn(&p.Name)).EmptyStateAction[emptystate.SyncSupplierCatalog]()
 		}),
 	)
-	options.Packages = []laravel.Package{react.New(), panel}
+	options.Packages = []laravel.Package{panel}
 	_, err := laravel.New(options)
 	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table's empty state offers the admin.SyncSupplierCatalog action, which isn't one of its IndexHeaderActions: add it there"
 	if err == nil || err.Error() != want {
