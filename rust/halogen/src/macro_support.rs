@@ -23,7 +23,7 @@ pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::spec::FormSpec;
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
-pub use crate::model_database::{connection, is_null, quote_column, text_matches, transaction};
+pub use crate::model_database::{connection, is_null, lost_race, quote_column, text_matches, transaction};
 pub use crate::page::nested_problems;
 pub use crate::resource::attributes::{attribute_of, attributes_of};
 pub use crate::resource::conditions::{

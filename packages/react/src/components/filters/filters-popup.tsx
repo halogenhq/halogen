@@ -47,7 +47,7 @@ function FiltersDropdown(props: FiltersProps) {
                 align="end"
                 aria-labelledby={heading}
                 className={cn(
-                    '@container max-w-(--available-width) gap-3 p-4',
+                    'responsive-dialog @container max-w-(--available-width) gap-3 p-4',
                     filtersFormWidth && DROPDOWN_WIDTHS[filtersFormWidth],
                 )}
             >
