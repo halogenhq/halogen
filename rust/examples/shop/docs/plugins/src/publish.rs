@@ -185,6 +185,16 @@ pub mod make_generic_over_applications {
         }
     }
     //#endregion plugins/publish/7
+
+    //#region plugins/publish/directory-check
+    use halogen::testing::FixtureUser;
+
+    impl AnnouncementsUser for FixtureUser {
+        fn can_publish_announcements(&self) -> bool {
+            true
+        }
+    }
+    //#endregion plugins/publish/directory-check
 }
 
 pub mod ship_plugins_tables {
