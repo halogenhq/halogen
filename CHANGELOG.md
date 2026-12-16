@@ -231,6 +231,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: an action's modal content leaves out the entries and layouts that `visible_for` hides from the user, where it sent each of them.
 - Go: a View page with an infolist, and its record in a modal, keep the breadcrumb of the resource's cluster.
 - Go: a record that allows none of its list's or relation manager's bulk actions can't be selected, where its row showed a checkbox.
+- Go: a relationship select on a schema page loads its options from `GET {panel}/{page}/fields/{field}/options`, which answered `404`, and a schema page and a record page send the labels of what their selects hold, where the select showed the record's key.
+- Go: the panel refuses to boot with a `Unique` in the form of a schema page or a record page, and with an `AfterStateUpdated` or a server form action in a record page's. None of them ran.
+- Go: a boot problem of a record page names the page after its resource, as `its shelf record page`, where it repeated `halogen:`.
 
 ## [0.4.0] - 2026-12-16
 

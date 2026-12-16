@@ -36,13 +36,13 @@ Go's `Unique()` queries the column through its field's own type, so any column o
 halogen: the admin panel's customers resource: its form: the form's component 1: the label field of the addresses repeater's items can't be unique, which only a model's column can be
 ```
 
-A dashboard's filters have no table to look in:
+A dashboard's filters and a page's form have no table to look in:
 
 ```text
 halogen: the admin panel's dashboard at "": its filters can't have the unique rule of status, which needs a table
 ```
 
-Check the value with `Distinct()` across a repeater's items, or with a rule of your application. A `UniqueWhere` narrows a query of the resource's own model, and one written over another model fails the boot with `its sku field's UniqueWhere narrows a query of another model than Product: write it over *model.Builder[Product]`.
+Check the value with `Distinct()` across a repeater's items, with `UniqueIn` [on a page](boot-resources.md#a-unique-rule-without-its-column), or with a rule of your application. A `UniqueWhere` narrows a query of the resource's own model, and one written over another model fails the boot with `its sku field's UniqueWhere narrows a query of another model than Product: write it over *model.Builder[Product]`.
 
 ### Live fields outside a form that sends its state
 
@@ -52,13 +52,13 @@ A field's `AfterStateUpdated` runs on the server when the form sends its values,
 halogen: the settings page: its read-only form can't run the AfterStateUpdated of store_name: only the forms of a resource and of a schema page that submits send their state
 ```
 
-A dashboard's filters never send their state:
+A record page's form never sends its state, [with a submit handler or without](boot-resources.md#a-record-pages-form-that-sends-no-state). Neither do a dashboard's filters:
 
 ```text
 halogen: the admin panel's dashboard at "": its filters can't have the AfterStateUpdated of status, which only a resource's form runs
 ```
 
-Move the live field into a resource's form or a schema page that saves, or give the page its submit handler. The message names the field by its column.
+Move the live field into a resource's form or a schema page that saves, or give the schema page its submit handler. The message names the field by its column.
 
 ### The same form action appears twice
 

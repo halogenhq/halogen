@@ -45,6 +45,8 @@ To check a validation error as the user sees it, send the form with `From`, whic
 
 The client follows the redirect back, so the response is the profile with the error on its field, and no toast says that it was saved. `PatchJSON` asks for JSON and gets a `422` with the same errors.
 
+A relationship select on the form loads its choices from `GET {page}/fields/{field}/options`, with the typed text in `search`, for a user who may save the page. Another user gets `403`, as does a field that this one may not see or change, and a field that loads no options is a `404`. The page's `optionLabels` holds the name of the record that the select starts with.
+
 The table under a page's form reads its query under `table`, as `table[page]=2`. The widgets in the page's header and footer take the dashboard's assertions.
 
 ### Live fields
@@ -72,7 +74,7 @@ A record page answers at its slug under the record, as `/admin/products/linen-ap
 
 A user whom the page's `VisibleFor` denies gets `403`, and the item is missing from their sub-navigation. A record outside the resource's scope is a `404`, as is a save of a page without a `SubmitFunc`.
 
-A relationship select on the page loads its choices from `GET {record}/{page}/fields/{field}/options`, under the abilities that save the page. A schema page has no such route, so give a select on its form fixed options. An upload names the page by its path under the panel, so `page` is `products/linen-apron/shelf`.
+A relationship select on the page loads its choices from `GET {record}/{page}/fields/{field}/options`, under the abilities that save the page. Its form never sends its state, so it has no live field to test. An upload names the page by its path under the panel, so `page` is `products/linen-apron/shelf`.
 
 ## Check a render hook's props
 
