@@ -3,37 +3,23 @@ use quote::{format_ident, quote, quote_spanned};
 use syn::spanned::Spanned;
 
 use super::Context;
+use super::construct::Construction;
 use super::doctor::doctor;
 use super::nesting::{Nesting, nesting};
+use super::resource_impl::TypedCode;
 use super::soft_deleting::{SoftDeleting, soft_deleting};
 use crate::args::Args;
 
-pub(crate) struct Mode {
+/// What a resource and a relation manager emit apart, for the emitters that read it.
+pub(crate) struct Kind {
     pub items: TokenStream,
-    pub resource_items: TokenStream,
-    /// The fields of `ResourceParts` that the mode fills: its action lists, managers, widgets and exposures.
-    pub parts: TokenStream,
-    /// The policy that the parts hold.
-    pub policy: TokenStream,
-    /// What the constructor gives from its `parts`.
-    pub construct: TokenStream,
-    /// The typed resource's type, as its impl of `TypedResource` names it.
-    pub typed: TokenStream,
-    /// The methods of `TypedResource` that the mode implements beside the shared ones.
-    pub typed_methods: TokenStream,
-    pub row_states: TokenStream,
-    pub form_record_actions: TokenStream,
-    pub can_view: TokenStream,
-    pub authorize_view_any: TokenStream,
-    pub authorize_create: TokenStream,
-    pub scope: TokenStream,
-    pub boot_checks: TokenStream,
-    pub doctor: TokenStream,
+    pub construction: Construction,
+    pub typed: TypedCode,
     /// What the engine of a relation manager answers in place of a resource's.
-    pub engine_methods: TokenStream,
+    pub related_methods: TokenStream,
 }
 
-pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
+pub(super) fn resource_kind(args: &Args, context: &Context, narrow: &TokenStream) -> Kind {
     let Context {
         resource,
         model,
@@ -120,15 +106,6 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         Some(call) => quote!(async move { #call }),
         None => delete_write,
     };
-    let can_view = quote!(
-        (if #policy_call.declares_view {
-            allows(scope, user, record, ::halogen::RecordAbility::View)
-                .await?
-                .allowed()
-        } else {
-            update
-        })
-    );
     let Nesting {
         scope_items,
         urls,
@@ -329,108 +306,71 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 .await
         }
     };
-    Mode {
+    Kind {
         items,
-        resource_items: quote!(#urls #configured_urls),
-        parts: quote! {
-            record_actions,
-            toolbar_actions,
-            index_actions,
-            create_actions,
-            edit_actions,
-            view_actions,
-            hidden_actions: #hidden_actions,
-            relation_managers,
-            header_widgets,
-            footer_widgets,
-            sub_navigation,
-            mcp,
-            api,
+        construction: Construction {
+            items: quote!(#urls #configured_urls),
+            parts: quote! {
+                record_actions,
+                toolbar_actions,
+                index_actions,
+                create_actions,
+                edit_actions,
+                view_actions,
+                hidden_actions: #hidden_actions,
+                relation_managers,
+                header_widgets,
+                footer_widgets,
+                sub_navigation,
+                mcp,
+                api,
+            },
+            policy: quote!(::core::option::Option::Some(#policy_call)),
+            construct: quote!(Self(::halogen::macro_support::DeclaredResource::new(parts, #typed_value))),
+            boot_checks,
         },
-        policy: quote!(::core::option::Option::Some(#policy_call)),
-        construct: quote!(Self(::halogen::macro_support::DeclaredResource::new(parts, #typed_value))),
-        typed,
-        typed_methods: quote! {
-            fn find<'a>(
-                &'a self,
-                slug: &'a str,
-                user: &'a #user,
-                key: &'a str,
-                locked: bool,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ErasedRecord<'static>> {
-                ::std::boxed::Box::pin(async move {
-                    let scope = self.current_scope();
-                    let model = if locked {
-                        find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?
-                    } else {
-                        find(::core::option::Option::Some(user), key, scope).await?
-                    };
-                    ::core::result::Result::Ok(::halogen::ErasedRecord::owned(slug, model))
-                })
-            }
-
-            fn delete_model<'a>(
-                &'a self,
-                user: &'a #user,
-                record: &'a ::halogen::ErasedRecord<'a>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                ::std::boxed::Box::pin(async move {
-                    let _ = user;
-                    let record = ::core::clone::Clone::clone(record.downcast_ref::<ResourceModel>()?);
-                    #delete_model_write.await?;
-                    ::core::result::Result::Ok(())
-                })
-            }
-
-            #nested_methods
-        },
-        row_states: quote! {
-            let mut actions = resource.record_actions.states(user, record).await?;
-            if let ::core::option::Option::Some(version) = &version {
-                resource.record_actions.set_version(&mut actions, version);
-            }
-            row.record_actions = ::core::option::Option::Some(actions);
-            row.bulk_actions = resource.toolbar_actions.allowed(user, record).await?;
-        },
-        form_record_actions: quote! {
-            let actions = match operation {
-                ::halogen::form::Operation::View => &resource.view_actions,
-                _ => &resource.edit_actions,
-            };
-            let mut action_states = actions.states(user, read.record()).await?;
-            if actions.requires_version() {
-                if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
-                    actions.set_version(&mut action_states, version);
+        typed: TypedCode {
+            name: typed,
+            methods: quote! {
+                fn find<'a>(
+                    &'a self,
+                    slug: &'a str,
+                    user: &'a #user,
+                    key: &'a str,
+                    locked: bool,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ErasedRecord<'static>> {
+                    ::std::boxed::Box::pin(async move {
+                        let scope = self.current_scope();
+                        let model = if locked {
+                            find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?
+                        } else {
+                            find(::core::option::Option::Some(user), key, scope).await?
+                        };
+                        ::core::result::Result::Ok(::halogen::ErasedRecord::owned(slug, model))
+                    })
                 }
-            }
-            ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
-                model: ::core::clone::Clone::clone(read),
-                key,
-                record,
-                entry_urls,
-                header_actions: actions.schema_for(user).await?,
-                action_badges: actions.badges(user, &action_states),
-                action_states,
-                can_view,
-                locked_form,
-                infolist,
-                lazy_sections,
-            })
+
+                fn delete_model<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    record: &'a ::halogen::ErasedRecord<'a>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                    ::std::boxed::Box::pin(async move {
+                        let _ = user;
+                        let record = ::core::clone::Clone::clone(record.downcast_ref::<ResourceModel>()?);
+                        #delete_model_write.await?;
+                        ::core::result::Result::Ok(())
+                    })
+                }
+
+                #nested_methods
+            },
+            scope: quote! {
+                ::halogen::ModelQuery::new(untrashed(scoped_query_of(query.downcast(), user, scope)))
+            },
+            doctor: doctor(args, policy_call),
         },
-        can_view,
-        authorize_view_any: quote!(trace.authorize(#policy_call.view_any(user)).await?.authorize()?;),
-        authorize_create: quote! {
-            if !resource.facts.creates {
-                return ::core::result::Result::Err(::laravel::abort(404));
-            }
-            trace.authorize(#policy_call.create(user)).await?.authorize()?;
-        },
-        scope: quote! {
-            ::halogen::ModelQuery::new(untrashed(scoped_query_of(query.downcast(), user, scope)))
-        },
-        boot_checks,
-        engine_methods: TokenStream::new(),
-        doctor: doctor(args, policy_call),
+        related_methods: TokenStream::new(),
     }
 }
 

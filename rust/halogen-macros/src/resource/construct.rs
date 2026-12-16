@@ -7,7 +7,6 @@ use super::export::Exchange;
 use super::has_many::HasManyCode;
 use super::infolist::Infolist;
 use super::links::Links;
-use super::mode::Mode;
 use super::navigation::{Navigation, autosave, cluster, max_content_width};
 use super::relation_filters::RelationFilters;
 use super::relations::Relations;
@@ -15,9 +14,22 @@ use super::saving::Saving;
 use super::tenancy::TenancyCode;
 use super::version::Version;
 
+/// What the constructor builds apart for a resource and a relation manager.
+pub(crate) struct Construction {
+    /// The resource type's own items, such as its URLs.
+    pub items: TokenStream,
+    /// The fields of `ResourceParts` that the kind fills: its action lists, managers, widgets and exposures.
+    pub parts: TokenStream,
+    /// The policy that the parts hold.
+    pub policy: TokenStream,
+    /// What the constructor gives from its `parts`.
+    pub construct: TokenStream,
+    pub boot_checks: TokenStream,
+}
+
 pub(super) struct Constructor<'a> {
     pub(super) declaration: &'a Declaration<'a>,
-    pub(super) mode: &'a Mode,
+    pub(super) construction: &'a Construction,
     pub(super) tenancy: &'a TenancyCode,
     pub(super) version: &'a Version,
     pub(super) links: &'a Links,
@@ -38,7 +50,7 @@ pub(super) struct Constructor<'a> {
 pub(super) fn constructor(parts: Constructor) -> TokenStream {
     let Constructor {
         declaration,
-        mode,
+        construction,
         tenancy,
         version,
         links,
@@ -63,11 +75,11 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
         user,
         ..
     } = *declaration;
-    let Mode {
-        resource_items,
+    let Construction {
+        items: resource_items,
         boot_checks,
         ..
-    } = mode;
+    } = construction;
     let TenancyCode {
         scoped_query,
         boot: tenancy_boot,

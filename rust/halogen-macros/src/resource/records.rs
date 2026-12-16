@@ -13,7 +13,6 @@ pub(super) struct RecordWrites<'a> {
     pub(super) lifecycle: &'a Lifecycle,
     pub(super) saving: &'a Saving,
     pub(super) version: &'a Version,
-    pub(super) can_view: &'a TokenStream,
     pub(super) delete_record_write: &'a TokenStream,
 }
 
@@ -51,7 +50,6 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
         lifecycle,
         saving,
         version,
-        can_view,
         delete_record_write,
     } = parts;
     let hook = |call: &Option<TokenStream>, record: TokenStream| match call {
@@ -79,26 +77,6 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
     } = saving;
     let increment_saved = &version.increment_saved;
     quote! {
-        /// What the user may do to the record: `view`, `update` and `delete`, as the policy allows.
-        async fn abilities(
-            user: ::core::option::Option<&#user>,
-            record: &ResourceModel,
-            scope: Scope<'_>,
-        ) -> ::laravel::Result<::halogen::macro_support::Abilities> {
-            let mut can = ::std::vec::Vec::new();
-            let update = allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed();
-            if #can_view {
-                can.push("view");
-            }
-            if update {
-                can.push("update");
-            }
-            if allows(scope, user, record, ::halogen::RecordAbility::Delete).await?.allowed() {
-                can.push("delete");
-            }
-            ::core::result::Result::Ok(can)
-        }
-
         /// Inserts the record that a create's input describes, through the model's setters,
         /// which run its hooks and dispatch its events, or through the action's replaced write or the
         /// resource's `create_record` in their place.

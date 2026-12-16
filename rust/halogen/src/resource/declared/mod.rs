@@ -22,6 +22,7 @@ pub use typed::{Declared, Related, TypedResource};
 
 #[cfg(feature = "dev-mcp")]
 use super::capabilities::ResourceDevelopment;
+use super::capabilities::Sealed;
 use super::capabilities::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions, ResourceExports,
     ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
@@ -137,6 +138,8 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             .ok_or_else(|| laravel::Error::msg(format!("the resource `{}` has no policy", self.slug())))
     }
 }
+
+impl<U> Sealed for DeclaredResource<'_, U> {}
 
 impl<U> Deref for DeclaredResource<'_, U> {
     type Target = ResourceParts<U>;
