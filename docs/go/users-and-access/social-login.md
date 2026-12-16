@@ -24,15 +24,16 @@ Halogen supplies translated labels for `social.GitHub`, `social.Google` and `soc
 
 ## Configure the callback
 
-For the admin panel, register `https://shop.example.com/admin/auth/github/callback` with GitHub, using your own application's origin. Set the matching path in the application's environment.
+For the admin panel, register `https://shop.example.com/admin/auth/github/callback` with GitHub, using your own application's origin. Then set the client ID and secret in the application's environment.
 
 ```ini {title=".env"}
 GITHUB_CLIENT_ID=
 GITHUB_CLIENT_SECRET=
-GITHUB_REDIRECT_URI=/admin/auth/github/callback
 ```
 
-The button opens `{panel}/auth/{provider}/redirect`. Laravel for Go resolves a relative redirect URI against the request host. Its default path, `/auth/{provider}/callback`, omits the panel prefix. Include that prefix so the provider returns the user to the panel's callback.
+The button opens `{panel}/auth/{provider}/redirect`, and each panel names its own callback on the request's host. Two panels can offer one provider when its OAuth application allows both URLs. `GITHUB_REDIRECT_URI` stays free for a social login of the application's own.
+
+A provider that the application registers itself keeps the client it was registered with. Set that client's `RedirectURI` to the panel's callback, such as `/admin/auth/gitlab/callback`.
 
 Laravel for Go checks the OAuth state against the session before the panel looks the profile up. See [Social login](https://laravel.com/go/docs/0.x/social-login#configuration) for each provider's settings.
 
@@ -53,6 +54,8 @@ For a link that survives email changes, store `profile.Provider` and `profile.ID
 Halogen checks panel access for the matched account. A user with an enabled second factor must complete the challenge. Successful login dispatches `halogen.LoggedIn` and takes the user to the intended destination.
 
 Cancellation returns to login without counting a failure. An unmatched profile or a refused account dispatches `halogen.LoginFailed`. Each failure counts against both the provider account and IP pair and the shared IP limit. Five failures in a minute exhaust the pair's allowance. While either limit applies, Halogen dispatches `halogen.Lockout` and returns to login.
+
+Laravel for Go's [own login events](login.md#observe-failures-and-success) fire beside these. Both name the login by provider and account ID, such as `github:1234`.
 
 ## Customize the offered button
 

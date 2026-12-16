@@ -384,9 +384,9 @@ func TestASignUpDispatchesLaravelsRegisteredOnce(t *testing.T) {
 func TestASocialLoginDispatchesLaravelsEventsOnceEach(t *testing.T) {
 	client := twoPanels(t)
 	events := eventtest.New(client)
-	browser := client.NewBrowser().WithoutRedirects()
 	callback := func(id string) *webtest.Response {
-		return browser.FakeSocial(social.GitHub, &social.Profile{ID: id, Provider: social.GitHub}).Get("/admin/auth/github/callback")
+		guest := client.NewBrowser().WithoutRedirects()
+		return guest.FakeSocial(social.GitHub, &social.Profile{ID: id, Provider: social.GitHub}).Get("/admin/auth/github/callback")
 	}
 
 	for id, user := range map[string]int64{"99": 0, "2": 2} {

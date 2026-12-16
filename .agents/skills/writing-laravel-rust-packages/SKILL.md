@@ -129,6 +129,7 @@ Panel routes register through `routing().routes()`, never `web()`. Under the hos
 | `SessionLoaded` | Reads the user, hands a request that only reads over to `ReadSession`, and keeps a prefetch from the flash |
 | `SessionEnded` | Answers a write or a request that only reads the session with a `401` when nobody is logged in. Outside Inertia, whose error page would replace an unsaved form, and before the CSRF check, which an ended session fails |
 | `SetLocale` | The panel, the locale, the formatting locale and the time zone, in the hidden context |
+| `RecordRememberedLogin` | Dispatches `LoggedIn` for a user whom a remember cookie brought back. Outside Inertia and the CSRF check, which may answer the one request that tells |
 | `HandleAppearance` | The first page's light or dark class, from the cookies |
 | `inertia::middleware(HandleInertiaRequests)` | The root view, the version and the shared props |
 | `RenderMaintenance` | A held request's `503` page, inside Inertia and before the CSRF check |
@@ -262,8 +263,11 @@ The login and the password reset are typed pages (`auth/pages.rs`), and so is th
 - **Types.** `Login`, `RequestPasswordReset` and `ResetPassword` each have a `Data: Input`, a `form` built from the panel's fields, and an `authenticate` that checks the request first. `PanelLogin<U>` and its siblings are the panel's own. `without_login()` leaves the login to the application.
 - **Routes.** The panel holds each kind's `AuthRoutes`, a `fn(&mut Router, &AuthSlugs)` generic over the page type, such as `routes::<Q, P>` in `http/handlers/auth.rs`. The slugs come from `Panel::login_route_slug` and its siblings.
 - **Validation** goes through `auth::validate`. A guest's form has no table, so a `unique` field names its column with `unique_in`.
-- **The login** counts each failure against the login from that address and against the address, whose attempts take turns under a lock. It checks the panel's access before it logs in, begins the multi-factor challenge when the user has a factor, and goes `Redirect::intended(dashboard::show::<U, P>, ())`.
-- **Throttling** answers with `throttled(..)`, an `InvalidInput` on the login field, so the page keeps its form.
+- **The login** counts each failure against the login from that address and against the address, whose attempts take turns under a lock. `auth::login_key` folds case and accents in every key made of a login, as Laravel's throttle does. The login checks the panel's access before it logs in, begins the multi-factor challenge when the user has a factor, and goes `Redirect::intended(dashboard::show::<U, P>, ())`.
+- **The reset** takes an email address whatever `LOGIN_FIELD` is, as Laravel's `Passwords` does. A user whom the panel denies ends the link's callback with an error, so that Laravel forgets the token and dispatches no `PasswordResetLinkSent`.
+- **Laravel's events** fire beside Halogen's, each once. The guard dispatches those of its own calls, and `auth::Attempt` and the sign-up the rest: `AttemptingLogin`, `LoginFailed`, `LoginThrottled` and `Registered`.
+- **A check that can be wrong** counts before it runs, with `rate_limit::attempt`, or takes turns under a `cache::lock` when only a wrong answer counts. A check, then a hit, lets requests sent at once outrun the limit.
+- **Throttling** answers with `throttled(..)`, an `InvalidInput` on the login's or the email's field, so the page keeps its form.
 - **Equal answers.** The login and the reset wait out `Panel::timebox`, and a reset link that failed to queue is reported and answered as sent, so the reply never tells who has an account.
 - **A guest without a login page** goes to `laravel::auth::Authenticate`, which sends them to the application's. That page isn't Inertia's, so an Inertia `GET` gets `inertia::location` first.
 
