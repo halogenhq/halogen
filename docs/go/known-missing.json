@@ -49,11 +49,6 @@
       "phase": "P70"
     },
     {
-      "page": "resources/definition",
-      "phase": "P70",
-      "reason": "its hooks list a resource's HTTP API access (T70.51) and its lenses, which wait on Rust's (T70.27)"
-    },
-    {
       "page": "resources/exports",
       "phase": "P70",
       "reason": "the page collects typed export options, which neither edition builds yet (T17.5)"
