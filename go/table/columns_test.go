@@ -129,6 +129,24 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 			},
 			"the palette column holds a list, which the table can't sort by",
 		},
+		"bullets of one related record": {
+			func(s *story) *table.Table {
+				return table.New(table.NewRelationshipTextColumn(&s.Writer, "name").Bulleted())
+			},
+			"the writer__name column, whose type is string, holds no list",
+		},
+		"a date of a computed number": {
+			func(s *story) *table.Table {
+				return table.New(table.NewComputedTextColumn("pages", func(s *story) int { return s.Words / 300 }).Date())
+			},
+			"the pages column, whose type is int, shows a date",
+		},
+		"Markdown of an untyped value": {
+			func(s *story) *table.Table {
+				return table.New(table.NewComputedTextColumn("summary", func(s *story) any { return s.Title }).Markdown())
+			},
+			"the summary column, whose type is interface {}, holds no text",
+		},
 		"a locale that isn't one": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Fee).Compact().Locale("vi_VN")) },
 			`"vi_VN" isn't a BCP 47 language tag`,
@@ -240,6 +258,33 @@ func TestACountColumnShowsItsRelationshipsCount(t *testing.T) {
 	want := `{"component":"TextColumn","name":"stories_count","label":"Stories count","sortable":true,"searchable":false,"toggleable":false,"card":"meta"}`
 	if !equalJSON(t, got, want) {
 		t.Errorf("the count column is\n%s\nnot\n%s", got, want)
+	}
+}
+
+func TestARelatedOrComputedColumnFormatsWhatItsTypeHolds(t *testing.T) {
+	probe, d := bind.NewProbe[desk]()
+	bound, err := table.New(
+		table.NewRelationshipTextColumn(&d.Stories, "title").Bulleted().LimitList(2).ExpandableLimitedList(),
+		table.NewComputedTextColumn("opened", func(*desk) time.Time { return time.Time{} }).Date().Timezone("Asia/Ho_Chi_Minh"),
+	).BindTable(probe, "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := bound.Related["stories__title"]; !ok {
+		t.Errorf("the table loads %v, not the stories' titles", bound.Related)
+	}
+	encoded, err := json.Marshal(bound.Schema.Columns[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var column map[string]any
+	if err := json.Unmarshal(encoded, &column); err != nil {
+		t.Fatal(err)
+	}
+	for prop, want := range map[string]any{"name": "stories__title", "bulleted": true, "limitList": 2.0, "expandableLimitedList": true} {
+		if column[prop] != want {
+			t.Errorf("the stories' column's %s is %v, want %v", prop, column[prop], want)
+		}
 	}
 }
 

@@ -6,11 +6,13 @@ import (
 	"strconv"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 
+	"demo/admin/widgets"
 	"demo/models"
 	"demo/tests"
 )
@@ -133,4 +135,49 @@ func TestAgendaViewsFollowTheResourceAcrossMeetups(t *testing.T) {
 	halogentest.SavedView(t, editor.Get(agenda+"?search=web").AssertOK(), "Sessions")
 	resource.DeleteView(t, editor.From(other), view.ID).AssertFound()
 	halogentest.AssertSavedViewMissing(t, editor.Get(agenda).AssertOK(), "Sessions")
+}
+
+func TestTheAgendaPageSumsUpItsMeetupsProgramme(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.As(t, client, models.RoleEditor)
+	hanoi, slots := programme(t, ctx, "Rust Hanoi", "Doors open", "Talks")
+	talks, err := model.Find[models.AgendaItem](ctx, slots["Talks"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &talks, db.Values{"starts_at": "19:00:00", "confirmed": true}); err != nil {
+		t.Fatal(err)
+	}
+	programme(t, ctx, "Rust Saigon", "Keynote", "Panel", "Social")
+
+	page := editor.Get("/admin/forge/meetups/" + itoa(hanoi.ID) + "/agenda-items").AssertOK()
+	var shown []string
+	for _, stat := range halogentest.StatsOverviewData[widgets.AgendaOverview](t, page).Stats {
+		shown = append(shown, stat.Label+" "+string(stat.Value)+" "+string(stat.Color))
+	}
+	if want := []string{"Slots 2 ", "Confirmed 1 warning", `Ends at "19:15" `}; !slices.Equal(shown, want) {
+		t.Errorf("the overview shows %q, want %q", shown, want)
+	}
+}
+
+func TestThePrintedProgrammeIsItsMeetupsSlotsInOrder(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := tests.As(t, client, models.RoleEditor)
+	hanoi, _ := programme(t, ctx, "Rust Hanoi", "Doors open", "Talks", "Social")
+	programme(t, ctx, "Rust Saigon", "Keynote")
+
+	file := halogentest.ExportRows(t, editor, "/admin/forge/meetups/"+itoa(hanoi.ID)+"/agenda-items", halogentest.ExportChoice{})
+	title := slices.Index(file[0], "Title")
+	if title < 0 {
+		t.Fatalf("the file's header is %q", file[0])
+	}
+	var titles []string
+	for _, row := range file[1:] {
+		titles = append(titles, row[title])
+	}
+	if want := []string{"Doors open", "Talks", "Social"}; !slices.Equal(titles, want) {
+		t.Errorf("the programme lists %q, want %q", titles, want)
+	}
 }

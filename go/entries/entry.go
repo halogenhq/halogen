@@ -56,6 +56,7 @@ type entry[C any] struct {
 	aggregate string
 	name      string
 	model     reflect.Type
+	computed  reflect.Type
 	compute   func(record any) any
 
 	label        string
@@ -98,9 +99,9 @@ func (e *entry[C]) ofAggregate(self C, binder form.EntryBinder, relation any, fn
 	e.self, e.carrier, e.source, e.ptr, e.aggregate, e.column = self, form.EntryOf(binder), sourceAggregate, relation, fn, column
 }
 
-func ofComputed[M any, C any](e *entry[C], self C, binder form.EntryBinder, name string, state func(record *M) any) {
+func ofComputed[M, V, C any](e *entry[C], self C, binder form.EntryBinder, name string, state func(record *M) V) {
 	e.self, e.carrier, e.source, e.name = self, form.EntryOf(binder), sourceComputed, name
-	e.model = reflect.TypeFor[M]()
+	e.model, e.computed = reflect.TypeFor[M](), reflect.TypeFor[V]()
 	e.compute = func(record any) any { return state(rows.As[M](record)) }
 }
 
@@ -278,7 +279,7 @@ func (e *entry[C]) ColumnOrder(order schema.Responsive[int]) C {
 	return e.self
 }
 
-// field is nil for a computed or related value.
+// field is nil for the related records that a repeatable entry repeats.
 type bound struct {
 	base     schema.EntryBase
 	entry    bind.Entry
@@ -308,8 +309,13 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 			b.entry.Name = relation.Name
 			break
 		}
-		if _, err := bind.ColumnOf(relation.Related, e.column); err != nil {
+		column, err := bind.ColumnOf(relation.Related, e.column)
+		if err != nil {
 			return b, err
+		}
+		b.field = column.Type
+		if probe.Type().FieldByIndex(relation.Index).Type.Kind() == reflect.Slice {
+			b.field = reflect.SliceOf(column.Type)
 		}
 		b.entry.Name = relation.Name + "__" + e.column
 		b.entry.State = related(relation.Name, e.column)
@@ -342,7 +348,7 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 		if e.model != probe.Type() {
 			return b, fmt.Errorf("the %s entry computes its value from a *%s, but it shows the records of %s: write its function over *%s", e.name, e.model.Name(), probe.Model(), probe.Model())
 		}
-		b.entry.Name = e.name
+		b.field, b.entry.Name = e.computed, e.name
 		compute := e.compute
 		b.entry.State = func(_ context.Context, record any, _ schema.ResourceRecord) (any, error) {
 			return compute(record), nil

@@ -93,8 +93,9 @@ func (c *Context[U, F]) TableQuery() (schema.TableQuery, bool) {
 
 // Scope narrows query to the records that the user may list through its
 // model's resource in the panel, its tenant's and those its QueryFunc keeps,
-// so that the widget counts only those. A model without a resource keeps
-// its query.
+// so that the widget counts only those. On a nested resource's page, it
+// keeps the records under the page's parent record, as the page's list
+// does. A model without a resource keeps its query.
 func (c *Context[U, F]) Scope[M any](query *model.Builder[M]) *model.Builder[M] {
 	if c.run.Scope == nil {
 		return query

@@ -41,6 +41,7 @@ import (
 	modalsfooter "shop/docs/actions/modals/footer"
 	placingactions "shop/docs/actions/placing-actions/admin"
 	writeanaction "shop/docs/actions/write-an-action/admin"
+	builder "shop/docs/forms/builder/admin"
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
 	checkbox "shop/docs/forms/checkbox/admin"
 	codeeditor "shop/docs/forms/code-editor/admin"
@@ -181,6 +182,7 @@ var scenes = map[string]func() resource{
 	"forms/toggle-buttons/13": product(togglebuttons.LargeChoices),
 	"forms/toggle-buttons/14": product(togglebuttons.WideChoices),
 
+	"forms/builder/1":   func() resource { return builder.Categories() },
 	"forms/repeater/1":  func() resource { return repeater.Customers() },
 	"forms/repeater/7":  customer(repeater.AddressTableForm),
 	"forms/repeater/8":  customer(repeater.AddressGridForm),

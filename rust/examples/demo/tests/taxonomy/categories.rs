@@ -7,7 +7,7 @@ use app::admin::resources::CategoryResource;
 use app::models::{Category, Role, User};
 use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::testing::prelude::*;
-use halogen::{ResourceIdentity, Status};
+use halogen::{Resource, Status};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -378,16 +378,26 @@ async fn a_select_finds_a_category_by_its_key_and_its_pages_by_its_slug(app: App
         .tenant(&forge)
         .scope(async || {
             assert_eq!(
-                categories.route_key_of(&editor, &news.id.to_string()).await?.as_deref(),
+                categories
+                    .identity()
+                    .route_key_of(&editor, &news.id.to_string())
+                    .await?
+                    .as_deref(),
                 Some("news")
             );
-            assert_eq!(categories.route_key_of(&editor, "424242").await?, None);
-            assert_eq!(categories.route_key_of(&editor, "news").await?, None);
+            assert_eq!(categories.identity().route_key_of(&editor, "424242").await?, None);
+            assert_eq!(categories.identity().route_key_of(&editor, "news").await?, None);
             Ok(())
         })
         .await?;
     // Outside a tenant, no section is reached.
-    assert_eq!(categories.route_key_of(&editor, &news.id.to_string()).await?, None);
+    assert_eq!(
+        categories
+            .identity()
+            .route_key_of(&editor, &news.id.to_string())
+            .await?,
+        None
+    );
     Ok(())
 }
 

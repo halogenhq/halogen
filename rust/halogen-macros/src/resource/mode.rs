@@ -4,37 +4,33 @@ use syn::spanned::Spanned;
 
 use super::Context;
 use super::doctor::doctor;
-use super::nesting::{NestedImpl, Nesting, nesting};
+use super::nesting::{Nesting, nesting};
 use super::soft_deleting::{SoftDeleting, soft_deleting};
 use crate::args::Args;
 
 pub(crate) struct Mode {
     pub items: TokenStream,
     pub resource_items: TokenStream,
-    pub action_fields: TokenStream,
-    pub construct_fields: TokenStream,
+    /// The fields of `ResourceParts` that the mode fills: its action lists, managers, widgets and exposures.
+    pub parts: TokenStream,
+    /// The policy that the parts hold.
+    pub policy: TokenStream,
+    /// What the constructor gives from its `parts`.
+    pub construct: TokenStream,
+    /// The typed resource's type, as its impl of `TypedResource` names it.
+    pub typed: TokenStream,
+    /// The methods of `TypedResource` that the mode implements beside the shared ones.
+    pub typed_methods: TokenStream,
     pub row_states: TokenStream,
     pub form_record_actions: TokenStream,
     pub can_view: TokenStream,
-    pub target: TokenStream,
-    pub slug: TokenStream,
-    pub can_view_any: TokenStream,
-    pub can_create: TokenStream,
     pub authorize_view_any: TokenStream,
     pub authorize_create: TokenStream,
-    pub run_action: TokenStream,
-    pub relation_managers: TokenStream,
-    pub owner: TokenStream,
-    pub record: TokenStream,
-    pub locked_record: TokenStream,
     pub scope: TokenStream,
-    pub access: TokenStream,
     pub boot_checks: TokenStream,
     pub doctor: TokenStream,
-    pub resource_methods: TokenStream,
     /// What the engine of a relation manager answers in place of a resource's.
     pub engine_methods: TokenStream,
-    pub nested: Option<NestedImpl>,
 }
 
 pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
@@ -42,8 +38,8 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         resource,
         model,
         user,
+        policy: policy_call,
         labels,
-        database_transactions,
         ..
     } = *context;
     let policy = args
@@ -56,99 +52,76 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
     // scope in these paths alone, so that it never stands in for another type's function.
     // The checks share the policy's span too, so that the bound that a missing method fails is one
     // error at the policy rather than another at each check.
-    // Each check asks the panel's `authorize_with` hooks first, under the ability's name, which
-    // `abilities` lists.
-    let policy_name = policy_name(policy);
-    let policy_ability = |method: &str, takes_record: bool| {
-        if takes_record {
-            quote!(::halogen::PolicyAbility::of_record(#policy_name, #method))
-        } else {
-            quote!(::halogen::PolicyAbility::new(#policy_name, #method))
-        }
-    };
-    let policy_check = |method: &str, takes_record: bool| {
-        let ability = policy_ability(method, takes_record);
+    let required = |method: &str, takes_record: bool| {
         let method = format_ident!("{method}", span = policy.span());
-        let check = if takes_record {
-            quote_spanned!(policy.span()=> check_record)
+        let (check, record) = if takes_record {
+            (quote_spanned!(policy.span()=> check_record), quote!(, record))
         } else {
-            quote_spanned!(policy.span()=> check)
+            (quote_spanned!(policy.span()=> check), TokenStream::new())
         };
-        let record = takes_record.then(|| quote!(, record));
-        quote_spanned!(policy.span()=> ::halogen::macro_support::hooked(
-            #ability,
-            ::core::convert::Into::<::core::option::Option<&#user>>::into(user),
-            #check({
-                #[allow(unused_imports)]
-                use policy_fallback::PolicyFallback as _;
-                #policy::#method
-            }, user #record),
-        ))
+        quote_spanned!(policy.span()=> ::core::option::Option::Some(#check({
+            #[allow(unused_imports)]
+            use policy_fallback::PolicyFallback as _;
+            #policy::#method
+        }, user #record)))
     };
-    let export_ability = policy_ability("export", false);
-    let import_ability = policy_ability("import", false);
-    let reorder_ability = policy_ability("reorder", false);
-    let view_policy_ability = policy_ability("view", true);
-    let abilities_method = {
-        let trash = args
-            .soft_deletes
-            .is_some()
-            .then(|| [policy_ability("restore", true), policy_ability("force_delete", true)]);
-        let trash = trash.into_iter().flatten();
-        let [view_any, create, update, delete] = [
-            policy_ability("view_any", false),
-            policy_ability("create", false),
-            policy_ability("update", true),
-            policy_ability("delete", true),
-        ];
-        quote! {
-            fn abilities(&self) -> ::std::vec::Vec<::halogen::PolicyAbility> {
-                let mut abilities = ::std::vec![#view_any, #create];
-                if declares_view(::core::marker::PhantomData::<#user>) {
-                    abilities.push(#view_policy_ability);
-                }
-                abilities.extend([#update, #delete #(, #trash)*]);
-                if self.export.is_some() {
-                    abilities.push(#export_ability);
-                }
-                if self.import.is_some() {
-                    abilities.push(#import_ability);
-                }
-                if self.table.is_reorderable() {
-                    abilities.push(#reorder_ability);
-                }
-                abilities
-            }
-        }
+    let optional = |method: &str, takes_record: bool| {
+        let method = format_ident!("{method}", span = policy.span());
+        let (arguments, argument) = if takes_record {
+            (quote!(&ResourceModel), quote!(record))
+        } else {
+            (quote!(()), quote!(()))
+        };
+        quote_spanned!(policy.span()=>
+            ::halogen::macro_support::OptionalMethod::<'_, #user, #arguments, _>::ask(#policy::#method, user, #argument)
+        )
     };
-    let [view_any, create_ability, update_ability, delete_ability] = [
+    let SoftDeleting {
+        delete: delete_write,
+        model_resource: trash_model_resource,
+        soft_deletes_impl,
+        hidden_actions,
+        ..
+    } = soft_deleting(args, context);
+    let (restore, force_delete) = match args.soft_deletes {
+        Some(_) => (required("restore", true), required("force_delete", true)),
+        None => (
+            quote!(::core::option::Option::None),
+            quote!(::core::option::Option::None),
+        ),
+    };
+    let reorder = if context.reorders {
+        required("reorder", false)
+    } else {
+        quote!(::core::option::Option::None)
+    };
+    let [view_any, create, update, delete] = [
         ("view_any", false),
         ("create", false),
         ("update", true),
         ("delete", true),
     ]
-    .map(|(method, takes_record)| policy_check(method, takes_record));
-    let view_items = super::view_policy::view_items(
-        policy,
-        &quote!(#user),
-        &quote!(::halogen::macro_support::hooked(#view_policy_ability, user, check_record(self, user, record))),
+    .map(|(method, takes_record)| required(method, takes_record));
+    let [export, import, share_views] = ["export", "import", "share_views"].map(|method| optional(method, false));
+    let [view, view_activity, discuss, moderate_discussion, revoke_ai_access] = [
+        "view",
+        "view_activity",
+        "discuss",
+        "moderate_discussion",
+        "revoke_ai_access",
+    ]
+    .map(|method| optional(method, true));
+    let policy_name = policy_name(policy);
+    let has_trash = args.soft_deletes.is_some();
+    let declares_view = quote_spanned!(policy.span()=>
+        ::halogen::macro_support::OptionalMethod::<'_, #user, &ResourceModel, _>::is_declared(&#policy::view)
     );
-    let SoftDeleting {
-        delete: delete_write,
-        model_resource: trash_model_resource,
-        soft_deletes_impl,
-        resource_methods: trash_methods,
-        abilities: trash_abilities,
-        hidden_actions,
-        ..
-    } = soft_deleting(args, context, |method| policy_check(method, true));
     let delete_model_write = match context.replaced_delete {
         Some(call) => quote!(async move { #call }),
-        None => delete_write.clone(),
+        None => delete_write,
     };
-    // A policy without a `view` of its own lets `update` authorize the View page.
     let can_view = quote!(
-        (if declares_view(::core::marker::PhantomData::<#user>) {
+        (if #policy_call.declares_view {
             allows(scope, user, record, ::halogen::RecordAbility::View)
                 .await?
                 .allowed()
@@ -156,35 +129,21 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             update
         })
     );
-    let share_views_items = crate::saved_view::share_views_items(policy, user, &view_any);
-    let activity_items = (!args.without_activity_log).then(|| crate::activity_log::resource_items(policy, user));
-    let revoke_ai_access_items = crate::access_token::revoke_ai_access_items(policy, user);
-    let discussion_items = args
-        .discussions
-        .then(|| crate::discussion::resource_items(policy, user));
     let Nesting {
         scope_items,
         urls,
         page_url,
-        resource_methods,
+        typed,
+        typed_value,
+        typed_methods: nested_methods,
         boot_checks,
-        bound,
     } = nesting(args, context);
     let narrow_items = narrow_items(args, user, narrow);
-    let Configured {
-        urls: configured_urls,
-        creates,
-        methods: configured_methods,
-    } = Configured::of(args, context);
-    let creates_and = creates.as_ref().map(|creates| quote!(#creates &&));
-    let refuse_create = creates.as_ref().map(|creates| {
-        quote! {
-            if !#creates {
-                return ::core::result::Result::Err(::laravel::abort(404));
-            }
-        }
-    });
+    let configured_urls = configured_urls(args, context);
+    let delegated = super::resource_impl::delegated(&quote!(#resource), user, &quote!(&self.0), true);
     let items = quote! {
+        #delegated
+
         impl ::halogen::ModelResource for #resource {
             type Model = #model;
             type User = #user;
@@ -198,11 +157,11 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             }
 
             async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
-                #create_ability.await
+                #policy_call.create(user).await
             }
 
             async fn check_export(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
-                resource_access(user, ::halogen::ResourceAbility::Export, false).await
+                #policy_call.resource_access(user, ::halogen::ResourceAbility::Export, false).await
             }
 
             #page_url
@@ -272,108 +231,58 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
 
         impl<U, R> policy_fallback::PolicyFallback<U, R> for #policy {}
 
-        // The policy's optional `export` and `import`: a method of the policy's own comes first, and
-        // without one, the path names the constant of `PolicyDefaults`, which stands for the
-        // ability's default. The trait is in scope in `resource_access` alone.
-        mod policy_defaults {
-            #[derive(Clone, Copy)]
-            pub struct UseDefault;
-
-            pub struct ByDefault;
-
-            #[allow(non_upper_case_globals, dead_code)]
-            pub trait PolicyDefaults {
-                const export: UseDefault = UseDefault;
-                const import: UseDefault = UseDefault;
+        /// What the policy's method that takes no record says, or `None` where the policy has none.
+        fn ask<'a>(
+            method: ::halogen::macro_support::UserMethod,
+            user: ::core::option::Option<&'a #user>,
+        ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>> {
+            #[allow(unused_imports)]
+            use ::halogen::macro_support::OptionalMethods as _;
+            match method {
+                ::halogen::macro_support::UserMethod::ViewAny => #view_any,
+                ::halogen::macro_support::UserMethod::Create => #create,
+                ::halogen::macro_support::UserMethod::Export => #export,
+                ::halogen::macro_support::UserMethod::Import => #import,
+                ::halogen::macro_support::UserMethod::Reorder => #reorder,
+                ::halogen::macro_support::UserMethod::ShareViews => #share_views,
             }
         }
 
-        impl policy_defaults::PolicyDefaults for #policy {}
-
-        #view_items
-
-        #share_views_items
-        #activity_items
-        #revoke_ai_access_items
-        #discussion_items
-
-        /// A policy method that takes no record, or the default that stands for a missing one. A
-        /// method's marker is `(M,)`, which no default's marker is: over a user that is a generic
-        /// parameter, another crate could implement `Ability` for the default, and the two impls
-        /// would overlap.
-        trait PickAbility<M> {
-            fn pick<'a>(
-                self,
-                user: &'a #user,
-                default: ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>;
+        /// What the policy's method that takes `record` says, or `None` where the policy has none.
+        fn ask_of<'a>(
+            method: ::halogen::macro_support::RecordMethod,
+            user: ::core::option::Option<&'a #user>,
+            record: &'a ::halogen::ErasedRecord<'a>,
+        ) -> ::laravel::Result<::core::option::Option<::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>>> {
+            #[allow(unused_imports)]
+            use ::halogen::macro_support::OptionalMethods as _;
+            let record = record.downcast_ref::<ResourceModel>()?;
+            ::core::result::Result::Ok(match method {
+                ::halogen::macro_support::RecordMethod::View => #view,
+                ::halogen::macro_support::RecordMethod::Update => #update,
+                ::halogen::macro_support::RecordMethod::Delete => #delete,
+                ::halogen::macro_support::RecordMethod::Restore => #restore,
+                ::halogen::macro_support::RecordMethod::ForceDelete => #force_delete,
+                ::halogen::macro_support::RecordMethod::ViewActivity => #view_activity,
+                ::halogen::macro_support::RecordMethod::Discuss => #discuss,
+                ::halogen::macro_support::RecordMethod::ModerateDiscussion => #moderate_discussion,
+                ::halogen::macro_support::RecordMethod::RevokeAiAccess => #revoke_ai_access,
+            })
         }
 
-        impl<A: ::laravel::auth::Ability<#user, (), M> + 'static, M: 'static> PickAbility<(M,)> for A {
-            fn pick<'a>(
-                self,
-                user: &'a #user,
-                default: ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                let _ = default;
-                check(self, user)
+        /// The resource's policy, which the declared resource asks.
+        fn policy() -> ::halogen::macro_support::Policy<#user> {
+            #[allow(unused_imports)]
+            use ::halogen::macro_support::OptionalMethods as _;
+            ::halogen::macro_support::Policy {
+                name: #policy_name,
+                resource: ::core::any::TypeId::of::<#resource>(),
+                declares_view: #declares_view,
+                has_trash: #has_trash,
+                ask,
+                ask_of,
             }
         }
-
-        impl PickAbility<policy_defaults::ByDefault> for policy_defaults::UseDefault {
-            fn pick<'a>(
-                self,
-                user: &'a #user,
-                default: ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                let _ = user;
-                default
-            }
-        }
-
-        /// What the policy says of `ability` on the resource: `view_any` and `create` are its methods of
-        /// those names, an export needs `view_any`, then the policy's `export`, if any; an import needs
-        /// the policy's `import`, or else its `create`, or its `view_any` for an import that only
-        /// updates records, whose rows `update` authorizes.
-        async fn resource_access(
-            user: &#user,
-            ability: ::halogen::ResourceAbility,
-            is_update_only: bool,
-        ) -> ::laravel::Result<::laravel::auth::Access> {
-            use policy_defaults::PolicyDefaults as _;
-            match ability {
-                ::halogen::ResourceAbility::ViewAny => #view_any.await,
-                ::halogen::ResourceAbility::Create => #create_ability.await,
-                ::halogen::ResourceAbility::Export => {
-                    let listed = #view_any.await?;
-                    if !listed.allowed() {
-                        return ::core::result::Result::Ok(listed);
-                    }
-                    let allowed = ::std::boxed::Box::pin(async {
-                        ::core::result::Result::Ok(::laravel::auth::Access::allow())
-                    });
-                    ::halogen::macro_support::hooked(#export_ability, ::core::option::Option::Some(user), PickAbility::pick(#policy::export, user, allowed)).await
-                }
-                ::halogen::ResourceAbility::Import => {
-                    let default = if is_update_only { #view_any } else { #create_ability };
-                    ::halogen::macro_support::hooked(#import_ability, ::core::option::Option::Some(user), PickAbility::pick(#policy::import, user, default)).await
-                }
-            }
-        }
-
-        /// What the policy says of exporting or importing the records that `scope` reaches.
-        async fn exchange_access(
-            user: &#user,
-            scope: Scope<'_>,
-            ability: ::halogen::ResourceAbility,
-            is_update_only: bool,
-        ) -> ::laravel::Result<::laravel::auth::Access> {
-            let _ = scope;
-            resource_access(user, ability, is_update_only).await
-        }
-
-        // The policy checks return a named type, so that a missing policy method is one error
-        // rather than one more for each use of its result.
 
         /// Runs a policy method that takes no record, such as `create`, for a user or, with `None`, a
         /// guest, whom a method that takes `&User` denies without running.
@@ -393,7 +302,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             ::std::boxed::Box::pin(ability.check(user.into(), record))
         }
 
-        /// What the policy says of `ability` on `record`, for a user or a guest.
+        /// What the policy says of `ability` on `record` for `user`, or a guest.
         async fn allows<'u>(
             scope: Scope<'_>,
             user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
@@ -401,27 +310,15 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             ability: ::halogen::RecordAbility,
         ) -> ::laravel::Result<::laravel::auth::Access> {
             let _ = scope;
-            let user = user.into();
-            let ability = answering(::core::marker::PhantomData::<#user>, ability);
-            let ask = async move {
-                match ability {
-                    ::halogen::RecordAbility::View => view_access(user, record, #update_ability).await,
-                    ::halogen::RecordAbility::Update => #update_ability.await,
-                    ::halogen::RecordAbility::Delete => #delete_ability.await,
-                    #trash_abilities
-                }
-            };
-            ::halogen::macro_support::decided::<#resource, _, _>(user, record, ability, ask).await
+            let record = ::halogen::ErasedRecord::new(::core::stringify!(#resource), record);
+            #policy_call.allows(user.into(), &record, ability).await
         }
 
         #scope_items
-
         #narrow_items
 
-        /// What `user` may see of the View page's infolist on `record`, whose entries' suffix actions
-        /// are among the resource's record actions and its View page's header's.
         async fn infolist_access(
-            resource: &#resource,
+            resource: &::halogen::macro_support::DeclaredResource<'_, #user>,
             user: &#user,
             record: &::halogen::ErasedRecord<'_>,
             infolist: &::halogen::macro_support::InfolistSpec,
@@ -435,45 +332,58 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
     Mode {
         items,
         resource_items: quote!(#urls #configured_urls),
-        action_fields: quote! {
-            record_actions: ::halogen::macro_support::ActionsSpec<#user>,
-            toolbar_actions: ::halogen::macro_support::BulkActionsSpec<#user>,
-            /// The list's header actions.
-            index_actions: ::halogen::macro_support::ActionsSpec<#user>,
-            /// The create page's header actions.
-            create_actions: ::halogen::macro_support::ActionsSpec<#user>,
-            /// The edit page's header actions.
-            edit_actions: ::halogen::macro_support::ActionsSpec<#user>,
-            /// The View page's header actions.
-            view_actions: ::halogen::macro_support::ActionsSpec<#user>,
-            relation_managers: ::std::vec::Vec<::halogen::relation_manager::RelationManager<#user>>,
-            header_widgets: ::std::vec::Vec<::halogen::widgets::WidgetConfiguration<#user>>,
-            footer_widgets: ::std::vec::Vec<::halogen::widgets::WidgetConfiguration<#user>>,
-            /// The pages of a record's sub-navigation.
-            sub_navigation: ::std::vec::Vec<::halogen::SubNavigationPage<#user>>,
-            /// The built-in actions that run without a place of their own, such as the Restore under
-            /// a delete's toast.
-            hidden_actions: ::halogen::macro_support::ActionsSpec<#user>,
-            /// What the resource opens to the panel's MCP server.
-            mcp: ::halogen::Exposure,
-            /// What the resource opens to the panel's HTTP API.
-            api: ::halogen::Exposure,
-        },
-        construct_fields: quote!(
+        parts: quote! {
             record_actions,
             toolbar_actions,
             index_actions,
             create_actions,
             edit_actions,
             view_actions,
+            hidden_actions: #hidden_actions,
             relation_managers,
             header_widgets,
             footer_widgets,
             sub_navigation,
-            hidden_actions: #hidden_actions,
             mcp,
             api,
-        ),
+        },
+        policy: quote!(::core::option::Option::Some(#policy_call)),
+        construct: quote!(Self(::halogen::macro_support::DeclaredResource::new(parts, #typed_value))),
+        typed,
+        typed_methods: quote! {
+            fn find<'a>(
+                &'a self,
+                slug: &'a str,
+                user: &'a #user,
+                key: &'a str,
+                locked: bool,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ErasedRecord<'static>> {
+                ::std::boxed::Box::pin(async move {
+                    let scope = self.current_scope();
+                    let model = if locked {
+                        find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?
+                    } else {
+                        find(::core::option::Option::Some(user), key, scope).await?
+                    };
+                    ::core::result::Result::Ok(::halogen::ErasedRecord::owned(slug, model))
+                })
+            }
+
+            fn delete_model<'a>(
+                &'a self,
+                user: &'a #user,
+                record: &'a ::halogen::ErasedRecord<'a>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    let _ = user;
+                    let record = ::core::clone::Clone::clone(record.downcast_ref::<ResourceModel>()?);
+                    #delete_model_write.await?;
+                    ::core::result::Result::Ok(())
+                })
+            }
+
+            #nested_methods
+        },
         row_states: quote! {
             let mut actions = resource.record_actions.states(user, record).await?;
             if let ::core::option::Option::Some(version) = &version {
@@ -508,140 +418,19 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             })
         },
         can_view,
-        target: quote!(#resource),
-        slug: quote!(&self.labels.slug),
-        can_view_any: quote!({
-            let _ = scope;
-            ::core::result::Result::Ok(#view_any.await?.allowed())
-        }),
-        can_create: quote!(::core::result::Result::Ok(#creates_and #create_ability.await?.allowed())),
-        authorize_view_any: quote!(trace.authorize(#view_any).await?.authorize()?;),
+        authorize_view_any: quote!(trace.authorize(#policy_call.view_any(user)).await?.authorize()?;),
         authorize_create: quote! {
-            #refuse_create
-            trace.authorize(#create_ability).await?.authorize()?;
-        },
-        run_action: quote! {
-            let _ = scope;
-            // The pages' header actions run here too, such as the edit page's Delete.
-            let action = self
-                .record_actions
-                .find(action)
-                .or_else(|_| self.edit_actions.find(action))
-                .or_else(|_| self.view_actions.find(action))
-                .or_else(|_| self.hidden_actions.find(action))?;
-            let run = ::halogen::macro_support::ActionRun::new(self, user, action, related);
-            let engine = self.engine(::core::option::Option::Some(user));
-            ::halogen::macro_support::run_action(engine, run, key, input, version, #database_transactions).await
-        },
-        relation_managers: quote!(&self.relation_managers),
-        owner: quote! {
-            let (key, ability) = match page {
-                ::halogen::ResourcePage::Edit(key) => (key, ::halogen::RecordAbility::Update),
-                ::halogen::ResourcePage::View(key) => (key, ::halogen::RecordAbility::View),
-                ::halogen::ResourcePage::Index | ::halogen::ResourcePage::Create => {
-                    return ::core::result::Result::Err(::laravel::abort(404));
-                }
-            };
-            let model = find(::core::option::Option::Some(user), key, scope).await?;
-            allows(scope, user, &model, ability).await?.authorize()?;
-            ::core::result::Result::Ok(::halogen::ErasedRecord::owned(::halogen::ResourceIdentity::<#user>::slug(self), model))
-        },
-        record: quote! {
-            let model = find(::core::option::Option::Some(user), key, scope).await?;
-            ::core::result::Result::Ok(::halogen::ErasedRecord::owned(::halogen::ResourceIdentity::<#user>::slug(self), model))
-        },
-        locked_record: quote! {
-            let model = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
-            ::core::result::Result::Ok(::halogen::ErasedRecord::owned(::halogen::ResourceIdentity::<#user>::slug(self), model))
+            if !resource.facts.creates {
+                return ::core::result::Result::Err(::laravel::abort(404));
+            }
+            trace.authorize(#policy_call.create(user)).await?.authorize()?;
         },
         scope: quote! {
             ::halogen::ModelQuery::new(untrashed(scoped_query_of(query.downcast(), user, scope)))
         },
-        access: quote! {
-            let record = record.downcast_ref::<ResourceModel>()?;
-            allows(scope, user, record, ability).await
-        },
         boot_checks,
-        resource_methods: quote! {
-            #resource_methods
-            #trash_methods
-            #abilities_method
-            #configured_methods
-
-            fn policy_allows<'a>(
-                &'a self,
-                user: &'a #user,
-                ability: ::halogen::ResourceAbility,
-                is_update_only: bool,
-            ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
-                ::std::boxed::Box::pin(async move {
-                    ::core::result::Result::Ok(resource_access(user, ability, is_update_only).await?.allowed())
-                })
-            }
-
-            fn delete_model<'a>(
-                &'a self,
-                user: &'a #user,
-                record: &'a ::halogen::ErasedRecord<'a>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                ::std::boxed::Box::pin(async move {
-                    let _ = user;
-                    let record = record.downcast_ref::<ResourceModel>()?;
-                    let record = ::core::clone::Clone::clone(record);
-                    #delete_model_write.await?;
-                    ::core::result::Result::Ok(())
-                })
-            }
-
-            fn undo_offer<'a>(
-                &'a self,
-                user: &'a #user,
-                key: &'a str,
-                undo: &'a str,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::NotificationAction>> {
-                ::std::boxed::Box::pin(async move {
-                    let action = self
-                        .record_actions
-                        .find(undo)
-                        .or_else(|_| self.edit_actions.find(undo))
-                        .or_else(|_| self.view_actions.find(undo))
-                        .or_else(|_| self.hidden_actions.find(undo))?;
-                    let record = find(::core::option::Option::Some(user), key, self.current_scope()).await?;
-                    action.undo_offer(user, &::halogen::ErasedRecord::new(&self.labels.slug, &record)).await
-                })
-            }
-
-            fn record_version(
-                &self,
-                record: &::halogen::ErasedRecord<'_>,
-            ) -> ::laravel::Result<::core::option::Option<Value>> {
-                let record = record.downcast_ref::<ResourceModel>()?;
-                current_version(self, record)
-            }
-
-            fn page_version<'a>(
-                &'a self,
-                record: &'a ::halogen::ErasedRecord<'a>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<Value>> {
-                ::std::boxed::Box::pin(async move { edit_form(self).page_version(record).await })
-            }
-
-            fn locked_owner<'a>(
-                &'a self,
-                user: &'a #user,
-                key: &'a str,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ErasedRecord<'static>> {
-                ::std::boxed::Box::pin(async move {
-                    let scope = self.current_scope();
-                    let model = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
-                    allows(scope, user, &model, ::halogen::RecordAbility::View).await?.authorize()?;
-                    ::core::result::Result::Ok(::halogen::ErasedRecord::owned(::halogen::ResourceIdentity::<#user>::slug(self), model))
-                })
-            }
-        },
         engine_methods: TokenStream::new(),
-        nested: bound,
-        doctor: doctor(args, user),
+        doctor: doctor(args, policy_call),
     }
 }
 
@@ -679,61 +468,30 @@ fn narrow_items(args: &Args, user: &syn::Path, narrow_hook: &TokenStream) -> Tok
     }
 }
 
-struct Configured {
-    urls: TokenStream,
-    creates: Option<TokenStream>,
-    methods: TokenStream,
-}
+fn configured_urls(args: &Args, context: &Context) -> TokenStream {
+    let user = context.user;
+    let Some(configuration) = &args.configuration else {
+        return TokenStream::new();
+    };
+    let page_url = if args.simple { quote!(simple_url) } else { quote!(url) };
+    quote! {
+        /// The URL of one of the pages of the resource's registration that `configuration`
+        /// configures, in the panel `Admin`, as in
+        /// `PostResource::configured_url(&Shelf::Archived, ResourcePage::Edit(&post.id))`.
+        pub fn configured_url(
+            configuration: &#configuration,
+            page: ::halogen::ResourcePage<'_, RouteKey>,
+        ) -> ::laravel::Result<::std::string::String> {
+            Self::configured_url_in::<::halogen::Admin>(configuration, page)
+        }
 
-impl Configured {
-    fn of(args: &Args, context: &Context) -> Self {
-        let Context { user, labels, .. } = *context;
-        let Some(configuration) = &args.configuration else {
-            return Self {
-                urls: TokenStream::new(),
-                creates: None,
-                methods: TokenStream::new(),
-            };
-        };
-        let page_url = if args.simple { quote!(simple_url) } else { quote!(url) };
-        let has_create_page = (!args.simple).then(|| {
-            quote! {
-                fn has_create_page(&self) -> bool {
-                    ::halogen::ResourceConfiguration::has_create_page(&self.configuration)
-                }
-            }
-        });
-        Self {
-            urls: quote! {
-                /// The URL of one of the pages of the resource's registration that `configuration`
-                /// configures, in the panel `Admin`, as in
-                /// `PostResource::configured_url(&Shelf::Archived, ResourcePage::Edit(&post.id))`.
-                pub fn configured_url(
-                    configuration: &#configuration,
-                    page: ::halogen::ResourcePage<'_, RouteKey>,
-                ) -> ::laravel::Result<::std::string::String> {
-                    Self::configured_url_in::<::halogen::Admin>(configuration, page)
-                }
-
-                /// The URL of one of the pages of the resource's registration that `configuration`
-                /// configures, in the panel `W`.
-                pub fn configured_url_in<W: ::halogen::PanelId>(
-                    configuration: &#configuration,
-                    page: ::halogen::ResourcePage<'_, RouteKey>,
-                ) -> ::laravel::Result<::std::string::String> {
-                    page.#page_url::<#user, W>(&labels_of(configuration).slug)
-                }
-            },
-            creates: Some(quote!(::halogen::ResourceConfiguration::has_create_page(
-                &resource.configuration
-            ))),
-            methods: quote! {
-                #has_create_page
-
-                fn default_registration_slug(&self) -> ::core::option::Option<::std::string::String> {
-                    ::core::option::Option::Some(#labels.slug)
-                }
-            },
+        /// The URL of one of the pages of the resource's registration that `configuration`
+        /// configures, in the panel `W`.
+        pub fn configured_url_in<W: ::halogen::PanelId>(
+            configuration: &#configuration,
+            page: ::halogen::ResourcePage<'_, RouteKey>,
+        ) -> ::laravel::Result<::std::string::String> {
+            page.#page_url::<#user, W>(&labels_of(configuration).slug)
         }
     }
 }

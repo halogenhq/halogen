@@ -5,7 +5,6 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -35,11 +34,7 @@ func ContactDetails() *halogen.RecordPage[Contact, models.User, models.User] {
 				form.NewTextInput(&c.Email).Email().Required().MaxLength(255).
 					UniqueIn(func(u *models.User) *string { return &u.Email }).
 					ValidationMessage(form.RuleKindUnique, "A colleague already has this address."),
-				form.NewTextInput(&c.Timezone).
-					Label("Time zone").
-					Rules(rule.Timezone).
-					Placeholder("Asia/Ho_Chi_Minh, the newsroom's").
-					HelperText("The panel shows them times in this zone."),
+				timeZoneSelect(&c.Timezone),
 			)
 		}).
 		MountFunc(func(_ context.Context, _ *models.User, member *models.User) (*Contact, error) {

@@ -33,11 +33,11 @@ A display transform can change the value that a later save submits. Pair transfo
 
 ## Live editing state
 
-The browser holds unsaved values while the user edits. Expressions evaluate those values to show, hide, require or disable fields. A derived field follows its source until the user edits it. Neither sends a request.
+The browser holds the unsaved values while the user edits. Expressions evaluate them to show, hide, require or disable fields, and a derived field follows its source until the user edits it. Neither sends a request.
 
-A live field sends the form's state to its `AfterStateUpdated` hook on the server, authorized as a save of the page is, and the page merges what the hook changed. `State.Get` returns a field's value in its column's type, with `false` when the state holds none that the column takes, such as the value of a field that the user may not see; a nullable column's empty value is a nil pointer with `true`. The difference matters when a hook must keep an existing value rather than clear it. `State.Set` changes a value as if the user had typed it.
+A [live field](live-fields.md) sends the form's state to its `AfterStateUpdated` hook on the server, authorized as a save of the page is, and the page merges what the hook changed. `State.Get` returns a field's value in its column's type, with `false` when the state holds none that the column takes, such as the value of a field that the user may not see. A nullable column's empty value is a nil pointer with `true`, so a hook can tell a value that the user cleared from one it can't read. `State.Set` changes a value as if the user had typed it.
 
-A hook can also change the choices and the states that the page shows, with `SetOptions`, `SetHidden`, `SetRequired` and `SetDisabled`. Those changes don't redefine what a save accepts. A required mark that a hook sets needs a rule that the save checks, and changed options still have to come from the field's source of options. Use an expression when a requirement that the server enforces depends on another value.
+A hook can also change the choices and the states that the page shows, with `SetOptions`, `SetHidden`, `SetRequired` and `SetDisabled`. Those changes don't redefine what a save accepts. A required mark that a hook sets needs a rule that the save checks, and changed options still come from the field's source of options. Use an expression when a requirement that the server enforces depends on another value.
 
 The page drops an answer that a later change overtook, and keeps what the user typed while a request ran. A submit sends the pending changes first, so validation sees the form's current state.
 
@@ -76,6 +76,7 @@ Filament's hydration and dehydration hooks give the lifecycle familiar names. Ha
 ## See also
 
 - How-to: [Transform values on the way in and out](transforming-values.md)
+- How-to: [React to input on the server](live-fields.md)
 - Reference: [TextInput](text-input.md)
 - Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
 - Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)

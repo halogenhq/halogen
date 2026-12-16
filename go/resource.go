@@ -200,6 +200,9 @@ type resource struct {
 	exposures    [bind.Interfaces]bind.Exposure
 	export       *bind.Exporter
 	imports      *bind.Importer
+	// createForms are, by a select's column, the related resources that
+	// create its records through the select's CreateOptionFormWith.
+	createForms map[string]*resource
 }
 
 type columnRules struct {

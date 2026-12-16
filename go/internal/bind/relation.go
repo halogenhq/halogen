@@ -163,8 +163,27 @@ func (p *Probe) Aggregate(relation Relation, fn, column string) (Field, error) {
 		return Field{Column: name, Index: field.Index, Type: field.Type}, nil
 	}
 	kind := map[string]string{"exists": "*bool", "sum": "*int64", "avg": "*float64"}[fn]
+	if fn == "sum" {
+		if summed, err := ColumnOf(relation.Related, column); err == nil {
+			kind = "*" + sumType(ValueType(summed.Type))
+		}
+	}
 
 	return Field{}, fmt.Errorf("%s has no field for the %s of its %s: add %s %s `json:\"%s,omitzero\" model:\"%s\"`", p.Model(), fn, relation.Name, fieldName(name), kind, name, tag)
+}
+
+// A sum takes its column's type, but the database widens an integer's and a
+// float's, which the column's own size could overflow.
+func sumType(column reflect.Type) string {
+	switch column.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return "int64"
+	case reflect.Float32, reflect.Float64:
+		return "float64"
+	}
+
+	return column.String()
 }
 
 func fieldName(column string) string {

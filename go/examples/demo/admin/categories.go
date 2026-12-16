@@ -3,6 +3,7 @@ package admin
 import (
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -45,6 +46,8 @@ func Categories() *Resource[models.Category] {
 				form.NewTextInput(&c.Slug).
 					DeriveFrom(&c.Name, schema.DeriveTransformSlug).
 					Hint("Follows the name until you edit it").
+					// A renamed section takes a slug of its new name again.
+					HintAction(action.NewSetClientAction("Generate from name", &c.Slug, &c.Name, schema.DeriveTransformSlug)).
 					Prefix("/categories/").
 					Required().
 					MaxLength(255).
@@ -68,13 +71,15 @@ func Categories() *Resource[models.Category] {
 					HelperText("The section's accent on the website."),
 			)
 		}).
-		// The magazine has a handful of sections, so the list shows them all
-		// on one page, and the browser sorts and searches them without
-		// asking the server.
+		// The section's accent shows as its swatch, and a designer copies it
+		// into the website's theme. The magazine has a handful of sections,
+		// so the list shows them all on one page, and the browser sorts and
+		// searches them without asking the server.
 		Table(func(c *models.Category) *table.Table {
 			return table.New(
 				table.NewTextColumn(&c.Name).Sortable().Searchable(),
 				table.NewTextColumn(&c.Slug),
+				table.NewColorColumn(&c.Color).Label("Accent").Copyable(),
 				table.NewCountTextColumn(&c.Posts).Label("Posts").Sortable(),
 			).ClientSide().
 				DefaultSortBy(table.NewSort(&c.Position, table.SortDirectionAsc)).

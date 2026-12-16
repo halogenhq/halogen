@@ -373,7 +373,7 @@ func (p *panel) register(app *laravel.Registrar) error {
 	p.schedulePrune(app)
 	p.registerTransfers(app)
 
-	return p.bootExtensions()
+	return p.bootExtensions(app)
 }
 
 // A panel without UI registers no asset, view or stack of pages: its routes are its probe's, its MCP server's and its
@@ -478,6 +478,7 @@ func (p *panel) problems() []error {
 	}
 	problems = append(problems, p.slugProblems(owned)...)
 	problems = append(problems, p.modalSelectProblems(booted)...)
+	problems = append(problems, p.createFormProblems(booted)...)
 	problems = append(problems, p.clusterProblems()...)
 	problems = append(problems, p.discussionProblems(booted)...)
 	problems = append(problems, p.collaborationProblems(booted)...)

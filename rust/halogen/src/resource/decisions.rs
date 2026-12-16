@@ -123,7 +123,27 @@ pub async fn decided<R: 'static, U, M>(
     ability: RecordAbility,
     ask: impl Future<Output = laravel::Result<Access>>,
 ) -> laravel::Result<Access> {
-    let (resource, user, record) = (TypeId::of::<R>(), user.map(address), address(record));
+    decide(TypeId::of::<R>(), user.map(address), address(record), ability, ask).await
+}
+
+/// As [`decided`], of a record whose type the caller doesn't know.
+pub(super) async fn decided_at<U>(
+    resource: TypeId,
+    user: Option<&U>,
+    record: &ErasedRecord<'_>,
+    ability: RecordAbility,
+    ask: impl Future<Output = laravel::Result<Access>>,
+) -> laravel::Result<Access> {
+    decide(resource, user.map(address), record.address(), ability, ask).await
+}
+
+async fn decide(
+    resource: TypeId,
+    user: Option<usize>,
+    record: usize,
+    ability: RecordAbility,
+    ask: impl Future<Output = laravel::Result<Access>>,
+) -> laravel::Result<Access> {
     if let Some(access) = kept(resource, user, record, ability) {
         return Ok(access);
     }

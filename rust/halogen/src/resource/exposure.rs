@@ -34,6 +34,12 @@ pub struct Exposure {
     pub(crate) input: Option<InputMapping>,
 }
 
+impl Default for Exposure {
+    fn default() -> Self {
+        Self::none()
+    }
+}
+
 impl Exposure {
     pub(crate) const fn none() -> Self {
         Self {

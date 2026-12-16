@@ -18,9 +18,14 @@ import (
 )
 
 func userMenuActions() []*navigation.MenuItem {
-	return []*navigation.MenuItem{
+	items := []*navigation.MenuItem{
 		navigation.NewActionMenuItem(action.NewUserMenuAction(ClearMyDrafts{})),
 	}
+	if reset, ok := resetDemo(); ok {
+		items = append(items, navigation.NewActionMenuItem(action.NewUserMenuAction(reset)))
+	}
+
+	return items
 }
 
 // ClearMyDrafts deletes the writer's own drafts of the current title at

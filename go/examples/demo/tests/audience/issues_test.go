@@ -5,9 +5,11 @@ package audience
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -191,4 +193,45 @@ func TestATestSendMailsTheIssueToTheEditor(t *testing.T) {
 	halogentest.ReadList(t, author.Get(issues).AssertOK()).AssertRecordActionHidden(ready.ID, "send-test-issue")
 	halogentest.CallAction(author, view, "send-test-issue", nil).AssertForbidden()
 	sent.AssertSentTimes[admin.IssueEmail](1)
+}
+
+func TestUnscheduledIssuesLeadTheListEitherWay(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge := tests.Forge(t, ctx)
+	editor := tests.As(t, client, models.RoleEditor)
+	monday := time.Date(2027, time.March, 8, 1, 0, 0, 0, time.UTC)
+	for _, issue := range []models.Issue{
+		{PublicationID: forge.ID, Number: 901, Subject: "Unscheduled", Status: models.IssueStatusDraft},
+		{PublicationID: forge.ID, Number: 902, Subject: "Early", Status: models.IssueStatusScheduled, SendAt: &monday},
+		{PublicationID: forge.ID, Number: 903, Subject: "Late", Status: models.IssueStatusScheduled, SendAt: new(monday.AddDate(0, 0, 7))},
+	} {
+		if err := model.Create(ctx, &issue); err != nil {
+			t.Fatal(err)
+		}
+	}
+	order := func(sort string) []string {
+		var subjects []string
+		for _, row := range editor.Get("/admin/forge/issues?per_page=100&sort=" + sort).AssertOK().Prop[[]map[string]any]("records.data") {
+			if subject, _ := row["subject"].(string); slices.Contains([]string{"Unscheduled", "Early", "Late"}, subject) {
+				subjects = append(subjects, subject)
+			}
+		}
+		return subjects
+	}
+
+	if got := order("send_at"); !slices.Equal(got, []string{"Unscheduled", "Early", "Late"}) {
+		t.Errorf("sorted by their send time, the issues read %q", got)
+	}
+	if got := order("-send_at"); !slices.Equal(got, []string{"Unscheduled", "Late", "Early"}) {
+		t.Errorf("sorted by their send time descending, the issues read %q", got)
+	}
+}
+
+func TestIssuesAreCreatedOneAtATime(t *testing.T) {
+	client := tests.New(t)
+	tests.As(t, client, models.RoleEditor).Get("/admin/forge/issues").AssertOK().
+		AssertProp("resource.table.createAnother", false).
+		AssertProp("query.sort.0.name", "number").
+		AssertProp("query.sort.0.descending", true)
 }

@@ -54,6 +54,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go's `TextInput.Password` takes a column that the record's JSON leaves out with `json:"-"`, as a password's hash.
 - Go's `FormWithExtra` adds fields that no column stores to a resource's or a relation manager's form, and `form.Extra` gives them to its hooks.
 - Go: a field's `AfterStateUpdated` runs in an action's modal and in a relation manager's form. `halogentest.ActionFormState` and `RelationManager.FormState` test it, and `FormState.Set` takes the path of an item's field.
+- Go's `Select.CreateOptionFormWith` creates the related record through a form of its own, which the related resource saves under its policy, hooks and events.
 - Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
 - Go: personal access tokens, which a panel keeps with `AccessTokens(ai.NewAccessTokens("halogen_access_tokens"))`, each with scopes, resources and an expiry of 90 days at most.
 - Go: an OAuth 2.1 authorization server for AI clients, which `OAuth(ai.NewOAuthServer("halogen_oauth"))` turns on: PKCE, Client ID Metadata Documents, dynamic registration, a consent page, rotating refresh tokens and an identity provider's grants from `HALOGEN_MCP_IDP_ISSUER`.
@@ -65,6 +66,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The confirm page takes a recovery code, as the challenge does. A user with neither a password nor a second factor confirms with a recent login, and the page offers to log in again after that.
 - `halogen::auth::record_login`, and Go's `accounts.RecordLogin`, record a login that the application's own login page did, for the confirmations that a login stands for.
 - `@halogenhq/core` exports `isConfirmationRequired`, which tells the `423` of a missing confirmation from a lock's.
+- A text column of a relationship to several records takes `list`, `bulleted`, `limit_list` and `expandable_limited_list`, which format the list of their values. Go's `table.NewRelationshipTextColumn` takes such a relationship, as `&p.Tags`.
 
 ### Changed
 
@@ -91,7 +93,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Rust: a model that `CreateAction::create_with`, `EditAction::save_with` or `DeleteAction::delete_with` writes is `Sync`, as every `#[model]` without a `Cell` is.
 - **Breaking:** Rust: `GlobalSearch` has no type parameter, and `ModelQuery` is `halogen::ModelQuery`.
 - **Breaking:** Rust: the items of a `RepeatableEntry` and the data of a page with a form are `Send + Sync`.
-- Rust: the code behind forms, tables, infolists, writes, deletes, record and bulk actions and imports is compiled once, in `halogen`, where an application compiled it again for each of its resources. An import's workflow runs its steps in `halogen`, under the names and the payload that it had.
+- Rust: the code behind forms, tables, infolists, writes, deletes, record and bulk actions, imports, a resource's capabilities and its relation managers is compiled once, in `halogen`, where an application compiled it again for each of its resources. An import's workflow runs its steps in `halogen`, under the names and the payload that it had.
+- **Breaking:** Rust: a resource that `#[halogen::resource]` declares implements `Resource` alone, whose accessors reach what it can do: `PostResource::new().identity().slug()` in place of `ResourceIdentity::slug(&PostResource::new())`. `writes()`, `exports()`, `imports()`, `global_search()`, `tenancy()`, `activity_log()` and `discussions()` give an `Option`.
 - **Breaking:** Rust: `ChildWrites`, `ChildWrite`, `ChildPolicy`, `Children` and `kept_children_error` of `halogen::form`, which the resource macro's has-many writes used, aren't public.
 - The models that `halogen:install` writes for the feature stores leave out `user = User`, which the derives take by default.
 - **Breaking:** Rust: an import's run records the ID of each batch that it queues, so finish the running imports before you deploy.
@@ -159,6 +162,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a plugin that loosens the panel's security refuses to boot: `guest_access`, `allow_public_files_disk`, `without_history_encryption`, `without_session_lock` and `content_security_policy_report_only`, and Go's setters of the same names, are the host's to call.
 - **Breaking:** Rust: `AssetModule::new` and `AssetModule::embedded` take their target as the first argument: a renderer such as `React`, `RendererId("react")` or `CustomElements`. A generated plugin names its renderer by ID, so an application on another renderer doesn't compile that renderer's crate.
 - **Breaking:** Rust: `assert_plugin_conforms::<U, R>(plugin)` checks the plugin's value, and `assert_plugin_conforms_in` the plugin as the panel adds it, which it no longer adds itself.
+- **Breaking:** Go: a plugin's `Boot` takes the application's `*laravel.Registrar` before the `PanelInfo`, so the value of each panel that lists the plugin checks the deployment's settings against its panel. The value of a panel that didn't install the plugin read none.
 - **Breaking:** a rich editor's TipTap additions are its extensions. `RichEditorExtension` and `extension` take the place of `RichEditorPlugin` and `plugin` in Rust, `richcontent.Extension` and `Extension` that of `richcontent.Plugin` and `Plugin` in Go, and `extensions` that of `plugins` in the schema.
 - **Breaking:** a theme declares the version of the theme contract that it targets, `const CONTRACT: u32` in Rust's `Theme` and the second argument of Go's `halogen.NewTheme`. The contract is the design tokens and the `data-halogen-*` hooks, frozen as version 1, and a panel refuses to boot with a theme for another version.
 - **Breaking:** Rust: `assert_theme_conforms` refuses a token or a selector outside the theme's version of the contract.
@@ -199,6 +203,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The selection bar lies on the card's surface, with its bulk actions outlined beside the count, the destructive ones last, and a selected row is grey with a bar in the primary at its start, as a selected card has a border in the primary.
 - **Breaking:** every change of a second factor requires a recent confirmation on the confirm page: an authenticator app, its recovery codes, emailed codes, a passkey and the actions of a provider of the application's own. Turning off an app or emailed codes and replacing the recovery codes take no code of their own, and a passkey was added and removed without any proof. The login stands for the confirmation only in the set-up that the panel requires.
 - **Breaking:** the contract's `AuthConfirmPasswordProps` requires `hasPassword` and `hasRecovery`, and `MultiFactorAuthenticationState` the `confirmUrl` that its controls visit.
+- **Breaking:** Go: `entries.NewComputedTextEntry` and `table.NewComputedTextColumn` take the type that their function returns, and the boot checks a text entry's and a text column's formatters against it, and a relationship's against its column, or a list of it for a relationship to several records, as against a field. A computed entry or column that returns `any` takes no formatter that needs a type, such as `Date` or `Bulleted`.
+- **Breaking:** a text entry's and a text column's `limit`, `words` and `limit_list` panic on 0 in Rust, and Go's `Limit`, `Words` and `LimitList` fail the boot below 1, where they dropped the count.
+- **Breaking:** a text entry's `file_attachments_disk` and `file_attachments_visibility`, and Go's `FileAttachmentsDisk` and `FileAttachmentsVisibility`, fail the boot without `html()` or `HTML`, which they did nothing without.
+- Go: the boot error of a missing sum field asks for a `*numeric.Decimal` over a decimal column and a `*float64` over a float, where it always asked for `*int64`.
 
 ### Fixed
 
@@ -207,6 +215,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: a resource with a `Repeater::has_many` saves an editable cell, an undo and an update through the HTTP API or the MCP server, each of which always conflicted. The version that the API and the MCP server give covers the repeater's records, so a change to one is a change of the record.
 - Go: an undo puts a record back though a record of its `form.NewHasManyRepeater` changed since, where it reported a conflict.
 - Go: `make:halogen-theme --module` writes a theme that `ThemePreset` takes.
+- Go: a widget's `Context.Scope` on a nested resource's page keeps the records under the page's parent record, as the page's list does. It counted every parent's.
+- Go: a write event shows a change of a column that the model's JSON leaves out, such as a password's hash, as `[redacted]` on both sides, and `null` where it is null. An update compared the masks alone, so it never reported such a change.
 - Go: a create page, a create modal and a relation manager's form send the labels of the records that their relationship selects start on, from the URL's `fill` or a default, where the select showed the record's key. A record that the select doesn't offer the user gets none.
 - Rust: a page's source table that expands its rows refuses to boot, since no endpoint of the page reads a row's expansion.
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.

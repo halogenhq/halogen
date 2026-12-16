@@ -148,7 +148,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
 #[laravel::test]
 async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    use halogen::ResourceActions;
+    use halogen::Resource;
     use laravel::model::Deleted;
 
     let editor = staff(Role::Editor).await?;
@@ -191,6 +191,7 @@ async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) 
         .tenant(&forge)
         .scope(async || {
             PostResource::new()
+                .actions()
                 .run_bulk_action(&editor, "delete", &keys, Default::default(), Map::new(), &[])
                 .await
         })

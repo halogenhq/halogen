@@ -44,3 +44,9 @@ func TestTheVerifiedFilterKeepsTheStaffWhoConfirmedTheirEmail(t *testing.T) {
 		}
 	}
 }
+
+func TestLinesPartTheStaffsFigures(t *testing.T) {
+	client := tests.New(t)
+	tests.As(t, client, models.RoleEditor).Get("/admin/forge/staff").AssertOK().
+		AssertProp("resource.table.columnBorders", true)
+}

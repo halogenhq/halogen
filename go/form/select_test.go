@@ -86,6 +86,38 @@ func TestARelationshipSelectOffersItsOptionForms(t *testing.T) {
 	}
 }
 
+func TestACreateOptionFormWithBindsItsOwnFormOverTheRelatedModel(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
+			CreateOptionFormWith(func(a *author) *form.Form { return form.New(form.NewTextInput(&a.Name).Required()) }))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := bound.Inputs[0]
+	if !input.OptionForms.Create || input.OptionForms.Edit {
+		t.Errorf("the author's select offers %+v", input.OptionForms)
+	}
+	if input.CreateForm == nil || len(input.CreateForm.Inputs) != 1 || input.CreateForm.Inputs[0].Field.Column != "name" {
+		t.Fatalf("the author's select creates through %+v", input.CreateForm)
+	}
+
+	for want, build := range map[string]func(s *story) *form.Form{
+		"the author_id select's CreateOptionFormWith builds a form of form_test.story, but the select chooses records of form_test.author: take a *author": func(s *story) *form.Form {
+			return form.New(form.NewSelect(&s.AuthorID).Relationship(&s.Author, "name").
+				CreateOptionFormWith(func(other *story) *form.Form { return form.New(form.NewTextInput(&other.Title)) }))
+		},
+		"the status select has an option form, which creates or edits a related record: call Relationship": func(s *story) *form.Form {
+			return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).
+				CreateOptionFormWith(func(a *author) *form.Form { return form.New(form.NewTextInput(&a.Name)) }))
+		},
+	} {
+		if _, err := bindForm(t, build); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the error doesn't say %q: %v", want, err)
+		}
+	}
+}
+
 func TestAListOfChoicesTakesNoChoice(t *testing.T) {
 	options := []schema.SelectOption{form.Option("email", "Email"), form.Option("sms", "SMS")}
 	for name, build := range map[string]func(i *issue) form.Component{

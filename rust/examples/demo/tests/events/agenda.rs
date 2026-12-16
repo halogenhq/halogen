@@ -9,7 +9,7 @@ use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::events::{FieldChange, RecordUpdated};
 use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
-use halogen::{ErasedRecord, ResourceReads, Status};
+use halogen::{ErasedRecord, Resource, Status};
 use laravel::event;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -553,7 +553,9 @@ async fn a_save_conflicts_with_a_record_added_or_deleted_since_the_page_opened(
 /// The meetup's own version, which a row of the list carries for its cells and an undoable run keeps.
 async fn version_in_list(meetup: &Meetup) -> laravel::Result<Value> {
     let meetup = Meetup::find_or_fail(meetup.id).await?;
-    let version = MeetupResource::new().record_version(&ErasedRecord::new("meetups", &meetup))?;
+    let version = MeetupResource::new()
+        .reads()
+        .record_version(&ErasedRecord::new("meetups", &meetup))?;
     Ok(version.expect("a meetup's saves check its version"))
 }
 
@@ -624,6 +626,7 @@ async fn an_action_runs_at_the_version_of_the_meetup_s_row_or_of_its_page(app: A
     let opened = version_on_edit(&app, &saved).await?;
     let stored = Meetup::find_or_fail(saved.id).await?;
     let read = MeetupResource::new()
+        .reads()
         .page_version(&ErasedRecord::new("meetups", &stored))
         .await?;
     assert_eq!(read.as_ref(), Some(&opened), "the API reads the edit page's version");

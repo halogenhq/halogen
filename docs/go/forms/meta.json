@@ -7,8 +7,10 @@
     "validation",
     "expressions",
     "dependent-options",
+    "live-fields",
     "field-authorization",
     "transforming-values",
+    "extra-inputs",
     "drafts-and-autosave",
     "tree-selects",
     "---Reference---",
@@ -37,6 +39,7 @@
     "code-editor",
     "tags-input",
     "key-value",
-    "repeater"
+    "repeater",
+    "builder"
   ]
 }

@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"go.laravel.com/numeric"
+
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/schema"
 
@@ -115,11 +117,11 @@ func CategoryInfolist(p *models.Product) *entries.Infolist {
 func MarginInfolist(p *models.Product) *entries.Infolist {
 	return entries.New(
 		//#region infolists/text-entry/35
-		entries.NewComputedTextEntry("margin", func(product *models.Product) any {
+		entries.NewComputedTextEntry("margin", func(product *models.Product) *numeric.Decimal {
 			if product.Cost == nil {
 				return nil
 			}
-			return product.Price.Sub(*product.Cost)
+			return new(product.Price.Sub(*product.Cost))
 		}).
 			Money("USD").
 			Placeholder("No cost set").

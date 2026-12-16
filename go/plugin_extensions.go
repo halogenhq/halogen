@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/routing"
 
 	"halogenhq.dev/halogen/internal/assets"
@@ -18,10 +19,12 @@ import (
 // PluginBooter is a plugin with work to do once the panel passes its
 // checks, with the panel as its setters and its plugins made it, such as
 // refusing a setting that the panel's path makes unsafe or requiring a
-// plugin that it builds on. Boot runs as the panel registers, after its
-// plugins installed; an error stops the application's startup.
+// plugin that it builds on. Boot runs for each panel that adds the plugin,
+// as the panel registers, after its plugins installed. Only one panel's
+// value installs, so app's Env and Config give every panel's value the
+// deployment's settings. An error stops the application's startup.
 type PluginBooter interface {
-	Boot(panel PanelInfo) error
+	Boot(app *laravel.Registrar, panel PanelInfo) error
 }
 
 // PluginSettings is a plugin whose value, configured in code, may be
@@ -44,11 +47,11 @@ func (p *Panel[U]) OnBoot(boot func(PanelInfo) error) *Panel[U] {
 	return p
 }
 
-func (p *panel) bootExtensions() error {
+func (p *panel) bootExtensions(app *laravel.Registrar) error {
 	info := p.Info()
 	for _, plugin := range p.checks.plugins {
 		if b, ok := plugin.value.(PluginBooter); ok {
-			if err := b.Boot(info); err != nil {
+			if err := b.Boot(app, info); err != nil {
 				return fmt.Errorf("halogen: the %s panel's %s plugin: %w", p.id, plugin.id, err)
 			}
 		}
