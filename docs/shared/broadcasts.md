@@ -30,7 +30,7 @@ The shared `panel.broadcasting` object contains `key`, `wsHost`, `wsPort`, `forc
 
 | Event | Payload | Browser behavior |
 |---|---|---|
-| `RecordsChanged` | `panel`, nullable `tenant`, `resource`, `key`, `actor`, `deleted` | Reload relevant props under the viewer's policy |
+| `RecordsChanged` | `panel`, nullable `tenant`, `resource`, `keys`, `actor`, `deleted` | Reload relevant props under the viewer's policy |
 | `DiscussionChanged` | `message` ID | Reload discussion data |
 | `halogen.notification` | `Notification` | Show the user's notification |
 | `halogen.queued-run` | `id` batch | Reload progress |
@@ -43,13 +43,17 @@ The shared `panel.broadcasting` object contains `key`, `wsHost`, `wsPort`, `forc
   "panel": "/admin",
   "tenant": null,
   "resource": "orders",
-  "key": 10263,
+  "keys": [10263, 10264],
   "actor": 1,
   "deleted": false
 }
 ```
 
 All six `RecordsChanged` properties are required. The event carries identity and deletion state, not the record projection. Keys use the [safe record-key representation](records.md#record-values-and-keys).
+
+A single write sends its event as it commits, with one key. A bulk action, an import and a reorder send theirs as the run ends, or a queued run's job: one event for up to 100 records, and fewer where long keys would take it past the 10,000 bytes that Reverb accepts by default. Deleted records go in an event of their own. An event of several records goes to the resource's channel once and to the channel of each record that it names.
+
+A list counts each key once. A list that refreshes itself reloads on the first event, then at most once every two seconds while more arrive.
 
 ## Presence
 

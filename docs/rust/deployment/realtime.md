@@ -56,7 +56,7 @@ Set Reverb's client-event policy to `members` for field focus avatars. These eve
 
 ## Understand the channel boundaries
 
-A change message carries identifiers and a deletion flag. Other tabs reload through their own resource scope and policy. The writing tab is excluded. Lists group changes for two seconds before refreshing or counting.
+A change message carries identifiers and a deletion flag. Other tabs reload through their own resource scope and policy. The writing tab is excluded. A list that refreshes itself reloads at most once every two seconds.
 
 | Channel | Who can subscribe |
 |---|---|

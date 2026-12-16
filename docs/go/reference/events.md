@@ -70,7 +70,7 @@ A broadcast tells a browser what changed. The browser reloads under its own acce
 
 | Type | Private channels | Payload |
 |---|---|---|
-| `halogen.RecordsChanged` | Resource and, when the key fits, the individual record | `Panel`, optional `Tenant`, `Resource`, `Key`, `Actor`, `Deleted` |
+| `halogen.RecordsChanged` | Resource and, when its key fits, each record | `Panel`, optional `Tenant`, `Resource`, `Keys` of up to 100 records, `Actor`, `Deleted` |
 | `halogen.DiscussionChanged` | The record or page discussion | `Message`, the message ID |
 
 A resource channel such as `halogen.shops.audio.coupons` includes the tenant segment before the resource. An inner path slash becomes a semicolon. The record channel adds the primary key after a dot. A key containing a dot or an unsupported character leaves only the resource channel. [Notification broadcasts](../../shared/broadcasts.md) go to the recipient.
