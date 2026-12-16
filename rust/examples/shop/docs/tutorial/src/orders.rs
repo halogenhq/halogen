@@ -414,7 +414,7 @@ pub mod panel_shows_customer_choices_3 {
     use crate::admin::{dashboard, resources};
     //#region tutorial/orders/9
     use halogen::form::FormDefaults;
-    use halogen::{Colors, Icon, NavigationGroup, Panel};
+    use halogen::{Icon, NavigationGroup, Panel};
     use halogen_react::React;
 
     use crate::models::User;
@@ -436,7 +436,6 @@ pub mod panel_shows_customer_choices_3 {
             .dark_mode_brand_logo("/logo-dark.svg")
             .brand_logo_height("1.75rem")
             .favicon("/favicon.svg")
-            .colors(Colors::new().primary("#3654d5"))
             .navigation_groups([
                 NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart),
                 NavigationGroup::new(Department::Catalog).icon(Icon::Store),

@@ -467,6 +467,7 @@
     "imports.failed.title": "Đã dừng nhập",
     "imports.failed.body": "Đã xảy ra lỗi nên quá trình nhập đã dừng. Các dòng đã ghi trước đó vẫn được giữ.",
     "imports.failed.retry": "Thử lại",
+    "imports.failed.state": "Đã dừng",
     "imports.retried.title": "Đã tiếp tục nhập",
     "imports.retried.body": "Quá trình nhập tiếp tục sau các dòng đã ghi. Bạn sẽ nhận được thông báo khi hoàn tất.",
     "imports.not_resumed.title": "Không thể tiếp tục lần nhập này",

@@ -7,9 +7,11 @@
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use app::admin::resources::SubscriberResource;
-use app::models::{Role, Subscriber, SubscriberStatus, User};
+use app::models::{Publication, Role, Subscriber, SubscriberStatus, User};
 use app::write::Write;
 use halogen::import::{DurableImport, IMPORTED_ROWS_TABLE, QueuedImport};
 use halogen::testing::ImportMapping;
@@ -19,12 +21,13 @@ use laravel::db::{self, Json};
 use laravel::model::create;
 use laravel::storage::Disk;
 use laravel::stream::TryStreamExt;
+use laravel::testing::TestRun;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
-use laravel::{broadcast, notification, queue, storage, workflow};
+use laravel::{broadcast, cache, notification, queue, storage, workflow};
 use rust_xlsxwriter::Workbook;
 
-use crate::support::{forge, staff};
+use crate::support::{anvil, forge, staff};
 
 /// The queue batch of a run's first chunks, whose dispatch the tests replace and which the queue
 /// doesn't keep.
@@ -341,6 +344,178 @@ async fn a_second_sheet_waits_until_the_first_has_been_imported(app: Application
     );
     // Another member's import runs beside it.
     import(&colleague).await.assert_redirect();
+    Ok(())
+}
+
+/// A moderator of both titles brings a meetup's sheet to each on the same evening.
+#[laravel::test]
+async fn a_sheet_under_way_at_one_title_holds_back_none_at_the_other(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    let moderator = staff(Role::Moderator).await?;
+    anvil.users().attach(&moderator).await?;
+    let _queue = queue::fake();
+    let import = async |title: &Publication| {
+        app.halogen()
+            .tenant(title)
+            .import::<SubscriberResource>(&readers(3), ImportMapping::new())
+            .acting_as_past_challenge(&moderator)
+            .header("accept", "application/json")
+            .await
+    };
+
+    import(&forge).await.assert_redirect();
+    import(&anvil).await.assert_redirect();
+    import(&forge).await.assert_unprocessable();
+    import(&anvil).await.assert_unprocessable();
+    Ok(())
+}
+
+/// Moves `moderator` to the newsroom, where nobody sees the readers, until `run` has stopped.
+async fn stop(app: &Application, run: &TestRun, moderator: &mut User) -> laravel::Result<()> {
+    moderator.update().role(Role::Author).await?;
+    for wait in [10.seconds(), 60.seconds()] {
+        run.advance().await.assert_retrying("complete batch 0");
+        app.travel(wait);
+    }
+    run.advance().await.assert_failed();
+    moderator.update().role(Role::Moderator).await?;
+    Ok(())
+}
+
+/// The run of a sheet of one reader that `moderator` imported and that stopped, and the path that tries it again.
+async fn stopped_import(
+    app: &Application,
+    forge: &Publication,
+    moderator: &mut User,
+) -> laravel::Result<(TestRun, String)> {
+    let user = moderator.clone();
+    let resource = SubscriberResource::default();
+    let importer = halogen::ResourceImports::<User>::importer(&resource).expect("the subscribers import");
+    let headers = vec!["Email".to_owned(), "First name".to_owned()];
+    let mapping = vec![("email".to_owned(), 0), ("first_name".to_owned(), 1)];
+    let rows = vec![vec!["mai.tran@example.com".to_owned(), "Mai".to_owned()]];
+    let import = app
+        .halogen::<User>()
+        .tenant(forge)
+        .scope(async || QueuedImport::store("subscribers", &user, importer, None, headers, mapping, rows).await)
+        .await?;
+    let run = app
+        .run_import_workflow::<SubscriberResource>(user.clone(), import.clone())
+        .claim(import.batch_token(0))
+        .with_step("dispatch batch 0", BATCH)
+        .await;
+    app.travel(11.minutes());
+    stop(app, &run, moderator).await?;
+    Ok((run, format!("/admin/forge/subscribers/imports/retry/{}", import.id())))
+}
+
+/// A moderator's sheet stopped, and the one that they imported since still runs. The first stays among their runs until
+/// the second is done with, and no other sheet starts beside it once it goes on.
+#[laravel::test]
+async fn a_sheet_that_stopped_waits_for_the_one_imported_since(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let mut moderator = staff(Role::Moderator).await?;
+    let _notifications = notification::fake();
+    let (run, retry) = stopped_import(&app, &forge, &mut moderator).await?;
+    let _queue = queue::fake();
+    let import = async || {
+        app.halogen()
+            .tenant(&forge)
+            .import::<SubscriberResource>(&readers(3), ImportMapping::new())
+            .acting_as_past_challenge(&moderator)
+            .header("accept", "application/json")
+            .await
+    };
+    let try_again = async || {
+        app.post(retry.as_str())
+            .acting_as_past_challenge(&moderator)
+            .header("accept", "application/json")
+            .await
+    };
+    let running = serde_json::json!(["Your last import here is still running. Import this file once it has finished."]);
+
+    import().await.assert_redirect();
+    let refused = try_again().await;
+    refused.assert_unprocessable();
+    assert_eq!(refused.json()["errors"]["file"], running);
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .index::<SubscriberResource>()
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_halogen();
+    page.equals("queuedRuns.0.isCancelled", false)
+        .equals("queuedRuns.1.isCancelled", true);
+    let text = |path: &str| {
+        page.prop(path)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    assert!(text("queuedRuns.1.retryUrl").ends_with(&retry));
+
+    app.delete(text("queuedRuns.0.cancelUrl"))
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_redirect();
+    try_again().await.assert_redirect();
+    let refused = import().await;
+    refused.assert_unprocessable();
+    assert_eq!(refused.json()["errors"]["file"], running);
+    run.advance().await.assert_completed();
+    assert_eq!(Subscriber::query().count().await?, 1);
+    Ok(())
+}
+
+/// The moderator's list loads in another tab just as they try their sheet again, and their runs go on showing it.
+#[laravel::test]
+async fn a_list_that_loads_as_a_sheet_is_tried_again_goes_on_following_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let mut moderator = staff(Role::Moderator).await?;
+    let _notifications = notification::fake();
+    let (run, retry) = stopped_import(&app, &forge, &mut moderator).await?;
+    let _queue = queue::fake();
+    app.post(retry.as_str())
+        .acting_as_past_challenge(&moderator)
+        .await
+        .assert_redirect();
+    stop(&app, &run, &mut moderator).await?;
+    let list = async || {
+        app.halogen()
+            .tenant(&forge)
+            .index::<SubscriberResource>()
+            .acting_as_past_challenge(&moderator)
+            .await
+            .assert_halogen()
+    };
+
+    // The lock that a change of the moderator's runs holds.
+    let owner: String = moderator
+        .id
+        .to_string()
+        .bytes()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let lock = cache::lock(&format!("halogen.queued-runs.{owner}:lock"), 1.minute())?;
+    assert!(lock.acquire().await?);
+    let loaded = AtomicBool::new(false);
+    let load = async {
+        list().await;
+        loaded.store(true, Ordering::Relaxed);
+    };
+    let try_again = async {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert!(
+            !loaded.load(Ordering::Relaxed),
+            "the list waits for the change of the runs"
+        );
+        assert!(workflow::retry(run.id()).await.expect("the run is tried again"));
+        lock.release().await.expect("the runs are released");
+    };
+    tokio::join!(load, try_again);
+
+    list().await.equals("queuedRuns.0.isCancelled", false);
     Ok(())
 }
 

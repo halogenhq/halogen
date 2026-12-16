@@ -42,7 +42,7 @@ export function FilterIndicators({ filters, values, labels, indicators = {}, onC
 
     return (
         <FilterChips chips={chips}>
-            <Button variant="link" size="sm" className="h-6 px-1 text-primary-text" onClick={onReset}>
+            <Button variant="link" size="sm" className="h-6 px-1 text-primary-text link-underline" onClick={onReset}>
                 {t('table.filters.reset')}
             </Button>
         </FilterChips>

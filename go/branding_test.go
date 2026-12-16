@@ -25,7 +25,7 @@ func brandedClient(t *testing.T, brand func(panel *halogen.Panel[user]) *halogen
 func TestTheFirstPageCarriesTheBrandsIconsColorsAndFonts(t *testing.T) {
 	client := brandedClient(t, func(panel *halogen.Panel[user]) *halogen.Panel[user] {
 		return panel.Favicon("/favicon.ico").TouchIcon("/apple-touch-icon.png").Manifest().
-			ThemeColor(halogen.NewThemeColor("#f8f9fb").Dark("#0d0e11")).
+			ThemeColor(halogen.NewThemeColor("#fafaf9").Dark("#0c0d0b")).
 			Colors(halogen.NewColors().Primary("#1447e6")).
 			Font(halogen.NewFont("Lexend").URL("/fonts/lexend.css"))
 	})
@@ -34,7 +34,7 @@ func TestTheFirstPageCarriesTheBrandsIconsColorsAndFonts(t *testing.T) {
 		`<link rel="icon" href="/favicon.ico">`,
 		`<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
 		`<link rel="manifest" href="/admin/manifest.webmanifest">`,
-		`<meta name="theme-color" content="#f8f9fb" data-light="#f8f9fb" data-dark="#0d0e11">`,
+		`<meta name="theme-color" content="#fafaf9" data-light="#fafaf9" data-dark="#0c0d0b">`,
 		`<link rel="stylesheet" href="/fonts/lexend.css">`,
 		`:root{--font-sans:&#34;Lexend&#34;`,
 		`--primary:#`,
@@ -45,7 +45,7 @@ func TestTheFirstPageCarriesTheBrandsIconsColorsAndFonts(t *testing.T) {
 	}
 	client.SetCookie("appearance", "dark")
 	dark := client.Get("/admin/login").AssertOK()
-	if !strings.Contains(dark.Body, `class="h-full dark" data-appearance="dark"`) || !strings.Contains(dark.Body, `content="#0d0e11"`) {
+	if !strings.Contains(dark.Body, `class="h-full dark" data-appearance="dark"`) || !strings.Contains(dark.Body, `content="#0c0d0b"`) {
 		t.Errorf("the user's dark choice doesn't paint the page dark:\n%s", dark.Body)
 	}
 	if dark.Header.Get("Accept-CH") != "Sec-CH-Prefers-Color-Scheme" {
@@ -71,13 +71,13 @@ func TestTheSystemChoiceFollowsTheHintUnlessThePanelForcesAMode(t *testing.T) {
 
 func TestTheManifestInstallsThePanelAsAnApp(t *testing.T) {
 	client := brandedClient(t, func(panel *halogen.Panel[user]) *halogen.Panel[user] {
-		return panel.TouchIcon("/apple-touch-icon.png").Manifest().ThemeColor(halogen.NewThemeColor("#f8f9fb"))
+		return panel.TouchIcon("/apple-touch-icon.png").Manifest().ThemeColor(halogen.NewThemeColor("#fafaf9"))
 	})
 	response := client.Get("/admin/manifest.webmanifest").AssertOK()
 	if got := response.Header.Get("Content-Type"); got != "application/manifest+json" {
 		t.Errorf("the manifest is served as %q", got)
 	}
-	for _, want := range []string{`"name":"The Forge"`, `"start_url":"/admin"`, `"scope":"/admin"`, `"display":"standalone"`, `"icons":[{"src":"/apple-touch-icon.png","sizes":"180x180"}]`, `"theme_color":"#f8f9fb"`} {
+	for _, want := range []string{`"name":"The Forge"`, `"start_url":"/admin"`, `"scope":"/admin"`, `"display":"standalone"`, `"icons":[{"src":"/apple-touch-icon.png","sizes":"180x180"}]`, `"theme_color":"#fafaf9"`} {
 		if !strings.Contains(response.Body, want) {
 			t.Errorf("the manifest doesn't hold %s: %s", want, response.Body)
 		}

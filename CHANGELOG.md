@@ -32,7 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `pageAddress` and `resolveUrl`, which read the page's address and resolve a URL against it in the browser and on a server.
 - `halogentest.AssertNotification` checks a whole toast: its title, body, status, color and actions.
 - `halogen:doctor` flags sessions that live in a cookie outside `local` and `testing`.
-- A user whose import stopped tries it again from its notification or their queued runs, while its files are kept. It resumes after the rows that it wrote, and `POST {panel}/{resource}/imports/retry/{import}` takes the place of `workflow:retry` for them.
+- A user whose import stopped tries it again from its notification or their queued runs, while its files are kept and no other import of theirs into the list runs. It resumes after the rows that it wrote, and `POST {panel}/{resource}/imports/retry/{import}` takes the place of `workflow:retry` for them.
 - `QueuedRun` in the contract takes `retryUrl`, which resumes an import that failed.
 - A return with a remember cookie is in the security trail: the panel dispatches `LoggedIn` for it, whose `remembered` in Rust and `Remembered` in Go tells it from a login with a password.
 - The panel dispatches Laravel's own account events beside Halogen's, each once: `AttemptingLogin`, `LoginFailed`, `LoginThrottled` and `Registered`, where it doesn't go through Laravel's guard.
@@ -44,6 +44,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Breaking:** the default theme is ink in light mode and chlorine, `#c9f31d`, in dark mode, on neutral surfaces. `Colors::primary("#3654d5")`, and Go's `Primary`, keep 0.3's blue.
+- A link that stands alone is underlined, by the `link-underline` utility of core's preset.
+- Halogen has a new logo, a panel with a lit corner.
 - **Breaking:** the Rust edition runs on Laravel for Rust 0.4, which stores ULIDs in lowercase. On PostgreSQL and SQLite, migrate the IDs that 0.3 wrote before you start the panel, as [the upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4#stored-ulids) shows: a token, a saved view or a discussion keeps its uppercase ID until then, and nothing finds it.
 - **Breaking:** `ResourceImports::prune_imported_rows` and `ManagesRelation::prune_imported_rows` take the IDs of the imports whose rows go, in place of a ULID that they started before.
 - **Breaking:** Rust's `one_of` and `not_one_of` of a field take `laravel::validation::IntoRuleChoice`: text, or the variants of a `laravel::Enum`.
@@ -148,6 +151,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: `halogen:prune` keeps the discussion of a record whose key the messages hold in another case.
 - An import that failed keeps its files when its batch finishes after the failure, so it can be tried again.
 - Rust: open lists show the records that an import writes after `workflow:recover` or `workflow:retry` takes it up.
+- Rust: a user's import into a list holds back only theirs under the same panel and tenant, where it held back those under every other.
+- A user's queued runs say "Stopped" for an import that failed, where they said "Cancelled".
+- A toast tells why the server refuses the run of a notification's action, which nothing on the page showed.
 - Rust: on the `sync` queue, a queued export or action ends though the browser left its request, which stopped it halfway.
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 - An action that opens after another shows none of what the first read of its record.

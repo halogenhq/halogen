@@ -5,6 +5,7 @@ import type { MouseEvent } from 'react';
 import { Icon } from '@/components/icon';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { toastErrors } from '@/lib/writes';
 
 type NotificationActionsProps = {
     actions: Action[];
@@ -48,7 +49,7 @@ function NotificationAction({
             }),
             // A link keeps the text's start and the row's height, and reaches the target size beyond its box.
             view === 'link' && 'relative px-0 hit-area',
-            view === 'link' && !action.color && 'text-primary-text',
+            view === 'link' && !action.color && 'text-primary-text link-underline',
             view !== 'button' && action.color && colorClass(action.color, 'text'),
         ),
         'aria-label': view === 'iconButton' ? action.label : undefined,
@@ -69,7 +70,7 @@ function NotificationAction({
         // The record action's own endpoint authorizes and throttles the run as its button on the record would, and the
         // page shows its toast. The notification stays unless it says to close.
         const run = (event: MouseEvent) => {
-            const send = () => router.post(runUrl, {}, { preserveScroll: true });
+            const send = () => router.post(runUrl, {}, { preserveScroll: true, onError: toastErrors });
             if (action.close) onClose?.();
             if (onAction) onAction(action, event, send);
             else send();

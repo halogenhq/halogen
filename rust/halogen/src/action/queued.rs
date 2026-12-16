@@ -526,26 +526,31 @@ fn runs_key(owner: &str) -> String {
 const RUNS_LOCK_SECONDS: i64 = 5;
 
 // Behind a lock, so that the runs that two tabs change at once are all kept.
-async fn change_runs(key: &str, change: impl FnOnce(&mut Vec<Followed>)) -> laravel::Result<()> {
+async fn change_runs<T, F, Fut>(key: &str, change: F) -> laravel::Result<T>
+where
+    F: FnOnce(Vec<Followed>) -> Fut,
+    Fut: Future<Output = laravel::Result<(Vec<Followed>, T)>>,
+{
     cache::lock(&format!("{key}:lock"), RUNS_LOCK_SECONDS.seconds())?
         .block(RUNS_LOCK_SECONDS.seconds())
         .get(|| async move {
-            let mut runs: Vec<Followed> = cache::get(key).await?.unwrap_or_default();
-            change(&mut runs);
+            let (runs, changed) = change(cache::get(key).await?.unwrap_or_default()).await?;
             if runs.is_empty() {
                 cache::forget(key).await?;
-                return Ok(());
+            } else {
+                cache::put(key, runs, LIFETIME).await?;
             }
-            cache::put(key, runs, LIFETIME).await
+            Ok(changed)
         })
         .await
 }
 
 // An import that its user tries again before a page showed that it stopped is followed already.
 async fn follow<U: Authenticatable>(user: &U, followed: Followed) -> laravel::Result<()> {
-    change_runs(&runs_key(&crate::export::owner(user)), |runs| {
+    change_runs(&runs_key(&crate::export::owner(user)), |mut runs| async move {
         runs.retain(|run| run.source != followed.source);
         runs.push(followed);
+        Ok((runs, ()))
     })
     .await
 }
@@ -633,37 +638,35 @@ pub(crate) async fn runs<U: PanelUser>(
     user: &U,
 ) -> laravel::Result<Vec<schema::props::QueuedRun>> {
     let key = runs_key(&crate::export::owner(user));
-    let followed: Vec<Followed> = cache::get(&key).await?.unwrap_or_default();
-    if followed.is_empty() {
+    if !cache::has(&key).await? {
         return Ok(Vec::new());
     }
-    let mut shown = Vec::with_capacity(followed.len());
-    let mut over = Vec::new();
-    for run in followed {
-        let Some(progress) = run.progress().await? else {
-            over.push(run.source);
-            continue;
-        };
-        let id = run.id();
-        shown.push(schema::props::QueuedRun {
-            cancel_url: panel.url(&format!("/queued-runs/{id}")),
-            id,
-            label: run.label.clone(),
-            records: run.records,
-            progress: progress.progress,
-            is_finished: progress.is_finished,
-            is_cancelled: progress.is_cancelled,
-            retry_url: run.retry.clone().filter(|_| progress.is_failed),
-        });
-        if progress.is_finished || progress.is_cancelled {
-            over.push(run.source);
+    // Read under the lock, so that a run which ended and which its user tries again meanwhile stays.
+    change_runs(&key, |runs| async move {
+        let mut shown = Vec::with_capacity(runs.len());
+        let mut going = Vec::with_capacity(runs.len());
+        for run in runs {
+            let Some(progress) = run.progress().await? else {
+                continue;
+            };
+            let id = run.id();
+            shown.push(schema::props::QueuedRun {
+                cancel_url: panel.url(&format!("/queued-runs/{id}")),
+                id,
+                label: run.label.clone(),
+                records: run.records,
+                progress: progress.progress,
+                is_finished: progress.is_finished,
+                is_cancelled: progress.is_cancelled,
+                retry_url: run.retry.clone().filter(|_| progress.is_failed),
+            });
+            if !progress.is_finished && !progress.is_cancelled {
+                going.push(run);
+            }
         }
-    }
-    // Only the runs read here as over go, and a run followed since stays.
-    if !over.is_empty() {
-        change_runs(&key, |runs| runs.retain(|run| !over.contains(&run.source))).await?;
-    }
-    Ok(shown)
+        Ok((going, shown))
+    })
+    .await
 }
 
 pub(crate) fn runs_listener(user: &Value) -> LiveListener {

@@ -62,7 +62,7 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
                             <Button
                                 variant="link"
                                 size="sm"
-                                className="h-auto px-0 text-primary-text"
+                                className="h-auto px-0 text-primary-text link-underline"
                                 onClick={markAllAsRead}
                             >
                                 {t('notifications.mark_all_as_read')}
@@ -166,7 +166,7 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
                     <Button
                         variant="link"
                         size="sm"
-                        className="h-auto px-0 text-primary-text"
+                        className="h-auto px-0 text-primary-text link-underline"
                         aria-describedby={title}
                         onClick={onMark}
                     >

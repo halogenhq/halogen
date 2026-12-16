@@ -30,7 +30,7 @@ export function SelectionBar({
                 <Button
                     variant="link"
                     size="sm"
-                    className="relative hit-area h-control-sm text-primary-text"
+                    className="relative hit-area h-control-sm text-primary-text link-underline"
                     onClick={selectAll.onSelect}
                 >
                     {selectAll.label}

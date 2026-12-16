@@ -43,11 +43,11 @@ use serde_json::{Map, Value};
 use column::Column;
 pub use column::ImportColumn;
 use laravel::workflow::RunId;
-pub(crate) use workflow::import_run;
 pub use workflow::{
-    BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow, RECORD_LOCK_SECONDS,
-    record_lock,
+    BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow, LIST_ATTRIBUTE,
+    RECORD_LOCK_SECONDS, record_lock,
 };
+pub(crate) use workflow::{import_run, in_turn, list_key};
 
 use crate::broadcast::gathered;
 use crate::export::{self, file_path, owner, work_directory};
