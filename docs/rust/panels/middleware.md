@@ -55,7 +55,7 @@ Keep the provider's `routing().routes()` registration outside your application's
 
 Register guest endpoints with `Panel::routes`. Use `Panel::authenticated_routes` for endpoints that require panel admission. Both mount at the panel root, even when a tenant has its own URL prefix. Check access to individual records in the handler. An endpoint of yours that takes [live validation](https://laravel.com/rust/docs/0.x/validation#enabling-precognition-on-a-route) is marked `.precognitive()`, as in the rest of your application.
 
-A fixed endpoint wins over a resource slug. Give each endpoint a distinct path so it won't hide a list.
+A fixed endpoint wins over a resource slug for the methods that it takes. Give each endpoint a distinct path, so a `GET` won't hide a list and a `POST` won't take the place of a create.
 
 ## See also
 
