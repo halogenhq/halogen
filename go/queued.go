@@ -120,17 +120,31 @@ func queuedProblem(action *bind.Action) string {
 }
 
 func (pg *resourcePages) queue(r *web.Request, action *bind.Action, kind queuedKind, keys []string, versions map[string]any) *web.Response {
+	label, _, err := pg.enqueue(r, action, kind, keys, versions)
+	if err != nil {
+		return web.Fail(err)
+	}
+	NewNotification(pg.panel.trans(r, "actions.queued.started", map[string]string{"label": label})).
+		Body(pg.panel.trans(r, "actions.queued.started_body", nil)).
+		Status(schema.StatusInfo).
+		send(r)
+
+	return web.Back()
+}
+
+// enqueue dispatches the run's batch, which its user follows, and answers the run's label and the batch.
+func (pg *resourcePages) enqueue(r *web.Request, action *bind.Action, kind queuedKind, keys []string, versions map[string]any) (string, string, error) {
 	// A record run's body is its modal's input, and a bulk run's is under
 	// input, beside the selection that the keys freeze.
 	body, err := r.JSON[map[string]jsontext.Value]()
 	if err != nil {
-		return web.Fail(err)
+		return "", "", err
 	}
 	input := body["input"]
 	if kind == queuedRecord {
 		encoded, err := json.Marshal(body)
 		if err != nil {
-			return web.Fail(err)
+			return "", "", err
 		}
 		input = encoded
 	}
@@ -164,17 +178,84 @@ func (pg *resourcePages) queue(r *web.Request, action *bind.Action, kind queuedK
 		Finally(pg.panel.jobs.runFinished(run, user)).
 		Dispatch(r)
 	if err != nil {
-		return web.Fail(err)
+		return "", "", err
 	}
 	if err := followRun(r, followedRun{Batch: string(batch), Label: run.Label, Records: int64(len(keys))}); err != nil {
-		return web.Fail(err)
+		return "", "", err
 	}
-	NewNotification(pg.panel.trans(r, "actions.queued.started", map[string]string{"label": run.Label})).
-		Body(pg.panel.trans(r, "actions.queued.started_body", nil)).
-		Status(schema.StatusInfo).
-		send(r)
+	started := startedRun{Run: run.ID, Owner: run.Origin.Owner, Workplace: run.Origin.workplace(), Action: run.Action}
+	if err := cache.Put(r, startedRunKey(string(batch)), started, queuedRunLifetime); err != nil {
+		return "", "", err
+	}
 
-	return web.Back()
+	return run.Label, string(batch), nil
+}
+
+// startedRun is what a program that started a run reads of it by its batch, as the user who started it, in the panel
+// and the tenant where it started.
+type startedRun struct {
+	Run       string `json:"run"`
+	Owner     string `json:"owner"`
+	Workplace string `json:"workplace"`
+	Action    string `json:"action"`
+}
+
+// The panel and the tenant where a run started.
+func (o origin) workplace() string {
+	return o.Panel + "|" + o.Tenant + "|" + o.TenantKey
+}
+
+func startedRunKey(batch string) string {
+	return names.CacheKey("halogen.queued-run.started", batch)
+}
+
+// The records' outcomes of a run that ended, for the program that started it.
+func endedRunKey(run string) string {
+	return names.CacheKey("halogen.queued-run.ended", run)
+}
+
+// runState is where a run stands, as a program reads it.
+type runState struct {
+	ID       string                 `json:"id"`
+	Action   string                 `json:"action"`
+	Status   string                 `json:"status"`
+	Progress int                    `json:"progress"`
+	Records  []schema.RecordOutcome `json:"records,omitzero"`
+}
+
+// findRun answers the run of the batch id that the request's user started in the request's panel and tenant, and
+// false for any other.
+func (p *panel) findRun(r *web.Request, id string) (runState, bool, error) {
+	started, ok, err := cache.Get[startedRun](r, startedRunKey(id))
+	if err != nil || !ok {
+		return runState{}, false, err
+	}
+	if started.Owner != auth.ID(r) || started.Workplace != originOf(r, p, "").workplace() {
+		return runState{}, false, nil
+	}
+	records, ended, err := cache.Get[[]schema.RecordOutcome](r, endedRunKey(started.Run))
+	if err != nil {
+		return runState{}, false, err
+	}
+	batch, found, err := queue.FindBatch(r, queue.BatchID(id))
+	if err != nil {
+		return runState{}, false, err
+	}
+	cancelled := found && batch.CancelledAt != nil
+	state := runState{ID: id, Action: started.Action, Status: "finished", Progress: 100}
+	switch {
+	case ended || !found:
+		if cancelled {
+			state.Status = "cancelled"
+		}
+		state.Records = records
+	case cancelled:
+		state.Status, state.Progress = "cancelled", batch.Progress()
+	default:
+		state.Status, state.Progress = "queued", batch.Progress()
+	}
+
+	return state, true, nil
 }
 
 // Collections and atomic actions need the entire selection in one transaction.
@@ -398,8 +479,11 @@ func (run *queuedRun) finish(ctx context.Context, batch string, cancelled bool, 
 	if err != nil {
 		return jobError(err)
 	}
-	notification, err := p.finishRun(req, run, cancelled)
+	notification, records, err := p.finishRun(req, run, cancelled)
 	if err != nil {
+		return err
+	}
+	if err := cache.Put(req, endedRunKey(run.ID), records, queuedRunLifetime); err != nil {
 		return err
 	}
 	if err := p.notifyQueued(req, notification); err != nil {
@@ -416,7 +500,7 @@ func (run *queuedRun) finish(ctx context.Context, batch string, cancelled bool, 
 }
 
 // The records of a job that didn't run, cancelled or failed, count as not attempted.
-func (p *panel) finishRun(ctx context.Context, run *queuedRun, cancelled bool) (*Notification, error) {
+func (p *panel) finishRun(ctx context.Context, run *queuedRun, cancelled bool) (*Notification, []schema.RecordOutcome, error) {
 	notRun := p.trans(ctx, "actions.queued.not_run", nil)
 	if cancelled {
 		notRun = p.trans(ctx, "actions.queued.cancelled", nil)
@@ -427,7 +511,7 @@ func (p *panel) finishRun(ctx context.Context, run *queuedRun, cancelled bool) (
 	for chunk := range run.chunks() {
 		outcomes, ok, err := cache.Get[queuedOutcomes](ctx, run.outcomeKey(chunk))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if !ok {
 			for _, key := range run.chunkKeys(chunk) {
@@ -443,14 +527,14 @@ func (p *panel) finishRun(ctx context.Context, run *queuedRun, cancelled bool) (
 	}
 	switch {
 	case toast != nil:
-		return &Notification{toast: *toast}, nil
+		return &Notification{toast: *toast}, records, nil
 	case run.Kind == queuedRecord && unprocessed > 0:
 		return NewNotification(p.trans(ctx, "actions.queued.not_finished", map[string]string{"label": run.Label})).
 			Body(notRun).
-			Status(schema.StatusDanger), nil
+			Status(schema.StatusDanger), records, nil
 	}
 
-	return p.bulkSummary(ctx, run.Label, false, records, run.SuccessTitle, run.FailureTitle), nil
+	return p.bulkSummary(ctx, run.Label, false, records, run.SuccessTitle, run.FailureTitle), records, nil
 }
 
 func (p *panel) progressed(ctx context.Context, user auth.Authenticatable, id string) {

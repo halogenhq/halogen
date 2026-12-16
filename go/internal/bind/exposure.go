@@ -83,6 +83,15 @@ type Exposure struct {
 	// ExcludedFields are the columns that the interface neither shows nor
 	// writes.
 	ExcludedFields []string
+	// Represent answers for a record with the host's own value in place of
+	// the pages' projection, and Representation is that value's type.
+	Represent      func(record any) any
+	Representation reflect.Type
+	// Input turns a write's body into the form's values, through the
+	// function that names the form's field of a column, and InputType is the
+	// body's type.
+	Input     func(body []byte, field func(column string) (Input, bool)) (map[string]any, error)
+	InputType reflect.Type
 }
 
 // IsOpen reports whether the resource opens anything.
@@ -95,9 +104,12 @@ func (e Exposure) HasActions() bool {
 	return len(e.Actions)+len(e.BulkActions) > 0
 }
 
-// Excludes reports whether the interface leaves column out.
+// Excludes reports whether the interface leaves column out, or the column
+// that a dotted name such as author.name starts with.
 func (e Exposure) Excludes(column string) bool {
-	return slices.Contains(e.ExcludedFields, column)
+	first, _, _ := strings.Cut(column, ".")
+
+	return slices.Contains(e.ExcludedFields, column) || slices.Contains(e.ExcludedFields, first)
 }
 
 // OperationKind is what a program asks to do with a resource.
@@ -173,6 +185,17 @@ type MCP struct {
 	// credential, WriteRateLimit how many of them write.
 	RateLimit, WriteRateLimit rate.Limit
 	// Actions are the actions of the panel's pages that the server opens.
+	Actions []ActionRef
+}
+
+// API is the settings of a panel's HTTP API.
+type API struct {
+	// RateLimit is how many calls a token makes, and its user with every
+	// token, WriteRateLimit how many of them write.
+	RateLimit, WriteRateLimit rate.Limit
+	// Search serves the panel's global search.
+	Search bool
+	// Actions are the actions of the panel's pages that the API serves.
 	Actions []ActionRef
 }
 

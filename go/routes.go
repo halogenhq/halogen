@@ -31,6 +31,7 @@ func (p *panel) routes(route *routing.Router) {
 	}
 	p.readinessRoute(route)
 	p.aiRoutes(route)
+	p.apiRoutes(route)
 	// The messages are the same for everyone, so the route has no session
 	// and none of its cookies. A tenant's page asks for them on the host that
 	// it answers on.

@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/richcontent"
@@ -46,6 +47,9 @@ func Issues() *Resource[models.Issue] {
 		// An editor has an AI client send the issue they approved and follows
 		// the send to the end.
 		MCP(func(*models.Issue) *mcp.Access { return mcp.NewReadAccess().Action[SendIssue]() }).
+		// The newsletter's scheduler sends the week's issue at its time, and
+		// follows the send at its run.
+		API(func(*models.Issue) *api.Access { return api.NewReadAccess().Action[SendIssue]() }).
 		FormLockedFunc(func(_ context.Context, issue *models.Issue) (string, error) {
 			if issue.Status == models.IssueStatusSent {
 				return "This issue has been sent, so it can't change.", nil

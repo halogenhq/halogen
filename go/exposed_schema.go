@@ -1,0 +1,315 @@
+package halogen
+
+import (
+	"context"
+	"encoding"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"reflect"
+	"slices"
+	"time"
+
+	"github.com/google/jsonschema-go/jsonschema"
+	"go.laravel.com/numeric"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// writeSchema is what a write takes: the JSON Schema of each field by its name, and the fields that it requires.
+type writeSchema struct {
+	properties map[string]any
+	required   []string
+}
+
+// document is the write's JSON Schema, which refuses a member that it doesn't name.
+func (s writeSchema) document() map[string]any {
+	document := map[string]any{"type": "object", "properties": s.properties, "additionalProperties": false}
+	if len(s.required) > 0 {
+		document["required"] = s.required
+	}
+
+	return document
+}
+
+// writeSchema is the form's fields that operation writes for the user. It answers too the fields that a create requires
+// and that a program can't fill.
+func (e exposed) writeSchema(ctx context.Context, operation schema.Operation) (writeSchema, []string, error) {
+	access, err := e.resource.fieldAccess(ctx)
+	if err != nil {
+		return writeSchema{}, nil, err
+	}
+	write, requires := e.resource.writesOf(access, e.exposure(), operation)
+
+	return write, requires, nil
+}
+
+// writesOf is the form's fields that operation writes under access, the zero Access for every field, without those that
+// the exposure keeps out, the current password, the uploads, which only the panel's pages send, and on an update the
+// fields that access locks.
+func (r *resource) writesOf(access bind.Access, exposure bind.Exposure, operation schema.Operation) (writeSchema, []string) {
+	props := fieldProps(r.declared.Form.Components)
+	write := writeSchema{properties: map[string]any{}}
+	var requires []string
+	creates := operation == schema.OperationCreate
+	for _, input := range r.inputs {
+		column := input.Field.Column
+		if access.IsHidden(column) || input.CurrentPassword || !input.Writes(operation) || slices.Contains(input.HiddenOn, operation) || creates && input.FillOnCreate != nil {
+			continue
+		}
+		required := creates && slices.Contains(input.RequiredOn, operation)
+		if exposure.Excludes(column) || input.Upload != nil || !creates && access.IsLocked(column) {
+			if required {
+				requires = append(requires, column)
+			}
+			continue
+		}
+		write.properties[column] = fieldSchema(input, props[column])
+		if required {
+			write.required = append(write.required, column)
+		}
+	}
+
+	return write, requires
+}
+
+func (r *resource) inputFor(column string) (bind.Input, bool) {
+	index := slices.IndexFunc(r.inputs, func(input bind.Input) bool { return input.Field.Column == column })
+	if index < 0 {
+		return bind.Input{}, false
+	}
+
+	return r.inputs[index], true
+}
+
+// The props of each field of a form by its name, through its layouts. A field's own children, such as a repeater's,
+// are named within it.
+func fieldProps(components []schema.Component) map[string]map[string]jsontext.Value {
+	props := map[string]map[string]jsontext.Value{}
+	for _, component := range components {
+		var name string
+		if value, ok := component.Props["name"]; ok && json.Unmarshal(value, &name) == nil && name != "" {
+			props[name] = component.Props
+			continue
+		}
+		var children []schema.Component
+		if value, ok := component.Props["children"]; ok && json.Unmarshal(value, &children) == nil {
+			for name, own := range fieldProps(children) {
+				props[name] = own
+			}
+		}
+	}
+
+	return props
+}
+
+// fieldSchema describes the JSON that a field takes: its type, from the Go type that it decodes into, with the label,
+// the helper text, the default, the bounds and the options that its props show. A rule that no prop shows isn't
+// described, and the form's rules check every value whatever the schema says.
+func fieldSchema(input bind.Input, props map[string]jsontext.Value) map[string]any {
+	described := typeSchema(input.WireType())
+	text := func(name string) string {
+		var value string
+		if raw, ok := props[name]; ok {
+			_ = json.Unmarshal(raw, &value)
+		}
+		return value
+	}
+	number := func(name string) (float64, bool) {
+		var value *float64
+		if raw, ok := props[name]; ok {
+			_ = json.Unmarshal(raw, &value)
+		}
+		return derefOr(value), value != nil
+	}
+	if label := text("label"); label != "" {
+		described["title"] = label
+	} else if input.Label != "" {
+		described["title"] = input.Label
+	}
+	if helper := text("helperText"); helper != "" {
+		described["description"] = helper
+	}
+	if raw, ok := props["default"]; ok && string(raw) != "null" {
+		described["default"] = raw
+	}
+	for prop, keyword := range map[string]string{"maxLength": "maxLength", "minLength": "minLength", "maxValue": "maximum", "minValue": "minimum", "maxItems": "maxItems", "minItems": "minItems"} {
+		if value, ok := number(prop); ok {
+			described[keyword] = value
+		}
+	}
+	switch text("type") {
+	case "email":
+		described["format"] = "email"
+	case "url":
+		described["format"] = "uri"
+	}
+	if choices := optionChoices(props, kindOf(described)); len(choices) > 0 {
+		var multiple bool
+		if raw, ok := props["multiple"]; ok {
+			_ = json.Unmarshal(raw, &multiple)
+		}
+		if multiple || described["type"] == "array" {
+			described["items"] = map[string]any{"oneOf": choices}
+		} else {
+			if nullable(described) {
+				choices = append(choices, map[string]any{"type": "null"})
+			}
+			described = map[string]any{"oneOf": choices, "title": described["title"]}
+		}
+	}
+	if items := input.Items; items != nil {
+		var children []schema.Component
+		if raw, ok := props["children"]; ok {
+			_ = json.Unmarshal(raw, &children)
+		}
+		described["type"], described["items"] = "array", itemSchema(items, fieldProps(children))
+	}
+
+	return described
+}
+
+func derefOr(value *float64) float64 {
+	if value == nil {
+		return 0
+	}
+
+	return *value
+}
+
+// An item of a repeater holds the fields of its form, and a builder's block its type and the fields of the type's form.
+func itemSchema(items *bind.Items, props map[string]map[string]jsontext.Value) map[string]any {
+	object := func(inputs []bind.Input) map[string]any {
+		properties := map[string]any{}
+		for _, input := range inputs {
+			if input.Upload == nil && !input.CurrentPassword {
+				properties[input.Field.Column] = fieldSchema(input, props[input.Field.Column])
+			}
+		}
+		return map[string]any{"type": "object", "properties": properties}
+	}
+	if !items.Blocks {
+		if len(items.Kinds) == 0 {
+			return map[string]any{"type": "object"}
+		}
+		return object(items.Kinds[0].Inputs)
+	}
+	blocks := []any{}
+	for _, kind := range items.Kinds {
+		blocks = append(blocks, map[string]any{
+			"type":       "object",
+			"properties": map[string]any{"type": map[string]any{"const": kind.Block}, "data": object(kind.Inputs)},
+			"required":   []string{"type", "data"},
+		})
+	}
+
+	return map[string]any{"oneOf": blocks}
+}
+
+// An option's value is text on the wire, and its JSON is the value of the field's own type.
+func optionChoices(props map[string]jsontext.Value, kind string) []any {
+	var options []schema.SelectOption
+	if raw, ok := props["options"]; !ok || json.Unmarshal(raw, &options) != nil {
+		return nil
+	}
+	choices := make([]any, 0, len(options))
+	for _, option := range options {
+		var value any = option.Value
+		switch kind {
+		case "integer", "number", "boolean":
+			var typed any
+			if json.Unmarshal([]byte(option.Value), &typed) == nil {
+				value = typed
+			}
+		}
+		choices = append(choices, map[string]any{"const": value, "title": option.Label})
+	}
+
+	return choices
+}
+
+// The type that a schema takes besides null, or "" for none or several.
+func kindOf(described map[string]any) string {
+	switch kind := described["type"].(type) {
+	case string:
+		return kind
+	case []any:
+		var kinds []string
+		for _, named := range kind {
+			if name, ok := named.(string); ok && name != "null" {
+				kinds = append(kinds, name)
+			}
+		}
+		if len(kinds) == 1 {
+			return kinds[0]
+		}
+	}
+
+	return ""
+}
+
+func nullable(described map[string]any) bool {
+	types, _ := described["type"].([]any)
+
+	return slices.Contains(types, any("null"))
+}
+
+// typeSchema is the JSON Schema of the JSON that t decodes, as the JSON Schema package infers it: a pointer, a slice or
+// a map takes null too. A type that it can't describe takes any value.
+func typeSchema(t reflect.Type) map[string]any {
+	described := map[string]any{}
+	if t == nil {
+		return described
+	}
+	own := map[reflect.Type]*jsonschema.Schema{}
+	writesOwnJSON(t, own, map[reflect.Type]bool{})
+	inferred, err := jsonschema.ForType(t, &jsonschema.ForOptions{IgnoreInvalidTypes: true, TypeSchemas: own})
+	if err != nil {
+		return described
+	}
+	if remarshal(inferred, &described) != nil {
+		return map[string]any{}
+	}
+
+	return described
+}
+
+var (
+	jsonMarshaler   = reflect.TypeFor[json.Marshaler]()
+	jsonMarshalerTo = reflect.TypeFor[json.MarshalerTo]()
+	textMarshaler   = reflect.TypeFor[encoding.TextMarshaler]()
+)
+
+// The JSON Schema package reads a struct's fields, where a type that writes its own JSON knows its shape alone, so such
+// a type takes any value, but for the framework's decimal, which writes a string such as "19.99", and the types that
+// the package knows.
+func writesOwnJSON(t reflect.Type, own map[reflect.Type]*jsonschema.Schema, seen map[reflect.Type]bool) {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if seen[t] || t == reflect.TypeFor[time.Time]() {
+		return
+	}
+	seen[t] = true
+	if t == reflect.TypeFor[numeric.Decimal]() {
+		own[t] = &jsonschema.Schema{Type: "string"}
+		return
+	}
+	for _, marshaler := range []reflect.Type{jsonMarshaler, jsonMarshalerTo, textMarshaler} {
+		if t.Implements(marshaler) || reflect.PointerTo(t).Implements(marshaler) {
+			// Every type by name, null among them, since the package narrows an empty schema to null for a pointer.
+			own[t] = &jsonschema.Schema{Types: []string{"null", "boolean", "object", "array", "number", "string"}}
+			return
+		}
+	}
+	switch t.Kind() {
+	case reflect.Struct:
+		for i := range t.NumField() {
+			if field := t.Field(i); field.IsExported() {
+				writesOwnJSON(field.Type, own, seen)
+			}
+		}
+	case reflect.Slice, reflect.Array, reflect.Map:
+		writesOwnJSON(t.Elem(), own, seen)
+	}
+}

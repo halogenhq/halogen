@@ -158,7 +158,7 @@ func (t *sourceTable) check(c SourceCapabilities) error {
 }
 
 func (t *sourceTable) tableFor(ctx context.Context) (*userTable, error) {
-	return userTables(ctx, tableView{viewerOf(ctx, t.users), &t.list})
+	return userTables(ctx, tableView{viewer: viewerOf(ctx, t.users), table: &t.list})
 }
 
 func (t *sourceTable) declaredFor(ctx context.Context, slug string) (schema.Resource, error) {

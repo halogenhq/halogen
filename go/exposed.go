@@ -1,0 +1,506 @@
+package halogen
+
+import (
+	"bytes"
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+
+	"go.laravel.com/db"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/httpapi"
+	"halogenhq.dev/halogen/schema"
+)
+
+// A page that a program reads holds 50 records at most, whatever the list offers (D49).
+const maxExposedPage = 50
+
+// exposed is a resource as one interface opens it to a program that acts as the request's user: the pages' own reads
+// and writes, with their policies, scope, hidden fields, rules and hooks, narrowed to what the resource's exposure
+// opens and without the fields that it keeps out. There is no second write path.
+type exposed struct {
+	panel    *panel
+	resource *resource
+	at       bind.Interface
+}
+
+func (e exposed) exposure() bind.Exposure {
+	return e.resource.exposures[e.at]
+}
+
+func (e exposed) pages() *resourcePages {
+	return (&resourcePages{panel: e.panel, resource: e.resource}).reading()
+}
+
+type withoutFieldsKey struct{}
+
+type withheldColumns struct {
+	slug, columns string
+}
+
+// within narrows the resource's table on the request by the columns that the exposure keeps out, so that no search,
+// filter, sort, group or summary reaches them.
+func (e exposed) within(r *web.Request) *web.Request {
+	excluded := e.exposure().ExcludedFields
+	if len(excluded) == 0 {
+		return r
+	}
+	columns := strings.Join(slices.Sorted(slices.Values(excluded)), ",")
+
+	return r.WithContext(context.WithValue(r.Context(), withoutFieldsKey{}, withheldColumns{e.resource.labels.Slug, columns}))
+}
+
+func (r *resource) withoutFields(ctx context.Context) string {
+	withheld, ok := ctx.Value(withoutFieldsKey{}).(withheldColumns)
+	if !ok || withheld.slug != r.labels.Slug {
+		return ""
+	}
+
+	return withheld.columns
+}
+
+// A program reads none of the members that the pages keep for themselves, such as $title, nor a column that the
+// exposure keeps out.
+func (e exposed) shaped(record schema.ResourceRecord) schema.ResourceRecord {
+	maps.DeleteFunc(record, func(name string, _ jsontext.Value) bool {
+		return strings.HasPrefix(name, "$") || e.exposure().Excludes(name)
+	})
+
+	return record
+}
+
+// listQuery checks a program's query string against the list as the user sees it, where the pages' own drop what they
+// don't know: a program learns what it asked for that the records don't have. A program reads what it asks for, with
+// none of the tab, the group and the filters that the list opens with. It answers the query and whether the program
+// asked for the summaries.
+func (e exposed) listQuery(r *web.Request, list *bind.Table) (schema.TableQuery, bool, error) {
+	return e.clientQuery(list, r.URL.Query())
+}
+
+func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQuery, bool, error) {
+	text := func(name string) string { return strings.TrimSpace(asked.Get(name)) }
+	var invalid validation.Errors
+	kept := url.Values{}
+	if read := text("read"); read != "" {
+		if slices.ContainsFunc(list.Tabs, func(tab bind.Tab) bool { return tab.Name == read }) {
+			kept.Set("tab", read)
+		} else {
+			invalid.Add("read", fmt.Sprintf("`%s` isn't a tab of these records' list.", read))
+		}
+	}
+	// An empty group= and an empty filter[] stand for the list's default group and default filters.
+	kept.Set("group", "")
+	kept.Set("filter[]", "")
+	if group := text("group"); group != "" {
+		name := strings.TrimLeft(group, "-")
+		if slices.ContainsFunc(list.Groups, func(offered bind.Group) bool { return offered.Name == name }) {
+			kept.Set("group", group)
+		} else {
+			invalid.Add("group", fmt.Sprintf("These records can't be grouped by `%s`.", group))
+		}
+	}
+	if search := text("search"); search != "" {
+		if len(list.Searchable)+len(list.SearchRelated) > 0 || list.SearchQuery != nil {
+			kept.Set("search", search)
+		} else {
+			invalid.Add("search", "These records can't be searched.")
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(asked)) {
+		name, ok := filterName(key)
+		if !ok {
+			continue
+		}
+		if !slices.ContainsFunc(list.Filters, func(filter bind.Filter) bool { return filter.Name == name }) {
+			invalid.Add("filters."+name, fmt.Sprintf("`%s` isn't a filter of these records.", name))
+			continue
+		}
+		for _, value := range asked[key] {
+			if strings.TrimSpace(value) != "" {
+				kept.Add(key, value)
+			}
+		}
+	}
+	if sort := text("sort"); sort != "" {
+		for level := range strings.SplitSeq(sort, ",") {
+			if name := strings.TrimLeft(strings.TrimSpace(level), "-"); !slices.Contains(list.Sortable, name) {
+				invalid.Add("sort", fmt.Sprintf("These records can't be sorted by `%s`.", name))
+			}
+		}
+		kept.Set("sort", sort)
+	}
+	for _, name := range []string{"cursor", "page"} {
+		if value := text(name); value != "" {
+			kept.Set(name, value)
+		}
+	}
+	size := exposedPageSize(list.PageSizes, text("per_page"))
+	kept.Set("per_page", strconv.Itoa(size))
+	if len(invalid) > 0 {
+		return schema.TableQuery{}, false, &web.InputError{Fields: invalid}
+	}
+	query := bind.ParseQuery(kept.Encode(), list)
+	if !kept.Has("tab") {
+		query.Tab = nil
+	}
+	query.PerPage = new(int64(min(size, maxExposedPage)))
+	summaries := text("summaries") == "true" || text("summaries") == "1"
+
+	return query, summaries, nil
+}
+
+// filter[status] and filter[status][] name the filter status.
+func filterName(key string) (string, bool) {
+	rest, ok := strings.CutPrefix(key, "filter[")
+	if !ok {
+		return "", false
+	}
+	name, _, ok := strings.Cut(rest, "]")
+
+	return name, ok && name != ""
+}
+
+// The largest size that the list offers within what the program asked for and the page's bound, or else its smallest.
+func exposedPageSize(offered []int, asked string) int {
+	sizes := slices.DeleteFunc(slices.Clone(offered), func(size int) bool { return size <= 0 })
+	if len(sizes) == 0 {
+		return maxExposedPage
+	}
+	wanted, err := strconv.Atoi(asked)
+	if err != nil {
+		wanted = sizes[0]
+	}
+	wanted = min(max(wanted, 1), maxExposedPage)
+	fitting := slices.DeleteFunc(slices.Clone(sizes), func(size int) bool { return size > wanted })
+	if len(fitting) == 0 {
+		return slices.Min(sizes)
+	}
+
+	return slices.Max(fitting)
+}
+
+// page answers a page of the records as the list's paginator writes it, with the groups beside it for a grouped list
+// and the summaries for a program that asked.
+func (e exposed) page(r *web.Request) (map[string]any, error) {
+	r = e.within(r)
+	seen, err := e.resource.tableFor(r)
+	if err != nil {
+		return nil, err
+	}
+	query, summaries, err := e.listQuery(r, seen.list)
+	if err != nil {
+		return nil, err
+	}
+	listing, err := e.resource.listRecords(r, query)
+	if err != nil {
+		return nil, err
+	}
+	page, err := asObject(listing.Records)
+	if err != nil {
+		return nil, err
+	}
+	var rows []schema.ResourceRecord
+	if err := remarshal(page["data"], &rows); err != nil {
+		return nil, err
+	}
+	shown := make([]schema.ResourceRecord, 0, len(rows))
+	for i, row := range rows {
+		if e.exposure().Represent == nil || i >= len(listing.Rows) {
+			shown = append(shown, e.shaped(row))
+			continue
+		}
+		// A record that the user may list but not view is left out of the page.
+		represented, err := e.represented(r, listing.Rows[i])
+		if web.StatusOf(err) == http.StatusForbidden || web.StatusOf(err) == http.StatusNotFound {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		shown = append(shown, e.shaped(represented))
+	}
+	page["data"] = shown
+	if query.Group != nil {
+		groups, err := e.resource.recordGroups(r, query, listing.Rows)
+		if err != nil {
+			return nil, err
+		}
+		page["groups"] = groups
+	}
+	if summaries {
+		ofPage, err := e.resource.pageSummaries(r, query, listing)
+		if err != nil {
+			return nil, err
+		}
+		all, err := e.resource.allSummaries(r, query)
+		if err != nil {
+			return nil, err
+		}
+		page["summaries"] = nil
+		if len(all) > 0 {
+			page["summaries"] = map[string]schema.ColumnSummaries{"page": ofPage, "all": all}
+		}
+	}
+
+	return page, nil
+}
+
+func asObject(value any) (map[string]any, error) {
+	object := map[string]any{}
+
+	return object, remarshal(value, &object)
+}
+
+func remarshal(value, into any) error {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+
+	return json.Unmarshal(encoded, into)
+}
+
+// exposedRecord is a record as a program reads it, with its entity tag over the version that its edit page carries.
+type exposedRecord struct {
+	key        string
+	attributes schema.ResourceRecord
+	etag       string
+}
+
+// read answers the record as its View page shows it, or as the exposure's representation builds it.
+func (e exposed) read(r *web.Request, key string) (exposedRecord, error) {
+	r = e.within(r)
+	record, err := e.resource.find(r, key)
+	if err != nil {
+		return exposedRecord{}, err
+	}
+	pg := e.pages()
+	if err := pg.authorize(r, schema.RecordAbilityView, record); err != nil {
+		return exposedRecord{}, err
+	}
+	var attributes schema.ResourceRecord
+	if e.exposure().Represent != nil {
+		attributes, err = e.represented(r, record)
+	} else {
+		var view schema.RecordView
+		view, err = pg.recordViewOf(r, record)
+		attributes = view.Record
+	}
+	if err != nil {
+		return exposedRecord{}, err
+	}
+	// The version is the entity tag, which the answer carries beside the attributes.
+	delete(attributes, "version")
+	routeKey, err := e.resource.routeKeyOf(record)
+	if err != nil {
+		return exposedRecord{}, err
+	}
+	version, err := e.resource.formVersion(r, record)
+	if err != nil {
+		return exposedRecord{}, err
+	}
+	etag, err := httpapi.ETag(routeKey, version)
+
+	return exposedRecord{key: routeKey, attributes: e.shaped(attributes), etag: etag}, err
+}
+
+// The host's value holds the record whole, so the names that the user may not see in the panel are taken out of it,
+// which a record that the user may not view is refused.
+func (e exposed) represented(r *web.Request, record any) (schema.ResourceRecord, error) {
+	if err := e.pages().authorize(r, schema.RecordAbilityView, record); err != nil {
+		return nil, err
+	}
+	var represented schema.ResourceRecord
+	if err := remarshal(e.exposure().Represent(record), &represented); err != nil {
+		return nil, err
+	}
+	access, err := e.resource.fieldAccess(r)
+	if err != nil {
+		return nil, err
+	}
+	seen, err := e.resource.tableFor(r)
+	if err != nil {
+		return nil, err
+	}
+	maps.DeleteFunc(represented, func(name string, _ jsontext.Value) bool {
+		return access.IsHidden(name) || slices.Contains(seen.hidden, name)
+	})
+
+	return represented, nil
+}
+
+// writeBody reads a write's body as the form's values: through the exposure's input, or as it is. A value that the
+// write doesn't take is refused by its name, whether the body sent it or the input's function set it, so an input
+// writes no field that the access leaves out or that the user may not write.
+func (e exposed) writeBody(r *web.Request, takes map[string]any) (map[string]any, error) {
+	body, err := requestJSON(r)
+	if err != nil {
+		return nil, err
+	}
+	var values map[string]any
+	if input := e.exposure().Input; input != nil {
+		filled, err := input(body, e.resource.inputFor)
+		if err != nil {
+			return nil, &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{"The body isn't the input that this write takes: " + err.Error()}}}}
+		}
+		values = filled
+	} else if err := json.Unmarshal(body, &values); err != nil || values == nil {
+		return nil, &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{"The body must be a JSON object."}}}}
+	}
+	var invalid validation.Errors
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		if _, ok := takes[name]; !ok {
+			invalid.Add(name, fmt.Sprintf("`%s` isn't a field that this write takes.", name))
+		}
+	}
+	if len(invalid) > 0 {
+		return nil, &web.InputError{Fields: invalid}
+	}
+
+	return values, nil
+}
+
+// A program's body is JSON, and an empty one is an empty object.
+func requestJSON(r *web.Request) (jsontext.Value, error) {
+	if r.Body == nil || r.Body == http.NoBody || r.ContentLength == 0 {
+		return jsontext.Value("{}"), nil
+	}
+	body, err := r.JSON[jsontext.Value]()
+	if err != nil || len(bytes.TrimSpace(body)) == 0 {
+		return nil, &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{"The body must be JSON."}}}}
+	}
+
+	return body, nil
+}
+
+// programRequest is the request that the panel's own write or run reads, with body as its JSON and query as its query
+// string, under the program's context and path values.
+func programRequest(ctx context.Context, r *web.Request, method string, body any, query url.Values) (*web.Request, error) {
+	if body == nil {
+		body = map[string]any{}
+	}
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	request := r.Clone(ctx)
+	request.Method = method
+	request.Body, request.ContentLength = io.NopCloser(bytes.NewReader(encoded)), int64(len(encoded))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Accept", "application/json")
+	request.URL.RawQuery = query.Encode()
+
+	return builtRequest(request), nil
+}
+
+// create writes a record through the create page's path, and answers its route key.
+func (e exposed) create(r *web.Request) (string, error) {
+	r = e.within(r)
+	write, requires, err := e.writeSchema(r, schema.OperationCreate)
+	if err != nil {
+		return "", err
+	}
+	if len(requires) > 0 {
+		return "", &web.InputError{Fields: validation.Errors{{Field: "", Messages: []string{fmt.Sprintf("A record can't be created here: it requires %s, which only the panel's pages fill.", strings.Join(requires, ", "))}}}}
+	}
+	values, err := e.writeBody(r, write.properties)
+	if err != nil {
+		return "", err
+	}
+	pg := e.pages()
+	writes, err := pg.writes(r, nil, "")
+	if err != nil {
+		return "", err
+	}
+	written, err := programRequest(r.Context(), r, http.MethodPost, values, nil)
+	if err != nil {
+		return "", err
+	}
+	var record any
+	err = pg.transaction(written, func(written *web.Request) error {
+		record, err = writes.store(written)
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+
+	return e.resource.routeKeyOf(record)
+}
+
+// update saves the fields that the program sent alone, as a section of the edit page saves, over version, which the
+// save compares with the record that it locks.
+func (e exposed) update(r *web.Request, record any, version string) error {
+	r = e.within(r)
+	write, _, err := e.writeSchema(r, schema.OperationEdit)
+	if err != nil {
+		return err
+	}
+	values, err := e.writeBody(r, write.properties)
+	if err != nil {
+		return err
+	}
+	if version != "" {
+		values["version"] = version
+	}
+	pg := e.pages()
+	writes, err := pg.writes(r, record, schema.RecordAbilityUpdate)
+	if err != nil {
+		return err
+	}
+	written, err := programRequest(context.WithValue(r.Context(), sectionKey{}, true), r, http.MethodPatch, values, nil)
+	if err != nil {
+		return err
+	}
+
+	return pg.transaction(written, func(written *web.Request) error { return writes.update(written, record) })
+}
+
+// errStale is a write whose record changed since the version that the program read.
+var errStale = errors.New("halogen: the record changed since its version was read")
+
+// delete runs the Delete action's write on the record, locked and compared with version unless it is empty.
+func (e exposed) delete(r *web.Request, record any, version string) error {
+	pg := e.pages()
+	if err := pg.refuseReadOnly(r, "delete", runRecord); err != nil {
+		return err
+	}
+	writes, err := pg.writes(r, record, schema.RecordAbilityDelete)
+	if err != nil {
+		return err
+	}
+	if action, ok := pg.recordAction("delete"); ok && action.Builtin == bind.BuiltinDelete {
+		r = replacingWrite(r, replacedWrite{delete: action.Delete})
+	}
+
+	return db.Transaction(r, func(ctx context.Context) error {
+		tx := r.WithContext(ctx)
+		if version != "" {
+			current, err := e.resource.lockRecord(tx, record)
+			if err != nil {
+				return err
+			}
+			held, err := e.resource.formVersion(tx, current)
+			if err != nil {
+				return err
+			}
+			if held.String() != version {
+				return errStale
+			}
+			record = current
+		}
+		return pg.deleteLocked(tx, writes, record)
+	})
+}

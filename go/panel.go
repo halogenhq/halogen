@@ -44,24 +44,26 @@ func (p *Panel[U]) declared() any { return p.engine }
 
 // The panel as it boots and serves, compiled once: only its setters, on Panel, know the type of its users.
 type panel struct {
-	users                 users.Users
-	jobs                  panelJobs
-	accounts              *accountflows.Accounts
-	activity              panelActivity
-	discussions           panelDiscussions
-	collaboration         panelCollaboration
-	palette               searchPalette
-	grants                []func(ctx context.Context, user auth.Authenticatable, ability PolicyAbility) (*bool, error)
-	resourcesFuncs        []func(resource any, additions *resourceAdditions) *resourceAdditions
-	additions             map[*resource]*boundAdditions
-	presets               []*Theme
-	id                    string
-	path                  string
-	brandName             string
-	loginField            string
-	userName              func(user auth.Authenticatable) string
-	access                users.Check
-	decided               func(ctx context.Context, user string) (struct{}, error)
+	users          users.Users
+	jobs           panelJobs
+	accounts       *accountflows.Accounts
+	activity       panelActivity
+	discussions    panelDiscussions
+	collaboration  panelCollaboration
+	palette        searchPalette
+	grants         []func(ctx context.Context, user auth.Authenticatable, ability PolicyAbility) (*bool, error)
+	resourcesFuncs []func(resource any, additions *resourceAdditions) *resourceAdditions
+	additions      map[*resource]*boundAdditions
+	presets        []*Theme
+	id             string
+	path           string
+	brandName      string
+	loginField     string
+	userName       func(user auth.Authenticatable) string
+	access         users.Check
+	decided        func(ctx context.Context, user string) (struct{}, error)
+	// A panel without UI serves its MCP server, its API and its probe alone.
+	withoutUI             bool
 	renderer              Renderer
 	rendererBundle        RendererBundle
 	resources             []*resource
@@ -338,6 +340,9 @@ func (p *panel) register(app *laravel.Registrar) error {
 	if p.discussions.store != nil {
 		p.jobs.registerDiscussionEmail(app)
 	}
+	if p.withoutUI {
+		return p.registerWithoutUI(app)
+	}
 	if err := p.registerAssets(app); err != nil {
 		return err
 	}
@@ -371,9 +376,29 @@ func (p *panel) register(app *laravel.Registrar) error {
 	return p.bootExtensions()
 }
 
+// A panel without UI registers no asset, view or stack of pages: its routes are its probe's, its MCP server's and its
+// API's.
+func (p *panel) registerWithoutUI(app *laravel.Registrar) error {
+	if p.brandName == "" {
+		p.brandName = app.Config().App.Name
+	}
+	app.Bare(func(route *routing.Router, _ *config.Config) {
+		route = p.mounted(route)
+		p.readinessRoute(route)
+		p.aiRoutes(route)
+		p.apiRoutes(route)
+	})
+	p.listenForActivity(app)
+	p.schedulePrune(app)
+
+	return p.bootExtensions()
+}
+
 // An application lists its panels alone, so each one adds what it is drawn and kept with.
 func (p *panel) registerPackages(app *laravel.Registrar) error {
-	app.Packages(p.renderer)
+	if p.renderer != nil {
+		app.Packages(p.renderer)
+	}
 	for _, store := range []any{p.notifications.store, p.discussions.given} {
 		pkg, ok := store.(laravel.Package)
 		if !ok {
@@ -401,9 +426,10 @@ func (p *panel) problems() []error {
 	if p.access == nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel has no access ability: pass NewPanel the ability that lets its users in", p.id))
 	}
-	if p.renderer == nil {
+	if p.renderer == nil && !p.withoutUI {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel has no renderer: set one with Renderer", p.id))
 	}
+	problems = append(problems, p.uiProblems()...)
 	problems = append(problems, p.tenancyProblems()...)
 	problems = append(problems, p.setterProblems()...)
 	problems = append(problems, p.layoutProblems()...)
