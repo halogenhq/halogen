@@ -22,7 +22,7 @@ In the products resource, a [`TextInput`](../forms/text-input.md) edits the stoc
 
 Press `Enter` or leave the input to save a change, and press `Escape` to restore the loaded value. Clearing a nullable input writes `null`.
 
-**Binds to:** a text field or a number, `numeric.Decimal` included, and named types of either. A pointer makes the value nullable. A number, a decimal too, takes a number input.
+**Binds to:** a text field or a number, `numeric.Decimal` included, and named types of either. A pointer makes the value nullable. An integer or a float takes a number input. A decimal takes text with a decimal keyboard, so that its digits reach the server exactly.
 
 **Checked at boot:** the field's type against the column's setters. `Email()` on the stock column fails the boot:
 
@@ -69,7 +69,7 @@ The [shared column setters](https://pkg.go.dev/halogenhq.dev/halogen/table#TextI
 
 ### Keyboard mode [#input_mode]
 
-On the optional phone column, `schema.InputModeTel` asks for a telephone keyboard. The form still decides which numbers it accepts.
+On the optional phone column, `schema.InputModeTel` asks for a telephone keyboard. The form still decides which numbers it accepts. A decimal column asks for `schema.InputModeDecimal` unless you set another.
 
 ::include[../../../go/examples/shop/docs/tables/text-input-column/admin/customers.go#tables/text-input-column/5]{meta='title="admin/customers.go"'}
 
@@ -95,7 +95,9 @@ The texts around a value take words or a [catalog label](../panels/languages.md#
 
 ### Prefix
 
-`Prefix("$")` places a dollar sign before a product's price. The input submits the amount alone.
+`Prefix("$")` places a dollar sign before a product's price. The `9rem` input submits the amount alone.
+
+::include[../../../go/examples/shop/docs/tables/text-input-column/admin/products.go#tables/text-input-column/7]{meta='title="admin/products.go"'}
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#TextInputColumn.Prefix)
 

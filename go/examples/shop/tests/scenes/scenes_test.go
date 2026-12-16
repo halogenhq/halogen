@@ -463,6 +463,11 @@ var scenes = map[string]func() resource{
 			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Phone).Tel()) }).
 			Table(func(c *models.Customer) *table.Table { return table.New(textinputcolumn.Phone(c)) })
 	},
+	"tables/text-input-column/7": func() resource {
+		return products().
+			Form(func(p *models.Product) *form.Form { return form.New(form.NewTextInput(&p.Price)) }).
+			Table(func(p *models.Product) *table.Table { return table.New(textinputcolumn.Price(p)) })
+	},
 	"tables/text-input-column/8": func() resource {
 		return customers().
 			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Email).Email()) }).
