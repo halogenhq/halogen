@@ -29,8 +29,6 @@ allow = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# Laravel 0.4 until its tag (P75).
-allow-git = ["https://github.com/laravel/rust-framework"]
 
 [bans]
 multiple-versions = "warn"
