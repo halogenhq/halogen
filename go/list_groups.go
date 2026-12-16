@@ -3,7 +3,6 @@ package halogen
 import (
 	"context"
 	"net/http"
-	"reflect"
 
 	"go.laravel.com/web"
 
@@ -27,7 +26,7 @@ func (r *Resource[M, U]) recordGroups(ctx context.Context, query schema.TableQue
 	if !ok {
 		return schema.Null[[]schema.RecordGroup](), nil
 	}
-	groups, err := group.RecordGroups(ctx, wire.NewWriter(reflect.TypeFor[M]()), rows)
+	groups, err := group.RecordGroups(ctx, wire.NewWriter(), rows)
 	if err != nil {
 		return schema.Nullable[[]schema.RecordGroup]{}, err
 	}

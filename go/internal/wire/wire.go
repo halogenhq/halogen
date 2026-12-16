@@ -24,8 +24,12 @@ const (
 // Record returns every attribute of record's JSON. A large key is the same
 // text that the record's URLs and abilities name (D1).
 func Record(record any) (schema.ResourceRecord, error) {
-	attributes, err := decoded(record)
+	encoded, err := json.Marshal(record)
 	if err != nil {
+		return nil, err
+	}
+	var attributes schema.ResourceRecord
+	if err := json.Unmarshal(encoded, &attributes); err != nil {
 		return nil, err
 	}
 	for column, value := range attributes {
@@ -35,16 +39,6 @@ func Record(record any) (schema.ResourceRecord, error) {
 	}
 
 	return attributes, nil
-}
-
-func decoded(record any) (schema.ResourceRecord, error) {
-	encoded, err := json.Marshal(record)
-	if err != nil {
-		return nil, err
-	}
-	var attributes schema.ResourceRecord
-
-	return attributes, json.Unmarshal(encoded, &attributes)
 }
 
 // Value returns value, as the json package wrote it, with each integer past

@@ -70,7 +70,7 @@ func TestRelationshipColumnsShowTheirRelatedRecordsValues(t *testing.T) {
 	}
 
 	record := &newsroom{Name: "Desk", StoriesExists: new(true)}
-	writer := wire.NewWriter(reflect.TypeFor[newsroom]())
+	writer := wire.NewWriter()
 	row, err := writer.Attributes(record, []string{"name"})
 	if err != nil {
 		t.Fatal(err)

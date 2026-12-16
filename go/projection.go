@@ -2,7 +2,6 @@ package halogen
 
 import (
 	"encoding/json/v2"
-	"reflect"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/wire"
@@ -41,7 +40,6 @@ func (r *Resource[M, U]) whole(record *M, attributes schema.ResourceRecord) (sch
 // rowWriter writes a page of a list's records from the columns that the
 // list shows, or from every column when whole is set.
 type rowWriter struct {
-	model   reflect.Type
 	list    *bind.Table
 	columns []string
 	whole   bool
@@ -55,7 +53,7 @@ func (w rowWriter) write(paginator json.Marshaler, records []any) (schema.Record
 	if err != nil {
 		return schema.Records{}, err
 	}
-	writer := wire.NewWriter(w.model)
+	writer := wire.NewWriter()
 	for i := range rows {
 		if rows[i], err = w.row(writer, records[i]); err != nil {
 			return schema.Records{}, err

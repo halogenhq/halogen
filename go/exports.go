@@ -254,10 +254,14 @@ func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys 
 				yield(nil, err)
 				return
 			}
-			writer := wire.NewNumberWriter(reflect.TypeFor[M]())
-			byKey := map[string]int{}
+			writer := wire.NewNumberWriter()
+			byKey := make(map[string]int, len(records))
+			rows := make([]schema.ResourceRecord, len(records))
 			for i := range records {
 				key, err := writer.Attribute(&records[i], r.keyColumn)
+				if err == nil {
+					rows[i], err = exportRow(writer, list, r.export.Columns, &records[i], names)
+				}
 				if err != nil {
 					yield(nil, err)
 					return
@@ -266,28 +270,32 @@ func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys 
 			}
 			for _, key := range chunk {
 				i, ok := byKey[fmt.Sprint(key)]
-				if !ok {
-					continue
-				}
-				row, err := writer.Attributes(&records[i], names)
-				if err == nil {
-					err = list.Row(writer, &records[i], row)
-				}
-				for _, column := range r.export.Columns {
-					if err == nil && column.Relation != "" && slices.Contains(names, column.Name) {
-						row[column.Name], err = writer.Related(&records[i], column.Relation, column.Column)
-					}
-				}
-				if err != nil {
-					yield(nil, err)
-					return
-				}
-				if !yield(sheet.Cells(&records[i], row, zone), nil) {
+				if ok && !yield(sheet.Cells(&records[i], rows[i], zone), nil) {
 					return
 				}
 			}
 		}
 	}
+}
+
+func exportRow(writer *wire.Writer, list *bind.Table, columns []bind.ExportColumn, record any, names []string) (schema.ResourceRecord, error) {
+	row, err := writer.Attributes(record, names)
+	if err != nil {
+		return nil, err
+	}
+	if err := list.Row(writer, record, row); err != nil {
+		return nil, err
+	}
+	for _, column := range columns {
+		if column.Relation == "" || !slices.Contains(names, column.Name) {
+			continue
+		}
+		if row[column.Name], err = writer.Related(record, column.Relation, column.Column); err != nil {
+			return nil, err
+		}
+	}
+
+	return row, nil
 }
 
 func keyOf(value jsontext.Value) string {

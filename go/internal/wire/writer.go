@@ -4,53 +4,44 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"reflect"
+	"errors"
 
 	"halogenhq.dev/halogen/schema"
 )
 
-// Writer writes the attributes of a page's records, pointers to structs of
-// one type, each as the record's own JSON holds it and no other, so that a
-// column that the page doesn't show is never encoded. It isn't safe for
-// concurrent use, and an error ends it.
+// Writer writes the attributes of a page's records, each a pointer, as the
+// record's own JSON holds them. It encodes each record once and keeps the
+// members that it was asked for, so a record that changes needs a writer of
+// its own. It isn't safe for concurrent use.
 type Writer struct {
-	encoder *encoder
+	// names are the members asked for so far. A page asks the same of each
+	// record, so only its first is encoded again for a name that comes later.
+	names map[string]bool
 	// numbers is whether an integer past JavaScript's exact ones stays a number.
 	numbers bool
-	out     bytes.Buffer
-	json    *jsontext.Encoder
-	// The members of the last record whose type only writes its whole JSON.
-	of  any
-	all schema.ResourceRecord
+	encoded bytes.Buffer
+	// The last record, and those of its members that names names.
+	record  any
+	members schema.ResourceRecord
 }
 
-// NewWriter returns a writer of records of type t for the browser.
-func NewWriter(t reflect.Type) *Writer {
-	w := &Writer{encoder: encoderOf(t)}
-	w.json = jsontext.NewEncoder(&w.out)
-
-	return w
-}
+// NewWriter returns a writer for the browser.
+func NewWriter() *Writer { return &Writer{names: map[string]bool{}} }
 
 // NewNumberWriter returns a writer whose integers are all numbers, as a file
 // holds them.
-func NewNumberWriter(t reflect.Type) *Writer {
-	w := NewWriter(t)
-	w.numbers = true
-
-	return w
-}
+func NewNumberWriter() *Writer { return &Writer{names: map[string]bool{}, numbers: true} }
 
 // Attributes returns the attributes of record that names name, without those
 // that its JSON doesn't hold.
 func (w *Writer) Attributes(record any, names []string) (schema.ResourceRecord, error) {
+	members, err := w.read(record, names...)
+	if err != nil {
+		return nil, err
+	}
 	attributes := make(schema.ResourceRecord, len(names))
 	for _, name := range names {
-		value, err := w.Attribute(record, name)
-		if err != nil {
-			return nil, err
-		}
-		if value != nil {
+		if value, ok := members[name]; ok {
 			attributes[name] = value
 		}
 	}
@@ -61,112 +52,81 @@ func (w *Writer) Attributes(record any, names []string) (schema.ResourceRecord, 
 // Attribute returns the attribute of record that name names, or nil when its
 // JSON doesn't hold it.
 func (w *Writer) Attribute(record any, name string) (jsontext.Value, error) {
-	return w.attribute(w.encoder, reflect.ValueOf(record).Elem(), name)
-}
+	members, err := w.read(record, name)
 
-func (w *Writer) attribute(encoder *encoder, record reflect.Value, name string) (jsontext.Value, error) {
-	if encoder.whole {
-		all, err := w.members(record)
-		return all[name], err
-	}
-	field, ok := encoder.fields[name]
-	if !ok {
-		return nil, nil
-	}
-	value, err := record.FieldByIndexErr(field.index)
-	if err != nil || field.omitZero && value.IsZero() {
-		// The record embeds a nil struct, or leaves the field out.
-		return nil, nil
-	}
-	if field.alone != nil {
-		alone := reflect.New(field.alone).Elem()
-		alone.Field(0).Set(value)
-		all, err := w.members(alone)
-		return all[name], err
-	}
-
-	return w.written(field, value)
-}
-
-func (w *Writer) written(field field, value reflect.Value) (jsontext.Value, error) {
-	start := w.out.Len()
-	if err := field.write(w, value); err != nil {
-		return nil, err
-	}
-	// The encoder ends each value with a newline.
-	end := w.out.Len() - 1
-	written := jsontext.Value(w.out.Bytes()[start:end:end])
-	if field.token || w.numbers {
-		return written, nil
-	}
-
-	return Value(written)
-}
-
-func (w *Writer) members(record reflect.Value) (schema.ResourceRecord, error) {
-	of := record.Addr().Interface()
-	if w.of == of {
-		return w.all, nil
-	}
-	read := Record
-	if w.numbers {
-		read = decoded
-	}
-	all, err := read(of)
-	if err != nil {
-		return nil, err
-	}
-	w.of, w.all = of, all
-
-	return all, nil
+	return members[name], err
 }
 
 // Related returns the value of column of the record that relation, a
 // relationship of record by its name in JSON, relates to it, a list of the
 // values when it relates many, and null when it relates none.
 func (w *Writer) Related(record any, relation, column string) (jsontext.Value, error) {
-	field, ok := w.encoder.fields[relation]
-	if !ok || !field.related {
-		related, err := w.Attribute(record, relation)
-		if err != nil {
-			return nil, err
-		}
-		return valuesOf(related, column), nil
-	}
-	related, err := reflect.ValueOf(record).Elem().FieldByIndexErr(field.index)
-	if err != nil || field.omitZero && related.IsZero() {
-		return null, nil
-	}
-	if related = reflect.Indirect(related); related.Kind() != reflect.Slice {
-		value, err := w.valueOf(related, column)
-		if value == nil {
-			value = null
-		}
-		return value, err
-	}
-	values := make([]jsontext.Value, 0, related.Len())
-	for i := range related.Len() {
-		value, err := w.valueOf(reflect.Indirect(related.Index(i)), column)
-		if err != nil {
-			return nil, err
-		}
-		if value != nil {
-			values = append(values, value)
-		}
+	related, err := w.Attribute(record, relation)
+	if err != nil {
+		return nil, err
 	}
 
-	return json.Marshal(values)
+	return valuesOf(related, column), nil
 }
 
-var null = jsontext.Value("null")
+func (w *Writer) read(record any, names ...string) (schema.ResourceRecord, error) {
+	for _, name := range names {
+		if !w.names[name] {
+			w.names[name], w.record = true, nil
+		}
+	}
+	if w.record == record {
+		return w.members, nil
+	}
+	w.encoded.Reset()
+	if err := json.MarshalWrite(&w.encoded, record); err != nil {
+		return nil, err
+	}
+	members, err := w.pick(jsontext.NewDecoder(&w.encoded))
+	if err != nil {
+		return nil, err
+	}
+	w.record, w.members = record, members
 
-// valueOf reads a related record, the zero Value for a nil pointer's.
-func (w *Writer) valueOf(related reflect.Value, column string) (jsontext.Value, error) {
-	if !related.IsValid() {
-		return nil, nil
+	return members, nil
+}
+
+func (w *Writer) pick(decoder *jsontext.Decoder) (schema.ResourceRecord, error) {
+	start, err := decoder.ReadToken()
+	if err != nil {
+		return nil, err
+	}
+	if start.Kind() != '{' {
+		return nil, errors.New("a record's JSON is not an object of its attributes")
+	}
+	members := make(schema.ResourceRecord, len(w.names))
+	for decoder.PeekKind() != '}' {
+		token, err := decoder.ReadToken()
+		if err != nil {
+			return nil, err
+		}
+		name := token.String()
+		if !w.names[name] {
+			if err := decoder.SkipValue(); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		value, err := decoder.ReadValue()
+		if err != nil {
+			return nil, err
+		}
+		// The next record takes the buffer that holds it.
+		value = value.Clone()
+		if !w.numbers {
+			if value, err = Value(value); err != nil {
+				return nil, err
+			}
+		}
+		members[name] = value
 	}
 
-	return w.attribute(encoderOf(related.Type()), related, column)
+	return members, nil
 }
 
 func valuesOf(related jsontext.Value, column string) jsontext.Value {
@@ -192,5 +152,5 @@ func valuesOf(related jsontext.Value, column string) jsontext.Value {
 		}
 	}
 
-	return null
+	return jsontext.Value("null")
 }

@@ -99,7 +99,7 @@ Every way in ends at the same checks: the panel's ability, then the second facto
 A resource over records outside a table takes a `TableSource` and a key. What its store implements decides its pages: `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`. The panel refuses to boot a page that the store can't serve.
 
 - **Every read stays in scope.** `scope(ctx)` narrows the query to the request's tenant, then by the resource's `QueryFunc`. Outside a tenant, a resource that tenants own has no records. Never query a model past it.
-- **Rows are projected** to the route key, the title and what the table or the form shows. A field that the user may not see is absent from the props, not hidden by the browser. A list's row is written by `internal/wire`'s `Writer`, which compiles the model's JSON fields once and reads only the columns it is asked for, each as the json package writes it: a value's own marshaler, the tag's options, and an integer past 2^53 - 1 as its text. Never marshal a whole record to take a few attributes of it.
+- **Rows are projected** to the route key, the title and what the table or the form shows. A field that the user may not see is absent from the props, not hidden by the browser. A list's row is written by `internal/wire`'s `Writer`, which encodes the record once with the json package, keeps the members it is asked for in one pass of a `jsontext.Decoder`, and writes an integer past 2^53 - 1 as its text. The json package alone decides what a field's tag, embedding or marshaler means: never read a model's fields by reflection to build its JSON.
 - **SQL that differs by engine** goes through `internal/dialect` with the connection's dialect. The module imports no driver.
 
 ## Validation and writes

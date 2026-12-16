@@ -205,7 +205,7 @@ func (t *SourceTable[R, U]) read(r *web.Request, query schema.TableQuery, name s
 	if read.Total != nil {
 		paginator = pagination.New(blank[:min(len(blank), asked.PerPage)], *read.Total, page).WithQueryString()
 	}
-	records, err := rowWriter{model: reflect.TypeFor[R](), list: list, columns: columns, title: t.addTitle}.write(paginator, rows)
+	records, err := rowWriter{list: list, columns: columns, title: t.addTitle}.write(paginator, rows)
 	if err != nil {
 		return recordList{}, err
 	}

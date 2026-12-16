@@ -84,7 +84,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `FormRecord::infolist` is the `InfolistAccess` of the record, beside `FormRecord::lazy_sections`.
 - **Breaking:** `Actions::to_schema_for` and `BulkActions::to_schema_for` take the `ActionsAccess` that `access(user)` returns. `schema_for(user)` does both. `GlobalSearch::table` borrows the table.
 - A table widget's schema holds the form as the user may see it, where Rust sent every field that the resource declares.
-- A list encodes only the columns that it shows, and reads a record's version from its column, where it encoded each record whole.
+- A list keeps only the columns that it shows of each record's JSON, and Rust encodes no other. A record's version is read from its column, where the whole record was hashed.
 - A page asks the policy once about each record and ability, and a record's page reads its record once. The record's abilities, the states of its actions, its sub-navigation, its relation managers and its discussion each asked.
 - **Breaking:** `FormRecord::model` in Rust is the record that the page read. `ManagesRelation::bind` borrows the owner's record, `ResourceActivityLog::activity_subject` takes the record in place of its key, and `ResourceDiscussions` has `discussion_of`.
 - Go: a list sorts and groups by a related column through a join, where the database ran a subquery for each record.

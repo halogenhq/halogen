@@ -624,7 +624,7 @@ func (r *Resource[M, U]) recordTitle(record any) (string, error) {
 	if r.titleColumn == "" {
 		return "", nil
 	}
-	value, err := wire.NewWriter(reflect.TypeFor[M]()).Attribute(record, r.titleColumn)
+	value, err := wire.NewWriter().Attribute(record, r.titleColumn)
 	if err != nil {
 		return "", err
 	}
@@ -1327,7 +1327,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 	for i := range items {
 		rows[i] = &items[i]
 	}
-	records, err := rowWriter{model: reflect.TypeFor[M](), list: list, columns: columns, whole: r.wholeRecords, title: r.addTitle}.write(paginator, rows)
+	records, err := rowWriter{list: list, columns: columns, whole: r.wholeRecords, title: r.addTitle}.write(paginator, rows)
 
 	return recordList{Records: records, scroll: scroll, Rows: rows, FilterIndicators: indicators, SearchCapped: listing.Capped, CellIcons: list.CellIcons(recordRows(records))}, err
 }
