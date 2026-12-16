@@ -34,8 +34,8 @@ type DateRangePicker struct {
 // NewDateRangePicker returns a range over the columns of start and end,
 // pointers to fields of the probe that the resource's form function
 // receives, which hold the same kind of moment. The end may not come before
-// the start, a range of columns that aren't nullable requires both, and
-// one of nullable columns requires each end while the other is filled:
+// the start, a start that isn't nullable requires both, and a range of
+// nullable columns requires each end while the other is filled:
 //
 //	form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).Label("When").MinutesStep(15)
 func NewDateRangePicker[S, E Moment](start *S, end *E) *DateRangePicker {
@@ -271,7 +271,11 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 			continue
 		}
 		columns = append(columns, column)
-		if !isNullable(column.Type) {
+		switch {
+		case isNullable(column.Type):
+		case picker == d.start:
+			d.Required()
+		default:
 			picker.Required()
 		}
 	}
@@ -294,7 +298,7 @@ func (d *DateRangePicker) bind(probe *bind.Probe) (schema.Component, []bind.Inpu
 	end.Rules = append(slices.Clone(end.Rules), endsFromStart{start: columns[0].Column, label: inputs[0].Attribute})
 	for i, input := range inputs {
 		other := inputs[1-i]
-		if isNullable(input.Field.Type) {
+		if isNullable(columns[0].Type) && isNullable(input.Field.Type) {
 			inputs[i].Rules = append(slices.Clone(input.Rules), requiredWith{other: other.Field.Column, label: other.Attribute})
 		}
 	}
