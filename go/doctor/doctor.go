@@ -67,6 +67,24 @@ type Plugin struct {
 	// Settings is checked for a plugin whose CheckSettings checks the
 	// deployment's settings at boot, and none for one without settings.
 	Settings string `json:"settings"`
+	// Advisories are the plugin directory's advisories that name its
+	// version, with halogen:doctor --advisories, and nil without it.
+	Advisories []Advisory `json:"advisories,omitzero"`
+}
+
+// Advisory is one of the plugin directory's advisories that names the
+// version of an installed plugin.
+type Advisory struct {
+	// ID is its ID in the directory, such as HALOGEN-2026-0001.
+	ID string `json:"id"`
+	// Severity is low, medium, high or critical.
+	Severity string `json:"severity"`
+	// Summary says what it lets someone do, in one sentence.
+	Summary string `json:"summary"`
+	// URL is the page that describes it.
+	URL string `json:"url"`
+	// Fixed is the first version that fixes it, or nil when none does.
+	Fixed *string `json:"fixed"`
 }
 
 // AssetModule is one of a plugin's asset modules, and the renderer whose
@@ -80,10 +98,13 @@ type AssetModule struct {
 	Renderer *string `json:"renderer"`
 }
 
-// Count returns how many problems the report holds, the panel's and its
-// resources' together.
+// Count returns how many problems the report holds, the panel's, its
+// plugins' advisories and its resources' together.
 func (r Report) Count() int {
 	count := len(r.Findings)
+	for _, plugin := range r.Plugins {
+		count += len(plugin.Advisories)
+	}
 	for _, resource := range r.Resources {
 		count += len(resource.Findings)
 	}
