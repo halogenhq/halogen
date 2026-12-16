@@ -271,6 +271,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | Navigation across the top | The portal's few pages fit in a row. | `top_navigation()` | `TopNavigation()` in `write/panel.go` | [Organize the navigation](../../../docs/rust/panels/navigation.md) |
 | A home that follows the request's tenant | The portal has no dashboard: `/write/forge` leads a writer to their drafts. | `home_url_with`, `DraftResource::url_in::<Write>(ResourcePage::Index)`; `tests/portal/login.rs` | `HomeURLFunc`; `tests/tenancy/portal_test.go` | [Build a dashboard](../../../docs/rust/widgets/dashboards.md) |
 | The magazine's pages outside the panels: its home page and its house style | The website's front door links the writers to their login and the staff to theirs, and the staff's user menu opens the house style for whoever writes. | `src/http/handlers/welcome.rs`, `style_guide.rs`; `tests/portal/login.rs`, `tests/panel/shell.rs` | `handlers/welcome`, `handlers/styleguide`, `auth.RedirectIntendedRoute("home")`; `tests/panel/routes_test.go`, `navigation_test.go` | [Run several panels](../../../docs/rust/panels/multiple-panels.md) |
+| A post on the website, and a 404 at any other address | Readers find a public post under its title's slug and its own, as `/read/forge/async-rust-in-production`, from its publication time through its last day, and the newsletter's stories link there. | `posts::show` and `fallback` in `src/routes/web.rs`; `tests/posts/website.rs` | `posts.Show` and `Fallback` in `routes/web.go`; `tests/posts/website_test.go` | [RichEditor](../../../docs/rust/forms/rich-editor.md#rich_contentrender) |
 
 ### The publisher's titles (tenants)
 
@@ -883,7 +884,6 @@ The Go column names the task that brings each row to the Go edition. These place
 - **The meetup's form whole** (T70.42): its stream with Test stream, languages, audiences, level, topics, keywords, price, reserved seats and registration's close.
 - **Schedule meetup** on a venue and **Cancel meetup** on a meetup (T70.42).
 - **The staff's time zone** as a select that searches the zones (T70.41).
-- **The website's own pages:** the public post and the page for an unknown address (T70.42).
 - **The plugin's settings checked for every panel that adds it** (T70.41).
 
 ### Not placed
