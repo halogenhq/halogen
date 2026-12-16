@@ -107,8 +107,8 @@ type Input struct {
 	// the field-options endpoint.
 	Options func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error)
 	// NarrowsFor is the user type that a relationship select's function
-	// over the related model's query takes, which the resource checks when
-	// it boots.
+	// over the related model's query takes, which the form's resource, page
+	// or dashboard checks when it boots.
 	NarrowsFor reflect.Type
 	// Holds, for a relationship select that narrows its options, reports
 	// whether each of keys is a record of base, the related resource's

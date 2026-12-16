@@ -206,6 +206,18 @@ Give the field `UniqueIn`, whose function names the model and the column that th
 
 Go takes a relationship select's model from the type of its relationship's field, as `Relationship(&s.Category, "name")` takes `models.Category`, so the model is always known. The boot checks that the panel has that model's resource, as [A page's relationship to a model without a resource](#a-pages-relationship-to-a-model-without-a-resource) shows. A select whose choices come from `OptionsFunc` or `SearchResultsFunc` reads no resource.
 
+The select's `QueryFunc` is generic over the model and the user, so Go compiles it with any pair. A resource's form, a schema page's, a record page's and a dashboard's filters check its user argument against the panel's users, on a list's items too:
+
+```text
+halogen: the settings page: its category_id field's QueryFunc narrows the options for a *Customer, but the panel's users are User: write it over *User
+```
+
+```text
+halogen: the admin panel's dashboard at "/reports": its category_id field's QueryFunc narrows the options for a *Customer, but the panel's users are User: write it over *User
+```
+
+Write the function's user argument as the panel's user type, `user *models.User`.
+
 ### An option form on a page
 
 A page offers no option form. The panel grants `CreateOptionForm` and `EditOptionForm` on a resource's form alone, so a schema page's or a record page's select shows neither, and the boot doesn't refuse them. Drop them from the page's selects, and create and edit the related records on their resource's pages.

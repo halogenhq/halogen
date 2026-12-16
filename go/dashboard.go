@@ -299,6 +299,7 @@ func (d *dashboard) boot() error {
 				problems = append(problems, fmt.Errorf("its filters can't upload files, as %s does", input.Field.Column))
 			}
 		}
+		problems = append(problems, narrowingProblems(form.Inputs, d.user)...)
 		if problem := bind.FormActionsProblem(form.Actions, "its filters"); problem != nil {
 			problems = append(problems, problem)
 		}

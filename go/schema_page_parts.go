@@ -114,6 +114,7 @@ func (pg *schemaPage) bootParts(form bind.Form) []error {
 			problems = append(problems, fmt.Errorf("its form can't have the unique rule of %s, which needs a table: name the column that it checks, as in UniqueIn(func(p *models.Product) *string { return &p.SKU }), or with UniqueInWhere in place of UniqueWhere", input.Field.Column))
 		}
 	}
+	problems = append(problems, narrowingProblems(form.Inputs, pg.user)...)
 	// A read-only form and a record page's have no route that takes their state.
 	if pg.submit == nil || pg.record != nil {
 		owner := "its read-only form"
