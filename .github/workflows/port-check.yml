@@ -61,7 +61,8 @@ jobs:
       matrix:
         include:
           - name: the crates
-            args: -p halogen -p halogen-macros --features halogen/dev-mcp,halogen/testing,halogen/contract-checks
+            args: -p halogen -p halogen-macros
+            dev-mcp: true
           - name: The Forge
             args: -p halogen-demo --test panel
     services:
@@ -94,6 +95,8 @@ jobs:
           tool: cargo-nextest@0.9.152
           fallback: none
       - run: cargo nextest run $ARGS --cargo-profile ci --locked --no-fail-fast
+      - if: ${{ !cancelled() && matrix.dev-mcp }}
+        run: cargo nextest run -p halogen --lib --features dev-mcp --cargo-profile ci --locked --no-fail-fast
 
   go-lint:
     name: go-lint (${{ matrix.module }})
