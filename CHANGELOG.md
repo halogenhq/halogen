@@ -37,6 +37,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** `lang` is one of the panel's own path segments, so no resource or page can take it as its slug.
 - **Breaking:** Go's `i18n.Translator` has no `Version`.
 - **Breaking:** the npm packages, and the Node process of server rendering, require Node 26.
+- **Breaking:** Go requires Laravel for Go 0.4, which renames its relationship calls and takes a relationship's name last. `model.Attach` takes models, and `model.AttachTo` the name and the keys.
+- **Breaking:** Go: live validation runs on Laravel's Precognition. An endpoint that `Panel.Routes` or `Panel.AuthenticatedRoutes` registers needs `.Precognitive()` for it, and a route without a form answers a Precognition request with a `400`.
+- Go: a queued action gets its input trimmed, with `null` for an empty text, as an immediate one does.
+- Go: a user whom 0.3 remembered logs in once more, since Laravel drops a remember cookie without an expiry.
 - Each entry of the npm packages has one declaration file, checked with TypeScript 7. `@halogenhq/conformance`'s are at the root of `dist`.
 - A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
 - A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
@@ -88,6 +92,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Precognition of a field in a repeater's item or a builder's block, as a wizard inside the item sends for its step, gets that field's errors. Go answered that any value was valid, and Rust left out the errors of a list and of a relationship select in the item.
 - Go: a grouped list keeps its groups together while a full-text search ranks it.
 - Go: a panel's pages stay out of the application's own SSR server, which `INERTIA_SSR` sent them to.
+- Go: the page that `make:halogen-page` writes to register a tenant adds its first member on Laravel for Go 0.4. A page that 0.3 wrote passes the user to `model.Attach`.
 
 ## [0.4.0] - 2026-12-16
 
