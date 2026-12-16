@@ -6,9 +6,10 @@
 // document swap and the sidebar left mounted, drawn by the panel's exported section and badge and styled by utilities
 // that only the demo's theme compiles; the venue form's map picker draws its map, places the venue where it is
 // clicked, gets its typed props, marks the coordinate that half a point lacks and round-trips its value through a
-// save, which the location column in the venue's card and the View page's location entry then show. The seed's meetups fall in every month. The React scenario
-// creates a venue named for the run.
-import { audit, cards, expect, openDashboard, redirectsNotice, staff, test } from './support';
+// save, which the location column in the venue's card and the View page's location entry then show; and the same picker
+// in the form of the meetups' filter, which a venue's page fills in. The seed's meetups fall in every month, and the
+// first scenario creates a venue named for the run.
+import { audit, cards, expect, openDashboard, records, redirectsNotice, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -169,4 +170,37 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
         page.getByRole('link', { name: 'Open the map at 21.0285, 105.8500' }),
         'the location entry links to the map',
     ).toHaveAttribute('href', /#map=16\/21\.0285\/105\.85$/);
+});
+
+test("the host's field in a filter's form", { tag: '@react' }, async ({ page }) => {
+    await page.goto('/admin/forge/venues/1');
+    await page.getByRole('link', { name: 'Meetups nearby', exact: true }).click();
+    await page.waitForURL(/\/admin\/forge\/meetups\?/);
+    const meetups = records(page.getByRole('table', { name: 'Meetups', exact: true }));
+    const at = (venue: string) => meetups.filter({ hasText: venue });
+    await expect(
+        page.getByRole('button', { name: 'Remove Within 50 km of 21.0245, 105.8532', exact: true }),
+        "the venue's page opens the list around the venue",
+    ).toBeVisible();
+    await expect(at('The Forge Loft').first(), 'with the meetups held there').toBeVisible();
+    await expect(at('Han River Studio'), 'and none of Da Nang').toHaveCount(0);
+
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    const filters = page.getByRole('dialog', { name: 'Filters' });
+    const map = filters.getByRole('region', { name: 'Map: click to place the pin' });
+    const latitude = filters.getByRole('spinbutton', { name: 'Latitude' });
+    await expect(map, 'the popover draws the map').toBeVisible();
+    await expect(latitude, "the picker reads the address's text as its value").toHaveValue('21.0245');
+    await audit(page, "the meetups' filters");
+    await map.click({ position: { x: 40, y: 40 } });
+    await expect(latitude, "a click on the popover's map moves the pin").toHaveValue(/^21\.[12]/);
+    await filters.getByLabel('Within', { exact: true }).fill('700');
+    await filters.getByRole('button', { name: /^Apply/ }).click();
+    await filters.waitFor({ state: 'detached' });
+    await expect(
+        page.getByRole('button', { name: /^Remove Within 700 km of 21\.[12]/ }),
+        'Apply looks around the pin',
+    ).toBeVisible();
+    await expect(at('Han River Studio').first(), '700 km from Hanoi reach Da Nang').toBeVisible();
+    await expect(at('Saigon Assembly Hall'), 'and not Ho Chi Minh City').toHaveCount(0);
 });

@@ -154,7 +154,10 @@ export function ColumnManager({
             <PopoverTrigger render={trigger} />
             <PopoverContent
                 align="end"
-                className={cn('@container max-w-(--available-width) gap-3', DROPDOWN_WIDTHS[managerColumns])}
+                className={cn(
+                    'responsive-dialog @container max-w-(--available-width) gap-3',
+                    DROPDOWN_WIDTHS[managerColumns],
+                )}
             >
                 {body}
                 <Separator />
