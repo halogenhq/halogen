@@ -100,7 +100,11 @@ func NewSourceTable[R any, U auth.Authenticatable, K any, T TableSchema](source 
 	field, keyErr := probe.Resolve(key(p))
 	list, err := build(p).BindTable(probe, field.Column)
 	t := newSourceTable(source, field.Column, list)
-	t.problem = errors.Join(keyErr, err, t.check(source.Capabilities()))
+	var expansion error
+	if list.Expansion != nil {
+		expansion = errors.New("a page's source table has no endpoint that reads a row's expansion, so remove Expand")
+	}
+	t.problem = errors.Join(keyErr, err, expansion, t.check(source.Capabilities()))
 
 	return &SourceTable[R, U]{t}
 }
