@@ -6,6 +6,7 @@ related:
   - users-and-access/panel-access
   - users-and-access/password-reset
   - users-and-access/email-verification
+  - users-and-access/mfa
   - testing/authorization
 prerequisites:
   - concepts/security
@@ -29,7 +30,7 @@ What an account feature needs, it asks of the user type. An address is verified 
 
 `accounts` is also where the rest of an account feature's vocabulary lives: the pages that replace the panel's own, the second factors, the social providers, the impersonation action, and the events and mails of each flow. Its name keeps it apart from Laravel for Go's `auth` in a file that imports both.
 
-An authenticator app or emailed codes can stand as a second factor. A refund or another sensitive action can also [ask for the password again](password-confirmation.md), however long ago the login was.
+An authenticator app, emailed codes, a passkey or a provider of your own can stand as a [second factor](mfa.md), and a panel can require one of the users it names. A refund or another sensitive action can also [ask for the password again](password-confirmation.md), however long ago the login was.
 
 ## Guides
 
@@ -42,6 +43,7 @@ An authenticator app or emailed codes can stand as a second factor. A refund or 
 - [Provide a profile and account page](profile.md)
 - [Verify email changes](email-change.md) before they replace the stored address
 - [Connect social login](social-login.md)
+- [Configure multi-factor authentication](mfa.md) for your team
 - [Ask for the password again](password-confirmation.md) before sensitive work
 - [Impersonate users](impersonation.md) to see what they see
 - [Open pages to guests](guest-access.md) under their policies
@@ -52,6 +54,6 @@ An authenticator app or emailed codes can stand as a second factor. A refund or 
 
 ## See also
 
-- How-to: [Test authorization](../testing/authorization.md)
+- Testing: [Test account flows](../testing/accounts.md)
 - How-to: [Trace requests and audit security](../deployment/observability.md)
 - Explanation: [Security boundaries and responsibilities](../concepts/security.md)

@@ -10,8 +10,11 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
 	"go.laravel.com/crypt"
+	"go.laravel.com/db"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/accounts"
 )
 
 //#region tutorial/set-up/4
@@ -28,6 +31,8 @@ const (
 )
 
 //#endregion tutorial/set-up/4
+
+//#region users-and-access/mfa/2
 
 // User is a member of the shop's team.
 type User struct {
@@ -57,10 +62,14 @@ type User struct {
 	AppAuthenticationRecoveryCodes *crypt.Encrypted[[]string] `json:"-"`
 	// HasEmailAuthentication is whether the panel mails the member a code as
 	// they log in.
-	HasEmailAuthentication bool      `json:"has_email_authentication" db:",default"`
-	CreatedAt              time.Time `json:"created_at"`
-	UpdatedAt              time.Time `json:"updated_at"`
+	HasEmailAuthentication bool `json:"has_email_authentication" db:",default"`
+	// Passkeys are the passkeys that the member added on their profile.
+	Passkeys  *db.JSON[[]accounts.Passkey] `json:"-"`
+	CreatedAt time.Time                    `json:"created_at"`
+	UpdatedAt time.Time                    `json:"updated_at"`
 }
+
+//#endregion users-and-access/mfa/2
 
 var _ auth.MustVerifyEmail = User{}
 

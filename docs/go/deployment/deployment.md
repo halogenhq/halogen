@@ -49,7 +49,7 @@ SESSION_DRIVER=database
 | `APP_NAME` | The panel's default brand and the suffix of its page titles. `BrandName` overrides it. |
 | `APP_ENV`, `APP_DEBUG` | `production` and `false`. The installed access rule admits users only in `local` and `testing`, so supply your own. |
 | `APP_KEY` | One key across servers and releases. It protects cookies, upload tokens, authenticator secrets and the URLs that the application signs. Another key invalidates sessions and pending uploads, and can't decrypt the authenticator secrets stored under the old one. |
-| `APP_URL` | The public HTTPS URL. Links in emails and queued notifications start with it, and in production the application answers only its host and that host's subdomains. |
+| `APP_URL` | The public HTTPS URL. Links in emails and queued notifications start with it, and in production the application answers only its host and that host's subdomains. [Passkeys](../users-and-access/mfa.md#offer-passkeys) belong to its domain, and a change of domain leaves them behind. |
 | `QUEUE_CONNECTION` | A connection that workers read. The doctor reports a `sync` default outside development. |
 | `CACHE_STORE` | A store that every server and the console share, such as `database` or `redis`. It holds the throttles, the upload quotas, the one-time export links and the session locks. The default, `memory`, keeps each of them inside one process. |
 | `SESSION_DRIVER` | A server-side store, such as `database` or `redis`, whose writes the session lock puts in order. The default, `cookie`, keeps the session in the browser, which drops one over 4 KB, and takes no lock. The doctor flags it outside development. |

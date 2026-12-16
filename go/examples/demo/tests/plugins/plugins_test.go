@@ -147,6 +147,10 @@ func TestAPluginsSecondFactorChallengesAfterThePassword(t *testing.T) {
 	browser.PostJSON("/admin/multi-factor-authentication/challenge", map[string]string{"provider": "sms", "code": "000000"}).AssertUnprocessable()
 	browser.PostJSON("/admin/multi-factor-authentication/challenge", map[string]string{"provider": "sms", "code": "123456"}).AssertRedirectContains("/admin")
 	sms.AssertVerifiedFor(t, author)
+	confirming := tests.AsUser(client.NewBrowser(), author).WithoutRedirects()
+	confirming.Get("/admin/confirm-password").AssertOK().AssertProp("provider", "sms")
+	confirming.PostJSON("/admin/confirm-password", map[string]string{"provider": "sms", "code": "000000"}).AssertUnprocessable()
+	confirming.PostJSON("/admin/confirm-password", map[string]string{"provider": "sms", "code": "123456"}).AssertRedirect("/admin")
 	tests.AsUser(client, author).Get("/admin/forge/profile").AssertOK().
 		AssertProp("multiFactorAuthentication.providers.0.id", "sms").
 		AssertProp("multiFactorAuthentication.providers.0.isEnabled", true)
