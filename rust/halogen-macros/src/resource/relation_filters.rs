@@ -9,7 +9,6 @@ use super::relations::relation_name;
 use crate::columns::{Relationship, is_relationship_constraint};
 
 pub(super) struct RelationFilters {
-    pub(super) offer_related: TokenStream,
     pub(super) names: Vec<LitStr>,
     pub(super) types: Vec<TokenStream>,
     /// The relations that a query builder's constraints name.
@@ -29,18 +28,6 @@ pub(super) fn relation_filters(
         .iter()
         .map(|filter| relation_name(&filter.key))
         .collect();
-    let offer_related = (!names.is_empty()).then(|| {
-        quote! {
-            fn offer_related<'a>(
-                &'a self,
-                user: ::core::option::Option<&'a #user>,
-                related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-                schema: &'a mut ::halogen::schema::Table,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                ::halogen::macro_support::offer_related(&self.table, &[#(#names),*], user, related, schema)
-            }
-        }
-    });
     let selects = relationships.iter().map(|Relationship { key, related }| {
         quote_spanned!(related.span()=>
             (::laravel::model::Column::name(&ResourceModel::#key), ::core::any::TypeId::of::<#related>())
@@ -50,7 +37,6 @@ pub(super) fn relation_filters(
         quote_spanned!(related.span()=> (#name, ::core::any::TypeId::of::<#related>()))
     });
     RelationFilters {
-        offer_related: offer_related.unwrap_or_default(),
         types: selects.chain(filters).collect(),
         constrained: constraint_relations(model, table),
         names,

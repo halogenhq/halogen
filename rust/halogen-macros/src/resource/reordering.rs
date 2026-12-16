@@ -1,11 +1,10 @@
 use proc_macro2::TokenStream;
-use quote::{format_ident, quote, quote_spanned};
+use quote::{quote, quote_spanned};
 use syn::Ident;
 use syn::spanned::Spanned;
 
 use super::Declaration;
 use super::columns::named_columns;
-use super::mode::policy_name;
 
 pub(super) struct Reordering {
     pub(super) items: TokenStream,
@@ -20,9 +19,7 @@ pub(super) fn reorder_column(declaration: &Declaration) -> Option<Ident> {
 }
 
 pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
-    let Declaration {
-        args, user, manager, ..
-    } = *declaration;
+    let Declaration { user, manager, .. } = *declaration;
     let hooks = ["before_reorder", "after_reorder"].map(|name| declaration.function(name));
     let Some(column) = reorder_column(declaration) else {
         if let Some(hook) = hooks.iter().flatten().next() {
@@ -45,23 +42,6 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
             "a relation manager's table can't keep its records' order: reorder them in the related model's resource",
         ));
     }
-    let policy = args
-        .policy
-        .as_ref()
-        .expect("`Args::parse` requires a resource's policy");
-    let policy_name = policy_name(policy);
-    let reorder = format_ident!("reorder", span = policy.span());
-    // A policy without `reorder` resolves to `PolicyFallback`'s, whose bound fails with a message
-    // that names the methods the resource needs.
-    let check = quote_spanned!(policy.span()=> ::halogen::macro_support::hooked(
-        ::halogen::PolicyAbility::new(#policy_name, "reorder"),
-        ::core::option::Option::Some(user),
-        check({
-            #[allow(unused_imports)]
-            use policy_fallback::PolicyFallback as _;
-            #policy::#reorder
-        }, user),
-    ));
     let [before, after] = hooks.map(|hook| match hook {
         Some(hook) => {
             let call = declaration.call(hook);
@@ -72,11 +52,6 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
     let column_name = quote_spanned!(column.span()=> ::laravel::model::Column::name(&ResourceModel::#column));
     Ok(Reordering {
         items: quote! {
-            /// What the policy's `reorder` says of `user`.
-            async fn reorder_access(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
-                #check.await
-            }
-
             /// The position, from 1, of the record at `index` among `count`, as the type of `column`.
             fn reorder_position<N, T: ::halogen::Position>(
                 _: ::laravel::model::Column<N, T>,
@@ -90,22 +65,17 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
             }
         },
         methods: quote! {
-            fn can_reorder<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
-                ::std::boxed::Box::pin(async move {
-                    ::core::result::Result::Ok(reorder_access(user).await?.allowed())
-                })
-            }
-
             fn reorder<'a>(
                 &'a self,
+                resource: ::halogen::macro_support::Declared<'a, #user>,
                 user: &'a #user,
                 keys: ::std::vec::Vec<::std::string::String>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Reordering> {
                 ::std::boxed::Box::pin(async move {
                     let scope = self.current_scope();
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "reorder");
-                    trace.authorize(reorder_access(user)).await?.authorize()?;
-                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
+                    let trace = ::halogen::macro_support::Trace::new(resource.slug(), "reorder");
+                    trace.authorize(resource.reorder_access(user)).await?.authorize()?;
+                    let table = ::halogen::macro_support::table_for(&resource.table, ::core::option::Option::Some(user)).await?;
                     if table.is_read_only() {
                         return ::core::result::Result::Err(::laravel::abort(403));
                     }
@@ -160,7 +130,7 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                             record.#column = position;
                             ::halogen::macro_support::dispatch_write(::halogen::events::RecordUpdated {
                                 panel: ::core::clone::Clone::clone(&panel),
-                                resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
+                                resource: ::std::string::String::from(resource.slug()),
                                 key: key_value(record)?,
                                 actor: ::core::clone::Clone::clone(&actor),
                                 origin: ::core::clone::Clone::clone(&origin),

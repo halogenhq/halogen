@@ -20,8 +20,8 @@ pub(super) const GLOBAL_SEARCH_HOOKS: [&str; 5] = [
 
 pub(super) fn global_search(
     args: &Args,
-    resource: &Ident,
-    user: &syn::Path,
+    (resource, user): (&Ident, &syn::Path),
+    policy: &TokenStream,
     items: &[ImplItem],
     is_manager: bool,
 ) -> syn::Result<GlobalSearchCode> {
@@ -107,8 +107,8 @@ pub(super) fn global_search(
         "global_search_result_title",
         quote!(record),
         quote!(::halogen::ResourceIdentity::<#user>::record_title(
-            self,
-            &::halogen::ErasedRecord::new(::halogen::ResourceIdentity::<#user>::slug(self), record),
+            resource,
+            &::halogen::ErasedRecord::new(resource.slug(), record),
         )?),
     );
     let details = call(
@@ -204,12 +204,12 @@ pub(super) fn global_search(
     let body = quote! {
         ::std::boxed::Box::pin(async move {
             let global = #resource::global_search_of();
-            let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
+            let slug = resource.slug();
             let trace = ::halogen::macro_support::Trace::new(slug, "global_search");
-            if !::halogen::ResourceAuthorization::<#user>::can_view_any(self, ::core::option::Option::Some(user)).await? {
+            if !::halogen::ResourceAuthorization::<#user>::can_view_any(resource, ::core::option::Option::Some(user)).await? {
                 return ::core::result::Result::Ok(::core::option::Option::None);
             }
-            let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
+            let table = ::halogen::macro_support::table_for(&resource.table, ::core::option::Option::Some(user)).await?;
             let table = global.table(&table);
             let columns = global.columns_for(&table);
             if columns.is_empty() || table.search_terms(search).is_empty() {
@@ -225,7 +225,7 @@ pub(super) fn global_search(
             let mut results = ::std::vec::Vec::new();
             for record in &records {
                 #parent_check
-                let can_view = declares_view(::core::marker::PhantomData::<#user>)
+                let can_view = #policy.declares_view
                     && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed();
                 let page = if can_view {
                     ::halogen::ResourcePage::View(record)
@@ -244,24 +244,16 @@ pub(super) fn global_search(
             ::core::result::Result::Ok(::core::option::Option::Some(::halogen::schema::GlobalSearchResultGroup {
                 resource: ::core::option::Option::Some(::std::string::String::from(slug)),
                 provider: ::core::option::Option::None,
-                label: self.labels.navigation_label.text(),
+                label: resource.labels.navigation_label.text(),
                 results,
             }))
         })
     };
     let searches = match nested {
         Some(_) => quote! {
-            fn search<'a>(
-                &'a self,
-                user: &'a #user,
-                search: &'a str,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::GlobalSearchResultGroup>> {
-                let _ = (user, search);
-                ::std::boxed::Box::pin(async { ::core::result::Result::Ok(::core::option::Option::None) })
-            }
-
             fn search_nested<'a>(
                 &'a self,
+                resource: ::halogen::macro_support::Declared<'a, #user>,
                 user: &'a #user,
                 search: &'a str,
                 parent: &'a dyn ::halogen::Resource<#user>,
@@ -272,6 +264,7 @@ pub(super) fn global_search(
         None => quote! {
             fn search<'a>(
                 &'a self,
+                resource: ::halogen::macro_support::Declared<'a, #user>,
                 user: &'a #user,
                 search: &'a str,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::GlobalSearchResultGroup>> {
@@ -280,18 +273,19 @@ pub(super) fn global_search(
 
             fn search_records<'a>(
                 &'a self,
+                resource: ::halogen::macro_support::Declared<'a, #user>,
                 user: &'a #user,
                 search: &'a str,
                 withheld: &'a [&'static str],
             ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::macro_support::FoundRecord>> {
                 ::std::boxed::Box::pin(async move {
                     let global = #resource::global_search_of();
-                    let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
+                    let slug = resource.slug();
                     let trace = ::halogen::macro_support::Trace::new(slug, "global_search");
-                    if !::halogen::ResourceAuthorization::<#user>::can_view_any(self, ::core::option::Option::Some(user)).await? {
+                    if !::halogen::ResourceAuthorization::<#user>::can_view_any(resource, ::core::option::Option::Some(user)).await? {
                         return ::core::result::Result::Ok(::std::vec::Vec::new());
                     }
-                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
+                    let table = ::halogen::macro_support::table_for(&resource.table, ::core::option::Option::Some(user)).await?;
                     let table = global.table(&table.without(withheld));
                     let columns = global.columns_for(&table);
                     if columns.is_empty() || table.search_terms(search).is_empty() {
@@ -303,7 +297,7 @@ pub(super) fn global_search(
                     let records = trace.query(builder.get()).await?;
                     let mut found = ::std::vec::Vec::new();
                     for record in &records {
-                        let reaches = (declares_view(::core::marker::PhantomData::<#user>)
+                        let reaches = (#policy.declares_view
                             && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed())
                             || allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed();
                         if !reaches {

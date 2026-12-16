@@ -108,42 +108,6 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
         }
     };
     let methods = quote! {
-        fn importer(&self) -> ::core::option::Option<&::halogen::import::Importer> {
-            self.import.as_ref().map(::halogen::import::ImportAction::importer)
-        }
-
-        fn import_row<'a>(
-            &'a self,
-            user: &'a #user,
-            input: Map<String, Value>,
-            related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-            imported: ::core::option::Option<::halogen::import::ImportedRow<'a>>,
-        ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
-            let ::core::option::Option::Some(import) = &self.import else {
-                return ::std::boxed::Box::pin(async { ::core::result::Result::Err(::laravel::abort(404)) });
-            };
-            ::halogen::macro_support::import_row(
-                self.engine(::core::option::Option::Some(user)),
-                ::std::boxed::Box::new(::halogen::macro_support::Writing::new(user, related)),
-                import.importer(),
-                import.is_update_only(),
-                input,
-                imported,
-            )
-        }
-
-        fn imported_lines<'a>(
-            &'a self,
-            import: &'a str,
-            lines: ::core::ops::Range<u64>,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<u64>> {
-            ::halogen::macro_support::imported_lines(model_facts(), import, lines)
-        }
-
-        fn prune_imported_rows<'a>(&'a self, imports: &'a [::std::string::String]) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-            ::halogen::macro_support::prune_imported_rows(model_facts(), imports)
-        }
-
         fn queue_import<'a>(
             &'a self,
             user: &'a #user,
@@ -167,14 +131,6 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                     started => ::core::result::Result::Ok(started.id()),
                 }
             })
-        }
-
-        fn has_imported_rows_table(&self) -> ::halogen::macro_support::BoxFuture<'_, bool> {
-            ::halogen::macro_support::has_imported_rows_table(model_facts())
-        }
-
-        fn imported_rows_connection(&self) -> ::core::option::Option<&'static str> {
-            <ResourceModel as ::laravel::model::Model>::META.connection
         }
     };
     ImportCode { items, methods }

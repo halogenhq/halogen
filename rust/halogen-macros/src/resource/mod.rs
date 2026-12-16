@@ -39,9 +39,8 @@ mod records;
 mod relation_filters;
 mod relations;
 mod reordering;
-mod resource_impl;
+pub(crate) mod resource_impl;
 mod saving;
-mod schema;
 mod soft_deleting;
 mod tenancy;
 mod validation;
@@ -53,12 +52,12 @@ use self::capabilities::capabilities;
 use self::changes::change_items;
 use self::column_types::column_types;
 use self::columns::{record_title_attribute, search_columns, sort_columns, title_name, with_columns};
-use self::construct::{Constructor, constructor};
+use self::construct::{Constructor, FactParts, constructor, facts};
 use self::database::database;
-use self::engine::{EngineParts, engine, engine_of, model_facts, named_relations};
+use self::engine::{EngineParts, engine, model_facts, named_relations};
 use self::export::Exchange;
 use self::finders::finders;
-use self::form_records::{FormRecords, edit_form, form_records};
+use self::form_records::{FormRecords, current_version, form_records};
 use self::generics::{UserParameter, declared_user};
 use self::has_many::{has_many_code, has_many_repeaters};
 use self::infolist::Infolist;
@@ -66,15 +65,14 @@ use self::labels::resource_labels;
 use self::lifecycle::{AfterSave, Lifecycle};
 use self::links::links;
 use self::mode::resource_mode;
-use self::navigation::{Navigation, simple_and_cluster};
-use self::page_methods::{page_methods, record_titles};
+use self::navigation::Navigation;
+use self::page_methods::{page_heading, record_titles};
 use self::projection::Projection;
 use self::records::{RecordWrites, delete_record_write, record_writes};
 use self::relation_filters::relation_filters;
 use self::relations::relations;
-use self::resource_impl::{ResourceImpl, resource_impl};
+use self::resource_impl::{ResourceImpl, typed_impl};
 use self::saving::{Facts, Saving, save_items, write_facts};
-use self::schema::resource_schema;
 use self::soft_deleting::{SoftDeleting, soft_deleting};
 use self::tenancy::tenancy;
 use self::version::Version;
@@ -179,6 +177,15 @@ impl<'a> Declaration<'a> {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
             _ => None,
         })
+    }
+
+    /// The call of the resource's `policy()`, which a resource generic over its user names the user in.
+    pub(crate) fn policy(&self) -> TokenStream {
+        let user = self.user;
+        match self.user_parameter {
+            Some(_) => quote!(policy::<#user>()),
+            None => quote!(policy()),
+        }
     }
 
     pub(crate) fn hooks(&self) -> TokenStream {
@@ -314,14 +321,17 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
     let database_transactions =
         quote!(::halogen::macro_support::database_transactions::<#user>(#declared_transactions).await);
 
+    let policy = declaration.policy();
     let context = Context {
         resource,
         model,
         user,
+        policy: &policy,
         labels: &labels,
         database_transactions: &database_transactions,
         navigation_icon: &navigation.icon,
         replaced_delete: lifecycle.replaced_delete.as_ref(),
+        reorders: reordering::reorder_column(declaration).is_some(),
     };
     let mode = match &manager {
         None => resource_mode(&args, &context, &narrow),
@@ -334,22 +344,36 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         delete: model_delete,
         trash,
         ..
-    } = soft_deleting(&args, &context, |_| TokenStream::new());
+    } = soft_deleting(&args, &context);
     let delete_record_write = delete_record_write(declaration, &lifecycle, model_delete);
+    let (page_heading, words_records) = page_heading(declaration)?;
 
-    let construct_fields = &mode.construct_fields;
-    let configuration_field = args.configuration.as_ref().map(|_| quote!(configuration,));
-    let construct_fields = quote! {
-        #construct_fields
+    let relationship_types = [&filters.types[..], &links.types, &children.types].concat();
+    let facts = facts(&FactParts {
+        declaration,
+        title_column: &title_column,
+        navigation: &navigation,
+        tenancy: &tenancy,
+        relationships: &relationship_types,
+        relation_filters: &filters.names,
+        has_record_headings: words_records,
+        labels: &labels,
+    });
+    let (mode_parts, policy) = (&mode.parts, &mode.policy);
+    let fields = quote! {
+        #mode_parts
         infolist,
         export,
-        import,
+        import: import.map(::core::convert::From::from),
         problems,
         revisions: ::core::default::Default::default(),
-        #configuration_field
+        model: model_facts(),
+        writes: write_facts(),
+        policy: #policy,
+        facts: #facts,
     };
     let projection = if args.without_projection {
-        Projection::whole(&construct_fields)
+        Projection::whole(&fields, &mode.construct)
     } else {
         let saved_relations = many.iter().map(|many| &many.relation);
         let saved_relations = saved_relations.chain(has_many.iter().map(|repeater| &repeater.relation));
@@ -361,53 +385,22 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
             &relation_columns,
             &columns,
             &saved_relations,
-            &construct_fields,
+            (&fields, &mode.construct),
         )?
     };
     let capabilities = capabilities(declaration, &exchange)?;
-    let parts = ResourceImpl {
+    let typed = typed_impl(&ResourceImpl {
         user,
         mode: &mode,
-        database_transactions: &database_transactions,
-        navigation: &navigation,
-        simple_and_cluster: &simple_and_cluster(&args),
-        tenancy_methods: &tenancy.methods,
-        relationship_types: &filters.types,
-        link_types: &links.types,
-        child_types: &children.types,
-        title_column: &title_column,
-        relation_filters: &filters.names,
-        offer_related: &filters.offer_related,
+        navigation_badge: &navigation.badge,
+        page_heading: &page_heading,
         capabilities: &capabilities.methods,
-        page_methods: &page_methods(declaration, &title_column)?,
-    };
-    // The `Resource` impl and the engine, which a nested resource emits again for the resource bound to a parent
-    // record, whose type is `Bound` for a relation manager's owner record.
-    let mut resource_impls = resource_impl(
-        &parts,
-        &mode.target,
-        &mode.slug,
-        &quote!(::std::vec::Vec::new()),
-        &mode.resource_methods,
-    );
-    resource_impls.extend(engine_of(&mode.target, user));
-    if let Some(nested) = &mode.nested {
-        resource_impls.extend(resource_impl(
-            &parts,
-            &nested.target,
-            &nested.slug,
-            &nested.breadcrumbs,
-            &nested.methods,
-        ));
-        resource_impls.extend(engine_of(&nested.target, user));
-    }
+    });
 
     let Projection {
         keys: projected_keys,
-        attributes_fields,
         construct,
         index_attributes,
-        edit_attributes,
     } = projection;
     let constructor = constructor(Constructor {
         declaration,
@@ -489,7 +482,6 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         mode.items,
         projected_keys,
         capabilities.items,
-        resource_schema(declaration, &record_title_attribute, &title_column),
         write_helpers(&columns),
         model_facts(&args, &read_columns, &named, &relations.columns),
         engine,
@@ -499,26 +491,18 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         database(),
         form_records,
         lifecycle.extra_input_columns.unwrap_or_default(),
-        edit_form(resource, &edit_attributes),
+        current_version(resource, user),
         trash_items,
         children.items,
         finders(&saving.creates_itself, user),
         column_types(),
         infolist.load_relations,
         validation,
-        resource_impls,
+        typed,
     ];
-    let action_fields = &mode.action_fields;
-    let configuration_field = args.configuration.as_ref().map(|configuration| {
-        quote! {
-            /// The configuration of the resource's registration.
-            configuration: #configuration,
-        }
-    });
-    let fields = quote!(#action_fields #attributes_fields #configuration_field);
     let mut emitted = block.clone();
     emitted.items.extend(associated_types(&args, manager.as_ref()));
-    expansion(declaration, &emitted, &fields, &items)
+    expansion(declaration, &emitted, &items)
 }
 
 fn associated_types(args: &Args, manager: Option<&Manager>) -> Vec<ImplItem> {
@@ -558,37 +542,26 @@ fn associated_types(args: &Args, manager: Option<&Manager>) -> Vec<ImplItem> {
         .items
 }
 
-fn expansion(
-    declaration: &Declaration,
-    block: &ItemImpl,
-    fields: &TokenStream,
-    items: &[TokenStream],
-) -> syn::Result<TokenStream> {
+fn expansion(declaration: &Declaration, block: &ItemImpl, items: &[TokenStream]) -> syn::Result<TokenStream> {
     let Declaration {
         resource,
         model,
+        user,
         user_parameter,
+        manager,
         ..
     } = *declaration;
-    let declared = quote! {
-        pub struct #resource {
-            form: ::halogen::macro_support::FormSpec,
-            infolist: ::core::option::Option<::halogen::macro_support::InfolistSpec>,
-            table: ::halogen::macro_support::TableSpec,
-            export: ::core::option::Option<::halogen::export::ExportSpec>,
-            import: ::core::option::Option<::halogen::import::ImportAction<#model>>,
-            labels: ::halogen::macro_support::Labels,
-            /// What `new` found wrong with the resource, which the panel reports at boot.
-            problems: ::std::vec::Vec<::std::string::String>,
-            revisions: ::halogen::macro_support::Revisions,
-            #fields
-        }
+    let declared = match manager {
+        None => quote! {
+            pub struct #resource(::halogen::macro_support::DeclaredResource<'static, #user>);
 
-        impl ::core::default::Default for #resource {
-            fn default() -> Self {
-                Self::new()
+            impl ::core::default::Default for #resource {
+                fn default() -> Self {
+                    Self::new()
+                }
             }
-        }
+        },
+        Some(manager) => crate::relation_manager::declared(resource, user, manager),
     };
     let items: TokenStream = items.iter().cloned().collect();
     let (declared, items) = match user_parameter {
@@ -647,10 +620,14 @@ pub(crate) struct Context<'a> {
     pub resource: &'a Ident,
     pub model: &'a syn::Path,
     pub user: &'a syn::Path,
+    /// The call of the resource's `policy()`.
+    pub policy: &'a TokenStream,
     pub labels: &'a TokenStream,
     pub database_transactions: &'a TokenStream,
     pub navigation_icon: &'a TokenStream,
     pub replaced_delete: Option<&'a TokenStream>,
+    /// Whether the table reorders its records, which the policy's `reorder` then decides.
+    pub reorders: bool,
 }
 
 #[cfg(test)]

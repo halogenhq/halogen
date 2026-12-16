@@ -343,7 +343,7 @@ pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, savin
     quote! {
         /// The save of one record by `user`, within `scope`.
         struct Save<'a> {
-            resource: &'a #resource,
+            resource: &'a ::halogen::macro_support::DeclaredResource<'a, #user>,
             slug: &'a str,
             user: &'a #user,
             scope: Scope<'a>,

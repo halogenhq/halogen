@@ -4,7 +4,7 @@
 use crate::support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolicy};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
-use halogen::{Badge, NestedResource, Resource, ResourceAuthorization, ResourceConfiguration, ResourceIdentity};
+use halogen::{Badge, NestedResource, Resource, ResourceConfiguration};
 
 /// The authors, under whose records their posts nest.
 #[halogen::resource(model = User, policy = UserPolicy)]
@@ -109,17 +109,14 @@ fn each_kind_of_resource_declares_itself() {
     assert!(Resource::<User>::global_search(&TagResource::new()).is_none());
 
     let tags = TagResource::new();
-    assert!(ResourceIdentity::<User>::is_simple(&tags));
-    assert!(!ResourceAuthorization::<User>::has_create_page(&tags));
+    assert!(tags.identity().is_simple());
+    assert!(!tags.authorization().has_create_page());
 
     let archived = ShelvedPostResource::with_configuration(Shelf::Archived);
-    assert_eq!(ResourceIdentity::<User>::slug(&archived), "archived-posts");
+    assert_eq!(archived.identity().slug(), "archived-posts");
     assert_eq!(
-        ResourceIdentity::<User>::default_registration_slug(&archived).as_deref(),
+        archived.identity().default_registration_slug().as_deref(),
         Some("shelved-posts")
     );
-    assert_eq!(
-        ResourceIdentity::<User>::slug(&ShelvedPostResource::new()),
-        "shelved-posts"
-    );
+    assert_eq!(ShelvedPostResource::new().identity().slug(), "shelved-posts");
 }

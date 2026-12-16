@@ -6,7 +6,7 @@
 
 use app::admin::resources::PostResource;
 use app::models::{DatabaseNotification, DiscussionMessage, Post, Role, SavedView, User};
-use halogen::ResourceReads;
+use halogen::Resource;
 use halogen::discussions::SendDiscussionEmail;
 use halogen::form::{Form, TextInput};
 use halogen::mail::DiscussionEmail;
@@ -493,7 +493,7 @@ async fn a_ulid_names_its_record_to_a_discussion_in_either_case(_app: Applicatio
         "not a key".to_owned(),
     ];
 
-    let existing = SharedViewResource::new().existing_keys(&keys).await?;
+    let existing = SharedViewResource::new().reads().existing_keys(&keys).await?;
     assert_eq!(existing, [keys[0].clone(), keys[2].clone()]);
     Ok(())
 }

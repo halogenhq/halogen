@@ -94,7 +94,8 @@ pub trait TypedResource<U>: Send + Sync {
     }
 
     /// `halogen:doctor`'s inspection of the model's table.
-    fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>> {
+    fn doctor<'a>(&'a self, resource: Declared<'a, U>) -> Option<BoxFuture<'a, Inspection>> {
+        let _ = resource;
         None
     }
 

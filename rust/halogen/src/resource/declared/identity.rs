@@ -44,7 +44,7 @@ impl<U: PanelUser> ResourceIdentity<U> for DeclaredResource<'_, U> {
     }
 
     fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, Inspection>> {
-        self.typed.doctor()
+        self.typed.doctor(self)
     }
 
     fn relationships(&self) -> Vec<(&'static str, TypeId)> {

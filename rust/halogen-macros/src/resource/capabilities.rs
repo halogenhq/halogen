@@ -10,6 +10,7 @@ use crate::import::{ImportCode, import_code};
 
 pub(super) struct Capabilities {
     pub(super) items: TokenStream,
+    /// The capabilities' methods of `TypedResource`.
     pub(super) methods: TokenStream,
 }
 
@@ -36,15 +37,10 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
         items: export_items,
         methods: export_method,
     } = export_code(declaration, exchange);
-    let share_views_method = is_resource.then(|| crate::saved_view::share_views_method(user));
-    let revoke_ai_access_method = is_resource.then(|| crate::access_token::revoke_ai_access_method(user));
-    let exposure_methods = is_resource.then(|| super::exposure::methods(user));
-    let development_methods =
-        (is_resource && cfg!(feature = "dev-mcp")).then(|| super::development::methods(args, user));
+    let development_methods = (is_resource && cfg!(feature = "dev-mcp")).then(|| super::development::find_user(user));
     let activity_methods =
-        (is_resource && !args.without_activity_log).then(|| crate::activity_log::resource_methods(user));
-    let discussion_methods = (is_resource && args.discussions).then(|| crate::discussion::resource_methods(user));
-    let ability_method = exchange.ability_method(user);
+        (is_resource && !args.without_activity_log).then(|| crate::activity_log::activity_reach(user));
+    let discussion_methods = (is_resource && args.discussions).then(|| crate::discussion::typed_methods(user));
     let ImportCode {
         items: import_items,
         methods: import_methods,
@@ -58,7 +54,7 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
     let GlobalSearchCode {
         items: global_search_items,
         methods: global_search_methods,
-    } = global_search(args, resource, user, items, manager.is_some())?;
+    } = global_search(args, (resource, user), &declaration.policy(), items, manager.is_some())?;
     let Reordering {
         items: reorder_items,
         methods: reorder_methods,
@@ -77,10 +73,6 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
             #reorder_items
         },
         methods: quote! {
-            #ability_method
-            #share_views_method
-            #revoke_ai_access_method
-            #exposure_methods
             #development_methods
             #activity_methods
             #discussion_methods
