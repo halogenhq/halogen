@@ -20,7 +20,7 @@ func hasSecondFactor(u *models.User) bool {
 	return u.AppAuthenticationSecret != nil || u.HasEmailAuthentication || (u.Passkeys != nil && len(u.Passkeys.V) > 0)
 }
 
-func staffForm(beats *models.User, profile ...form.Component) *form.Form {
+func staffForm(u *models.User, profile ...form.Component) *form.Form {
 	security := form.NewSection("Multi-factor authentication").Description("Set up on their own profile.").Icon(schema.IconShieldCheck).
 		HiddenOn(schema.OperationCreate).Schema(
 		entries.NewComputedTextEntry("multi_factor_authentication", func(u *models.User) any { return hasSecondFactor(u) }).
@@ -32,9 +32,9 @@ func staffForm(beats *models.User, profile ...form.Component) *form.Form {
 	return form.New(form.NewTabs().
 		Vertical().
 		Tab(form.NewTab("Profile").Icon(schema.IconUser).Schema(profile...)).
-		Tab(form.NewTab("Security").Icon(schema.IconKeyRound).HiddenOn(schema.OperationCreate).Schema(security)).
-		Tab(form.NewTab("Beats").Icon(schema.IconFolder).BadgeCount(&beats.Categories).Schema(
-			form.NewBelongsToManyCheckboxList(&beats.Categories, "name").
+		Tab(form.NewTab("Security").Icon(schema.IconKeyRound).HiddenOn(schema.OperationCreate).Schema(apiAccess(u), security)).
+		Tab(form.NewTab("Beats").Icon(schema.IconFolder).BadgeCount(&u.Categories).Schema(
+			form.NewBelongsToManyCheckboxList(&u.Categories, "name").
 				Label("Beats").
 				HelperText("The sections they cover.").
 				Searchable().

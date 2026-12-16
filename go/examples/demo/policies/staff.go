@@ -54,6 +54,18 @@ func UpdateStaffMember(member *models.User) auth.Ability[models.User] {
 	}
 }
 
+// ManageAPITokens lets admins see and rotate the staff's tokens of the
+// magazine's own API, such as a departing writer's.
+func ManageAPITokens() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if user.IsAdmin() {
+			return nil
+		}
+
+		return auth.Deny("Only admins manage API tokens.")
+	}
+}
+
 // DeleteStaffMember lets admins delete a colleague, never themselves.
 func DeleteStaffMember(member *models.User) auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {

@@ -488,7 +488,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | A list of plain text | The checks before an issue goes out, which can't be taken back. | `prime::UnorderedList` | `form.NewUnorderedList` | [Content components](../../../docs/rust/layouts/content.md) |
 | A callout with a status, and an action under it | The issue's send time is Hanoi's, the sign-up says that an editor adds the writer to a title, and an organiser tests the stream from the notice that the meetup is recorded. | `Callout`, `footer_actions` with `TestStream`; `tests/events/form.rs`, `tests/portal/sign_up.rs` | `form.NewCallout`; `tests/panel/accounts_test.go`. T70.42 for the stream | [Content components](../../../docs/rust/layouts/content.md) |
 | A fieldset, and two fields fused into one | A venue's address as an envelope reads it, with its postcode and city on one line. `joined-controls.spec.ts`. | `Fieldset`, `FusedGroup`, `without_border`; `tests/events/venues.rs` | `form.NewFieldset`, `form.NewFusedGroup`; `tests/events/venues_test.go` | [FusedGroup](../../../docs/rust/layouts/fused-group.md) |
-| A layout that an ability hides | Only an admin hands out an API token, so nobody else receives the section. | `visible_for` on the "API access" section; `tests/staff/form.rs` | T70.49 | [Control who sees and changes a field](../../../docs/rust/forms/field-authorization.md) |
+| A layout that an ability hides | Only an admin hands out an API token, so nobody else receives the section. | `visible_for` on the "API access" section; `tests/staff/form.rs` | `VisibleFor` on the "API access" section in `admin/api_token.go`; `tests/staff/api_token_test.go` | [Control who sees and changes a field](../../../docs/rust/forms/field-authorization.md) |
 
 ### Columns
 
@@ -735,7 +735,7 @@ The migrations of both editions write the same indexes, in `database/migrations`
 |---|---|---|---|---|
 | A button that sets the form's own fields | An author or an editor turns Published on and dates it in one click. `form-actions.spec.ts`. | `PublishNow` in `src/admin/actions/publish_now.rs`; `tests/posts/actions.rs` | `action.NewFormAction` in `admin/posts.go`; `tests/posts/runs_test.go` | [Form actions](../../../docs/rust/forms/form-actions.md) |
 | A button beside a page's field, throttled | An editor makes sure that the mail goes out from an address before saving it. | `hint_action` with `SendTestEmail`; `tests/pages/settings.rs` | `HintAction` in `admin/settings.go`; `tests/panel/settings_test.go` | [Form actions](../../../docs/rust/forms/form-actions.md) |
-| A token made again, and copied | An admin hands one to a writer who is joining. Staff → Security. | `RegenerateApiToken`, `suffix_client_action`, `ClientAction::copy`; `tests/staff/actions.rs` | T70.49 | [Form actions](../../../docs/rust/forms/form-actions.md) |
+| A token made again, and copied | An admin hands one to a writer who is joining. Staff → Security. | `RegenerateApiToken`, `suffix_client_action`, `ClientAction::copy`; `tests/staff/actions.rs` | `RegenerateAPIToken` and `action.NewCopyClientAction` in `admin/api_token.go`; `tests/staff/api_token_test.go` | [Form actions](../../../docs/rust/forms/form-actions.md) |
 | Client actions without a request | "Generate from name" gives a renamed section its slug again. | `hint_client_action`, `ClientAction::set`; `tests/taxonomy/categories.rs` | T70.42 | [Form actions](../../../docs/rust/forms/form-actions.md) |
 
 ### Relation managers
