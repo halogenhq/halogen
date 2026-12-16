@@ -70,6 +70,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a queued action gets its input trimmed, with `null` for an empty text, as an immediate one does.
 - Go: a user whom 0.3 remembered logs in once more, since Laravel drops a remember cookie without an expiry.
 - **Breaking:** Rust: `Form`, `Table`, `Infolist`, `ImportAction` and `ExportAction` hold their setters and their schema alone. What the panel reads of them, such as `Table::for_user` and `ExportAction::row_cap`, isn't public.
+- **Breaking:** Rust: `Actions`, `ActionGroup`, `BulkActions` and `BulkActionGroup` hold their setters and their schema alone. What a request does with them, such as `Actions::find` and `Actions::states`, isn't public, nor are `BulkRun`, `Replica` and `DeleteAction::deleted`.
+- **Breaking:** Rust: `RecordAction` and `BulkRecordAction` are over the panel's user rather than the resource, and take a record as an `ErasedRecord`. `ReplacedCreate`, `ReplacedSave` and `ReplacedDelete` are over the user alone.
+- **Breaking:** Rust: a model that `CreateAction::create_with`, `EditAction::save_with` or `DeleteAction::delete_with` writes is `Sync`, as every `#[model]` without a `Cell` is.
 - **Breaking:** Rust: `GlobalSearch` has no type parameter, and `ModelQuery` is `halogen::ModelQuery`.
 - **Breaking:** Rust: the items of a `RepeatableEntry` and the data of a page with a form are `Send + Sync`.
 - Rust: the code behind forms, tables, infolists, writes, deletes, record and bulk actions and imports is compiled once, in `halogen`, where an application compiled it again for each of its resources. An import's workflow runs its steps in `halogen`, under the names and the payload that it had.
@@ -176,6 +179,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Rust: a Precognition request to a `DeleteAction` with `delete_with` stops before the write. It ran the write, so checking the delete deleted the record.
+- Rust: an action that requires a version compares a selected row of a relation manager with the version that the row showed, where it compared the related resource's.
 - Go: `make:halogen-theme --module` writes a theme that `ThemePreset` takes.
 - Rust: a page's source table that expands its rows refuses to boot, since no endpoint of the page reads a row's expansion.
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.

@@ -1136,57 +1136,94 @@ where
     type Future = Fut;
 }
 
-type CreateFn<M, U> = dyn for<'a> Fn(FormData<M>, &'a U) -> BoxFuture<'a, M> + Send + Sync;
-type SaveFn<M, U> = dyn for<'a> Fn(M, FormData<M>, &'a U) -> BoxFuture<'a, M> + Send + Sync;
-type DeleteFn<M, U> = dyn for<'a> Fn(M, &'a U) -> BoxFuture<'a, ()> + Send + Sync;
+type CreateFn<U> =
+    dyn for<'a> Fn(&str, Map<String, Value>, &'a U) -> BoxFuture<'a, ErasedRecord<'static>> + Send + Sync;
+type SaveFn<U> = dyn for<'a> Fn(ErasedRecord<'static>, Map<String, Value>, &'a U) -> BoxFuture<'a, ErasedRecord<'static>>
+    + Send
+    + Sync;
+type DeleteFn<U> = dyn for<'a> Fn(ErasedRecord<'static>, &'a U) -> BoxFuture<'a, ()> + Send + Sync;
 
-/// The create of a record of the model `M` by a `U` that replaces the model's insert for one action
-/// (S-AC-27). The generated write path still authorizes, validates, runs `mutate_before_create`,
-/// opens the transaction, then calls it in place of the insert, and runs the after hooks, the write
-/// events and the log as for the insert.
-pub struct ReplacedCreate<M, U>(Arc<CreateFn<M, U>>);
+/// The create by a `U` that replaces the model's insert for one action (S-AC-27). The write path still
+/// authorizes, validates, runs `mutate_before_create`, opens the transaction, then calls it in place of
+/// the insert, and runs the after hooks, the write events and the log as for the insert.
+pub struct ReplacedCreate<U>(Arc<CreateFn<U>>);
 
-/// The update of a record of the model `M` by a `U` that replaces the model's for one action, inside
-/// the generated write path, as [`ReplacedCreate`] replaces an insert.
-pub struct ReplacedSave<M, U>(Arc<SaveFn<M, U>>);
+/// The update by a `U` that replaces the model's for one action, inside the write path, as
+/// [`ReplacedCreate`] replaces an insert.
+pub struct ReplacedSave<U>(Arc<SaveFn<U>>);
 
-/// The delete of a record of the model `M` by a `U` that replaces the model's for one action, between
-/// the `before_delete` and `after_delete` hooks and before `RecordDeleted`, as [`ReplacedCreate`] replaces
-/// an insert.
-pub struct ReplacedDelete<M, U>(Arc<DeleteFn<M, U>>);
+/// The delete by a `U` that replaces the model's for one action, between the `before_delete` and
+/// `after_delete` hooks and before `RecordDeleted`, as [`ReplacedCreate`] replaces an insert.
+pub struct ReplacedDelete<U>(Arc<DeleteFn<U>>);
 
-impl<M: Send + 'static, U: Sync + 'static> ReplacedCreate<M, U> {
+impl<U: Sync + 'static> ReplacedCreate<U> {
     /// The create that `write` makes.
-    pub fn new<F: for<'a> CreateWrite<'a, M, U> + Send + Sync + 'static>(write: F) -> Self {
-        Self(Arc::new(move |data, user| Box::pin(write(data, user))))
+    pub fn new<M, F>(write: F) -> Self
+    where
+        M: Send + Sync + 'static,
+        F: for<'a> CreateWrite<'a, M, U> + Send + Sync + 'static,
+    {
+        Self(Arc::new(move |resource, values, user| {
+            let resource = resource.to_owned();
+            let created = write(FormData::from_values(values), user);
+            Box::pin(async move { Ok(ErasedRecord::owned(resource, created.await?)) })
+        }))
     }
 
-    /// Creates the record from `data` for `user`.
-    pub fn call<'a>(&self, data: FormData<M>, user: &'a U) -> BoxFuture<'a, M> {
-        (self.0)(data, user)
+    /// Creates the record of the resource whose slug is `resource` from the form's `values` for
+    /// `user`.
+    pub fn call<'a>(
+        &self,
+        resource: &str,
+        values: Map<String, Value>,
+        user: &'a U,
+    ) -> BoxFuture<'a, ErasedRecord<'static>> {
+        (self.0)(resource, values, user)
     }
 }
 
-impl<M: Send + 'static, U: Sync + 'static> ReplacedSave<M, U> {
+impl<U: Sync + 'static> ReplacedSave<U> {
     /// The update that `write` makes.
-    pub fn new<F: for<'a> SaveWrite<'a, M, U> + Send + Sync + 'static>(write: F) -> Self {
-        Self(Arc::new(move |record, data, user| Box::pin(write(record, data, user))))
+    pub fn new<M, F>(write: F) -> Self
+    where
+        M: Send + Sync + 'static,
+        F: for<'a> SaveWrite<'a, M, U> + Send + Sync + 'static,
+    {
+        Self(Arc::new(move |record, values, user| {
+            let resource = record.resource().to_owned();
+            let saved = record
+                .downcast()
+                .map(|record| write(record, FormData::from_values(values), user));
+            Box::pin(async move { Ok(ErasedRecord::owned(resource, saved?.await?)) })
+        }))
     }
 
-    /// Saves `record` with `data` for `user`.
-    pub fn call<'a>(&self, record: M, data: FormData<M>, user: &'a U) -> BoxFuture<'a, M> {
-        (self.0)(record, data, user)
+    /// Saves `record` with the form's `values` for `user`.
+    pub fn call<'a>(
+        &self,
+        record: ErasedRecord<'static>,
+        values: Map<String, Value>,
+        user: &'a U,
+    ) -> BoxFuture<'a, ErasedRecord<'static>> {
+        (self.0)(record, values, user)
     }
 }
 
-impl<M: Send + 'static, U: Sync + 'static> ReplacedDelete<M, U> {
+impl<U: Sync + 'static> ReplacedDelete<U> {
     /// The delete that `write` makes.
-    pub fn new<F: for<'a> DeleteWrite<'a, M, U> + Send + Sync + 'static>(write: F) -> Self {
-        Self(Arc::new(move |record, user| Box::pin(write(record, user))))
+    pub fn new<M, F>(write: F) -> Self
+    where
+        M: Send + Sync + 'static,
+        F: for<'a> DeleteWrite<'a, M, U> + Send + Sync + 'static,
+    {
+        Self(Arc::new(move |record, user| {
+            let deleted = record.downcast().map(|record| write(record, user));
+            Box::pin(async move { deleted?.await })
+        }))
     }
 
     /// Deletes `record` for `user`.
-    pub fn call<'a>(&self, record: M, user: &'a U) -> BoxFuture<'a, ()> {
+    pub fn call<'a>(&self, record: ErasedRecord<'static>, user: &'a U) -> BoxFuture<'a, ()> {
         (self.0)(record, user)
     }
 }
@@ -1194,13 +1231,13 @@ impl<M: Send + 'static, U: Sync + 'static> ReplacedDelete<M, U> {
 macro_rules! clone_replaced {
     ($($using:ident),*) => {
         $(
-            impl<M, U> Clone for $using<M, U> {
+            impl<U> Clone for $using<U> {
                 fn clone(&self) -> Self {
                     Self(Arc::clone(&self.0))
                 }
             }
 
-            impl<M, U> fmt::Debug for $using<M, U> {
+            impl<U> fmt::Debug for $using<U> {
                 fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
                     formatter.write_str(stringify!($using))
                 }

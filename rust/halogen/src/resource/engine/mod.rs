@@ -35,12 +35,14 @@ use laravel::auth::Access;
 use laravel::validation::{Rules, Unique};
 use serde_json::Value;
 
+use self::deletes::{DeleteWrite, RecordDelete};
 use self::model::ModelFacts;
 use self::query::ModelQuery;
 use self::records::Records;
 use self::viewer::Viewer;
-use self::writes::{EditForm, RecordSave, SavedPage};
+use self::writes::{EditForm, RecordSave, SavedPage, changes};
 use super::{Abilities, BoxFuture, ErasedRecord};
+use crate::events::FieldChange;
 use crate::form::input::FormInput;
 use crate::table::TableSpec;
 use crate::trace::Trace;
@@ -112,9 +114,67 @@ pub trait ResourceEngine: Send + Sync {
     /// action's replaced write writes in place of the model when `replaceable`.
     fn save(&self, form: &mut FormInput, replaceable: bool) -> laravel::Result<Box<dyn RecordSave + '_>>;
 
+    /// The viewer's delete of `record`, which `write` makes in place of the model's when an action
+    /// replaces it.
+    ///
+    /// # Errors
+    ///
+    /// When the record isn't one of the resource's, or no user is signed in.
+    fn delete<'a>(
+        &'a self,
+        record: ErasedRecord<'static>,
+        write: Option<DeleteWrite<'a>>,
+    ) -> laravel::Result<Box<dyn RecordDelete + 'a>>;
+
     /// The page and the toast that the resource's hooks choose for `record`, which a save `created`
     /// or updated.
     fn saved_page(&self, record: &ErasedRecord<'_>, created: bool) -> laravel::Result<SavedPage>;
+
+    /// What the policy must let the viewer do with a record beside what the action named `action`
+    /// authorizes, as a relation manager's rows ask of the related resource's policy.
+    fn run_ability(&self, action: &str) -> Option<RecordAbility> {
+        let _ = action;
+        None
+    }
+
+    /// Refuses the viewer whom the related resource's form locks the foreign key for that the unlink
+    /// named `action` clears.
+    fn authorize_unlink<'a>(&'a self, action: &'a str) -> BoxFuture<'a, ()> {
+        let _ = action;
+        Box::pin(async { Ok(()) })
+    }
+
+    /// Unlinks `record` from a relation manager's owner, when `action` names one of the built-in
+    /// actions that do, in place of a run.
+    fn unlink<'a>(&'a self, action: &str, record: &'a mut ErasedRecord<'static>) -> Option<BoxFuture<'a, ()>> {
+        let _ = (action, record);
+        None
+    }
+
+    /// The version of `record` that a run keeps for its undo, by the rule of the resource whose events
+    /// it dispatches.
+    ///
+    /// # Errors
+    ///
+    /// When the record isn't one of the resource's, or doesn't serialize.
+    fn reported_version(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<Value>> {
+        self.edit_form().current_version(record)
+    }
+
+    /// What a run changed in `record` since `before`, as the events of the resource that it
+    /// dispatches carry it.
+    ///
+    /// # Errors
+    ///
+    /// When a record isn't one of the resource's, or doesn't serialize.
+    fn reported_changes(
+        &self,
+        before: &ErasedRecord<'_>,
+        record: &ErasedRecord<'_>,
+    ) -> laravel::Result<Vec<FieldChange>> {
+        let EditForm { model, writes, .. } = self.edit_form();
+        changes(model, writes, Some(before), Some(record))
+    }
 }
 
 /// The places of a table's actions that take the version of the record that they run on.

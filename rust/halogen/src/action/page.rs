@@ -1,9 +1,10 @@
-use std::any::type_name;
+use std::any::{TypeId, type_name};
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::badges::ActionBadges;
@@ -13,7 +14,7 @@ use super::{
     ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin, assert_same_panel, overlaps,
     shows_in,
 };
-use crate::form::{FieldAccess, FileRules, FormSpec};
+use crate::form::{FileRules, FormSpec};
 use crate::page::PanelPage;
 use crate::panel_id::PanelKey;
 use crate::resource::exposed::{ActionTarget, ExposedAction};
@@ -203,7 +204,7 @@ impl<P: PanelPage> PageActions<P> {
 
     pub(crate) async fn exposed(&self, user: &P::User, name: &str) -> laravel::Result<ExposedAction> {
         let action = self.find(name)?;
-        let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
+        let input = action.input_json_schema(user).await?.map(Schema::to_value);
         Ok(ExposedAction::of(
             action.localized_schema(),
             ActionTarget::Resource,
@@ -405,14 +406,12 @@ fn assert_new<U: Send + Sync + 'static>(actions: Vec<&RecordLessAction<U>>, acti
 fn typed<A: PageAction<P>, P: PanelPage>(
     configure: impl FnOnce(ActionDefinition<(), A::Input>) -> ActionDefinition<(), A::Input>,
 ) -> RecordLessAction<P::User> {
-    assert_not_builtin::<A>(A::NAME);
-    let (action, form) = RecordLessAction::defined(
-        A::NAME,
-        type_name::<A>(),
-        configure(A::definition(ActionDefinition::new())),
-    );
-    if let Some(field) = form
-        .iter()
+    assert_not_builtin(TypeId::of::<A>(), A::NAME);
+    let definition = configure(A::definition(ActionDefinition::new()));
+    let action = RecordLessAction::defined(A::NAME, type_name::<A>(), definition.spec);
+    if let Some(field) = action
+        .form()
+        .into_iter()
         .flat_map(FormSpec::fields)
         .find(|field| field.relationship().is_some())
     {
@@ -422,55 +421,25 @@ fn typed<A: PageAction<P>, P: PanelPage>(
             field.name(),
         );
     }
-    action.with_runner(Box::new(Typed::<A, P> {
-        form,
-        action: PhantomData,
-    }))
+    action.with_runner(Box::new(Typed::<A, P>(PhantomData)))
 }
 
-struct Typed<A: PageAction<P>, P: PanelPage> {
-    form: Option<FormSpec>,
-    action: PhantomData<fn() -> (A, P)>,
-}
+struct Typed<A, P>(PhantomData<fn() -> (A, P)>);
 
 impl<A: PageAction<P>, P: PanelPage> Runner<P::User> for Typed<A, P> {
     fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access> {
         Box::pin(A::authorize(user))
     }
 
-    fn modal_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, FieldAccess> {
-        Box::pin(super::run::modal_access(self.form.as_ref(), user))
-    }
-
-    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
-        super::run::modal_with(self.form.as_ref(), access)
-    }
-
-    fn input_json_schema<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, schemars::Schema> {
-        Box::pin(super::run::input_json_schema::<A::Input, _>(self.form.as_ref(), user))
-    }
-
-    #[cfg(feature = "dev-mcp")]
-    fn declared_input(&self) -> schemars::Schema {
-        super::run::declared_input::<A::Input>(self.form.as_ref())
-    }
-
     fn run<'a>(
         &'a self,
         user: &'a P::User,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, P::User>,
-    ) -> BoxFuture<'a, ActionResult> {
-        Box::pin(async move {
-            let (input, files) =
-                super::run::validate_with_files(self.form.as_ref(), user, input, relationships).await?;
-            let ran = A::handle(user, input).await;
-            files.settle(&ran).await;
-            ran
-        })
+        values: Map<String, Value>,
+    ) -> laravel::Result<BoxFuture<'a, ActionResult>> {
+        Ok(Box::pin(A::handle(user, A::Input::decode(values)?)))
     }
 
-    fn upload_rules<'a>(&'a self, user: &'a P::User, path: &'a str) -> BoxFuture<'a, FileRules> {
-        Box::pin(super::run::modal_upload_rules(self.form.as_ref(), user, path))
+    fn json_schema(&self) -> Schema {
+        A::Input::json_schema()
     }
 }

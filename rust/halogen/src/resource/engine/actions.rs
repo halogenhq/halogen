@@ -1,105 +1,324 @@
+use std::collections::BTreeMap;
+
 use serde_json::{Map, Value};
 
 use super::ResourceEngine;
+use super::deletes::{DeleteWrite, Deleting, delete};
 use super::finders::{find, find_locked};
-use super::model::ModelFacts;
-use super::writes::{changes, transaction};
-use crate::action::bulk::BULK_CHUNK;
+use super::writer::{Writer, Writing};
+use super::writes::{record_object, store_record, transaction};
+use crate::action::bulk::{BULK_CHUNK, BulkRecordAction, BulkRun};
 use crate::action::queued::TimeBudget;
 use crate::action::undo::keep_version;
-use crate::action::{ActionResult, BulkOutcome, RecordOutcome, Skip};
-use crate::events::{ActionRan, BulkActionRan, FieldChange, Origin};
+use crate::action::{
+    ActionResult, BulkOutcome, DeleteAction, RecordAction, RecordOutcome, Relationships, Replica, Skip,
+};
+use crate::events::{ActionRan, BulkActionRan, Origin};
 use crate::form::StoredFiles;
-use crate::macro_support::dispatch_write;
-use crate::resource::{BoxFuture, ErasedRecord};
+use crate::http::precognition::Precognition;
+use crate::macro_support::{boxed, dispatch_write, written_by};
+use crate::resource::pages::replicated;
+use crate::resource::{BoxFuture, ErasedRecord, Labels, SavedRecord};
+use crate::schema::BuiltinActionName;
 use crate::trace::Trace;
+use crate::{PanelUser, Resource, ResourcePage};
 
-/// A record action as the engine runs it: the typed action, with the user who runs it, behind the
-/// record that the engine reads as the resource's.
-pub trait RecordRun: Send + Sync {
-    /// The action's name.
+/// A record action's run by a user: the action, with what the resource that shows it brings to the
+/// run.
+pub struct ActionRun<'a, U> {
+    resource: &'a dyn Resource<U>,
+    user: &'a U,
+    action: &'a RecordAction<U>,
+    related: &'a [(&'a str, &'a dyn Resource<U>)],
+    relationships: Relationships<'a, U>,
+}
+
+impl<U> std::fmt::Debug for ActionRun<'_, U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ActionRun")
+            .field("action", &self.action)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a, U: PanelUser> ActionRun<'a, U> {
+    /// The run of `resource`'s `action` by `user`, with `related`, the resources of its form's
+    /// relationships by field.
+    pub fn new(
+        resource: &'a dyn Resource<U>,
+        user: &'a U,
+        action: &'a RecordAction<U>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> Self {
+        Self {
+            resource,
+            user,
+            action,
+            related,
+            relationships: Relationships::new(resource, related),
+        }
+    }
+}
+
+// An `ActionRun` as the engine reads it, whatever its user.
+trait RecordRun: Send + Sync {
     fn name(&self) -> &str;
 
-    /// Fails unless `record` offers the action to the user.
+    fn labels(&self) -> &Labels;
+
     fn authorize<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()>;
 
-    /// Counts the run on the record whose route key is `key` against the action's rate limit.
-    fn throttle<'a>(&'a self, key: &'a str) -> BoxFuture<'a, ()>;
+    fn throttle<'a>(&'a self, slug: &'a str, key: &'a str) -> BoxFuture<'a, ()>;
 
-    /// For a `ReplicateAction`, the run that creates the copy of `record` through the create form.
-    fn replicate<'a>(&'a self, record: &'a ErasedRecord<'a>) -> Option<BoxFuture<'a, ActionResult>>;
+    fn replica(&self) -> Option<&Replica>;
 
-    /// The field of the action's input that holds the keys of the list's selected records.
+    // The result of a `ReplicateAction`'s run, once the create wrote `copy`.
+    fn replicated(&self, copy: SavedRecord) -> BoxFuture<'_, ActionResult>;
+
+    fn writer(&self) -> Box<dyn Writer + '_>;
+
     fn selected_records_field(&self) -> Option<&'static str>;
 
-    /// Whether a run carries the record's version.
     fn requires_version(&self) -> bool;
 
-    /// Refuses a run whose `sent` version isn't `current`, the locked record's.
     fn check_version<'a>(&'a self, sent: Option<&'a str>, current: Option<&'a Value>) -> BoxFuture<'a, ()>;
 
-    /// Runs the action on `record`, or deletes it through the resource for an action that replaces
-    /// the delete, with the files that the run stored.
+    // What `DeleteAction::delete_with` deletes the record with, in place of the action's run.
+    fn delete_write(&self) -> Option<DeleteWrite<'_>>;
+
+    fn deleted(&self) -> BoxFuture<'_, ActionResult>;
+
     fn run<'a>(
         &'a self,
         record: &'a mut ErasedRecord<'static>,
         input: Map<String, Value>,
     ) -> BoxFuture<'a, (ActionResult, StoredFiles)>;
+}
 
-    /// The panel, the user's key and the origin that the run's event carries.
-    ///
-    /// # Errors
-    ///
-    /// When the user's key doesn't serialize.
-    fn written_by(&self) -> laravel::Result<(String, Value, Origin)>;
+impl<U: PanelUser> RecordRun for ActionRun<'_, U> {
+    fn name(&self) -> &str {
+        self.action.name()
+    }
+
+    fn labels(&self) -> &Labels {
+        self.resource.identity().labels()
+    }
+
+    fn authorize<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {
+        Box::pin(self.action.authorize(self.user, record))
+    }
+
+    fn throttle<'a>(&'a self, slug: &'a str, key: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(self.action.throttle(self.user, slug, key))
+    }
+
+    fn replica(&self) -> Option<&Replica> {
+        self.action.replica()
+    }
+
+    fn replicated(&self, copy: SavedRecord) -> BoxFuture<'_, ActionResult> {
+        Box::pin(replicated(self.resource, copy))
+    }
+
+    fn writer(&self) -> Box<dyn Writer + '_> {
+        Box::new(Writing::new(self.user, self.related))
+    }
+
+    fn selected_records_field(&self) -> Option<&'static str> {
+        self.action.selected_records_field()
+    }
+
+    fn requires_version(&self) -> bool {
+        self.action.requires_version()
+    }
+
+    fn check_version<'a>(&'a self, sent: Option<&'a str>, current: Option<&'a Value>) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let label = self.labels().model_label.text();
+            self.action.check_version(sent, current, &label).await
+        })
+    }
+
+    fn delete_write(&self) -> Option<DeleteWrite<'_>> {
+        let write = self.action.replaced_delete()?;
+        Some(Box::new(|record| write.call(record, self.user)))
+    }
+
+    fn deleted(&self) -> BoxFuture<'_, ActionResult> {
+        Box::pin(async move {
+            let index = ResourcePage::<str>::Index.current_url::<U>(self.resource.identity().slug(), false)?;
+            let trash = self.resource.writes().is_some_and(|writes| writes.has_soft_deletes());
+            DeleteAction::deleted::<U>(index, trash).await
+        })
+    }
+
+    fn run<'a>(
+        &'a self,
+        record: &'a mut ErasedRecord<'static>,
+        input: Map<String, Value>,
+    ) -> BoxFuture<'a, (ActionResult, StoredFiles)> {
+        Box::pin(self.action.run(self.user, record, input, &self.relationships))
+    }
 }
 
 /// Runs `run` on the record whose route key is `key`, with the modal's `input`: the record is read
 /// again, locked and authorized again inside the run's transaction, which `database_transactions`
 /// turns off, since a run that came first may have taken it out of the user's reach.
-pub fn run_action<'a>(
+pub fn run_action<'a, U: PanelUser>(
     engine: Box<dyn ResourceEngine + 'a>,
-    run: &'a dyn RecordRun,
+    run: ActionRun<'a, U>,
     key: &'a str,
     input: Map<String, Value>,
     version: Option<&'a str>,
     database_transactions: bool,
 ) -> BoxFuture<'a, ActionResult> {
-    Box::pin(async move {
-        let engine = &*engine;
-        let trace = Trace::new(engine.slug(), run.name());
+    // The files that its modal uploaded were kept for this action.
+    let name = run.action.name();
+    let run = ActionRun {
+        relationships: run.relationships.for_action(name),
+        ..run
+    };
+    Box::pin(async move { run_on_key(&*engine, &run, key, input, version, database_transactions).await })
+}
+
+/// Runs `run` in a relation manager's rows, as [`run_action`] runs one in a resource's. Edit and View
+/// open the manager's modals, so they run nothing; Delete and the actions that unlink a record run
+/// under their own abilities; a host's action also needs the related policy's `update`.
+pub fn run_related_action<'a, U: PanelUser>(
+    engine: Box<dyn ResourceEngine + 'a>,
+    run: ActionRun<'a, U>,
+    key: &'a str,
+    input: Map<String, Value>,
+    version: Option<&'a str>,
+    database_transactions: bool,
+) -> BoxFuture<'a, ActionResult> {
+    Box::pin(async move { run_on_related(&*engine, &run, key, input, version, database_transactions).await })
+}
+
+async fn run_on_key(
+    engine: &dyn ResourceEngine,
+    run: &dyn RecordRun,
+    key: &str,
+    input: Map<String, Value>,
+    version: Option<&str>,
+    database_transactions: bool,
+) -> laravel::Result<ActionResult> {
+    let trace = Trace::new(engine.slug(), run.name());
+    let record = trace.query(find(engine, key)).await?;
+    authorize(engine, run, trace, &record).await?;
+    run.throttle(&run.labels().slug, key).await?;
+    let Some(replica) = run.replica() else {
+        return run_locked(engine, run, key, input, version, database_transactions).await;
+    };
+    // The copy is created as the create page creates a record, from the values of the record's edit page, with the
+    // create's own transaction and `RecordCreated`.
+    let edit = engine.edit_form();
+    let values = record_object(edit.model, edit.edit_record(&record)?)?;
+    let input = replica.input(values, &record);
+    let writer = run.writer();
+    let copy = boxed(|| store_record(engine, &*writer, edit.form, input, None, false)).await?;
+    run.replicated(copy).await
+}
+
+async fn run_on_related(
+    engine: &dyn ResourceEngine,
+    run: &dyn RecordRun,
+    key: &str,
+    input: Map<String, Value>,
+    version: Option<&str>,
+    database_transactions: bool,
+) -> laravel::Result<ActionResult> {
+    let name = run.name();
+    let trace = Trace::new(engine.slug(), name);
+    let is_one_of = |builtins: &[BuiltinActionName]| builtins.iter().any(|builtin| builtin.as_str() == name);
+    if is_one_of(&[BuiltinActionName::Edit, BuiltinActionName::View]) {
+        return Err(laravel::abort(404));
+    }
+    let deletes = is_one_of(&[BuiltinActionName::Delete]);
+    if !deletes && !is_one_of(&[BuiltinActionName::Detach, BuiltinActionName::Dissociate]) {
+        let record = trace.query(find(engine, key)).await?;
+        authorize(engine, run, trace, &record).await?;
+        run.throttle(engine.slug(), key).await?;
+        return run_locked(engine, run, key, input, version, database_transactions).await;
+    }
+    // A Precognition request is authorized as the run is, and stops before it writes.
+    if Precognition::current().is_some() {
         let record = trace.query(find(engine, key)).await?;
         trace.authorize(run.authorize(&record)).await?;
-        run.throttle(key).await?;
-        if let Some(replicate) = run.replicate(&record) {
-            return replicate.await;
+        engine.authorize_unlink(name).await?;
+        Precognition::stop()?;
+    }
+    transaction(engine.model(), database_transactions, async || {
+        let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
+        trace.authorize(run.authorize(&record)).await?;
+        if deletes {
+            let written_by = run.writer().written_by();
+            let mut hooks = engine.delete(record, run.delete_write())?;
+            boxed(|| delete(Deleting::of(engine), written_by, &mut *hooks)).await?;
+            return Ok(ActionResult::none());
         }
-        let mut input = input;
-        // The selected records' keys reach the action only for the records in the scope.
-        if let Some(field) = run.selected_records_field() {
-            let keys = selected_keys(engine, input.remove(field)).await?;
-            input.insert(field.to_owned(), Value::Array(keys));
+        let before = engine.model().copy(&record)?;
+        match engine.unlink(name, &mut record) {
+            Some(unlink) => unlink.await?,
+            None => return Err(laravel::abort(404)),
         }
-        let edit = engine.edit_form();
-        transaction(edit.model, database_transactions, async || {
-            let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
-            trace.authorize(run.authorize(&record)).await?;
-            if run.requires_version() || version.is_some() {
-                let current = edit.current_version(&record)?;
-                run.check_version(version, current.as_ref()).await?;
-            }
-            trace.write(run_record(engine, run, &mut record, input)).await
-        })
-        .await
+        ran(engine, run, &before, &record).await?;
+        Ok(ActionResult::none())
     })
+    .await
+}
+
+async fn authorize(
+    engine: &dyn ResourceEngine,
+    run: &dyn RecordRun,
+    trace: Trace<'_>,
+    record: &ErasedRecord<'_>,
+) -> laravel::Result<()> {
+    trace.authorize(run.authorize(record)).await?;
+    match engine.run_ability(run.name()) {
+        Some(ability) => engine.allows(record, ability).await?.authorize(),
+        None => Ok(()),
+    }
+}
+
+async fn run_locked(
+    engine: &dyn ResourceEngine,
+    run: &dyn RecordRun,
+    key: &str,
+    mut input: Map<String, Value>,
+    version: Option<&str>,
+    database_transactions: bool,
+) -> laravel::Result<ActionResult> {
+    let trace = Trace::new(engine.slug(), run.name());
+    // The selected records' keys reach the action only for the records in the scope.
+    if let Some(field) = run.selected_records_field() {
+        let keys = selected_keys(engine, input.remove(field)).await?;
+        input.insert(field.to_owned(), Value::Array(keys));
+    }
+    transaction(engine.model(), database_transactions, async || {
+        let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
+        authorize(engine, run, trace, &record).await?;
+        if run.requires_version() || version.is_some() {
+            let current = engine.edit_form().current_version(&record)?;
+            run.check_version(version, current.as_ref()).await?;
+        }
+        trace.write(run_record(engine, run, &mut record, input)).await
+    })
+    .await
+}
+
+// The route keys that a run sends in `value`, its input's field that `access_selected_records` names.
+pub(crate) fn sent_keys(value: Option<Value>, limit: u64) -> laravel::Result<Vec<Value>> {
+    match value {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(Value::Array(keys)) if keys.len() as u64 <= limit => Ok(keys),
+        Some(_) => Err(laravel::abort(422)),
+    }
 }
 
 async fn selected_keys(engine: &dyn ResourceEngine, value: Option<Value>) -> laravel::Result<Vec<Value>> {
-    let keys = match value {
-        None | Some(Value::Null) => Vec::new(),
-        Some(Value::Array(keys)) if keys.len() as u64 <= engine.table().selection_limit() => keys,
-        Some(_) => return Err(laravel::abort(422)),
-    };
+    let keys = sent_keys(value, engine.table().selection_limit())?;
     let model = engine.model();
     let wanted: Vec<_> = keys.iter().filter_map(|key| model.decode_route_key(key)).collect();
     let records = engine
@@ -113,8 +332,7 @@ async fn selected_keys(engine: &dyn ResourceEngine, value: Option<Value>) -> lar
         .collect()
 }
 
-// Dispatches `ActionRan` with what the run changed in the form's columns, and keeps the version that the run left the
-// record at for an undoable run's undo. The files that the run stored settle as a save's do.
+// The files that the run stored settle as a save's do.
 fn run_record<'a>(
     engine: &'a dyn ResourceEngine,
     run: &'a dyn RecordRun,
@@ -124,114 +342,269 @@ fn run_record<'a>(
     Box::pin(async move {
         let edit = engine.edit_form();
         let before = edit.model.copy(record)?;
-        let (result, files) = run.run(record, input).await?;
+        let (result, files) = match run.delete_write() {
+            Some(write) => {
+                Precognition::stop()?;
+                let deleting = Deleting::of(engine);
+                let mut hooks = engine.delete(edit.model.copy(record)?, Some(write))?;
+                delete(deleting, run.writer().written_by(), &mut *hooks).await?;
+                (run.deleted().await?, StoredFiles::default())
+            }
+            None => run.run(record, input).await?,
+        };
         // A download action's first request checked the run, which its link makes.
         if result.is_pending_download() {
             return Ok(result);
         }
-        let ran = async {
-            let (panel, actor, origin) = run.written_by()?;
-            let key = edit.model.key_of(record)?;
-            keep_version(engine.slug(), &key, || edit.current_version(record))?;
-            dispatch_write(ActionRan {
-                panel,
-                resource: engine.slug().to_owned(),
-                key,
-                actor,
-                origin,
-                action: run.name().into(),
-                changes: changes(edit.model, edit.writes, Some(&before), Some(record))?,
-            })
-            .await
-        }
-        .await;
+        let ran = ran(engine, run, &before, record).await;
         files.settle(&ran).await;
         ran.map(|()| result)
     })
 }
 
-/// A bulk action's run as the engine drives it over the selected records: the typed run, with the
-/// user who runs it and what a record's write reports.
-pub trait BulkRuns: Send + Sync {
-    /// The action's name.
-    fn name(&self) -> &str;
-
-    /// Whether the run takes the allowed records in one transaction, which fails as a whole.
-    fn is_atomic(&self) -> bool;
-
-    /// Whether the action runs once on every allowed record together.
-    fn is_all_records(&self) -> bool;
-
-    /// Whether the run compares each record's version with the one that the selection read.
-    fn requires_version(&self) -> bool;
-
-    /// Whether `current` isn't the version that the selection read of the record whose route key
-    /// is `key`.
-    fn is_stale(&self, key: &str, current: Option<&Value>) -> bool;
-
-    /// Refuses the record whose route key is `key` when `current` isn't the version that the
-    /// selection read of it.
-    fn check_version<'a>(&'a self, key: &'a str, current: Option<&'a Value>) -> BoxFuture<'a, ()>;
-
-    /// The outcome of the run on `keys`, each not attempted until the run gets to it.
-    fn outcome(&self, keys: &[String]) -> BulkOutcome;
-
-    /// The time that the run may spend during the request.
-    fn time_budget(&self) -> BoxFuture<'_, TimeBudget>;
-
-    /// Why the action doesn't take `record`, or `None` when it does.
-    fn rejection<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<RecordOutcome>>;
-
-    /// Whether the action takes `record`, read again and locked.
-    fn allows<'a>(&'a self, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, bool>;
-
-    /// Runs the action on `record`, in a span of `trace`.
-    fn run<'a>(&'a self, trace: Trace<'a>, record: &'a mut ErasedRecord<'static>) -> BoxFuture<'a, ()>;
-
-    /// Runs the action once on `records` together.
-    fn run_all<'a>(&'a self, records: &'a mut Vec<ErasedRecord<'static>>) -> BoxFuture<'a, ActionResult>;
-
-    /// The record's title, as the outcome names it.
-    ///
-    /// # Errors
-    ///
-    /// When the record isn't one of the run's.
-    fn title(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>>;
-
-    /// The record's version, which an undoable run keeps.
-    ///
-    /// # Errors
-    ///
-    /// When the record isn't one of the run's.
-    fn version(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<Value>>;
-
-    /// What the run changed in `record` since `before`, as the write events carry it.
-    ///
-    /// # Errors
-    ///
-    /// When a record isn't one of the run's.
-    fn changes(&self, before: &ErasedRecord<'_>, record: &ErasedRecord<'_>) -> laravel::Result<Vec<FieldChange>>;
-
-    /// The panel, the user's key and the origin that the run's events carry.
-    ///
-    /// # Errors
-    ///
-    /// When the user's key doesn't serialize.
-    fn written_by(&self) -> laravel::Result<(String, Value, Origin)>;
+// Dispatches `ActionRan` with what `run` changed in `record`, which was `before`, and keeps the version that it left
+// `record` at for an undoable run's undo.
+async fn ran(
+    engine: &dyn ResourceEngine,
+    run: &dyn RecordRun,
+    before: &ErasedRecord<'_>,
+    record: &ErasedRecord<'_>,
+) -> laravel::Result<()> {
+    let (panel, actor, origin) = run.writer().written_by()?;
+    let key = engine.model().key_of(record)?;
+    keep_version(engine.slug(), &key, || engine.reported_version(record))?;
+    dispatch_write(ActionRan {
+        panel,
+        resource: engine.slug().to_owned(),
+        key,
+        actor,
+        origin,
+        action: run.name().into(),
+        changes: engine.reported_changes(before, record)?,
+    })
+    .await
 }
 
-/// Runs `run` on the records whose route keys are `keys`, loading them a hundred at a time.
-/// Each record gets its own transaction, which `database_transactions` turns off, unless the run is
-/// atomic or takes the records together. A run during the request stops between two records once it
-/// has spent its time, and the outcome tells what it didn't get to.
-pub fn run_bulk<'a>(
+// A `BulkRun` as the engine reads it, whatever its user.
+trait BulkRuns: Send + Sync {
+    fn name(&self) -> &str;
+
+    fn is_atomic(&self) -> bool;
+
+    fn is_all_records(&self) -> bool;
+
+    fn outcome(&self, keys: &[String]) -> BulkOutcome;
+
+    fn time_budget(&self) -> BoxFuture<'_, TimeBudget>;
+
+    fn written_by(&self) -> laravel::Result<(String, Value, Origin)>;
+
+    // Why the action doesn't take `record`, or `None` when it does.
+    fn rejection<'a>(
+        &'a self,
+        engine: &'a dyn ResourceEngine,
+        record: &'a ErasedRecord<'a>,
+    ) -> BoxFuture<'a, Option<RecordOutcome>>;
+
+    // Runs the action on the record whose route key is `key`, read again, locked, and authorized again inside its run's
+    // transaction, as a record action's is: `false` when it is gone, or the action no longer allows it. A record that
+    // changed since the user selected it is skipped, for an action that requires versions. One call, and so one boxed
+    // future, for all that the run does with a record.
+    fn run_on<'a>(&'a self, running: Running<'a>, key: &'a str) -> BoxFuture<'a, bool>;
+
+    // Runs the action once on the records whose route keys are `keys` together, each read again as `run_on` reads one,
+    // and answers the keys of those that it ran on.
+    fn run_together<'a>(
+        &'a self,
+        running: Running<'a>,
+        keys: &'a [String],
+    ) -> BoxFuture<'a, (Vec<String>, ActionResult)>;
+}
+
+// What a bulk run reads its records through, and what its events carry.
+#[derive(Clone, Copy)]
+struct Running<'a> {
+    engine: &'a dyn ResourceEngine,
+    trace: Trace<'a>,
+    written_by: &'a (String, Value, Origin),
+}
+
+impl Running<'_> {
+    // Dispatches `BulkActionRan` with what the run of `action` changed in `record`, which was `before`, and keeps the
+    // version that the run left `record` at, inside its transaction, for an undoable run's undo.
+    async fn ran(self, action: &str, before: &ErasedRecord<'_>, record: &ErasedRecord<'_>) -> laravel::Result<()> {
+        let Self { engine, written_by, .. } = self;
+        let (slug, key) = (engine.slug(), engine.model().key_of(record)?);
+        let (panel, actor, origin) = written_by.clone();
+        keep_version(slug, &key, || engine.reported_version(record))?;
+        dispatch_write(BulkActionRan {
+            panel,
+            resource: slug.to_owned(),
+            key,
+            actor,
+            origin,
+            action: action.to_owned(),
+            changes: engine.reported_changes(before, record)?,
+        })
+        .await
+    }
+}
+
+impl<U: PanelUser> BulkRun<'_, U> {
+    async fn allows(&self, engine: &dyn ResourceEngine, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
+        Ok(self.action().allows(self.user, record).await? && is_allowed(engine, self.name(), record).await?)
+    }
+}
+
+async fn is_allowed(engine: &dyn ResourceEngine, action: &str, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
+    match engine.run_ability(action) {
+        Some(ability) => Ok(engine.allows(record, ability).await?.allowed()),
+        None => Ok(true),
+    }
+}
+
+impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
+    fn name(&self) -> &str {
+        self.name()
+    }
+
+    fn is_atomic(&self) -> bool {
+        self.is_atomic()
+    }
+
+    fn is_all_records(&self) -> bool {
+        self.is_all_records()
+    }
+
+    fn outcome(&self, keys: &[String]) -> BulkOutcome {
+        self.outcome(keys)
+    }
+
+    fn time_budget(&self) -> BoxFuture<'_, TimeBudget> {
+        Box::pin(TimeBudget::start::<U>())
+    }
+
+    fn written_by(&self) -> laravel::Result<(String, Value, Origin)> {
+        written_by(self.user)
+    }
+
+    fn rejection<'a>(
+        &'a self,
+        engine: &'a dyn ResourceEngine,
+        record: &'a ErasedRecord<'a>,
+    ) -> BoxFuture<'a, Option<RecordOutcome>> {
+        Box::pin(async move {
+            if let Some(rejected) = self.rejection(record).await? {
+                return Ok(Some(rejected));
+            }
+            let allowed = is_allowed(engine, self.name(), record).await?;
+            Ok((!allowed).then_some(RecordOutcome::Rejected(None)))
+        })
+    }
+
+    fn run_on<'a>(&'a self, running: Running<'a>, key: &'a str) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            let Running { engine, trace, .. } = running;
+            let Some(mut record) = find_locked(engine, key).await? else {
+                return Ok(false);
+            };
+            if !trace.authorize(self.allows(engine, &record)).await? {
+                return Ok(false);
+            }
+            if self.requires_version() {
+                self.check_version(key, engine.edit_form().current_version(&record)?.as_ref())
+                    .await?;
+            }
+            let before = engine.model().copy(&record)?;
+            let unlinked = match engine.unlink(self.name(), &mut record) {
+                Some(unlink) => {
+                    unlink.await?;
+                    true
+                }
+                None => false,
+            };
+            if !unlinked {
+                trace.write(self.run(&mut record)).await?;
+            }
+            running.ran(self.name(), &before, &record).await?;
+            Ok(true)
+        })
+    }
+
+    fn run_together<'a>(
+        &'a self,
+        running: Running<'a>,
+        keys: &'a [String],
+    ) -> BoxFuture<'a, (Vec<String>, ActionResult)> {
+        Box::pin(async move {
+            let Running { engine, trace, .. } = running;
+            let mut records = Vec::with_capacity(keys.len());
+            let mut before = Vec::with_capacity(keys.len());
+            let mut ran_on = Vec::with_capacity(keys.len());
+            for key in keys {
+                let Some(record) = find_locked(engine, key).await? else {
+                    continue;
+                };
+                if !trace.authorize(self.allows(engine, &record)).await? {
+                    continue;
+                }
+                if self.requires_version() && self.is_stale(key, engine.edit_form().current_version(&record)?.as_ref())
+                {
+                    continue;
+                }
+                before.push(engine.model().copy(&record)?);
+                records.push(record);
+                ran_on.push(key.clone());
+            }
+            let result = trace.write(self.run_all(&mut records)).await?;
+            for (before, record) in before.iter().zip(&records) {
+                running.ran(self.name(), before, record).await?;
+            }
+            Ok((ran_on, result))
+        })
+    }
+}
+
+/// The records that a user selected in a list for a run of a bulk action, with what the page sends
+/// beside them.
+#[derive(Debug)]
+pub struct Selected<'a> {
+    /// The route keys of the records.
+    pub keys: &'a [String],
+    /// The rows' versions as the list showed them, by route key.
+    pub versions: BTreeMap<String, String>,
+    /// The input of the action's modal.
+    pub input: Map<String, Value>,
+}
+
+/// Runs `action` for `user` on the records that `selected` names, loading them a hundred at a time,
+/// once its input passes the action's modal, whose relationship selects `relationships` checks. Each
+/// record gets its own transaction, which `database_transactions` turns off, unless the run is atomic
+/// or takes the records together. A run during the request stops between two records once it has
+/// spent its time, and the outcome tells what it didn't get to.
+pub fn run_bulk<'a, U: PanelUser>(
     engine: Box<dyn ResourceEngine + 'a>,
+    user: &'a U,
+    action: &'a BulkRecordAction<U>,
+    relationships: Relationships<'a, U>,
+    selected: Selected<'a>,
+    database_transactions: bool,
+) -> BoxFuture<'a, BulkOutcome> {
+    Box::pin(async move {
+        let Selected { keys, versions, input } = selected;
+        action.throttle(user, engine.slug()).await?;
+        let run = action.prepare(user, input, &relationships).await?.versions(versions);
+        run_on_keys(&*engine, &run, keys, database_transactions).await
+    })
+}
+
+fn run_on_keys<'a>(
+    engine: &'a dyn ResourceEngine,
     run: &'a dyn BulkRuns,
     keys: &'a [String],
     database_transactions: bool,
 ) -> BoxFuture<'a, BulkOutcome> {
     Box::pin(async move {
-        let engine = &*engine;
         let (slug, model) = (engine.slug(), engine.model());
         let trace = Trace::new(slug, run.name());
         let mut outcome = run.outcome(keys);
@@ -240,6 +613,12 @@ pub fn run_bulk<'a>(
         let together = run.is_atomic() || run.is_all_records();
         let mut allowed = Vec::new();
         let budget = run.time_budget().await?;
+        let written_by = &run.written_by()?;
+        let running = Running {
+            engine,
+            trace,
+            written_by,
+        };
         for (index, chunk) in keys.chunks(BULK_CHUNK).enumerate() {
             if !together && budget.is_spent() {
                 for key in &keys[index * BULK_CHUNK..] {
@@ -253,8 +632,8 @@ pub fn run_bulk<'a>(
                 .await?;
             for record in records.iter(slug) {
                 let key = model.route_key_of(&record)?;
-                let title = run.title(&record)?;
-                if let Some(rejected) = trace.authorize(run.rejection(&record)).await? {
+                let title = title_of(engine, &record)?;
+                if let Some(rejected) = trace.authorize(run.rejection(engine, &record)).await? {
                     outcome.set(&key, title, rejected);
                     continue;
                 }
@@ -269,10 +648,7 @@ pub fn run_bulk<'a>(
                 }
                 // A run that fails, such as a delete that a foreign key restricts, rolls its record back, so that the
                 // outcome still tells what the others did.
-                let ran = transaction(model, database_transactions, async || {
-                    run_key(engine, run, trace, &key).await
-                })
-                .await;
+                let ran = transaction(model, database_transactions, async || run.run_on(running, &key).await).await;
                 outcome.record(&key, title, ran);
             }
         }
@@ -280,7 +656,7 @@ pub fn run_bulk<'a>(
             return Ok(outcome);
         }
         if run.is_all_records() {
-            run_all(engine, run, trace, &allowed, database_transactions, &mut outcome).await;
+            run_all(running, run, &allowed, database_transactions, &mut outcome).await;
             return Ok(outcome);
         }
         // Each record of an atomic run writes in a savepoint of the run's transaction, so that a `Skip` rolls back its
@@ -290,7 +666,7 @@ pub fn run_bulk<'a>(
         let mut failed = None;
         let ran = transaction(model, true, async || {
             for key in &allowed {
-                match transaction(model, true, async || run_key(engine, run, trace, key).await).await {
+                match transaction(model, true, async || run.run_on(running, key).await).await {
                     Err(error) if !error.is::<Skip>() => {
                         failed = Some(key.clone());
                         return Err(error);
@@ -309,35 +685,15 @@ pub fn run_bulk<'a>(
 }
 
 async fn run_all(
-    engine: &dyn ResourceEngine,
+    running: Running<'_>,
     run: &dyn BulkRuns,
-    trace: Trace<'_>,
     allowed: &[String],
     database_transactions: bool,
     outcome: &mut BulkOutcome,
 ) {
-    let model = engine.model();
+    let model = running.engine.model();
     let ran = transaction(model, database_transactions, async || {
-        let mut records = Vec::with_capacity(allowed.len());
-        let mut ran_on = Vec::with_capacity(allowed.len());
-        for key in allowed {
-            let Some(record) = find_locked(engine, key).await? else {
-                continue;
-            };
-            if trace.authorize(run.allows(&record)).await? {
-                if run.requires_version() && run.is_stale(key, run.version(&record)?.as_ref()) {
-                    continue;
-                }
-                records.push(record);
-                ran_on.push(key.clone());
-            }
-        }
-        let before = copies(model, &records)?;
-        let result = trace.write(run.run_all(&mut records)).await?;
-        for (before, record) in before.iter().zip(&records) {
-            bulk_ran(engine, run, before, record).await?;
-        }
-        Ok((ran_on, result))
+        run.run_together(running, allowed).await
     })
     .await;
     match ran {
@@ -352,55 +708,18 @@ async fn run_all(
     }
 }
 
-fn copies(model: &ModelFacts, records: &[ErasedRecord<'static>]) -> laravel::Result<Vec<ErasedRecord<'static>>> {
-    records.iter().map(|record| model.copy(record)).collect()
-}
-
-// Runs a bulk action on the selected record whose route key is `key`, read again, locked, and authorized again inside
-// its run's transaction, as a record action's is: `false` when it is gone, or the action no longer allows it. A record
-// that changed since the user selected it is skipped, for an action that requires versions.
-fn run_key<'a>(
-    engine: &'a dyn ResourceEngine,
-    run: &'a dyn BulkRuns,
-    trace: Trace<'a>,
-    key: &'a str,
-) -> BoxFuture<'a, bool> {
-    Box::pin(async move {
-        let Some(mut record) = find_locked(engine, key).await? else {
-            return Ok(false);
-        };
-        if !trace.authorize(run.allows(&record)).await? {
-            return Ok(false);
-        }
-        if run.requires_version() {
-            run.check_version(key, run.version(&record)?.as_ref()).await?;
-        }
-        let before = engine.model().copy(&record)?;
-        run.run(trace, &mut record).await?;
-        bulk_ran(engine, run, &before, &record).await?;
-        Ok(true)
+// The title that the outcome names `record` by: the one that the resource's `record_title` gives it, or else the value
+// of the column that titles the records, as text.
+fn title_of(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>) -> laravel::Result<Option<String>> {
+    if let Some(title) = engine.own_title(record)? {
+        return Ok(Some(title));
+    }
+    let Some(name) = engine.title_attribute() else {
+        return Ok(None);
+    };
+    Ok(match engine.model().attribute(record, name)? {
+        Value::Null => None,
+        Value::String(title) => Some(title),
+        title => Some(title.to_string()),
     })
-}
-
-// Dispatches `BulkActionRan` with what the run changed in `record`, which was `before`, and keeps the version that the
-// run left `record` at, inside its transaction, for an undoable run's undo.
-async fn bulk_ran(
-    engine: &dyn ResourceEngine,
-    run: &dyn BulkRuns,
-    before: &ErasedRecord<'_>,
-    record: &ErasedRecord<'_>,
-) -> laravel::Result<()> {
-    let (panel, actor, origin) = run.written_by()?;
-    let (slug, key) = (engine.slug(), engine.model().key_of(record)?);
-    keep_version(slug, &key, || run.version(record))?;
-    dispatch_write(BulkActionRan {
-        panel,
-        resource: slug.to_owned(),
-        key,
-        actor,
-        origin,
-        action: run.name().to_owned(),
-        changes: run.changes(before, record)?,
-    })
-    .await
 }

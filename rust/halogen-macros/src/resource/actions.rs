@@ -49,7 +49,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "Actions",
         "action",
         quote!(
-            ::halogen::action::Actions::new().group(
+            ::halogen::action::Actions::<#resource>::new().group(
                 ::halogen::action::ActionGroup::new()
                     .add::<::halogen::action::EditAction>()
                     .add::<::halogen::action::DeleteAction>()
@@ -60,7 +60,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "toolbar_actions",
         "BulkActions",
         "action",
-        quote!(::halogen::action::BulkActions::new().add::<::halogen::action::DeleteBulkAction>()),
+        quote!(::halogen::action::BulkActions::<#resource>::new().add::<::halogen::action::DeleteBulkAction>()),
     )?;
     // The list's header shows the import and the export that the resource configures, unless
     // the toolbar shows them.
@@ -84,7 +84,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "Actions",
         "action",
         quote!({
-            let actions = ::halogen::action::Actions::new();
+            let actions = ::halogen::action::Actions::<#resource>::new();
             #place_import
             #place_export
             actions
@@ -94,17 +94,17 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "create_header_actions",
         "Actions",
         "action",
-        quote!(::halogen::action::Actions::new()),
+        quote!(::halogen::action::Actions::<#resource>::new()),
     )?;
     let edit_header_actions = lists(
         "edit_header_actions",
         "Actions",
         "action",
         if declaration.args.simple {
-            quote!(::halogen::action::Actions::new())
+            quote!(::halogen::action::Actions::<#resource>::new())
         } else {
             quote!(
-                ::halogen::action::Actions::new()
+                ::halogen::action::Actions::<#resource>::new()
                     .add::<::halogen::action::ViewAction>()
                     .add::<::halogen::action::DeleteAction>()
             )
@@ -114,7 +114,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         "view_header_actions",
         "Actions",
         "action",
-        quote!(::halogen::action::Actions::new().add::<::halogen::action::EditAction>()),
+        quote!(::halogen::action::Actions::<#resource>::new().add::<::halogen::action::EditAction>()),
     )?;
     let built = |name: &str, new: TokenStream| match function(name) {
         Some(hook) => {
@@ -132,12 +132,12 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
     let footer_widgets = built("footer_widgets", quote!(::halogen::widgets::Widgets::new()));
     let exposures = super::exposure::exposures(declaration)?;
     Ok(quote! {
-        let record_actions = #record_actions;
-        let toolbar_actions = #toolbar_actions;
-        let index_actions = #index_header_actions;
-        let create_actions = #create_header_actions;
-        let edit_actions = #edit_header_actions;
-        let view_actions = #view_header_actions;
+        let record_actions = ::halogen::macro_support::ActionsSpec::from(#record_actions);
+        let toolbar_actions = ::halogen::macro_support::BulkActionsSpec::from(#toolbar_actions);
+        let index_actions = ::halogen::macro_support::ActionsSpec::from(#index_header_actions);
+        let create_actions = ::halogen::macro_support::ActionsSpec::from(#create_header_actions);
+        let edit_actions = ::halogen::macro_support::ActionsSpec::from(#edit_header_actions);
+        let view_actions = ::halogen::macro_support::ActionsSpec::from(#view_header_actions);
         // Each action shows where it can run: a record action where there is a record, an
         // action that runs on no record in a header or the toolbar, and the export and the
         // import in the list's header or its toolbar, once the resource configures them.
@@ -231,7 +231,7 @@ fn manager_lists(declaration: &Declaration, uses: &Uses) -> syn::Result<TokenStr
         "Actions",
         "action",
         quote!(
-            ::halogen::action::Actions::new()
+            ::halogen::action::Actions::<#resource>::new()
                 .add::<::halogen::action::EditAction>()
                 .add::<::halogen::action::DeleteAction>()
         ),
@@ -240,17 +240,17 @@ fn manager_lists(declaration: &Declaration, uses: &Uses) -> syn::Result<TokenStr
         "toolbar_actions",
         "BulkActions",
         "action",
-        quote!(::halogen::action::BulkActions::new()),
+        quote!(::halogen::action::BulkActions::<#resource>::new()),
     )?;
     let header_actions = lists(
         "header_actions",
         "HeaderActions",
         "relation_manager",
-        quote!(::halogen::relation_manager::HeaderActions::new().add::<::halogen::action::CreateAction>()),
+        quote!(::halogen::relation_manager::HeaderActions::<#resource>::new().add::<::halogen::action::CreateAction>()),
     )?;
     Ok(quote! {
-        let record_actions = #record_actions;
-        let toolbar_actions = #toolbar_actions;
+        let record_actions = ::halogen::macro_support::ActionsSpec::from(#record_actions);
+        let toolbar_actions = ::halogen::macro_support::BulkActionsSpec::from(#toolbar_actions);
         let header_actions = #header_actions;
         // A manager's rows run actions on their records, and its header runs its own.
         for name in record_actions.record_less_names() {

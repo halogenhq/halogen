@@ -1,4 +1,4 @@
-use std::any::{Any, type_name};
+use std::any::{TypeId, type_name};
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::marker::PhantomData;
@@ -10,23 +10,22 @@ use serde_json::{Map, Value};
 use super::actions::{assert_new, find_record_less, record_less_states};
 use super::badges::ActionBadges;
 use super::builtin::assert_not_builtin;
-use super::definition::{self, Words};
+use super::definition::{self, ActionSpec, Words};
 use super::queued::{QueuedRun, assert_queueable};
-use super::record::erased;
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::run::{
-    ActionsAccess, ModalAccess, assert_no_uploads, check_modal, input_json_schema, modal_access, modal_with, throttle,
-    validate,
+    ActionsAccess, ModalAccess, assert_no_uploads, check_modal, failed, input_json_schema, modal_access, modal_with,
+    throttle, validated,
 };
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
     ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_same_panel, overlaps, shows_in,
     version_text,
 };
-use crate::form::{FieldAccess, FormSpec};
+use crate::form::FormSpec;
 use crate::i18n::Label;
 use crate::panel_id::PanelKey;
-use crate::resource::{BoxFuture, ModelResource, RecordFn, TableQuery};
+use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordFn, TableQuery};
 use crate::schema::{self, BuiltinActionName};
 use crate::{PanelId, PanelUser, Resource};
 
@@ -516,7 +515,31 @@ fn reason_of(error: &laravel::Error) -> Option<String> {
 /// dropdown menu, and actions that run on no record. Those that [`in_panel`](Self::in_panel) adds
 /// show in one panel only.
 pub struct BulkActions<R: ModelResource> {
-    entries: Vec<(Option<PanelKey>, BulkEntry<R>)>,
+    spec: BulkActionsSpec<R::User>,
+    resource: PhantomData<fn() -> R>,
+}
+
+/// The [`BulkActions`] of a resource as its panel shows and runs them, for the users `U`.
+pub struct BulkActionsSpec<U> {
+    entries: Vec<(Option<PanelKey>, BulkEntry<U>)>,
+}
+
+impl<R: ModelResource> From<BulkActions<R>> for BulkActionsSpec<R::User> {
+    fn from(actions: BulkActions<R>) -> Self {
+        actions.spec
+    }
+}
+
+impl<U> std::fmt::Debug for BulkActionsSpec<U> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("BulkActionsSpec").finish_non_exhaustive()
+    }
+}
+
+impl<U> Default for BulkActionsSpec<U> {
+    fn default() -> Self {
+        Self { entries: Vec::new() }
+    }
 }
 
 impl<R: ModelResource> std::fmt::Debug for BulkActions<R> {
@@ -525,14 +548,14 @@ impl<R: ModelResource> std::fmt::Debug for BulkActions<R> {
     }
 }
 
-enum BulkEntry<R: ModelResource> {
-    Action(Box<BulkRecordAction<R>>),
-    Group(Box<BulkActionGroup<R>>),
-    RecordLess(Box<RecordLessAction<R::User>>),
+enum BulkEntry<U> {
+    Action(Box<BulkRecordAction<U>>),
+    Group(Box<BulkActionGroupSpec<U>>),
+    RecordLess(Box<RecordLessAction<U>>),
 }
 
-impl<R: ModelResource> BulkEntry<R> {
-    fn actions(&self) -> &[BulkRecordAction<R>] {
+impl<U: Send + Sync + 'static> BulkEntry<U> {
+    fn actions(&self) -> &[BulkRecordAction<U>] {
         match self {
             Self::Action(action) => std::slice::from_ref(&**action),
             Self::Group(group) => &group.actions[..],
@@ -551,7 +574,10 @@ impl<R: ModelResource> BulkEntry<R> {
 impl<R: ModelResource> BulkActions<R> {
     /// No bulk actions.
     pub fn new() -> Self {
-        Self { entries: Vec::new() }
+        Self {
+            spec: BulkActionsSpec::default(),
+            resource: PhantomData,
+        }
     }
 
     /// Adds the bulk action `A`.
@@ -561,9 +587,8 @@ impl<R: ModelResource> BulkActions<R> {
     /// When the resource has a bulk action of the same name, and when the action's modal can't be
     /// submitted, as [`Actions::add`](super::Actions::add) checks.
     pub fn add<A: BulkAction<R>>(mut self) -> Self {
-        assert_new("bulk action", self.ids_in(None), (A::NAME, type_name::<A>()));
-        self.entries
-            .push((None, BulkEntry::Action(Box::new(BulkRecordAction::new::<A>()))));
+        let action = BulkRecordAction::new::<A, R>();
+        self.spec.add(None, BulkEntry::Action(Box::new(action)));
         self
     }
 
@@ -574,11 +599,8 @@ impl<R: ModelResource> BulkActions<R> {
     ///
     /// As [`add`](Self::add) does.
     pub fn add_collection<A: BulkCollectionAction<R>>(mut self) -> Self {
-        assert_new("bulk action", self.ids_in(None), (A::NAME, type_name::<A>()));
-        self.entries.push((
-            None,
-            BulkEntry::Action(Box::new(BulkRecordAction::new_collection::<A>())),
-        ));
+        let action = BulkRecordAction::new_collection::<A, R>();
+        self.spec.add(None, BulkEntry::Action(Box::new(action)));
         self
     }
 
@@ -612,8 +634,7 @@ impl<R: ModelResource> BulkActions<R> {
     }
 
     fn add_record_less(mut self, action: RecordLessAction<R::User>) -> Self {
-        assert_new("action", self.ids_in(None), (action.name(), action.source()));
-        self.entries.push((None, BulkEntry::RecordLess(Box::new(action))));
+        self.spec.add(None, BulkEntry::RecordLess(Box::new(action)));
         self
     }
 
@@ -623,10 +644,7 @@ impl<R: ModelResource> BulkActions<R> {
     ///
     /// When the resource has a bulk action of the same name as one of the group's.
     pub fn group(mut self, group: BulkActionGroup<R>) -> Self {
-        for action in &group.actions {
-            assert_new("bulk action", self.ids_in(None), action.id());
-        }
-        self.entries.push((None, BulkEntry::Group(Box::new(group))));
+        self.spec.add(None, BulkEntry::Group(Box::new(group.spec)));
         self
     }
 
@@ -640,14 +658,29 @@ impl<R: ModelResource> BulkActions<R> {
     /// `actions` adds an action for another panel with a nested `in_panel`.
     pub fn in_panel<P: PanelId>(mut self, actions: impl FnOnce(Self) -> Self) -> Self {
         let panel = PanelKey::of::<P>();
-        for (inner, entry) in actions(Self::new()).entries {
+        for (inner, entry) in actions(Self::new()).spec.entries {
             assert_same_panel(inner, panel);
-            for id in entry.ids() {
-                assert_new("bulk action", self.ids_in(Some(panel)), id);
-            }
-            self.entries.push((Some(panel), entry));
+            self.spec.add(Some(panel), entry);
         }
         self
+    }
+
+    /// The actions as the table's `toolbarActions`, with every field of their modals.
+    pub fn to_schema(&self) -> Vec<schema::ActionItem> {
+        self.spec.to_schema()
+    }
+}
+
+impl<U: Send + Sync + 'static> BulkActionsSpec<U> {
+    fn add(&mut self, panel: Option<PanelKey>, entry: BulkEntry<U>) {
+        let kind = match entry {
+            BulkEntry::RecordLess(_) => "action",
+            _ => "bulk action",
+        };
+        for id in entry.ids() {
+            assert_new(kind, self.ids_in(panel), id);
+        }
+        self.entries.push((panel, entry));
     }
 
     fn ids_in(&self, panel: Option<PanelKey>) -> impl Iterator<Item = (&str, &str)> {
@@ -657,7 +690,7 @@ impl<R: ModelResource> BulkActions<R> {
             .flat_map(|(_, entry)| entry.ids())
     }
 
-    fn shown(&self) -> impl Iterator<Item = &BulkEntry<R>> {
+    fn shown(&self) -> impl Iterator<Item = &BulkEntry<U>> {
         self.entries
             .iter()
             .filter(|(panel, _)| shows_in(*panel))
@@ -676,13 +709,13 @@ impl<R: ModelResource> BulkActions<R> {
     }
 
     /// The actions as `user` sees them, as [`Actions::schema_for`](super::Actions::schema_for) tells.
-    pub async fn schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
+    pub async fn schema_for(&self, user: &U) -> laravel::Result<Vec<schema::ActionItem>> {
         Ok(self.to_schema_for(&self.access(user).await?))
     }
 
     /// What `user` may do in the modals of the actions, as [`Actions::access`](super::Actions::access)
     /// tells.
-    pub async fn access(&self, user: &R::User) -> laravel::Result<ActionsAccess> {
+    pub async fn access(&self, user: &U) -> laravel::Result<ActionsAccess> {
         let mut modals = Vec::with_capacity(self.entries.len());
         for entry in self.shown() {
             if let BulkEntry::RecordLess(action) = entry {
@@ -714,14 +747,14 @@ impl<R: ModelResource> BulkActions<R> {
     }
 
     /// The bulk action named `name`, in a group or not. An unknown name is a `404`.
-    pub fn find(&self, name: &str) -> laravel::Result<&BulkRecordAction<R>> {
+    pub fn find(&self, name: &str) -> laravel::Result<&BulkRecordAction<U>> {
         self.actions()
             .find(|action| action.name() == name)
             .ok_or_else(|| laravel::abort(404))
     }
 
     /// The names of the bulk actions that `record` allows `user` to run on it.
-    pub async fn allowed(&self, user: &R::User, record: &R::Model) -> laravel::Result<Vec<String>> {
+    pub async fn allowed(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<Vec<String>> {
         let mut names = Vec::new();
         for action in self.actions() {
             if action.allows(user, record).await? {
@@ -739,18 +772,15 @@ impl<R: ModelResource> BulkActions<R> {
 
     /// What each action of the toolbar that runs on no record is for `user`, by name: those that the
     /// user may not run are left out.
-    pub async fn record_less_states(
-        &self,
-        user: &R::User,
-    ) -> laravel::Result<std::collections::BTreeMap<String, schema::RecordActionState>> {
+    pub async fn record_less_states(&self, user: &U) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
         record_less_states(self.record_less(), user).await
     }
 
     /// The badges that the toolbar's actions that run on no record read for `user`, of those that
     /// `states` holds, as [`Actions::badges`](super::Actions::badges) gives a header's.
-    pub fn badges(&self, user: &R::User, states: &BTreeMap<String, schema::RecordActionState>) -> ActionBadges
+    pub fn badges(&self, user: &U, states: &BTreeMap<String, schema::RecordActionState>) -> ActionBadges
     where
-        R::User: Clone,
+        U: Clone,
     {
         ActionBadges::of(self.record_less(), user, states)
     }
@@ -762,7 +792,7 @@ impl<R: ModelResource> BulkActions<R> {
 
     /// The action of the toolbar named `name` that runs on no record and on the server. Any other
     /// name is a `404`.
-    pub fn find_record_less(&self, name: &str) -> laravel::Result<&RecordLessAction<R::User>> {
+    pub fn find_record_less(&self, name: &str) -> laravel::Result<&RecordLessAction<U>> {
         find_record_less(self.record_less(), name)
     }
 
@@ -784,11 +814,11 @@ impl<R: ModelResource> BulkActions<R> {
             .filter_map(|action| Some((action.name(), action.declared_input()?)))
     }
 
-    fn actions(&self) -> impl Iterator<Item = &BulkRecordAction<R>> {
+    fn actions(&self) -> impl Iterator<Item = &BulkRecordAction<U>> {
         self.shown().flat_map(BulkEntry::actions)
     }
 
-    fn record_less(&self) -> impl Iterator<Item = &RecordLessAction<R::User>> {
+    fn record_less(&self) -> impl Iterator<Item = &RecordLessAction<U>> {
         self.shown().filter_map(|entry| match entry {
             BulkEntry::RecordLess(action) => Some(&**action),
             _ => None,
@@ -804,8 +834,13 @@ impl<R: ModelResource> BulkActions<R> {
 /// actions.group(BulkActionGroup::new().add::<PublishSelected>().add::<DeleteBulkAction>())
 /// ```
 pub struct BulkActionGroup<R: ModelResource> {
+    spec: BulkActionGroupSpec<R::User>,
+    resource: PhantomData<fn() -> R>,
+}
+
+struct BulkActionGroupSpec<U> {
     trigger: Trigger,
-    actions: Vec<BulkRecordAction<R>>,
+    actions: Vec<BulkRecordAction<U>>,
 }
 
 impl<R: ModelResource> std::fmt::Debug for BulkActionGroup<R> {
@@ -818,14 +853,17 @@ impl<R: ModelResource> BulkActionGroup<R> {
     /// A group with no actions.
     pub fn new() -> Self {
         Self {
-            trigger: Trigger::default(),
-            actions: Vec::new(),
+            spec: BulkActionGroupSpec {
+                trigger: Trigger::default(),
+                actions: Vec::new(),
+            },
+            resource: PhantomData,
         }
     }
 
-    trigger_methods!();
+    trigger_methods!(spec.trigger);
 
-    trigger_style_methods!();
+    trigger_style_methods!(spec.trigger);
 
     /// Adds the bulk action `A` to the menu.
     ///
@@ -833,12 +871,7 @@ impl<R: ModelResource> BulkActionGroup<R> {
     ///
     /// As [`BulkActions::add`] does.
     pub fn add<A: BulkAction<R>>(mut self) -> Self {
-        assert_new(
-            "bulk action",
-            self.actions.iter().map(BulkRecordAction::id),
-            (A::NAME, type_name::<A>()),
-        );
-        self.actions.push(BulkRecordAction::new::<A>());
+        self.spec.add(BulkRecordAction::new::<A, R>());
         self
     }
 
@@ -848,13 +881,19 @@ impl<R: ModelResource> BulkActionGroup<R> {
     ///
     /// As [`BulkActions::add`] does.
     pub fn add_collection<A: BulkCollectionAction<R>>(mut self) -> Self {
+        self.spec.add(BulkRecordAction::new_collection::<A, R>());
+        self
+    }
+}
+
+impl<U: Send + Sync + 'static> BulkActionGroupSpec<U> {
+    fn add(&mut self, action: BulkRecordAction<U>) {
         assert_new(
             "bulk action",
             self.actions.iter().map(BulkRecordAction::id),
-            (A::NAME, type_name::<A>()),
+            action.id(),
         );
-        self.actions.push(BulkRecordAction::new_collection::<A>());
-        self
+        self.actions.push(action);
     }
 
     fn to_schema(&self) -> schema::ActionGroup {
@@ -883,7 +922,7 @@ impl<R: ModelResource> Default for BulkActions<R> {
 
 /// A bulk action that [`BulkActions::add`] or [`BulkActions::add_collection`] registered, with its
 /// type erased.
-pub struct BulkRecordAction<R: ModelResource> {
+pub struct BulkRecordAction<U> {
     schema: schema::Action,
     source: &'static str,
     words: Words,
@@ -891,19 +930,22 @@ pub struct BulkRecordAction<R: ModelResource> {
     disabled: Option<RecordFn<bool>>,
     rate_limit: Option<RateLimit>,
     atomic: bool,
+    all_records: bool,
     titles: Titles,
     requires_version: bool,
     undoable: bool,
     queued: bool,
     destructive: bool,
-    runner: Box<dyn BulkRunner<R>>,
+    form: Option<FormSpec>,
+    runner: Box<dyn BulkRunner<U>>,
 }
 
-impl<R: ModelResource> std::fmt::Debug for BulkRecordAction<R> {
+impl<U> std::fmt::Debug for BulkRecordAction<U> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("BulkRecordAction")
             .field("atomic", &self.atomic)
+            .field("all_records", &self.all_records)
             .field("requires_version", &self.requires_version)
             .field("undoable", &self.undoable)
             .field("queued", &self.queued)
@@ -912,46 +954,42 @@ impl<R: ModelResource> std::fmt::Debug for BulkRecordAction<R> {
     }
 }
 
-impl<R: ModelResource> BulkRecordAction<R> {
-    fn new<A: BulkAction<R>>() -> Self {
-        assert_not_builtin::<A>(A::NAME);
-        let mut definition = A::definition(ActionDefinition::new());
-        let schema = checked_schema(A::NAME, &definition);
-        let runner = Box::new(Typed::<A, R> {
-            form: definition.form.take(),
-            action: PhantomData,
-        });
-        Self::erase(schema, type_name::<A>(), definition, runner)
+impl<U: Send + Sync + 'static> BulkRecordAction<U> {
+    fn new<A: BulkAction<R>, R: ModelResource<User = U>>() -> Self {
+        assert_not_builtin(TypeId::of::<A>(), A::NAME);
+        let definition = A::definition(ActionDefinition::new()).spec;
+        Self::defined(
+            A::NAME,
+            type_name::<A>(),
+            definition,
+            Box::new(Typed::<A, R>(PhantomData)),
+        )
     }
 
-    fn new_collection<A: BulkCollectionAction<R>>() -> Self {
-        assert_not_builtin::<A>(A::NAME);
-        let mut definition = A::definition(ActionDefinition::new());
+    fn new_collection<A: BulkCollectionAction<R>, R: ModelResource<User = U>>() -> Self {
+        assert_not_builtin(TypeId::of::<A>(), A::NAME);
+        let definition = A::definition(ActionDefinition::new()).spec;
         assert!(
             !definition.atomic,
             "the bulk collection action `{}` is atomic already: its `handle` runs once, in one transaction",
             A::NAME,
         );
-        let schema = checked_schema(A::NAME, &definition);
-        let runner = Box::new(Collected::<A, R> {
-            form: definition.form.take(),
-            action: PhantomData,
-        });
-        Self::erase(schema, type_name::<A>(), definition, runner)
+        let runner = Box::new(Collected::<A, R>(PhantomData));
+        Self {
+            all_records: true,
+            ..Self::defined(A::NAME, type_name::<A>(), definition, runner)
+        }
     }
 
-    fn erase<I>(
-        schema: schema::Action,
-        source: &'static str,
-        definition: ActionDefinition<R::Model, I>,
-        runner: Box<dyn BulkRunner<R>>,
-    ) -> Self {
+    fn defined(name: &str, source: &'static str, definition: ActionSpec, runner: Box<dyn BulkRunner<U>>) -> Self {
+        check_modal(name, definition.form.as_ref());
+        assert_no_uploads(name, definition.form.as_ref(), "bulk actions");
+        let schema = definition.to_schema(name);
         assert!(
             !definition.downloads && !definition.replica.is_set(),
-            "the bulk action `{}` runs on the selected records: only a record action downloads or makes a copy",
-            schema.name,
+            "the bulk action `{name}` runs on the selected records: only a record action downloads or makes a copy",
         );
-        assert_queueable(&schema.name, &definition);
+        assert_queueable(name, &definition);
         Self {
             schema,
             source,
@@ -960,11 +998,13 @@ impl<R: ModelResource> BulkRecordAction<R> {
             disabled: definition.disabled,
             rate_limit: definition.rate_limit,
             atomic: definition.atomic,
+            all_records: false,
             titles: definition.titles,
             requires_version: definition.requires_version,
             undoable: definition.undoable,
             queued: definition.queued,
             destructive: definition.destructive,
+            form: definition.form,
             runner,
         }
     }
@@ -982,9 +1022,9 @@ impl<R: ModelResource> BulkRecordAction<R> {
         definition::localized(self.schema.clone(), &self.words)
     }
 
-    async fn access(&self, user: &R::User) -> laravel::Result<ModalAccess> {
+    async fn access(&self, user: &U) -> laravel::Result<ModalAccess> {
         Ok(ModalAccess {
-            form: self.runner.modal_access(user).await?,
+            form: modal_access(self.form.as_ref(), user).await?,
             content: None,
             footers: Vec::new(),
         })
@@ -992,7 +1032,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
 
     fn schema_with(&self, access: &ModalAccess) -> schema::Action {
         let mut schema = self.localized_schema();
-        schema.schema = self.runner.modal_with(&access.form);
+        schema.schema = modal_with(self.form.as_ref(), &access.form);
         schema
     }
 
@@ -1015,19 +1055,19 @@ impl<R: ModelResource> BulkRecordAction<R> {
     /// # Errors
     ///
     /// When a field's policy method fails.
-    pub async fn input_json_schema(&self, user: &R::User) -> laravel::Result<Schema> {
-        self.runner.input_json_schema(user).await
+    pub async fn input_json_schema(&self, user: &U) -> laravel::Result<Schema> {
+        input_json_schema(self.form.as_ref(), user, || self.runner.json_schema()).await
     }
 
     #[cfg(feature = "dev-mcp")]
     pub(crate) fn declared_input(&self) -> Schema {
-        self.runner.declared_input()
+        super::run::declared_input(self.form.as_ref(), || self.runner.json_schema())
     }
 
     /// Whether the action is a [`BulkCollectionAction`], whose `handle` takes every allowed record at
     /// once.
     pub fn is_all_records(&self) -> bool {
-        self.runner.is_all_records()
+        self.all_records
     }
 
     /// `run`, a queued run of the action, planned for it: in chunks of a hundred keys, one job
@@ -1039,23 +1079,15 @@ impl<R: ModelResource> BulkRecordAction<R> {
 
     /// Whether `user` may run the action on `record`: its `visible` closure shows it, its
     /// `disabled` closure doesn't disable it, and `authorize` allows it.
-    pub async fn allows(&self, user: &R::User, record: &R::Model) -> laravel::Result<bool> {
-        Ok(self.rejection(user, record).await?.is_none())
+    pub async fn allows(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
+        Ok(self.is_offered(record) && self.runner.authorize(user, record).await?.allowed())
     }
 
     /// Why `user` may not run the action on `record`, as its outcome: rejected when its `visible`
     /// closure hides it or its `disabled` closure disables it, or with the denial's message when
     /// `authorize` denies it. None when the user may run it.
-    pub async fn rejection(&self, user: &R::User, record: &R::Model) -> laravel::Result<Option<RecordOutcome>> {
-        let shown = self
-            .visible
-            .as_ref()
-            .is_none_or(|visible| visible.call(&erased::<R>(record)))
-            && !self
-                .disabled
-                .as_ref()
-                .is_some_and(|disabled| disabled.call(&erased::<R>(record)));
-        if !shown {
+    pub async fn rejection(&self, user: &U, record: &ErasedRecord<'_>) -> laravel::Result<Option<RecordOutcome>> {
+        if !self.is_offered(record) {
             return Ok(Some(RecordOutcome::Rejected(None)));
         }
         let access = self.runner.authorize(user, record).await?;
@@ -1071,33 +1103,40 @@ impl<R: ModelResource> BulkRecordAction<R> {
         Ok(Some(RecordOutcome::Rejected(reason)))
     }
 
-    /// Validates `input` against the action's modal, and checks its relationship selects against
-    /// `relationships`, once for every record that the run then runs on.
-    pub async fn prepare(
-        &self,
-        user: &R::User,
+    fn is_offered(&self, record: &ErasedRecord<'_>) -> bool {
+        self.visible.as_ref().is_none_or(|visible| visible.call(record))
+            && !self.disabled.as_ref().is_some_and(|disabled| disabled.call(record))
+    }
+
+    /// The run of the action by `user`, once `input` passes the action's modal, and its relationship
+    /// selects `relationships`, for every record that it then runs on.
+    pub(crate) async fn prepare<'a>(
+        &'a self,
+        user: &'a U,
         input: Map<String, Value>,
-        relationships: &Relationships<'_, R::User>,
-    ) -> laravel::Result<BulkRun<'_, R>> {
+        relationships: &Relationships<'_, U>,
+    ) -> laravel::Result<BulkRun<'a, U>> {
         if self.undoable {
             super::undo::collect();
         }
+        let values = validated(self.form.as_ref(), user, input, relationships).await?;
         Ok(BulkRun {
             action: self,
-            input: self.runner.prepare(user, input, relationships).await?,
+            user,
+            handler: self.runner.decode(values)?,
             versions: BTreeMap::new(),
         })
     }
 }
 
-impl<R: ModelResource<User: PanelUser>> BulkRecordAction<R> {
+impl<U: PanelUser> BulkRecordAction<U> {
     /// Counts a run by `user` on the selected records of the resource `slug`, whichever they are,
     /// against the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
     /// A queued action counts the request that queues it, rather than its jobs. A run that
     /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) the user
     /// hasn't given recently is a `423`.
-    pub async fn throttle(&self, user: &R::User, slug: &str) -> laravel::Result<()> {
-        crate::auth::confirmation::require::<R::User>(&self.schema, None).await?;
+    pub async fn throttle(&self, user: &U, slug: &str) -> laravel::Result<()> {
+        crate::auth::confirmation::require::<U>(&self.schema, None).await?;
         if self.queued && super::queued::is_running() {
             return Ok(());
         }
@@ -1105,48 +1144,24 @@ impl<R: ModelResource<User: PanelUser>> BulkRecordAction<R> {
     }
 }
 
-impl<R: ModelResource<User: PanelUser>> BulkRun<'_, R> {
-    /// Skips the record whose route key is `key`, whose version is `current`, when it changed since
-    /// the user selected it (see [`is_stale`](Self::is_stale)): a [`Skip`] that rejects it as
-    /// "changed since you selected it", before the action runs on it.
-    pub async fn check_version(&self, key: &str, current: Option<&Value>) -> laravel::Result<()> {
-        if !self.is_stale(key, current) {
-            return Ok(());
-        }
-        let panel = crate::panel::current::<R::User>().await?;
-        Err(Skip(panel.trans("bulk_actions.changed_since_selected", &[])).into())
-    }
-}
-
-fn checked_schema<M: 'static, I: 'static>(name: &str, definition: &ActionDefinition<M, I>) -> schema::Action {
-    check_modal(name, definition.form.as_ref());
-    assert_no_uploads(name, definition.form.as_ref(), "bulk actions");
-    definition.to_schema(name)
-}
-
-/// A run of a bulk action, with its validated input, which [`BulkRecordAction::prepare`] starts.
-pub struct BulkRun<'a, R: ModelResource> {
-    action: &'a BulkRecordAction<R>,
-    input: Box<dyn Any + Send + Sync>,
+// A run of a bulk action by a user, with its validated input, which `BulkRecordAction::prepare` starts.
+pub(crate) struct BulkRun<'a, U> {
+    action: &'a BulkRecordAction<U>,
+    pub(crate) user: &'a U,
+    handler: BulkHandler<U>,
     versions: BTreeMap<String, String>,
 }
 
-impl<'a, R: ModelResource> std::fmt::Debug for BulkRun<'a, R> {
+impl<U> std::fmt::Debug for BulkRun<'_, U> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.debug_struct("BulkRun").finish_non_exhaustive()
     }
 }
 
-impl<R: ModelResource> BulkRun<'_, R> {
+impl<U: Send + Sync + 'static> BulkRun<'_, U> {
     /// The action's wire name.
     pub fn name(&self) -> &str {
         self.action.name()
-    }
-
-    /// Whether the action is a [`BulkCollectionAction`], which [`run_all`](Self::run_all) runs on
-    /// every allowed record at once rather than [`run`](Self::run) on each.
-    pub fn is_all_records(&self) -> bool {
-        self.action.runner.is_all_records()
     }
 
     /// Whether the run writes every record or none, in one transaction (see
@@ -1186,202 +1201,157 @@ impl<R: ModelResource> BulkRun<'_, R> {
         }
     }
 
-    /// Whether `user` may run the action on `record`.
-    pub async fn allows(&self, user: &R::User, record: &R::Model) -> laravel::Result<bool> {
-        self.action.allows(user, record).await
+    /// Whether the run takes the allowed records together, as a [`BulkCollectionAction`]'s does.
+    pub fn is_all_records(&self) -> bool {
+        self.action.is_all_records()
     }
 
-    /// Why `user` may not run the action on `record`, as its outcome, or none.
-    pub async fn rejection(&self, user: &R::User, record: &R::Model) -> laravel::Result<Option<RecordOutcome>> {
-        self.action.rejection(user, record).await
+    pub(crate) fn action(&self) -> &BulkRecordAction<U> {
+        self.action
     }
 
-    /// Runs the action on `record`, which [`allows`](Self::allows) it.
-    pub async fn run(&self, user: &R::User, record: &mut R::Model) -> laravel::Result<()> {
-        self.action.runner.run(user, record, &*self.input).await
+    /// Why the user may not run the action on `record`, as its outcome, or none.
+    pub async fn rejection(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<RecordOutcome>> {
+        self.action.rejection(self.user, record).await
     }
 
-    /// Runs a [`BulkCollectionAction`] once on `records`, which [`allows`](Self::allows) each.
-    pub async fn run_all(&self, user: &R::User, records: &mut [R::Model]) -> laravel::Result<ActionResult> {
-        self.action.runner.run_all(user, records, &*self.input).await
+    /// Runs the action on `record`.
+    pub fn run<'a>(&'a self, record: &'a mut ErasedRecord<'static>) -> BoxFuture<'a, ()> {
+        match &self.handler {
+            BulkHandler::Each(handler) => handler.run(self.user, record),
+            BulkHandler::Together(_) => failed(self.misrun("one of them")),
+        }
+    }
+
+    /// Runs the action once on `records` together.
+    pub fn run_all<'a>(&'a self, records: &'a mut Vec<ErasedRecord<'static>>) -> BoxFuture<'a, ActionResult> {
+        match &self.handler {
+            BulkHandler::Each(_) => failed(self.misrun("the records together")),
+            BulkHandler::Together(handler) => handler.run(self.user, records),
+        }
+    }
+
+    fn misrun(&self, on: &str) -> laravel::Error {
+        laravel::Error::msg(format!("the bulk action `{}` doesn't run on {on}", self.name()))
     }
 }
 
-trait BulkRunner<R: ModelResource>: Send + Sync {
-    fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access>;
+impl<U: PanelUser> BulkRun<'_, U> {
+    /// Skips the record whose route key is `key`, whose version is `current`, when it changed since
+    /// the user selected it (see [`is_stale`](Self::is_stale)): a [`Skip`] that rejects it as
+    /// "changed since you selected it", before the action runs on it.
+    pub async fn check_version(&self, key: &str, current: Option<&Value>) -> laravel::Result<()> {
+        if !self.is_stale(key, current) {
+            return Ok(());
+        }
+        let panel = crate::panel::current::<U>().await?;
+        Err(Skip(panel.trans("bulk_actions.changed_since_selected", &[])).into())
+    }
+}
 
-    fn modal_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, FieldAccess>;
+// What a bulk action's type does, on the records that the engine reads.
+trait BulkRunner<U>: Send + Sync {
+    fn authorize<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access>;
 
-    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>>;
+    fn decode(&self, values: Map<String, Value>) -> laravel::Result<BulkHandler<U>>;
 
-    fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema>;
+    fn json_schema(&self) -> Schema;
+}
 
-    #[cfg(feature = "dev-mcp")]
-    fn declared_input(&self) -> Schema;
+// A bulk action with its decoded input: one that runs on each record, or on the allowed ones together.
+enum BulkHandler<U> {
+    Each(Box<dyn RunsOnEach<U>>),
+    Together(Box<dyn RunsTogether<U>>),
+}
 
-    fn prepare<'a>(
-        &'a self,
-        user: &'a R::User,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, Box<dyn Any + Send + Sync>>;
+trait RunsOnEach<U>: Send + Sync {
+    fn run<'a>(&'a self, user: &'a U, record: &'a mut ErasedRecord<'static>) -> BoxFuture<'a, ()>;
+}
 
-    fn is_all_records(&self) -> bool;
+trait RunsTogether<U>: Send + Sync {
+    fn run<'a>(&'a self, user: &'a U, records: &'a mut Vec<ErasedRecord<'static>>) -> BoxFuture<'a, ActionResult>;
+}
 
+struct Typed<A, R>(PhantomData<fn() -> (A, R)>);
+
+impl<A: BulkAction<R>, R: ModelResource> BulkRunner<R::User> for Typed<A, R> {
+    fn authorize<'a>(&'a self, user: &'a R::User, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access> {
+        match record.downcast_ref() {
+            Ok(record) => Box::pin(A::authorize(user, record)),
+            Err(error) => failed(error),
+        }
+    }
+
+    fn decode(&self, values: Map<String, Value>) -> laravel::Result<BulkHandler<R::User>> {
+        let input = A::Input::decode(values)?;
+        Ok(BulkHandler::Each(Box::new(Each::<A, R> { input })))
+    }
+
+    fn json_schema(&self) -> Schema {
+        A::Input::json_schema()
+    }
+}
+
+struct Each<A: BulkAction<R>, R: ModelResource> {
+    input: A::Input,
+}
+
+impl<A: BulkAction<R>, R: ModelResource> RunsOnEach<R::User> for Each<A, R> {
+    fn run<'a>(&'a self, user: &'a R::User, record: &'a mut ErasedRecord<'static>) -> BoxFuture<'a, ()> {
+        match record.downcast_mut() {
+            Ok(record) => Box::pin(A::handle(record, user, &self.input)),
+            Err(error) => failed(error),
+        }
+    }
+}
+
+struct Collected<A, R>(PhantomData<fn() -> (A, R)>);
+
+impl<A: BulkCollectionAction<R>, R: ModelResource> BulkRunner<R::User> for Collected<A, R> {
+    fn authorize<'a>(&'a self, user: &'a R::User, record: &'a ErasedRecord<'_>) -> BoxFuture<'a, Access> {
+        match record.downcast_ref() {
+            Ok(record) => Box::pin(A::authorize(user, record)),
+            Err(error) => failed(error),
+        }
+    }
+
+    fn decode(&self, values: Map<String, Value>) -> laravel::Result<BulkHandler<R::User>> {
+        let input = A::Input::decode(values)?;
+        Ok(BulkHandler::Together(Box::new(Together::<A, R> { input })))
+    }
+
+    fn json_schema(&self) -> Schema {
+        A::Input::json_schema()
+    }
+}
+
+struct Together<A: BulkCollectionAction<R>, R: ModelResource> {
+    input: A::Input,
+}
+
+impl<A: BulkCollectionAction<R>, R: ModelResource> RunsTogether<R::User> for Together<A, R> {
     fn run<'a>(
         &'a self,
         user: &'a R::User,
-        record: &'a mut R::Model,
-        input: &'a (dyn Any + Send + Sync),
-    ) -> BoxFuture<'a, ()>;
-
-    fn run_all<'a>(
-        &'a self,
-        user: &'a R::User,
-        records: &'a mut [R::Model],
-        input: &'a (dyn Any + Send + Sync),
-    ) -> BoxFuture<'a, ActionResult>;
-}
-
-fn typed<I: 'static>(input: &(dyn Any + Send + Sync)) -> &I {
-    input
-        .downcast_ref::<I>()
-        .expect("a run's input is its action's, which `prepare` decoded")
-}
-
-fn prepare<'a, I: Input + Sync, U: Send + Sync + 'static>(
-    form: Option<&'a FormSpec>,
-    user: &'a U,
-    input: Map<String, Value>,
-    relationships: &'a Relationships<'a, U>,
-) -> BoxFuture<'a, Box<dyn Any + Send + Sync>> {
-    Box::pin(async move {
-        let input: I = validate(form, user, input, relationships).await?;
-        Ok(Box::new(input) as Box<dyn Any + Send + Sync>)
-    })
-}
-
-fn wrong_kind<T>(name: &str) -> laravel::Result<T> {
-    Err(laravel::Error::msg(format!(
-        "the bulk action `{name}` doesn't run that way"
-    )))
-}
-
-struct Typed<A: BulkAction<R>, R: ModelResource> {
-    form: Option<FormSpec>,
-    action: PhantomData<fn() -> (A, R)>,
-}
-
-impl<A: BulkAction<R>, R: ModelResource> BulkRunner<R> for Typed<A, R> {
-    fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access> {
-        Box::pin(A::authorize(user, record))
-    }
-
-    fn modal_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, FieldAccess> {
-        Box::pin(modal_access(self.form.as_ref(), user))
-    }
-
-    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
-        modal_with(self.form.as_ref(), access)
-    }
-
-    fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
-        Box::pin(input_json_schema::<A::Input, _>(self.form.as_ref(), user))
-    }
-
-    #[cfg(feature = "dev-mcp")]
-    fn declared_input(&self) -> Schema {
-        super::run::declared_input::<A::Input>(self.form.as_ref())
-    }
-
-    fn prepare<'a>(
-        &'a self,
-        user: &'a R::User,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, Box<dyn Any + Send + Sync>> {
-        prepare::<A::Input, _>(self.form.as_ref(), user, input, relationships)
-    }
-
-    fn is_all_records(&self) -> bool {
-        false
-    }
-
-    fn run<'a>(
-        &'a self,
-        user: &'a R::User,
-        record: &'a mut R::Model,
-        input: &'a (dyn Any + Send + Sync),
-    ) -> BoxFuture<'a, ()> {
-        Box::pin(A::handle(record, user, typed(input)))
-    }
-
-    fn run_all<'a>(
-        &'a self,
-        _user: &'a R::User,
-        _records: &'a mut [R::Model],
-        _input: &'a (dyn Any + Send + Sync),
+        records: &'a mut Vec<ErasedRecord<'static>>,
     ) -> BoxFuture<'a, ActionResult> {
-        Box::pin(async { wrong_kind(A::NAME) })
-    }
-}
-
-struct Collected<A: BulkCollectionAction<R>, R: ModelResource> {
-    form: Option<FormSpec>,
-    action: PhantomData<fn() -> (A, R)>,
-}
-
-impl<A: BulkCollectionAction<R>, R: ModelResource> BulkRunner<R> for Collected<A, R> {
-    fn authorize<'a>(&'a self, user: &'a R::User, record: &'a R::Model) -> BoxFuture<'a, Access> {
-        Box::pin(A::authorize(user, record))
-    }
-
-    fn modal_access<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, FieldAccess> {
-        Box::pin(modal_access(self.form.as_ref(), user))
-    }
-
-    fn modal_with(&self, access: &FieldAccess) -> Option<Vec<schema::Component>> {
-        modal_with(self.form.as_ref(), access)
-    }
-
-    fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
-        Box::pin(input_json_schema::<A::Input, _>(self.form.as_ref(), user))
-    }
-
-    #[cfg(feature = "dev-mcp")]
-    fn declared_input(&self) -> Schema {
-        super::run::declared_input::<A::Input>(self.form.as_ref())
-    }
-
-    fn prepare<'a>(
-        &'a self,
-        user: &'a R::User,
-        input: Map<String, Value>,
-        relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, Box<dyn Any + Send + Sync>> {
-        prepare::<A::Input, _>(self.form.as_ref(), user, input, relationships)
-    }
-
-    fn is_all_records(&self) -> bool {
-        true
-    }
-
-    fn run<'a>(
-        &'a self,
-        _user: &'a R::User,
-        _record: &'a mut R::Model,
-        _input: &'a (dyn Any + Send + Sync),
-    ) -> BoxFuture<'a, ()> {
-        Box::pin(async { wrong_kind(A::NAME) })
-    }
-
-    fn run_all<'a>(
-        &'a self,
-        user: &'a R::User,
-        records: &'a mut [R::Model],
-        input: &'a (dyn Any + Send + Sync),
-    ) -> BoxFuture<'a, ActionResult> {
-        Box::pin(A::handle(records, user, typed(input)))
+        Box::pin(async move {
+            let resource = records
+                .first()
+                .map(|record| record.resource().to_owned())
+                .unwrap_or_default();
+            let mut typed = std::mem::take(records)
+                .into_iter()
+                .map(ErasedRecord::downcast)
+                .collect::<laravel::Result<Vec<R::Model>>>()?;
+            let ran = A::handle(&mut typed, user, &self.input).await;
+            records.extend(
+                typed
+                    .into_iter()
+                    .map(|record| ErasedRecord::owned(resource.as_str(), record)),
+            );
+            ran
+        })
     }
 }
 
