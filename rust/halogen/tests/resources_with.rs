@@ -6,15 +6,15 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use halogen::action::{Fail, Outcome, PanelBulkAction, PanelRecordAction, PanelResourceAction};
+use halogen::action::{Fail, PanelBulkAction, PanelRecordAction, PanelResourceAction};
 use halogen::form::{Form, FormData, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
 use halogen::{
-    Action, ActionDefinition, ActionResult, Admin, Panel, PanelColumn, Plugin, RecordAbility, ResourceAbility,
-    ResourceIdentity, Row, any_user, schema,
+    Action, ActionDefinition, ActionResult, Admin, Notification, Panel, PanelColumn, Plugin, RecordAbility,
+    ResourceAbility, ResourceIdentity, Row, Status, any_user, schema,
 };
 use laravel::testing::prelude::*;
 use serde::Serialize;
@@ -675,8 +675,11 @@ async fn discards_with_the_delete_ability_alone(app: &Application, user: &User) 
         .with_cookies_from(&ran)
         .await
         .assert_halogen()
-        .assert_outcome("first", Outcome::Succeeded)
-        .assert_outcome("second", Outcome::Failed);
+        .assert_notification(
+            Notification::new("Discard selected: done for 1, skipped 1.")
+                .body("1 failed: the second note is kept.")
+                .status(Status::Warning),
+        );
     assert_eq!(discarded_by(user), ["shredder/first", "shredder/first"]);
 
     app.post("/admin/shredder/bulk-actions/shred-selected")

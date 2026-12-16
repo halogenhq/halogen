@@ -1,25 +1,8 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Halogen contract v1, flash",
-    "description": "What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a bulk action's outcome, a select's option and recovery codes.",
+    "description": "What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a select's option and recovery codes.",
     "$defs": {
-        "BulkOutcome": {
-            "description": "How a bulk action's run went on each selected record, which the page receives in the run's\nflash as `bulkOutcome`, each selected route key once, in the order of the selection.",
-            "properties": {
-                "records": {
-                    "description": "The outcome of each selected record.",
-                    "items": {
-                        "$ref": "#/$defs/RecordOutcome"
-                    },
-                    "type": "array"
-                }
-            },
-            "required": [
-                "records"
-            ],
-            "type": "object",
-            "additionalProperties": false
-        },
         "Conflict": {
             "description": "A save that another user's save overtook: nothing was written, and the form merges the record's\ncurrent values, field by field.",
             "properties": {
@@ -43,10 +26,6 @@
         "Flash": {
             "description": "The flash data a page receives after a redirect, by key.",
             "properties": {
-                "bulkOutcome": {
-                    "$ref": "#/$defs/BulkOutcome",
-                    "description": "How a bulk action's run went on each selected record, beside its toast, for what reads a\nrun's outcome rather than its words, such as the test kit's `assert_outcome`."
-                },
                 "conflict": {
                     "$ref": "#/$defs/Conflict",
                     "description": "The save that another save overtook, which the form merges."
@@ -78,54 +57,6 @@
                     "type": "array"
                 }
             },
-            "type": "object",
-            "additionalProperties": false
-        },
-        "Outcome": {
-            "description": "What a bulk action's run did with one selected record.",
-            "oneOf": [
-                {
-                    "const": "succeeded",
-                    "description": "The action ran on the record, and its writes stay."
-                },
-                {
-                    "const": "rejected",
-                    "description": "The action didn't run on the record: it isn't in the user's reach, the action's `authorize`,\n`visible` or `disabled` refused it, it changed since the user selected it, or the action\nskipped it."
-                },
-                {
-                    "const": "failed",
-                    "description": "The action failed on the record, whose writes rolled back."
-                },
-                {
-                    "const": "notAttempted",
-                    "description": "The run stopped before the record, or rolled the record's writes back with the rest of an\natomic run."
-                }
-            ]
-        },
-        "RecordOutcome": {
-            "description": "How a bulk action's run went on one selected record.",
-            "properties": {
-                "key": {
-                    "description": "The record's route key, as the selection sent it.",
-                    "type": "string"
-                },
-                "outcome": {
-                    "$ref": "#/$defs/Outcome",
-                    "description": "What the run did with the record."
-                },
-                "reason": {
-                    "description": "Why the run rejected the record, failed on it or didn't attempt it, when it says.",
-                    "type": "string"
-                },
-                "title": {
-                    "description": "The record's title, when the run found the record.",
-                    "type": "string"
-                }
-            },
-            "required": [
-                "key",
-                "outcome"
-            ],
             "type": "object",
             "additionalProperties": false
         }

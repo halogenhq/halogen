@@ -19,9 +19,6 @@ pub struct Flash {
     pub conflict: Option<Conflict>,
     /// The URL that an action's run opens in a new tab, while the page stays.
     pub open_url: Option<String>,
-    /// How a bulk action's run went on each selected record, beside its toast, for what reads a
-    /// run's outcome rather than its words, such as the test kit's `assert_outcome`.
-    pub bulk_outcome: Option<crate::BulkOutcome>,
     /// The option of the related record that a select's option form created or edited, which the
     /// select chooses or relabels.
     pub option: Option<crate::SelectOption>,

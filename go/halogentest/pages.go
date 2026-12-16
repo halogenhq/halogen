@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/webtest"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -56,8 +57,8 @@ func AssertActionHasLabel(t testing.TB, response *webtest.Response, name, label 
 }
 
 // AssertNotified asserts that the page shows a toast of status whose title
-// is title, whatever its body and actions. A write flashes its toasts for
-// the page that it redirects to.
+// is title, whatever its body and actions, which AssertNotification checks. A
+// write flashes its toasts for the page that it redirects to.
 func AssertNotified(t testing.TB, response *webtest.Response, status schema.Status, title string) {
 	t.Helper()
 	toasts := readToasts(t, response)
@@ -65,6 +66,17 @@ func AssertNotified(t testing.TB, response *webtest.Response, status schema.Stat
 		return toast.Status == status && toast.Title == title
 	}) {
 		t.Fatalf("expected the %s toast %q, but the page shows %s", status, title, describeToasts(toasts))
+	}
+}
+
+// AssertNotification asserts that the page shows notification as a toast,
+// whole: its title, body, status, color and actions.
+func AssertNotification(t testing.TB, response *webtest.Response, notification *halogen.Notification) {
+	t.Helper()
+	want := notification.Toast()
+	toasts := readToasts(t, response)
+	if !slices.ContainsFunc(toasts, func(toast schema.Notification) bool { return reflect.DeepEqual(toast, want) }) {
+		t.Fatalf("expected the toast %s, but the page shows %s", describeToast(want), describeToasts(toasts))
 	}
 }
 
@@ -155,10 +167,18 @@ func describeToasts(toasts []schema.Notification) string {
 	}
 	described := make([]string, len(toasts))
 	for i, toast := range toasts {
-		described[i] = fmt.Sprintf("%s %q", toast.Status, toast.Title)
+		described[i] = describeToast(toast)
 	}
 
 	return fmt.Sprint(described)
+}
+
+func describeToast(toast schema.Notification) string {
+	if toast.Body == nil {
+		return fmt.Sprintf("%s %q", toast.Status, toast.Title)
+	}
+
+	return fmt.Sprintf("%s %q (%q)", toast.Status, toast.Title, *toast.Body)
 }
 
 func headerActions(t testing.TB, response *webtest.Response) []string {

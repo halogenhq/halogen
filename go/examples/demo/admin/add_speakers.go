@@ -57,7 +57,8 @@ func (AddSpeakersToSelected) Definition(d *action.Definition[models.Meetup, AddS
 					WithoutReordering(),
 			}
 		}).
-		Atomic()
+		Atomic().
+		FailureNotificationTitle("Not every meetup got the speakers")
 }
 
 // Authorize admits the staff who may edit the meetup.

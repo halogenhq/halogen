@@ -1,0 +1,48 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin deletes a whole page of sixty posts, half of them published, which the policy keeps, while the session lives in a cookie, which holds 4 KB. The run goes back to the list, whose toast fits that cookie: it counts the posts that went, names the first three that stayed and counts the rest, for the one reason that the policy gives. The flash holds the toast alone.",
+    "persona": "admin",
+    "env": { "SESSION_DRIVER": "cookie" },
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/bulk-actions/delete",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": {
+                    "keys": [
+                        "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
+                        "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24",
+                        "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36",
+                        "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48",
+                        "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60"
+                    ],
+                    "input": {}
+                }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": {
+                    "toasts": [
+                        {
+                            "status": "warning",
+                            "title": "Deleted 30, skipped 30.",
+                            "body": "Rust 1.92 in practice, React 19 in practice, WebAssembly components in practice and 27 more skipped: Unpublish the post before deleting it."
+                        }
+                    ]
+                },
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/2/edit", "inertia": true },
+            "response": { "status": 404 }
+        }
+    ]
+}
