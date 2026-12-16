@@ -190,7 +190,7 @@ A schema page's and a record page's form binds the page's data type, a struct ra
 
 ### A unique rule without its column
 
-`Unique` and `UniqueWhere` check the table of the resource's model, which a page's data has none of. A schema page's form and a record page's fail with the same problem:
+`Unique` and `UniqueWhere` check the table of the resource's model, which a page's data and an action's input have none of. A schema page's form, a record page's and an action's modal fail with the same problem:
 
 ```text
 halogen: the settings page: its form can't have the unique rule of sku, which needs a table: name the column that it checks, as in UniqueIn(func(p *models.Product) *string { return &p.SKU }), or with UniqueInWhere in place of UniqueWhere
@@ -198,6 +198,10 @@ halogen: the settings page: its form can't have the unique rule of sku, which ne
 
 ```text
 halogen: the admin panel's products resource: its shelf record page: its form can't have the unique rule of sku, which needs a table: name the column that it checks, as in UniqueIn(func(p *models.Product) *string { return &p.SKU }), or with UniqueInWhere in place of UniqueWhere
+```
+
+```text
+halogen: the admin panel's products resource: its record action 1: the receive-stock action's modal: its form can't have the unique rule of sku, which needs a table: name the column that it checks, as in UniqueIn(func(p *models.Product) *string { return &p.SKU }), or with UniqueInWhere in place of UniqueWhere
 ```
 
 Give the field `UniqueIn`, whose function names the model and the column that the rule checks. On a record page, the rule leaves out the page's record when it is a record of that model. `UniqueInWhere` narrows the check with a query of the model. A dashboard's filters refuse `Unique` too, as [A dashboard filter that needs a resource](#a-dashboard-filter-that-needs-a-resource) shows.
