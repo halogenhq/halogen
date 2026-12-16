@@ -12,9 +12,9 @@ prerequisites:
 filament: Dashboard
 ---
 
-Dashboards collect the figures and records the team needs for a decision. Shop's home page combines revenue, order counts, customer signups and average order value with weekly revenue and order statuses.
+Use a dashboard to put the figures people check together on one page. Shop's home dashboard starts with revenue, orders, customers and average order value. Below those cards, the team can compare weekly revenue and see how many orders are at each stage.
 
-Start with who may see what: a widget's query and visibility must match its audience, as [Decide who may use a panel](../users-and-access/panel-access.md) explains for the panel itself. Choose a stats overview for figures, a chart for a pattern and a table for records needing action.
+Choose a stats overview for a number people need at a glance. Choose a chart for a trend or a breakdown. If the next step is to open or act on individual records, use a table.
 
 ```text
 Shop dashboard
@@ -27,34 +27,35 @@ Shop dashboard
 
 ## Page and content
 
-A dashboard names its URL and its filters. It lists its widgets in display order:
+`ShopDashboard` names its slug and its filters type, and lists its widgets in reading order. The overview loads with the page, with `Eager`. Each chart uses its default loading behavior.
 
 ::include[../../../go/examples/shop/admin/dashboard.go#widgets/index/2]{meta='title="admin/dashboard.go"'}
 
-The empty slug makes this the panel's home dashboard once the panel lists it with `Dashboards(ShopDashboard())`. Additional dashboards use distinct slugs and their own abilities. Widgets can also sit above or below a resource's List, Edit or View page, through the resource's `HeaderWidgets` and `FooterWidgets`, and on schema pages.
+List it with the panel's `Dashboards(ShopDashboard())`. The empty slug gives it the panel's home URL. Give additional dashboards distinct slugs and choose who can open each one.
+
+The same widget can appear on a [schema page](../pages/schema-pages.md) or beside records on List, Edit and View, through the `HeaderWidgets` and `FooterWidgets` of the page or the resource. Use the page context when its figures should reflect a specific record or list filter.
 
 ## Why it works this way
 
-Each widget owns its data while the dashboard owns shared filters and layout. This separates a summary's query from the page that places it, as Filament separates dashboard pages and widget classes. A widget is a type whose `Content` method names its user and filters types, and the boot check refuses a widget whose user or filters don't match its page's, with the problem that `laravel.New` returns.
+As in Filament, a dashboard arranges separate widgets. Each widget owns its query and content, and the dashboard supplies shared filters and layout. A widget is a type whose `Content` method names its user and filters types. The boot refuses a widget whose user or filters don't match its page's, with a problem in the error that `laravel.New` returns.
 
-Content loads independently, so a chart query needn't delay the page. Most widgets defer their data; charts wait until visible. `Eager` includes the content in the first response. A failed content request displays an error and retry control within that widget.
+Most widgets fetch their data separately. Charts wait until visible. Use `Eager` when a figure belongs in the initial response. If a content request fails, the user can retry that widget.
 
-Scope aggregate queries explicitly with the widget context's `Scope`. Visibility controls whether the server computes and sends the widget; responsive hiding controls only its display. These choices address different needs.
+Apply [authorization](../concepts/authorization.md) before computing private figures. Scope aggregate queries with the widget context's `Scope`. A visibility ability controls what the server sends. A container width controls what the page displays.
 
 ## Guides
 
-- [Build a dashboard](dashboards.md): choose home and additional pages, layout and shared filters.
+- [Build a dashboard](dashboards.md) for a home page, a reports page or a shared filter form.
+- [Write a widget](write-a-widget.md) to compute values, check access and control refreshes.
 
 ## Reference
 
-- [Stats widgets](stats.md): labelled values, comparisons, descriptions and sparklines.
-- [Chart widgets](charts.md): datasets, time buckets, grouped values and chart filters.
-- [Table widgets](table-widgets.md): a resource's records and actions inside a widget.
-
-[Add widgets to resource pages](../resources/widgets.md) explains the surrounding record and table context.
+- [Stats widgets](stats.md) display comparisons and sparklines beside values.
+- [Chart widgets](charts.md) plot datasets, time intervals and related groups.
+- [Table widgets](table-widgets.md) bring resource rows and actions into the dashboard.
 
 ## See also
 
 - How-to: [Add widgets to resource pages](../resources/widgets.md)
-- How-to: [Build a dashboard](dashboards.md)
-- Reference: [Stats widgets](stats.md)
+- How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
+- Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)

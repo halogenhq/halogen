@@ -15,7 +15,7 @@ filament: ChartWidget
 
 ## Usage
 
-Compute a scoped trend in the widget's `Content` method and give it to the chart:
+Compute a scoped trend in the widget's `Content` method and give it to the chart. [Write a widget](write-a-widget.md) covers the widget's type, its context and its refreshes.
 
 ::include[../../../go/examples/shop/admin/widgets/revenue_per_week.go#widgets/charts/1]{meta='title="admin/widgets/revenue_per_week.go"'}
 
@@ -171,9 +171,11 @@ An option's value is its text, as `fmt.Sprint` writes it, and travels under the 
 
 ::include[../../../go/examples/shop/docs/widgets/charts/tests/dashboard_test.go#widgets/charts/13]{meta='title="tests/dashboard_test.go"'}
 
+For a filtered chart, also check the interval and dataset values for each choice. [Test pages, dashboards and widgets](../testing/pages-and-widgets.md) covers the other widgets and the dashboard's filters.
+
 ## See also
 
+- How-to: [Write a widget](write-a-widget.md)
+- How-to: [Build a dashboard](dashboards.md)
 - Reference: [Stats widgets](stats.md)
-- How-to: [Add widgets to resource pages](../resources/widgets.md)
-- How-to: [Configure time zones and formatting](../panels/time-zones.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)

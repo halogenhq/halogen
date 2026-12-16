@@ -23,12 +23,12 @@ laravel make:halogen-plugin StockAlerts --element
 
 The generator writes these files, then prints the line that lists the plugin on the panel:
 
-- the plugin and its notice, in `admin/plugins/stock_alerts.go`;
-- its asset module's embedded directory, in `admin/plugins/stock_alerts/dist`;
-- the notice's props schema, in `resources/js/halogen/stock-alerts-notice.schema.json`;
-- a conformance test.
+- The plugin and its notice, in `admin/plugins/stock_alerts.go`.
+- Its asset module's embedded directory, in `admin/plugins/stock_alerts/dist`.
+- The notice's props schema, in `resources/js/halogen/stock-alerts-notice.schema.json`.
+- A conformance test.
 
-`--element` draws the notice as a custom element, which every renderer hosts. `--module` writes a Go module of its own under `packages/`. `--dir` names the panel's package, which is `admin` when you leave it out.
+`--element` draws the notice as a custom element, which every renderer hosts. `--module` writes a Go module of its own under `packages/`, which [Package and publish a plugin](publish.md) covers. `--dir` names the panel's package, which is `admin` when you leave it out.
 
 The generated declaration gives the plugin its ID and its schema version:
 
@@ -141,7 +141,7 @@ The conformance check, the download test and the notice test each check somethin
 - **The download test** checks that a guest is sent to the login page and that staff are refused. An admin gets the CSV, with the seed's studio headphones and the product that the test creates.
 - **The notice test** checks the computed props.
 
-Conformance runs neither `Install` nor `Boot`: the application's start does.
+Conformance runs neither `Install` nor `Boot`: the application's start does. [Test server extensions and stores](../testing/extensions.md) covers the other checks of a plugin.
 
 ## Build React components into the plugin
 
@@ -155,7 +155,7 @@ The notice can then ship as a React component and as a custom element under one 
 
 ## See also
 
-- How-to: [Install and configure a plugin](install.md)
+- How-to: [Package and publish a plugin](publish.md)
 - Reference: [Plugin registration and lifecycle](reference.md)
 - Reference: [Register and serve asset modules](../extending/asset-modules.md)
-- Explanation: [Testing a panel](../testing/index.md)
+- Testing: [Test server extensions and stores](../testing/extensions.md)
