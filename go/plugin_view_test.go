@@ -5,13 +5,16 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/queue"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -25,7 +28,64 @@ type library struct {
 	limit    int
 	installs *int
 	booted   *halogen.PanelInfo
+	// What each panel's value read of the deployment as it booted.
+	boots *[]string
+	// The limits of the plugins that its jobs read.
+	jobs *[]int
 }
+
+// It reads the plugin of the panel whose request dispatched it.
+type libraryJob struct{}
+
+func (libraryJob) Handle(ctx context.Context) error {
+	plugin, err := halogen.PluginOf[*library](ctx)
+	if err != nil {
+		return err
+	}
+	*plugin.jobs = append(*plugin.jobs, plugin.limit)
+	return nil
+}
+
+// It keeps its jobs until the worker takes them, which then run with the context that their payload carries alone.
+type heldQueue struct {
+	mu       sync.Mutex
+	payloads [][]byte
+}
+
+func (q *heldQueue) Push(_ context.Context, _ string, payload []byte, _ time.Duration) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.payloads = append(q.payloads, payload)
+	return nil
+}
+
+func (q *heldQueue) Reserve(context.Context, []string) (queue.Reserved, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if len(q.payloads) == 0 {
+		return nil, nil
+	}
+	job := heldJob{q.payloads[0]}
+	q.payloads = q.payloads[1:]
+	return job, nil
+}
+
+func (q *heldQueue) Clear(context.Context, string) (int64, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	cleared := int64(len(q.payloads))
+	q.payloads = nil
+	return cleared, nil
+}
+
+type heldJob struct{ payload []byte }
+
+func (heldJob) Queue() string                                        { return "default" }
+func (j heldJob) Payload() []byte                                    { return j.payload }
+func (heldJob) Attempts() int                                        { return 1 }
+func (heldJob) Renew(context.Context) (bool, error)                  { return true, nil }
+func (heldJob) Delete(context.Context) (bool, error)                 { return true, nil }
+func (heldJob) Release(context.Context, time.Duration) (bool, error) { return true, nil }
 
 type libraryConfig struct{ status int }
 
@@ -40,17 +100,27 @@ func (s *library) Register(panel *halogen.Panel[member]) {
 			}
 			return web.JSON([]int{plugin.limit, laravel.ServicesOf[*libraryConfig](r).status})
 		})
+		route.Get("/library/job", func(r *web.Request) *web.Response {
+			if _, err := queue.Dispatch(r, libraryJob{}); err != nil {
+				return web.Fail(err)
+			}
+			return web.JSON(true)
+		})
 	})
 }
 func (s *library) Install(app *laravel.Registrar) error {
 	*s.installs++
 	app.Services(&libraryConfig{status: app.Env().Int("LIBRARY_STATUS", 301)})
 	app.Migrations(db.Migration{Name: "2026_12_13_000000_create_libraries_table", Run: func(context.Context) error { return nil }})
+	app.Jobs(libraryJob{})
 	return nil
 }
-func (s *library) Boot(panel halogen.PanelInfo) error {
+func (s *library) Boot(app *laravel.Registrar, panel halogen.PanelInfo) error {
 	if s.booted != nil {
 		*s.booted = panel
+	}
+	if s.boots != nil {
+		*s.boots = append(*s.boots, panel.ID+" "+app.Env().String("LIBRARY_STATUS", "301"))
 	}
 	return nil
 }
@@ -59,15 +129,20 @@ func TestAPluginInstallsOnceWithEachPanelsOwnValue(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	installs := 0
 	var booted halogen.PanelInfo
+	var boots []string
 	options := laravel.Options{Packages: []laravel.Package{
 		halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
-			Plugins(&library{limit: 3, installs: &installs, booted: &booted}),
+			Plugins(&library{limit: 3, installs: &installs, booted: &booted, boots: &boots}),
 		halogen.NewPanel("write", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).Renderer(renderer).
-			Plugins(&library{limit: 5, installs: &installs}),
+			Plugins(&library{limit: 5, installs: &installs, boots: &boots}),
 	}}
 	client := laraveltest.New(t, options)
 	if installs != 1 {
 		t.Errorf("the plugin installed %d times in one application", installs)
+	}
+	// The value that didn't install boots with the deployment's settings too.
+	if !slices.Equal(boots, []string{"admin 301", "write 301"}) {
+		t.Errorf("the panels' values booted with %v", boots)
 	}
 	client.Get("/admin/library").AssertOK().AssertJSON([]int{3, 301})
 	client.Get("/write/library").AssertOK().AssertJSON([]int{5, 301})
@@ -91,6 +166,30 @@ func TestAPluginInstallsOnceWithEachPanelsOwnValue(t *testing.T) {
 	}
 	if installs != 2 {
 		t.Errorf("collecting the migrations installed the plugin %d times in all, want once more", installs)
+	}
+}
+
+func TestAJobReadsThePluginOfThePanelWhoseRequestDispatchedIt(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	allow := func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }
+	var jobs []int
+	options := laravel.Options{
+		Packages: []laravel.Package{
+			halogen.NewPanel("admin", allow).Renderer(renderer).Plugins(&library{limit: 3, installs: new(int), jobs: &jobs}),
+			halogen.NewPanel("write", allow).Renderer(renderer).Plugins(&library{limit: 5, installs: new(int), jobs: &jobs}),
+		},
+		QueueConnections: map[string]queue.Connection{"held": {Driver: &heldQueue{}}},
+	}
+	client := laraveltest.New(t, options, laraveltest.Queue("held"))
+
+	client.Get("/write/library/job").AssertOK()
+	if len(jobs) != 0 {
+		t.Fatalf("the job ran as the request dispatched it: %v", jobs)
+	}
+	// The worker's job has no request: the write panel's plugin, not the first panel's.
+	client.Command("queue:work --stop-when-empty").AssertSuccessful()
+	if !slices.Equal(jobs, []int{5}) {
+		t.Errorf("the job read the plugins of limits %v, want the write panel's 5", jobs)
 	}
 }
 

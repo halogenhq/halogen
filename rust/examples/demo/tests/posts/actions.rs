@@ -16,7 +16,7 @@ use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Input, Resource, ResourceActions, Status};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Input, Resource, Status};
 use laravel::auth::Access;
 use laravel::db;
 use laravel::event;
@@ -767,6 +767,7 @@ async fn run_handover(user: &User, post: &Post, action: &str, input: Value) -> l
     let staff = StaffResource::new();
     let related: [(&str, &dyn Resource<User>); 1] = [("user_id", &staff)];
     HandedPostResource::new()
+        .actions()
         .run_action(user, &post.id.to_string(), action, input, None, &related)
         .await
 }
@@ -892,6 +893,7 @@ async fn a_record_action_checks_the_record_again_once_it_holds_its_lock(_app: Ap
     let (author, editor, post) = contested().await?;
 
     let ran = ContestedPostResource::new()
+        .actions()
         .run_action(
             &author,
             &post.id.to_string(),
@@ -912,6 +914,7 @@ async fn a_bulk_action_skips_a_record_that_no_longer_allows_it_once_locked(_app:
     let (author, editor, post) = contested().await?;
 
     let outcome = ContestedPostResource::new()
+        .actions()
         .run_bulk_action(
             &author,
             "publish-contested-selected",

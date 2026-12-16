@@ -1,0 +1,91 @@
+use super::{DeclaredResource, RecordMethod, ResourceActivityLog, ResourceDiscussions, ResourceGlobalSearch};
+use crate::activity_log::{ActivityReach, key_text};
+use crate::discussions::{DiscussionKey, RecordDiscussion};
+use crate::resource::{BoxFuture, ErasedRecord, FoundRecord, RecordAbility, ResourceIdentity as _};
+use crate::{PanelUser, Resource, schema};
+
+impl<U: PanelUser> ResourceActivityLog<U> for DeclaredResource<'_, U> {
+    fn activity_subject<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<String>> {
+        Box::pin(async move {
+            if !self.policy()?.view_activity(user, record).await?.allowed() {
+                return Ok(None);
+            }
+            Ok(Some(key_text(&self.parts.model.key_of(record)?)))
+        })
+    }
+
+    fn activity_reach<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<ActivityReach>> {
+        self.typed.activity_reach(self, user, keys)
+    }
+}
+
+impl<U: PanelUser> ResourceDiscussions<U> for DeclaredResource<'_, U> {
+    fn discussion<'a>(&'a self, user: &'a U, key: DiscussionKey<'a>) -> BoxFuture<'a, Option<RecordDiscussion>> {
+        Box::pin(async move {
+            let Some(record) = self.typed.discussed(self.slug(), user, key).await? else {
+                return Ok(None);
+            };
+            self.discussion_of(user, &record).await
+        })
+    }
+
+    fn discussion_of<'a>(
+        &'a self,
+        user: &'a U,
+        record: &'a ErasedRecord<'a>,
+    ) -> BoxFuture<'a, Option<RecordDiscussion>> {
+        Box::pin(async move {
+            let policy = self.policy()?;
+            let mut read = policy.allows(Some(user), record, RecordAbility::View).await?;
+            let can_view = read.allowed();
+            if !can_view {
+                read = policy.allows(Some(user), record, RecordAbility::Update).await?;
+            }
+            if !read.allowed() {
+                return Ok(None);
+            }
+            let can_post = policy.discuss(user, record, read).await?.allowed();
+            let can_moderate = policy
+                .granted(RecordMethod::ModerateDiscussion, user, record)
+                .await?
+                .allowed();
+            let model = self.parts.model;
+            Ok(Some(RecordDiscussion {
+                key: key_text(&model.key_of(record)?),
+                route_key: model.route_key_of(record)?,
+                title: self.record_title(record)?,
+                can_view,
+                can_post,
+                can_moderate,
+            }))
+        })
+    }
+}
+
+impl<U: PanelUser> ResourceGlobalSearch<U> for DeclaredResource<'_, U> {
+    fn global_search_sort(&self) -> Option<i32> {
+        self.typed.global_search_sort()
+    }
+
+    fn search<'a>(&'a self, user: &'a U, search: &'a str) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
+        self.typed.search(self, user, search)
+    }
+
+    fn search_nested<'a>(
+        &'a self,
+        user: &'a U,
+        search: &'a str,
+        parent: &'a dyn Resource<U>,
+    ) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
+        self.typed.search_nested(self, user, search, parent)
+    }
+
+    fn search_records<'a>(
+        &'a self,
+        user: &'a U,
+        search: &'a str,
+        withheld: &'a [&'static str],
+    ) -> BoxFuture<'a, Vec<FoundRecord>> {
+        self.typed.search_records(self, user, search, withheld)
+    }
+}

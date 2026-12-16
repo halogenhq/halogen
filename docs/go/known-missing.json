@@ -9,17 +9,12 @@
     {
       "page": "concepts/three-doors",
       "phase": "P70",
-      "reason": "the Go edition has no MCP server (T70.50) or HTTP API (T70.51) yet"
+      "reason": "the Go edition has no MCP server yet (T70.50)"
     },
     {
       "page": "deployment/performance",
       "phase": "P70",
       "reason": "its budgets need a measured run of go/examples/demo/bench at 10,000 and 1,000,000 rows, its projection section T70.24's lean SQL projection and its export section the streamed export by keyset"
-    },
-    {
-      "page": "forms/live-fields",
-      "phase": "P70",
-      "reason": "an action modal has no form-state route for its live fields (T70.9)"
     },
     {
       "page": "forms/relationship-select",
@@ -29,11 +24,6 @@
     {
       "page": "integrations/assistant",
       "phase": "P56"
-    },
-    {
-      "page": "integrations/http-api",
-      "phase": "P70",
-      "reason": "the Go edition has no HTTP API yet (T70.51)"
     },
     {
       "page": "integrations/index",
@@ -86,11 +76,6 @@
     {
       "page": "testing/assistant",
       "phase": "P56"
-    },
-    {
-      "page": "testing/http-api",
-      "phase": "P70",
-      "reason": "halogentest has no client of the HTTP API yet (T70.51)"
     },
     {
       "page": "testing/mcp",

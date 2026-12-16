@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
@@ -61,7 +62,7 @@ func Panel() *halogen.Panel[models.User] {
 	posts := Posts(comments).NavigationIcon(schema.IconNewspaper).NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogenwidgets.PageIndex))
 	meetups := Meetups().NavigationIcon(schema.IconCalendarDays).NavigationGroup(deskEvents).NavigationSort(1)
-	agenda := AgendaItems(meetups)
+	agenda := AgendaItems(meetups).HeaderWidgets(halogenwidgets.New(widgets.AgendaOverview{}).On(halogenwidgets.PageIndex))
 	// A meetup's pages: its details, its logistics, and its programme, whose
 	// slots are records of their own under the meetup.
 	meetups.RecordSubNavigation(panels.NewSubNavigation[models.Meetup]().View().Edit().Resource(agenda))
@@ -134,7 +135,8 @@ func Panel() *halogen.Panel[models.User] {
 		// beside the sidebar.
 		SubNavigationPosition(schema.SubNavigationPositionTop).
 		UserMenuItems(userMenuLinks()...).
-		// Writers start their pitches over, apart from the links above.
+		// Writers start their pitches over, apart from the links above, and
+		// a public deployment's visitors start its data over.
 		UserMenuItems(userMenuActions()...).
 		// Writers attach photos straight from their cameras, which a save
 		// over the server's 16 MB refuses.
@@ -161,6 +163,10 @@ func Panel() *halogen.Panel[models.User] {
 		// from Settings, once the admin confirms it.
 		OAuth(OAuth).
 		MCP(mcp.New().Action[PurgeCache]()).
+		// The newsroom's scripts, the weekly digest and the moderators'
+		// hourly sweep, call /admin/{publication}/api with a staff member's
+		// personal access token.
+		API(api.New()).
 		ActivityLog(Activity).ActivityLogPage(viewActivity).ActivityLogRetention(365 * 24 * time.Hour).
 		Broadcasting().
 		Resources(newsroom(posts, comments, meetups, agenda)...).

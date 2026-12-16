@@ -419,15 +419,24 @@ func (pg *resourcePages) action(r *web.Request) *web.Response {
 	return pg.respondWithUndo(r, action, result, key)
 }
 
-// A download's run holds no transaction, since its file streams once the run has returned.
 func (pg *resourcePages) run(r *web.Request, action *bind.Action, key string, record, input any) (*bind.Result, *web.Response) {
+	result, err := pg.runAction(r, action, key, record, input)
+	if err != nil {
+		return nil, pg.actionFailed(r, err)
+	}
+
+	return result, nil
+}
+
+// A download's run holds no transaction, since its file streams once the run has returned.
+func (pg *resourcePages) runAction(r *web.Request, action *bind.Action, key string, record, input any) (*bind.Result, error) {
 	slug := pg.resource.Labels().Slug
 	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name+"|"+key); err != nil {
-		return nil, web.Fail(err)
+		return nil, err
 	}
 	input, stored, err := pg.storeModalFiles(r, action, input)
 	if err != nil {
-		return nil, web.Fail(err)
+		return nil, err
 	}
 	var result *bind.Result
 	handle := func(r *web.Request, current any) error {
@@ -463,7 +472,7 @@ func (pg *resourcePages) run(r *web.Request, action *bind.Action, key string, re
 	}
 	stored.Settle(r, err)
 	if err != nil {
-		return nil, pg.actionFailed(r, err)
+		return nil, err
 	}
 
 	return result, nil

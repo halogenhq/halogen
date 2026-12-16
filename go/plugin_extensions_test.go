@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -39,7 +40,7 @@ func (p reportsPlugin) CheckSettings() error {
 	}
 	return nil
 }
-func (p reportsPlugin) Boot(panel halogen.PanelInfo) error {
+func (p reportsPlugin) Boot(_ *laravel.Registrar, panel halogen.PanelInfo) error {
 	*p.calls = append(*p.calls, "reports"+panel.Path)
 	return nil
 }
@@ -77,5 +78,22 @@ func TestPluginSettingsStylesheetsAndBundleAreCheckedTogether(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("missing %q in %v", want, err)
 		}
+	}
+}
+
+// Its Boot has 0.3's signature.
+type staleBootPlugin struct{}
+
+func (staleBootPlugin) ID() string                      { return "stale" }
+func (staleBootPlugin) Schema() int                     { return schema.VersionNumber }
+func (staleBootPlugin) Register(*halogen.Panel[member]) {}
+func (staleBootPlugin) Boot(halogen.PanelInfo) error    { return nil }
+
+func TestABootThatThePanelCantCallStopsTheBoot(t *testing.T) {
+	panel := halogen.NewPanel("admin", func() auth.Ability[member] { return func(context.Context, *member) error { return nil } }).
+		Renderer(halogentest.NewFixtureRenderer()).Plugins(staleBootPlugin{})
+	want := "the admin panel's stale plugin has a Boot method that the panel can't call: give it the signature Boot(app *laravel.Registrar, panel halogen.PanelInfo) error"
+	if err := panel.Check(); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the panel checks %v, want %q", err, want)
 	}
 }

@@ -4,6 +4,7 @@ pub(crate) mod attributes;
 mod capabilities;
 mod configuration;
 pub(crate) mod decisions;
+mod declared;
 pub(crate) mod engine;
 pub(crate) mod exposed;
 mod exposure;
@@ -30,6 +31,7 @@ pub(crate) use self::answer::{Asker, DeclarationId, PageAnswer, PageForm};
 pub use self::answer::{Revisions, SchemaAnswer, TableActionsAccess, TableAnswer, UserTable};
 #[cfg(feature = "dev-mcp")]
 pub use self::capabilities::ResourceDevelopment;
+pub(crate) use self::capabilities::Sealed;
 pub use self::capabilities::{
     Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions, ResourceExports,
     ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
@@ -38,6 +40,10 @@ pub use self::capabilities::{
 pub(crate) use self::configuration::bind_registration;
 pub use self::configuration::{ResourceConfiguration, configured_labels, registration_slug};
 use self::decisions::ReadRecord;
+pub use self::declared::{
+    Declared, DeclaredResource, Missing, NavigationFacts, OptionalMethod, OptionalMethods, Policy, RecordMethod,
+    Related, ResourceFacts, ResourceParts, TypedResource, UserMethod,
+};
 pub use self::engine::finders::reaches_nothing;
 use self::engine::query::AnyQuery;
 pub use self::engine::query::ModelQuery;

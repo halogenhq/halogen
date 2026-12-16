@@ -8,27 +8,28 @@ use crate::columns::RelationColumn;
 
 pub(super) struct Projection {
     pub(super) keys: TokenStream,
-    pub(super) attributes_fields: TokenStream,
     pub(super) construct: TokenStream,
     /// The attributes that a row of the list may carry, or `None` for all of them.
     pub(super) index_attributes: TokenStream,
-    /// The attributes of the edit and View pages' record, or `None` for all of them.
-    pub(super) edit_attributes: TokenStream,
 }
 
 impl Projection {
-    pub(super) fn whole(fields: &TokenStream) -> Self {
+    /// `fields` are the parts' fields beside the form, the table, the labels and the edit attributes, and `finish`
+    /// what the constructor gives from its `parts`.
+    pub(super) fn whole(fields: &TokenStream, finish: &TokenStream) -> Self {
         Self {
             keys: TokenStream::new(),
-            attributes_fields: TokenStream::new(),
-            construct: quote!(Self {
-                form,
-                table,
-                labels,
-                #fields
-            }),
+            construct: quote! {
+                let parts = ::halogen::macro_support::ResourceParts {
+                    form,
+                    table,
+                    labels,
+                    #fields
+                    edit_attributes: ::core::option::Option::None,
+                };
+                #finish
+            },
             index_attributes: quote!(::core::option::Option::None),
-            edit_attributes: quote!(::core::option::Option::None),
         }
     }
 
@@ -41,7 +42,7 @@ impl Projection {
         relation_columns: &[RelationColumn],
         form_columns: &[Ident],
         edit_relations: &[&Ident],
-        fields: &TokenStream,
+        (fields, finish): (&TokenStream, &TokenStream),
     ) -> syn::Result<Self> {
         let model = &args.model.segments.last().expect("a path has a segment").ident;
         let mut index = Vec::new();
@@ -83,26 +84,23 @@ impl Projection {
                         &[<ResourceModel as ::laravel::model::Model>::META.route_key, #(#edit_keys),*];
                 }
             },
-            attributes_fields: quote! {
-                edit_attributes: ::std::vec::Vec<&'static str>,
-            },
             construct: quote! {
-                let mut resource = Self {
+                let mut parts = ::halogen::macro_support::ResourceParts {
                     form,
                     table,
                     labels,
                     #fields
-                    edit_attributes: ::std::vec::Vec::new(),
+                    edit_attributes: ::core::option::Option::None,
                 };
-                let schema = resource_schema(&resource);
+                let schema = parts.declared_schema();
                 for name in &::halogen::macro_support::index_attributes(&schema) {
                     // A computed column's value, and a relation manager's join row's, isn't an attribute.
-                    let is_attribute = !resource
+                    let is_attribute = !parts
                         .table
                         .iter_columns()
                         .any(|column| (column.is_computed() || column.join_row_type().is_some()) && column.name() == name);
                     if !Self::INDEX_KEYS.contains(&name.as_str()) && is_attribute {
-                        resource.problems.push(::std::format!(
+                        parts.problems.push(::std::format!(
                             "{} can't show `{name}` on the list page: write its column as `{}::{name}` in `table()`",
                             ::core::stringify!(#resource),
                             ::core::stringify!(#model),
@@ -111,27 +109,28 @@ impl Projection {
                 }
                 let mut edit_attributes = ::halogen::macro_support::edit_attributes(&schema);
                 // No column holds an extra input, so the record has none to show.
-                let form = &resource.form;
+                let form = &parts.form;
                 edit_attributes
                     .retain(|name| !form.fields().any(|field| field.name() == name && field.is_extra_input()));
                 for name in &edit_attributes {
                     if !Self::EDIT_KEYS.contains(&name.as_str()) {
-                        resource.problems.push(::std::format!(
+                        parts.problems.push(::std::format!(
                             "{} can't show `{name}` on the edit page: write its column as `{}::{name}` in `form()`",
                             ::core::stringify!(#resource),
                             ::core::stringify!(#model),
                         ));
                     }
                 }
-                resource.edit_attributes = Self::EDIT_KEYS
-                    .iter()
-                    .copied()
-                    .filter(|key| edit_attributes.iter().any(|name| name == key))
-                    .collect();
-                resource
+                parts.edit_attributes = ::core::option::Option::Some(
+                    Self::EDIT_KEYS
+                        .iter()
+                        .copied()
+                        .filter(|key| edit_attributes.iter().any(|name| name == key))
+                        .collect(),
+                );
+                #finish
             },
             index_attributes: quote!(::core::option::Option::Some(#resource::INDEX_KEYS)),
-            edit_attributes: quote!(::core::option::Option::Some(resource.edit_attributes.as_slice())),
         })
     }
 }

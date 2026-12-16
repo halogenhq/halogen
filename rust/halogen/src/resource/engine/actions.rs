@@ -399,17 +399,22 @@ trait BulkRuns: Send + Sync {
 
     fn written_by(&self) -> laravel::Result<(String, Value, Origin)>;
 
-    // Why the action doesn't take `record`, or `None` when it does.
-    fn rejection<'a>(
+    // Takes `record`, whose route key is `key`, once the action allows it: it waits for the run that takes the allowed
+    // records together when `together` holds, and otherwise runs as `run_on` runs it, in a transaction of its own, while
+    // `budget` lasts. One call, and so one boxed future, for each record of the selection.
+    fn attempt<'a>(
         &'a self,
-        engine: &'a dyn ResourceEngine,
+        running: Running<'a>,
         record: &'a ErasedRecord<'a>,
-    ) -> BoxFuture<'a, Option<RecordOutcome>>;
+        key: &'a str,
+        budget: &'a TimeBudget,
+        database_transactions: bool,
+        together: bool,
+    ) -> BoxFuture<'a, Attempt>;
 
     // Runs the action on the record whose route key is `key`, read again, locked, and authorized again inside its run's
     // transaction, as a record action's is: `false` when it is gone, or the action no longer allows it. A record that
-    // changed since the user selected it is skipped, for an action that requires versions. One call, and so one boxed
-    // future, for all that the run does with a record.
+    // changed since the user selected it is skipped, for an action that requires versions.
     fn run_on<'a>(&'a self, running: Running<'a>, key: &'a str) -> BoxFuture<'a, bool>;
 
     // Runs the action once on the records whose route keys are `keys` together, each read again as `run_on` reads one,
@@ -419,6 +424,15 @@ trait BulkRuns: Send + Sync {
         running: Running<'a>,
         keys: &'a [String],
     ) -> BoxFuture<'a, (Vec<String>, ActionResult)>;
+}
+
+// What a bulk run's first look at one record of the selection came to.
+enum Attempt {
+    Rejected(RecordOutcome),
+    // The record waits for the run that takes the allowed records together.
+    Held,
+    NotAttempted,
+    Ran(laravel::Result<bool>),
 }
 
 // What a bulk run reads its records through, and what its events carry.
@@ -454,6 +468,47 @@ impl<U: PanelUser> BulkRun<'_, U> {
     async fn allows(&self, engine: &dyn ResourceEngine, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
         Ok(self.action().allows(self.user, record).await? && is_allowed(engine, self.name(), record).await?)
     }
+
+    // Why the action doesn't take `record`, or `None` when it does.
+    async fn refusal(
+        &self,
+        engine: &dyn ResourceEngine,
+        record: &ErasedRecord<'_>,
+    ) -> laravel::Result<Option<RecordOutcome>> {
+        if let Some(rejected) = self.rejection(record).await? {
+            return Ok(Some(rejected));
+        }
+        let allowed = is_allowed(engine, self.name(), record).await?;
+        Ok((!allowed).then_some(RecordOutcome::Rejected(None)))
+    }
+
+    async fn run_key(&self, running: Running<'_>, key: &str) -> laravel::Result<bool> {
+        let Running { engine, trace, .. } = running;
+        let Some(mut record) = find_locked(engine, key).await? else {
+            return Ok(false);
+        };
+        if !trace.authorize(self.allows(engine, &record)).await? {
+            return Ok(false);
+        }
+        if self.requires_version() {
+            let sent = self.sent_version(key);
+            let current = engine.edit_form().version_beside(&record, sent).await?;
+            self.check_version(key, current.as_ref()).await?;
+        }
+        let before = engine.model().copy(&record)?;
+        let unlinked = match engine.unlink(self.name(), &mut record) {
+            Some(unlink) => {
+                unlink.await?;
+                true
+            }
+            None => false,
+        };
+        if !unlinked {
+            trace.write(self.run(&mut record)).await?;
+        }
+        running.ran(self.name(), &before, &record).await?;
+        Ok(true)
+    }
 }
 
 async fn is_allowed(engine: &dyn ResourceEngine, action: &str, record: &ErasedRecord<'_>) -> laravel::Result<bool> {
@@ -488,48 +543,35 @@ impl<U: PanelUser> BulkRuns for BulkRun<'_, U> {
         written_by(self.user)
     }
 
-    fn rejection<'a>(
+    fn attempt<'a>(
         &'a self,
-        engine: &'a dyn ResourceEngine,
+        running: Running<'a>,
         record: &'a ErasedRecord<'a>,
-    ) -> BoxFuture<'a, Option<RecordOutcome>> {
+        key: &'a str,
+        budget: &'a TimeBudget,
+        database_transactions: bool,
+        together: bool,
+    ) -> BoxFuture<'a, Attempt> {
         Box::pin(async move {
-            if let Some(rejected) = self.rejection(record).await? {
-                return Ok(Some(rejected));
+            if let Some(rejected) = running.trace.authorize(self.refusal(running.engine, record)).await? {
+                return Ok(Attempt::Rejected(rejected));
             }
-            let allowed = is_allowed(engine, self.name(), record).await?;
-            Ok((!allowed).then_some(RecordOutcome::Rejected(None)))
+            if together {
+                return Ok(Attempt::Held);
+            }
+            if budget.is_spent() {
+                return Ok(Attempt::NotAttempted);
+            }
+            // A run that fails, such as a delete that a foreign key restricts, rolls its record back, so that the
+            // outcome still tells what the others did.
+            let model = running.engine.model();
+            let ran = transaction(model, database_transactions, async || self.run_key(running, key).await).await;
+            Ok(Attempt::Ran(ran))
         })
     }
 
     fn run_on<'a>(&'a self, running: Running<'a>, key: &'a str) -> BoxFuture<'a, bool> {
-        Box::pin(async move {
-            let Running { engine, trace, .. } = running;
-            let Some(mut record) = find_locked(engine, key).await? else {
-                return Ok(false);
-            };
-            if !trace.authorize(self.allows(engine, &record)).await? {
-                return Ok(false);
-            }
-            if self.requires_version() {
-                let sent = self.sent_version(key);
-                let current = engine.edit_form().version_beside(&record, sent).await?;
-                self.check_version(key, current.as_ref()).await?;
-            }
-            let before = engine.model().copy(&record)?;
-            let unlinked = match engine.unlink(self.name(), &mut record) {
-                Some(unlink) => {
-                    unlink.await?;
-                    true
-                }
-                None => false,
-            };
-            if !unlinked {
-                trace.write(self.run(&mut record)).await?;
-            }
-            running.ran(self.name(), &before, &record).await?;
-            Ok(true)
-        })
+        Box::pin(self.run_key(running, key))
     }
 
     fn run_together<'a>(
@@ -637,23 +679,18 @@ fn run_on_keys<'a>(
             for record in records.iter(slug) {
                 let key = model.route_key_of(&record)?;
                 let title = title_of(engine, &record)?;
-                if let Some(rejected) = trace.authorize(run.rejection(engine, &record)).await? {
-                    outcome.set(&key, title, rejected);
-                    continue;
+                match run
+                    .attempt(running, &record, &key, &budget, database_transactions, together)
+                    .await?
+                {
+                    Attempt::Rejected(rejected) => outcome.set(&key, title, rejected),
+                    Attempt::Held => {
+                        outcome.set(&key, title, RecordOutcome::NotAttempted(None));
+                        allowed.push(key);
+                    }
+                    Attempt::NotAttempted => outcome.set(&key, title, budget.not_attempted()),
+                    Attempt::Ran(ran) => outcome.record(&key, title, ran),
                 }
-                if together {
-                    outcome.set(&key, title, RecordOutcome::NotAttempted(None));
-                    allowed.push(key);
-                    continue;
-                }
-                if budget.is_spent() {
-                    outcome.set(&key, title, budget.not_attempted());
-                    continue;
-                }
-                // A run that fails, such as a delete that a foreign key restricts, rolls its record back, so that the
-                // outcome still tells what the others did.
-                let ran = transaction(model, database_transactions, async || run.run_on(running, &key).await).await;
-                outcome.record(&key, title, ran);
             }
         }
         if allowed.is_empty() {

@@ -409,7 +409,7 @@ func (p *panel) globalSearch(r *web.Request) *web.Response {
 	groups := []GlobalSearchGroup{}
 	if text != "" {
 		var err error
-		groups, err = p.searchGroups(r, text)
+		groups, err = p.searchGroups(r, text, p.searched(), p.palette.providers)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -431,21 +431,20 @@ func (p *panel) searched() []*resource {
 	return searched
 }
 
-func (p *panel) searchGroups(ctx context.Context, text string) ([]GlobalSearchGroup, error) {
+func (p *panel) searchGroups(ctx context.Context, text string, searched []*resource, providers []searchProvider) ([]GlobalSearchGroup, error) {
 	type target struct {
 		search *resource
 		order  int
 		labels Labels
 	}
 	var targets []target
-	for _, resource := range p.searched() {
+	for _, resource := range searched {
 		order, _ := resource.globalSearchOrder()
 		targets = append(targets, target{resource, order, resource.Labels()})
 	}
 	slices.SortStableFunc(targets, func(a, b target) int { return cmp.Compare(a.order, b.order) })
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	providers := p.palette.providers
 	groups := make([]GlobalSearchGroup, len(targets)+len(providers))
 	failures := make([]error, len(groups))
 	var wg sync.WaitGroup

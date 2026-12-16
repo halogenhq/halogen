@@ -138,7 +138,7 @@ pub trait Resource<U>: Send + Sync {
 
 /// Who a resource is and how it is built, the same for every user: the public, model-agnostic view
 /// of a resource.
-pub trait ResourceIdentity<U>: Send + Sync {
+pub trait ResourceIdentity<U>: Send + Sync + Sealed {
     /// The resource's URL segment, as in `/admin/blog-posts`.
     fn slug(&self) -> &str;
 
@@ -240,7 +240,7 @@ pub trait ResourceIdentity<U>: Send + Sync {
 }
 
 /// A resource's item in the sidebar and the headings of its pages.
-pub trait ResourceNavigation<U>: Send + Sync {
+pub trait ResourceNavigation<U>: Send + Sync + Sealed {
     /// The label of the resource's sidebar item.
     fn navigation_label(&self) -> String;
     /// The icon of the resource's sidebar item, if any.
@@ -292,7 +292,7 @@ pub trait ResourceNavigation<U>: Send + Sync {
 }
 
 /// A resource's schema, its form, and the actions and widgets of its pages.
-pub trait ResourceSchema<U>: Send + Sync {
+pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// The resource's schema as declared, the same for every user.
     fn declared(&self) -> schema::Resource;
 
@@ -472,7 +472,7 @@ pub trait ResourceSchema<U>: Send + Sync {
 }
 
 /// A resource's reads of its records, and of the options that it offers to relationships.
-pub trait ResourceReads<U>: Send + Sync {
+pub trait ResourceReads<U>: Send + Sync + Sealed {
     /// The page of the records that the query's search, filters and tab match, in its sort, within
     /// what `narrowing` keeps of them, which only a table widget narrows, for `user` or a guest, to
     /// whom no record offers an action.
@@ -660,7 +660,7 @@ pub trait ResourceReads<U>: Send + Sync {
 }
 
 /// A resource's writes of its records.
-pub trait ResourceWrites<U>: Send + Sync {
+pub trait ResourceWrites<U>: Send + Sync + Sealed {
     /// Creates a record from `input`. `related` holds the resources of the relationships' related
     /// models, by foreign key column, as for [`update`](Self::update).
     fn store<'a>(
@@ -773,7 +773,7 @@ pub trait ResourceWrites<U>: Send + Sync {
 }
 
 /// What a resource's policy lets a user do, and the records it lets them reach.
-pub trait ResourceAuthorization<U>: Send + Sync {
+pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     /// Whether the policy's `view_any` lets `user` list the records, or a guest when `user` is `None`,
     /// as a panel with [`guest_access`](crate::Panel::guest_access) asks.
     fn can_view_any<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, bool>;
@@ -881,7 +881,7 @@ pub trait ResourceAuthorization<U>: Send + Sync {
 }
 
 /// The runs of a resource's actions.
-pub trait ResourceActions<U>: Send + Sync {
+pub trait ResourceActions<U>: Send + Sync + Sealed {
     /// Runs the record action named `action`, one of the rows' or of the edit or View page's
     /// header, on the record whose route key is `key`, with the modal's `input`, and dispatches
     /// [`ActionRan`](crate::events::ActionRan). An unknown action is a `404`, as is a key outside the
@@ -1008,7 +1008,7 @@ pub trait ResourceActions<U>: Send + Sync {
 }
 
 /// A resource's export, which its `fn export` configures.
-pub trait ResourceExports<U>: Send + Sync {
+pub trait ResourceExports<U>: Send + Sync + Sealed {
     /// The export of the records that the request's query selects, in its sort, or of those of the
     /// selection among them, as the file of the columns and the kind that it chooses of those that
     /// `user` may see. A `403` when the policy doesn't let `user` export them, and a `422` for a
@@ -1044,7 +1044,7 @@ pub trait ResourceExports<U>: Send + Sync {
 }
 
 /// A resource's CSV import, which its `fn import` configures.
-pub trait ResourceImports<U>: Send + Sync {
+pub trait ResourceImports<U>: Send + Sync + Sealed {
     /// The import's configuration.
     fn importer(&self) -> Option<&Importer>;
 
@@ -1092,7 +1092,7 @@ pub trait ResourceImports<U>: Send + Sync {
 
 /// A resource's records in the panel's global search, as `globally_searchable_attributes` opts it in
 /// (see [`global_search`](crate::global_search)).
-pub trait ResourceGlobalSearch<U>: Send + Sync {
+pub trait ResourceGlobalSearch<U>: Send + Sync + Sealed {
     /// The resource's place among the globally searched resources, as `global_search_sort` sets it,
     /// before the panel's order.
     fn global_search_sort(&self) -> Option<i32>;
@@ -1139,7 +1139,7 @@ pub trait ResourceGlobalSearch<U>: Send + Sync {
 }
 
 /// Whose a resource's records are in a panel with tenants.
-pub trait ResourceTenancy: Send + Sync {
+pub trait ResourceTenancy: Send + Sync + Sealed {
     /// Whose the records are, as `tenant` and `tenant_ownership_relationship`, or
     /// `without_tenant_scope`, declare it: the panel's boot checks it against the panel's tenants.
     fn tenant_ownership(&self) -> TenantOwnership;
@@ -1153,7 +1153,7 @@ pub trait ResourceTenancy: Send + Sync {
 }
 
 /// A resource's records' timelines in the panel's activity log, which records the resource's writes.
-pub trait ResourceActivityLog<U>: Send + Sync {
+pub trait ResourceActivityLog<U>: Send + Sync + Sealed {
     /// The primary key of `record`, as the activity log keeps it, when the policy's `view_activity`,
     /// or else its `view`, lets `user` see the record's timeline. None when it doesn't.
     fn activity_subject<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<String>>;
@@ -1165,7 +1165,7 @@ pub trait ResourceActivityLog<U>: Send + Sync {
 
 /// What the resource's code declares, which `halogen:mcp` tells a coding agent.
 #[cfg(feature = "dev-mcp")]
-pub trait ResourceDevelopment<U>: Send + Sync {
+pub trait ResourceDevelopment<U>: Send + Sync + Sealed {
     /// The model's type, such as `Post`.
     fn model_name(&self) -> &'static str;
 
@@ -1191,7 +1191,7 @@ pub trait ResourceDevelopment<U>: Send + Sync {
 }
 
 /// The discussion that each record of a resource has on its View and edit pages.
-pub trait ResourceDiscussions<U>: Send + Sync {
+pub trait ResourceDiscussions<U>: Send + Sync + Sealed {
     /// The discussion of the record that `key` names, when the record is in `user`'s scope and the
     /// policy's `view` lets them read it, with what else the policy lets them do there. None when
     /// they may not read it.
@@ -1205,3 +1205,11 @@ pub trait ResourceDiscussions<U>: Send + Sync {
         record: &'a ErasedRecord<'a>,
     ) -> BoxFuture<'a, Option<RecordDiscussion>>;
 }
+
+mod sealed {
+    // Halogen's own resources alone implement the capabilities: what `#[halogen::resource]` declares, a store's
+    // resource and a resource with a panel's additions.
+    pub trait Sealed {}
+}
+
+pub(crate) use sealed::Sealed;

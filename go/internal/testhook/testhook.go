@@ -139,4 +139,8 @@ var (
 	CreateAccessToken func(ctx context.Context, panel, user string, token ai.NewAccessToken) (ai.CreatedAccessToken, error)
 	// ThemeOf returns what halogentest reads of theme, a *halogen.Theme.
 	ThemeOf func(theme any) Theme
+	// APIActionPath returns the path under the HTTP API of the panel whose
+	// ID is panel at which the action of type action runs: a resource's
+	// /{slug}/actions/{name}, or the panel's /actions/{name}.
+	APIActionPath func(ctx context.Context, panel string, action reflect.Type) (string, error)
 )

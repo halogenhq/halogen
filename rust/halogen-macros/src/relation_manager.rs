@@ -8,7 +8,9 @@ use syn::visit::{self, Visit};
 use syn::{GenericArgument, Ident, ImplItem, ItemImpl, LitStr, Path, PathArguments, Type};
 
 use crate::args::Args;
-use crate::resource::mode::Mode;
+use crate::resource::construct::Construction;
+use crate::resource::kind::Kind;
+use crate::resource::resource_impl::TypedCode;
 use crate::resource::{self, Context};
 
 pub(crate) struct Manager {
@@ -315,7 +317,30 @@ fn uses(block: &ItemImpl) -> Uses {
     finder.0
 }
 
-pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mode> {
+/// The manager's struct: its parts, which each binding to an owner record shares, and its header actions.
+pub(crate) fn declared(resource: &Ident, user: &Path, manager: &Manager) -> TokenStream {
+    let join_row_form = manager.join_row.as_ref().map(|_| {
+        quote! {
+            /// The form of the join row that an attach writes.
+            join_row_form: ::halogen::macro_support::FormSpec,
+        }
+    });
+    quote! {
+        pub struct #resource {
+            parts: ::std::sync::Arc<::halogen::macro_support::ResourceParts<#user>>,
+            header_actions: ::halogen::relation_manager::HeaderActions<#resource>,
+            #join_row_form
+        }
+
+        impl ::core::default::Default for #resource {
+            fn default() -> Self {
+                Self::new()
+            }
+        }
+    }
+}
+
+pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Kind> {
     let Context {
         resource,
         model,
@@ -469,11 +494,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     options: &::halogen::macro_support::RecordOptions,
                 ) -> ::laravel::Result<::halogen::ModelQuery> {
                     let records = ::halogen::ModelQuery::new(ResourceModel::query());
-                    let records = self.related.authorization().scope(::core::option::Option::Some(user), records);
+                    let records = self.typed.related.authorization().scope(::core::option::Option::Some(user), records);
                     let related = (!action.allows_duplicates()).then(|| {
-                        ::halogen::ModelQuery::new(related_query(&self.owner))
+                        ::halogen::ModelQuery::new(related_query(&self.typed.owner))
                     });
-                    let engine = self.engine(::core::option::Option::Some(user));
+                    let engine = self.resource.engine(::core::option::Option::Some(user));
                     ::halogen::macro_support::linkable(&*engine, records, related, options)
                 }
             }
@@ -489,7 +514,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             quote! {
                 let join_values = match action {
                     ::halogen::relation_manager::ManagerAction::Attach => {
-                        ::core::option::Option::Some(join_values(&self.join_row_form, user, input).await?)
+                        ::core::option::Option::Some(join_values(&self.typed.manager.join_row_form, user, input).await?)
                     }
                     _ => ::core::option::Option::None,
                 };
@@ -507,30 +532,28 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     let join_row_schema = join_row.as_ref().map(|_| {
         quote! {
             if entry.action() == ::halogen::relation_manager::ManagerAction::Attach {
-                let (form, _) = self.join_row_form.schema_for(user).await?;
+                let (form, _) = self.typed.manager.join_row_form.schema_for(user).await?;
                 schema.schema.get_or_insert_with(::std::vec::Vec::new).extend(form.components);
             }
         }
     });
-    let (join_row_field, join_row_construct) = match join_row {
-        Some(JoinRowForm { row, name, columns }) => (
-            quote!(join_row_form: ::halogen::macro_support::FormSpec,),
-            quote! {
-                join_row_form: {
-                    let form = ::halogen::macro_support::FormSpec::from(
-                        <Self as ::halogen::RelationManagerHooks>::join_row_form(::halogen::form::Form::new()),
-                    );
-                    problems.extend(::halogen::relation_manager::join_row_problems(
-                        ::core::stringify!(#resource),
-                        ::core::stringify!(#name),
-                        &form,
-                        &[#(<#row>::#columns.name()),*],
-                    ));
-                    form
-                },
-            },
-        ),
-        None => (TokenStream::new(), TokenStream::new()),
+    let join_row_field = join_row.as_ref().map(|_| quote!(join_row_form,));
+    let join_row_construct = match join_row {
+        Some(JoinRowForm { row, name, columns }) => quote! {
+            let join_row_form = {
+                let form = ::halogen::macro_support::FormSpec::from(
+                    <Self as ::halogen::RelationManagerHooks>::join_row_form(::halogen::form::Form::new()),
+                );
+                problems.extend(::halogen::relation_manager::join_row_problems(
+                    ::core::stringify!(#resource),
+                    ::core::stringify!(#name),
+                    &form,
+                    &[#(<#row>::#columns.name()),*],
+                ));
+                form
+            };
+        },
+        None => TokenStream::new(),
     };
     let link_arms = {
         let attach = uses.attach.map(|_| {
@@ -570,7 +593,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     };
     // The header action named `action` that links records: Attach or Associate.
     let find_link = quote! {
-        self.header_actions.iter().find(|candidate| {
+        self.typed.manager.header_actions.iter().find(|candidate| {
             candidate.action().name() == action
                 && candidate.action() != ::halogen::relation_manager::ManagerAction::Create
         })
@@ -657,7 +680,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     let link = if has_links {
         quote! {
             ::std::boxed::Box::pin(async move {
-                let scope = self.current_scope();
+                let scope = self.typed.current_scope();
                 let entry = #find_link.ok_or_else(|| ::laravel::abort(404))?;
                 let action = entry.action();
                 if !scope.related.authorization().can_view_any(::core::option::Option::Some(user)).await? {
@@ -720,7 +743,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     let linkable = if has_links {
         quote! {
             ::std::boxed::Box::pin(async move {
-                let scope = self.current_scope();
+                let scope = self.typed.current_scope();
                 let entry = #find_link.ok_or_else(|| ::laravel::abort(404))?;
                 if !scope.related.authorization().can_view_any(::core::option::Option::Some(user)).await? {
                     return ::core::result::Result::Err(::laravel::abort(403));
@@ -728,7 +751,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 let options = entry.record_options(#title, search);
                 let records = self.linkable_records(user, entry, &options)?;
                 ::halogen::macro_support::link_options(
-                    self.engine(::core::option::Option::Some(user)),
+                    self.resource.engine(::core::option::Option::Some(user)),
                     records,
                     &options,
                 )
@@ -745,7 +768,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     let has_badge = manager.badge.is_some();
     let badge_call = match &manager.badge {
         Some(name) => {
-            quote!(::std::boxed::Box::pin(<#resource as ::halogen::RelationManagerHooks>::#name(&self.owner)))
+            quote!(::std::boxed::Box::pin(<#resource as ::halogen::RelationManagerHooks>::#name(&self.typed.owner)))
         }
         None => quote!(::std::boxed::Box::pin(async {
             ::core::result::Result::Ok(::core::option::Option::None)
@@ -753,7 +776,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     };
     let has_visibility = manager.is_visible.is_some();
     let visible_call = match &manager.is_visible {
-        Some(name) => quote!(<#resource as ::halogen::RelationManagerHooks>::#name(&self.owner)),
+        Some(name) => quote!(<#resource as ::halogen::RelationManagerHooks>::#name(&self.typed.owner)),
         None => quote!(true),
     };
     let owner_checks = quote_spanned!(relation.span()=>
@@ -800,13 +823,15 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     let related_resource = quote! {
         ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await?
     };
+    // A bound manager is the related resource's records under the owner record, which its declared resource answers.
+    let bound_resource = resource::resource_impl::delegated(&quote!(Bound<'_>), user, &quote!(&self.resource), false);
     let items = quote! {
         type OwnerModel = #owner;
 
         /// What `user` may see of an infolist on `record`. A relation manager has none, since its
         /// modals show the related resource's.
         async fn infolist_access(
-            _: &#resource,
+            _: &::halogen::macro_support::DeclaredResource<'_, #user>,
             user: &#user,
             record: &::halogen::ErasedRecord<'_>,
             infolist: &::halogen::macro_support::InfolistSpec,
@@ -865,11 +890,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
 
             fn problems(&self) -> &[::std::string::String] {
-                &self.problems
+                &self.parts.problems
             }
 
             fn title(&self) -> ::std::string::String {
-                self.labels.navigation_label.text()
+                self.parts.labels.navigation_label.text()
             }
 
             fn icon(&self) -> ::core::option::Option<::halogen::Icon> {
@@ -886,13 +911,13 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
             fn queued_actions(&self) -> ::std::vec::Vec<::std::string::String> {
                 ::halogen::macro_support::queued_actions(&[
-                    self.record_actions.to_schema(),
-                    self.toolbar_actions.to_schema(),
+                    self.parts.record_actions.to_schema(),
+                    self.parts.toolbar_actions.to_schema(),
                 ])
             }
 
             fn importer(&self) -> ::core::option::Option<&::halogen::import::Importer> {
-                self.import.as_ref().map(::halogen::import::ImportAction::importer)
+                self.parts.import.as_ref()
             }
 
             fn has_imported_rows_table(&self) -> ::halogen::macro_support::BoxFuture<'_, bool> {
@@ -908,11 +933,11 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
 
             fn export_file_disk(&self) -> ::core::option::Option<&str> {
-                self.export.as_ref().and_then(::halogen::export::ExportSpec::file_disk_name)
+                self.parts.export.as_ref().and_then(::halogen::export::ExportSpec::file_disk_name)
             }
 
             fn has_queued_export(&self) -> bool {
-                self.export.as_ref().is_some_and(::halogen::export::ExportSpec::can_queue)
+                self.parts.export.as_ref().is_some_and(::halogen::export::ExportSpec::can_queue)
             }
 
             fn bind<'a>(
@@ -920,42 +945,48 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 owner: &::halogen::ErasedRecord<'_>,
                 related: &'a dyn ::halogen::Resource<#user>,
             ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::relation_manager::BoundRelation<#user> + 'a>> {
-                ::core::result::Result::Ok(::std::boxed::Box::new(Bound {
+                let typed = ::std::sync::Arc::new(Typed {
                     manager: self,
                     owner: ::core::clone::Clone::clone(owner.downcast_ref::<OwnerModel>()?),
                     related,
+                });
+                ::core::result::Result::Ok(::std::boxed::Box::new(Bound {
+                    typed: ::std::sync::Arc::clone(&typed),
+                    resource: ::halogen::macro_support::DeclaredResource::related(&self.parts, typed, related),
                 }))
             }
         }
 
         /// The manager bound to its owner record, a resource of the owner's related records.
         struct Bound<'a> {
+            typed: ::std::sync::Arc<Typed<'a>>,
+            resource: ::halogen::macro_support::DeclaredResource<'a, #user>,
+        }
+
+        #bound_resource
+
+        /// The manager's typed code, over its owner record and the related model's resource.
+        struct Typed<'a> {
             manager: &'a #resource,
             owner: OwnerModel,
             related: &'a dyn ::halogen::Resource<#user>,
         }
 
-        impl ::core::ops::Deref for Bound<'_> {
-            type Target = #resource;
-
-            fn deref(&self) -> &#resource {
-                self.manager
-            }
-        }
-
-        impl Bound<'_> {
+        impl Typed<'_> {
             fn current_scope(&self) -> Scope<'_> {
                 Scope {
+                    manager: self.manager,
                     owner: &self.owner,
                     related: self.related,
                 }
             }
         }
 
-        /// The owner record and the related model's resource, through which a manager reaches its
+        /// The manager, its owner record and the related model's resource, through which it reaches its
         /// records. It is `Copy` by hand rather than by derive, which would bound a manager's user
         /// parameter by `Copy` too.
         struct Scope<'a> {
+            manager: &'a #resource,
             owner: &'a OwnerModel,
             related: &'a dyn ::halogen::Resource<#user>,
         }
@@ -967,18 +998,6 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         }
 
         impl ::core::marker::Copy for Scope<'_> {}
-
-        /// What the related resource's policy says of exporting or importing its records through the
-        /// manager.
-        async fn exchange_access(
-            user: &#user,
-            scope: Scope<'_>,
-            ability: ::halogen::ResourceAbility,
-            is_update_only: bool,
-        ) -> ::laravel::Result<::laravel::auth::Access> {
-            let allowed = scope.related.authorization().policy_allows(user, ability, is_update_only).await?;
-            ::core::result::Result::Ok(::laravel::auth::Access::from(allowed))
-        }
 
         // The relation's query: a model query for a relation through a foreign key, and the query
         // that a `ManyToMany` derefs to for a `#[belongs_to_many]` relation, told apart by its type.
@@ -1148,22 +1167,24 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::ActionItem>> {
                 ::std::boxed::Box::pin(async move {
                     let mut items = ::std::vec::Vec::new();
-                    for entry in self.header_actions.iter() {
+                    let related = self.typed.related;
+                    for entry in self.typed.manager.header_actions.iter() {
                         let allowed = match entry.action() {
-                            ::halogen::relation_manager::ManagerAction::Create => self.related.authorization().can_create(user).await?,
-                            _ => self.related.authorization().can_view_any(::core::option::Option::Some(user)).await?,
+                            ::halogen::relation_manager::ManagerAction::Create => related.authorization().can_create(user).await?,
+                            _ => related.authorization().can_view_any(::core::option::Option::Some(user)).await?,
                         };
                         if allowed {
                             let mut schema = entry.to_schema(
-                                &self.labels.model_label.text(),
-                                &self.labels.plural_model_label.text(),
+                                &self.resource.labels.model_label.text(),
+                                &self.resource.labels.plural_model_label.text(),
                                 #title_option,
                             );
                             #join_row_schema
                             items.push(::halogen::schema::ActionItem::from(schema));
                         }
                     }
-                    let can = |ability| ::halogen::ResourceAuthorization::<#user>::can(self, user, ability);
+                    let authorization = ::halogen::Resource::<#user>::authorization(&self.resource);
+                    let can = |ability| authorization.can(user, ability);
                     items.extend(::halogen::relation_manager::exchange_actions(
                         can(::halogen::ResourceAbility::Export).await?,
                         can(::halogen::ResourceAbility::Import).await?,
@@ -1198,7 +1219,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
                     // The table as the user sees it, which a join-row column's `visible_for` decides.
-                    let table = ::halogen::macro_support::table_for(&self.table, ::core::option::Option::Some(user)).await?;
+                    let table = ::halogen::macro_support::table_for(&self.resource.table, ::core::option::Option::Some(user)).await?;
                     if !table.iter_columns().any(|column| column.join_row_type().is_some()) {
                         return ::core::result::Result::Ok(());
                     }
@@ -1207,7 +1228,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                         .iter()
                         .filter_map(|key| ::halogen::macro_support::parse_key(key).ok())
                         .collect();
-                    let join_rows = (&Managed(OwnerModel::#relation(&self.owner))).join_rows(keys).await?;
+                    let join_rows = (&Managed(OwnerModel::#relation(&self.typed.owner))).join_rows(keys).await?;
                     ::halogen::relation_manager::add_join_rows(records, route_key_name, &table, &join_rows);
                     ::core::result::Result::Ok(())
                 })
@@ -1215,133 +1236,93 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         }
     };
 
-    Ok(Mode {
+    Ok(Kind {
         items,
-        resource_items: TokenStream::new(),
-        action_fields: quote! {
-            record_actions: ::halogen::macro_support::ActionsSpec<#user>,
-            toolbar_actions: ::halogen::macro_support::BulkActionsSpec<#user>,
-            header_actions: ::halogen::relation_manager::HeaderActions<#resource>,
-            #join_row_field
-        },
-        construct_fields: quote!(record_actions, toolbar_actions, header_actions, #join_row_construct),
-        row_states: quote! {
-            let mut actions = resource.record_actions.states(user, record).await?;
-            let mut allowed = resource.toolbar_actions.allowed(user, record).await?;
-            if !allows(scope, user, model, ::halogen::RecordAbility::Update).await?.allowed() {
-                actions.retain(|name, _| !::halogen::relation_manager::needs_update(name));
-                allowed.retain(|name| !::halogen::relation_manager::needs_update(name));
-            }
-            if let ::core::option::Option::Some(version) = &version {
-                resource.record_actions.set_version(&mut actions, version);
-            }
-            row.record_actions = ::core::option::Option::Some(actions);
-            row.bulk_actions = allowed;
-        },
-        form_record_actions: quote! {
-            let _ = user;
-            ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
-                model: ::core::clone::Clone::clone(read),
-                key,
-                record,
-                entry_urls,
-                header_actions: ::std::vec::Vec::new(),
-                action_states: ::std::collections::BTreeMap::new(),
-                action_badges: ::core::default::Default::default(),
-                can_view,
-                locked_form,
-                infolist,
-                lazy_sections,
-            })
-        },
-        can_view: quote!(
-            allows(scope, user, record, ::halogen::RecordAbility::View)
-                .await?
-                .allowed()
-        ),
-        target: quote!(Bound<'_>),
-        slug: quote!(self.related.identity().slug()),
-        can_view_any: quote!(
-            scope
-                .related
-                .authorization()
-                .can_view_any(::core::convert::Into::into(user))
-                .await
-        ),
-        can_create: quote!(scope.related.authorization().can_create(user).await),
-        authorize_view_any: quote! {
-            if !trace.authorize(scope.related.authorization().can_view_any(::core::convert::Into::into(user))).await? {
-                return ::core::result::Result::Err(::laravel::abort(403));
-            }
-        },
-        authorize_create: quote! {
-            if !trace.authorize(scope.related.authorization().can_create(user)).await? {
-                return ::core::result::Result::Err(::laravel::abort(403));
-            }
-        },
-        run_action: quote! {
-            let _ = scope;
-            let run = ::halogen::macro_support::ActionRun::new(self, user, self.record_actions.find(action)?, related);
-            let engine = self.engine(::core::option::Option::Some(user));
-            ::halogen::macro_support::run_related_action(engine, run, key, input, version, #database_transactions).await
-        },
-        relation_managers: quote!(&[]),
-        owner: quote! {
-            let _ = (scope, user, page);
-            ::core::result::Result::Err(::laravel::abort(404))
-        },
-        record: quote! {
-            let _ = (scope, user, key);
-            ::core::result::Result::Err(::laravel::abort(404))
-        },
-        locked_record: quote! {
-            let _ = (scope, user, key);
-            ::core::result::Result::Err(::laravel::abort(404))
-        },
-        scope: quote! {
-            let key = model_facts().key_column();
-            let reached = scoped(user, scope).select_column(::core::clone::Clone::clone(&key));
-            ::halogen::ModelQuery::new(query.downcast::<ResourceModel>().filter(key.is_in(reached)))
-        },
-        access: quote!(scope.related.authorization().access(user, record, ability).await),
-        boot_checks: quote! {
-            #dissociate_check
-            let join_row = join_row();
-            for column in table.iter_columns() {
-                let ::core::option::Option::Some(shown) = column.join_row_type() else {
-                    continue;
-                };
-                if join_row != ::core::option::Option::Some(shown) {
-                    problems.push(::std::format!(
-                        "{} can't show `{}` of a join row: its relation `{}` has no join row of that type. Name \
-                         the join row in the relation, as in `BelongsToMany<Category, Beat>`",
-                        ::core::stringify!(#resource),
-                        column.name(),
-                        #relation_name,
-                    ));
+        construction: Construction {
+            items: TokenStream::new(),
+            parts: quote! {
+                record_actions,
+                toolbar_actions,
+                index_actions: ::core::default::Default::default(),
+                create_actions: ::core::default::Default::default(),
+                edit_actions: ::core::default::Default::default(),
+                view_actions: ::core::default::Default::default(),
+                hidden_actions: ::core::default::Default::default(),
+                relation_managers: ::std::vec::Vec::new(),
+                header_widgets: ::std::vec::Vec::new(),
+                footer_widgets: ::std::vec::Vec::new(),
+                sub_navigation: ::std::vec::Vec::new(),
+                mcp: ::core::default::Default::default(),
+                api: ::core::default::Default::default(),
+            },
+            policy: quote!(::core::option::Option::None),
+            construct: quote!(Self {
+                parts: ::std::sync::Arc::new(parts),
+                header_actions,
+                #join_row_field
+            }),
+            boot_checks: quote! {
+                #join_row_construct
+                #dissociate_check
+                let join_row = join_row();
+                for column in table.iter_columns() {
+                    let ::core::option::Option::Some(shown) = column.join_row_type() else {
+                        continue;
+                    };
+                    if join_row != ::core::option::Option::Some(shown) {
+                        problems.push(::std::format!(
+                            "{} can't show `{}` of a join row: its relation `{}` has no join row of that type. Name \
+                             the join row in the relation, as in `BelongsToMany<Category, Beat>`",
+                            ::core::stringify!(#resource),
+                            column.name(),
+                            #relation_name,
+                        ));
+                    }
+                    let shares_name = <ResourceModel as ::laravel::model::Model>::META
+                        .columns
+                        .iter()
+                        .any(|field| field.name == column.name());
+                    if shares_name {
+                        problems.push(::std::format!(
+                            "{} can't show `{}` of a join row: its related model has a column of that name, which the \
+                             record already carries",
+                            ::core::stringify!(#resource),
+                            column.name(),
+                        ));
+                    }
                 }
-                let shares_name = <ResourceModel as ::laravel::model::Model>::META
-                    .columns
-                    .iter()
-                    .any(|field| field.name == column.name());
-                if shares_name {
-                    problems.push(::std::format!(
-                        "{} can't show `{}` of a join row: its related model has a column of that name, which the \
-                         record already carries",
-                        ::core::stringify!(#resource),
-                        column.name(),
-                    ));
-                }
-            }
-            problems.extend(::halogen::macro_support::form_actions_problem(
-                &form,
-                &::std::format!("{}'s form", ::core::stringify!(#resource)),
-            ));
+                problems.extend(::halogen::macro_support::form_actions_problem(
+                    &form,
+                    &::std::format!("{}'s form", ::core::stringify!(#resource)),
+                ));
+            },
         },
-        doctor: quote!(::core::option::Option::None),
-        resource_methods: TokenStream::new(),
-        engine_methods,
-        nested: None,
+        typed: TypedCode {
+            name: quote!(Typed<'_>),
+            methods: quote! {
+                // A manager's records open in its modals, under the related resource's pages.
+                fn find<'a>(
+                    &'a self,
+                    slug: &'a str,
+                    user: &'a #user,
+                    key: &'a str,
+                    locked: bool,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ErasedRecord<'static>> {
+                    let _ = (slug, user, key, locked);
+                    ::std::boxed::Box::pin(async { ::core::result::Result::Err(::laravel::abort(404)) })
+                }
+            },
+            scope: quote! {
+                let key = model_facts().key_column();
+                let reached = scoped(user, scope).select_column(::core::clone::Clone::clone(&key));
+                ::halogen::ModelQuery::new(query.downcast::<ResourceModel>().filter(key.is_in(reached)))
+            },
+            doctor: quote!({
+                let _ = resource;
+                ::core::option::Option::None
+            }),
+        },
+        related_methods: engine_methods,
     })
 }
 

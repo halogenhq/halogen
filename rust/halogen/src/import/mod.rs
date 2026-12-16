@@ -316,7 +316,17 @@ impl<M: 'static> Default for ImportAction<M> {
     }
 }
 
+impl<M> From<ImportAction<M>> for Importer {
+    fn from(import: ImportAction<M>) -> Self {
+        import.importer
+    }
+}
+
 impl Importer {
+    pub(crate) fn is_update_only(&self) -> bool {
+        self.is_update_only
+    }
+
     /// Checks that the import can run, when the panel boots: it has columns, each column and each
     /// filled one is a field of `form` that writes its column, no column is imported twice, and the
     /// column that [`resolve_record`](ImportAction::resolve_record) looks records up by is imported.

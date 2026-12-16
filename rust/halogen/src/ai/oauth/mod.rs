@@ -668,9 +668,7 @@ mod tests {
         assert!(!is_redirect_uri("javascript://claude.ai/%0Aalert(1)"));
         assert!(!is_redirect_uri("/relative"));
         assert!(!has_redirect_uris(&[]));
-        assert!(!has_redirect_uris(
-            &["https://claude.ai/callback".to_owned()].repeat(11)
-        ));
+        assert!(!has_redirect_uris(&vec!["https://claude.ai/callback".to_owned(); 11]));
     }
 
     #[test]

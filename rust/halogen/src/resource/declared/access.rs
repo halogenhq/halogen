@@ -1,0 +1,243 @@
+use laravel::auth::Access;
+
+use super::{DeclaredResource, RecordMethod, ResourceAuthorization};
+use crate::PolicyAbility;
+use crate::resource::{Abilities, BoxFuture, ErasedRecord, ModelQuery, RecordAbility, ResourceAbility};
+use crate::trace::Trace;
+use crate::{PanelUser, ResourcePage};
+
+impl<U: PanelUser> DeclaredResource<'_, U> {
+    /// What the policy's `reorder` says of `user`.
+    pub fn reorder_access<'a>(&self, user: &'a U) -> BoxFuture<'a, Access> {
+        match self.policy() {
+            Ok(policy) => policy.reorder(user),
+            Err(error) => Box::pin(async move { Err(error) }),
+        }
+    }
+
+    /// What the policy says of `ability` on `record` for `user`, or a guest, or for a relation manager what the
+    /// related resource's says.
+    pub async fn allows(
+        &self,
+        user: Option<&U>,
+        record: &ErasedRecord<'_>,
+        ability: RecordAbility,
+    ) -> laravel::Result<Access> {
+        match (self.related_resource(), user) {
+            (Some(related), Some(user)) => related.authorization().access(user, record, ability).await,
+            (Some(_), None) => Ok(Access::from(false)),
+            (None, user) => self.policy()?.allows(user, record, ability).await,
+        }
+    }
+
+    /// What the policy lets `user`, or a guest, do to `record`: `view`, `update` and `delete`. A resource whose policy
+    /// has no `view` lets those who may update the record view it.
+    pub async fn abilities(&self, user: Option<&U>, record: &ErasedRecord<'_>) -> laravel::Result<Abilities> {
+        let mut can = Vec::new();
+        let update = self.allows(user, record, RecordAbility::Update).await?.allowed();
+        let view = match self.related_resource() {
+            None if !self.policy()?.declares_view => update,
+            _ => self.allows(user, record, RecordAbility::View).await?.allowed(),
+        };
+        if view {
+            can.push("view");
+        }
+        if update {
+            can.push("update");
+        }
+        if self.allows(user, record, RecordAbility::Delete).await?.allowed() {
+            can.push("delete");
+        }
+        Ok(can)
+    }
+
+    /// Refuses `user`, or a guest, whom the policy's `view_any` doesn't let list the records, or for a relation
+    /// manager the related resource.
+    pub async fn authorize_view_any(&self, trace: Trace<'_>, user: Option<&U>) -> laravel::Result<()> {
+        match self.related_resource() {
+            Some(related) if trace.authorize(related.authorization().can_view_any(user)).await? => Ok(()),
+            Some(_) => Err(laravel::abort(403)),
+            None => trace.authorize(self.policy()?.view_any(user)).await?.authorize(),
+        }
+    }
+
+    /// Refuses `user` whom the policy's `create` doesn't let create a record, or for a relation manager the related
+    /// resource. A resource without a create page is a `404`.
+    pub async fn authorize_create(&self, trace: Trace<'_>, user: &U) -> laravel::Result<()> {
+        match self.related_resource() {
+            Some(related) if trace.authorize(related.authorization().can_create(user)).await? => Ok(()),
+            Some(_) => Err(laravel::abort(403)),
+            None if !self.parts.facts.creates => Err(laravel::abort(404)),
+            None => trace.authorize(self.policy()?.create(user)).await?.authorize(),
+        }
+    }
+
+    /// The record of `key` in `user`'s scope, a 404 when there is none, locked for update when `locked`.
+    pub fn find<'a>(&'a self, user: &'a U, key: &'a str, locked: bool) -> BoxFuture<'a, ErasedRecord<'static>> {
+        self.typed.find(self.slug(), user, key, locked)
+    }
+
+    async fn exchange_access(&self, user: &U, ability: ResourceAbility) -> laravel::Result<bool> {
+        let is_update_only = self.parts.import.as_ref().is_some_and(|import| import.is_update_only());
+        match self.related_resource() {
+            Some(related) => {
+                related
+                    .authorization()
+                    .policy_allows(user, ability, is_update_only)
+                    .await
+            }
+            None => Ok(self
+                .policy()?
+                .resource_access(user, ability, is_update_only)
+                .await?
+                .allowed()),
+        }
+    }
+}
+
+impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
+    fn can_view_any<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, bool> {
+        if let Some(related) = self.related_resource() {
+            return related.authorization().can_view_any(user);
+        }
+        Box::pin(async move { Ok(self.policy()?.view_any(user).await?.allowed()) })
+    }
+
+    fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
+        if let Some(related) = self.related_resource() {
+            return related.authorization().can_create(user);
+        }
+        Box::pin(async move { Ok(self.parts.facts.creates && self.policy()?.create(user).await?.allowed()) })
+    }
+
+    fn has_create_page(&self) -> bool {
+        self.parts.facts.has_create_page
+    }
+
+    fn can<'a>(&'a self, user: &'a U, ability: ResourceAbility) -> BoxFuture<'a, bool> {
+        let parts = &self.parts;
+        if parts.export.is_none() && parts.import.is_none() {
+            return match ability {
+                ResourceAbility::ViewAny => self.can_view_any(Some(user)),
+                ResourceAbility::Create => self.can_create(user),
+                ResourceAbility::Export | ResourceAbility::Import => Box::pin(async { Ok(false) }),
+            };
+        }
+        Box::pin(async move {
+            let is_offered = match ability {
+                ResourceAbility::ViewAny | ResourceAbility::Create => true,
+                ResourceAbility::Export => parts.export.is_some(),
+                ResourceAbility::Import => parts.import.is_some(),
+            };
+            Ok(is_offered && self.exchange_access(user, ability).await?)
+        })
+    }
+
+    fn policy_allows<'a>(&'a self, user: &'a U, ability: ResourceAbility, is_update_only: bool) -> BoxFuture<'a, bool> {
+        if self.related_resource().is_some() {
+            return self.can(user, ability);
+        }
+        Box::pin(async move {
+            Ok(self
+                .policy()?
+                .resource_access(user, ability, is_update_only)
+                .await?
+                .allowed())
+        })
+    }
+
+    fn abilities(&self) -> Vec<PolicyAbility> {
+        let Some(policy) = &self.parts.policy else {
+            return Vec::new();
+        };
+        let mut abilities = policy.abilities();
+        if self.parts.export.is_some() {
+            abilities.push(policy.ability(super::UserMethod::Export));
+        }
+        if self.parts.import.is_some() {
+            abilities.push(policy.ability(super::UserMethod::Import));
+        }
+        if self.parts.table.is_reorderable() {
+            abilities.push(policy.ability(super::UserMethod::Reorder));
+        }
+        abilities
+    }
+
+    fn can_reorder<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
+        if self.related_resource().is_some() || !self.parts.table.is_reorderable() {
+            return Box::pin(async { Ok(false) });
+        }
+        Box::pin(async move { Ok(self.reorder_access(user).await?.allowed()) })
+    }
+
+    fn can_share_views<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            match (&self.parts.policy, self.related_resource()) {
+                (Some(policy), None) => policy.can_share_views(user).await,
+                _ => Ok(false),
+            }
+        })
+    }
+
+    fn owner<'a>(&'a self, user: &'a U, page: ResourcePage<'a, str>) -> BoxFuture<'a, ErasedRecord<'static>> {
+        Box::pin(async move {
+            let (key, ability) = match page {
+                ResourcePage::Edit(key) if self.related_resource().is_none() => (key, RecordAbility::Update),
+                ResourcePage::View(key) if self.related_resource().is_none() => (key, RecordAbility::View),
+                _ => return Err(laravel::abort(404)),
+            };
+            let record = self.find(user, key, false).await?;
+            self.allows(Some(user), &record, ability).await?.authorize()?;
+            Ok(record)
+        })
+    }
+
+    fn locked_owner<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ErasedRecord<'static>> {
+        if self.related_resource().is_some() {
+            return Box::pin(async { Err(laravel::abort(404)) });
+        }
+        Box::pin(async move {
+            let record = self.find(user, key, true).await?;
+            self.allows(Some(user), &record, RecordAbility::View)
+                .await?
+                .authorize()?;
+            Ok(record)
+        })
+    }
+
+    fn record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ErasedRecord<'static>> {
+        if self.related_resource().is_some() {
+            return Box::pin(async { Err(laravel::abort(404)) });
+        }
+        self.find(user, key, false)
+    }
+
+    fn locked_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ErasedRecord<'static>> {
+        if self.related_resource().is_some() {
+            return Box::pin(async { Err(laravel::abort(404)) });
+        }
+        self.find(user, key, true)
+    }
+
+    fn scope(&self, user: Option<&U>, query: ModelQuery) -> ModelQuery {
+        self.typed.scope(user, query)
+    }
+
+    fn access<'a>(
+        &'a self,
+        user: &'a U,
+        record: &'a ErasedRecord<'a>,
+        ability: RecordAbility,
+    ) -> BoxFuture<'a, Access> {
+        Box::pin(self.allows(Some(user), record, ability))
+    }
+
+    fn revoke_ai_access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Access> {
+        Box::pin(async move {
+            match (&self.parts.policy, self.related_resource()) {
+                (Some(policy), None) => policy.granted(RecordMethod::RevokeAiAccess, user, record).await,
+                _ => Ok(Access::from(false)),
+            }
+        })
+    }
+}

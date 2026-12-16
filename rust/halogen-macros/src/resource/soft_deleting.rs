@@ -9,17 +9,11 @@ pub(super) struct SoftDeleting {
     pub(super) delete: TokenStream,
     pub(super) model_resource: TokenStream,
     pub(super) soft_deletes_impl: TokenStream,
-    pub(super) resource_methods: TokenStream,
-    pub(super) abilities: TokenStream,
     pub(super) hidden_actions: TokenStream,
     pub(super) trash: TokenStream,
 }
 
-pub(super) fn soft_deleting(
-    args: &Args,
-    context: &Context,
-    policy_check: impl Fn(&str) -> TokenStream,
-) -> SoftDeleting {
+pub(super) fn soft_deleting(args: &Args, context: &Context) -> SoftDeleting {
     let Context {
         resource, user, labels, ..
     } = *context;
@@ -43,17 +37,10 @@ pub(super) fn soft_deleting(
             delete: quote!(record.delete()),
             model_resource: TokenStream::new(),
             soft_deletes_impl: TokenStream::new(),
-            resource_methods: TokenStream::new(),
-            abilities: quote! {
-                ::halogen::RecordAbility::Restore | ::halogen::RecordAbility::ForceDelete => {
-                    ::core::result::Result::Ok(::laravel::auth::Access::deny_as_not_found())
-                }
-            },
             hidden_actions: quote!(::halogen::macro_support::ActionsSpec::default()),
             trash: quote!(::core::option::Option::None),
         };
     };
-    let (restore, force_delete) = (policy_check("restore"), policy_check("force_delete"));
     SoftDeleting {
         items: quote! {
             // The trash's column is a nullable time, which a delete sets and a restore clears.
@@ -91,32 +78,6 @@ pub(super) fn soft_deleting(
                     ::halogen::macro_support::force_delete(deleting, ::halogen::macro_support::written_by(user), record).await
                 }
             }
-        },
-        resource_methods: quote! {
-            fn has_soft_deletes(&self) -> bool {
-                true
-            }
-
-            fn untrashed(&self) -> ::core::option::Option<::laravel::db::Condition> {
-                ::core::option::Option::Some(#deleted_at.is_null())
-            }
-
-            fn restorable<'a>(
-                &'a self,
-                user: &'a #user,
-                keys: &'a [::std::string::String],
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::std::string::String>> {
-                ::halogen::macro_support::restorable(self.engine(::core::option::Option::Some(user)), keys)
-            }
-
-            fn restore<'a>(&'a self, user: &'a #user, key: &'a str) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                let written_by = ::halogen::macro_support::written_by(user);
-                ::halogen::macro_support::restore_key(self.engine(::core::option::Option::Some(user)), written_by, key)
-            }
-        },
-        abilities: quote! {
-            ::halogen::RecordAbility::Restore => #restore.await,
-            ::halogen::RecordAbility::ForceDelete => #force_delete.await,
         },
         hidden_actions: quote!(::halogen::macro_support::ActionsSpec::from(
             ::halogen::action::Actions::<#resource>::new().add::<::halogen::action::RestoreAction>(),

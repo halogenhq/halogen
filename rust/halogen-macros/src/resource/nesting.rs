@@ -9,16 +9,12 @@ pub(super) struct Nesting {
     pub(super) scope_items: TokenStream,
     pub(super) urls: TokenStream,
     pub(super) page_url: TokenStream,
-    pub(super) resource_methods: TokenStream,
+    /// The typed resource's type.
+    pub(super) typed: TokenStream,
+    /// The typed resource of the constructor.
+    pub(super) typed_value: TokenStream,
+    pub(super) typed_methods: TokenStream,
     pub(super) boot_checks: TokenStream,
-    pub(super) bound: Option<NestedImpl>,
-}
-
-pub(crate) struct NestedImpl {
-    pub target: TokenStream,
-    pub slug: TokenStream,
-    pub breadcrumbs: TokenStream,
-    pub methods: TokenStream,
 }
 
 pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
@@ -47,7 +43,9 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 #[derive(Clone, Copy, Default)]
                 struct Scope<'a>(::core::marker::PhantomData<&'a ()>);
 
-                impl #resource {
+                struct Typed;
+
+                impl Typed {
                     fn current_scope(&self) -> Scope<'_> {
                         Scope(::core::marker::PhantomData)
                     }
@@ -76,7 +74,11 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 #[derive(Clone, Copy, Default)]
                 struct Scope<'a>(::core::option::Option<&'a #configuration>);
 
-                impl #resource {
+                struct Typed {
+                    configuration: #configuration,
+                }
+
+                impl Typed {
                     fn current_scope(&self) -> Scope<'_> {
                         Scope(::core::option::Option::Some(&self.configuration))
                     }
@@ -144,17 +146,16 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                     )
                 }
             },
-            resource_methods: TokenStream::new(),
+            typed: quote!(Typed),
+            typed_value: match &args.configuration {
+                Some(_) => quote!(Typed { configuration }),
+                None => quote!(Typed),
+            },
+            typed_methods: TokenStream::new(),
             boot_checks: TokenStream::new(),
-            bound: None,
         };
     };
     let parent_model = quote_spanned!(parent.span()=> <#parent as ::halogen::ModelResource>::Model);
-    let parent_model_method = quote! {
-        fn parent_model(&self) -> ::core::option::Option<::core::any::TypeId> {
-            ::core::option::Option::Some(::core::any::TypeId::of::<ParentModel>())
-        }
-    };
     Nesting {
         scope_items: quote! {
             type ParentModel = #parent_model;
@@ -169,32 +170,14 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             #[derive(Clone, Copy, Default)]
             struct Scope<'a>(::core::option::Option<&'a ParentModel>);
 
-            impl #resource {
+            /// The resource's typed code, under the parent record that binds it.
+            struct Typed {
+                parent: ::core::option::Option<ParentModel>,
+            }
+
+            impl Typed {
                 fn current_scope(&self) -> Scope<'_> {
-                    Scope(::core::option::Option::None)
-                }
-            }
-
-            /// The resource bound to a record of its parent's, whose records it reaches, under the
-            /// parent record's path.
-            struct Nested {
-                resource: ::std::sync::Arc<#resource>,
-                parent: ParentModel,
-                slug: ::std::string::String,
-                breadcrumbs: ::std::vec::Vec<::halogen::schema::Breadcrumb>,
-            }
-
-            impl ::core::ops::Deref for Nested {
-                type Target = #resource;
-
-                fn deref(&self) -> &#resource {
-                    &self.resource
-                }
-            }
-
-            impl Nested {
-                fn current_scope(&self) -> Scope<'_> {
-                    Scope(::core::option::Option::Some(&self.parent))
+                    Scope(self.parent.as_ref())
                 }
             }
 
@@ -255,19 +238,17 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 nested_page_url(page, parent.as_str())
             }
         },
-        resource_methods: quote! {
-            #parent_model_method
-
+        typed: quote!(Typed),
+        typed_value: quote!(Typed {
+            parent: ::core::option::Option::None
+        }),
+        typed_methods: quote! {
             fn nest(
-                self: ::std::sync::Arc<Self>,
-                parent: ::halogen::ParentRecord,
-            ) -> ::laravel::Result<::std::sync::Arc<dyn ::halogen::Resource<#user>>> {
-                let slug = ::std::format!("{}/{}", parent.path, self.labels.slug);
-                ::core::result::Result::Ok(::std::sync::Arc::new(Nested {
-                    parent: parent.record.downcast()?,
-                    resource: self,
-                    slug,
-                    breadcrumbs: parent.breadcrumbs,
+                &self,
+                parent: ::halogen::ErasedRecord<'static>,
+            ) -> ::laravel::Result<::std::sync::Arc<dyn ::halogen::macro_support::TypedResource<#user>>> {
+                ::core::result::Result::Ok(::std::sync::Arc::new(Typed {
+                    parent: ::core::option::Option::Some(parent.downcast()?),
                 }))
             }
         },
@@ -278,7 +259,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             ));
             // The panel binds a parent from a resource of its own, so a nested resource nests one level deep.
             let parent = <#parent as ::core::default::Default>::default();
-            if ::halogen::ResourceIdentity::<#user>::parent_model(&parent).is_some() {
+            if ::halogen::Resource::<#user>::identity(&parent).parent_model().is_some() {
                 problems.push(::std::format!(
                     "{} nests under {}, which is nested itself: nest it under a resource of its own",
                     ::core::stringify!(#resource),
@@ -286,11 +267,5 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 ));
             }
         },
-        bound: Some(NestedImpl {
-            target: quote!(Nested),
-            slug: quote!(&self.slug),
-            breadcrumbs: quote!(::core::clone::Clone::clone(&self.breadcrumbs)),
-            methods: parent_model_method,
-        }),
     }
 }

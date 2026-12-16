@@ -1,37 +1,12 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use super::columns::title_name;
 use super::doctor::policy_methods;
-use crate::args::Args;
 
-pub(super) fn methods(args: &Args, user: &syn::Path) -> TokenStream {
-    let title = title_name(args.record_title_attribute.as_ref());
+/// The typed resource's `find_user`, which the development server signs in as.
+pub(super) fn find_user(user: &syn::Path) -> TokenStream {
     let users = users(user);
     quote! {
-        fn model_name(&self) -> &'static str {
-            <ResourceModel as ::laravel::model::Model>::META.name
-        }
-
-        fn policy(&self) -> ::std::vec::Vec<(&'static str, ::std::string::String)> {
-            ::halogen::macro_support::policy_methods(&::halogen::ResourceAuthorization::<#user>::abilities(self))
-        }
-
-        fn declaration(&self) -> ::halogen::macro_support::ResourceDeclaration {
-            let records = [
-                &self.record_actions,
-                &self.index_actions,
-                &self.create_actions,
-                &self.edit_actions,
-                &self.view_actions,
-            ];
-            let actions = ::halogen::macro_support::ExposedActions {
-                records: &records,
-                toolbar: &self.toolbar_actions,
-            };
-            ::halogen::macro_support::resource_declaration(&self.form, &self.table, self.infolist.as_ref(), actions, #title)
-        }
-
         fn find_user<'a>(
             &'a self,
             key: &'a str,
@@ -42,7 +17,8 @@ pub(super) fn methods(args: &Args, user: &syn::Path) -> TokenStream {
 }
 
 pub(crate) fn store_methods(policy: &syn::Path, user: &syn::Path) -> TokenStream {
-    let [view_any, view, create, update, delete] = policy_methods(policy, user);
+    let [view_any, view, create, update, delete] =
+        policy_methods(policy, &quote!(declares_view(::core::marker::PhantomData::<#user>)));
     let users = users(user);
     quote! {
         fn policy_methods() -> ::std::vec::Vec<(&'static str, ::std::string::String)> {

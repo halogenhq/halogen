@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -235,4 +236,57 @@ func TestSupportReadsAReaderOnTheirViewPage(t *testing.T) {
 		AssertProp("record.status", "subscribed").
 		AssertProp("record.editions", []any{"The Weekly Forge", "Meetups and events"})
 	tests.As(t, client, models.RoleViewer).Get(page).AssertForbidden()
+}
+
+// Name sorts by the first name and the address, which every reader has,
+// rather than by the last name, which some lack, so that no reader sorts
+// apart from the others.
+func TestTheNameSortsByFirstNameThenAddressAndIsSearched(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge := tests.Forge(t, ctx)
+	named := func(first string, last *string, email string) models.Subscriber {
+		subscriber := models.Subscriber{
+			PublicationID: forge.ID, FirstName: first, LastName: last, Email: email, Interests: db.JSON[[]string]{V: []string{}},
+			Status: models.SubscriberStatusSubscribed, ConfirmedAt: new(time.Now()),
+		}
+		if err := model.Create(ctx, &subscriber); err != nil {
+			t.Fatal(err)
+		}
+		return subscriber
+	}
+	// The seed's readers have addresses elsewhere, so a search of the
+	// address for the domain keeps to these four.
+	binh := named("Binh", new("Tran"), "binh@names.example")
+	anTran := named("An", new("Tran"), "an.tran@names.example")
+	chi := named("Chi", nil, "chi@names.example")
+	anLe := named("An", new("Le"), "an.le@names.example")
+	moderator := tests.As(t, client, models.RoleModerator)
+	list := func(query string) *webtest.Response {
+		return halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?search_columns[email]=names.example&"+query).AssertOK())
+	}
+
+	moderator.Get("/admin/forge/subscribers").AssertOK().AssertProp("resource.table.extremePaginationLinks", true)
+	sorted := list("sort=name").
+		AssertProp("records.data.0.name", "An Le").
+		AssertProp("records.data.3.name", "Chi")
+	var keys []float64
+	for _, row := range sorted.Prop[[]map[string]any]("records.data") {
+		keys = append(keys, row["id"].(float64))
+	}
+	if want := []float64{float64(anLe.ID), float64(anTran.ID), float64(binh.ID), float64(chi.ID)}; !slices.Equal(keys, want) {
+		t.Errorf("sorted by name, the readers are %v, want %v", keys, want)
+	}
+
+	// The address and the name have searches of their own: "tran" names
+	// two readers and is in one address.
+	halogentest.ReadList(t, list("search_columns[name]=tran").AssertProp("query.searchColumns.name", "tran")).
+		AssertCanSeeTableRecords(binh.ID, anTran.ID).
+		AssertCountTableRecords(2)
+	halogentest.ReadList(t, halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?search_columns[email]=tran@names").AssertOK())).
+		AssertCanSeeTableRecords(anTran.ID).
+		AssertCountTableRecords(1)
+	// A column without a search of its own searches nothing.
+	halogentest.ReadList(t, list("search_columns[status]=tran").AssertPropMissing("query.searchColumns.status")).
+		AssertCountTableRecords(4)
 }
