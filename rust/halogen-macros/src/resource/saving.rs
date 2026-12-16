@@ -365,7 +365,7 @@ pub(super) fn save_items(declaration: &Declaration, lifecycle: &Lifecycle, savin
                 #before_create
             }
 
-            fn create(
+            fn insert(
                 &self,
                 form: ::halogen::macro_support::FormInput,
             ) -> ::halogen::macro_support::BoxFuture<'_, ::halogen::ErasedRecord<'static>> {

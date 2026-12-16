@@ -173,7 +173,7 @@ pub trait RecordSave: Send + Sync {
 
     /// Inserts the record that `form` describes through the model's setters, or through the
     /// action's or the resource's replaced create.
-    fn create(&self, form: FormInput) -> BoxFuture<'_, ErasedRecord<'static>>;
+    fn insert(&self, form: FormInput) -> BoxFuture<'_, ErasedRecord<'static>>;
 
     /// The resource's `after_create`.
     fn after_create<'a>(&'a self, record: &'a ErasedRecord<'a>) -> Option<BoxFuture<'a, ()>>;
@@ -188,7 +188,7 @@ pub trait RecordSave: Send + Sync {
     /// The resource's `before_save`.
     fn before_save<'a>(&'a self, record: &'a ErasedRecord<'a>) -> Option<BoxFuture<'a, ()>>;
 
-    /// Writes `form` to `record`, as [`create`](Self::create) inserts one.
+    /// Writes `form` to `record`, as [`insert`](Self::insert) inserts one.
     fn update<'a>(&'a self, record: &'a mut ErasedRecord<'static>, form: FormInput) -> BoxFuture<'a, ()>;
 
     /// The resource's `after_save`.
@@ -250,7 +250,7 @@ pub(crate) async fn store_record(
         if let Some(hook) = save.before_create() {
             hook.await?;
         }
-        let record = trace.write(save.create(form)).await?;
+        let record = trace.write(save.insert(form)).await?;
         let mut changes = changes(edit.model, edit.writes, None, Some(&record))?;
         changes.extend(sync_links(&edit, &record, links, true).await?);
         changes.extend(write_children(&edit, writer, &record, children, true, None).await?);

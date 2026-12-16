@@ -140,15 +140,17 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
 
         /// The delete of one record by `user`, through the action's replaced write, the resource's
         /// `delete_record` or the model.
-        struct Delete<'a> {
+        // Generic over the model, which stays unknown for a struct that isn't a `#[model]`, so that the struct's
+        // fields add no error of their own.
+        struct Delete<'a, M> {
             slug: &'a str,
             user: &'a #user,
-            using: ::core::option::Option<&'a ::halogen::ReplacedDelete<ResourceModel, #user>>,
-            record: ::core::option::Option<ResourceModel>,
-            deleted: ::core::option::Option<ResourceModel>,
+            using: ::core::option::Option<&'a ::halogen::ReplacedDelete<M, #user>>,
+            record: ::core::option::Option<M>,
+            deleted: ::core::option::Option<M>,
         }
 
-        impl ::halogen::macro_support::RecordDelete for Delete<'_> {
+        impl ::halogen::macro_support::RecordDelete for Delete<'_, ResourceModel> {
             fn record(&self) -> ::core::option::Option<::halogen::ErasedRecord<'_>> {
                 self.record.as_ref().map(|record| ::halogen::ErasedRecord::new(self.slug, record))
             }
