@@ -46,6 +46,56 @@ func bindTable(t *testing.T, build func(s *story) *table.Table) (bind.Table, err
 	return build(s).BindTable(probe, "title")
 }
 
+func TestACustomColumnSearchesAndDescribesAsATextColumnDoes(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewCustomColumn(&s.Title, "Headline").
+				SearchableIndividually().
+				WithoutSearchFolding().
+				Tooltip("The front page's headline").
+				Description(&s.Status).
+				DescriptionFunc(func(s *story) string { return strings.ToUpper(s.Status) }),
+			table.NewCustomColumn(&s.Status, "Stage").SearchableIndividually().WithoutGlobalSearch(),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	headline := bound.Schema.Columns[0].Props
+	for prop, want := range map[string]string{
+		"searchable": "true", "searchableIndividually": "true", "tooltip": `"The front page's headline"`, "description": `"status"`,
+	} {
+		if string(headline[prop]) != want {
+			t.Errorf("the headline's %s is %s, not %s", prop, headline[prop], want)
+		}
+	}
+	if got := bound.Searchable; !slices.Equal(got, []string{"title"}) {
+		t.Errorf("the table's search looks in %v", got)
+	}
+	if !slices.Equal(bound.Exact, []string{"title"}) || len(bound.Individual) != 2 {
+		t.Errorf("the exact columns are %v, and those with a search of their own %v", bound.Exact, bound.Individual)
+	}
+	if len(bound.Cells) != 1 {
+		t.Fatalf("%d columns give their cells a state", len(bound.Cells))
+	}
+	state := bound.Cells[0].State(&story{Status: "draft"})
+	if state == nil || state.Description == nil || *state.Description != "DRAFT" || state.Tooltip != nil {
+		t.Errorf("a draft's cell is %+v", state)
+	}
+
+	_, err = bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewCustomColumn(&s.Words, "Length").WithoutSearchFolding(),
+			table.NewCustomColumn(&s.Status, "Stage").TooltipFunc(func(*writer) string { return "" }),
+		)
+	})
+	for _, want := range []string{"the words column holds int, but WithoutSearchFolding matches text alone", "the status column's functions take a *writer, but the table lists "} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the table binds without %q: %v", want, err)
+		}
+	}
+}
+
 func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 	tests := map[string]struct {
 		build func(s *story) *table.Table

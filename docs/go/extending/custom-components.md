@@ -100,11 +100,13 @@ Define both displays in `stock_level.go`. `StockLevel` returns a `table.CustomCo
 
 ::include[../../../go/examples/shop/docs/extending/custom-components/admin/stock_level.go#extending/custom-components/8]{meta='title="admin/stock_level.go"'}
 
-Give the products resource this table. It aligns the sortable bar at the end of its cell and explains the figure in the header's tooltip.
+Give the products resource this table. It aligns the sortable bar at the end of its cell, shows the SKU below it and computes the tooltip from the product.
 
 ::include[../../../go/examples/shop/docs/extending/custom-components/admin/stock_table.go#extending/custom-components/9]{meta='title="admin/products.go"'}
 
-A custom column takes the [settings that every column shares](https://pkg.go.dev/halogenhq.dev/halogen/table#CustomColumn). Text under the value belongs to a `TextColumn`, as the SKU under the name here. Keep search on the product name, since the table's search matches text.
+`TooltipFunc` computes text per record on the server. Use `Tooltip` for fixed text. `Description` reads a column and `DescriptionFunc` computes text. Both descriptions appear in smaller, muted type. A custom column takes the [settings that every column shares](https://pkg.go.dev/halogenhq.dev/halogen/table#CustomColumn) too.
+
+Keep search on the product name. `SearchableIndividually`, `WithoutGlobalSearch` and `WithoutSearchFolding` suit a custom column over text.
 
 The component gets the projected record values and your props. Empty nullable values arrive as `null`. Send only data the user may read, including props the component leaves off screen.
 

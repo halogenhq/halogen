@@ -78,6 +78,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: `Table.RecordURLFunc` links each row to the URL that a function over the record gives, and `Table.WithoutRecordURL` leaves the rows with no link, as Rust's `record_url_with` and `without_record_url` do.
 - Go: `Select.IgnoreRecord` leaves the record being edited out of a relationship to its own model, such as a section's parent, and refuses its key on a write.
 - Go: a `TextInputColumn` edits a `uuid.UUID` and a `netip.Addr`.
+- Go: a `CustomColumn` takes `Tooltip`, `TooltipFunc`, `Description`, `DescriptionFunc`, `SearchableIndividually`, `WithoutGlobalSearch` and `WithoutSearchFolding`, as Rust's does.
 
 ### Changed
 
