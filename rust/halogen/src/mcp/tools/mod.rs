@@ -731,4 +731,22 @@ mod tests {
         assert_eq!(error.code, "password_confirmation_required");
         assert!(matches!(Failure::from(laravel::abort(500)), Failure::Internal(_)));
     }
+
+    fn in_production() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("APP_DEBUG", "false")
+            .create()
+    }
+
+    #[laravel::test(app = in_production)]
+    async fn a_tool_error_tells_what_the_errors_author_wrote_for_the_client(_app: laravel::Application) {
+        for status in [403, 406, 409, 410, 422, 423, 429] {
+            let error = laravel::abort_with(status, "Sold out").context("reserving stock for order 42");
+            let Failure::Tool(error) = Failure::from(error) else {
+                panic!("a {status} is a tool error");
+            };
+            assert_eq!(error.message, "Sold out", "a {status}");
+        }
+    }
 }

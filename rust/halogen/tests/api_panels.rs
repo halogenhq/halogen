@@ -3,15 +3,11 @@
 //! its problems, its limits, the boot's refusals, and its OpenAPI document, validated as OpenAPI 3.1.
 //! The challenge to a script without a credential is the HTTP case `api/unauthenticated.json`.
 
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
-
 use halogen::action::{ActionDefinition, PageAction, PageActions};
-use halogen::ai::{AccessTokenRow, Mcp, PersonalAccessToken, Scope, TokenCredential};
+use halogen::ai::{Mcp, Scope};
 use halogen::api::{Api, ApiAccess};
 use halogen::events::{AuthorizationDenied, Origin};
 use halogen::form::{Form, Operation, TextInput};
-use halogen::store::AccessTokenStore;
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::testing::{assert_panel_boots, assert_security_event};
@@ -21,81 +17,14 @@ use laravel::auth::Access;
 use laravel::model::model;
 use laravel::rate_limit::Limit;
 use laravel::testing::prelude::*;
-use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 pub mod support;
 
+use support::access_tokens::AccessTokens;
 use support::renderer::Fixture;
 use support::{EDITOR, User, boot_report};
-
-/// The personal access tokens, as a host's table keeps them: the user's key, the token and its hash.
-static TOKENS: Mutex<Vec<(i64, PersonalAccessToken, String)>> = Mutex::new(Vec::new());
-static NEXT_TOKEN: AtomicU64 = AtomicU64::new(1);
-
-#[model(table = "halogen_access_tokens")]
-struct AccessTokens {
-    id: i64,
-}
-
-impl AccessTokenStore<User> for AccessTokens {
-    async fn create(user: &User, row: AccessTokenRow) -> laravel::Result<PersonalAccessToken> {
-        let token = PersonalAccessToken {
-            id: format!("{:026}", NEXT_TOKEN.fetch_add(1, Ordering::Relaxed)),
-            name: row.name,
-            grant: row.grant,
-            last_used_at: None,
-            expires_at: row.expires_at,
-            revoked_at: None,
-            created_at: laravel::now().timestamp(),
-        };
-        tokens().push((user.id, token.clone(), row.token_hash));
-        Ok(token)
-    }
-
-    async fn tokens(user: &User) -> laravel::Result<Vec<PersonalAccessToken>> {
-        Ok(tokens()
-            .iter()
-            .filter(|(owner, token, _)| *owner == user.id && token.revoked_at.is_none())
-            .map(|(_, token, _)| token.clone())
-            .collect())
-    }
-
-    async fn find(id: &str) -> laravel::Result<Option<TokenCredential<User>>> {
-        Ok(tokens()
-            .iter()
-            .find(|(_, token, _)| token.id == id)
-            .map(|(owner, token, hash)| TokenCredential {
-                user: User { id: *owner, ..EDITOR },
-                token: token.clone(),
-                token_hash: hash.clone(),
-            }))
-    }
-
-    async fn touch(_id: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn revoke(_user: &User, id: &str) -> laravel::Result<()> {
-        for (_, token, _) in tokens().iter_mut().filter(|(_, token, _)| token.id == id) {
-            token.revoked_at = Some(laravel::now().timestamp());
-        }
-        Ok(())
-    }
-
-    async fn prune(_before: Timestamp) -> laravel::Result<u64> {
-        Ok(0)
-    }
-
-    async fn has_table() -> laravel::Result<bool> {
-        Ok(true)
-    }
-}
-
-fn tokens() -> std::sync::MutexGuard<'static, Vec<(i64, PersonalAccessToken, String)>> {
-    TOKENS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-}
 
 /// A book of the catalog, which no test reads from a database.
 #[model]

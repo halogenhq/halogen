@@ -2,14 +2,20 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/jsontext"
+	"fmt"
+	"net/http"
 	"strconv"
 	"testing"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 func TestAQueuedRunSplitsItsSelectionIntoJobsOfAHundredButAnAtomicOnesNot(t *testing.T) {
@@ -85,5 +91,57 @@ func TestAQueuedBulkRunsToastKeepsTheActionsTitles(t *testing.T) {
 	}
 	if toast.toast.Title != "Not every reader got the email" {
 		t.Errorf("the run's toast is titled %q", toast.toast.Title)
+	}
+}
+
+type archive struct{}
+
+func (archive) Capabilities() SourceCapabilities { return SourceCapabilities{} }
+
+func (archive) Records(context.Context, SourceQuery, *storyUser) (SourcePage[story], error) {
+	return SourcePage[story]{}, nil
+}
+
+func (archive) Find(context.Context, string, *storyUser) (*story, error) { return &story{ID: 7}, nil }
+
+// The outcome is stored and read later, so it holds what production tells of the error with APP_DEBUG on too.
+func TestAQueuedRunKeepsWhatProductionTellsOfItsError(t *testing.T) {
+	for name, test := range map[string]struct {
+		failure error
+		want    string
+	}{
+		"a conflict under its developer's context": {fmt.Errorf("reserving stock for story 7: %w", web.Errorf(http.StatusConflict, "Sold out")), "Sold out"},
+		"a record that a query didn't find":        {fmt.Errorf("reserving stock for story 7: %w", &db.NotFoundError{Table: "stock_levels"}), "Not Found"},
+	} {
+		for _, debug := range []string{"false", "true"} {
+			client := laraveltest.New(t, laravel.Options{}, laraveltest.Env(map[string]string{"APP_DEBUG": debug}))
+			panel := NewPanel("admin", func() auth.Ability[storyUser] { return func(context.Context, *storyUser) error { return nil } })
+			if problems := panel.languages.boot(); len(problems) > 0 {
+				t.Fatal(problems)
+			}
+			resource := stories(t, func(map[string]*bind.Input) {})
+			resource.keyColumn, resource.records = "id", &recordStore[story, storyUser]{source: archive{}}
+			resource.actions.bound[placeRecord] = []bind.ActionItem{{Action: &bind.Action{
+				Schema:    schema.Action{Name: "reserve"},
+				Kind:      bind.ActionRecord,
+				Authorize: func(context.Context, any) error { return nil },
+				Prepare:   func(*web.Request) (any, error) { return nil, nil },
+				Handle:    func(context.Context, any, any) (*bind.Result, error) { return nil, test.failure },
+			}}}
+			pages := &resourcePages[storyUser]{panel: panel, resource: resource}
+			run := &queuedRun{Action: "reserve", Kind: queuedRecord, Keys: []string{"7"}, Input: jsontext.Value("{}"), Chunk: 1}
+
+			outcomes, err := pages.runQueued(submit(http.MethodPost, "{}").WithContext(client.Context()), run)
+			if err != nil {
+				t.Fatalf("%s, with APP_DEBUG=%s: the run fails with %v", name, debug, err)
+			}
+			outcome := outcomes.Records[0]
+			if outcome.Outcome != schema.OutcomeFailed || outcome.Reason == nil || *outcome.Reason != test.want {
+				t.Errorf("%s, with APP_DEBUG=%s: the run keeps %+v, not %q", name, debug, outcome, test.want)
+			}
+			if outcomes.Toast == nil || outcomes.Toast.Title != test.want {
+				t.Errorf("%s, with APP_DEBUG=%s: the run's notification is %+v, not %q", name, debug, outcomes.Toast, test.want)
+			}
+		}
 	}
 }
