@@ -325,6 +325,9 @@ type ActivityReach struct {
 
 // Only a deleted record falls back to the tenant recorded at write time.
 func (r *resource) activityReach(ctx context.Context, keys []string) (map[string]ActivityReach, error) {
+	if r.isStored() {
+		return r.storedReach(ctx, keys)
+	}
 	found, err := r.underParents(ctx, r.scoped(ctx)).WhereIn(r.keyColumn, keys).Get(ctx)
 	if err != nil {
 		return nil, err
@@ -338,26 +341,13 @@ func (r *resource) activityReach(ctx context.Context, keys []string) (map[string
 		if parent == nil {
 			continue
 		}
-		allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
-		if err != nil {
-			return nil, err
-		}
-		if !allowed {
-			continue
-		}
 		id, err := r.recordKeyOf(record)
 		if err != nil {
 			return nil, err
 		}
-		var link *string
-		if r.nested == nil && !r.simple {
-			location, err := r.viewURL(ctx, record)
-			if err != nil {
-				return nil, err
-			}
-			link = &location
+		if err := r.reach(ctx, reached, fmt.Sprint(id), record); err != nil {
+			return nil, err
 		}
-		reached[fmt.Sprint(id)] = ActivityReach{URL: link}
 	}
 	if len(found) < len(keys) {
 		live, err := r.model.Query().WhereIn(r.keyColumn, keys).Reading(ctx, r.keyColumn)
@@ -379,6 +369,44 @@ func (r *resource) activityReach(ctx context.Context, keys []string) (map[string
 		}
 	}
 	return reached, nil
+}
+
+// A record that the store doesn't find may be outside the user's reach as well as gone, so its entries stay hidden.
+func (r *resource) storedReach(ctx context.Context, keys []string) (map[string]ActivityReach, error) {
+	reached := map[string]ActivityReach{}
+	if r.records.find == nil {
+		return reached, nil
+	}
+	for _, key := range keys {
+		record, err := r.records.find(ctx, key)
+		if err != nil {
+			return nil, err
+		}
+		if record == nil {
+			continue
+		}
+		if err := r.reach(ctx, reached, key, record); err != nil {
+			return nil, err
+		}
+	}
+
+	return reached, nil
+}
+
+// The policy alone says who reads a record's entries: a resource without a View page has no link for them.
+func (r *resource) reach(ctx context.Context, reached map[string]ActivityReach, key string, record any) error {
+	allowed, err := isAllowed(r.decide(ctx, schema.RecordAbilityView, record))
+	if err != nil || !allowed {
+		return err
+	}
+	if r.nested != nil || r.simple || r.withoutView {
+		reached[key] = ActivityReach{}
+		return nil
+	}
+	location, err := r.viewURL(ctx, record)
+	reached[key] = ActivityReach{URL: &location}
+
+	return err
 }
 
 type batchKey struct{}

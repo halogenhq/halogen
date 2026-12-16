@@ -45,6 +45,11 @@ func (p *panel) routes(route *routing.Router) {
 	// The browser fetches the manifest without the user's cookies.
 	route.Get(p.path+"/manifest.webmanifest", p.showManifest).Name("halogen." + p.id + ".manifest")
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
+		unknown := func(*web.Request) *web.Response { return web.Abort(http.StatusNotFound) }
+		route.Fallback(unknown)
+		if p.tenancy != nil {
+			p.tenantGroup(route, func(route *routing.Router) { route.Fallback(unknown) })
+		}
 		// What a guest uses, the login page's form among them.
 		open := route.Without(panelsession.Ended{})
 		// A guest switches the language of the login page too.
@@ -89,9 +94,10 @@ func (p *panel) routes(route *routing.Router) {
 			p.uploadRoute(reading(member).Post("/uploads", p.upload))
 		}
 		p.tenantGroup(member, func(route *routing.Router) {
-			// The renderer switches the language under the page's path, which is
-			// the tenant's.
+			// The renderer posts these under the page's path, which is the
+			// tenant's.
 			p.localeRoute(route)
+			route.Without(panelsession.Ended{}).Post("/logout", p.logout)
 			gated := route.Middleware(p.panelGate())
 			gated.Get("/", p.dashboard).Name("dashboard")
 			p.uploadRoute(reading(gated).Post("/uploads", p.upload).Name("uploads"))
@@ -207,7 +213,7 @@ func (p *panel) recordRoutes(route *routing.Router, pages *resourcePages) {
 	})
 }
 
-// These share the shape of {record}/{page} routes of nested resources, and In keeps each to its fixed segment.
+// These share the shape of {record}/{page} routes of nested resources.
 func (p *panel) childRoutes(route *routing.Router, pages *resourcePages) {
 	children := p.nestedUnder(pages.resource)
 	slugs := make([]string, len(children))
@@ -226,7 +232,7 @@ func (p *panel) childRoutes(route *routing.Router, pages *resourcePages) {
 			return p.discussionChild(r, pages, r.PathValue("token"))
 		}
 		return p.asChild(r, pages, r.PathValue("downloads"), r.PathValue("token"), (*resourcePages).show)
-	}).Name("action-downloads").Where("downloads", routing.In(append([]string{"action-downloads"}, segments...)...))
+	}).Name("action-downloads")
 	if len(segments) > 0 {
 		precognitive(route).Post("/{record}/{child}", func(r *web.Request) *web.Response {
 			if r.PathValue("child") == discussionSegment {

@@ -1717,12 +1717,13 @@ impl<R: StoreResource> ResourceActivityLog<R::User> for R {
     fn activity_reach<'a>(&'a self, user: &'a R::User, keys: &'a [String]) -> BoxFuture<'a, Vec<ActivityReach>> {
         Box::pin(async move {
             let store = laravel::resolve::<R::Store>().await?;
+            let has_view_page = self.parts().declaration.pages.view;
             let mut reach = Vec::with_capacity(keys.len());
             for key in keys {
                 reach.push(match store.find(key, user).await? {
                     Some(record) if R::check(user, &record, RecordAbility::View).await?.allowed() => {
                         ActivityReach::Viewable {
-                            route_key: record_key(&record)?,
+                            route_key: has_view_page.then(|| record_key(&record)).transpose()?,
                         }
                     }
                     _ => ActivityReach::Hidden,

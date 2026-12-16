@@ -1,8 +1,26 @@
 {
     "$schema": "../case.schema.json",
-    "description": "Changing a role requires the admin's second factor and returns to the filtered staff list with the same record selected.",
+    "description": "The Change role modal opens on the member's role, and its run requires the admin's second factor and returns to the filtered staff list with the same record selected.",
     "persona": "admin",
     "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/staff/3/action-modal",
+                "query": {
+                    "action": "change-role"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "fill": {
+                        "role": "author"
+                    },
+                    "$etc": true
+                }
+            }
+        },
         {
             "request": {
                 "method": "POST",

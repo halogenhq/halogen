@@ -262,7 +262,12 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
                 let url = match (&entry.resource, reach) {
                     (_, Some(ActivityReach::Hidden)) => continue,
                     (_, Some(ActivityReach::Gone)) if !is_under(&entry, tenant.as_deref()) => continue,
-                    (Some(slug), Some(ActivityReach::Viewable { route_key })) => resources
+                    (
+                        Some(slug),
+                        Some(ActivityReach::Viewable {
+                            route_key: Some(route_key),
+                        }),
+                    ) => resources
                         .iter()
                         .find(|resource| {
                             resource.identity().slug() == slug && resource.identity().parent_model().is_none()

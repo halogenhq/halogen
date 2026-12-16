@@ -630,7 +630,16 @@ func (pg *resourcePages) delete(r *web.Request, trace trace, record any) *web.Re
 		return web.Fail(err)
 	}
 
-	return pg.redirect(r, "index", "")
+	return pg.leaveRecord(r)
+}
+
+func (pg *resourcePages) leaveRecord(r *web.Request) *web.Response {
+	list, err := pageURL(r, pg.resource, "index", "")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(keepListQuery(list, r.Referer()))
 }
 
 func (pg *resourcePages) withEditWrite(r *web.Request) *web.Request {
@@ -643,13 +652,18 @@ func (pg *resourcePages) withEditWrite(r *web.Request) *web.Request {
 	return r
 }
 
-func (pg *resourcePages) offers(r *web.Request, action *bind.Action, record any) error {
+// What the action's modal reads before a run, which alone needs a recent password confirmation.
+func (pg *resourcePages) shows(r *web.Request, action *bind.Action, record any) error {
 	if (action.Visible != nil && !action.Visible(r, record)) || (action.Disabled != nil && action.Disabled(r, record)) {
 		return web.Errorf(http.StatusForbidden, "Forbidden")
 	}
 
+	return pg.authorizeAction(r, action, record)
+}
+
+func (pg *resourcePages) offers(r *web.Request, action *bind.Action, record any) error {
 	_, precognitive := precognitionOf(r)
-	return pg.panel.accounts.CheckAction(r, action.Schema, pg.authorizeAction(r, action, record), precognitive)
+	return pg.panel.accounts.CheckAction(r, action.Schema, pg.shows(r, action, record), precognitive)
 }
 
 func (pg *resourcePages) runTransaction(r *web.Request, locks bool, run func(r *web.Request) error) error {
@@ -736,7 +750,26 @@ func (p *panel) respondSending(r *web.Request, result *bind.Result, send func(ct
 		return web.Back()
 	}
 
-	return web.Redirect(result.Redirect)
+	return web.Redirect(keepListQuery(result.Redirect, r.Referer()))
+}
+
+// A run that leads to the list that it started on keeps what the list showed, but the modal that it ran from. The
+// redirect keeps its own path, so a forged Referer can't lead elsewhere.
+func keepListQuery(to, referer string) string {
+	list, listErr := url.Parse(to)
+	page, err := url.Parse(referer)
+	if listErr != nil || err != nil || page.EscapedPath() != list.RequestURI() {
+		return to
+	}
+	query := slices.DeleteFunc(strings.Split(page.RawQuery, "&"), func(pair string) bool {
+		name, _, _ := strings.Cut(pair, "=")
+		return name == "" || name == "create" || name == "edit"
+	})
+	if len(query) == 0 {
+		return to
+	}
+
+	return to + "?" + strings.Join(query, "&")
 }
 
 // toastOf returns nil unless the run did part of its work, so that its own toast shows.

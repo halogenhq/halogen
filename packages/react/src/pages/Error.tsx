@@ -93,7 +93,7 @@ function ErrorContent({ error, description }: Props) {
 // The navigation's item that the panel's home leads to, such as a portal's drafts, the dashboard when the home is the
 // panel's own, or else the panel.
 function homeLabel({ panel }: SharedProps, t: ReturnType<typeof useTranslator>) {
-    if (!panel.homeUrl) return t('pages.dashboard.title');
+    if (panel.homeUrl === undefined) return t('pages.dashboard.title');
     const item = navigationItems(panel.navigation ?? []).find((candidate) => candidate.url === panel.homeUrl);
     return item?.label ?? panel.brandName;
 }

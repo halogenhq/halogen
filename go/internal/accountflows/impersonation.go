@@ -3,6 +3,7 @@ package accountflows
 import (
 	"context"
 	"fmt"
+	"net/http"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/event"
@@ -64,9 +65,13 @@ func (a *Accounts) authorizeSwitch(ctx context.Context, target auth.Authenticata
 	return nil
 }
 
+// A constraint on the route would answer the panel's other unknown pages before its middleware, with no error page.
 func (a *Accounts) start(r *web.Request) *web.Response {
+	if r.PathValue("impersonation") != "impersonation" {
+		return web.Abort(http.StatusNotFound)
+	}
 	if !r.HasValidSignature() {
-		return web.Abort(403)
+		return web.Abort(http.StatusForbidden)
 	}
 	panel := a.services.Path
 	actor := auth.ID(r)
