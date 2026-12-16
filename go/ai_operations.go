@@ -78,10 +78,10 @@ func through(at bind.Interface, kind bind.OperationKind, action string) interfac
 	return interfaceOperation{Operation: bind.Operation{Kind: kind, Action: action}, Interface: at}
 }
 
-// admit counts a call against the limits of its credential and of its user across their credentials, and a write
+// countCall counts a call against the limits of its credential and of its user across their credentials, and a write
 // against the limits of writes as well. It checks every limit, then takes the call from each with the limiter's atomic
 // attempt, so that calls at the same moment never pass one together. A refusal reports the longest wait.
-func (p *panel) admit(ctx context.Context, c *caller, writes bool, calls, written rate.Limit, prefix string) error {
+func (p *panel) countCall(ctx context.Context, c *caller, writes bool, calls, written rate.Limit, prefix string) error {
 	subjects := []string{c.credential, "user:" + c.user.AuthIdentifier()}
 	type counted struct {
 		key   string

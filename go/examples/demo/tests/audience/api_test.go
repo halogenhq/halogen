@@ -33,10 +33,11 @@ func TestTheSchedulerFollowsTheSendItStartedAtItsRunURL(t *testing.T) {
 	ready := models.Issue{PublicationID: forge.ID, Number: 102, Subject: "Rust 1.92 lands", Sections: db.JSON[[]models.IssueSection]{V: []models.IssueSection{
 		{Type: models.IssueSectionHeading, Data: map[string]any{"content": "This week"}},
 	}}}
-	for _, record := range []any{&reader, &ready} {
-		if err := model.Create(ctx, record); err != nil {
-			t.Fatal(err)
-		}
+	if err := model.Create(ctx, &reader); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(ctx, &ready); err != nil {
+		t.Fatal(err)
 	}
 	mailtest.New(client)
 	notificationtest.New(client)

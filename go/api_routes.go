@@ -117,7 +117,7 @@ func (p *panel) authenticateAPI(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	writes := !slices.Contains([]string{http.MethodGet, http.MethodHead, http.MethodOptions}, r.Method)
-	if err := p.admit(acting, caller, writes, p.ai.api.RateLimit, p.ai.api.WriteRateLimit, "halogen.api"); err != nil {
+	if err := p.countCall(acting, caller, writes, p.ai.api.RateLimit, p.ai.api.WriteRateLimit, "halogen.api"); err != nil {
 		return web.Fail(err)
 	}
 	res := next(acting.WithContext(context.WithValue(acting.Context(), apiCallerKey{}, caller)))

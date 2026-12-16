@@ -214,8 +214,8 @@ func endedRunKey(run string) string {
 	return names.CacheKey("halogen.queued-run.ended", run)
 }
 
-// runState is where a run stands, as a program reads it.
-type runState struct {
+// programRun is where a run stands, as a program reads it.
+type programRun struct {
 	ID       string                 `json:"id"`
 	Action   string                 `json:"action"`
 	Status   string                 `json:"status"`
@@ -225,24 +225,24 @@ type runState struct {
 
 // findRun answers the run of the batch id that the request's user started in the request's panel and tenant, and
 // false for any other.
-func (p *panel) findRun(r *web.Request, id string) (runState, bool, error) {
+func (p *panel) findRun(r *web.Request, id string) (programRun, bool, error) {
 	started, ok, err := cache.Get[startedRun](r, startedRunKey(id))
 	if err != nil || !ok {
-		return runState{}, false, err
+		return programRun{}, false, err
 	}
 	if started.Owner != auth.ID(r) || started.Workplace != originOf(r, p, "").workplace() {
-		return runState{}, false, nil
+		return programRun{}, false, nil
 	}
 	records, ended, err := cache.Get[[]schema.RecordOutcome](r, endedRunKey(started.Run))
 	if err != nil {
-		return runState{}, false, err
+		return programRun{}, false, err
 	}
 	batch, found, err := queue.FindBatch(r, queue.BatchID(id))
 	if err != nil {
-		return runState{}, false, err
+		return programRun{}, false, err
 	}
 	cancelled := found && batch.CancelledAt != nil
-	state := runState{ID: id, Action: started.Action, Status: "finished", Progress: 100}
+	state := programRun{ID: id, Action: started.Action, Status: "finished", Progress: 100}
 	switch {
 	case ended || !found:
 		if cancelled {

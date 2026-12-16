@@ -832,7 +832,7 @@ func (p *panel) relationships(r *web.Request, place apiPlace, key, relation stri
 	}
 	at := r.Clone(r.Context())
 	at.SetPathValue("record", key)
-	owner := builtRequest(at.Request)
+	owner := builtRequest(at)
 	pg := &resourcePages{panel: p, resource: resource}
 	mp, err := pg.bindManagerNamed(owner, relation, recordEdit)
 	if err != nil {

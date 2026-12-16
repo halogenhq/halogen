@@ -391,7 +391,7 @@ func (p *panel) registerWithoutUI(app *laravel.Registrar) error {
 	p.listenForActivity(app)
 	p.schedulePrune(app)
 
-	return p.bootExtensions()
+	return p.bootExtensions(app)
 }
 
 // An application lists its panels alone, so each one adds what it is drawn and kept with.
