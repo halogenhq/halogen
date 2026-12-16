@@ -14,9 +14,9 @@ Test the conversion of rows first, then the file requests and the background del
 
 ## Read an export's rows
 
-`halogentest.ExportRows(t, browser, list, choice)` starts the export of the list at `list`, as its dialog does, and returns the rows of the CSV file that it streams: the headings first, then the rows that follow the choice's query string and the export's defaults. `ExportChoice` holds that `Query`, the chosen `Columns`, the `Format` and the selected `Keys`, or with every matching record selected the keys in `Except`. Columns left out export those that the dialog starts with checked.
+`halogentest.ExportRows(t, browser, list, choice)` starts the export of the list at `list`, as its dialog does, and returns the rows of the CSV file that it streams: the headings first, then the rows that follow the choice's query string and the export's defaults. `ExportChoice` holds that `Query`, the chosen `Columns`, the `Format` and the selected `Keys`, or with every matching record selected the keys in `Except`, and in `Options` the input of the options that the dialog asks for. Columns left out export those that the dialog starts with checked.
 
-The cells are what the file holds: a column's prefix, suffix and format are in them. The request enforces the export's access: a resource without an export answers `404`, a user whom the policy doesn't let export `403`, and a column that the sheet doesn't have, a choice of none or a format that the export doesn't offer `422`.
+The cells are what the file holds: a column's prefix, suffix and format are in them. The request enforces the export's access: a resource without an export answers `404`, a user whom the policy doesn't let export `403`, and a column that the sheet doesn't have, a choice of none, a format that the export doesn't offer or an invalid option `422`.
 
 ::include[../../../go/examples/shop/docs/testing/exports-and-imports/tests/exports_test.go#testing/exports-and-imports/1]{meta='title="tests/exports_test.go"'}
 
@@ -24,7 +24,7 @@ The order number's column has the `#` prefix, so its cells read `#` and the numb
 
 ## Write an import's row
 
-`halogentest.ImportRow(t, ctx, panel, tenant, resource, &user, row, mapping)` writes one row as a job of the import's batch writes it, with no file, no queue and no notification. `row` holds the file's headers with the row's cells, and `mapping` the header that each of the import's columns reads; the import guesses the header of a column that the mapping leaves out. `tenant` is the tenant's route key, empty in a panel without tenants.
+`halogentest.ImportRow(t, ctx, panel, tenant, resource, &user, row, mapping)` writes one row as a job of the import's batch writes it, with no file, no queue and no notification. `row` holds the file's headers with the row's cells, and `mapping` the header that each of the import's columns reads; the import guesses the header of a column that the mapping leaves out. `tenant` is the tenant's route key, empty in a panel without tenants. `ImportRowWith` takes the input of the import's options last.
 
 It returns `ImportOutcomeImported()`, or `ImportOutcomeFailed(reason)` when the policy or the validation refuses the row, with the reason that the file of failed rows gives. It fails as the import's request does: a resource without an import with a `404`, a user who may not import or use the panel with a `403`, and a row without a column that the import requires with a `422`. A server error comes back as the error, so the test shows its cause.
 
@@ -40,7 +40,7 @@ A queued export's file is kept for seven days unless the panel sets `ExportsRete
 
 ## Send a file to the import dialog
 
-`halogentest.Import(browser, list, name, file, mapping)` uploads `file`, named `name`, as the import's dialog sends it, with `mapping` as the headers that the columns read. A file that the import can't read, a mapping without a required column, and an import while the user's last one into the same list still runs answer `422`, and a user whom the policy doesn't let import `403`. A user starts five imports a minute.
+`halogentest.Import(browser, list, name, file, mapping)` uploads `file`, named `name`, as the import's dialog sends it, with `mapping` as the headers that the columns read. `halogentest.ImportWith(t, browser, list, name, file, mapping, options)` sends the import's options too. A file that the import can't read, a mapping without a required column, an invalid option, and an import while the user's last one into the same list still runs answer `422`, and a user whom the policy doesn't let import `403`. A user starts five imports a minute.
 
 The import starts a workflow that keeps the panel's and the tenant's context. With the synchronous queue, check the records and the notification that the import finished, its failed rows included.
 

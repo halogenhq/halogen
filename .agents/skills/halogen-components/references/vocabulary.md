@@ -61,7 +61,7 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | attribute | The stored value of a model column in page props | field, property |
 | value | A typed value of a model column or input member | state, data |
 | state | What the field holds in the browser and sends as JSON | value, model |
-| input | The struct filled by an action modal, extra resource fields or filter form | form data, payload, params |
+| input | The struct filled by an action modal, extra resource fields, a filter form or the options of an export or an import | form data, payload, params |
 | form data | Typed form values read or changed by a resource hook. Rust tests build the same `FormData<M>` | form state, input type |
 | item | One element of a repeater, builder or repeatable entry | record, row, entry |
 | default | The starting state for a field on Create | placeholder, initial value |
@@ -119,6 +119,7 @@ Name each setter by the argument it takes. Keep fixed values, server callbacks a
 | `x_on(operation)` | `XOn(operation)` | Apply on the server for an operation, as in `hidden_on(Operation::Edit)` |
 | `x_when(expression)` | `XWhen(expression)` | Evaluate against form state in the browser and on the server, as in `visible_when` |
 | `x_with(closure)` | `XFunc(function)` | Run on the server, as in `label_with`, `default_with` and `query_with` |
+| `x_with_options(closure)` | `XOptionsFunc(function)` | Run on the server with the options that the dialog of an export or an import collected, which the closure takes last, as in `state_with_options` |
 | `x_for(ability)` | `XFor(ability)` | Ask a policy on the server, as in `visible_for` |
 | `x_from(size)` | `XFrom(size)` | Apply from a container width upwards, as in `visible_from` |
 

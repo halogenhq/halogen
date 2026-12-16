@@ -20,13 +20,13 @@ Compare the **Pending** tab with an explicit selection. For an exact two-row ass
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/exports_and_imports.rs#testing/exports-and-imports/1]{meta='title="tests/exports.rs"'}
 
-The first call includes the heading row in its count. The second uses `ExportChoice` to select the number column and one shipped order. Select by the stored number. Expect the column's `#` prefix in the returned cell.
+The first call includes the heading row in its count. The second uses `ExportChoice` to select the number column and one shipped order. Select by the stored number. Expect the column's `#` prefix in the returned cell. `ExportChoice::options` takes the input of the [options](../resources/exports.md#collect-export-options) that the dialog asks for.
 
-`export_rows_with` returns CSV cells even for an XLSX choice, including formula protection. Use names such as `customer__name` for relationship columns. Check `404` for a missing export, `403` for denied access and `422` for a disallowed column.
+`export_rows_with` returns CSV cells even for an XLSX choice, including formula protection. Use names such as `customer__name` for relationship columns. Check `404` for a missing export, `403` for denied access and `422` for a disallowed column or an invalid option.
 
 ## Write an import's row
 
-Give `import_row` header and value pairs. Map **Full name** to `Customer::name` with `ImportMapping`. The importer matches the remaining headers against names, labels and guesses without regard to case.
+Give `import_row` header and value pairs. Map **Full name** to `Customer::name` with `ImportMapping`. The importer matches the remaining headers against names, labels and guesses without regard to case. `ImportMapping::options` takes the input of the import's [options](../resources/imports.md#collect-import-options).
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/exports_and_imports.rs#testing/exports-and-imports/2]{meta='title="tests/imports.rs"'}
 
@@ -48,7 +48,7 @@ Pass CSV text or file bytes and a mapping to `import::<R>`. This test sends the 
 
 ::include[../../../rust/examples/shop/docs/testing/tests/samples/exports_and_imports.rs#testing/exports-and-imports/3]{meta='title="tests/imports.rs"'}
 
-Expect `422` on `file` for an empty, unreadable or oversized upload. Check limits on bytes, rows, columns, cells and unpacked workbooks. Missing required mappings report errors on `mapping.<column>`. A missing import gives `404` and denied access gives `403`.
+Expect `422` on `file` for an empty, unreadable or oversized upload. Check limits on bytes, rows, columns, cells and unpacked workbooks. Missing required mappings report errors on `mapping.<column>`, and invalid options on `options.<field>`. A missing import gives `404` and denied access gives `403`.
 
 Check the completion notice and failed rows with real delivery. With `workflow::fake()`, check that the resource's `DurableImport::Workflow` started.
 
