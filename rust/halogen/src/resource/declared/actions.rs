@@ -6,12 +6,14 @@ use serde_json::{Map, Value};
 use super::{DeclaredResource, ResourceActions};
 use crate::action::actions::ActionsSpec;
 use crate::action::{ActionResult, QueuedRun, Relationships};
-use crate::form::FileRules;
-use crate::macro_support::{ActionRun, BulkOutcome, Selected, Trace, run_action, run_bulk, run_related_action};
+use crate::form::{FileRules, Operation};
+use crate::macro_support::{
+    ActionRun, BulkOutcome, FormRecord, RowAnswers, Selected, Trace, run_action, run_bulk, run_related_action,
+};
 use crate::notification::NotificationAction;
 use crate::relation_manager::needs_update;
 use crate::resource::writes::database_transactions;
-use crate::resource::{BoxFuture, RecordAbility};
+use crate::resource::{BoxFuture, ErasedRecord, RecordAbility};
 use crate::{PanelUser, Resource, schema};
 
 impl<U: PanelUser> DeclaredResource<'_, U> {
@@ -26,6 +28,60 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
 
     async fn database_transactions(&self) -> bool {
         database_transactions::<U>(self.parts.writes.database_transactions).await
+    }
+
+    /// What a row of the list answers of `record` for `user`, or a guest: what the policy lets them do, and the
+    /// states of its actions, at `version`. A relation manager's row offers no action that updates a record whose
+    /// related resource refuses the update.
+    pub async fn row_answers(
+        &self,
+        user: Option<&U>,
+        record: &ErasedRecord<'_>,
+        version: Option<&Value>,
+    ) -> laravel::Result<RowAnswers> {
+        let mut row = RowAnswers::default();
+        // A guest runs no action.
+        if let Some(user) = user {
+            let parts = &self.parts;
+            let mut actions = parts.record_actions.states(user, record).await?;
+            let mut allowed = parts.toolbar_actions.allowed(user, record).await?;
+            if self.related_resource().is_some()
+                && !self.allows(Some(user), record, RecordAbility::Update).await?.allowed()
+            {
+                actions.retain(|name, _| !needs_update(name));
+                allowed.retain(|name| !needs_update(name));
+            }
+            if let Some(version) = version {
+                parts.record_actions.set_version(&mut actions, version);
+            }
+            row.record_actions = Some(actions);
+            row.bulk_actions = allowed;
+        }
+        row.can = self.abilities(user, record).await?;
+        Ok(row)
+    }
+
+    /// Adds to `page`, the page of a record for `operation`, the header actions that `user` may run there, the View
+    /// page's or else the edit page's, with their states and badges. A relation manager's modal has none.
+    pub async fn add_page_actions(&self, user: &U, operation: Operation, page: &mut FormRecord) -> laravel::Result<()> {
+        if self.related_resource().is_some() {
+            return Ok(());
+        }
+        let actions = match operation {
+            Operation::View => &self.parts.view_actions,
+            _ => &self.parts.edit_actions,
+        };
+        let record = page.model.record();
+        let mut states = actions.states(user, record).await?;
+        if actions.requires_version()
+            && let Some(version) = self.edit_form().current_version(record)?
+        {
+            actions.set_version(&mut states, &version);
+        }
+        page.header_actions = actions.schema_for(user).await?;
+        page.action_badges = actions.badges(user, &states);
+        page.action_states = states;
+        Ok(())
     }
 }
 

@@ -4,10 +4,11 @@
 //! gets, the View page that support reads, and the list's charts.
 
 use std::io;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, UnsubscribeSelected};
-use app::admin::resources::{SubscriberInput, SubscriberResource};
+use app::admin::resources::{PostResource, SubscriberInput, SubscriberResource};
 use app::models::{Role, Subscriber, SubscriberStatus, User};
 use halogen::action::DeleteAction;
 use halogen::events::{ActionRan, RecordCreated, RecordDeleted, RecordUpdated};
@@ -15,7 +16,7 @@ use halogen::table::SortDirection;
 use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, SavedViewChoice};
 use halogen::{Notification, NotificationAction, Status};
-use laravel::db::Json;
+use laravel::db::{self, Json};
 use laravel::event::Event;
 use laravel::mail::{self, Message};
 use laravel::model::{create, row};
@@ -25,7 +26,7 @@ use laravel::time::Timestamp;
 use laravel::{broadcast, notification, queue, url};
 use serde_json::{Value, json};
 
-use crate::support::{forge, staff};
+use crate::support::{forge, new_post, staff};
 
 async fn reader(email: &str, status: SubscriberStatus) -> laravel::Result<Subscriber> {
     let forge = forge().await?;
@@ -89,6 +90,47 @@ fn with_listeners_that_fail() -> Application {
             events.listen(async |_: Event<ActionRan>| mailing_service_down());
         })
         .create()
+}
+
+/// A reader's write starts no transaction of its own, under the resource's `database_transactions = false`, where a
+/// post's starts one.
+#[laravel::test]
+async fn a_reader_is_written_outside_a_transaction_of_its_own(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
+    let started = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&started);
+    db::manager().before_starting_transaction(move |_, _| {
+        counted.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    });
+
+    app.halogen()
+        .tenant(&forge)
+        .store_raw::<SubscriberResource>(
+            json!({ "email": "linh.tran@example.com", "first_name": "Linh", "status": "pending" }),
+        )
+        .acting_as_past_challenge(&admin)
+        .await
+        .assert_redirect();
+    assert_eq!(
+        started.load(Ordering::SeqCst),
+        0,
+        "a reader's write starts no transaction"
+    );
+
+    app.halogen()
+        .tenant(&forge)
+        .store::<PostResource>(new_post(&editor, "Hello"))
+        .acting_as_past_challenge(&editor)
+        .await
+        .assert_redirect();
+    assert!(
+        started.load(Ordering::SeqCst) > 0,
+        "a post's write starts its own transaction"
+    );
+    Ok(())
 }
 
 /// The readers' writes run in no transaction, so each is saved by the time its listeners run.

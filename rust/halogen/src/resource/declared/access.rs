@@ -2,7 +2,8 @@ use laravel::auth::Access;
 
 use super::{DeclaredResource, RecordMethod, ResourceAuthorization};
 use crate::PolicyAbility;
-use crate::resource::{BoxFuture, ErasedRecord, ModelQuery, RecordAbility, ResourceAbility};
+use crate::resource::{Abilities, BoxFuture, ErasedRecord, ModelQuery, RecordAbility, ResourceAbility};
+use crate::trace::Trace;
 use crate::{PanelUser, ResourcePage};
 
 impl<U: PanelUser> DeclaredResource<'_, U> {
@@ -26,6 +27,48 @@ impl<U: PanelUser> DeclaredResource<'_, U> {
             (Some(related), Some(user)) => related.authorization().access(user, record, ability).await,
             (Some(_), None) => Ok(Access::from(false)),
             (None, user) => self.policy()?.allows(user, record, ability).await,
+        }
+    }
+
+    /// What the policy lets `user`, or a guest, do to `record`: `view`, `update` and `delete`. A resource whose policy
+    /// has no `view` lets those who may update the record view it.
+    pub async fn abilities(&self, user: Option<&U>, record: &ErasedRecord<'_>) -> laravel::Result<Abilities> {
+        let mut can = Vec::new();
+        let update = self.allows(user, record, RecordAbility::Update).await?.allowed();
+        let view = match self.related_resource() {
+            None if !self.policy()?.declares_view => update,
+            _ => self.allows(user, record, RecordAbility::View).await?.allowed(),
+        };
+        if view {
+            can.push("view");
+        }
+        if update {
+            can.push("update");
+        }
+        if self.allows(user, record, RecordAbility::Delete).await?.allowed() {
+            can.push("delete");
+        }
+        Ok(can)
+    }
+
+    /// Refuses `user`, or a guest, whom the policy's `view_any` doesn't let list the records, or for a relation
+    /// manager the related resource.
+    pub async fn authorize_view_any(&self, trace: Trace<'_>, user: Option<&U>) -> laravel::Result<()> {
+        match self.related_resource() {
+            Some(related) if trace.authorize(related.authorization().can_view_any(user)).await? => Ok(()),
+            Some(_) => Err(laravel::abort(403)),
+            None => trace.authorize(self.policy()?.view_any(user)).await?.authorize(),
+        }
+    }
+
+    /// Refuses `user` whom the policy's `create` doesn't let create a record, or for a relation manager the related
+    /// resource. A resource without a create page is a `404`.
+    pub async fn authorize_create(&self, trace: Trace<'_>, user: &U) -> laravel::Result<()> {
+        match self.related_resource() {
+            Some(related) if trace.authorize(related.authorization().can_create(user)).await? => Ok(()),
+            Some(_) => Err(laravel::abort(403)),
+            None if !self.parts.facts.creates => Err(laravel::abort(404)),
+            None => trace.authorize(self.policy()?.create(user)).await?.authorize(),
         }
     }
 
