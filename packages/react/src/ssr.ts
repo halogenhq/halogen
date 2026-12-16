@@ -5,8 +5,8 @@ import createServer from '@inertiajs/react/server';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToString } from 'react-dom/server';
-import { loadLazyExports } from '@/lib/lazy';
-import { appOptions, halogenPage } from '@/lib/panel-app';
+import { drawnBy, loadParts } from '@/lib/lazy';
+import { appOptions, drawnParts, halogenPage } from '@/lib/panel-app';
 
 // What `halogen:ssr` writes beside this file: the messages at each `panel.catalogUrl`, and the asset version of each
 // panel that the server renders.
@@ -34,7 +34,7 @@ async function start(): Promise<Started> {
     const panels: Panels = JSON.parse(readFileSync(join(import.meta.dirname, 'halogen.json'), 'utf8'));
     for (const [url, messages] of Object.entries(panels.messages)) registerCatalog(url, messages);
     await Promise.all(PAGES.map(halogenPage));
-    await loadLazyExports();
+    await loadParts(() => true);
     const draw = await createInertiaApp({
         ...appOptions,
         resolve: (name, page) => {
@@ -59,7 +59,13 @@ export async function render(page: Page<SharedPageProps>): Promise<InertiaAppSSR
         return null;
     }
     try {
-        return await draw(page, renderToString);
+        let parts: string[] = [];
+        const { head, body } = await draw(page, (app) => {
+            const [html, names] = drawnBy(() => renderToString(app));
+            parts = names;
+            return html;
+        });
+        return { head, body: body + drawnParts(parts) };
     } catch (error) {
         const { name, message, stack = '' } = error instanceof Error ? error : new Error();
         const place = stack.replace(message, '');

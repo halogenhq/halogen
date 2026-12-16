@@ -20,7 +20,7 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import { needsHeadingProps, renderHooksOn } from '@/components/render-hook';
 import { initializeAppearance } from '@/hooks/use-appearance';
 import { startChunks } from '@/lib/page-chunks';
-import { appOptions, halogenPage } from '@/lib/panel-app';
+import { appOptions, loadPage } from '@/lib/panel-app';
 import { loadHostComponent } from '@/lib/registry';
 import { dismissToast, toast } from '@/lib/toast';
 import type { PageLayout } from '@/types';
@@ -96,7 +96,7 @@ void createInertiaApp({
         const catalogUrl = page?.props.panel?.catalogUrl;
         const [component] = await Promise.all([
             name.startsWith('Halogen/')
-                ? halogenPage(name)
+                ? loadPage(name)
                 : Promise.all([modules, import('@/lib/host-page')]).then(([, host]) => host.hostPage(name)),
             name === 'Halogen/Error' && layout
                 ? import('@/layouts/app-layout').then((module) => (errorLayout = module.default))

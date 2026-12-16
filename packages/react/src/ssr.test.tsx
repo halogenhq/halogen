@@ -15,7 +15,7 @@ import { hydrateRoot, type Root } from 'react-dom/client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { managerProp } from '@/components/relation-managers/manager-prop';
 import { whenLoaded } from '@/components/suspense';
-import { appOptions, halogenPage } from '@/lib/panel-app';
+import { appOptions, loadPage } from '@/lib/panel-app';
 import { scenePage } from '../preview/scene';
 
 vi.unmock('@inertiajs/react');
@@ -187,7 +187,7 @@ beforeAll(async () => {
         stdio: 'inherit',
     });
     rendered = JSON.parse(readFileSync(join(directory, 'rendered.json'), 'utf8'));
-    // Every chunk has run, so that React hydrates each lazy component as it reaches it.
+    // Every chunk has run, so that what a page loads arrives within `waitFor`'s second.
     const chunks = import.meta.glob(['./components/**/*.tsx', '!./**/*.test.tsx']);
     await Promise.all(Object.values(chunks).map((load) => load()));
 }, 180_000);
@@ -221,7 +221,7 @@ async function hydrate({ body }: InertiaAppSSRResponse) {
             defaults,
             resolve: (name, page) => {
                 if (page) keepPageIconNodes(page.props);
-                return halogenPage(name);
+                return loadPage(name);
             },
             setup: ({ el, App, props }) => {
                 const app = withApp(
@@ -256,6 +256,14 @@ describe("the server's render of a page", () => {
 
     it('is left to the browser for another build, a guest page and a page that fails', () => {
         expect(rendered.slice(pages.length)).toEqual([null, null, null]);
+    });
+
+    it('names the lazy parts that it drew, whose code the browser loads before it takes the page over', async () => {
+        const at = pages.findIndex(([name]) => name.startsWith('checkbox-list.json'));
+        document.body.innerHTML = rendered[at]!.body;
+        expect(JSON.parse(document.getElementById('halogen-parts')!.textContent!)).toContain('CheckboxListField');
+        await hydrate(rendered[at]!);
+        expect(document.getElementById('halogen-parts')).toBeNull();
     });
 
     it('takes no input until it has hydrated', async () => {

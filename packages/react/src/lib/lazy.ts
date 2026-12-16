@@ -1,28 +1,53 @@
 import { createElement, lazy, type ComponentType, type LazyExoticComponent } from 'react';
 
-// On the server alone: what loads the code of each lazy component of the modules that have run.
-const loads: (() => Promise<unknown>)[] = [];
+type Part = { name: string; load: () => Promise<unknown> };
+
+// The lazy components of the modules that have run, but those that `loadParts` has loaded.
+const parts = new Set<Part>();
+// On the server alone.
+const drawn = new Set<string>();
 
 // The component that `load`'s module exports as `name`, loaded on first use. The `import()` stays at the call, where
 // the bundler reads it.
 export function lazyExport<M extends Record<K, ComponentType<any>>, K extends keyof M>(
     load: () => Promise<M>,
     name: K,
-) {
-    if (import.meta.env.SSR) return loadedExport(load, name);
-    return lazy(() => load().then((module) => ({ default: module[name] })));
+): LazyExoticComponent<M[K]> {
+    let loaded: M[K] | undefined;
+    parts.add({ name: String(name), load: () => load().then((module) => (loaded = module[name])) });
+    if (import.meta.env.SSR) {
+        // `renderToString` gives a lazy component's place to its fallback rather than waiting for its code. One that
+        // only the browser draws has no code here (`vite.ssr.config.ts`).
+        const Part = (props: object) => {
+            if (!loaded) return null;
+            drawn.add(String(name));
+            return createElement<object>(loaded, props);
+        };
+        return Part as unknown as LazyExoticComponent<M[K]>;
+    }
+    return lazy(() =>
+        loaded ? atOnce<{ default: M[K] }>({ default: loaded }) : load().then((module) => ({ default: module[name] })),
+    );
 }
 
-// `renderToString` gives a lazy component's place to its fallback rather than waiting for its code, so the server loads
-// the code of all of them as it starts (`loadLazyExports`). One that only the browser draws has none there.
-function loadedExport<M extends Record<K, ComponentType<any>>, K extends keyof M>(load: () => Promise<M>, name: K) {
-    let loaded: ComponentType<any> | undefined;
-    loads.push(() => load().then((module) => (loaded = module[name])));
-    const Loaded = (props: object) => (loaded ? createElement(loaded, props) : null);
-    return Loaded as unknown as LazyExoticComponent<M[K]>;
+// A promise suspends the component once even when its code has loaded, so React reads this thenable as it draws it.
+function atOnce<T>(value: T) {
+    // oxlint-disable-next-line unicorn/no-thenable -- `lazy` takes a promise or another thenable
+    return { then: (resolve: (value: T) => void) => resolve(value) } as unknown as Promise<T>;
 }
 
-// A component's code may bring lazy components of its own.
-export async function loadLazyExports(): Promise<void> {
-    while (loads.length > 0) await Promise.all(loads.splice(0).map((load) => load()));
+// Loads the code of the lazy components that `isDrawn` picks by name, and of those that it brings.
+export async function loadParts(isDrawn: (name: string) => boolean): Promise<void> {
+    for (;;) {
+        const next = [...parts].filter(({ name }) => isDrawn(name));
+        if (next.length === 0) return;
+        for (const part of next) parts.delete(part);
+        await Promise.all(next.map(({ load }) => load()));
+    }
+}
+
+// On the server: what `render` returns, and the names of the lazy components that it drew.
+export function drawnBy<T>(render: () => T): [T, string[]] {
+    drawn.clear();
+    return [render(), [...drawn]];
 }
