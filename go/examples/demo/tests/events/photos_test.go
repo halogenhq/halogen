@@ -221,7 +221,7 @@ func TestSlidesWhoseActionsListenerFailsStayWithTheirMeetup(t *testing.T) {
 	rust := night(t, client, "Rust night", map[string]string{})
 	slides := token(uploadFor(admin, rust, "upload-slides", "slides", deck("Async Rust.pdf")))
 
-	page := halogentest.CallAction(admin, "/admin/forge/meetups/"+itoa(rust.ID), "upload-slides", map[string]any{"slides": []string{slides}}).
+	page := halogentest.CallAction(admin.From("/admin/forge/meetups"), "/admin/forge/meetups/"+itoa(rust.ID), "upload-slides", map[string]any{"slides": []string{slides}}).
 		AssertOK().
 		AssertReported(errIndexDown)
 
