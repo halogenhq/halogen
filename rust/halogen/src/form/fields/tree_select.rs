@@ -68,10 +68,8 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         options.set_parent(parent.name());
         field.set_relationship(options);
         TreeSelect {
-            field,
-            expanded: false,
+            spec: TreeSelectSpec { field, expanded: false },
             model: PhantomData,
-            related: PhantomData,
         }
     }
 }

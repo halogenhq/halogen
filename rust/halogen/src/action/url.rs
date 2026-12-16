@@ -108,7 +108,9 @@ impl<M: 'static> UrlAction<M> {
         self.spec.ability = Some(UrlAbility::new(ability));
         self
     }
+}
 
+impl<M> UrlAction<M> {
     pub(crate) fn into_spec(self) -> UrlActionSpec {
         self.spec
     }

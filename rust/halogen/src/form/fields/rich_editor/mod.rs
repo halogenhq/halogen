@@ -664,7 +664,7 @@ impl<M, V> RichEditor<M, V> {
             },
             model: PhantomData,
         };
-        editor.settle_colors();
+        editor.spec.settle_colors();
         editor
     }
 

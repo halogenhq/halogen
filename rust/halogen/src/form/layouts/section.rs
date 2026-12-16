@@ -103,7 +103,7 @@ impl<C: LayoutChild + ?Sized> Section<C> {
                 inline_label: false,
                 grow: None,
                 lazy: None,
-                header_actions: C::HeaderActions::default(),
+                header_actions: <C::Spec as LayoutChildSpec>::HeaderActions::default(),
                 footer_actions: Vec::new(),
                 shown: Shown::default(),
                 components: Vec::new(),

@@ -13,7 +13,7 @@ use super::queued::assert_queueable;
 use super::relationships::Relationships;
 use super::result::{ActionResult, is_downloading};
 use super::run::{ModalAccess, Runner, Typed, check_modal, erase_fill, throttle};
-use super::url::{UrlAbility, UrlAction, safe_url};
+use super::url::{UrlAbility, UrlAction, UrlActionSpec, safe_url};
 use super::{Action, Definition, Footer, Model, User};
 use crate::auth::confirmation;
 use crate::form::StoredFiles;
@@ -175,8 +175,7 @@ impl<R: ModelResource> RecordAction<R> {
         }
     }
 
-    pub(super) fn from_url(action: UrlAction<R::Model>) -> Self {
-        let action = action.into_spec();
+    pub(super) fn from_url(action: UrlActionSpec) -> Self {
         assert_not_builtin::<UrlAction<R::Model>>(&action.name);
         let schema = action.to_schema();
         let source = Cow::Owned(action.source());

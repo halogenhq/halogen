@@ -102,6 +102,7 @@ impl Frame for HostLayoutFrame {
             props: self.props.clone(),
             children,
         }
+        .into()
     }
 }
 

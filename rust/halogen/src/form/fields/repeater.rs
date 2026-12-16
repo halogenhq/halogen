@@ -191,7 +191,7 @@ impl<M, I: 'static> Repeater<M, I> {
             },
             model: PhantomData,
         };
-        repeater.settle_items();
+        repeater.spec.settle_items();
         repeater
     }
 

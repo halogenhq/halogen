@@ -155,7 +155,7 @@ impl<M, E: Blocks> Builder<M, E> {
             },
             model: PhantomData,
         };
-        builder.settle_items();
+        builder.spec.settle_items();
         builder
     }
 

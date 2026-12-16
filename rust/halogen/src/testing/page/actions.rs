@@ -107,7 +107,7 @@ impl<R> AssertableHalogenPage<R> {
         self.check(actual.and_then(Value::as_str) == Some(url), || match actual {
             Some(actual) => format!(
                 "expected the action `{}` of the record `{key}` to open `{url}`, but it opens {actual}",
-                action.name
+                action.name()
             ),
             None => format!(
                 "expected the record `{key}` to show the action `{}`, but it shows {:?}",

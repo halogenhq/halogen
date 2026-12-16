@@ -98,7 +98,7 @@ impl<M> MarkdownEditor<M> {
             },
             model: PhantomData,
         };
-        editor.settle_attachments();
+        editor.spec.settle_attachments();
         editor
     }
 

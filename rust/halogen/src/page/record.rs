@@ -1,5 +1,6 @@
 use std::any::TypeId;
 use std::future::Future;
+use std::marker::PhantomData;
 
 use laravel::auth::Access;
 use laravel::inertia::Props;
@@ -210,6 +211,7 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
 
 pub(crate) struct RegisteredRecordPage<P: RecordPage> {
     form: FormSpec,
+    page: PhantomData<fn() -> P>,
 }
 
 impl<P: RecordPage> RegisteredRecordPage<P>
@@ -219,6 +221,7 @@ where
     pub(super) fn new() -> Self {
         Self {
             form: P::components(Form::new()).into(),
+            page: PhantomData,
         }
     }
 

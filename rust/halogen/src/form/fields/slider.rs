@@ -65,7 +65,7 @@ impl<M, V: SliderValue> Slider<M, V> {
             },
             model: PhantomData,
         };
-        slider.settle_json_bounds();
+        slider.spec.settle_json_bounds();
         slider
     }
 
