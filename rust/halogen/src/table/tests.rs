@@ -626,10 +626,11 @@ fn a_column_kept_out_of_a_client_leaves_however_many_columns_show_it() {
         .spec
         .withholding(&["body"]);
     assert!(table.is_withheld("body"));
-    assert_eq!(names(&table.to_schema().columns), [json!("rating")]);
+    // The title stays without the body under it, which no row carries.
+    assert_eq!(names(&table.to_schema().columns), [json!("title"), json!("rating")]);
     assert_eq!(names(&table.to_schema().filters), [json!("rating")]);
-    assert_eq!(table.sort_names(), ["rating"]);
-    assert!(table.searchable_columns().is_empty());
+    assert_eq!(table.sort_names(), ["title", "rating"]);
+    assert_eq!(table.searchable_columns(), ["title"]);
     assert_eq!(table.constraints(None, on([("body", "1")])), []);
 }
 
