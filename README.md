@@ -110,12 +110,11 @@ Follow the [Go installation guide](https://halogenhq.dev/go/docs/main/getting-st
 ## Requirements
 
 - Rust 1.99 or later.
-- Laravel Rust (`laravel-rust`) 0.3.
 - Go 1.27 or later.
-- Laravel Go (`go.laravel.com`) v0.3.0 or later.
+- Laravel Rust (`laravel-rust`) and Laravel Go (`go.laravel.com`) of Halogen's minor: 0.4 for Halogen 0.4.
 - PostgreSQL, MySQL, MariaDB or SQLite.
 
-The [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) lists the supported versions of each dependency and database.
+Until Laravel tags 0.4.0, `main` builds on its `0.x` branch. The [support policy](https://halogenhq.dev/docs/main/shared/support-policy#laravel-versions) lists the Laravel minor of each Halogen line, and the [compatibility reference](https://halogenhq.dev/rust/docs/0.x/getting-started/compatibility) the supported versions of each dependency and database.
 
 ## Contributing
 
