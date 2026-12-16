@@ -41,8 +41,12 @@ Read [Declarations, the schema and the renderer](../concepts/schema-and-renderer
 
 ## Guides
 
+- [Integrate custom fields, columns and entries](custom-components.md)
 - [Integrate custom elements](custom-elements.md)
 - [Insert content with render hooks](render-hooks.md)
+- [Load a custom theme](themes.md)
+- [Package and register a renderer](renderer-integration.md)
+- [Customize the generators](generators.md)
 
 ## Reference
 

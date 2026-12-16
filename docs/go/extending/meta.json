@@ -6,6 +6,7 @@
     "custom-components",
     "custom-elements",
     "render-hooks",
+    "themes",
     "renderer-integration",
     "generators",
     "---Reference---",

@@ -45,7 +45,7 @@ Replace text and code fonts with stylesheet-backed families:
 
 ::include[../../../go/examples/shop/docs/panels/branding/fonts/panel.go#panels/branding/2]{meta='title="admin/panel.go"'}
 
-`Font` replaces Inter and `MonoFont` replaces JetBrains Mono. `SerifFont` sets the serif family, the system's serif unless set. Leave out `URL` when the family is installed or its rules belong to your theme. System fallbacks remain behind each family. An empty family name, or one holding quotes, a backslash, `;`, `{`, `}`, `<` or `>`, fails the boot check. A stylesheet on another origin needs a `halogen.DirectiveStyleSrc` source, and the fonts it loads a `halogen.DirectiveFontSrc` source.
+`Font` replaces Inter and `MonoFont` replaces JetBrains Mono. `SerifFont` sets the serif family, the system's serif unless set. Leave out `URL` when the family is installed or its rules belong to your [theme](../extending/themes.md). System fallbacks remain behind each family. An empty family name, or one holding quotes, a backslash, `;`, `{`, `}`, `<` or `>`, fails the boot check. A stylesheet on another origin needs a `halogen.DirectiveStyleSrc` source, and the fonts it loads a `halogen.DirectiveFontSrc` source.
 
 ## Choose light or dark
 
