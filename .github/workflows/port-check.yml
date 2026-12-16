@@ -1,0 +1,77 @@
+name: port-check
+
+# The lane's own check, deleted before the merge.
+
+on:
+  push:
+    branches: [fix/main-green]
+
+permissions: {}
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-go
+      - run: go test ./table ./internal/...
+        working-directory: go
+      - run: go test ./tests/conformance ./tests/events
+        working-directory: go/examples/demo
+
+  # This branch's bundle in the Go Forge, which builds in a minute: the filter's map in its popover, then the modals'
+  # failed scenarios with what they do in the console.
+  browser:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --user 1001
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen_demo
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      HALOGEN_BACKEND: go
+      DATABASE_URL: postgres://postgres:password@postgres:5432/halogen_demo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+      - run: npm ci
+      - run: npm run copies
+      - uses: ./.github/actions/setup-go
+      - run: go build && cp .env.example .env && ./demo key:generate
+        working-directory: go/examples/demo
+      - run: npx playwright test custom-components.spec.ts --project=react-chromium --trace=on
+        id: map
+        continue-on-error: true
+        working-directory: conformance/browser
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-map
+          path: conformance/browser/test-results
+          if-no-files-found: ignore
+      - run: git apply .github/port-check/debug.patch && npm run copies && cd go/examples/demo && go build
+      - run: npx playwright test action-modals.spec.ts dashboard-moderation.spec.ts --project=react-chromium --trace=on
+        working-directory: conformance/browser
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-modals
+          path: conformance/browser/test-results
+          if-no-files-found: ignore
+      - run: test "${{ steps.map.outcome }}" = success
