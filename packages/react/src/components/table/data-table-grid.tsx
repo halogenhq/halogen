@@ -73,7 +73,9 @@ const DataTableSummaryRow = lazyExport(() => import('@/components/table/data-tab
 export const SKELETON_ROWS = 5;
 
 // A checkbox is smaller than WCAG's 24px target, so its cell keeps that much space clear around it.
-const SELECT_CELL = 'w-10 min-w-10';
+// A selected row's mark: a bar in the primary at its start, as the current navigation item has.
+const SELECT_CELL =
+    'w-10 min-w-10 group-data-[state=selected]/row:inset-shadow-[2px_0_0_0_var(--primary)] rtl:group-data-[state=selected]/row:inset-shadow-[-2px_0_0_0_var(--primary)]';
 
 const ALIGNMENTS: Record<Alignment, string> = {
     start: 'text-start',
@@ -551,9 +553,9 @@ const RecordTableRow = memo(
 
 type ColumnHeader = Header<ListFeatures, ResourceRecord, unknown>;
 
-// Opaque, over the registry row's translucent hover and grey selection, so that the pinned cells can take it.
-const ROW_STATES =
-    'hover:bg-(--row-hover) has-aria-expanded:bg-inset data-[state=selected]:bg-primary-subtle has-[[data-loading]]:bg-primary-subtle';
+// Opaque, over the registry row's translucent hover, so that the pinned cells can take it. A selected row keeps the
+// registry's grey.
+const ROW_STATES = 'hover:bg-(--row-hover) has-aria-expanded:bg-inset has-[[data-loading]]:bg-inset';
 
 // The card's, or its row's own while the row is in one of `ROW_STATES`, so the whole row shows one state.
 const PINNED_CELL =

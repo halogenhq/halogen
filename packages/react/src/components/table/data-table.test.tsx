@@ -146,12 +146,14 @@ describe('the table’s chrome', () => {
     it('shows a row’s state across all of its cells, the pinned ones taking the row’s own surface', () => {
         const [row] = within(renderTable()).getAllByRole('row').slice(1);
         fireEvent.click(within(row).getByRole('checkbox'));
-        // The row's surface is opaque in every state, rather than the registry's grey selection and translucent hover,
-        // so the pinned cells, which must cover what scrolls under them, can show it too.
-        expect(row.classList).toContain('data-[state=selected]:bg-primary-subtle');
+        // The row's surface is opaque in every state, the registry's grey selection and an opaque hover rather than its
+        // translucent one, so the pinned cells, which must cover what scrolls under them, can show it too.
+        expect(row.classList).toContain('data-[state=selected]:bg-muted');
         expect(row.classList).toContain('hover:bg-(--row-hover)');
-        expect(row.classList).not.toContain('data-[state=selected]:bg-muted');
         expect(row.classList).not.toContain('hover:bg-muted/50');
+        expect(row.querySelector('td')?.classList).toContain(
+            'group-data-[state=selected]/row:inset-shadow-[2px_0_0_0_var(--primary)]',
+        );
         const pinned = [...row.querySelectorAll<HTMLElement>('td[data-pinned]')];
         expect(pinned.map((cell) => cell.dataset.pinned)).toEqual(['start', 'start', 'end']);
         for (const cell of pinned) {
@@ -962,11 +964,11 @@ describe('pages and selection', () => {
             { records: { ...records, total: 40, last_page: 4 } as unknown as Records },
         );
         fireEvent.click(within(table).getAllByRole('checkbox')[0]);
-        fireEvent.click(await screen.findByRole('button', { name: 'Select all 40 posts matching' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Select all 40 posts' }));
         const bar = screen.getByRole('region', { name: 'Selected posts' });
-        expect(within(bar).getByText('All 40 posts matching are selected.')).not.toBeNull();
+        expect(within(bar).getByText('All 40 posts selected')).not.toBeNull();
         fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
-        expect(within(bar).getByText('39 of 40 posts matching are selected.')).not.toBeNull();
+        expect(within(bar).getByText('39 of 40 posts selected')).not.toBeNull();
     });
 
     it('lets the viewer pause the polling, which the browser keeps', async () => {

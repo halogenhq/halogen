@@ -150,6 +150,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A save that syncs a belongs-to-many field reads its links once, and the activity page counts the records of its bulk runs in one query.
 - Rust: a user's connected applications are read in one query.
 - Go: the View page loads only the relations that its record lacks, so a relation that the resource's query loads stays as the query loaded it.
+- The selection bar lies on the card's surface, with its bulk actions outlined beside the count, the destructive ones last, and a selected row is grey with a bar in the primary at its start, as a selected card has a border in the primary.
 
 ### Fixed
 

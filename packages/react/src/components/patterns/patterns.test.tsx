@@ -397,14 +397,14 @@ describe('SelectionBar', () => {
             <SelectionBar
                 count="3 selected"
                 label="Selected posts"
-                selectAll={{ label: 'Select all 40 posts matching', onSelect }}
+                selectAll={{ label: 'Select all 40 posts', onSelect }}
                 actions={items}
                 onClear={onClear}
             />,
         );
         const bar = screen.getByRole('region', { name: 'Selected posts' });
         expect(within(bar).getByRole('status').textContent).toBe('3 selected');
-        fireEvent.click(screen.getByRole('button', { name: 'Select all 40 posts matching' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Select all 40 posts' }));
         fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
         expect(onSelect).toHaveBeenCalledOnce();
         expect(onClear).toHaveBeenCalledOnce();
@@ -412,7 +412,7 @@ describe('SelectionBar', () => {
         expect(screen.getByRole('button', { name: 'Clear selection' }).className.split(' ')).toContain(
             'size-control-sm',
         );
-        expect(screen.getByRole('button', { name: 'Select all 40 posts matching' }).className.split(' ')).toEqual(
+        expect(screen.getByRole('button', { name: 'Select all 40 posts' }).className.split(' ')).toEqual(
             expect.arrayContaining(['relative', 'hit-area', 'h-control-sm']),
         );
     });

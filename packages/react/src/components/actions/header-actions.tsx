@@ -39,7 +39,7 @@ function groupKey(group: ActionGroup) {
         .join(' ')}`;
 }
 
-function isDestructive(action: Action): boolean {
+export function isDestructive(action: Action): boolean {
     const builtin = builtinName(action);
     return action.color === 'danger' || builtin === 'delete' || builtin === 'force-delete';
 }
