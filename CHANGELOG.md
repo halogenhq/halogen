@@ -358,6 +358,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: `describe-resources` of the MCP server leaves out a page's action that the user may not run.
 - Rust: the MCP server and the HTTP API read a record of a store whose resource has `without_view_page`, as its policy lets them, where they answered `404`. Only the policy [hides a record](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4#store-reads).
 - Go: a delete, a restore or a force delete that a hook refuses goes back with the hook's message in a toast, where it showed the error page.
+- Go: a panel with `TenantRoutePrefix` and `PasswordReset` starts, where two of its routes matched the same requests. Its reset link is `{panel}/reset-password/{token}`, as it is for a panel with `TenantDomain`.
 
 ## [0.4.0] - 2026-12-16
 

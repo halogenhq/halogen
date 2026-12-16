@@ -285,12 +285,19 @@ func (redirectSelected) Handle(context.Context, *consignment, *staffer, destinat
 	return nil
 }
 
-func TestASelectOfEveryActionsModalAnswersItsOptionsAsItsRunIsAuthorized(t *testing.T) {
+func TestASelectOfEveryActionsModalAndOfARecordPageAnswersItsOptionsAsItsFormIsAuthorized(t *testing.T) {
 	var went []string
 	everyone := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	customs := halogen.For[staffer]().NewRecordPage[destination, consignment]("Customs").
+		Form(func(d *destination) *form.Form { return form.New(destinationFields(d)...) }).
+		SubmitFunc(func(context.Context, *staffer, *consignment, destination) (*halogen.Notification, error) {
+			return nil, nil
+		}).
+		VisibleFor(func(*consignment) auth.Ability[staffer] { return stamps })
 	resource := consignmentResource(&consignments{rows: []consignment{{Name: "books"}}}, action.NewRecordAction(redirect{&went})).
 		ToolbarActions(action.NewBulkAction(redirectSelected{})).
-		IndexHeaderActions(action.NewResourceAction(redirectAll{}))
+		IndexHeaderActions(action.NewResourceAction(redirectAll{})).
+		RecordSubNavigation(halogen.For[staffer]().NewSubNavigation[consignment]().Edit().Page(customs))
 	panel := halogen.NewPanel("admin", everyone).
 		Renderer(halogentest.NewFixtureRenderer()).
 		Resources(resource).
@@ -308,6 +315,8 @@ func TestASelectOfEveryActionsModalAnswersItsOptionsAsItsRunIsAuthorized(t *test
 		"/admin/consignments/books/actions/redirect",
 		"/admin/consignments/actions/redirect-all",
 		"/admin/consignments/bulk-actions/redirect-selected",
+		// A record page's route has the shape of the two before it.
+		"/admin/consignments/books/customs",
 		"/admin/desk/actions/redirect-all",
 		"/admin/greetings/actions/redirect-all",
 		"/admin/user-menu/actions/redirect-all",
@@ -325,6 +334,8 @@ func TestASelectOfEveryActionsModalAnswersItsOptionsAsItsRunIsAuthorized(t *test
 		"/admin/consignments/pens/actions/redirect",
 		"/admin/consignments/actions/unknown",
 		"/admin/consignments/bulk-actions/unknown",
+		"/admin/consignments/books/unknown",
+		"/admin/consignments/pens/customs",
 		"/admin/desk/actions/unknown",
 		"/admin/user-menu/actions/unknown",
 	} {
