@@ -69,7 +69,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
     };
 
     let consent = oauth.consent(&user, &client).await?;
-    let offer = Offer::of(&panel, &user).await?;
+    let offer = Offer::of_client(&panel, &user).await?;
     let is_offered = pending.grant.scopes().all(|asked| offer.offers(asked.scope));
     if is_offered && consent.as_ref().is_some_and(|consent| pending.grant.is_within(consent)) {
         let code = oauth.issue_code(&user, &pending, pending.grant.clone()).await?;
@@ -104,7 +104,7 @@ pub(crate) async fn create<U: PanelUser, I: PanelId>(
             client => client_info(&client),
             redirectUri => pending.redirect_uri.clone(),
             scopes => scopes,
-            resources => resources(&panel, &user).await?,
+            resources => consent_resources(&offer),
             selectedResources => selected_resources,
             isStepUp => consent.is_some(),
         },
@@ -131,15 +131,20 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         .await?
         .ok_or_else(|| laravel::abort_with(400, panel.trans("oauth.consent.expired", &[])))?;
     let issuer = panel.root_url("");
-    // A forged answer may tick a scope that the page didn't show.
-    let offer = Offer::of(&panel, &user).await?;
+    // A forged answer may tick a scope or a resource that the page didn't show.
+    let offer = Offer::of_client(&panel, &user).await?;
     let ticked: Vec<String> = answer
         .scopes
         .iter()
         .filter(|scope| scope.parse().is_ok_and(|scope| offer.offers(scope)))
         .cloned()
         .collect();
-    let grant = chosen(&pending.grant, &ticked, &answer.resources, &slugs(&panel, &user).await?);
+    let offered: Vec<String> = offer
+        .resources()
+        .iter()
+        .map(|resource| resource.value.clone())
+        .collect();
+    let grant = chosen(&pending.grant, &ticked, &answer.resources, &offered);
     if !answer.allow || grant.is_empty() {
         return send_back(&request, answer_url(&pending, &issuer, Err("access_denied")));
     }
@@ -223,29 +228,15 @@ fn client_info(client: &OauthClient) -> OauthClientInfo {
     }
 }
 
-async fn resources<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Vec<ConsentResource>> {
-    let mut resources = Vec::new();
-    for resource in panel
-        .resources
+fn consent_resources(offer: &Offer) -> Vec<ConsentResource> {
+    offer
+        .resources()
         .iter()
-        .filter(|resource| resource.identity().parent_model().is_none())
-    {
-        if resource.authorization().can_view_any(Some(user)).await? {
-            resources.push(ConsentResource {
-                slug: resource.identity().slug().to_owned(),
-                label: resource.navigation().navigation_label(),
-            });
-        }
-    }
-    Ok(resources)
-}
-
-async fn slugs<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Vec<String>> {
-    Ok(resources(panel, user)
-        .await?
-        .into_iter()
-        .map(|resource| resource.slug)
-        .collect())
+        .map(|resource| ConsentResource {
+            slug: resource.value.clone(),
+            label: resource.label.clone(),
+        })
+        .collect()
 }
 
 fn label(scope: Scope) -> &'static str {

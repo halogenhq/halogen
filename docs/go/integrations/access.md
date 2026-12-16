@@ -62,11 +62,11 @@ Place `form.NewAIAccess()` after the inputs of the [profile page](../users-and-a
 
 ::include[../../../go/examples/shop/admin/profile.go#integrations/access/4]{meta='title="admin/profile.go"'}
 
-The section lists the personal tokens, each row with its creation, last use, expiry and **Revoke**. With an [OAuth server](oauth.md), it lists the connected clients too.
+The section lists the personal tokens, each row with its creation, last use, expiry and **Revoke**. With an [OAuth server](oauth.md), it lists the connected clients too. The account page offers tokens in a panel with an MCP server, an [HTTP API](http-api.md) or both.
 
-To create a token, the user enters a name and chooses its scopes, resources and expiry, from the choices allowed to them. The lifetimes are 7, 30 and 90 days, up to `MaxLifetime`, so this panel offers the first two. The server checks the choice again and answers a wrong one with a `422`.
+To create a token, the user enters a name and chooses its scopes, resources and expiry among the choices open to them: the resources that the panel's MCP server and HTTP API open. The lifetimes are 7, 30 and 90 days, up to `MaxLifetime`, so this panel offers the first two. The server checks the choice again and answers a wrong one with a `422`.
 
-Creating a token needs a recent [password confirmation](../users-and-access/password-confirmation.md). The user copies the secret before closing the dialog: the response sets `Cache-Control: no-store`, and the account page never shows the secret again. Keep it out of logs, URLs and browser storage.
+Creating a token needs a recent [password confirmation](../users-and-access/password-confirmation.md). The dialog shows the secret once, beside the MCP server's URL in a panel that serves one, and the user copies it before closing the dialog. The response sets `Cache-Control: no-store`, and the account page never shows the secret again. Keep it out of logs, URLs and browser storage.
 
 ## Send the bearer credential
 

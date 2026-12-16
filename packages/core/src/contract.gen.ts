@@ -4003,9 +4003,10 @@ export interface AiAccessState {
      */
     isOwn: boolean;
     /**
-     * The panel's MCP server, which a client connects to with a token.
+     * The panel's MCP server, which a client connects to with a token. None in a panel that serves
+     * its HTTP API alone.
      */
-    mcpUrl: string;
+    mcpUrl?: string;
     /**
      * What New token offers: none where the page shows another user's access, or the panel keeps
      * no personal access tokens.
@@ -4343,9 +4344,10 @@ export interface ConsentScope {
  */
 export interface CreatedAccessToken {
     /**
-     * The panel's MCP server, which the client connects to with the token.
+     * The panel's MCP server, which the client connects to with the token. None in a panel that
+     * serves its HTTP API alone.
      */
-    mcpUrl: string;
+    mcpUrl?: string;
     /**
      * The token, which the client sends as `Authorization: Bearer ..`.
      */

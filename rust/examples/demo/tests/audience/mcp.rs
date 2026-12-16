@@ -3,14 +3,15 @@
 //! grants, and an editor's agent sends the week's issue on the queue and follows the send as a task.
 
 use app::admin::actions::SendIssue;
+use app::admin::resources::IssueResource;
 use app::models::{HeadingBlock, Issue, IssueSection, Role, Subscriber, SubscriberStatus};
 use halogen::ai::Scope;
 use halogen::mcp::Tool;
 use halogen::testing::prelude::*;
 use laravel::db::Json;
 use laravel::model::create;
-use laravel::queue;
 use laravel::testing::prelude::*;
+use laravel::{notification, queue};
 use serde_json::{Value, json};
 
 use crate::support::{forge, staff};
@@ -123,6 +124,47 @@ async fn an_editor_s_agent_follows_the_issue_s_send_as_a_task(app: Application) 
     mcp.cancel_task(&task).await.assert_ok();
     let result = mcp.get_task(&task).await.assert_ok().result();
     assert_eq!(result["status"], "cancelled", "{result}");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_finished_task_reports_each_record_s_outcome(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    create!(Subscriber::factory() { email: "ada@example.com", status: SubscriberStatus::Subscribed })
+        .recycle(&forge)
+        .await?;
+    let ready = issue(4).await?;
+    let queued = queue::fake();
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&editor)
+        .scopes([Scope::Read, Scope::Actions])
+        .capabilities(polls_tasks());
+    let asked = mcp
+        .tool(
+            Tool::RunAction,
+            json!({ "resource": "issues", "action": "send-issue", "keys": [ready.id] }),
+        )
+        .await;
+    asked.assert_input_required();
+    let task = mcp.accept(&asked).await.assert_task_started::<SendIssue>(&queued);
+
+    let (jobs, finished) = queued.queued_run::<IssueResource, _>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    let _notifications = notification::fake();
+    app.callback(finished).finally().await?;
+
+    let result = mcp.get_task(&task).await.assert_ok().result();
+    assert_eq!(result["status"], "completed", "{result}");
+    assert_eq!(
+        result["result"]["structuredContent"]["records"],
+        json!([{ "key": ready.id.to_string(), "outcome": "succeeded" }]),
+        "{result}"
+    );
     Ok(())
 }
 

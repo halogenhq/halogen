@@ -1,13 +1,15 @@
 //! The Media library at `/admin/media`, a resource over `MediaStore`: the editors browse the images by
 //! name, size and date, rename them from their edit page under the version check, beside the saves of
 //! the articles that show them, and delete the ones
-//! that no article shows, the board browses them, and the writers and moderators get a `403`.
+//! that no article shows, the board browses them, and the writers and moderators get a `403`. An
+//! editor's AI client lists them as she does.
 
 use app::admin::resources::{MediaResource, PostResource};
 use app::models::{Post, Role, User};
 use app::stores::MediaFile;
 use halogen::action::DeleteAction;
 use halogen::events::{RecordDeleted, RecordUpdated};
+use halogen::mcp::Tool;
 use halogen::testing::prelude::*;
 use halogen::testing::{AssertableHalogenPage, assert_write_event};
 use halogen::{RecordAbility, Status};
@@ -383,5 +385,40 @@ async fn writers_and_moderators_get_a_403(app: Application) -> laravel::Result<(
     }
     local.assert_exists("posts/hanoi-room.jpg").await;
     local.assert_missing("posts/mine.jpg").await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_editor_s_ai_client_lists_the_images(app: Application) -> laravel::Result<()> {
+    fill_the_folder().await?;
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let mcp = app.halogen().tenant(&forge).mcp(&editor);
+
+    mcp.tool(Tool::DescribeResources, json!({ "resource": "media" }))
+        .await
+        .assert_ok()
+        .assert_structured(json!({ "resources": [{ "resource": "media" }] }));
+    let listed = mcp
+        .tool(Tool::ListRecords, json!({ "resource": "media", "sort": "name" }))
+        .await;
+    listed.assert_ok();
+    let page = listed.structured();
+    let titles: Vec<&str> = page["records"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|record| record["title"].as_str())
+        .collect();
+    assert_eq!(titles, ["hanoi-room-copy.jpg", "hanoi-room.jpg", "saigon-stage.jpg"]);
+
+    // A writer's client is refused as the writer is.
+    let writer = staff(Role::Author).await?;
+    app.halogen()
+        .tenant(&forge)
+        .mcp(&writer)
+        .tool(Tool::ListRecords, json!({ "resource": "media" }))
+        .await
+        .assert_tool_error("forbidden");
     Ok(())
 }

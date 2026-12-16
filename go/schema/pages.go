@@ -148,8 +148,9 @@ type AIAccessState struct {
 	ClientsURL *string `json:"clientsUrl,omitzero"`
 	// IsOwn is whether the page is the user's own, rather than a user's View page that an admin sees.
 	IsOwn bool `json:"isOwn"`
-	// MCPURL is the panel's MCP server, which a client connects to with a token.
-	MCPURL string `json:"mcpUrl"`
+	// MCPURL is the panel's MCP server, which a client connects to with a token. None in a panel that
+	// serves its HTTP API alone.
+	MCPURL *string `json:"mcpUrl,omitzero"`
 	// NewToken is what New token offers: none where the page shows another user's access, or the panel
 	// keeps no personal access tokens.
 	NewToken *NewAccessTokenOptions `json:"newToken,omitzero"`
@@ -330,8 +331,9 @@ type ConsentScope struct {
 // CreatedAccessToken is the answer to New token, which alone holds the token's plain text: the
 // response is `Cache-Control: no-store`, and the modal shows it once.
 type CreatedAccessToken struct {
-	// MCPURL is the panel's MCP server, which the client connects to with the token.
-	MCPURL string `json:"mcpUrl"`
+	// MCPURL is the panel's MCP server, which the client connects to with the token. None in a panel
+	// that serves its HTTP API alone.
+	MCPURL *string `json:"mcpUrl,omitzero"`
 	// PlainText is the token, which the client sends as `Authorization: Bearer ..`.
 	PlainText string `json:"plainText"`
 	// Token is the token as the list shows it.

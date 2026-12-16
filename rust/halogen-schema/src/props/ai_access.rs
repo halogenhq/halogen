@@ -21,8 +21,9 @@ pub struct AiAccessState {
     /// What New token offers: none where the page shows another user's access, or the panel keeps
     /// no personal access tokens.
     pub new_token: Option<NewAccessTokenOptions>,
-    /// The panel's MCP server, which a client connects to with a token.
-    pub mcp_url: String,
+    /// The panel's MCP server, which a client connects to with a token. None in a panel that serves
+    /// its HTTP API alone.
+    pub mcp_url: Option<String>,
 }
 
 /// A personal access token as the account page lists it, without its plain text or its hash.
@@ -121,8 +122,10 @@ pub struct CreatedAccessToken {
     pub plain_text: String,
     /// The token as the list shows it.
     pub token: AccessTokenItem,
-    /// The panel's MCP server, which the client connects to with the token.
-    pub mcp_url: String,
+    /// The panel's MCP server, which the client connects to with the token. None in a panel that
+    /// serves its HTTP API alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mcp_url: Option<String>,
 }
 
 #[cfg(test)]

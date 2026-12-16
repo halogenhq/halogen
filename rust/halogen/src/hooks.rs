@@ -653,7 +653,8 @@ pub trait RelationManagerHooks: ModelResource + Sized {
 /// ```
 ///
 /// The store lists, finds and writes the records, and filters, searches and sorts them itself, so a
-/// store-backed resource has the hooks that lay out its pages alone. Read the
+/// store-backed resource has the hooks that lay out its pages, and those that open it to the MCP
+/// server and the HTTP API. Read the
 /// [record stores guide](https://halogenhq.dev/rust/docs/0.x/resources/record-stores).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a resource over a record store",
@@ -697,5 +698,15 @@ pub trait StoreHooks: StoreResource {
     /// The View page's header actions. Without it, Edit.
     fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
+    }
+
+    /// What the resource opens to the panel's MCP server: its reads under the policies by default.
+    fn mcp() -> McpAccess<Self> {
+        McpAccess::read()
+    }
+
+    /// What the resource opens to the panel's HTTP API: nothing by default.
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::none()
     }
 }
