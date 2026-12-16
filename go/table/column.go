@@ -21,9 +21,11 @@ type column[C any] struct {
 	kind columnKind
 	// The related model's column that a relationship's column shows, sums or averages.
 	relatedColumn string
-	// A computed column's name, the model whose records state receives, and the function that computes its value.
+	// A computed column's name, the model whose records state receives, the type that it computes, and the function
+	// that computes it.
 	name     string
 	model    reflect.Type
+	computed reflect.Type
 	state    func(record any) any
 	sortBy   []any
 	searchBy []any
@@ -433,8 +435,13 @@ func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (so
 		return source{}, fmt.Errorf("the %s column shows a record of the %s relationship, whose kind is %s, but the list sorts and searches through a belongs_to alone: leave Sortable and Searchable off", name, relation.Name, relation.Kind)
 	}
 
+	shown := related.Type
+	if probe.Type().FieldByIndex(relation.Index).Type.Kind() == reflect.Slice {
+		shown = reflect.SliceOf(related.Type)
+	}
+
 	return source{
-		field: bind.Field{Column: name, Type: related.Type},
+		field: bind.Field{Column: name, Type: shown},
 		related: &bind.RelatedColumn{
 			Relation:   relation.Name,
 			Table:      bind.TableOf(relation.Related),
@@ -451,7 +458,7 @@ func (c *column[C]) computedSource(probe *bind.Probe) (source, error) {
 	if c.model != probe.Type() {
 		return source{}, fmt.Errorf("the %s column computes its value from a *%s, but the table lists %s: write its function over *%s", c.name, c.model.Name(), probe.Model(), probe.Model())
 	}
-	shown := source{field: bind.Field{Column: c.name, Type: reflect.TypeFor[any]()}, computed: &bind.Computed{Name: c.name, State: c.state}}
+	shown := source{field: bind.Field{Column: c.name, Type: c.computed}, computed: &bind.Computed{Name: c.name, State: c.state}}
 	var problems []error
 	for _, ptr := range c.sortBy {
 		field, err := probe.Resolve(ptr)
