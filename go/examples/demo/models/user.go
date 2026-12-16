@@ -260,5 +260,5 @@ func (u *User) publications() *model.Builder[Publication] {
 		return model.Query[Publication]()
 	}
 
-	return model.Related[Publication](u, "publications")
+	return model.Related[Publication](u)
 }

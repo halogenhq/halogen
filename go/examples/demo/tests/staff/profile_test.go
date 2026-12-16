@@ -55,7 +55,7 @@ func TestAColleaguesSettingsReadDownTabsWhoseBeatsCountTheSectionsTheyCover(t *t
 		t.Fatal(err)
 	}
 	admin.WithoutRedirects().PatchJSON(edit, map[string]any{"name": editor.Name, "email": editor.Email, "categories": []string{fmt.Sprint(tutorials.ID)}}).AssertFound()
-	covered, err := model.Related[models.Category](editor, "categories").Pluck[string](ctx, "slug")
+	covered, err := model.Related[models.Category](editor).Pluck[string](ctx, "slug")
 	if err != nil || len(covered) != 1 || covered[0] != "tutorials" {
 		t.Errorf("the editor covers %v: %v", covered, err)
 	}

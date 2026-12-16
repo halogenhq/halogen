@@ -238,7 +238,7 @@ func linkedPosts(t *testing.T, ctx context.Context, key string) int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	count, err := model.Related[models.Post](&models.Tag{ID: id}, "posts").Count(ctx)
+	count, err := model.Related[models.Post](&models.Tag{ID: id}).Count(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
