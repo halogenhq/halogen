@@ -14,21 +14,21 @@ vi.mock('@inertiajs/react', async (original) => ({
 }));
 vi.unmock('@/lib/panel-context');
 
-const renders = { brand: 0, user: 0, words: 0 };
+const rendered = vi.fn<(part: 'brand' | 'user' | 'words') => void>();
 
 const Brand = memo(function Brand() {
-    renders.brand++;
+    rendered('brand');
     const panel = usePanel();
     return <p>{`${panel.brandName} ${panel.tenant?.name ?? ''}`}</p>;
 });
 
 const User = memo(function User() {
-    renders.user++;
+    rendered('user');
     return <p>{useAuth().user?.name}</p>;
 });
 
 const Words = memo(function Words() {
-    renders.words++;
+    rendered('words');
     const t = useTranslator();
     return <p dir={useDirection()}>{`${t('pages.dashboard.title')} ${useTimeZone()}`}</p>;
 });
@@ -61,8 +61,14 @@ const on = (page: SharedPage) => (
     </PageContext>
 );
 
+function renders() {
+    const parts = rendered.mock.calls.flat();
+    const of = (part: string) => parts.filter((each) => each === part).length;
+    return { brand: of('brand'), user: of('user'), words: of('words') };
+}
+
 beforeEach(() => {
-    Object.assign(renders, { brand: 0, user: 0, words: 0 });
+    rendered.mockClear();
 });
 
 afterEach(cleanup);
@@ -70,10 +76,10 @@ afterEach(cleanup);
 describe('what every page of a panel shares', () => {
     it('renders none of its readers on a response that brings it unchanged', () => {
         const { rerender } = render(on(page));
-        expect(renders).toEqual({ brand: 1, user: 1, words: 1 });
+        expect(renders()).toEqual({ brand: 1, user: 1, words: 1 });
         rerender(on(reload(page, { navigationBadges: { '/admin/posts': { label: '3' } } })));
         rerender(on(visit(page)));
-        expect(renders).toEqual({ brand: 1, user: 1, words: 1 });
+        expect(renders()).toEqual({ brand: 1, user: 1, words: 1 });
     });
 
     it("renders the panel's readers alone when a visit brings another tenant", () => {
@@ -81,7 +87,7 @@ describe('what every page of a panel shares', () => {
         const tenant = { name: 'Anvil' };
         rerender(on(visit(page, { panel: { ...page.props.panel, path: '/admin/anvil', tenant } })));
         expect(screen.getByText('The Forge Anvil')).toBeTruthy();
-        expect(renders).toEqual({ brand: 2, user: 1, words: 1 });
+        expect(renders()).toEqual({ brand: 2, user: 1, words: 1 });
     });
 
     it('gives the words, the direction and the time zone of the locale that a visit brings', () => {
@@ -99,7 +105,7 @@ describe('what every page of a panel shares', () => {
             ),
         );
         expect(screen.getByText('لوحة التحكم Asia/Riyadh').getAttribute('dir')).toBe('rtl');
-        expect(renders.user).toBe(1);
+        expect(renders().user).toBe(1);
     });
 
     it('says what a component outside a provider misses', () => {
