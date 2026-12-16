@@ -59,6 +59,8 @@ The account events belong to the [accounts package](https://pkg.go.dev/halogenhq
 | `ImpersonationStarted` | Actor, impersonated user, IP |
 | `ImpersonationStopped` | Actor, impersonated user |
 
+Beside them, the panel dispatches Laravel's own events of package [`auth`](https://pkg.go.dev/go.laravel.com/auth), once each, so a listener of the application's hears the panel's logins as it hears its own pages'. A login attempt dispatches `auth.AttemptingLogin`, then `auth.LoggedIn` or `auth.LoginFailed`, and one over the throttle `auth.LoginThrottled` alone. A sign-up dispatches `auth.Registered`, then `auth.LoggedIn`. An impersonation dispatches none of them, since nobody logged in.
+
 ## Act on an event
 
 Pass `listeners.All` to `laravel.Options.Listeners` to flag a lockout for review. The listener can route the alert without repeating the submitted login.

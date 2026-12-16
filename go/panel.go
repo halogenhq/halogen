@@ -178,8 +178,7 @@ func (p *Panel[U]) UserNameFunc(name func(user *U) string) *Panel[U] {
 }
 
 // Renderer sets the renderer that draws the panel's pages: the value that a
-// renderer's package constructs, which the application also lists as a
-// package.
+// renderer's package constructs, which the panel registers as a package.
 func (p *Panel[U]) Renderer(renderer Renderer) *Panel[U] {
 	p.engine.checks.sets("Renderer")
 	p.engine.renderer = renderer

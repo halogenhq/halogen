@@ -63,7 +63,7 @@ func Example() {
 			Delete:  ManageProduct,
 		})
 
-	// An application lists the renderer that its renderer's package constructs.
+	// The panel registers the renderer that a renderer's package constructs.
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", ViewPanel).Renderer(renderer).Resources(products)
 	_ = laravel.Options{Packages: []laravel.Package{panel}}
