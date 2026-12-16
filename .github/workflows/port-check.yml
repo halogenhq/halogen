@@ -146,13 +146,36 @@ jobs:
         with:
           persist-credentials: false
           ref: ce47c0590bd344aa2761a5036fed0bfa30273967
+      - if: ${{ !cancelled() }}
+        run: |
+          cp packages/core/lang/en.json go/lang/en.json
+          cp rust/examples/demo/resources/lang/halogen/*.json go/examples/demo/resources/lang/halogen/
+        working-directory: .
       - uses: ./.github/actions/setup-go
-      - run: go test ./tests/audience ./tests/staff -run 'SecondClickOnExport|PruneLeavesTheEntries'
+      - if: ${{ !cancelled() }}
+        run: go test ./tests/audience ./tests/staff -run 'SecondClickOnExport|PruneLeavesTheEntries'
       - if: ${{ !cancelled() }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: fd1647bbb29ee73a71115f85ef1ee4bb5bc12ce2
+      - if: ${{ !cancelled() }}
+        run: |
+          cp packages/core/lang/en.json go/lang/en.json
+          cp rust/examples/demo/resources/lang/halogen/*.json go/examples/demo/resources/lang/halogen/
+        working-directory: .
+      - if: ${{ !cancelled() }}
+        run: go test ./tests/audience -run 'AnImportThatStopped'
+      - if: ${{ !cancelled() }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: 7d5324ef1aeac327208e132b2fb84efd3c0d3490
+      - if: ${{ !cancelled() }}
+        run: |
+          cp packages/core/lang/en.json go/lang/en.json
+          cp rust/examples/demo/resources/lang/halogen/*.json go/examples/demo/resources/lang/halogen/
+        working-directory: .
       - if: ${{ !cancelled() }}
         run: go test ./tests/audience -run 'AnImportThatStopped'
 
@@ -186,6 +209,8 @@ jobs:
         with:
           cache: tests
           save: 'false'
+      - run: cp packages/core/lang/en.json rust/halogen/resources/lang/en.json
+        working-directory: .
       - run: cargo test -p halogen-demo --test audience --profile ci --locked -- a_second_click_on_export
       - if: ${{ !cancelled() }}
         run: cargo test -p halogen-demo --test activity --profile ci --locked -- halogen_prune_leaves
