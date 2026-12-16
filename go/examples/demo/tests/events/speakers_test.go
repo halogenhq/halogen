@@ -1,8 +1,9 @@
 // Package events tests the events desk of The Forge in Go: a meetup's guest
 // speakers, a JSON list that a repeater writes, each item validated with its
-// own form's rules, GitHub accounts distinct across the items, and headshots
-// that upload inside their item; the speakers' decks; the venues, and the
-// venue select's option forms.
+// own form's rules, GitHub accounts distinct across the items, headshots
+// that upload inside their item, and the View page's running order; the
+// speakers' decks; the meetups' form and list; the venues, their actions, and
+// the venue select's option forms.
 package events
 
 import (
@@ -14,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
@@ -219,4 +221,30 @@ func TestASpeakersHeadshotUploadsInsideItsItem(t *testing.T) {
 	if unchanged.Speakers.V[1].Headshot != nil {
 		t.Errorf("a forged headshot reached Grace: %v", *unchanged.Speakers.V[1].Headshot)
 	}
+}
+
+func TestTheViewPageShowsTheSpeakersAsARunningOrder(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	meetup, _ := programme(t, ctx, "Rust Hanoi")
+	lineup := []models.Speaker{
+		{Name: "Linh", Topic: "Async Rust", Minutes: 30, Keynote: true, Email: new("linh@example.com")},
+		{Name: "Grace", Topic: "Async Rust", Minutes: 30},
+	}
+	if err := model.Update(ctx, &meetup, db.Values{"speakers": db.NewJSON(lineup)}); err != nil {
+		t.Fatal(err)
+	}
+
+	tests.As(t, client, models.RoleModerator).Get(meetupURL(meetup)).AssertOK().
+		AssertProp("resource.infolist.components.9.component", "RepeatableEntry").
+		AssertProp("resource.infolist.components.9.name", "speakers").
+		AssertProp("resource.infolist.components.9.table.0.label", "Speaker").
+		AssertProp("resource.infolist.components.9.table.3.hiddenHeaderLabel", true).
+		AssertProp("resource.infolist.components.9.children.3.iconOnly", true).
+		AssertProp("record.speakers.0.values.name", "Linh").
+		AssertProp("record.speakers.0.values.keynote", true).
+		AssertProp("record.speakers.1.values.name", "Grace").
+		AssertProp("record.speakers.1.values.minutes", 30).
+		// A row holds what its cells show, never the speaker's email.
+		AssertPropMissing("record.speakers.0.values.email")
 }
