@@ -85,6 +85,7 @@ import (
 	emptystate "shop/docs/tables/empty-state/admin"
 	filterbasics "shop/docs/tables/filter-basics/admin"
 	grouping "shop/docs/tables/grouping/admin"
+	iconcolumn "shop/docs/tables/icon-column/admin"
 	tablesindex "shop/docs/tables/index/admin"
 	tablelayout "shop/docs/tables/layout/admin"
 	pagination "shop/docs/tables/pagination/admin"
@@ -94,6 +95,7 @@ import (
 	sorts "shop/docs/tables/sort/admin"
 	tabs "shop/docs/tables/tabs/admin"
 	textcolumn "shop/docs/tables/text-column/admin"
+	textformatting "shop/docs/tables/text-formatting/admin"
 	togglecolumn "shop/docs/tables/toggle-column/admin"
 	charts "shop/docs/widgets/charts/widgets"
 	stats "shop/docs/widgets/stats/widgets"
@@ -278,6 +280,19 @@ var scenes = map[string]func() resource{
 	"tables/filter-basics/1":        orderTable(filterbasics.OrdersTable),
 	"tables/grouping/1":             orderTable(grouping.OrdersTable),
 	"tables/grouping/3":             orderTable(grouping.ByDay),
+	"tables/icon-column/1":          func() resource { return iconcolumn.Orders() },
+	"tables/icon-column/3":          orderTable(iconcolumn.ThreeStatusesTable),
+	"tables/icon-column/4":          orderTable(iconcolumn.PendingInAmberTable),
+	"tables/icon-column/5":          orderTable(iconcolumn.SmallIconsTable),
+	"tables/icon-column/6":          productTable(iconcolumn.FeaturedTable),
+	"tables/icon-column/7":          productTable(iconcolumn.StarredTable),
+	"tables/icon-column/8":          productTable(iconcolumn.MinusTable),
+	"tables/icon-column/9":          productTable(iconcolumn.AmberCheckTable),
+	"tables/icon-column/10":         productTable(iconcolumn.GrayCrossTable),
+	"tables/icon-column/14":         orderTable(iconcolumn.SortableStatusTable),
+	"tables/icon-column/15":         func() resource { return iconcolumn.Customers() },
+	"tables/icon-column/16":         customerTable(iconcolumn.ViaTable),
+	"tables/icon-column/17":         customerTable(iconcolumn.OrderedTable),
 	"tables/index/2":                productTable(tablesindex.ProductsTable),
 	"tables/query-filter/4":         orderTable(queryfilter.OrdersTable),
 	"tables/relationship-columns/1": func() resource { return relationshipcolumns.Orders() },
@@ -314,6 +329,23 @@ var scenes = map[string]func() resource{
 	"tables/text-column/25":         customerTable(textcolumn.Market),
 	"tables/text-column/26":         orderTable(textcolumn.Stages),
 	"tables/text-column/27":         productTable(textcolumn.Featured),
+	"tables/text-formatting/1":      productTable(textformatting.PriceTable),
+	"tables/text-formatting/2":      customerTable(textformatting.CustomerSinceTable),
+	"tables/text-formatting/3":      orderTable(textformatting.PlacedTable),
+	"tables/text-formatting/4":      orderTable(textformatting.PlacedTimeTable),
+	"tables/text-formatting/5":      orderTable(textformatting.PlacedAgoTable),
+	"tables/text-formatting/6":      orderTable(textformatting.PlacedLongTable),
+	"tables/text-formatting/7":      orderTable(textformatting.PlacedSecondsTable),
+	"tables/text-formatting/12":     orderTable(textformatting.ShippedInBerlinTable),
+	"tables/text-formatting/14":     productTable(textformatting.DollarsTable),
+	"tables/text-formatting/15":     productTable(textformatting.DozensTable),
+	"tables/text-formatting/16":     orderTable(textformatting.EurosTable),
+	"tables/text-formatting/18":     productTable(textformatting.FilesTable),
+	"tables/text-formatting/19":     productTable(textformatting.BulletedFilesTable),
+	"tables/text-formatting/20":     productTable(textformatting.FirstFilesTable),
+	"tables/text-formatting/21":     productTable(textformatting.ExpandableFilesTable),
+	"tables/text-formatting/22":     orderTable(textformatting.NoteBadgesTable),
+	"tables/text-formatting/24":     productTable(textformatting.DescriptionTable),
 	"tables/toggle-column/1":        func() resource { return togglecolumn.Products() },
 	"tables/toggle-column/4": func() resource {
 		return togglecolumn.Products().Table(func(p *models.Product) *table.Table { return table.New(togglecolumn.Featured(p)) })
