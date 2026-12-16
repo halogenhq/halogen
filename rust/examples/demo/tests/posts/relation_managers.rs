@@ -15,6 +15,7 @@ use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use laravel::{db, event, task};
 use serde_json::Value;
+use tokio::sync::Notify;
 
 use crate::support::{draft, forge, staff};
 
@@ -151,21 +152,25 @@ async fn an_attach_that_loses_a_race_finds_the_tag_attached(app: Application) ->
         .tenant(&forge)
         .relation_manager::<PostResource, TagsRelationManager>(post.id);
 
-    // Another editor's attach holds the tag until its transaction ends, which this one waits for.
+    // Another editor's attach locks the tag, which this one finds unlinked and waits for, and links it first.
+    let locked = Notify::new();
     let theirs = db::transaction(async |_| {
         Tag::query()
             .filter(Tag::id.eq(rust.id))
             .lock_for_update()
             .first_or_fail()
             .await?;
-        post.tags().attach([&rust]).await?;
+        locked.notify_one();
         task::sleep(500.milliseconds()).await;
+        post.tags().attach([&rust]).await?;
         Ok(())
     });
-    let mine = tags
-        .link::<AttachAction>([rust.id])
-        .acting_as_past_challenge(&editor)
-        .into_future();
+    let mine = async {
+        locked.notified().await;
+        tags.link::<AttachAction>([rust.id])
+            .acting_as_past_challenge(&editor)
+            .await
+    };
     let (theirs, mine) = task::join!(theirs, mine);
     theirs?;
 

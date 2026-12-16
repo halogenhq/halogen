@@ -45,7 +45,8 @@ base64.workspace = true
 flate2 = "1"
 # The meetups' Excel sign-up sheets that the audience's import tests write (`tests/audience/import.rs`).
 rust_xlsxwriter.workspace = true
-# The benchmark's runtime, and the OAuth tests' refresh token replayed while it rotates (`tests/staff/oauth.rs`).
+# The benchmark's runtime, the OAuth tests' refresh token replayed while it rotates (`tests/staff/oauth.rs`), and the
+# attach that waits for another (`tests/posts/relation_managers.rs`).
 tokio = { workspace = true, features = ["rt", "macros", "sync", "time"] }
 # The posts' span test records Halogen's spans with a layer of its own (`tests/posts/spans.rs`).
 tracing.workspace = true
