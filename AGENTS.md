@@ -104,7 +104,7 @@ One check, `ci`, is required, and a pull request merges by auto-merge once it pa
 - **The contract is the wire.** A change to what a backend emits or a renderer reads changes `contract/v1` in the same commit (D31).
 - **Expected values come from the contract and its rules,** never from one language's output. A difference kept on purpose is data, with its reason.
 - **No framework internals.** In Rust, no `#[doc(hidden)]` or `__`-prefixed item of laravel-rust. In Go, no `go.laravel.com/internal/...`, `//go:linkname` or reflection into unexported fields.
-- **Halogen's minor is Laravel's (D75).** Halogen 0.4 requires `laravel-rust = "0.4.0"` by caret and `go.laravel.com v0.4.0`. Until Laravel tags 0.4.0, `main` builds on its `0.x` branch, at the commit that `rust/Cargo.lock` and `go/go.mod` hold. A pull request tests that minimum, the full matrix the latest patch and the `0.x` branch. What a Laravel release covers goes from Halogen in the same minor.
+- **Halogen's minor is Laravel's (D75).** Halogen 0.4 requires `laravel-rust = "0.4.0"` by caret and `go.laravel.com v0.4.0`. Before Laravel tags a minor, `main` builds on its `0.x` branch, at the commit that `rust/Cargo.lock` and `go/go.mod` hold, and the tag replaces it before Halogen's release. A pull request tests the minimum, the full matrix the latest patch and `laravel-next.yml` the `0.x` branch. What a Laravel release covers goes from Halogen in the same minor.
 - **The newest release of everything else (D76),** once it is a week old, with no fallback to an older one.
 - **A panel runs Halogen's own middleware stack, never the host's web group:** `routing().routes()` in Rust and `app.Bare` in Go. Two nested Inertia middlewares disagree on the asset version and answer every visit with a 409 (LG1).
 - **No UI framework outside a renderer (D57).** The contract, the conformance data, `halogen`, `halogen-schema`, `halogen-macros`, the Go module, `@halogenhq/core` and `@halogenhq/conformance` name none, in code, comments, data or tests. `npm run neutrality:check` greps them. Outside its paths are the renderers' own packages, the examples, the browser suite, the vendored skills, the READMEs of `halogen` and the Go module, and the docs that `halogen:mcp` serves (`rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json`), which hold the edition pages and so name the React renderer. Code with no framework in it moves to core, with no alias left behind.
@@ -217,7 +217,7 @@ For each framework, the skills of its application skeleton, copied without a cha
 | | Laravel for Rust | Laravel for Go |
 |---|---|---|
 | Directory | `rust/.agents/skills` | `go/.agents/skills` |
-| Source | `laravel/rust`'s `0.x` at `3006f1d71b1116d383187095f46d68d8bf0b5686` | `laravel/go`'s `0.x` at `31fc80cac8c36de836a4996d72a758c019939243` |
+| Source | `laravel/rust`'s `v0.4.0`, `7ea488936809e5f708c9a137fec987337a674cbc` | `laravel/go`'s `v0.4.0`, `6f005f8fb63e8beddbe2ee063b87bc764afaa156` |
 | Skills | `writing-laravel-rust-apps`, `testing-laravel-rust-apps`, `upgrading-laravel-rust` | `writing-laravel-go-apps`, `testing-laravel-go-apps`, `upgrading-laravel-go` |
 | In both | `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend`, `queues-and-workflows` | The same five, for Go |
 
