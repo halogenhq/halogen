@@ -36,7 +36,9 @@ type trip struct {
 
 type trips struct{ created *[]trip }
 
-func (trips) Capabilities() halogen.SourceCapabilities { return halogen.SourceCapabilities{} }
+func (trips) Capabilities() halogen.SourceCapabilities {
+	return halogen.SourceCapabilities{Sortable: []string{"name"}}
+}
 
 func (s trips) Records(context.Context, halogen.SourceQuery, *staffer) (halogen.SourcePage[trip], error) {
 	return halogen.SourcePage[trip]{Rows: *s.created, Total: new(len(*s.created))}, nil
