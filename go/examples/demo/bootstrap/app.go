@@ -12,7 +12,6 @@ import (
 	"go.laravel.com/db/sqlite"
 
 	"halogenhq.dev/halogen/console"
-	"halogenhq.dev/halogen/react"
 
 	"demo/admin"
 	"demo/database/migrations"
@@ -25,13 +24,10 @@ import (
 )
 
 // Options returns The Forge's application: PostgreSQL, MySQL, MariaDB or
-// SQLite, as DATABASE_URL says, the admin panel at /admin and the
-// contributors' portal at /write with the renderer whose bundle they serve,
-// the magazine's login page, the page that verification links open, and
-// Halogen's commands, whose halogen:doctor checks the panels.
+// SQLite, as DATABASE_URL says, Halogen's commands, the admin panel at /admin
+// and the contributors' portal at /write, the magazine's login page, and the
+// page that verification links open.
 func Options() laravel.Options {
-	panel, portal := admin.Panel(), write.Panel()
-
 	return laravel.Options{
 		Routes: laravel.Routes{Web: routes.Web, Health: "/up"},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
@@ -42,9 +38,8 @@ func Options() laravel.Options {
 		Seeders:    seeders.All,
 		Views:      resources.Views,
 		Services:   laravel.BuildServices(services.New),
-		Packages:   []laravel.Package{react.New(), admin.Notifications, admin.Discussions, panel, portal},
+		Packages:   []laravel.Package{console.New[models.User](), admin.Panel(), write.Panel()},
 		Listeners:  admin.Listeners(),
 		Jobs:       []any{admin.ReindexPost{}},
-		Commands:   console.Commands[models.User](panel, portal),
 	}
 }

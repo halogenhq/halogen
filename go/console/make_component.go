@@ -24,7 +24,6 @@ import (
 // them, and the component itself, registered in the application's asset
 // module.
 type MakeComponent struct {
-	panels  panels
 	dir     string
 	column  bool
 	entry   bool
@@ -93,7 +92,7 @@ func (m *MakeComponent) Run(ctx context.Context, c *console.Console) error {
 	var renderer halogen.Renderer
 	if !m.element {
 		var err error
-		if renderer, err = m.panels.renderer(m.dir); err != nil {
+		if renderer, err = panelRenderer(ctx, m.dir); err != nil {
 			return err
 		}
 	}

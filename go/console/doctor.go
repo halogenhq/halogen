@@ -9,35 +9,32 @@ import (
 	"strconv"
 	"strings"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/console"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/doctor"
 )
 
-// Doctor is halogen:doctor, which checks each panel that the application
-// lists in Commands: each resource against its model's table and its
+// Doctor is halogen:doctor, which checks each of the application's panels:
+// each resource against its model's table and its
 // policy, and the panel against the defaults that are unsafe outside local
 // development and the tables that its stores and imports need, and lists
 // its plugins. It reports, and fails only with --strict.
-type Doctor[U auth.Authenticatable] struct {
-	panels []*halogen.Panel[U]
+type Doctor struct {
 	strict bool
 	json   bool
 }
 
 // Name returns the command's name.
-func (*Doctor[U]) Name() string { return "halogen:doctor" }
+func (*Doctor) Name() string { return "halogen:doctor" }
 
 // Description returns the command's summary.
-func (*Doctor[U]) Description() string {
+func (*Doctor) Description() string {
 	return "Check the panels' resources against the database and the panels' settings"
 }
 
 // Flags declares --strict, which fails on a problem, and --json, which
 // prints the report as JSON.
-func (d *Doctor[U]) Flags(flags *flag.FlagSet) {
+func (d *Doctor) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&d.strict, "strict", false, "Exit with a failure when there is a problem")
 	flags.BoolVar(&d.json, "json", false, "Print the report as JSON on the standard output, rather than for a person")
 }
@@ -48,13 +45,14 @@ type panelReport struct {
 }
 
 // Run checks each panel and prints its report.
-func (d *Doctor[U]) Run(ctx context.Context, c *console.Console) error {
-	if len(d.panels) == 0 {
-		return console.Usagef("no panel to check: list the application's panels in console.Commands, as console.Commands[models.User](admin.Panel())")
+func (d *Doctor) Run(ctx context.Context, c *console.Console) error {
+	panels := panelsOf(ctx)
+	if len(panels) == 0 {
+		return console.Usagef("no panel to check: list the application's panels among its packages in bootstrap/app.go")
 	}
 	var reports []panelReport
 	count := 0
-	for _, panel := range d.panels {
+	for _, panel := range panels {
 		report, err := panel.Checkup(ctx)
 		if err != nil {
 			return fmt.Errorf("the %s panel: %w", panel.ID(), err)
