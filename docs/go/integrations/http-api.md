@@ -58,7 +58,7 @@ A token needs `read` to read, `write` to create, update and link, `delete` to de
 
 Each item of `data` holds the table's columns. A grouped list adds `groups`, and `summaries=true` adds the `summaries` of the columns that the table sums up.
 
-`GET /admin/api/orders/10263` answers the View page's fields. Its `ETag` is the version that the edit page carries: keep it as it comes, quotes included. Sent back in `If-None-Match`, it answers `304` while the order hasn't changed. A key outside the user's scope answers `404`, and a denied `View` a `403`.
+`GET /admin/api/orders/10263` answers the View page's fields. Its `ETag` is the version that the edit page carries: keep it as it comes, quotes included. Sent back in `If-None-Match`, it answers `304` while the order hasn't changed. A key outside the user's scope answers `404`, and a denied `View` a `403`. The policy alone decides: a resource without a View page still answers its records.
 
 `WithoutFields` also closes the ways around a kept-out column:
 
@@ -174,7 +174,7 @@ A script's writes dispatch the panel's own [write events](../reference/events.md
 laravel halogen:openapi --panel admin --output openapi.json
 ```
 
-Without `--output` it prints the document, and it needs `--panel` only when several panels serve an API.
+It prints the document without `--output`, and needs `--panel` when several panels serve an API.
 
 The document gives a list's rows and a record the Go types of the columns that they show. Where the model's own `MarshalJSON` writes a column in another form, give the resource a [representation](#shape-what-scripts-read-and-write), whose schema is its own.
 

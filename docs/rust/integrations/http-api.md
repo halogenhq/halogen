@@ -59,7 +59,7 @@ A token needs `read` to read, `write` to create, update and link, `delete` to de
 
 Each item of `data` holds the table's columns. A grouped list adds `groups`, and `summaries=true` adds the `summaries` of the columns that the table sums up.
 
-`GET /admin/api/orders/10263` returns the View page's fields. Its `ETag` is the order's version: keep it as it comes, quotes included. Sent back in `If-None-Match`, it gets a 304 while the order hasn't changed. A key outside the user's scope gets a 404, and a refused `view` a 403.
+`GET /admin/api/orders/10263` returns the View page's fields. Its `ETag` is the order's version: keep it as it comes, quotes included. Sent back in `If-None-Match`, it gets a 304 while the order hasn't changed. A key outside the user's scope gets a 404, and a refused `view` a 403. The policy alone decides: a resource with `without_view_page` still answers its records.
 
 `without_fields` also closes the ways around a kept-out column:
 
