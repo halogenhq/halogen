@@ -11,9 +11,7 @@ use super::{MountedRecord, denial, mounted_record, object, record_page_path, tra
 use crate::action::{ActionResult, Input, form_action};
 use crate::form::options::{form_option_labels, form_options, related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
-use crate::form::{
-    FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files, upload_rules,
-};
+use crate::form::{FileRules, Form, FormInput, FormSpec, ItemKeys, Operation, StoredFiles, UploadTarget, store_files};
 use crate::http::precognition::Precognition;
 use crate::http::routes::RECORD_SEGMENTS;
 use crate::i18n::Label;
@@ -492,8 +490,7 @@ where
         Box::pin(async move {
             let record = record.downcast_ref()?;
             authorize_submit::<P>(user, record).await?;
-            let fields: Vec<_> = self.form.fields().collect();
-            upload_rules(&fields, &self.form.access(user).await?, path, Operation::Edit)
+            self.form.upload_rules(user, path, Operation::Edit).await
         })
     }
 

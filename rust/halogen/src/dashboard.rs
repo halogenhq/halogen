@@ -13,7 +13,7 @@ use crate::action::{Input, PageActions};
 use crate::cluster::ClusterInfo;
 use crate::form::options::{form_option_labels, form_options, related_models, related_resources};
 use crate::form::state::{after_validation_problem, live_fields_problem};
-use crate::form::{FileRules, Form, FormSpec};
+use crate::form::{FileRules, Form, FormSpec, Operation};
 use crate::icon_nodes;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation, PanelPage, navigation};
@@ -410,7 +410,8 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
             D::authorize(user).await?.authorize()?;
             // The filters upload nothing: only the header actions' modals do.
             let action = action.ok_or_else(|| laravel::abort(404))?;
-            self.actions.upload_rules(user, action, path).await
+            let form = self.actions.form(user, action).await?;
+            form.upload_rules(user, path, Operation::Create).await
         })
     }
 

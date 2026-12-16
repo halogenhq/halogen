@@ -11,7 +11,7 @@ prerequisites:
   - concepts/writes
 ---
 
-Show who changed an order, which fields changed and when: in a timeline on the record's [View page](view-page.md), and on the Activity page, a searchable history across resources.
+Show who changed an order, which fields changed and where the request came from: in a timeline on the record's [View page](view-page.md), and on the Activity page, a searchable history across resources.
 
 ## Define log storage
 
@@ -19,9 +19,9 @@ Run `laravel halogen:install --activity-log`, which writes the store and the mig
 
 ::include[../../../go/examples/shop/docs/resources/activity-log/admin/activity_log.go#resources/activity-log/1]{meta='title="admin/activity_log.go"'}
 
-The command prints the line that adds the migration to `All` in `database/migrations/migrations.go`. Run `laravel migrate` after it. Each entry has a ULID, names its panel's path and its event, and may carry the actor's key, a resource's slug, a record's key, a bulk run's batch and a tenant's key. A JSON list of `halogen.FieldChange` values and the time complete it. Keys are text whatever the model's key type, and the migration indexes the timelines, the actors and the batches.
+The command prints the line that adds the migration to `All` in `database/migrations/migrations.go`. Run `laravel migrate` after it. Each entry has a ULID, its time, its panel's path and its event, and may carry the actor's key, a resource's slug, a record's key, a bulk run's batch and a tenant's key. Keys are text whatever the model's key type, and the migration indexes the timelines, the actors and the batches.
 
-Deleting a user sets its entries' actor to null.
+Deleting a user sets its entries' actor to null. The nullable JSON `origin` stays empty for the panel's own pages, and `changes` holds a list of `halogen.FieldChange` values.
 
 ## Register storage and access
 
@@ -47,7 +47,7 @@ The log writes each entry as Halogen dispatches the [write event](../reference/e
 
 The log also keeps logins, logouts, password resets, refused authorizations, export downloads and import starts that have an actor, after the request commits. Their details are the IP address, the request's method and path, the file or the number of rows. A failed login has no actor and leaves no entry.
 
-Entries carry no origin: the panel writes them for its own requests, and your code for its own work, as [Record background work](#record-background-work) shows.
+The [origin](../reference/events.md#write-events) tells readers how the actor made the change. An entry from a script's call to the [HTTP API](../integrations/http-api.md) reads “Olivia Martin via the API”, in the timeline and on the Activity page. Neither holds the access token's ID.
 
 `WithoutActivityLog` leaves a resource's writes, exports, imports and timeline out. Record the application's work outside the panel yourself.
 
@@ -87,7 +87,9 @@ The queued `RequestProductIndex` job calls `ActivityLog.Record`, which records a
 
 ::include[../../../go/examples/shop/docs/resources/activity-log/admin/request_product_index.go#resources/activity-log/7]{meta='title="admin/request_product_index.go"'}
 
-List the job in `Jobs` in `bootstrap/app.go`. Dispatch it from the products' `AfterSave` with `queue.Dispatch(ctx, RequestProductIndex{ProductID: product.ID, Actor: auth.ID(ctx)})`, since the job runs outside the request and carries its actor itself. This store has no tenant. Tenant work gives the tenant's key too, which a job that a request dispatched reads with `tenancy.Key`. Once a record is deleted, its history relies on that stored key, since Halogen has no record left to check against its scope and policy.
+List the job in `Jobs` in `bootstrap/app.go`. Dispatch it from the products' `AfterSave` with `queue.Dispatch(ctx, RequestProductIndex{ProductID: product.ID, Actor: auth.ID(ctx)})`, since the job runs outside the request and carries its actor itself. `Record` takes the origin from the job's context, so a job that a script's save dispatched reads “via the API” too. Set the entry's `Origin` to record another.
+
+This store has no tenant. Tenant work gives the tenant's key too, which a job that a request dispatched reads with `tenancy.Key`. Once a record is deleted, its history relies on that stored key, since Halogen has no record left to check against its scope and policy.
 
 ## Prune and verify history
 
@@ -103,7 +105,7 @@ Turn the log on in the test's panel. The test submits a shipping country as staf
 
 ::include[../../../go/examples/shop/docs/resources/activity-log/tests/orders_test.go#resources/activity-log/9]{meta='title="tests/orders_test.go"'}
 
-`halogentest.AssertActivityLogged` reads the record's stored entries before visibility applies and returns the first that matches. `AssertActivityNotLogged` checks a record that stays out, and `AssertActivityQueued` returns a queued job that writes an entry. Test the timeline's and the Activity page's access apart.
+`halogentest.AssertActivityLogged` reads the record's stored entries before visibility applies and returns the first that matches, whose `Origin` is nil for a write from the panel's pages. `AssertActivityNotLogged` checks a record that stays out, and `AssertActivityQueued` returns a queued job that writes an entry. Test the timeline's and the Activity page's access apart.
 
 ## See also
 

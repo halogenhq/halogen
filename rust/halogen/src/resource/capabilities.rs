@@ -27,7 +27,7 @@ use crate::dev_mcp::ResourceDeclaration;
 use crate::discussions::{DiscussionKey, RecordDiscussion};
 use crate::events::FieldChange;
 use crate::export::{Export, ExportRequest, QueuedExport};
-use crate::form::{Field, FieldAccess, FileRules, FormSpec};
+use crate::form::{Field, FieldAccess, FormSpec};
 use crate::i18n::Label;
 use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
@@ -968,23 +968,13 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
-    /// The rules of the file field at `path` of the modal of the action named `action`, for which
-    /// `user` uploads a file: a record action's on the record whose route key is `key`, or without
-    /// `key`, one that runs on no record, of a page's header or of the table's toolbar. The record and
-    /// the action are found and authorized as for [`run_action`](Self::run_action) and
-    /// [`run_record_less_action`](Self::run_record_less_action), and a path that names no file field of
-    /// the modal is a `404`. A `404` by default, as for a relation manager, whose actions take no
-    /// uploads.
-    fn action_upload<'a>(
-        &'a self,
-        user: &'a U,
-        key: Option<&'a str>,
-        action: &'a str,
-        path: &'a str,
-    ) -> BoxFuture<'a, FileRules> {
-        let _ = (user, key, action, path);
-        Box::pin(async { Err(laravel::abort(404)) })
-    }
+    /// The form of the modal of the action named `action`, which a request about the modal's fields
+    /// reads, such as an upload's or a live field's. The record and the action are found and
+    /// authorized as for [`run_action`](Self::run_action) and
+    /// [`run_record_less_action`](Self::run_record_less_action). A bulk action's run asks the policy
+    /// about each record, and such a request names none, so it needs `view_any` alone. An action
+    /// without a form is a `404`.
+    fn action_form<'a>(&'a self, user: &'a U, on: RunsOn<'a>, action: &'a str) -> BoxFuture<'a, &'a FormSpec>;
 
     /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
     /// modal's `input`, loading them a hundred at a time. Each record gets its own transaction, in
@@ -1032,6 +1022,17 @@ pub trait ResourceActions<U>: Send + Sync + Sealed {
         let _ = (user, run);
         Box::pin(async { Err(laravel::abort(404)) })
     }
+}
+
+/// What an action runs on, as the request that runs it says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunsOn<'a> {
+    /// The record whose route key it is.
+    Record(&'a str),
+    /// No record, as an action of a page's header or of the table's toolbar.
+    NoRecord,
+    /// The table's selected records.
+    Selection,
 }
 
 /// A resource's export, which its `fn export` configures.

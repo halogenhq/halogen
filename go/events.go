@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"log/slog"
@@ -8,6 +9,9 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/event"
+	"go.laravel.com/log"
+
+	"halogenhq.dev/halogen/schema"
 )
 
 // A panel dispatches an event for each write of its resources and for each
@@ -30,6 +34,37 @@ import (
 
 var masked = jsontext.Value(`"[redacted]"`)
 
+const originKey = "halogen.origin"
+
+// Origin is where a write or a refused request comes from: an AI client
+// through the panel's MCP server, a script through its HTTP API, or the
+// panel's assistant. The zero Origin is the panel's own pages. The write
+// events and AuthorizationDenied carry it, and the activity log shows it, as
+// "Minh Nguyen via Claude".
+type Origin struct {
+	// Kind is what acted as the user, and empty for the panel's own pages.
+	Kind schema.ActivityOriginKind `json:"kind"`
+	// Client is the client's name: its OAuth registration's, or its personal
+	// access token's. The assistant has none.
+	Client string `json:"client,omitzero"`
+	// Token is the ID of the access token that the request carried, never its
+	// secret.
+	Token string `json:"token,omitzero"`
+}
+
+// OriginOf returns where ctx's request comes from, or the request that
+// dispatched ctx's job or workflow. It is the zero Origin for the panel's own
+// pages and outside a request.
+func OriginOf(ctx context.Context) Origin {
+	origin, _ := log.Hidden[Origin](ctx, originKey)
+
+	return origin
+}
+
+func withOrigin(ctx context.Context, origin Origin) context.Context {
+	return log.WithHidden(ctx, originKey, origin)
+}
+
 // FieldChange is the change that a write made to one of its form's fields:
 // the column's value before and after, as the record's JSON writes it.
 type FieldChange struct {
@@ -48,6 +83,8 @@ type RecordCreated struct {
 	Key any
 	// Actor is the ID of the user who wrote it, as auth.ID gives it.
 	Actor string
+	// Origin is where the write comes from.
+	Origin Origin
 	// Changes is the form's fields that the create wrote, each from null.
 	Changes []FieldChange
 }
@@ -59,6 +96,7 @@ type RecordUpdated struct {
 	Resource string
 	Key      any
 	Actor    string
+	Origin   Origin
 	// Changes is the form's fields whose values the save changed.
 	Changes []FieldChange
 }
@@ -70,6 +108,7 @@ type RecordDeleted struct {
 	Resource string
 	Key      any
 	Actor    string
+	Origin   Origin
 }
 
 // Change returns the change of the field, if the write changed it.
@@ -129,8 +168,10 @@ type LoggedOut struct {
 // or a write that its policy denies, which goes back to its page with the
 // denial as a toast.
 type AuthorizationDenied struct {
-	Panel  string
-	Actor  string
+	Panel string
+	Actor string
+	// Origin is where the request comes from.
+	Origin Origin
 	Method string
 	// Path is the request's path, such as /admin/posts/42, without its
 	// query string.
@@ -159,10 +200,18 @@ type ImportStarted struct {
 	Rows int
 }
 
+type writeEvent interface{ from(origin Origin) any }
+
+func (e RecordCreated) from(origin Origin) any { e.Origin = origin; return e }
+func (e RecordUpdated) from(origin Origin) any { e.Origin = origin; return e }
+func (e RecordDeleted) from(origin Origin) any { e.Origin = origin; return e }
+func (e ActionRan) from(origin Origin) any     { e.Origin = origin; return e }
+func (e BulkActionRan) from(origin Origin) any { e.Origin = origin; return e }
+
 // Outside a transaction the write is saved already, so a listener's failure is reported, as db.Transaction reports one
 // that comes after its commit. Inside one, only a listener that runs at dispatch fails, and the write with it.
-func dispatchWrite(ctx context.Context, e any) error {
-	err := event.Dispatch(ctx, e)
+func dispatchWrite(ctx context.Context, e writeEvent) error {
+	err := event.Dispatch(ctx, e.from(OriginOf(ctx)))
 	if err == nil || db.InTransaction(ctx) {
 		return err
 	}
@@ -200,7 +249,11 @@ func (e PasswordReset) log(ctx context.Context) {
 }
 
 func (e AuthorizationDenied) log(ctx context.Context) {
-	slog.WarnContext(ctx, "Panel authorization denied", "panel", e.Panel, "actor", e.Actor, "method", e.Method, "path", e.Path)
+	attrs := []any{"panel", e.Panel, "actor", e.Actor, "origin", cmp.Or(string(e.Origin.Kind), "panel")}
+	if e.Origin.Client != "" {
+		attrs = append(attrs, "client", e.Origin.Client)
+	}
+	slog.WarnContext(ctx, "Panel authorization denied", append(attrs, "method", e.Method, "path", e.Path)...)
 }
 
 func (e ExportDownloaded) log(ctx context.Context) {

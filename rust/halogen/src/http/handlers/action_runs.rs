@@ -11,6 +11,8 @@ use crate::export::owner;
 use crate::http::precognition::{self, Precognition};
 use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
+use crate::resource::RunsOn;
+use crate::resource::pages::refuse_read_only;
 use crate::schema::{BuiltinActionName, Status};
 use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
@@ -49,7 +51,7 @@ async fn run<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let slug = resource.identity().slug().to_owned();
     let input: Map<String, Value> = request.json()?;
-    crate::resource::pages::refuse_read_only(&**resource, user, &action, crate::resource::pages::Run::Record).await?;
+    refuse_read_only(&**resource, user, &action, RunsOn::Record(&key)).await?;
     let related = panel.related_resources(&**resource);
     let version = sent_version(&request);
     let ran = resource

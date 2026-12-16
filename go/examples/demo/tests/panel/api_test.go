@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -44,7 +45,7 @@ func TestTheAPIDescribesWhatTheNewsroomOpensToItsScripts(t *testing.T) {
 	if document.OpenAPI != "3.1.0" || document.Info.Title != "The Forge API" {
 		t.Errorf("the document is OpenAPI %s, titled %s", document.OpenAPI, document.Info.Title)
 	}
-	if len(document.Servers) != 1 || document.Servers[0].URL != "http://localhost/admin/{tenant}/api" {
+	if len(document.Servers) != 1 || document.Servers[0].URL != "http://example.com/admin/{tenant}/api" {
 		t.Errorf("the document's servers are %+v", document.Servers)
 	}
 	has := func(path, method string) bool {
@@ -110,7 +111,7 @@ func TestATokenNarrowedToTheCommentsReadsNoPost(t *testing.T) {
 
 	refused := api.Index("posts")
 	halogentest.AssertProblemStatus(t, refused, http.StatusForbidden)
-	if challenge := refused.Header.Get("WWW-Authenticate"); !strings.Contains(challenge, `error="insufficient_scope"`) || !strings.Contains(challenge, `resource_metadata="http://localhost/.well-known/oauth-protected-resource/admin/forge/api"`) {
+	if challenge := refused.Header.Get("WWW-Authenticate"); !strings.Contains(challenge, `error="insufficient_scope"`) || !strings.Contains(challenge, `resource_metadata="http://example.com/.well-known/oauth-protected-resource/admin/forge/api"`) {
 		t.Errorf("the refusal challenges with %q", challenge)
 	}
 	api.Index("comments").AssertOK()
@@ -132,7 +133,7 @@ func TestAWriteTokenWritesNothingThatThePolicyRefuses(t *testing.T) {
 	halogentest.AssertProblemStatus(t, api.WithHeader("If-Match", "*").Patch("posts", post.ID, map[string]any{"seo_title": "Not mine to edit"}), http.StatusForbidden)
 	path := forgeAPI + "/posts/" + strconv.FormatInt(post.ID, 10)
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.AuthorizationDenied) bool {
-		return e.Panel == "/admin" && e.Actor == fmt.Sprint(viewer.ID) && e.Method == http.MethodPatch && e.Path == path
+		return e.Panel == "/admin" && e.Actor == fmt.Sprint(viewer.ID) && e.Origin.Kind == schema.ActivityOriginKindAPI && e.Method == http.MethodPatch && e.Path == path
 	})
 	if after := client.Find[models.Post](post.ID); after.SEOTitle != nil && *after.SEOTitle == "Not mine to edit" {
 		t.Error("the viewer's token rewrote the post")

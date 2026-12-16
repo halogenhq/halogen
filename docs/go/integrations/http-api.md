@@ -36,7 +36,7 @@ A resource opens nothing to the API until its `API` function returns an access. 
 
 ::include[../../../go/examples/shop/docs/integrations/http-api/admin/orders.go#integrations/http-api/3]{meta='title="admin/orders.go"'}
 
-The warehouse reads the orders, corrects them and ships them, and never reads who took one: `WithoutFields(&o.UserID)` keeps that column out. `Update` opens the fields that the user may write on the edit page. To take a narrower body, [declare an input](#shape-what-scripts-read-and-write).
+The warehouse reads the orders, corrects them and ships them, and never learns who on the team took one: `WithoutFields(&o.UserID)` keeps that column out. `Update` opens the fields that the user may write on the edit page. To take a narrower body, [declare an input](#shape-what-scripts-read-and-write).
 
 | Setter | Effect |
 |---|---|
@@ -45,22 +45,27 @@ The warehouse reads the orders, corrects them and ships them, and never reads wh
 | `Create`, `Update`, `Delete` | Open `POST`, `PATCH` and `DELETE`, each alone |
 | `Action[A]`, `BulkAction[A]` | Open the action at `/actions/{name}` |
 | `RelationManager(&o.Items)` | Opens the manager's link and unlink |
-| `WithoutFields(&o.UserID)` | Keeps the columns out of answers, search, filters, sorts, groups and summaries, for every user |
+| `WithoutFields(&o.UserID)` | Keeps the columns from every user's script |
 | `Description(text)` | Describes the resource in the OpenAPI document |
 
-The API's access is the resource's own, apart from its MCP access. The panel refuses to boot an access that opens an action, a delete or a relation manager that the resource doesn't run, and a resource open to the API whose slug is `actions`, `runs` or `search`.
+The API's access is the resource's own, apart from its MCP access. The panel refuses to boot an access that opens an action, a delete or a relation manager that the resource doesn't run. It also refuses a resource open to the API whose slug is `actions`, `runs` or `search`.
 
 A closed operation answers `404`, and an unknown method `405` with `Allow`. A token needs `read` to read, `write` to create, update and link, `delete` to delete and `actions` to run an action. A missing scope answers `403` with `error="insufficient_scope"` and the scope it needs. The user's policy still decides on each record.
 
 ## Read lists and records
 
-`GET /admin/api/orders?read=processing` reads Shop's **Processing** tab. The list takes `search`, `sort=-total`, `filter[name]`, `group` and `summaries=true`, with `page` or `cursor` and a `per_page` that the list offers, 50 at most. A script starts from the list's defaults without its default tab, group or filters, and a filter, sort, group or tab that the list doesn't offer answers `422`.
+`GET /admin/api/orders?read=processing` reads Shop's **Processing** tab. The list takes `search`, `sort=-total`, `filter[name]`, `group` and `summaries=true`, with `page` or `cursor` and a `per_page` that the list offers, 50 at most. A script starts from the list's defaults without its default tab, group or filters. A filter, sort, group or tab that the list doesn't offer answers `422`.
 
 The paginator's `data` holds the table's columns. A grouped list adds `groups`, and `summaries=true` adds `summaries`.
 
-`GET /admin/api/orders/10263` answers the View page's fields, without the ones the access leaves out. A foreign key takes its relationship along: without `&o.UserID`, no script reads the user's name, or searches, filters, sorts or groups by it. The record's strong `ETag` is the version that the edit page carries, quotes included. A matching `If-None-Match` answers `304` with no body. A key outside the user's scope answers `404`, and a denied `View` a `403`.
+`GET /admin/api/orders/10263` answers the View page's fields. Its strong `ETag` is the version that the edit page carries, quotes included, and a matching `If-None-Match` answers `304` with no body. A key outside the user's scope answers `404`, and a denied `View` a `403`.
 
-A function of the resource may read any column, and Halogen can't tell which, so a resource with `WithoutFields` gives its scripts no value that its own code computes. Computed columns and entries leave its answers, and a record's values come as its model serializes them, beside the entries of the relationships that stay. A run's outcomes, queued or not, carry no title.
+`WithoutFields` also keeps out what would tell a hidden column's value:
+
+- No script searches, filters, sorts, groups or sums by the column.
+- A foreign key takes its relationship along. Without `&o.UserID`, the name of who took an order leaves the list, the record and every query.
+- A function of the resource may read any column, so computed columns and entries leave the answers. A record's values come as its model serializes them, beside the entries of the relationships that stay.
+- A run's outcomes, queued or not, carry no title.
 
 ## Write with the record's version
 
@@ -74,7 +79,7 @@ curl -X PATCH https://shop.example.com/admin/api/orders/10263 \
   -d '{"notes": "Leave at the door"}'
 ```
 
-The write is the edit page's: the `Update` ability, the form's rules, its hooks, its transaction and its [write events](../concepts/writes.md). The answer carries the record's new tag for the next edit.
+The write is the edit page's: the `Update` ability, the form's rules, its hooks, its transaction and its [write events](../reference/events.md#write-events). The answer carries the record's new tag for the next edit.
 
 - A write without `If-Match` answers `428`. A stale tag answers `412` with the current `record` and its `ETag`, which the script reads before it tries again.
 - `If-Match: *` takes whatever version the record has. A resource with `WithoutVersionCheck` carries no tag and needs no precondition.
@@ -109,7 +114,7 @@ Only the user who started the run reads it, in the panel and tenant where it sta
 
 `RelationManager` opens what the [relation manager](../resources/relation-managers.md) offers its user. Shop's items manager needs an associate or a dissociate action before a script can link or unlink an item, and answers `403` without one.
 
-`POST /admin/api/orders/10263/relationships/items` with `keys` attaches or associates the records, under the order's `Update` and the related policy, and answers `204`. An attach whose manager has a `JoinRowForm` takes the join row's values in `input`, which the form validates as the attach modal does, with pointers such as `/input/lead_time_days`. Any other link refuses a member of `input`. `DELETE` with `keys` detaches or dissociates each record and answers each one's outcome.
+`POST /admin/api/orders/10263/relationships/items` with `keys` attaches or associates the records, under the order's `Update` and the related policy, and answers `204`. An attach whose manager has a `JoinRowForm` takes the join row's values in `input`. The form validates them as the attach modal does, with pointers such as `/input/lead_time_days`, and any other link refuses a member of `input`. `DELETE` with `keys` detaches or dissociates each record and answers each one's outcome.
 
 ## Shape what scripts read and write
 
@@ -145,9 +150,9 @@ A [nested resource](../resources/nested-resources.md) answers under `{panel}/api
 
 A token makes 120 calls a minute, and a user as many across their tokens. Of those, 30 may write or run an action. `api.New().RateLimit(rate.PerMinute(300))` and `WriteRateLimit` change each, and a call past either answers `429` with `Retry-After`.
 
-A refusal of the panel's access rule or a policy dispatches `AuthorizationDenied` with the method and the path. A script's write dispatches the edit page's events, whose `Actor` is the token's user.
+A script's writes dispatch the panel's own [write events](../reference/events.md#write-events), and a refusal of the panel's access rule or a policy dispatches `AuthorizationDenied`. Both carry the token's user as `Actor` and an `Origin` whose `Kind` is `schema.ActivityOriginKindAPI`, with the token's name as `Client` and its ID as `Token`. The [activity log](../resources/activity-log.md#understand-recorded-events) shows such a write as “Olivia Martin via the API”.
 
-`api.New().Search()` serves `GET /admin/api/search?search=` over the resources that the token may read, leaving out a resource with `WithoutFields`, whose match would tell the hidden value. `api.New().Action[A]()` serves a page's header action at `POST /admin/api/actions/{name}`.
+`api.New().Search()` serves `GET /admin/api/search?search=` over the resources that the token may read. It leaves out a resource with `WithoutFields`, whose match would tell the hidden value. `api.New().Action[A]()` serves a page's header action at `POST /admin/api/actions/{name}`.
 
 ## Export the API description
 

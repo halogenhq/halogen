@@ -1030,6 +1030,10 @@ impl<U: Send + Sync + 'static> BulkRecordAction<U> {
         definition::localized(self.schema.clone(), &self.words)
     }
 
+    pub(crate) fn form(&self) -> laravel::Result<&FormSpec> {
+        self.form.as_ref().ok_or_else(|| laravel::abort(404))
+    }
+
     async fn access(&self, user: &U) -> laravel::Result<ModalAccess> {
         Ok(ModalAccess {
             form: modal_access(self.form.as_ref(), user).await?,

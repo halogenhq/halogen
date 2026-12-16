@@ -1404,6 +1404,18 @@ pub(crate) fn upload_rules(
     Ok(rules)
 }
 
+impl FormSpec {
+    pub(crate) async fn upload_rules<U: Send + Sync + 'static>(
+        &self,
+        user: &U,
+        path: &str,
+        operation: Operation,
+    ) -> laravel::Result<FileRules> {
+        let fields: Vec<_> = self.fields().collect();
+        upload_rules(&fields, &self.access(user).await?, path, operation)
+    }
+}
+
 fn paths(value: &Value) -> BTreeSet<&str> {
     match value {
         Value::String(path) => BTreeSet::from([path.as_str()]),

@@ -173,7 +173,7 @@ func TestThePagesHeadersOfferThePostsActions(t *testing.T) {
 	id := strconv.FormatInt(syndicated.ID, 10)
 	view := editor.Get("/admin/forge/posts/"+id).AssertOK().
 		AssertProp("actionStates.open-original.url", *syndicated.CanonicalURL).
-		AssertProp("actionStates.add-comment.url", "http://localhost/admin/forge/comments/create?fill%5Bpost_id%5D="+id)
+		AssertProp("actionStates.add-comment.url", "http://example.com/admin/forge/comments/create?fill%5Bpost_id%5D="+id)
 	if names := offered(view); !slices.Equal(names, []string{"publish", "change-author", "open-original", "preview", "add-comment", "edit"}) {
 		t.Errorf("the View page's header offers %v", names)
 	}

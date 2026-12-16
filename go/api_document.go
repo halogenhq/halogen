@@ -77,11 +77,8 @@ func (p *panel) apiDescription(ctx context.Context) (map[string]any, error) {
 	paths := map[string]map[string]any{}
 	tags := []any{}
 	hasActions := false
-	for _, resource := range p.resources {
+	for _, resource := range p.apiResources() {
 		exposure := resource.exposures[bind.InterfaceAPI]
-		if first, _ := p.resourceOf(resource.modelType()); first != resource || !exposure.IsOpen() {
-			continue
-		}
 		hasActions = hasActions || exposure.HasActions()
 		slug := resource.labels.Slug
 		base := "/" + slug
