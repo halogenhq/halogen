@@ -1,4 +1,5 @@
-# The copies that CI writes (`npm run copies`) and the contract's copies, which pull requests commit with the contract.
+# The copies that CI writes (`npm run copies`), and those of the contract and of the development server's tools, which
+# pull requests commit with their sources.
 /rust/halogen-react/dist/** binary linguist-generated
 /go/react/dist/** binary linguist-generated
 /rust/examples/demo/public/build/** binary linguist-generated
@@ -6,6 +7,8 @@
 /go/lang/en.json linguist-generated
 /rust/halogen/resources/icon-nodes.json linguist-generated
 /go/internal/icons/icon-nodes.json linguist-generated
+/rust/halogen/resources/dev-mcp/*.json linguist-generated
+/go/devmcp/resources/*.json linguist-generated
 /rust/halogen-react/stubs/** linguist-generated
 /go/react/stubs/** linguist-generated
 /go/examples/demo/resources/lang/halogen/** linguist-generated

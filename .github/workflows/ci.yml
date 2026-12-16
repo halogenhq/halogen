@@ -63,6 +63,7 @@ jobs:
               - 'packages/**'
               - 'package.json'
               - 'package-lock.json'
+              - 'scripts/**'
             cargo:
               - 'rust/**'
             gomod:
@@ -74,6 +75,7 @@ jobs:
               - 'packages/**'
               - 'package.json'
               - 'package-lock.json'
+              - 'scripts/**'
               - 'rust/examples/demo/resources/**'
               - 'rust/examples/demo/vite.halogen.config.ts'
               - 'rust/halogen-react/stubs/**'
@@ -87,8 +89,8 @@ jobs:
               - 'rust/examples/shop/**'
               - 'go/examples/shop/**'
 
-  # The npm workspaces' checks, and the copies of the bundle, the catalogs and the stubs that every backend job below
-  # tests with, built once from this commit's sources.
+  # The npm workspaces' checks, and the copies of the bundle, the catalogs, the stubs and the docs that every backend job
+  # below tests with, built once from this commit's sources.
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
