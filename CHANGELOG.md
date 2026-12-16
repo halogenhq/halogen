@@ -51,6 +51,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go's `i18n.Translator.Label` gives the label of a message, which each request reads in its locale.
 - Go's `form.NewHasManyRepeater` edits the records of a has-many relationship as the items of a form. `OrderColumn` stores their order, and `AfterCreate`, `AfterSave`, `BeforeDelete` and `AfterDelete` run around each record's write.
 - Go's `Resource.SaveRecordFunc` and `DeleteRecordFunc` replace the write of a save and a delete, as `CreateRecordFunc` does of a create.
+- Go's `TextInput.Password` takes a column that the record's JSON leaves out with `json:"-"`, as a password's hash.
 - Go's `FormWithExtra` adds fields that no column stores to a resource's or a relation manager's form, and `form.Extra` gives them to its hooks.
 - Go: a field's `AfterStateUpdated` runs in an action's modal and in a relation manager's form. `halogentest.ActionFormState` and `RelationManager.FormState` test it, and `FormState.Set` takes the path of an item's field.
 - Go: `halogentest.AssertThemeConforms` holds a theme to the theme contract, the contrast rules and the default Content Security Policy, and `make:halogen-theme --module` writes the test that runs it.
