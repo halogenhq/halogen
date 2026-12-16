@@ -1,9 +1,10 @@
 use laravel::auth::{Access, policy};
+use laravel::db::Condition;
 use laravel::model::{
     BelongsTo, BelongsToMany, Changes, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model,
 };
 use laravel::str::Str;
-use laravel::time::{Timestamp, civil};
+use laravel::time::{Dates, Timestamp, ToSpan, civil, today};
 use serde::{Deserialize, Serialize};
 
 use crate::models::{Category, Comment, Publication, Role, Tag, User};
@@ -158,6 +159,20 @@ impl Post {
             && self.visibility == Visibility::Public
             && self.published_at.is_none_or(|at| at <= now.timestamp())
             && self.expires_on.is_none_or(|last| last >= now.date())
+    }
+
+    /// The posts published since the quarter began, in UTC.
+    pub fn was_published_this_quarter() -> Condition {
+        let today = today();
+        let quarter = today
+            .first_of_month()
+            .minus(((today.month() - 1) % 3).months())
+            .at(0, 0, 0, 0)
+            .in_tz("UTC")
+            .expect("UTC has every midnight");
+        Post::published.eq(true)
+            & Post::published_at.ge(quarter.timestamp())
+            & Post::published_at.le(laravel::now().timestamp())
     }
 }
 
