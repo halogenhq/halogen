@@ -13,8 +13,8 @@ pub use crate::action::input::{InputOf, Normalize, input_json_schema, normalize_
 pub use crate::action::queued::{TimeBudget, finish_run, follow_run, queued_actions, run_chunk};
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::auth::app_authentication::remaining_recovery_codes;
+pub use crate::console::default_order::{DefaultOrder, default_order};
 pub use crate::console::doctor::{DatabaseColumn, DatabaseIndex, Inspection};
-pub use crate::console::list_order::{ListOrder, list_order};
 pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};

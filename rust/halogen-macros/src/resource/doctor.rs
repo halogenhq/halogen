@@ -81,7 +81,7 @@ pub(super) fn doctor(args: &Args, user: &syn::Path) -> TokenStream {
                         unique: index.unique || index.primary,
                     })
                     .collect(),
-                default_order: ::halogen::macro_support::list_order(
+                default_order: ::halogen::macro_support::default_order(
                     &connection,
                     &self.table,
                     DELETED_AT.map(|column| column.name()),

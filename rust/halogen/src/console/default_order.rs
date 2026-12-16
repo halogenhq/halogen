@@ -12,7 +12,7 @@ use crate::table::{Constraint, SortTarget, Table};
 
 /// The default order of a list, and the indexes of its table that may hold it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ListOrder {
+pub struct DefaultOrder {
     driver: Driver,
     key: &'static str,
     /// The columns that the default tab and the filters' defaults compare with a value.
@@ -48,13 +48,13 @@ struct Index {
 /// # Errors
 ///
 /// Fails when the database's catalog can't be read.
-pub async fn list_order<M: Model>(
+pub async fn default_order<M: Model>(
     connection: &Connection,
     table: &Table<M>,
     deleted_at: Option<&'static str>,
     is_nullable: fn(&str) -> bool,
     is_text: fn(&str) -> bool,
-) -> laravel::Result<Option<ListOrder>> {
+) -> laravel::Result<Option<DefaultOrder>> {
     let meta = M::META;
     let driver = connection.driver();
     let query = TableQuery::parse("").apply_defaults(&table.to_schema(), "");
@@ -75,7 +75,7 @@ pub async fn list_order<M: Model>(
             _ => {}
         }
     }
-    Ok(Some(ListOrder {
+    Ok(Some(DefaultOrder {
         driver,
         key: meta.key.name(),
         equal,
@@ -196,7 +196,7 @@ fn comparable(sql: &str) -> String {
         .to_lowercase()
 }
 
-impl ListOrder {
+impl DefaultOrder {
     /// The index that would hold the order for a list whose every query compares the `scope` columns
     /// with one value, or `None` when one does already, or when the engine has no such index: MariaDB
     /// indexes no expression.
@@ -327,11 +327,11 @@ mod tests {
     const ENGINES: [Driver; 4] = [Driver::Postgres, Driver::MySql, Driver::MariaDb, Driver::Sqlite];
 
     /// The list of posts by title, then the newest body first, whose body may be missing.
-    fn order(driver: Driver, indexes: Vec<Index>) -> ListOrder {
+    fn order(driver: Driver, indexes: Vec<Index>) -> DefaultOrder {
         let table = Table::<Post>::new().default_sort_by([Sort::asc(Post::TITLE), Sort::desc(Post::BODY)]);
         let query = TableQuery::parse("").apply_defaults(&table.to_schema(), "");
         let terms = terms(&table, &query, driver, "id", |name| name == "body", |_| false);
-        ListOrder {
+        DefaultOrder {
             driver,
             key: "id",
             equal: Vec::new(),
@@ -431,7 +431,7 @@ mod tests {
         let by_title = |driver| {
             let table = Table::<Post>::new().default_sort_by([Sort::asc(Post::TITLE)]);
             let query = TableQuery::parse("").apply_defaults(&table.to_schema(), "");
-            ListOrder {
+            DefaultOrder {
                 terms: terms(&table, &query, driver, "id", |_| false, |_| false)
                     .into_iter()
                     .flatten()
@@ -467,7 +467,7 @@ mod tests {
             (Driver::MySql, Some("(body is null), body, id")),
             (Driver::MariaDb, None),
         ] {
-            let order = ListOrder {
+            let order = DefaultOrder {
                 terms: terms(&table, &query, driver, "id", |_| true, |_| false)
                     .into_iter()
                     .flatten()

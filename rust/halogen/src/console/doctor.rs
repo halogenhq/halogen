@@ -19,7 +19,7 @@ use laravel::db;
 use laravel::prelude::*;
 use serde::Serialize;
 
-use super::list_order::ListOrder;
+use super::default_order::DefaultOrder;
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
 use crate::panel::AnyPanel;
 use crate::panel::Panels;
@@ -54,7 +54,7 @@ pub struct Inspection {
     /// The table's indexes, with its primary key.
     pub indexes: Vec<DatabaseIndex>,
     /// The order that the list opens in, or none when no index can hold it.
-    pub default_order: Option<ListOrder>,
+    pub default_order: Option<DefaultOrder>,
     /// The columns of each of the table's foreign keys.
     pub foreign_keys: Vec<Vec<String>>,
     /// How many rows the table holds.
