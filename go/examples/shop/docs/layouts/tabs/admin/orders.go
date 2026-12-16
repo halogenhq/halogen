@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/numeric"
 
 	"halogenhq.dev/halogen/form"
 
@@ -18,13 +19,14 @@ func SeeTotals() auth.Ability[models.User] {
 	}
 }
 
-// AdminTotalsForm shows an order's total to the admins alone.
+// AdminTotalsForm shows an order's total to the admins alone. The order that
+// anyone else creates takes the default.
 func AdminTotalsForm(o *models.Order) *form.Form {
 	return form.New(form.NewTabs().
 		Tab(form.NewTab("Order").Schema(form.NewTextInput(&o.Number).Required())).
 		Tab(form.NewTab("Totals").
 			VisibleFor(SeeTotals).
-			Schema(form.NewTextInput(&o.Total).Prefix("$").Required())))
+			Schema(form.NewTextInput(&o.Total).Prefix("$").Required().Default(numeric.FromInt(0)))))
 }
 
 //#endregion layouts/tabs/9

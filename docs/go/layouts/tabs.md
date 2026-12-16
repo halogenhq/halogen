@@ -158,7 +158,7 @@ Apply an operation, expression or ability to `Tabs` or a single `Tab`. In this o
 
 ::include[../../../go/examples/shop/docs/layouts/tabs/admin/orders.go#layouts/tabs/9]{meta='title="admin/orders.go"'}
 
-Staff see **Order** only. The server omits the denied total and prevents staff from writing it.
+Staff see **Order** only. The server omits the denied total and prevents staff from writing it, so an order that they create takes the default.
 
 [API](https://pkg.go.dev/halogenhq.dev/halogen/form#Tab.VisibleFor).
 

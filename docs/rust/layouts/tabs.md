@@ -160,7 +160,7 @@ Apply an operation, expression or ability to `Tabs` or a single `Tab`. In this o
 
 ::include[../../../rust/examples/shop/docs/layouts/src/tabs.rs#layouts/tabs/9]
 
-Staff see **Order** only. The server omits the denied total and prevents staff from writing it.
+Staff see **Order** only. The server omits the denied total and prevents staff from writing it, so an order that they create takes the default.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.visible_for).
 
