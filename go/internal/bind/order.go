@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/internal/dialect"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -18,7 +18,7 @@ type orderTerm struct {
 	sql    string
 	sub    *db.Query
 	count  string
-	named  func(query any, descending bool) any
+	named  func(query rows.Rows, descending bool) rows.Rows
 	column string
 	values []any
 
@@ -60,7 +60,7 @@ func joined(q *db.Query, terms []orderTerm) (*db.Query, bool) {
 	return q, len(aliases) > 0
 }
 
-func ordered[M any](b *model.Builder[M], terms []orderTerm) *model.Builder[M] {
+func ordered(q rows.Rows, terms []orderTerm) rows.Rows {
 	for _, term := range terms {
 		direction := db.Asc
 		if term.descending {
@@ -68,25 +68,25 @@ func ordered[M any](b *model.Builder[M], terms []orderTerm) *model.Builder[M] {
 		}
 		switch {
 		case term.sql != "":
-			b = b.OrderByRaw(strings.TrimSpace(term.sql + " " + direction.String() + " " + term.nulls))
+			q = q.OrderByRaw(strings.TrimSpace(term.sql + " " + direction.String() + " " + term.nulls))
 		case term.sub != nil && term.descending:
-			b = b.OrderBySubDesc(term.sub)
+			q = q.OrderBySubDesc(term.sub)
 		case term.sub != nil:
-			b = b.OrderBySub(term.sub)
+			q = q.OrderBySub(term.sub)
 		case term.count != "" && term.descending:
-			b = b.OrderByCountDesc(term.count)
+			q = q.OrderByCountDesc(term.count)
 		case term.count != "":
-			b = b.OrderByCount(term.count)
+			q = q.OrderByCount(term.count)
 		case term.named != nil:
-			b = term.named(b, term.descending).(*model.Builder[M])
+			q = term.named(q, term.descending)
 		case term.values != nil:
-			b = b.InOrderOf(term.column, term.values...)
+			q = q.InOrderOf(term.column, term.values...)
 		default:
-			b = b.OrderByDirection(term.column, direction)
+			q = q.OrderByDirection(term.column, direction)
 		}
 	}
 
-	return b
+	return q
 }
 
 // The terms from the other end, which only those by a column or an expression have, and not a search's ranks.
@@ -108,10 +108,10 @@ func reversed(terms []orderTerm) ([]orderTerm, bool) {
 	return backward, true
 }
 
-// OrderBy orders b's records by column, a column of text that may hold
+// OrderBy orders q's records by column, a column of text that may hold
 // NULL, with its nulls last in both directions on every database (D41).
-func OrderBy[M any](ctx context.Context, b *model.Builder[M], column string, descending bool) *model.Builder[M] {
-	return ordered(b, columnTerms(db.From(ctx).Dialect(), column, ordering{nullable: true, text: true}, descending))
+func OrderBy(ctx context.Context, q rows.Rows, column string, descending bool) rows.Rows {
+	return ordered(q, columnTerms(db.From(ctx).Dialect(), column, ordering{nullable: true, text: true}, descending))
 }
 
 // How a sort orders a column beyond its direction (D41).

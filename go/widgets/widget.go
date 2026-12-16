@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -98,11 +99,8 @@ func (c *Context[U, F]) Scope[M any](query *model.Builder[M]) *model.Builder[M] 
 	if c.run.Scope == nil {
 		return query
 	}
-	if scoped, ok := c.run.Scope(c.ctx, reflect.TypeFor[M](), query).(*model.Builder[M]); ok {
-		return scoped
-	}
 
-	return query
+	return rows.Builder[M](c.run.Scope(c.ctx, rows.Of(query)))
 }
 
 // ChartFilter returns the option of a chart's filter that the user picked,

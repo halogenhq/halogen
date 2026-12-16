@@ -21,12 +21,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-type cellWrites interface {
-	editableColumn(ctx context.Context, name string) (bind.Editable, bool, error)
-	formInputs() []bind.Input
-}
-
-func (r *Resource[M, U]) editableColumn(ctx context.Context, name string) (bind.Editable, bool, error) {
+func (r *resource) editableColumn(ctx context.Context, name string) (bind.Editable, bool, error) {
 	table, err := r.tableFor(ctx)
 	if err != nil {
 		return bind.Editable{}, false, err
@@ -37,7 +32,7 @@ func (r *Resource[M, U]) editableColumn(ctx context.Context, name string) (bind.
 	return column, ok, nil
 }
 
-func (r *Resource[M, U]) editableProblems() []error {
+func (r *resource) editableProblems() []error {
 	var problems []error
 	for _, name := range slices.Sorted(maps.Keys(r.list.Editable)) {
 		if !slices.ContainsFunc(r.inputs, func(input bind.Input) bool {
@@ -52,19 +47,15 @@ func (r *Resource[M, U]) editableProblems() []error {
 
 // A cell's write is the edit page's save of that field alone, with its policy, rules, conditions, hooks and version.
 func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
-	cells, ok := pg.resource.(cellWrites)
-	if !ok {
-		return web.Abort(http.StatusNotFound)
-	}
 	name := r.PathValue("column")
-	column, ok, err := cells.editableColumn(r, name)
+	column, ok, err := pg.resource.editableColumn(r, name)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
-	access, err := bind.ResolveAccess(r, cells.formInputs())
+	access, err := bind.ResolveAccess(r, pg.resource.formInputs())
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -79,7 +70,7 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	var writes anyResource
+	var writes *resource
 	err = trace.authorize(r, func(r *web.Request) (err error) {
 		writes, err = pg.writes(r, record, schema.RecordAbilityUpdate)
 		return err
@@ -118,14 +109,12 @@ func (pg *resourcePages) updateColumn(r *web.Request) *web.Response {
 		return pg.failed(r, err)
 	default:
 		toast = NewNotification(str.UpperFirst(pg.panel.trans(r, "resources.notifications.saved", map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
-		if hooks, ok := pg.resource.(savingHooks); ok {
-			title, err := hooks.recordTitle(record)
-			if err != nil {
-				return web.Fail(err)
-			}
-			if title != "" {
-				toast.Body(title)
-			}
+		title, err := pg.resource.recordTitle(record)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if title != "" {
+			toast.Body(title)
 		}
 	}
 	if err := toast.Send(r); err != nil {

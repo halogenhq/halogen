@@ -45,12 +45,11 @@ type StoreResource[R any, U auth.Authenticatable] struct {
 // resource refuses at boot.
 func NewStoreResource[R any, U auth.Authenticatable, K any](store TableSource[R, U], key func(p *R) *K) *StoreResource[R, U] {
 	r := NewResource[R, U]()
-	r.records = &recordStore[R, U]{source: store, key: func(probe *bind.Probe, p *R) (bind.Field, error) {
-		return probe.Resolve(key(p))
-	}}
-
+	r.engine.records = storeOf(store, func(probe *bind.Probe, p *R) (bind.Field, error) { return probe.Resolve(key(p)) })
 	// The list offers the bulk actions that the host gives it alone.
-	return &StoreResource[R, U]{resource: r.placeActions(placeToolbar, nil)}
+	r.engine.placeActions(placeToolbar, nil)
+
+	return &StoreResource[R, U]{resource: r}
 }
 
 // Labels returns the resource's slug and labels.
@@ -58,12 +57,12 @@ func (s *StoreResource[R, U]) Labels() Labels {
 	return s.resource.Labels()
 }
 
-func (s *StoreResource[R, U]) panelResource(*Panel[U]) anyResource {
-	return s.resource
+func (s *StoreResource[R, U]) panelResource(*Panel[U]) *resource {
+	return s.resource.engine
 }
 
 func (s *StoreResource[R, U]) declared() any {
-	return s.resource
+	return s.resource.engine
 }
 
 // Clone returns a copy of the resource, as [Resource.Clone] does.

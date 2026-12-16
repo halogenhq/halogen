@@ -18,7 +18,8 @@ type clerk struct {
 
 func TestAListsRowsHoldTheColumnsThatItShowsAlone(t *testing.T) {
 	clerks := []clerk{{ID: 9007199254740993, Name: "An", Salary: 900}, {ID: 2, Name: "Bo", Salary: 800}}
-	page := pagination.New(clerks, 5, pagination.Page{Number: 1, Size: 2}).Map(bind.BlankRow[clerk])
+	found := []any{&clerks[0], &clerks[1]}
+	page := pagination.New(found, 5, pagination.Page{Number: 1, Size: 2}).Map(bind.BlankRow)
 	rows := rowWriter{
 		list: &bind.Table{}, columns: []string{"id", "name"},
 		title: func(row schema.ResourceRecord, record any) (err error) {
@@ -34,7 +35,7 @@ func TestAListsRowsHoldTheColumnsThatItShowsAlone(t *testing.T) {
 		{true, `[{"$title":"Clerk An","id":"9007199254740993","name":"An","salary":900},{"$title":"Clerk Bo","id":2,"name":"Bo","salary":800}]`},
 	} {
 		rows.whole = list.whole
-		records, err := rows.write(page, []any{&clerks[0], &clerks[1]})
+		records, err := rows.write(page, found)
 		if err != nil {
 			t.Fatal(err)
 		}

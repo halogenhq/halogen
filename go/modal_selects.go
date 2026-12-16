@@ -12,7 +12,7 @@ func chosenIn(ctx context.Context, field bind.Input) (validation.Rule, error) {
 	if field.Related == nil || field.Exists == nil {
 		return field.Exists, nil
 	}
-	var related scopedResource
+	var related *resource
 	if panel, ok := ctx.Value(panelKey{}).(*panel); ok {
 		related, _ = panel.resourceOf(field.Related)
 	}

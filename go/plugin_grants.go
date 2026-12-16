@@ -69,21 +69,12 @@ func (p *panel) granted(ctx context.Context, user auth.Authenticatable, ability 
 	return check()
 }
 
-func granted[U any](ctx context.Context, ability PolicyAbility, check auth.Ability[U]) auth.Ability[U] {
+// It asks check alone outside a panel, and in one without an AuthorizeFunc.
+func granted(ctx context.Context, user auth.Authenticatable, ability PolicyAbility, check users.Ability) error {
 	panel, ok := ctx.Value(panelKey{}).(*panel)
 	if !ok || len(panel.grants) == 0 {
-		return check
+		return check(ctx, user)
 	}
 
-	return func(ctx context.Context, user *U) error {
-		return panel.granted(ctx, users.Held(user), ability, func() error { return check(ctx, user) })
-	}
-}
-
-func grantedWith[U any](ctx context.Context, name PolicyAbility, ability func() auth.Ability[U]) func() auth.Ability[U] {
-	if ability == nil {
-		return nil
-	}
-
-	return func() auth.Ability[U] { return granted(ctx, name, ability()) }
+	return panel.granted(ctx, user, ability, func() error { return check(ctx, user) })
 }

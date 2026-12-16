@@ -11,12 +11,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-type groupedReads interface {
-	recordGroups(ctx context.Context, query schema.TableQuery, rows []any) (schema.Nullable[[]schema.RecordGroup], error)
-	expansion(ctx context.Context, key string) (schema.EntryStates, error)
-}
-
-func (r *Resource[M, U]) recordGroups(ctx context.Context, query schema.TableQuery, rows []any) (schema.Nullable[[]schema.RecordGroup], error) {
+func (r *resource) recordGroups(ctx context.Context, query schema.TableQuery, rows []any) (schema.Nullable[[]schema.RecordGroup], error) {
 	table, err := r.tableFor(ctx)
 	if err != nil {
 		return schema.Nullable[[]schema.RecordGroup]{}, err
@@ -38,7 +33,7 @@ func (r *Resource[M, U]) recordGroups(ctx context.Context, query schema.TableQue
 	return schema.NewNullable(groups), nil
 }
 
-func (r *Resource[M, U]) expansion(ctx context.Context, key string) (schema.EntryStates, error) {
+func (r *resource) expansion(ctx context.Context, key string) (schema.EntryStates, error) {
 	if r.list.Expansion == nil {
 		return schema.EntryStates{}, web.Errorf(http.StatusNotFound, "")
 	}
@@ -58,11 +53,7 @@ func (pg *resourcePages) expansion(r *web.Request) *web.Response {
 	if err := pg.resource.authorizeViewAny(r); err != nil {
 		return web.Fail(err)
 	}
-	reads, ok := pg.resource.(groupedReads)
-	if !ok {
-		return web.Abort(http.StatusNotFound)
-	}
-	states, err := reads.expansion(r, r.PathValue("record"))
+	states, err := pg.resource.expansion(r, r.PathValue("record"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -71,15 +62,11 @@ func (pg *resourcePages) expansion(r *web.Request) *web.Response {
 }
 
 func (pg *resourcePages) listProps(query schema.TableQuery, read func() (indexRows, error), page *pages.ResourcesIndex, lazyLoaded bool) {
-	reads, ok := pg.resource.(groupedReads)
-	if !ok {
-		return
-	}
 	page.Groups = loadedAfterPage(lazyLoaded, func(ctx context.Context) (schema.Nullable[[]schema.RecordGroup], error) {
 		rows, err := read()
 		if err != nil {
 			return schema.Nullable[[]schema.RecordGroup]{}, err
 		}
-		return reads.recordGroups(ctx, query, rows.listing.Rows)
+		return pg.resource.recordGroups(ctx, query, rows.listing.Rows)
 	})
 }

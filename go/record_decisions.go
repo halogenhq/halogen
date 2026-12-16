@@ -61,6 +61,6 @@ func (pg *resourcePages) authorize(r *web.Request, ability schema.RecordAbility,
 
 // viewsByUpdate reports whether the policy's Update answers for View, as it
 // does for a user when the policy has no View of its own.
-func (r *Resource[M, U]) viewsByUpdate(ctx context.Context) bool {
-	return r.policy.View == nil && r.policy.GuestView == nil && !r.withoutView && !accountflows.IsGuest(ctx)
+func (r *resource) viewsByUpdate(ctx context.Context) bool {
+	return r.policy.view == nil && r.policy.guestView == nil && !r.withoutView && !accountflows.IsGuest(ctx)
 }

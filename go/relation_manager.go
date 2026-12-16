@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -34,14 +35,22 @@ import (
 //
 //	halogen.NewRelationManager[models.User](func(u *models.User) *[]models.Post { return &u.Posts })
 type RelationManager[O, R any, U auth.Authenticatable] struct {
-	relation func(owner *O) any
-	declared *Resource[R, U]
+	engine *relationManager
+}
+
+// An owner and a related record cross it as an any that holds the *O and the *R.
+type relationManager struct {
+	owner, of rows.Model
+	// relation returns owner's field of the relation, and related the query of its related records.
+	relation func(owner any) any
+	related  func(owner any, name string) rows.Rows
+	declared *resource
 	title    string
 	titleKey *i18n.Label
 	icon     schema.Icon
 	eager    bool
-	badge    func(ctx context.Context, owner *O) (*schema.NavigationBadge, error)
-	visible  func(owner *O) bool
+	badge    func(ctx context.Context, owner any) (*schema.NavigationBadge, error)
+	visible  func(owner any) bool
 	header   []action.Item
 	// Set once HeaderActions replaced the header's default.
 	headerDeclared bool
@@ -55,7 +64,7 @@ type RelationManager[O, R any, U auth.Authenticatable] struct {
 	nullable  bool
 	headerSet []bind.ActionItem
 	pickers   map[string]bind.Records
-	bound     map[*Resource[R, U]]*Resource[R, U]
+	bound     map[*resource]*resource
 }
 
 // NewRelationManager returns the manager of relation, the owner's field of
@@ -76,12 +85,16 @@ func NewHasOneRelationManager[U auth.Authenticatable, O, R any](relation func(ow
 }
 
 func newRelationManager[U auth.Authenticatable, O, R any](relation func(owner *O) any) *RelationManager[O, R, U] {
-	return &RelationManager[O, R, U]{
-		relation: relation,
-		declared: NewResource[R, U]().ToolbarActions(),
+	return &RelationManager[O, R, U]{&relationManager{
+		owner: rows.ModelOf[O](), of: rows.ModelOf[R](),
+		relation: valueOver(relation),
+		related: func(owner any, name string) rows.Rows {
+			return rows.Of(model.Related[R](rows.As[O](owner), name))
+		},
+		declared: NewResource[R, U]().ToolbarActions().engine,
 		header:   []action.Item{createAction{}},
-		bound:    map[*Resource[R, U]]*Resource[R, U]{},
-	}
+		bound:    map[*resource]*resource{},
+	}}
 }
 
 type createAction struct{}
@@ -93,14 +106,14 @@ func (createAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 // Title sets the text of the manager's tab and heading: words, or a
 // catalog's label, which reads in the request's locale.
 func (m *RelationManager[O, R, U]) Title[T i18n.Words](title T) *RelationManager[O, R, U] {
-	m.title, m.titleKey = i18n.WordsOf(title)
+	m.engine.title, m.engine.titleKey = i18n.WordsOf(title)
 
 	return m
 }
 
 // Icon sets the icon before the text of the manager's tab.
 func (m *RelationManager[O, R, U]) Icon(icon schema.Icon) *RelationManager[O, R, U] {
-	m.icon = icon
+	m.engine.icon = icon
 
 	return m
 }
@@ -108,7 +121,7 @@ func (m *RelationManager[O, R, U]) Icon(icon schema.Icon) *RelationManager[O, R,
 // Eager sends the manager's table with the page, rather than when its tab
 // shows it.
 func (m *RelationManager[O, R, U]) Eager() *RelationManager[O, R, U] {
-	m.eager = true
+	m.engine.eager = true
 
 	return m
 }
@@ -119,7 +132,7 @@ func (m *RelationManager[O, R, U]) Eager() *RelationManager[O, R, U] {
 // no visit; badge reads the owner's records itself, outside the related
 // resource's scope, so it narrows its own query as the scope would.
 func (m *RelationManager[O, R, U]) BadgeFunc(badge func(ctx context.Context, owner *O) (*schema.NavigationBadge, error)) *RelationManager[O, R, U] {
-	m.badge = badge
+	m.engine.badge = readOver(badge)
 
 	return m
 }
@@ -128,7 +141,7 @@ func (m *RelationManager[O, R, U]) BadgeFunc(badge func(ctx context.Context, own
 // such as the staff who write: a hidden manager's tab is absent, and its
 // endpoints answer 404.
 func (m *RelationManager[O, R, U]) VisibleFunc(visible func(owner *O) bool) *RelationManager[O, R, U] {
-	m.visible = visible
+	m.engine.visible = valueOver(visible)
 
 	return m
 }
@@ -136,7 +149,7 @@ func (m *RelationManager[O, R, U]) VisibleFunc(visible func(owner *O) bool) *Rel
 // RecordTitleAttribute names the column that titles a related record, which
 // Attach and Associate search and show their choices by.
 func (m *RelationManager[O, R, U]) RecordTitleAttribute[V any](field func(p *R) *V) *RelationManager[O, R, U] {
-	m.declared.RecordTitleAttribute(field)
+	(&Resource[R, U]{m.engine.declared}).RecordTitleAttribute(field)
 
 	return m
 }
@@ -144,14 +157,14 @@ func (m *RelationManager[O, R, U]) RecordTitleAttribute[V any](field func(p *R) 
 // Form sets the form of the manager's create and edit modals, over a probe
 // of R.
 func (m *RelationManager[O, R, U]) Form[F FormSchema](build func(p *R) F) *RelationManager[O, R, U] {
-	m.declared.Form(build)
+	(&Resource[R, U]{m.engine.declared}).Form(build)
 
 	return m
 }
 
 // Table sets the manager's table, over a probe of R.
 func (m *RelationManager[O, R, U]) Table[T TableSchema](build func(p *R) T) *RelationManager[O, R, U] {
-	m.declared.Table(build)
+	(&Resource[R, U]{m.engine.declared}).Table(build)
 
 	return m
 }
@@ -160,7 +173,7 @@ func (m *RelationManager[O, R, U]) Table[T TableSchema](build func(p *R) T) *Rel
 // to the field of the manager's form that writes field's column, as a
 // resource's RulesFunc does.
 func (m *RelationManager[O, R, U]) RulesFunc[V any](field func(p *R) *V, rules func(ctx context.Context, record *R) ([]validation.Rule, error)) *RelationManager[O, R, U] {
-	m.declared.RulesFunc(field, rules)
+	(&Resource[R, U]{m.engine.declared}).RulesFunc(field, rules)
 
 	return m
 }
@@ -169,7 +182,7 @@ func (m *RelationManager[O, R, U]) RulesFunc[V any](field func(p *R) *V, rules f
 // locked gives a reason for, as a resource's FormLockedFunc locks its edit
 // page.
 func (m *RelationManager[O, R, U]) FormLockedFunc(locked func(ctx context.Context, record *R) (string, error)) *RelationManager[O, R, U] {
-	m.declared.FormLockedFunc(locked)
+	(&Resource[R, U]{m.engine.declared}).FormLockedFunc(locked)
 
 	return m
 }
@@ -177,7 +190,7 @@ func (m *RelationManager[O, R, U]) FormLockedFunc(locked func(ctx context.Contex
 // MutateBeforeFill changes the values that the manager's edit modal starts
 // from, as a resource's MutateBeforeFill does.
 func (m *RelationManager[O, R, U]) MutateBeforeFill(hook func(ctx context.Context, data *form.FormData[R], record *R) error) *RelationManager[O, R, U] {
-	m.declared.MutateBeforeFill(hook)
+	(&Resource[R, U]{m.engine.declared}).MutateBeforeFill(hook)
 
 	return m
 }
@@ -185,7 +198,7 @@ func (m *RelationManager[O, R, U]) MutateBeforeFill(hook func(ctx context.Contex
 // MutateBeforeCreate changes the values that the manager's create modal
 // writes, as a resource's MutateBeforeCreate does.
 func (m *RelationManager[O, R, U]) MutateBeforeCreate(hook func(ctx context.Context, data *form.FormData[R]) error) *RelationManager[O, R, U] {
-	m.declared.MutateBeforeCreate(hook)
+	(&Resource[R, U]{m.engine.declared}).MutateBeforeCreate(hook)
 
 	return m
 }
@@ -193,7 +206,7 @@ func (m *RelationManager[O, R, U]) MutateBeforeCreate(hook func(ctx context.Cont
 // MutateBeforeSave changes the values that the manager's edit modal writes,
 // as a resource's MutateBeforeSave does.
 func (m *RelationManager[O, R, U]) MutateBeforeSave(hook func(ctx context.Context, data *form.FormData[R], record *R) error) *RelationManager[O, R, U] {
-	m.declared.MutateBeforeSave(hook)
+	(&Resource[R, U]{m.engine.declared}).MutateBeforeSave(hook)
 
 	return m
 }
@@ -202,7 +215,7 @@ func (m *RelationManager[O, R, U]) MutateBeforeSave(hook func(ctx context.Contex
 // create modal created, or none for nil, in place of the panel's
 // "Created".
 func (m *RelationManager[O, R, U]) CreatedNotificationFunc(notification func(ctx context.Context, record *R) (*Notification, error)) *RelationManager[O, R, U] {
-	m.declared.CreatedNotificationFunc(notification)
+	(&Resource[R, U]{m.engine.declared}).CreatedNotificationFunc(notification)
 
 	return m
 }
@@ -210,7 +223,7 @@ func (m *RelationManager[O, R, U]) CreatedNotificationFunc(notification func(ctx
 // SavedNotificationFunc sets the toast of a record that the manager's edit
 // modal saved, or none for nil, in place of the panel's "Saved".
 func (m *RelationManager[O, R, U]) SavedNotificationFunc(notification func(ctx context.Context, record *R) (*Notification, error)) *RelationManager[O, R, U] {
-	m.declared.SavedNotificationFunc(notification)
+	(&Resource[R, U]{m.engine.declared}).SavedNotificationFunc(notification)
 
 	return m
 }
@@ -220,7 +233,7 @@ func (m *RelationManager[O, R, U]) SavedNotificationFunc(notification func(ctx c
 // hooks don't run on the manager's writes, so an invariant that both keep
 // is the hook of each.
 func (m *RelationManager[O, R, U]) BeforeCreate(hook func(ctx context.Context) error) *RelationManager[O, R, U] {
-	m.declared.BeforeCreate(hook)
+	(&Resource[R, U]{m.engine.declared}).BeforeCreate(hook)
 
 	return m
 }
@@ -228,7 +241,7 @@ func (m *RelationManager[O, R, U]) BeforeCreate(hook func(ctx context.Context) e
 // AfterCreate sets the hook that runs once the manager created a related
 // record, as a resource's AfterCreate does.
 func (m *RelationManager[O, R, U]) AfterCreate(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
-	m.declared.AfterCreate(hook)
+	(&Resource[R, U]{m.engine.declared}).AfterCreate(hook)
 
 	return m
 }
@@ -236,7 +249,7 @@ func (m *RelationManager[O, R, U]) AfterCreate(hook func(ctx context.Context, re
 // BeforeSave sets the hook that runs before the manager saves a related
 // record, as a resource's BeforeSave does.
 func (m *RelationManager[O, R, U]) BeforeSave(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
-	m.declared.BeforeSave(hook)
+	(&Resource[R, U]{m.engine.declared}).BeforeSave(hook)
 
 	return m
 }
@@ -244,7 +257,7 @@ func (m *RelationManager[O, R, U]) BeforeSave(hook func(ctx context.Context, rec
 // AfterSave sets the hook that runs once the manager saved a related
 // record, as a resource's AfterSave does.
 func (m *RelationManager[O, R, U]) AfterSave(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
-	m.declared.AfterSave(hook)
+	(&Resource[R, U]{m.engine.declared}).AfterSave(hook)
 
 	return m
 }
@@ -252,7 +265,7 @@ func (m *RelationManager[O, R, U]) AfterSave(hook func(ctx context.Context, reco
 // BeforeDelete sets the hook that runs before the manager deletes a related
 // record, as a resource's BeforeDelete does.
 func (m *RelationManager[O, R, U]) BeforeDelete(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
-	m.declared.BeforeDelete(hook)
+	(&Resource[R, U]{m.engine.declared}).BeforeDelete(hook)
 
 	return m
 }
@@ -260,7 +273,7 @@ func (m *RelationManager[O, R, U]) BeforeDelete(hook func(ctx context.Context, r
 // AfterDelete sets the hook that runs once the manager deleted a related
 // record, as a resource's AfterDelete does.
 func (m *RelationManager[O, R, U]) AfterDelete(hook func(ctx context.Context, record *R) error) *RelationManager[O, R, U] {
-	m.declared.AfterDelete(hook)
+	(&Resource[R, U]{m.engine.declared}).AfterDelete(hook)
 
 	return m
 }
@@ -270,7 +283,7 @@ func (m *RelationManager[O, R, U]) AfterDelete(hook func(ctx context.Context, re
 // belongs_to_many relation and action.NewAssociateAction() for a has_many
 // one.
 func (m *RelationManager[O, R, U]) HeaderActions(items ...action.Item) *RelationManager[O, R, U] {
-	m.header, m.headerDeclared = items, true
+	m.engine.header, m.engine.headerDeclared = items, true
 
 	return m
 }
@@ -282,7 +295,7 @@ func (m *RelationManager[O, R, U]) HeaderActions(items ...action.Item) *Relation
 // policy. action.NewExportAction() places it in a header of the manager's
 // own.
 func (m *RelationManager[O, R, U]) Export[E ExportSchema](build func(p *R) E) *RelationManager[O, R, U] {
-	m.declared.Export(build)
+	(&Resource[R, U]{m.engine.declared}).Export(build)
 
 	return m
 }
@@ -294,7 +307,7 @@ func (m *RelationManager[O, R, U]) Export[E ExportSchema](build func(p *R) E) *R
 // Create, and action.NewImportAction() places it in a header of the
 // manager's own.
 func (m *RelationManager[O, R, U]) Import[I ImportSchema](build func(p *R) I) *RelationManager[O, R, U] {
-	m.declared.Import(build)
+	(&Resource[R, U]{m.engine.declared}).Import(build)
 
 	return m
 }
@@ -306,7 +319,7 @@ func (m *RelationManager[O, R, U]) Import[I ImportSchema](build func(p *R) I) *R
 // action that changes the record needs the related policy's Update beside
 // its own Authorize.
 func (m *RelationManager[O, R, U]) RecordActions(items ...action.Item) *RelationManager[O, R, U] {
-	m.declared.RecordActions(items...)
+	(&Resource[R, U]{m.engine.declared}).RecordActions(items...)
 
 	return m
 }
@@ -314,32 +327,36 @@ func (m *RelationManager[O, R, U]) RecordActions(items ...action.Item) *Relation
 // ToolbarActions sets the bulk actions of the manager's toolbar, by default
 // none.
 func (m *RelationManager[O, R, U]) ToolbarActions(items ...action.Item) *RelationManager[O, R, U] {
-	m.declared.ToolbarActions(items...)
+	(&Resource[R, U]{m.engine.declared}).ToolbarActions(items...)
 
 	return m
 }
 
 func (m *RelationManager[O, R, U]) registered() []registeredManager {
+	return m.engine.registered()
+}
+
+func (m *relationManager) registered() []registeredManager {
 	return []registeredManager{{manager: m}}
 }
 
-func (m *RelationManager[O, R, U]) name() string {
+func (m *relationManager) name() string {
 	return m.resolved.Name
 }
 
-func (m *RelationManager[O, R, U]) ownerModel() reflect.Type {
-	return reflect.TypeFor[O]()
+func (m *relationManager) ownerModel() reflect.Type {
+	return m.owner.Type()
 }
 
-func (m *RelationManager[O, R, U]) relatedModel() reflect.Type {
-	return reflect.TypeFor[R]()
+func (m *relationManager) relatedModel() reflect.Type {
+	return m.of.Type()
 }
 
-func (m *RelationManager[O, R, U]) user() reflect.Type {
-	return reflect.TypeFor[U]()
+func (m *relationManager) user() reflect.Type {
+	return m.declared.users.Type()
 }
 
-func (m *RelationManager[O, R, U]) tab(ctx context.Context) schema.RelationManagerTab {
+func (m *relationManager) tab(ctx context.Context) schema.RelationManagerTab {
 	label := m.title
 	if m.titleKey != nil {
 		label = m.titleKey.Message(ctx)
@@ -351,31 +368,27 @@ func (m *RelationManager[O, R, U]) tab(ctx context.Context) schema.RelationManag
 	return schema.RelationManagerTab{Name: m.resolved.Name, Label: label, Icon: m.icon}
 }
 
-func (m *RelationManager[O, R, U]) isEager() bool {
+func (m *relationManager) isEager() bool {
 	return m.eager
 }
 
-func (m *RelationManager[O, R, U]) hasBadge() bool {
+func (m *relationManager) hasBadge() bool {
 	return m.badge != nil
 }
 
-func (m *RelationManager[O, R, U]) hasVisibility() bool {
-	return m.visible != nil
+func (m *relationManager) isVisibleFor(owner any) bool {
+	return m.visible == nil || m.visible(owner)
 }
 
-func (m *RelationManager[O, R, U]) isVisibleFor(owner any) bool {
-	return m.visible == nil || m.visible(owner.(*O))
+func (m *relationManager) badgeFor(ctx context.Context, owner any) (*schema.NavigationBadge, error) {
+	return m.badge(ctx, owner)
 }
 
-func (m *RelationManager[O, R, U]) badgeFor(ctx context.Context, owner any) (*schema.NavigationBadge, error) {
-	return m.badge(ctx, owner.(*O))
-}
-
-func (m *RelationManager[O, R, U]) headerActions() []bind.ActionItem {
+func (m *relationManager) headerActions() []bind.ActionItem {
 	return m.headerSet
 }
 
-func (m *RelationManager[O, R, U]) resolve() error {
+func (m *relationManager) resolve() error {
 	if m.booted {
 		return m.bootErr
 	}
@@ -385,9 +398,9 @@ func (m *RelationManager[O, R, U]) resolve() error {
 	return m.bootErr
 }
 
-func (m *RelationManager[O, R, U]) resolveOnce() []error {
-	probe, owner := bind.NewProbe[O]()
-	relation, err := probe.Relation(m.relation(owner))
+func (m *relationManager) resolveOnce() []error {
+	probe := bind.ProbeOf(m.owner.New())
+	relation, err := probe.Relation(m.relation(probe.Value()))
 	if err != nil {
 		return []error{err}
 	}
@@ -397,17 +410,16 @@ func (m *RelationManager[O, R, U]) resolveOnce() []error {
 	}
 	var problems []error
 	if relation.Kind != "belongs_to_many" {
-		ownerFields, relatedFields := db.Fields(reflect.TypeFor[O]()), db.Fields(reflect.TypeFor[R]())
+		ownerFields, relatedFields := db.Fields(m.owner.Type()), db.Fields(m.of.Type())
 		local := slices.IndexFunc(ownerFields, func(f db.Field) bool { return f.Column == relation.LocalKey })
 		foreign := slices.IndexFunc(relatedFields, func(f db.Field) bool { return f.Column == relation.ForeignKey })
 		if local < 0 || foreign < 0 {
-			return []error{fmt.Errorf("its %s relation's keys, %s of %s and %s of %s, aren't both columns: name them with the tag's local_key and foreign_key", relation.Name, relation.LocalKey, reflect.TypeFor[O]().Name(), relation.ForeignKey, reflect.TypeFor[R]().Name())}
+			return []error{fmt.Errorf("its %s relation's keys, %s of %s and %s of %s, aren't both columns: name them with the tag's local_key and foreign_key", relation.Name, relation.LocalKey, m.owner.Type().Name(), relation.ForeignKey, m.of.Type().Name())}
 		}
 		m.localKey, m.foreign = ownerFields[local].Index, relatedFields[foreign].Index
-		m.nullable = reflect.TypeFor[R]().FieldByIndex(m.foreign).Type.Kind() == reflect.Pointer
+		m.nullable = m.of.Type().FieldByIndex(m.foreign).Type.Kind() == reflect.Pointer
 	}
-	recordProbe, _ := bind.NewProbe[R]()
-	target := bind.ActionTarget{Probe: recordProbe, Model: reflect.TypeFor[R](), User: reflect.TypeFor[U]()}
+	target := bind.ActionTarget{Probe: bind.ProbeOf(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
 	m.headerSet, m.pickers = nil, map[string]bind.Records{}
 	seen := map[string]bool{}
 	header := m.header
@@ -432,8 +444,8 @@ func (m *RelationManager[O, R, U]) resolveOnce() []error {
 		seen[name] = true
 		switch action.Builtin {
 		case bind.BuiltinCreate:
-			if write, ok := action.Create.(func(context.Context, *R) (*R, error)); ok {
-				m.declared.createRecord = write
+			if action.Create != nil {
+				m.declared.createRecord = action.Create
 			}
 		case bind.BuiltinExport:
 			if m.declared.exporter == nil {
@@ -473,7 +485,7 @@ func (m *RelationManager[O, R, U]) resolveOnce() []error {
 	return problems
 }
 
-func (m *RelationManager[O, R, U]) defaultTransfers() []action.Item {
+func (m *relationManager) defaultTransfers() []action.Item {
 	var items []action.Item
 	if m.declared.exporter != nil {
 		items = append(items, builtinItem(bind.BuiltinExport))
@@ -491,23 +503,15 @@ func (b builtinItem) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: bind.NewBuiltinAction(bind.Builtin(b), bind.ActionPage)}, nil
 }
 
-func (m *RelationManager[O, R, U]) unbound(related anyResource) anyResource {
-	resource, ok := related.(*Resource[R, U])
-	if !ok {
-		return nil
-	}
-	if inner, ok := m.bound[resource]; ok {
-		return inner
-	}
-
-	return nil
+func (m *relationManager) unbound(related *resource) *resource {
+	return m.bound[related]
 }
 
-func (m *RelationManager[O, R, U]) hasTransfers() bool {
+func (m *relationManager) hasTransfers() bool {
 	return m.declared.exporter != nil || m.declared.importer != nil
 }
 
-func (m *RelationManager[O, R, U]) transferDisks() [][2]string {
+func (m *relationManager) transferDisks() [][2]string {
 	var disks [][2]string
 	for _, inner := range m.bound {
 		if inner.export != nil && inner.export.Disk != "" {
@@ -523,9 +527,8 @@ func (m *RelationManager[O, R, U]) transferDisks() [][2]string {
 }
 
 // The checks that depend on the relation read the actions bound over R.
-func (m *RelationManager[O, R, U]) rowActions() []*bind.Action {
-	probe, _ := bind.NewProbe[R]()
-	target := bind.ActionTarget{Probe: probe, Model: reflect.TypeFor[R](), User: reflect.TypeFor[U]()}
+func (m *relationManager) rowActions() []*bind.Action {
+	target := bind.ActionTarget{Probe: bind.ProbeOf(m.of.New()), Model: m.of.Type(), User: m.declared.users.Type()}
 	var actions []*bind.Action
 	for _, place := range []actionPlace{placeRecord, placeToolbar} {
 		if !m.declared.actions.set[place] {
@@ -542,7 +545,7 @@ func (m *RelationManager[O, R, U]) rowActions() []*bind.Action {
 }
 
 // Attach and Detach need a belongs_to_many, Associate and Dissociate a has_one or a has_many whose key may be NULL.
-func (m *RelationManager[O, R, U]) linkProblem(builtin bind.Builtin) error {
+func (m *relationManager) linkProblem(builtin bind.Builtin) error {
 	relation := m.resolved
 	switch builtin {
 	case bind.BuiltinAttach, bind.BuiltinDetach:
@@ -554,51 +557,47 @@ func (m *RelationManager[O, R, U]) linkProblem(builtin bind.Builtin) error {
 			return fmt.Errorf("its %s action sets a foreign key, which the %s relation, a %s, has none of: use action.New%sAction", builtin, relation.Name, relation.Kind, map[bind.Builtin]string{bind.BuiltinAssociate: "Attach", bind.BuiltinDissociate: "Detach"}[builtin])
 		}
 		if builtin == bind.BuiltinDissociate && !m.nullable {
-			return fmt.Errorf("it can't dissociate a record: its foreign key %s holds no NULL. Make %s's field a pointer, or remove action.NewDissociateAction and action.NewDissociateBulkAction", m.resolved.ForeignKey, reflect.TypeFor[R]().Name())
+			return fmt.Errorf("it can't dissociate a record: its foreign key %s holds no NULL. Make %s's field a pointer, or remove action.NewDissociateAction and action.NewDissociateBulkAction", m.resolved.ForeignKey, m.of.Type().Name())
 		}
 	}
 
 	return nil
 }
 
-func (m *RelationManager[O, R, U]) picker(picked *bind.Picker) (bind.Records, error) {
+func (m *relationManager) picker(picked *bind.Picker) (bind.Records, error) {
 	if m.declared.title == nil {
 		return bind.Records{}, fmt.Errorf("it picks records by their title: name the column with the manager's RecordTitleAttribute")
 	}
-	probe, p := bind.NewProbe[R]()
-	field, err := m.declared.title(probe, p)
+	field, err := m.declared.title(bind.ProbeOf(m.of.New()))
 	if err != nil {
 		return bind.Records{}, fmt.Errorf("its record title attribute: %w", err)
 	}
 	title := field.Column
-	choices := bind.Choices[R]{Title: title, Search: picked.SearchColumns}
+	choices := bind.Choices{Model: m.of, Title: title, Search: picked.SearchColumns}
 	if picked.Narrow != nil {
-		if picked.Related != reflect.TypeFor[R]() {
-			return bind.Records{}, fmt.Errorf("its QueryFunc narrows a query of %s, but the manager's records are %s", picked.Related, reflect.TypeFor[R]())
+		if picked.Related != m.of.Type() {
+			return bind.Records{}, fmt.Errorf("its QueryFunc narrows a query of %s, but the manager's records are %s", picked.Related, m.of.Type())
 		}
-		if picked.User != reflect.TypeFor[U]() {
-			return bind.Records{}, fmt.Errorf("its QueryFunc narrows the records for a *%s, but the panel's users are %s", picked.User.Name(), reflect.TypeFor[U]().Name())
+		if picked.User != m.declared.users.Type() {
+			return bind.Records{}, fmt.Errorf("its QueryFunc narrows the records for a *%s, but the panel's users are %s", picked.User.Name(), m.declared.users.Type().Name())
 		}
-		choices.Narrow = func(ctx context.Context, query *model.Builder[R]) *model.Builder[R] {
-			return picked.Narrow(ctx, query).(*model.Builder[R])
-		}
+		choices.Narrow = picked.Narrow
 	}
 
 	return bind.NewRecords(choices)
 }
 
-func (m *RelationManager[O, R, U]) boot(related anyResource) error {
+func (m *relationManager) boot(related *resource) error {
 	if err := m.resolve(); err != nil {
 		return err
 	}
-	resource, ok := related.(*Resource[R, U])
-	if !ok {
-		return fmt.Errorf("its related records' resource, %s, isn't a halogen.Resource[%s, %s], whose policy and scope the manager keeps to", related.Labels().Slug, reflect.TypeFor[R]().Name(), reflect.TypeFor[U]().Name())
+	if related.model != m.of || related.users != m.declared.users {
+		return fmt.Errorf("its related records' resource, %s, isn't a halogen.Resource[%s, %s], whose policy and scope the manager keeps to", related.Labels().Slug, m.of.Type().Name(), m.declared.users.Type().Name())
 	}
-	if _, ok := m.bound[resource]; ok {
+	if _, ok := m.bound[related]; ok {
 		return nil
 	}
-	labels := resource.labels
+	labels := related.labels
 	for _, item := range m.headerSet {
 		// A Create whose definition sets no label says "New <model label>",
 		// in the request's locale.
@@ -609,11 +608,11 @@ func (m *RelationManager[O, R, U]) boot(related anyResource) error {
 		}
 	}
 	inner := *m.declared
-	inner.labels, inner.activitySource = resource.labels, resource
-	inner.policy, inner.trash = resource.policy, resource.trash
-	inner.query, inner.parentKeys = resource.query, resource.parentKeys
-	inner.owner, inner.shared = resource.owner, resource.shared
-	inner.version, inner.withoutVersionCheck = resource.version, resource.withoutVersionCheck
+	inner.labels, inner.activitySource = related.labels, related
+	inner.policy, inner.trash = related.policy, related.trash
+	inner.query, inner.parentKeys = related.query, related.parentKeys
+	inner.owner, inner.shared = related.owner, related.shared
+	inner.version, inner.withoutVersionCheck = related.version, related.withoutVersionCheck
 	inner.booted, inner.bootErr, inner.managed = false, nil, true
 	if err := inner.boot(); err != nil {
 		return err
@@ -628,62 +627,61 @@ func (m *RelationManager[O, R, U]) boot(related anyResource) error {
 	if err := errors.Join(problems...); err != nil {
 		return err
 	}
-	m.bound[resource] = &inner
+	m.bound[related] = &inner
 
 	return nil
 }
 
-func (m *RelationManager[O, R, U]) bind(related anyResource, owner any) (anyResource, error) {
-	inner, ok := m.bound[related.(*Resource[R, U])]
+func (m *relationManager) bind(related *resource, owner any) (*resource, error) {
+	inner, ok := m.bound[related]
 	if !ok {
 		return nil, fmt.Errorf("halogen: the %s relation manager isn't booted with the %s resource", m.resolved.Name, related.Labels().Slug)
 	}
 	bound := *inner
-	bound.relation = m.binding(owner.(*O))
+	bound.relation = m.binding(owner)
 
 	return &bound, nil
 }
 
-func (m *RelationManager[O, R, U]) binding(owner *O) *relationBinding[R] {
+func (m *relationManager) binding(owner any) *relationBinding {
 	name := m.resolved.Name
-	binding := &relationBinding[R]{
-		related: func() *model.Builder[R] { return model.Related[R](owner, name) },
+	binding := &relationBinding{
+		related: func() rows.Rows { return m.related(owner, name) },
 		pickers: m.pickers,
 	}
 	switch m.resolved.Kind {
 	case "has_one", "has_many":
 		local := reflect.ValueOf(owner).Elem().FieldByIndex(m.localKey).Interface()
 		foreign := m.resolved.ForeignKey
-		binding.fill = func(record *R) error {
+		binding.fill = func(record any) error {
 			return setField(reflect.ValueOf(record).Elem().FieldByIndex(m.foreign), local)
 		}
-		binding.associate = func(ctx context.Context, record *R) error {
-			return model.Update(ctx, record, db.Values{foreign: local})
+		binding.associate = func(ctx context.Context, record any) error {
+			return m.of.Update(ctx, record, db.Values{foreign: local})
 		}
-		binding.dissociate = func(ctx context.Context, record *R) error {
-			return model.Update(ctx, record, db.Values{foreign: nil})
+		binding.dissociate = func(ctx context.Context, record any) error {
+			return m.of.Update(ctx, record, db.Values{foreign: nil})
 		}
 	case "belongs_to_many":
 		binding.created = func(ctx context.Context, key any) error {
-			return model.AttachTo(ctx, owner, name, key)
+			return m.owner.AttachTo(ctx, owner, name, key)
 		}
 		binding.attach = binding.created
 		binding.detach = func(ctx context.Context, key any) error {
-			_, err := model.DetachFrom(ctx, owner, name, key)
-			return err
+			return m.owner.DetachFrom(ctx, owner, name, key)
 		}
 	}
 
 	return binding
 }
 
-type relationBinding[M any] struct {
-	related func() *model.Builder[M]
+type relationBinding struct {
+	related func() rows.Rows
 	// Runs before a create inserts the record, and created after it.
-	fill                  func(record *M) error
+	fill                  func(record any) error
 	created               func(ctx context.Context, key any) error
 	attach, detach        func(ctx context.Context, key any) error
-	associate, dissociate func(ctx context.Context, record *M) error
+	associate, dissociate func(ctx context.Context, record any) error
 	pickers               map[string]bind.Records
 	// Its export's and import's routes and files name it.
 	at origin
@@ -731,30 +729,8 @@ type RelationManagerItem interface {
 }
 
 type registeredManager struct {
-	manager relationManaging
+	manager *relationManager
 	group   *RelationGroup
-}
-
-type relationManaging interface {
-	RelationManagerItem
-	name() string
-	ownerModel() reflect.Type
-	relatedModel() reflect.Type
-	user() reflect.Type
-	tab(ctx context.Context) schema.RelationManagerTab
-	isEager() bool
-	hasBadge() bool
-	hasVisibility() bool
-	isVisibleFor(owner any) bool
-	badgeFor(ctx context.Context, owner any) (*schema.NavigationBadge, error)
-	headerActions() []bind.ActionItem
-	resolve() error
-	boot(related anyResource) error
-	unbound(related anyResource) anyResource
-	bind(related anyResource, owner any) (anyResource, error)
-	hasTransfers() bool
-	transferDisks() [][2]string
-	importsRecords() bool
 }
 
 // RelationManagers sets the relation managers under the resource's edit and
@@ -762,9 +738,9 @@ type relationManaging interface {
 // relation, such as ?relation=posts, opens. A *RelationGroup puts several in
 // one tab.
 func (r *Resource[M, U]) RelationManagers(items ...RelationManagerItem) *Resource[M, U] {
-	r.managers = nil
+	r.engine.managers = nil
 	for _, item := range items {
-		r.managers = append(r.managers, item.registered()...)
+		r.engine.managers = append(r.engine.managers, item.registered()...)
 	}
 
 	return r
@@ -773,30 +749,30 @@ func (r *Resource[M, U]) RelationManagers(items ...RelationManagerItem) *Resourc
 // CombineRelationManagersWithFormTabs shows the record's form as the first
 // of the managers' tabs, in one row.
 func (r *Resource[M, U]) CombineRelationManagersWithFormTabs() *Resource[M, U] {
-	r.combineManagers = true
+	r.engine.combineManagers = true
 
 	return r
 }
 
-func (r *Resource[M, U]) relationManagers() []registeredManager {
+func (r *resource) relationManagers() []registeredManager {
 	return r.withRelationPages(r.managers)
 }
 
-func (r *Resource[M, U]) isCombinedWithFormTabs() bool {
+func (r *resource) isCombinedWithFormTabs() bool {
 	return r.combineManagers
 }
 
-func (r *Resource[M, U]) managerProblems() []error {
+func (r *resource) managerProblems() []error {
 	var problems []error
 	names := map[string]bool{}
 	for _, entry := range r.relationManagers() {
 		manager := entry.manager
-		if manager.ownerModel() != reflect.TypeFor[M]() {
-			problems = append(problems, fmt.Errorf("a relation manager of %s's relation is among its managers, which are %s's", manager.ownerModel().Name(), reflect.TypeFor[M]().Name()))
+		if manager.ownerModel() != r.model.Type() {
+			problems = append(problems, fmt.Errorf("a relation manager of %s's relation is among its managers, which are %s's", manager.ownerModel().Name(), r.model.Type().Name()))
 			continue
 		}
-		if manager.user() != reflect.TypeFor[U]() {
-			problems = append(problems, fmt.Errorf("a relation manager is for the users of type %s, but the resource's are %s", manager.user().Name(), reflect.TypeFor[U]().Name()))
+		if manager.user() != r.users.Type() {
+			problems = append(problems, fmt.Errorf("a relation manager is for the users of type %s, but the resource's are %s", manager.user().Name(), r.users.Type().Name()))
 			continue
 		}
 		if err := manager.resolve(); err != nil {
@@ -813,7 +789,7 @@ func (r *Resource[M, U]) managerProblems() []error {
 }
 
 // A record that the owner is related to already is left out, unless the action allows duplicates.
-func (r *Resource[M, U]) linkBase(ctx context.Context, action *bind.Action) *model.Builder[M] {
+func (r *resource) linkBase(ctx context.Context, action *bind.Action) rows.Rows {
 	base := r.untrashed(r.scope(ctx))
 	if !action.Picker.AllowDuplicates {
 		base = base.WhereNotIn(r.keyColumn, r.relation.related().Select(r.keyColumn))
@@ -822,13 +798,13 @@ func (r *Resource[M, U]) linkBase(ctx context.Context, action *bind.Action) *mod
 	return base
 }
 
-func (r *Resource[M, U]) linkable(ctx context.Context, action *bind.Action, search string) ([]schema.SelectOption, error) {
+func (r *resource) linkable(ctx context.Context, action *bind.Action, search string) ([]schema.SelectOption, error) {
 	records := r.relation.pickers[action.Schema.Name]
 
 	return records.Options(ctx, bind.OptionsQuery{Base: r.linkBase(ctx, action), Search: search})
 }
 
-func (r *Resource[M, U]) lockLinkable(ctx context.Context, action *bind.Action, key string) (any, error) {
+func (r *resource) lockLinkable(ctx context.Context, action *bind.Action, key string) (any, error) {
 	records := r.relation.pickers[action.Schema.Name]
 	keys, err := records.Parse([]string{key})
 	if err != nil {
@@ -849,10 +825,10 @@ func (r *Resource[M, U]) lockLinkable(ctx context.Context, action *bind.Action, 
 		return nil, err
 	}
 
-	return &record, nil
+	return record, nil
 }
 
-func (r *Resource[M, U]) linkRecord(ctx context.Context, builtin bind.Builtin, record any) error {
+func (r *resource) linkRecord(ctx context.Context, builtin bind.Builtin, record any) error {
 	switch builtin {
 	case bind.BuiltinAttach:
 		key, err := model.RouteKey(record, r.keyColumn)
@@ -861,14 +837,14 @@ func (r *Resource[M, U]) linkRecord(ctx context.Context, builtin bind.Builtin, r
 		}
 		return r.relation.attach(ctx, key)
 	case bind.BuiltinAssociate:
-		return r.relation.associate(ctx, record.(*M))
+		return r.relation.associate(ctx, record)
 	}
 
 	return fmt.Errorf("halogen: %s links no record", builtin)
 }
 
 // The record itself stays.
-func (r *Resource[M, U]) unlink(ctx context.Context, builtin bind.Builtin, record any) error {
+func (r *resource) unlink(ctx context.Context, builtin bind.Builtin, record any) error {
 	switch builtin {
 	case bind.BuiltinDetach:
 		key, err := model.RouteKey(record, r.keyColumn)
@@ -877,7 +853,7 @@ func (r *Resource[M, U]) unlink(ctx context.Context, builtin bind.Builtin, recor
 		}
 		return r.relation.detach(ctx, key)
 	case bind.BuiltinDissociate:
-		return r.relation.dissociate(ctx, record.(*M))
+		return r.relation.dissociate(ctx, record)
 	}
 
 	return fmt.Errorf("halogen: %s unlinks no record", builtin)

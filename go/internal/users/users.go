@@ -18,11 +18,14 @@ import (
 	"halogenhq.dev/halogen/internal/rows"
 )
 
-// As returns the *U that user holds, nil for a guest.
+// As returns the *U that user holds, nil for a guest. It panics on a user of
+// another type, which is no guest.
 func As[U any](user auth.Authenticatable) *U {
-	typed, _ := any(user).(*U)
+	if user == nil {
+		return nil
+	}
 
-	return typed
+	return any(user).(*U)
 }
 
 // Held returns user as the engine holds it: a nil *U is no user.

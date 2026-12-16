@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/pages"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -23,7 +24,7 @@ import (
 // run on no record, at POST {panel}/{slug}/actions/{action}, under the
 // page's ability and each action's own.
 func (pg *Page[D, U]) HeaderActions(items ...action.Item) *Page[D, U] {
-	pg.headerActions = items
+	pg.engine.headerActions = items
 
 	return pg
 }
@@ -31,7 +32,7 @@ func (pg *Page[D, U]) HeaderActions(items ...action.Item) *Page[D, U] {
 // HeadingFunc sets the page's heading for the user and the data that its
 // mount gave them, nil without one, in place of its title.
 func (pg *Page[D, U]) HeadingFunc(heading func(user *U, data *D) string) *Page[D, U] {
-	pg.heading = func(_ context.Context, user *U, data *D) string { return heading(user, data) }
+	pg.engine.heading = func(ctx context.Context, data any) string { return heading(auth.User[U](ctx), rows.As[D](data)) }
 
 	return pg
 }
@@ -39,7 +40,7 @@ func (pg *Page[D, U]) HeadingFunc(heading func(user *U, data *D) string) *Page[D
 // SubheadingFunc sets the line under the page's heading for the user and
 // the data that its mount gave them, nil without one, or none for "".
 func (pg *Page[D, U]) SubheadingFunc(subheading func(user *U, data *D) string) *Page[D, U] {
-	pg.subheadingFunc = subheading
+	pg.engine.subheadingFunc = func(ctx context.Context, data any) string { return subheading(auth.User[U](ctx), rows.As[D](data)) }
 
 	return pg
 }
@@ -48,7 +49,7 @@ func (pg *Page[D, U]) SubheadingFunc(subheading func(user *U, data *D) string) *
 // and the data that its mount gave them, nil without one, or the page's
 // SubmitLabel for "".
 func (pg *Page[D, U]) SubmitLabelFunc(label func(user *U, data *D) string) *Page[D, U] {
-	pg.submitLabelFunc = label
+	pg.engine.submitLabelFunc = func(ctx context.Context, data any) string { return label(auth.User[U](ctx), rows.As[D](data)) }
 
 	return pg
 }
@@ -56,7 +57,7 @@ func (pg *Page[D, U]) SubmitLabelFunc(label func(user *U, data *D) string) *Page
 // HeaderWidgets places widgets above the page's form, each under its own
 // VisibleFor.
 func (pg *Page[D, U]) HeaderWidgets(widgets ...WidgetItem) *Page[D, U] {
-	pg.widgets[0] = widgets
+	pg.engine.widgets[0] = widgets
 
 	return pg
 }
@@ -64,15 +65,14 @@ func (pg *Page[D, U]) HeaderWidgets(widgets ...WidgetItem) *Page[D, U] {
 // FooterWidgets places widgets below the page's form, as HeaderWidgets
 // places them above.
 func (pg *Page[D, U]) FooterWidgets(widgets ...WidgetItem) *Page[D, U] {
-	pg.widgets[1] = widgets
+	pg.engine.widgets[1] = widgets
 
 	return pg
 }
 
-func (pg *Page[D, U]) bootParts(form bind.Form) []error {
-	user := reflect.TypeFor[U]()
+func (pg *schemaPage) bootParts(form bind.Form) []error {
 	var problems []error
-	bound, actionProblems := bindHeaderActions(pg.headerActions, user)
+	bound, actionProblems := bindHeaderActions(pg.headerActions, pg.user)
 	pg.boundHeader, problems = bound, append(problems, actionProblems...)
 	pg.formActions = form.Actions
 	names := map[string]bool{}
@@ -84,8 +84,8 @@ func (pg *Page[D, U]) bootParts(form bind.Form) []error {
 			problems = append(problems, fmt.Errorf("its form has the %s form action twice: show it once", action.Schema.Name))
 		}
 		names[action.Schema.Name] = true
-		if action.User != nil && action.User != user {
-			problems = append(problems, fmt.Errorf("its form's %s action takes the user type %s, but the panel's is %s", action.Schema.Name, action.User, user))
+		if action.User != nil && action.User != pg.user {
+			problems = append(problems, fmt.Errorf("its form's %s action takes the user type %s, but the panel's is %s", action.Schema.Name, action.User, pg.user))
 		}
 	}
 	// A page without a submit shows its form read-only, which sends no
@@ -100,7 +100,7 @@ func (pg *Page[D, U]) bootParts(form bind.Form) []error {
 			}
 		}
 	}
-	target := bind.WidgetTarget{User: user, Filters: reflect.TypeFor[struct{}]()}
+	target := bind.WidgetTarget{User: pg.user, Filters: reflect.TypeFor[struct{}]()}
 	for i, place := range []string{"header widget", "footer widget"} {
 		widgets, widgetProblems := bindWidgets(pg.widgets[i], target, place)
 		pg.boundWidgets[i], problems = widgets, append(problems, widgetProblems...)
@@ -122,7 +122,7 @@ func (pg *Page[D, U]) bootParts(form bind.Form) []error {
 	return problems
 }
 
-func (pg *Page[D, U]) partRoutes(p *panel, route *routing.Router) {
+func (pg *schemaPage) partRoutes(p *panel, route *routing.Router) {
 	path, name := "/"+pg.path(), dotted(pg.path())
 	precognitive(route).Post(path+"/actions/{action}", func(r *web.Request) *web.Response {
 		if err := pg.allows(r); err != nil {
@@ -137,11 +137,11 @@ func (pg *Page[D, U]) partRoutes(p *panel, route *routing.Router) {
 	reading(route).Post(path+"/form-state", pg.formState).Name(name + ".form-state").Middleware(precognitionThrottle)
 }
 
-func (pg *Page[D, U]) submitter(ctx context.Context) (schema.Operation, error) {
+func (pg *schemaPage) submitter(ctx context.Context) (schema.Operation, error) {
 	if err := pg.allows(ctx); err != nil {
 		return "", err
 	}
-	if err := authorizeWith(ctx, pg.submitAccess); err != nil {
+	if err := pg.maySubmit(ctx); err != nil {
 		return "", err
 	}
 	data, err := pg.mounted(ctx)
@@ -152,7 +152,7 @@ func (pg *Page[D, U]) submitter(ctx context.Context) (schema.Operation, error) {
 	return pg.operation(data != nil, true), nil
 }
 
-func (pg *Page[D, U]) formAction(p *panel, r *web.Request) *web.Response {
+func (pg *schemaPage) formAction(p *panel, r *web.Request) *web.Response {
 	operation, err := pg.submitter(r)
 	if err != nil {
 		return web.Fail(err)
@@ -200,7 +200,7 @@ func (pg *Page[D, U]) formAction(p *panel, r *web.Request) *web.Response {
 }
 
 // The route shares Precognition's throttle.
-func (pg *Page[D, U]) formState(r *web.Request) *web.Response {
+func (pg *schemaPage) formState(r *web.Request) *web.Response {
 	operation, err := pg.submitter(r)
 	if err != nil {
 		return web.Fail(err)
@@ -221,7 +221,7 @@ func (pg *Page[D, U]) formState(r *web.Request) *web.Response {
 	return web.JSON(patch)
 }
 
-func (pg *Page[D, U]) reach(ctx context.Context, operation schema.Operation) (reach, error) {
+func (pg *schemaPage) reach(ctx context.Context, operation schema.Operation) (reach, error) {
 	access, err := bind.ResolveAccess(ctx, pg.inputs)
 	if err != nil {
 		return reach{}, err
@@ -230,7 +230,7 @@ func (pg *Page[D, U]) reach(ctx context.Context, operation schema.Operation) (re
 	return reach{inputs: pg.inputs, access: access, operation: operation}, nil
 }
 
-func (pg *Page[D, U]) formActionStates(r *web.Request, operation schema.Operation) (map[string]schema.RecordActionState, error) {
+func (pg *schemaPage) formActionStates(r *web.Request, operation schema.Operation) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
 	if operation == schema.OperationView {
 		return states, nil
@@ -267,18 +267,18 @@ func (pg *Page[D, U]) formActionStates(r *web.Request, operation schema.Operatio
 	return states, nil
 }
 
-func (pg *Page[D, U]) showParts(p *panel, r *web.Request, data *D, operation schema.Operation, props *pages.PagesShow) (inertia.Props, error) {
-	user, page := auth.User[U](r), &props.Page
+func (pg *schemaPage) showParts(p *panel, r *web.Request, data any, operation schema.Operation, props *pages.PagesShow) (inertia.Props, error) {
+	page := &props.Page
 	if pg.heading != nil {
-		page.Title = pg.heading(r, user, data)
+		page.Title = pg.heading(r, data)
 	}
 	if pg.subheadingFunc != nil {
-		if subheading := pg.subheadingFunc(user, data); subheading != "" {
+		if subheading := pg.subheadingFunc(r, data); subheading != "" {
 			page.Subheading = &subheading
 		}
 	}
 	if pg.submitLabelFunc != nil {
-		if label := pg.submitLabelFunc(user, data); label != "" {
+		if label := pg.submitLabelFunc(r, data); label != "" {
 			page.SubmitLabel = &label
 		}
 	}

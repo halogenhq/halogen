@@ -666,7 +666,7 @@ func (p *panel) cancelQueuedRun(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-func (r *Resource[M, U]) queuedActions() []string {
+func (r *resource) queuedActions() []string {
 	var names []string
 	for place := range places {
 		for _, action := range bind.Actions(r.actions.bound[place]) {

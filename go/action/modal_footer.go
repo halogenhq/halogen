@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -59,7 +60,7 @@ func bindFooter[M, U, I, P any](footer Footer[M, U, I, P], target bind.ActionTar
 				return modal, err
 			}
 		}
-		fill, err := shownFill(ctx, inputs, footer.Fill(record.(*M), auth.User[U](ctx), parent.(P)))
+		fill, err := shownFill(ctx, inputs, footer.Fill(rows.As[M](record), auth.User[U](ctx), parent.(P)))
 		modal.Fill = fill
 
 		return modal, err

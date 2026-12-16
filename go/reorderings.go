@@ -9,16 +9,15 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/schema"
 )
 
-type reorderHooks[M any] struct {
-	before func(ctx context.Context, records []*M) error
-	after  func(ctx context.Context, records []*M) error
+type reorderHooks struct {
+	before func(ctx context.Context, records []any) error
+	after  func(ctx context.Context, records []any) error
 }
 
 // BeforeReorder sets the hook that runs before a reorder writes any
@@ -26,7 +25,7 @@ type reorderHooks[M any] struct {
 // name them all, inside the reorder's transaction. An error halts the
 // reorder, and nothing is written.
 func (r *Resource[M, U]) BeforeReorder(hook func(ctx context.Context, records []*M) error) *Resource[M, U] {
-	r.reorderHooks.before = hook
+	r.engine.reorderHooks.before = listHookOver(hook)
 
 	return r
 }
@@ -35,18 +34,14 @@ func (r *Resource[M, U]) BeforeReorder(hook func(ctx context.Context, records []
 // and dispatched each change, with the records in their new order, inside
 // the reorder's transaction. An error rolls the reorder back.
 func (r *Resource[M, U]) AfterReorder(hook func(ctx context.Context, records []*M) error) *Resource[M, U] {
-	r.reorderHooks.after = hook
+	r.engine.reorderHooks.after = listHookOver(hook)
 
 	return r
 }
 
-type reorderer interface {
-	reorder(r *web.Request) (changed bool, err error)
-}
-
 // It writes nothing when the scope holds other records than the keys, as when one was added since the list loaded.
-func (r *Resource[M, U]) reorder(req *web.Request) (bool, error) {
-	if err := authorizeWith(req, grantedWith(req, r.ability("reorder", false), r.policy.Reorder)); err != nil {
+func (r *resource) reorder(req *web.Request) (bool, error) {
+	if err := r.asks(req, "reorder", r.policy.reorder, nil); err != nil {
 		return false, err
 	}
 	readOnly, err := r.isTableReadOnly(req)
@@ -87,15 +82,15 @@ func (r *Resource[M, U]) reorder(req *web.Request) (bool, error) {
 			changed = true
 			return nil
 		}
-		byKey := make(map[string]*M, len(found))
-		for i := range found {
-			key, err := r.routeKeyOf(&found[i])
+		byKey := make(map[string]any, len(found))
+		for _, record := range found {
+			key, err := r.routeKeyOf(record)
 			if err != nil {
 				return err
 			}
-			byKey[key] = &found[i]
+			byKey[key] = record
 		}
-		ordered := make([]*M, len(keys))
+		ordered := make([]any, len(keys))
 		for index, key := range keys {
 			record, ok := byKey[key]
 			if !ok {
@@ -123,7 +118,7 @@ func (r *Resource[M, U]) reorder(req *web.Request) (bool, error) {
 }
 
 // No model hooks run, as the order is the list's and not an edit of the record.
-func (r *Resource[M, U]) place(ctx context.Context, record *M, position int64) error {
+func (r *resource) place(ctx context.Context, record any, position int64) error {
 	order := r.list.Reorder
 	current := reflect.ValueOf(record).Elem().FieldByIndex(order.Index)
 	if current.CanInt() && current.Int() == position || current.CanUint() && current.Uint() == uint64(position) {
@@ -133,7 +128,7 @@ func (r *Resource[M, U]) place(ctx context.Context, record *M, position int64) e
 	if err != nil {
 		return err
 	}
-	if _, err := model.Query[M]().Where(r.keyColumn, "=", key).Update(ctx, db.Values{order.Column: position}); err != nil {
+	if _, err := r.model.Query().Where(r.keyColumn, "=", key).Update(ctx, db.Values{order.Column: position}); err != nil {
 		return err
 	}
 	old, err := json.Marshal(current.Interface())
@@ -152,13 +147,9 @@ func (r *Resource[M, U]) place(ctx context.Context, record *M, position int64) e
 }
 
 func (pg *resourcePages) reorderings(r *web.Request) *web.Response {
-	resource, ok := pg.resource.(reorderer)
-	if !ok {
-		return web.Abort(http.StatusNotFound)
-	}
 	ctx, tell := gather(r)
 	defer tell()
-	changed, err := resource.reorder(r.WithContext(ctx))
+	changed, err := pg.resource.reorder(r.WithContext(ctx))
 	if err != nil {
 		return web.Fail(err)
 	}

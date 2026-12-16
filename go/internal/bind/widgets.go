@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"time"
 
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -68,10 +69,9 @@ type WidgetRun struct {
 	TableQuery *schema.TableQuery
 	// Query is the widget's own part of the query string, under its name.
 	Query url.Values
-	// Scope narrows query, a *model.Builder of model, to the records that
-	// the user may reach through the model's resource in the panel, and
-	// keeps it when the panel has none.
-	Scope func(ctx context.Context, model reflect.Type, query any) any
+	// Scope narrows query to the records that the user may reach through its
+	// model's resource in the panel, and keeps it when the panel has none.
+	Scope func(ctx context.Context, query rows.Rows) rows.Rows
 	// Table returns a table widget's data, a schema.TableWidgetData: a page
 	// of the records of model's resource in the panel, which the widget's
 	// own query string asks for, from defaults where it asks for nothing.
@@ -84,9 +84,9 @@ type TableDefaults struct {
 	// Columns are the table's columns that it shows, in order, every one
 	// when nil.
 	Columns []string
-	// Narrow narrows a *model.Builder of the resource's model to the records
-	// that the table lists, nil for all.
-	Narrow func(query any) any
+	// Narrow narrows the resource's query to the records that the table
+	// lists, nil for all.
+	Narrow func(query rows.Rows) rows.Rows
 	// Sort is the sort unless the query string asks for one, nil for the
 	// table's own.
 	Sort *schema.SortLevel

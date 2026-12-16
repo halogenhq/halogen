@@ -20,32 +20,34 @@ import (
 //
 //	halogen.NewSubNavigation[models.Meetup, models.User]().View().Edit().Resource(agendaItems)
 type SubNavigation[M any, U auth.Authenticatable] struct {
-	items []subPage
+	engine *subNavigation
 }
+
+type subNavigation struct{ items []subPage }
 
 type subPage struct {
 	key      string
-	page     anyRecordPage
-	relation relationManaging
-	nested   anyResource
+	page     *recordPage
+	relation *relationManager
+	nested   *resource
 }
 
 // NewSubNavigation returns a sub-navigation of the records of the model M
 // with no pages.
 func NewSubNavigation[M any, U auth.Authenticatable]() *SubNavigation[M, U] {
-	return &SubNavigation[M, U]{}
+	return &SubNavigation[M, U]{&subNavigation{}}
 }
 
 // View lists the record's View page.
 func (s *SubNavigation[M, U]) View() *SubNavigation[M, U] {
-	s.items = append(s.items, subPage{key: "view"})
+	s.engine.items = append(s.engine.items, subPage{key: "view"})
 
 	return s
 }
 
 // Edit lists the record's edit page.
 func (s *SubNavigation[M, U]) Edit() *SubNavigation[M, U] {
-	s.items = append(s.items, subPage{key: "edit"})
+	s.engine.items = append(s.engine.items, subPage{key: "edit"})
 
 	return s
 }
@@ -53,7 +55,7 @@ func (s *SubNavigation[M, U]) Edit() *SubNavigation[M, U] {
 // Page lists the record page page, at its slug under the record, which
 // registers it.
 func (s *SubNavigation[M, U]) Page[D any](page *RecordPage[D, M, U]) *SubNavigation[M, U] {
-	s.items = append(s.items, subPage{key: page.pageSlug(), page: page})
+	s.engine.items = append(s.engine.items, subPage{key: page.engine.slug, page: page.engine})
 
 	return s
 }
@@ -61,7 +63,7 @@ func (s *SubNavigation[M, U]) Page[D any](page *RecordPage[D, M, U]) *SubNavigat
 // Resource lists the list of nested, a resource nested under the record's
 // resource, at its slug under the record, as meetups/6/agenda-items.
 func (s *SubNavigation[M, U]) Resource(nested PanelResource[U]) *SubNavigation[M, U] {
-	s.items = append(s.items, subPage{nested: nested.panelResource(nil)})
+	s.engine.items = append(s.engine.items, subPage{nested: nested.panelResource(nil)})
 
 	return s
 }
@@ -70,16 +72,16 @@ func (s *SubNavigation[M, U]) Resource(nested PanelResource[U]) *SubNavigation[M
 // lists above its content: its View and edit pages, its record pages and
 // its nested resources' lists, in the sub-navigation's order.
 func (r *Resource[M, U]) RecordSubNavigation(navigation *SubNavigation[M, U]) *Resource[M, U] {
-	r.subNavigation = navigation
+	r.engine.subNavigation = navigation.engine
 
 	return r
 }
 
-func (r *Resource[M, U]) recordPages() []anyRecordPage {
+func (r *resource) recordPages() []*recordPage {
 	if r.subNavigation == nil {
 		return nil
 	}
-	var pages []anyRecordPage
+	var pages []*recordPage
 	for _, item := range r.subNavigation.items {
 		if item.page != nil {
 			pages = append(pages, item.page)
@@ -89,7 +91,7 @@ func (r *Resource[M, U]) recordPages() []anyRecordPage {
 	return pages
 }
 
-func (r *Resource[M, U]) subPages() []subPage {
+func (r *resource) subPages() []subPage {
 	if r.subNavigation == nil {
 		return nil
 	}
@@ -97,7 +99,7 @@ func (r *Resource[M, U]) subPages() []subPage {
 	return r.subNavigation.items
 }
 
-func (r *Resource[M, U]) subNavigationProblems() []error {
+func (r *resource) subNavigationProblems() []error {
 	var problems, seen []string
 	var errs []error
 	for _, item := range r.subPages() {
@@ -118,7 +120,7 @@ func (r *Resource[M, U]) subNavigationProblems() []error {
 			}
 		case item.nested != nil:
 			key = item.nested.Labels().Slug
-			if item.nested.parent() != anyResource(r) {
+			if item.nested.parent() != r {
 				problems = append(problems, fmt.Sprintf("its sub-navigation lists the %s resource, which doesn't nest under it: nest it with ParentResource", key))
 			}
 		}
@@ -166,7 +168,7 @@ func (pg *resourcePages) recordSubNavigation(r *web.Request, record any, key, ac
 			if allowed, err = can(schema.RecordAbilityView); allowed && err == nil {
 				allowed, err = sub.page.allowsOn(r, record)
 			}
-			item = schema.SubNavigationItem{Label: sub.page.navigationLabel(r), Icon: sub.page.pageIcon(), URL: base + "/" + sub.key}
+			item = schema.SubNavigationItem{Label: sub.page.navigationLabel(r), Icon: sub.page.navigation.icon, URL: base + "/" + sub.key}
 		case sub.nested != nil:
 			sub.key = sub.nested.Labels().Slug
 			if allowed, err = can(schema.RecordAbilityView); allowed && err == nil {

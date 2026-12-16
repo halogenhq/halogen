@@ -5,68 +5,67 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"maps"
-	"reflect"
 	"slices"
 
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/wire"
 	"halogenhq.dev/halogen/schema"
 )
 
 // Listing is the records of a list in its order, which a page, a count and
 // an export read.
-type Listing[M any] struct {
+type Listing struct {
 	// Capped is whether a search engine found more records than the list
 	// reads.
 	Capped bool
 	// What a page loads of its records, of those that the user may reach.
-	loaded   *model.Builder[M]
-	matching *model.Builder[M]
+	loaded   rows.Rows
+	matching rows.Rows
 	key      string
 	order    []orderTerm
 }
 
-// List returns the records of b, the query of those that the user may reach,
+// List returns the records of q, the query of those that the user may reach,
 // as the list's page reads them for query: loading what its columns show,
 // keeping the records that the searches find and those that its filters and
 // its open tab keep, in the order of its group, then of the sort, or by
 // relevance to a full-text search while it asks for none, and then in the
 // default sort's, then key's, in the direction of the level before it, so
 // that a page holds the same records each time.
-func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery, key string, filtered map[string]*db.Query) (Listing[M], error) {
+func List(ctx context.Context, q rows.Rows, table *Table, query schema.TableQuery, key string, filtered map[string]*db.Query) (Listing, error) {
 	relations := table.Relations()
 	if group, ok := table.OpenGroup(query); ok && group.Related != nil && !slices.Contains(relations, group.Related.Relation) {
 		relations = append(relations, group.Related.Relation)
 	}
 	if len(relations) > 0 {
-		b = b.With(relations...)
+		q = q.With(relations...)
 	}
-	b = WithAggregates(b, table.Aggregates, filtered)
-	matching, capped, err := Searches(ctx, b, table, query)
+	q = WithAggregates(q, table.Aggregates, filtered)
+	matching, capped, err := Searches(ctx, q, table, query)
 	if err != nil {
-		return Listing[M]{}, err
+		return Listing{}, err
 	}
 	if matching, err = Narrow(ctx, matching, table, query); err != nil {
-		return Listing[M]{}, err
+		return Listing{}, err
 	}
 
-	return Listing[M]{Capped: capped, loaded: b, matching: matching, key: key, order: table.order(db.From(ctx).Dialect(), query, key, filtered)}, nil
+	return Listing{Capped: capped, loaded: q, matching: matching, key: key, order: table.order(db.From(ctx).Dialect(), query, key, filtered)}, nil
 }
 
-// Found returns limit of the records of b that search finds in searched's
+// Found returns limit of the records of q that search finds in searched's
 // columns and that narrow keeps, the most relevant to a full-text search
 // first, then in narrow's order, if any, and then the highest key first.
-func Found[M any](ctx context.Context, b *model.Builder[M], searched Searched, search, key string, narrow func(*model.Builder[M]) *model.Builder[M], limit int) ([]M, error) {
-	matching, _, err := Search(ctx, b, searched, search)
+func Found(ctx context.Context, q rows.Rows, searched Searched, search, key string, narrow func(rows.Rows) rows.Rows, limit int) ([]any, error) {
+	matching, _, err := Search(ctx, q, searched, search)
 	if err != nil {
 		return nil, err
 	}
 	order := searched.relevance(db.From(ctx).Dialect(), search)
 	matching = ordered(narrow(ordered(matching, order)), []orderTerm{{column: key, descending: true}})
 
-	return page(ctx, narrow(b), matching, order, key, 0, limit)
+	return page(ctx, narrow(q), matching, order, key, 0, limit)
 }
 
 func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, filtered map[string]*db.Query) []orderTerm {
@@ -99,13 +98,13 @@ func (t *Table) order(d db.Dialect, query schema.TableQuery, key string, filtere
 
 // Ordered returns the listing's query in its order, for a cursor's page,
 // which no full-text search ranks and no related column orders.
-func (l Listing[M]) Ordered() *model.Builder[M] {
+func (l Listing) Ordered() rows.Rows {
 	return ordered(l.matching, l.order)
 }
 
 // Count returns how many records the listing holds, or counts limit of them
 // at most unless it is 0.
-func (l Listing[M]) Count(ctx context.Context, limit int) (int, error) {
+func (l Listing) Count(ctx context.Context, limit int) (int, error) {
 	if limit > 0 {
 		return l.matching.Limit(limit).Count(ctx)
 	}
@@ -115,21 +114,21 @@ func (l Listing[M]) Count(ctx context.Context, limit int) (int, error) {
 
 // Get returns limit of the listing's records at most, after the first offset
 // of them.
-func (l Listing[M]) Get(ctx context.Context, offset, limit int) ([]M, error) {
+func (l Listing) Get(ctx context.Context, offset, limit int) ([]any, error) {
 	return page(ctx, l.loaded, l.Ordered(), l.order, l.key, offset, limit)
 }
 
 // Reverses reports whether the listing also reads from the end of its
 // order, which a function, a group's labels, a count and a full-text
 // search's ranks order one way alone.
-func (l Listing[M]) Reverses() bool {
+func (l Listing) Reverses() bool {
 	_, ok := reversed(l.order)
 
 	return ok
 }
 
 // Window returns the window's records in the listing's order.
-func (l Listing[M]) Window(ctx context.Context, window Window) ([]M, error) {
+func (l Listing) Window(ctx context.Context, window Window) ([]any, error) {
 	if !window.FromEnd {
 		return l.Get(ctx, window.Offset, window.Limit)
 	}
@@ -142,7 +141,7 @@ func (l Listing[M]) Window(ctx context.Context, window Window) ([]M, error) {
 
 // Keys returns the keys of the listing's records, the first limit of them
 // unless it is 0.
-func (l Listing[M]) Keys(ctx context.Context, limit int) ([]any, error) {
+func (l Listing) Keys(ctx context.Context, limit int) ([]any, error) {
 	keys := l.Ordered().Select(l.key)
 	if limit > 0 {
 		keys = keys.Limit(limit)
@@ -150,21 +149,21 @@ func (l Listing[M]) Keys(ctx context.Context, limit int) ([]any, error) {
 
 	keys, _ = joined(keys, l.order)
 
-	return pluckKeys(ctx, keys, TableOf(reflect.TypeFor[M]())+"."+l.key)
+	return pluckKeys(ctx, keys, TableOf(l.matching.Model())+"."+l.key)
 }
 
 // page returns limit of the records of matching, a query in the order of
 // terms, at most, after the first offset of them. Terms that read a join
 // read the page's keys first, and then their records from loaded.
-func page[M any](ctx context.Context, loaded, matching *model.Builder[M], terms []orderTerm, key string, offset, limit int) ([]M, error) {
+func page(ctx context.Context, loaded, matching rows.Rows, terms []orderTerm, key string, offset, limit int) ([]any, error) {
 	window := matching.Offset(offset).Limit(limit)
 	found, joins := joined(window.Select(key), terms)
 	if !joins {
 		return window.Get(ctx)
 	}
-	keys, err := pluckKeys(ctx, found, TableOf(reflect.TypeFor[M]())+"."+key)
+	keys, err := pluckKeys(ctx, found, TableOf(loaded.Model())+"."+key)
 	if err != nil || len(keys) == 0 {
-		return []M{}, err
+		return []any{}, err
 	}
 
 	return loaded.Reorder().WhereIn(key, keys).InOrderOf(key, keys...).Get(ctx)
@@ -182,7 +181,7 @@ func pluckKeys(ctx context.Context, matching *db.Query, key string) ([]any, erro
 }
 
 // WithAggregates leaves calculations that need a trash condition to the page query.
-func WithAggregates[M any](b *model.Builder[M], aggregates []Aggregate, filtered map[string]*db.Query) *model.Builder[M] {
+func WithAggregates(q rows.Rows, aggregates []Aggregate, filtered map[string]*db.Query) rows.Rows {
 	for _, a := range aggregates {
 		if filtered[a.Field.Column] != nil {
 			continue
@@ -190,33 +189,33 @@ func WithAggregates[M any](b *model.Builder[M], aggregates []Aggregate, filtered
 		name := a.Relation.Name
 		switch a.Fn {
 		case "count":
-			b = b.WithCount(name)
+			q = q.WithCount(name)
 		case "exists":
-			b = b.WithExists(name)
+			q = q.WithExists(name)
 		case "sum":
-			b = b.WithSum(name, a.Column)
+			q = q.WithSum(name, a.Column)
 		case "avg":
-			b = b.WithAvg(name, a.Column)
+			q = q.WithAvg(name, a.Column)
 		}
 	}
-	return b
+	return q
 }
 
-// Searches keeps b's records to those that query's search finds in the
+// Searches keeps q's records to those that query's search finds in the
 // table's searchable columns, and those that each of its columns' own
 // searches finds in the column, and reports whether a search engine found
 // more records than the list reads. A column's own search matches the text
 // that the column contains, through a trigram index in Trigram mode.
-func Searches[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery) (*model.Builder[M], bool, error) {
+func Searches(ctx context.Context, q rows.Rows, table *Table, query schema.TableQuery) (rows.Rows, bool, error) {
 	capped := false
 	switch {
 	case query.Search != nil && table.SearchQuery != nil:
-		b = b.Scope(func(b *model.Builder[M]) *model.Builder[M] {
-			return table.SearchQuery.Narrow(ctx, b, *query.Search).(*model.Builder[M])
+		q = q.Scope(func(q rows.Rows) rows.Rows {
+			return table.SearchQuery.Narrow(ctx, q, *query.Search)
 		})
 	case query.Search != nil:
 		var err error
-		if b, capped, err = Search(ctx, b, table.Searched(), *query.Search); err != nil {
+		if q, capped, err = Search(ctx, q, table.Searched(), *query.Search); err != nil {
 			return nil, false, err
 		}
 	}
@@ -228,15 +227,15 @@ func Searches[M any](ctx context.Context, b *model.Builder[M], table *Table, que
 		if table.SearchMode == schema.SearchModeTrigram {
 			searched.Mode = schema.SearchModeTrigram
 		}
-		b = containsSearch(ctx, b, searched, searchTerms(query.SearchColumns[name]))
+		q = containsSearch(ctx, q, searched, searchTerms(query.SearchColumns[name]))
 	}
 
-	return b, capped, nil
+	return q, capped, nil
 }
 
-// Narrow keeps b's records to those that query's filters and its open tab
+// Narrow keeps q's records to those that query's filters and its open tab
 // keep.
-func Narrow[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery) (*model.Builder[M], error) {
+func Narrow(ctx context.Context, q rows.Rows, table *Table, query schema.TableQuery) (rows.Rows, error) {
 	for _, filter := range table.Filters {
 		value, ok := query.Filters[filter.Name]
 		if !ok {
@@ -246,17 +245,15 @@ func Narrow[M any](ctx context.Context, b *model.Builder[M], table *Table, query
 		if err != nil {
 			return nil, err
 		}
-		if b, err = Constrain(ctx, b, constraints); err != nil {
-			return nil, err
-		}
+		q = Constrain(ctx, q, constraints)
 	}
 	if query.Tab != nil {
 		if tab, ok := table.OpenTab(*query.Tab); ok {
-			return Constrain(ctx, b, tab.Constraints)
+			return Constrain(ctx, q, tab.Constraints), nil
 		}
 	}
 
-	return b, nil
+	return q, nil
 }
 
 // Row adds to row, the attributes of record's own columns that the list
@@ -388,6 +385,6 @@ func PageRecords(paginator json.Marshaler) (schema.Records, []schema.ResourceRec
 
 // BlankRow stands for a record in the paginator that PageRecords reads, so
 // that the page's records are written once, from the columns that it shows.
-func BlankRow[M any](M) schema.ResourceRecord {
+func BlankRow(any) schema.ResourceRecord {
 	return nil
 }

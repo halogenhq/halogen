@@ -2,6 +2,8 @@ package users
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -20,6 +22,20 @@ func TestAGuestCrossesTheSeamAsNoUser(t *testing.T) {
 	if As[member](nil) != nil {
 		t.Error("the host gets a user for a guest")
 	}
+}
+
+type visitor struct{ member }
+
+func TestAUserOfAnotherTypeIsNoGuest(t *testing.T) {
+	defer func() {
+		refusal := fmt.Sprint(recover())
+		for _, name := range []string{"*users.member", "*users.visitor"} {
+			if !strings.Contains(refusal, name) {
+				t.Errorf("the seam answers a user of another type with %q, which doesn't name %s", refusal, name)
+			}
+		}
+	}()
+	As[member](Held(&visitor{}))
 }
 
 func TestAUserCrossesTheSeamAsItsType(t *testing.T) {

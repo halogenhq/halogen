@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/textformat"
 	"halogenhq.dev/halogen/schema"
 )
@@ -151,7 +152,7 @@ func NewAvgTextColumn[R any](relation *R, column string) *TextColumn {
 func NewComputedTextColumn[M any](name string, state func(record *M) any) *TextColumn {
 	c := newTextColumn(nil)
 	c.kind, c.name, c.model = kindComputed, name, reflect.TypeFor[M]()
-	c.state = func(record any) any { return state(record.(*M)) }
+	c.state = func(record any) any { return state(rows.As[M](record)) }
 
 	return c
 }
@@ -256,7 +257,7 @@ func (c *TextColumn) WithoutClick() *TextColumn {
 // each row.
 func (c *TextColumn) TooltipFunc[M any](tooltip func(record *M) string) *TextColumn {
 	c.cells.over(reflect.TypeFor[M](), "TooltipFunc")
-	c.cells.tooltip = func(record any) string { return tooltip(record.(*M)) }
+	c.cells.tooltip = func(record any) string { return tooltip(rows.As[M](record)) }
 
 	return c
 }
@@ -268,7 +269,7 @@ func (c *TextColumn) TooltipFunc[M any](tooltip func(record *M) string) *TextCol
 //	table.NewTextColumn(&m.Seats).ColorFunc(func(m *models.Meetup) schema.Color { ... })
 func (c *TextColumn) ColorFunc[M any](color func(record *M) schema.Color) *TextColumn {
 	c.cells.over(reflect.TypeFor[M](), "ColorFunc")
-	c.cells.color = func(record any) schema.Color { return color(record.(*M)) }
+	c.cells.color = func(record any) schema.Color { return color(rows.As[M](record)) }
 
 	return c
 }
@@ -277,7 +278,7 @@ func (c *TextColumn) ColorFunc[M any](color func(record *M) schema.Color) *TextC
 // value, or none for "", in place of Icon's.
 func (c *TextColumn) IconFunc[M any](icon func(record *M) schema.Icon) *TextColumn {
 	c.cells.over(reflect.TypeFor[M](), "IconFunc")
-	c.cells.icon = func(record any) schema.Icon { return icon(record.(*M)) }
+	c.cells.icon = func(record any) schema.Icon { return icon(rows.As[M](record)) }
 
 	return c
 }
@@ -287,7 +288,7 @@ func (c *TextColumn) IconFunc[M any](icon func(record *M) schema.Icon) *TextColu
 // Description's column.
 func (c *TextColumn) DescriptionFunc[M any](description func(record *M) string) *TextColumn {
 	c.cells.over(reflect.TypeFor[M](), "DescriptionFunc")
-	c.cells.description = func(record any) string { return description(record.(*M)) }
+	c.cells.description = func(record any) string { return description(rows.As[M](record)) }
 
 	return c
 }
@@ -299,7 +300,7 @@ func (c *TextColumn) DescriptionFunc[M any](description func(record *M) string) 
 // OpenURLInNewTab.
 func (c *TextColumn) URLFunc[M any](url func(record *M) string) *TextColumn {
 	c.cells.over(reflect.TypeFor[M](), "URLFunc")
-	c.cells.url = func(record any) string { return url(record.(*M)) }
+	c.cells.url = func(record any) string { return url(rows.As[M](record)) }
 
 	return c
 }

@@ -137,8 +137,8 @@ type tenantOptions struct {
 	menuActions     map[*bind.MenuItem]*bind.Action
 	withoutSwitcher bool
 	withoutMenu     bool
-	registration    anyPage
-	profile         anyPage
+	registration    *schemaPage
+	profile         *schemaPage
 	billing         tenantBilling
 	billingSlug     string
 	requires        bool
@@ -400,7 +400,7 @@ func (p *panel) defaultTenant(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if allowed {
-			return web.Redirect(p.ownURL(r, p.path+"/"+registration.pageSlug()))
+			return web.Redirect(p.ownURL(r, p.path+"/"+registration.path()))
 		}
 	}
 

@@ -117,10 +117,13 @@ func NewProbe[M any]() (*Probe, *M) {
 	return ProbeOf(model), model
 }
 
-// ProbeOf returns a probe whose fields are record's, such as a filter's
-// input, so that a pointer into record resolves to its column.
-func ProbeOf[M any](record *M) *Probe {
-	return &Probe{value: reflect.ValueOf(record), fields: db.Fields(reflect.TypeFor[M]())}
+// ProbeOf returns a probe whose fields are those of record, a pointer to a
+// struct such as a filter's input, so that a pointer into it resolves to its
+// column.
+func ProbeOf(record any) *Probe {
+	value := reflect.ValueOf(record)
+
+	return &Probe{value: value, fields: db.Fields(value.Type().Elem())}
 }
 
 // Value returns the probe, the pointer to the model whose fields' pointers

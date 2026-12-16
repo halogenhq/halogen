@@ -7,9 +7,9 @@ import (
 	"slices"
 
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 )
 
 type ownedBy int
@@ -71,7 +71,7 @@ func (o tenantOwner) owning() string {
 // resource of the parent's model owns. A unique field of a resource whose
 // tenant is in a column or a join table is unique within the tenant.
 func (r *Resource[M, U]) TenantOwnershipRelationship[K any](field func(p *M) *K) *Resource[M, U] {
-	r.owner = func(probe *bind.Probe, p *M) (tenantOwner, error) {
+	r.engine.owner = resolvedOver(func(probe *bind.Probe, p *M) (tenantOwner, error) {
 		ptr := field(p)
 		key := reflect.TypeFor[K]()
 		if !isRelationField(key) {
@@ -89,7 +89,7 @@ func (r *Resource[M, U]) TenantOwnershipRelationship[K any](field func(p *M) *K)
 			return tenantOwner{by: ownedByPivot, relation: relation, key: key}, nil
 		}
 		return tenantOwner{}, fmt.Errorf("it's owned through %s, a %s relationship: a record is owned through the one parent record that a belongs_to relationship names, or the tenants that a belongs_to_many relationship links", relation.Name, relation.Kind)
-	}
+	})
 
 	return r
 }
@@ -101,7 +101,7 @@ func isRelationField(t reflect.Type) bool {
 // WithoutTenantScope shares the resource's records across the tenants of a
 // panel with tenants, such as the staff who work for every title.
 func (r *Resource[M, U]) WithoutTenantScope() *Resource[M, U] {
-	r.shared = true
+	r.engine.shared = true
 
 	return r
 }
@@ -110,7 +110,7 @@ func (r *Resource[M, U]) WithoutTenantScope() *Resource[M, U] {
 // resource's pages and writes, in a panel with a billing provider, whatever
 // the panel's RequiresTenantSubscription.
 func (r *Resource[M, U]) RequiresTenantSubscription() *Resource[M, U] {
-	r.subscription = new(true)
+	r.engine.subscription = new(true)
 
 	return r
 }
@@ -118,20 +118,20 @@ func (r *Resource[M, U]) RequiresTenantSubscription() *Resource[M, U] {
 // WithoutTenantSubscription keeps the resource's pages and writes open to a
 // tenant that isn't subscribed, in a panel that RequiresTenantSubscription.
 func (r *Resource[M, U]) WithoutTenantSubscription() *Resource[M, U] {
-	r.subscription = new(false)
+	r.engine.subscription = new(false)
 
 	return r
 }
 
-func (r *Resource[M, U]) tenantSubscription() *bool { return r.subscription }
+func (r *resource) tenantSubscription() *bool { return r.subscription }
 
 // A store scopes its records to the tenant itself.
-func (r *Resource[M, U]) hasTenantOwnership() bool {
+func (r *resource) hasTenantOwnership() bool {
 	return r.records != nil || r.owner != nil || r.shared
 }
 
 // A unique field of a resource owned through a parent has no tenant in its table to keep the check within.
-func (r *Resource[M, U]) bootOwnership(probe *bind.Probe, p *M) []error {
+func (r *resource) bootOwnership(probe *bind.Probe) []error {
 	r.ownedBy, r.ownerField = nil, nil
 	if r.owner == nil {
 		return nil
@@ -139,7 +139,7 @@ func (r *Resource[M, U]) bootOwnership(probe *bind.Probe, p *M) []error {
 	if r.shared {
 		return []error{fmt.Errorf("it both names what holds its tenant and shares its records across tenants: keep TenantOwnershipRelationship or WithoutTenantScope")}
 	}
-	owner, err := r.owner(probe, p)
+	owner, err := r.owner(probe)
 	if err != nil {
 		return []error{fmt.Errorf("its TenantOwnershipRelationship: %w", err)}
 	}
@@ -159,13 +159,13 @@ func (r *Resource[M, U]) bootOwnership(probe *bind.Probe, p *M) []error {
 	return problems
 }
 
-func (r *Resource[M, U]) tenantScope(builder *model.Builder[M], key any) *model.Builder[M] {
+func (r *resource) tenantScope(builder rows.Rows, key any) rows.Rows {
 	owner := r.ownedBy
 	switch {
 	case owner == nil:
 		return builder
 	case owner.by == ownedByParent && r.parentKeys != nil:
-		table, parents := bind.TableOf(reflect.TypeFor[M]()), bind.TableOf(owner.relation.Related)
+		table, parents := bind.TableOf(r.model.Type()), bind.TableOf(owner.relation.Related)
 		if table == parents {
 			return builder.WhereIn(owner.relation.ForeignKey, r.parentKeys(key))
 		}
@@ -186,11 +186,11 @@ func (r *Resource[M, U]) tenantScope(builder *model.Builder[M], key any) *model.
 	return builder.Where(owner.field.Column, "=", key)
 }
 
-func (r *Resource[M, U]) ownedKeys(key any, column string) *db.Query {
-	return r.tenantScope(model.Query[M](), key).Select(column)
+func (r *resource) ownedKeys(key any, column string) *db.Query {
+	return r.tenantScope(r.model.Query(), key).Select(column)
 }
 
-func (r *Resource[M, U]) ownership() (tenantOwner, bool) {
+func (r *resource) ownership() (tenantOwner, bool) {
 	if r.ownedBy == nil {
 		return tenantOwner{}, false
 	}
@@ -198,12 +198,12 @@ func (r *Resource[M, U]) ownership() (tenantOwner, bool) {
 	return *r.ownedBy, true
 }
 
-func (r *Resource[M, U]) ownThrough(parent ownedResource) {
+func (r *resource) ownThrough(parent *resource) {
 	column := r.ownedBy.relation.OwnerKey
 	r.parentKeys = func(key any) *db.Query { return parent.ownedKeys(key, column) }
 }
 
-func (r *Resource[M, U]) attachTenant(ctx context.Context, record *M) error {
+func (r *resource) attachTenant(ctx context.Context, record any) error {
 	current, ok := tenantOf(ctx)
 	if !ok || r.ownedBy == nil || r.ownedBy.by != ownedByPivot {
 		return nil
@@ -211,14 +211,13 @@ func (r *Resource[M, U]) attachTenant(ctx context.Context, record *M) error {
 
 	// A replaced create may have linked its record to the tenant itself.
 	if r.createRecord != nil {
-		_, err := model.AttachMissingTo(ctx, record, r.ownedBy.relation.Name, current.Key)
-		return err
+		return r.model.AttachMissingTo(ctx, record, r.ownedBy.relation.Name, current.Key)
 	}
 
-	return model.AttachTo(ctx, record, r.ownedBy.relation.Name, current.Key)
+	return r.model.AttachTo(ctx, record, r.ownedBy.relation.Name, current.Key)
 }
 
-func (r *Resource[M, U]) relatedModels() []reflect.Type {
+func (r *resource) relatedModels() []reflect.Type {
 	var related []reflect.Type
 	for _, input := range optionFields(r.inputs, "") {
 		if input.Related != nil && !slices.Contains(related, input.Related) {
@@ -230,7 +229,7 @@ func (r *Resource[M, U]) relatedModels() []reflect.Type {
 }
 
 // The panel writes the tenant from the request, so no user may choose it.
-func (r *Resource[M, U]) ownershipFieldProblems(tenants reflect.Type) []error {
+func (r *resource) ownershipFieldProblems(tenants reflect.Type) []error {
 	owner := r.ownedBy
 	if owner == nil || owner.by == ownedByParent {
 		return nil
@@ -263,32 +262,17 @@ func (r *Resource[M, U]) ownershipFieldProblems(tenants reflect.Type) []error {
 	return problems
 }
 
-type ownedResource interface {
-	anyResource
-	modelType() reflect.Type
-	ownership() (tenantOwner, bool)
-	ownedKeys(key any, column string) *db.Query
-	ownThrough(parent ownedResource)
-	ownershipFieldProblems(tenants reflect.Type) []error
-}
-
-func (p *panel) ownershipProblems(resource anyResource, owner string) []error {
+func (p *panel) ownershipProblems(resource *resource, owner string) []error {
 	if p.tenancy == nil {
-		if owned, ok := resource.(ownedResource); ok {
-			if _, isOwned := owned.ownership(); isOwned {
-				return []error{fmt.Errorf("halogen: %s's records belong to tenants, and the %s panel has none: name them with Tenant, or remove its TenantOwnershipRelationship", owner, p.id)}
-			}
+		if _, isOwned := resource.ownership(); isOwned {
+			return []error{fmt.Errorf("halogen: %s's records belong to tenants, and the %s panel has none: name them with Tenant, or remove its TenantOwnershipRelationship", owner, p.id)}
 		}
 		return nil
 	}
 	if !resource.hasTenantOwnership() {
 		return []error{fmt.Errorf("halogen: %s doesn't say which tenant owns its records: name what holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope", owner)}
 	}
-	owned, ok := resource.(ownedResource)
-	if !ok {
-		return nil
-	}
-	ownership, isOwned := owned.ownership()
+	ownership, isOwned := resource.ownership()
 	if !isOwned {
 		return nil
 	}
@@ -304,37 +288,35 @@ func (p *panel) ownershipProblems(resource anyResource, owner string) []error {
 			problems = append(problems, fmt.Errorf("halogen: %s is owned through %s, which links %s, and the panel's tenants are %s", owner, ownership.relation.Name, ownership.relation.Related.Name(), tenants.Name()))
 		}
 	}
-	for _, problem := range owned.ownershipFieldProblems(tenants) {
+	for _, problem := range resource.ownershipFieldProblems(tenants) {
 		problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, problem))
 	}
 
 	return problems
 }
 
-func (p *panel) wireParentOwners(booted map[anyResource]bool) []error {
+func (p *panel) wireParentOwners(booted map[*resource]bool) []error {
 	if p.tenancy == nil {
 		return nil
 	}
 	var problems []error
-	parentOf := func(resource ownedResource) (ownedResource, bool) {
-		ownership, ok := resource.ownership()
+	parentOf := func(owned *resource) (*resource, bool) {
+		ownership, ok := owned.ownership()
 		if !ok || ownership.by != ownedByParent {
 			return nil, false
 		}
 		for _, candidate := range p.resources {
-			owned, ok := candidate.(ownedResource)
-			if !ok || !booted[candidate] || owned.modelType() != ownership.relation.Related {
+			if !booted[candidate] || candidate.modelType() != ownership.relation.Related {
 				continue
 			}
-			if _, isOwned := owned.ownership(); isOwned {
-				return owned, true
+			if _, isOwned := candidate.ownership(); isOwned {
+				return candidate, true
 			}
 		}
 		return nil, true
 	}
-	for _, resource := range p.resources {
-		owned, ok := resource.(ownedResource)
-		if !ok || !booted[resource] {
+	for _, owned := range p.resources {
+		if !booted[owned] {
 			continue
 		}
 		ownership, _ := owned.ownership()
@@ -342,12 +324,12 @@ func (p *panel) wireParentOwners(booted map[anyResource]bool) []error {
 		if !isChild {
 			continue
 		}
-		slug := resource.Labels().Slug
+		slug := owned.Labels().Slug
 		if parent == nil {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource is owned through %s, and no resource of the panel owns %s's records for a tenant: give its %s resource TenantOwnershipRelationship", p.id, slug, ownership.relation.Name, ownership.relation.Related.Name(), ownership.relation.Related.Name()))
 			continue
 		}
-		seen := []ownedResource{owned}
+		seen := []*resource{owned}
 		for next := parent; next != nil; {
 			if slices.Contains(seen, next) {
 				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource is owned through parents that come back to it: own one of them by a column of the tenant's key", p.id, slug))
@@ -365,7 +347,7 @@ func (p *panel) wireParentOwners(booted map[anyResource]bool) []error {
 	return problems
 }
 
-func (p *panel) tenantUnique(ctx context.Context, model reflect.Type) any {
+func (p *panel) tenantUnique(ctx context.Context, model reflect.Type) func(query rows.Rows) rows.Rows {
 	if _, ok := tenantOf(ctx); !ok {
 		return nil
 	}
@@ -376,11 +358,11 @@ func (p *panel) tenantUnique(ctx context.Context, model reflect.Type) any {
 	return resource.uniqueTenantScope(ctx)
 }
 
-func (r *Resource[M, U]) uniqueTenantScope(ctx context.Context) any {
+func (r *resource) uniqueTenantScope(ctx context.Context) func(query rows.Rows) rows.Rows {
 	tenant, ok := tenantOf(ctx)
 	if !ok || r.ownedBy == nil {
 		return nil
 	}
 
-	return func(builder *model.Builder[M]) *model.Builder[M] { return r.tenantScope(builder, tenant.Key) }
+	return func(builder rows.Rows) rows.Rows { return r.tenantScope(builder, tenant.Key) }
 }

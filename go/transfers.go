@@ -13,7 +13,6 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/registry"
 )
 
@@ -37,7 +36,7 @@ type ImportSchema interface {
 //		return export.New(export.NewColumn(&p.CanonicalURL).Label("Original URL"))
 //	})
 func (r *Resource[M, U]) Export[E ExportSchema](build func(p *M) E) *Resource[M, U] {
-	r.exporter = func(probe *bind.Probe, p *M) (bind.Exporter, error) { return build(p).BindExport(probe) }
+	r.engine.exporter = resolvedOver(func(probe *bind.Probe, p *M) (bind.Exporter, error) { return build(p).BindExport(probe) })
 
 	return r
 }
@@ -50,15 +49,15 @@ func (r *Resource[M, U]) Export[E ExportSchema](build func(p *M) E) *Resource[M,
 //		return imports.New(imports.NewColumn(&p.Email).RequiredMapping())
 //	})
 func (r *Resource[M, U]) Import[I ImportSchema](build func(p *M) I) *Resource[M, U] {
-	r.importer = func(probe *bind.Probe, p *M) (bind.Importer, error) { return build(p).BindImport(probe) }
+	r.engine.importer = resolvedOver(func(probe *bind.Probe, p *M) (bind.Importer, error) { return build(p).BindImport(probe) })
 
 	return r
 }
 
-func (r *Resource[M, U]) bootTransfers(probe *bind.Probe, p *M, form bind.Form) []error {
+func (r *resource) bootTransfers(probe *bind.Probe, form bind.Form) []error {
 	var problems []error
 	if r.exporter != nil {
-		exporter, err := r.exporter(probe, p)
+		exporter, err := r.exporter(probe)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("its export: %w", err))
 		}
@@ -67,7 +66,7 @@ func (r *Resource[M, U]) bootTransfers(probe *bind.Probe, p *M, form bind.Form) 
 	if r.importer == nil {
 		return problems
 	}
-	importer, err := r.importer(probe, p)
+	importer, err := r.importer(probe)
 	if err != nil {
 		problems = append(problems, fmt.Errorf("its import: %w", err))
 	}
@@ -93,7 +92,7 @@ func (r *Resource[M, U]) bootTransfers(probe *bind.Probe, p *M, form bind.Form) 
 }
 
 // Export and Import are checked by the policy, so one of a resource without either is refused at boot.
-func (r *Resource[M, U]) bindTransfer(action *bind.Action) string {
+func (r *resource) bindTransfer(action *bind.Action) string {
 	switch action.Builtin {
 	case bind.BuiltinExport:
 		if r.exporter == nil {
@@ -110,7 +109,7 @@ func (r *Resource[M, U]) bindTransfer(action *bind.Action) string {
 	return ""
 }
 
-func (r *Resource[M, U]) defaultTransfers(place actionPlace) []bind.ActionItem {
+func (r *resource) defaultTransfers(place actionPlace) []bind.ActionItem {
 	if place != placeIndexHeader {
 		return nil
 	}
@@ -129,18 +128,18 @@ func (r *Resource[M, U]) defaultTransfers(place actionPlace) []bind.ActionItem {
 	return items
 }
 
-func (r *Resource[M, U]) authorizeExport(ctx context.Context) error {
+func (r *resource) authorizeExport(ctx context.Context) error {
 	if err := r.authorizeViewAny(ctx); err != nil {
 		return err
 	}
 
-	return authorizeWith(ctx, grantedWith(ctx, r.ability("export", false), r.policy.Export))
+	return r.asks(ctx, "export", r.policy.export, nil)
 }
 
-func (r *Resource[M, U]) authorizeImport(ctx context.Context) error {
+func (r *resource) authorizeImport(ctx context.Context) error {
 	switch {
-	case r.policy.Import != nil:
-		return authorizeWith(ctx, grantedWith(ctx, r.ability("import", false), r.policy.Import))
+	case r.policy.imports != nil:
+		return r.asks(ctx, "import", r.policy.imports, nil)
 	case r.imports != nil && r.imports.UpdateOnly:
 		return r.authorizeViewAny(ctx)
 	}
@@ -148,7 +147,7 @@ func (r *Resource[M, U]) authorizeImport(ctx context.Context) error {
 	return r.authorizeCreate(ctx)
 }
 
-func (r *Resource[M, U]) authorizeTransfer(ctx context.Context, builtin bind.Builtin) error {
+func (r *resource) authorizeTransfer(ctx context.Context, builtin bind.Builtin) error {
 	if builtin == bind.BuiltinImport {
 		return r.authorizeImport(ctx)
 	}
@@ -156,41 +155,18 @@ func (r *Resource[M, U]) authorizeTransfer(ctx context.Context, builtin bind.Bui
 	return r.authorizeExport(ctx)
 }
 
-type transfers interface {
-	storeExport(p *panel, req *web.Request) *web.Response
-	streamExport(p *panel, req *web.Request) *web.Response
-	downloadExport(p *panel, req *web.Request) *web.Response
-	planExport(ctx context.Context, p *panel, export *queuedExport) error
-	writeExportRange(ctx context.Context, p *panel, export *queuedExport, index int) error
-	finishExport(ctx context.Context, p *panel, export *queuedExport) error
-	importExample(p *panel, req *web.Request) *web.Response
-	storeImport(p *panel, req *web.Request) *web.Response
-	importFailures(p *panel, req *web.Request) *web.Response
-	retryImport(p *panel, req *web.Request) *web.Response
-	importChunk(ctx context.Context, p *panel, run *queuedImport, chunk int) error
-	importOne(ctx context.Context, p *panel, at origin, headers, cells []string, mapping map[string]*string) (bool, string, error)
-	finishImport(ctx context.Context, p *panel, run *queuedImport) error
-	exportFiles(p *panel) files.Storage
-}
-
 func (p *panel) transferRoutes(route *routing.Router, pages *resourcePages) {
-	resource := pages.resource
-	_, ok := resource.(transfers)
-	if !ok {
-		p.recordPageRoutes(route, pages, nil)
-		return
-	}
 	handle := pages.transferHandler(false)
 	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
-		route.Post("/exports", pages.refusingReadOnly(string(bind.BuiltinExport), handle(transfers.storeExport))).Name("store")
-		route.Get("/exports/streams/{token}", handle(transfers.streamExport)).Name("stream")
+		route.Post("/exports", pages.refusingReadOnly(string(bind.BuiltinExport), handle((*resource).storeExport))).Name("store")
+		route.Get("/exports/streams/{token}", handle((*resource).streamExport)).Name("stream")
 	})
-	p.recordPageRoutes(route, pages, handle(transfers.downloadExport))
+	p.recordPageRoutes(route, pages, handle((*resource).downloadExport))
 	route.Name(importsRoute + ".").Group(func(route *routing.Router) {
-		route.Get("/imports/example", handle(transfers.importExample)).Name("example")
-		p.importRoute(route.Post("/imports", handle(transfers.storeImport)).Name("store"), resource)
-		route.Get("/imports/{import}/failures", handle(transfers.importFailures)).Name("failures")
-		route.Post("/imports/retry/{import}", handle(transfers.retryImport)).Name("retry")
+		route.Get("/imports/example", handle((*resource).importExample)).Name("example")
+		p.importRoute(route.Post("/imports", handle((*resource).storeImport)).Name("store"), pages.resource)
+		route.Get("/imports/{import}/failures", handle((*resource).importFailures)).Name("failures")
+		route.Post("/imports/retry/{import}", handle((*resource).retryImport)).Name("retry")
 	})
 }
 
@@ -199,13 +175,13 @@ const (
 	importsRoute = "imports"
 )
 
-func (p *panel) importRoute(route *routing.Route, resource anyResource) {
+func (p *panel) importRoute(route *routing.Route, resource *resource) {
 	if limit := resource.importBytes(); limit > 0 {
 		route.Limits(web.Limits{Uploads: limit + 1<<20})
 	}
 }
 
-func (r *Resource[M, U]) notifiedTransfers() []string {
+func (r *resource) notifiedTransfers() []string {
 	var transfers []string
 	if r.export != nil && r.export.CanQueue() {
 		transfers = append(transfers, "its export is queued, or writes a file that doesn't stream, whose link a database notification sends")
@@ -220,12 +196,12 @@ func (r *Resource[M, U]) notifiedTransfers() []string {
 	return transfers
 }
 
-func (r *Resource[M, U]) hasTransfers() bool {
+func (r *resource) hasTransfers() bool {
 	return r.exporter != nil || r.importer != nil ||
 		slices.ContainsFunc(r.managers, func(entry registeredManager) bool { return entry.manager.hasTransfers() })
 }
 
-func (r *Resource[M, U]) importBytes() int64 {
+func (r *resource) importBytes() int64 {
 	if r.imports == nil {
 		return 0
 	}
@@ -235,7 +211,7 @@ func (r *Resource[M, U]) importBytes() int64 {
 
 func (p *panel) registerTransfers(app *laravel.Registrar) {
 	p.jobs.register(app)
-	if slices.ContainsFunc(p.resources, func(resource anyResource) bool { return resource.hasTransfers() }) {
+	if slices.ContainsFunc(p.resources, func(resource *resource) bool { return resource.hasTransfers() }) {
 		p.jobs.registerTransfers(app)
 	}
 }
@@ -271,7 +247,7 @@ func (p *panel) transferRoute(at origin, verb string) string {
 	return p.routeName(at.Resource, verb)
 }
 
-func (p *panel) managerTransfers(at origin) (transfers, bool) {
+func (p *panel) managerTransfers(at origin) (*resource, bool) {
 	pages := &resourcePages{panel: p, resource: p.transferResource(at)}
 	if pages.resource == nil {
 		return nil, false
@@ -285,12 +261,12 @@ func (p *panel) managerTransfers(at origin) (transfers, bool) {
 	if !ok {
 		return nil, false
 	}
-	resource, ok := manager.unbound(related).(transfers)
+	resource := manager.unbound(related)
 
-	return resource, ok
+	return resource, resource != nil
 }
 
-func (pg *resourcePages) managedTransfers(r *web.Request, relation string) (transfers, error) {
+func (pg *resourcePages) managedTransfers(r *web.Request, relation string) (*resource, error) {
 	mp, err := pg.bindManagerNamed(r, relation, recordEdit)
 	if err != nil {
 		return nil, err
@@ -302,20 +278,20 @@ func (pg *resourcePages) managedTransfers(r *web.Request, relation string) (tran
 	return mp.resource, nil
 }
 
-func (r *Resource[M, U]) placeTransfers(at origin) {
+func (r *resource) placeTransfers(at origin) {
 	r.relation.at = at
 }
 
 func (p *panel) relationTransferRoutes(route *routing.Router, pages *resourcePages) {
 	handle := pages.transferHandler(true)
 	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
-		route.Post("/exports", handle(transfers.storeExport)).Name("store")
-		route.Get("/exports/streams/{token}", handle(transfers.streamExport)).Name("stream")
-		route.Get("/{exports}/{file}", handle(transfers.downloadExport)).Name("show").Where("exports", routing.In("exports"))
+		route.Post("/exports", handle((*resource).storeExport)).Name("store")
+		route.Get("/exports/streams/{token}", handle((*resource).streamExport)).Name("stream")
+		route.Get("/{exports}/{file}", handle((*resource).downloadExport)).Name("show").Where("exports", routing.In("exports"))
 	})
 	route.Name(importsRoute + ".").Group(func(route *routing.Router) {
-		route.Get("/imports/example", handle(transfers.importExample)).Name("example")
-		store := route.Post("/imports", handle(transfers.storeImport)).Name("store")
+		route.Get("/imports/example", handle((*resource).importExample)).Name("example")
+		store := route.Post("/imports", handle((*resource).storeImport)).Name("store")
 		var largest int64
 		for _, entry := range pages.registeredManagers() {
 			if related, ok := p.resourceOf(entry.manager.relatedModel()); ok {
@@ -327,8 +303,8 @@ func (p *panel) relationTransferRoutes(route *routing.Router, pages *resourcePag
 		if largest > 0 {
 			store.Limits(web.Limits{Uploads: largest + 1<<20})
 		}
-		route.Get("/imports/{import}/failures", handle(transfers.importFailures)).Name("failures")
-		route.Post("/imports/retry/{import}", handle(transfers.retryImport)).Name("retry")
+		route.Get("/imports/{import}/failures", handle((*resource).importFailures)).Name("failures")
+		route.Post("/imports/retry/{import}", handle((*resource).retryImport)).Name("retry")
 	})
 }
 

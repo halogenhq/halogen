@@ -51,7 +51,7 @@ func originOf(req *web.Request, p *panel, slug string) origin {
 	return at
 }
 
-func (r *Resource[M, U]) originAt(req *web.Request, p *panel) origin {
+func (r *resource) originAt(req *web.Request, p *panel) origin {
 	if r.relation == nil || r.relation.at.Relation == "" {
 		return resourceOrigin(req, p, r)
 	}
@@ -177,16 +177,16 @@ func (p *panel) admitAgain(req *web.Request, user auth.Authenticatable) (context
 	return ctx, nil
 }
 
-func restore(ctx context.Context, at origin, user auth.Authenticatable) (*panel, transfers, *web.Request, error) {
+func restore(ctx context.Context, at origin, user auth.Authenticatable) (*panel, *resource, *web.Request, error) {
 	p, req, err := restoreRequest(ctx, at, user)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	resource, ok := p.transferResource(at).(transfers)
+	resource := p.transferResource(at)
 	if at.Relation != "" {
-		resource, ok = p.managerTransfers(at)
+		resource, _ = p.managerTransfers(at)
 	}
-	if !ok {
+	if resource == nil {
 		return nil, nil, nil, fmt.Errorf("halogen: the %s panel has no %s resource that exports or imports", at.Panel, at.Resource)
 	}
 
@@ -194,7 +194,7 @@ func restore(ctx context.Context, at origin, user auth.Authenticatable) (*panel,
 }
 
 // The panel must admit the user still, and they may have lost the tenant since.
-func resume(ctx context.Context, at origin, user auth.Authenticatable) (*panel, transfers, context.Context, error) {
+func resume(ctx context.Context, at origin, user auth.Authenticatable) (*panel, *resource, context.Context, error) {
 	p, resource, req, err := restore(ctx, at, user)
 	if err != nil {
 		return nil, nil, nil, err
