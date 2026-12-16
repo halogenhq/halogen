@@ -35,7 +35,7 @@
 //! which the tab's `<WhenVisible>` asks for. [`RelationManager::eager`] sends it with the page, and
 //! so does a link to the page that opens the manager's tab.
 
-use std::any::{Any, TypeId, type_name};
+use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::marker::PhantomData;

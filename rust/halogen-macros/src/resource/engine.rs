@@ -198,7 +198,7 @@ pub(super) fn engine(
                                 #row_states
                             }
                             row.can = abilities(user, model, scope).await?;
-                            ::laravel::Result::Ok(row)
+                            ::core::result::Result::<_, ::laravel::Error>::Ok(row)
                         })
                         .await?;
                         answers.push(::halogen::macro_support::RowAnswers { version, ..row });

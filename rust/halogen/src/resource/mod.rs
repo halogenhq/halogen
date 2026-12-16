@@ -11,7 +11,7 @@ pub(crate) mod pages;
 mod record;
 pub(crate) mod writes;
 
-use std::any::{Any, TypeId, type_name};
+use std::any::{TypeId, type_name};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
@@ -562,7 +562,7 @@ pub type Abilities = Vec<&'static str>;
 // The fixtures' queries are the clauses that the closures add to them.
 #[cfg(test)]
 impl RecordOptions {
-    pub(crate) fn modified<U: Any + Send + Sync>(&self, user: &U) -> Option<Vec<String>> {
+    pub(crate) fn modified<U: std::any::Any + Send + Sync>(&self, user: &U) -> Option<Vec<String>> {
         let modify = self.modify_query.as_ref().expect("the relationship modifies its query");
         let query = (modify.run)(Box::new(Vec::<String>::new()), ErasedUser::new(user))?;
         Some(*query.downcast().expect("the closure's query"))

@@ -69,7 +69,7 @@ async fn paginate(
         lazy_states: narrowing.lazy_states(),
         attributes: engine
             .index_attributes()
-            .map(|names| row_attributes(engine, table, names)),
+            .map(|names| row_attributes(model.route_key, engine.title_attribute(), table, names)),
         shown: table.iter_columns().map(Column::name).collect(),
     };
     let mut loaded = rows.shown.clone();
@@ -222,8 +222,12 @@ impl Page {
 
 // The attributes of a record that its row carries: its route key, its title, and the table's columns with the columns
 // of their descriptions.
-fn row_attributes(engine: &dyn ResourceEngine, table: &TableSpec, names: &'static [&'static str]) -> Vec<&'static str> {
-    let (route_key, title) = (engine.model().route_key, engine.title_attribute());
+fn row_attributes(
+    route_key: &str,
+    title: Option<&str>,
+    table: &TableSpec,
+    names: &'static [&'static str],
+) -> Vec<&'static str> {
     let is_shown = |name: &str| {
         name == route_key
             || title == Some(name)
@@ -491,4 +495,25 @@ pub fn expansion<'a>(engine: Box<dyn ResourceEngine + 'a>, key: &'a str) -> BoxF
         };
         engine.viewer().expansion_states(&table, &record, &attributes).await
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::fixtures::Article;
+    use super::row_attributes;
+    use crate::table::{Table, TableSpec, TextColumn};
+
+    #[test]
+    fn a_row_carries_the_route_key_the_title_and_what_the_built_table_shows() {
+        let table = TableSpec::from(
+            Table::<Article>::new().columns((TextColumn::new(Article::votes).description(Article::author_id),)),
+        );
+        // `deleted_at` is a column that the declaration names, which this table, as its user sees it, leaves out.
+        let names = &["id", "title", "votes", "author_id", "deleted_at"];
+        assert_eq!(
+            row_attributes("id", Some("title"), &table, names),
+            ["id", "title", "votes", "author_id"]
+        );
+        assert_eq!(row_attributes("id", None, &table, names), ["id", "votes", "author_id"]);
+    }
 }

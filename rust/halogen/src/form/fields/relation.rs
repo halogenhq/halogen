@@ -345,6 +345,7 @@ mod tests {
     use serde_json::{Map, json};
 
     use super::*;
+    use crate::ErasedRecord;
     use crate::form::{FieldAccess, FormComponent, FormComponentSpec, Operation, OptionFormGrant, TextInput};
     use crate::model_column::fixtures::{Post, Tag, User};
 

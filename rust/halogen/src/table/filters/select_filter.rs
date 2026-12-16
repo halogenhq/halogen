@@ -379,6 +379,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::ErasedRecord;
     use crate::model_column::fixtures::{Post, User};
     use crate::options::fixtures::Status;
 

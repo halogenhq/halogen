@@ -12,7 +12,7 @@ use super::search::trashed_scope;
 use crate::PanelUser;
 use crate::form::OPTIONS_LIMIT;
 use crate::macro_support::table_for;
-use crate::resource::{BoxFuture, RecordOptions, Resource, ResourceReads};
+use crate::resource::{BoxFuture, RecordOptions, Resource};
 use crate::schema::{self, SelectOption};
 use crate::table::{SearchMode, TableSpec};
 

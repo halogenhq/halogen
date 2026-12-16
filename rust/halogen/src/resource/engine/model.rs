@@ -330,14 +330,6 @@ impl ModelFacts {
         self.fields.iter().any(|field| field.name == name)
     }
 
-    pub(crate) fn required_columns(&self) -> Vec<&'static str> {
-        self.fields
-            .iter()
-            .filter(|field| field.required)
-            .map(|field| field.name)
-            .collect()
-    }
-
     // Of the model's `#[belongs_to]` relation of that name.
     pub(crate) fn foreign_key(&self, relation: &str) -> Option<ForeignKey> {
         self.fields

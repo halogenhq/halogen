@@ -17,8 +17,6 @@ trait RecordList: Send + Sync {
 
     fn arranged(self: Box<Self>, order: &[usize]) -> Box<dyn RecordList>;
 
-    fn take(self: Box<Self>, resource: &str) -> Vec<ErasedRecord<'static>>;
-
     fn as_any(&self) -> &dyn Any;
 
     fn type_name(&self) -> &'static str;
@@ -45,12 +43,6 @@ impl<M: Send + Sync + 'static> RecordList for Vec<M> {
         let mut records: Vec<Option<M>> = self.into_iter().map(Some).collect();
         let arranged: Self = order.iter().filter_map(|&index| records[index].take()).collect();
         Box::new(arranged)
-    }
-
-    fn take(self: Box<Self>, resource: &str) -> Vec<ErasedRecord<'static>> {
-        self.into_iter()
-            .map(|record| ErasedRecord::owned(resource, record))
-            .collect()
     }
 
     fn as_any(&self) -> &dyn Any {
@@ -95,10 +87,6 @@ impl Records {
     // The records at the indexes of `order` alone, in its order.
     pub(crate) fn arranged(self, order: &[usize]) -> Self {
         Self(self.0.arranged(order))
-    }
-
-    pub(crate) fn into_records(self, resource: &str) -> Vec<ErasedRecord<'static>> {
-        self.0.take(resource)
     }
 
     /// The records, as records of `M`.
@@ -159,9 +147,5 @@ mod tests {
             error.to_string().contains("Post") && error.to_string().contains("String"),
             "{error}"
         );
-
-        let owned = records.into_records("posts");
-        assert_eq!(owned[0].resource(), "posts");
-        assert_eq!(owned.len(), 2);
     }
 }
