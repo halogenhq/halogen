@@ -2030,6 +2030,8 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "trybuild",
+ "unicode-normalization",
+ "unicode-properties",
  "uuid",
  "webauthn-rs",
  "yrs",

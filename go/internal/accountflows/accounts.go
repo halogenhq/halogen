@@ -5,12 +5,14 @@
 package accountflows
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
 	"time"
+	"unicode"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
@@ -19,6 +21,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/str"
 	"go.laravel.com/web"
+	"golang.org/x/text/unicode/norm"
 
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/schema"
@@ -170,7 +173,18 @@ func dispatchUnlogged(r *web.Request, e any) {
 }
 
 // LoginKey is what a throttle counts a login by, as Laravel's does, so that
-// the other spellings of a login that a database matches share its limit.
+// the other spellings of a login that a database matches share its limit:
+// another case, accents, fullwidth letters and characters that don't show. A
+// letter that Laravel has no ASCII for stays as it is, so that the logins of
+// other scripts keep limits of their own.
 func LoginKey(login string) string {
-	return strings.ToLower(str.ASCII(strings.TrimSpace(login)))
+	var key strings.Builder
+	for _, letter := range norm.NFKD.String(login) {
+		if unicode.In(letter, unicode.M, unicode.C) {
+			continue
+		}
+		key.WriteString(cmp.Or(str.ASCII(string(letter)), string(letter)))
+	}
+
+	return strings.ToLower(strings.TrimSpace(key.String()))
 }
