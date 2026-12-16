@@ -50,8 +50,12 @@ type CustomColumn struct {
 	Component string `json:"component"`
 	// Custom is always "column".
 	Custom string `json:"custom"`
+	// Description is the record's attribute whose value shows below each cell's, smaller and muted.
+	Description *string `json:"description,omitzero"`
 	// Props is the host's own props, as the component's `<name>.schema.json` describes them.
 	Props jsontext.Value `json:"props"`
+	// Tooltip is the text shown on hover or focus of each cell.
+	Tooltip *string `json:"tooltip,omitzero"`
 }
 
 // CustomFilter is a table filter whose control a component of the host's

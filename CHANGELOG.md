@@ -76,6 +76,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `TextColumn::url_to_related` in Rust and `URLToRelated` in Go link a relationship column's cells to the related record: its View page, or else its Edit page, as the related resource's policy allows.
 - `StoreHooks` takes `mcp` and `api`, which open a resource over a record store to the MCP server and the HTTP API, and the boot checks what they open against the actions that the resource runs.
 
+- Go: `Table.RecordURLFunc` links each row to the URL that a function over the record gives, and `Table.WithoutRecordURL` leaves the rows with no link, as Rust's `record_url_with` and `without_record_url` do.
+- Go: `Select.IgnoreRecord` leaves the record being edited out of a relationship to its own model, such as a section's parent, and refuses its key on a write.
+- Go: a `TextInputColumn` edits a `uuid.UUID` and a `netip.Addr`.
+- Go: a `CustomColumn` takes `Tooltip`, `TooltipFunc`, `Description`, `DescriptionFunc`, `SearchableIndividually`, `WithoutGlobalSearch` and `WithoutSearchFolding`, as Rust's does.
+
 ### Changed
 
 - **Breaking:** the default theme is ink in light mode and chlorine, `#c9f31d`, in dark mode, on neutral surfaces. `Colors::primary("#3654d5")`, and Go's `Primary`, keep 0.3's blue.
@@ -220,6 +225,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Go: a panel's forms and its HTTP API take a JSON body of more than 1,000 fields, such as a repeater's items, where Laravel's limit on form fields answered 413. The body's 2 MiB limit stands.
+- Go: an export reads its rows through the list's own query, as Rust's does. An export of the trash came out with no row, and a queued one wrote a record that its filters no longer kept.
+- Go: an export refuses more selected records than the table's `MaxSelectableRecords` with a 422, as Rust's does.
 - Go: a `TextInputColumn` over a `numeric.Decimal` sends its value as text with a decimal keyboard, as Rust's does, where it asked for a number input.
 - Go: the boot checks the navigation icon of a resource, a page, a dashboard and a cluster against Lucide's names, as it checks a form's or a table's. A name that Lucide lacks drew no icon.
 - Go: `CurrentPanel` in a job returns the panel whose request dispatched it, as Rust's `is_panel` reads it, where it returned nil.

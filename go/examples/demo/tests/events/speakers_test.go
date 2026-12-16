@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"maps"
+	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -132,6 +133,12 @@ func TestTheListOfSpeakersIsValidatedBesideItsItems(t *testing.T) {
 	if got := errorNames(t, organiser.PostJSON("/admin/forge/meetups", meetup(nine))); !slices.Equal(got, []string{"speakers"}) {
 		t.Errorf("nine speakers fail %v", got)
 	}
+	// Far more fields than Laravel's own limit of 1,000, up to the items that the repeater processes.
+	long := slices.Repeat([]any{speaker("Linh")}, 500)
+	if got := errorNames(t, organiser.PostJSON("/admin/forge/meetups", meetup(long))); !slices.Equal(got, []string{"speakers"}) {
+		t.Errorf("500 speakers fail %v", got)
+	}
+	organiser.PostJSON("/admin/forge/meetups", meetup(append(long, speaker("Minh")))).AssertStatus(http.StatusRequestEntityTooLarge).AssertSee("processes at most 500 items")
 	if got := errorNames(t, organiser.PostJSON("/admin/forge/meetups", meetup([]any{"Linh"}))); !slices.Equal(got, []string{"speakers.0"}) {
 		t.Errorf("a speaker that isn't an object fails %v", got)
 	}

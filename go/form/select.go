@@ -51,6 +51,7 @@ type Select struct {
 	multiple               bool
 	searchable             bool
 	preload                bool
+	ignoreRecord           bool
 	minItems               int
 	maxItems               int
 	relationship           func(probe *bind.Probe, column bind.Field) (selectSource, error)
@@ -290,7 +291,7 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 		if found.ForeignKey != column.Column {
 			return selectSource{}, fmt.Errorf("the %s relationship's foreign key is %s, not the select's %s column", found.Name, found.ForeignKey, column.Column)
 		}
-		choices, err := s.choices(rows.ModelOf[R](), titleColumn)
+		choices, err := s.choices(probe, rows.ModelOf[R](), titleColumn)
 		if err != nil {
 			return selectSource{}, err
 		}
@@ -312,6 +313,15 @@ func (s *Select) Relationship[R any](relation **R, titleColumn string) *Select {
 	return s
 }
 
+// IgnoreRecord leaves the record being edited out of the options of a
+// relationship to the form's own model, such as a section's parent, and
+// refuses a save that chooses it.
+func (s *Select) IgnoreRecord() *Select {
+	s.ignoreRecord = true
+
+	return s
+}
+
 // NewBelongsToManySelect returns a multiple select of the records that the
 // belongs-to-many relationship of relation links, a pointer to the probe's
 // field of it, shown by their titleColumn, whose join rows a write syncs:
@@ -324,7 +334,7 @@ func NewBelongsToManySelect[R any](relation *[]R, titleColumn string) *Select {
 	s := &Select{multiple: true, titleColumn: titleColumn, processing: maxItemsForProcessing}
 	s.field = newField(s, relation)
 	s.link = func(probe *bind.Probe) (linked, error) {
-		choices, err := s.choices(rows.ModelOf[R](), titleColumn)
+		choices, err := s.choices(probe, rows.ModelOf[R](), titleColumn)
 		if err != nil {
 			return linked{}, err
 		}
@@ -675,8 +685,8 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 			problems = append(problems, err)
 		}
 	}
-	if (len(s.decorators) > 0 || s.narrow != nil || len(s.searchColumns) > 0 || s.optionLabel != nil || s.optionsLimit != 0) && s.relationship == nil && s.link == nil {
-		problems = append(problems, fmt.Errorf("the %s select narrows, searches, labels or describes its relationship's options, but it has no relationship: call Relationship", column.Column))
+	if (len(s.decorators) > 0 || s.narrow != nil || len(s.searchColumns) > 0 || s.optionLabel != nil || s.optionsLimit != 0 || s.ignoreRecord) && s.relationship == nil && s.link == nil {
+		problems = append(problems, fmt.Errorf("the %s select narrows, searches, labels, describes or leaves a record out of its relationship's options, but it has no relationship: call Relationship", column.Column))
 	}
 	sources := 0
 	for _, set := range []bool{len(s.options) > 0 || len(s.groups) > 0, s.boolean, s.relationship != nil || s.link != nil, s.optionsFunc != nil, s.searchResults != nil} {
@@ -783,6 +793,9 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if s.preload && sel.Relationship != nil {
 		sel.Relationship.Preload = new(true)
 	}
+	if s.ignoreRecord {
+		sel.Relationship.IgnoreRecord = new(true)
+	}
 	if s.multiple {
 		if sel.Default == nil {
 			sel.Default = []byte("[]")
@@ -827,6 +840,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	}
 	input.OptionForms = bind.OptionForms{Create: s.createOptionForm, Edit: s.editOptionForm}
 	input.CreateForm = createForm
+	input.IgnoresRecord = s.ignoreRecord
 	if s.link != nil {
 		input = link.input(input)
 		input.Holds = link.records.Holds
@@ -864,8 +878,11 @@ func (s *Select) parents(probe *bind.Probe) ([]string, error) {
 	return parents, nil
 }
 
-func (s *Select) choices(related rows.Model, titleColumn string) (bind.Choices, error) {
-	choices := bind.Choices{Model: related, Title: titleColumn, Search: s.searchColumns, Limit: max(s.optionsLimit, 0)}
+func (s *Select) choices(probe *bind.Probe, related rows.Model, titleColumn string) (bind.Choices, error) {
+	if s.ignoreRecord && related.Type() != probe.Type() {
+		return bind.Choices{}, fmt.Errorf("the select leaves out the record being edited, which isn't among its options of another model, %s: drop IgnoreRecord", related.Type())
+	}
+	choices := bind.Choices{Model: related, Title: titleColumn, Search: s.searchColumns, Limit: max(s.optionsLimit, 0), IgnoreRecord: s.ignoreRecord}
 	for _, decorator := range s.decorators {
 		if err := decorator.check(related); err != nil {
 			return bind.Choices{}, err

@@ -283,6 +283,22 @@ func TestATreeSelectLeavesOutTheRecordOfItsOwnModelAlone(t *testing.T) {
 	}
 }
 
+func TestARelationshipSelectLeavesOutTheRecordOfItsOwnModelAlone(t *testing.T) {
+	probe, s := bind.NewProbe[section]()
+	bound, err := form.New(form.NewSelect(&s.ParentID).Relationship(&s.Parent, "name").IgnoreRecord()).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := component(t, bound, 0)["relationship"].(map[string]any)["ignoreRecord"]; got != true || !bound.Inputs[0].IgnoresRecord {
+		t.Errorf("the select's relationship ignores the record: %v", got)
+	}
+	probe, st := bind.NewProbe[story]()
+	_, err = form.New(form.NewSelect(&st.AuthorID).Relationship(&st.Author, "name").IgnoreRecord()).BindForm(probe)
+	if err == nil || !strings.Contains(err.Error(), "drop IgnoreRecord") {
+		t.Errorf("a select of another model ignores the record with %v", err)
+	}
+}
+
 func TestToggleButtonsOfSeveralOptionsTakeAListColumn(t *testing.T) {
 	if _, err := bindIssue(t, func(i *issue) *form.Form {
 		return form.New(form.NewToggleButtons(&i.Channels).Multiple().Options(form.Option("email", "Email")))

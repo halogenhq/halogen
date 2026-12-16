@@ -1,8 +1,10 @@
 package table_test
 
 import (
+	"net/netip"
 	"strings"
 	"testing"
+	"uuid"
 
 	"go.laravel.com/numeric"
 
@@ -30,7 +32,7 @@ func TestAnEditableColumnRefusesAColumnItCantWrite(t *testing.T) {
 		"the fee select column chooses text or an integer",
 		`the writer_id select column has two options with the value "1": keep one`,
 		"the words input column holds a number, which Email doesn't apply to",
-		"the palette input column writes text or a number",
+		"the palette input column writes text, a number, a UUID or an IP address",
 		"the featured column's DisabledFunc takes a *writer, but the table lists story",
 	} {
 		if err == nil || !strings.Contains(err.Error(), problem) {
@@ -94,6 +96,35 @@ func TestRelationshipChoicesRequireTheRightKeyAndTitle(t *testing.T) {
 	} {
 		if _, err := bindTable(t, func(s *story) *table.Table { return table.New(build(s)) }); err == nil {
 			t.Errorf("accepted %s", name)
+		}
+	}
+}
+
+func TestAnIPAddressCellIsTextThatOnlyItsFormChecks(t *testing.T) {
+	type visit struct {
+		ID      int64       `json:"id"`
+		Address netip.Addr  `json:"address"`
+		Proxy   *netip.Addr `json:"proxy"`
+		Token   uuid.UUID   `json:"token"`
+	}
+	probe, v := bind.NewProbe[visit]()
+	list, err := table.New(table.NewTextInputColumn(&v.Address), table.NewTextInputColumn(&v.Proxy), table.NewTextInputColumn(&v.Token)).BindTable(probe, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, nullable := range []bool{false, true, false} {
+		props := list.Schema.Columns[i].Props
+		if _, typed := props["type"]; typed || (string(props["nullable"]) == "true") != nullable {
+			t.Errorf("the %s input is %s", props["name"], props)
+		}
+	}
+	for problem, column := range map[string]*table.TextInputColumn{
+		"the address input column holds a netip.Addr, which Email doesn't apply to": table.NewTextInputColumn(&v.Address).Email(),
+		"the address input column holds text, which Step doesn't apply to":          table.NewTextInputColumn(&v.Address).Step(1),
+		"can't look in: leave Searchable off":                                       table.NewTextInputColumn(&v.Address).Searchable(),
+	} {
+		if _, err := table.New(column).BindTable(probe, ""); err == nil || !strings.Contains(err.Error(), problem) {
+			t.Errorf("the table binds without %q: %v", problem, err)
 		}
 	}
 }

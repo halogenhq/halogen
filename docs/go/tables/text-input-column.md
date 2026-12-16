@@ -1,6 +1,6 @@
 ---
 title: TextInputColumn
-description: Edit text, numbers and decimals from a single-line input in each table row.
+description: Edit text, numbers, decimals, UUIDs and IP addresses from a single-line input in each table row.
 type: reference
 related:
   - tables/editable-cells
@@ -22,7 +22,7 @@ In the products resource, a [`TextInput`](../forms/text-input.md) edits the stoc
 
 Press `Enter` or leave the input to save a change, and press `Escape` to restore the loaded value. Clearing a nullable input writes `null`.
 
-**Binds to:** a text field or a number, `numeric.Decimal` included, and named types of either. A pointer makes the value nullable. An integer or a float takes a number input. A decimal takes text with a decimal keyboard, so that its digits reach the server exactly.
+**Binds to:** a text field or a number, `numeric.Decimal` included, named types of either, a `uuid.UUID` and a `netip.Addr`. A pointer makes the value nullable. An integer or a float takes a number input. A decimal takes text with a decimal keyboard, so that its digits reach the server exactly. A UUID and an IP address take text, which the form's field checks.
 
 **Checked at boot:** the field's type against the column's setters. `Email()` on the stock column fails the boot:
 
@@ -161,7 +161,7 @@ The server runs the function over each row that the list reads and over the reco
 
 ### Search [#searchable]
 
-`Searchable` adds a text value, such as a phone number, to the [table's search](search.md). On a number such as the stock, it fails the boot.
+`Searchable` adds a text value, such as a phone number, to the [table's search](search.md). On a number such as the stock, a UUID or an IP address, it fails the boot.
 
 [API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#TextInputColumn.Searchable)
 

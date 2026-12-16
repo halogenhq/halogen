@@ -55,7 +55,7 @@ func (p *panel) apiRoutes(route *routing.Router) {
 		web.MiddlewareFunc(httpapi.Problems),
 		middleware.ThrottlePerMinute(apiPerAddress).WithBucket("halogen.api"),
 		web.MiddlewareFunc(p.authenticateAPI),
-	).Limits(web.Limits{Body: programBody})
+	).Limits(web.Limits{Body: programBody, Fields: web.NoLimit})
 	for _, depth := range apiDepths {
 		api.Any(path+depth, p.serveAPI)
 	}

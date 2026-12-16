@@ -12,11 +12,15 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/export"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -254,6 +258,107 @@ func TestAListSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T
 		AssertProp("records.data.0.slug", featured.Slug).
 		AssertProp("records.data.0.$color", "warning").
 		AssertPropMissing("records.data.1")
+}
+
+func TestARowLinksToTheSafeURLThatItsTableGives(t *testing.T) {
+	posts := panels.NewResource[models.Post]().
+		Policy(open[models.Post]()).
+		Form(func(p *models.Post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
+		Table(func(p *models.Post) *table.Table {
+			return table.New(table.NewTextColumn(&p.Title), table.NewTextColumn(&p.Slug).Searchable()).
+				RecordURLFunc(func(p *models.Post) string {
+					if p.Featured {
+						return "javascript:alert(1)"
+					}
+					return "/blog/" + p.Slug
+				})
+		})
+	client := fixture(t, posts)
+	ctx := client.Context()
+	featured, err := model.Query[models.Post]().WhereEq("featured", true).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := model.Query[models.Post]().WhereEq("featured", false).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+	for slug, want := range map[string]*string{featured.Slug: nil, plain.Slug: new("/blog/" + plain.Slug)} {
+		list := editor.Get("/fixture/posts?search=" + url.QueryEscape(slug)).AssertOK()
+		urls := list.Prop[schema.RecordURLs]("recordUrls")
+		if len(urls) == 0 {
+			t.Fatal("the list gives its rows no URL")
+		}
+		for _, row := range list.Prop[[]map[string]any]("records.data") {
+			if row["slug"] != slug {
+				continue
+			}
+			got, listed := urls[strconv.FormatFloat(row["id"].(float64), 'f', -1, 64)]
+			if !listed || (got == nil) != (want == nil) || got != nil && *got != *want {
+				t.Errorf("the row of %s links to %v, not %v", slug, got, want)
+			}
+		}
+	}
+}
+
+func TestAnExportOfTheTrashHoldsTheDeletedComments(t *testing.T) {
+	policy := open[models.Comment]()
+	policy.Restore, policy.ForceDelete = policy.Delete, policy.Delete
+	client := fixture(t, panels.NewResource[models.Comment]().
+		Policy(policy).
+		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
+		Table(func(c *models.Comment) *table.Table {
+			return table.New(table.NewTextColumn(&c.AuthorName)).Filters(table.NewTrashedFilter())
+		}).
+		Export(func(*models.Comment) *export.Exporter { return export.New() }).
+		ToolbarActions(action.NewExportAction()))
+	ctx := client.Context()
+	deleted, err := model.Query[models.Comment]().OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &deleted, db.Values{"author_name": "Deleted reader", "deleted_at": time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	editor := tests.As(t, client, models.RoleEditor)
+	choice := halogentest.ExportChoice{Format: "csv", Keys: []string{strconv.FormatInt(deleted.ID, 10)}}
+	for query, want := range map[string]int{"": 0, "filter[trashed]=false": 1, "filter[trashed]=true": 1} {
+		choice.Query = query
+		rows := halogentest.ExportRows(t, editor, "/fixture/comments", choice)
+		if len(rows) != want+1 || want == 1 && !slices.Contains(rows[1], "Deleted reader") {
+			t.Errorf("the export of %q holds %q", query, rows)
+		}
+	}
+}
+
+func TestASectionsParentSelectLeavesOutTheSectionBeingEdited(t *testing.T) {
+	client := fixture(t, forgeSections(panels.NewResource[models.Category]()).
+		Form(func(c *models.Category) *form.Form {
+			return form.New(form.NewTextInput(&c.Name).Required(), form.NewSelect(&c.ParentID).Relationship(&c.Parent, "name").IgnoreRecord())
+		}).
+		Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }))
+	editor := tests.As(t, client, models.RoleEditor).WithoutRedirects()
+	news, opinion := category(t, client, "news"), category(t, client, "opinion")
+
+	offered := func(query string) []string {
+		var labels []string
+		for _, option := range editor.GetJSON("/fixture/categories/fields/parent_id/options" + query).AssertOK().JSON[[]map[string]any]() {
+			labels = append(labels, option["label"].(string))
+		}
+		return labels
+	}
+	if create := offered(""); !slices.Contains(create, "News") {
+		t.Errorf("the create page offers %v, without News", create)
+	}
+	if edit := offered("?record=news"); slices.Contains(edit, "News") || !slices.Contains(edit, "Opinion") {
+		t.Errorf("the edit page of News offers %v", edit)
+	}
+	editor.PatchJSON("/fixture/categories/news", map[string]any{"name": "News", "parent_id": news.ID}).AssertUnprocessable().AssertInvalid("parent_id")
+	editor.PatchJSON("/fixture/categories/news", map[string]any{"name": "News", "parent_id": opinion.ID}).AssertFound()
+	if saved := category(t, client, "news"); saved.ParentID == nil || *saved.ParentID != opinion.ID {
+		t.Errorf("News sits under %v, not Opinion", saved.ParentID)
+	}
 }
 
 func TestARelationshipFilterKeepsToTheRecordsItsQueryOffers(t *testing.T) {
