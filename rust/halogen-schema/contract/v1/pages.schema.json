@@ -298,7 +298,7 @@
                     "type": "boolean"
                 },
                 "mcpUrl": {
-                    "description": "The panel's MCP server, which a client connects to with a token.",
+                    "description": "The panel's MCP server, which a client connects to with a token. None in a panel that serves\nits HTTP API alone.",
                     "type": "string"
                 },
                 "newToken": {
@@ -320,8 +320,7 @@
             "required": [
                 "tokens",
                 "clients",
-                "isOwn",
-                "mcpUrl"
+                "isOwn"
             ],
             "type": "object"
         },
@@ -872,7 +871,7 @@
             "description": "The answer to New token, which alone holds the token's plain text: the response is\n`Cache-Control: no-store`, and the modal shows it once.",
             "properties": {
                 "mcpUrl": {
-                    "description": "The panel's MCP server, which the client connects to with the token.",
+                    "description": "The panel's MCP server, which the client connects to with the token. None in a panel that\nserves its HTTP API alone.",
                     "type": "string"
                 },
                 "plainText": {
@@ -886,8 +885,7 @@
             },
             "required": [
                 "plainText",
-                "token",
-                "mcpUrl"
+                "token"
             ],
             "type": "object"
         },

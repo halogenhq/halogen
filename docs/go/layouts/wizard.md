@@ -17,17 +17,17 @@ Use `Wizard` to check an order one step at a time. **Next** validates the open s
 
 ## Usage
 
-The orders resource asks for the customer first, then where the order ships, and ends on a review of its number, total and date. `shipToCustomer` runs between the first two steps and [suggests the country](#stepafter_validation).
+Build the item table first in the orders resource's form. Its [repeater](../forms/repeater.md) requires at least one item, with a product, a positive quantity and a unit price. Put it between **Customer** and **Review**.
 
-::include[../../../go/examples/shop/docs/layouts/wizard/admin/orders.go#layouts/wizard/3]{meta='title="admin/orders.go"'}
+::include[../../../go/examples/shop/docs/layouts/wizard/admin/orders.go#layouts/wizard/1]{meta='title="admin/orders.go"'}
 
-**Binds to:** nothing of its own. Every step holds fields over the same `models.Order`.
+**Binds to:** nothing of its own. Every step holds fields over the same `models.Order`, and each row of `o.Items` has a form over `models.OrderItem`.
 
 **Checked at boot:** each component inside, as the form checks it anywhere. The error names the step, such as `the "Review" step`.
 
 **Next** sends a Precognition request for the visible fields of the open step. It goes to the form's usual destination, such as the create or update route, an action's run or a page's submit. Halogen checks authorization and field restrictions without saving the record or running the action. These requests share the [live fields'](../forms/live-fields.md) limit of 60 a minute for each user.
 
-A `204` advances the wizard. A `422` keeps the step open, marks the errors and focuses the first one. On a resource page the URL tracks the step, as in `?step=shipping`.
+A `204` advances the wizard. A `422` keeps the step open, marks the errors and focuses the first one. On a resource page the URL tracks the step, as in `?step=items`.
 
 The final submit validates the whole form. If an earlier step has an error, the first such step opens. View shows every step in order.
 
@@ -56,7 +56,7 @@ A step's fields inherit its restrictions, as [Apply visibility to a group](compo
 
 ### Steps [#step]
 
-`Wizard.Step` appends a step. The orders resource asks for the customer before the shipping country, so the form can suggest one from the other.
+`Wizard.Step` appends a step. The orders resource asks for the customer before the items, so the review follows both.
 
 [API](https://pkg.go.dev/halogenhq.dev/halogen/form#Wizard.Step).
 
@@ -68,7 +68,7 @@ A step's fields inherit its restrictions, as [Apply visibility to a group](compo
 
 ### Operation-specific navigation [#skippable_on]
 
-`SkippableOn(schema.OperationEdit)` lets staff go straight to an existing order's review. Create still follows the sequence.
+`SkippableOn(schema.OperationEdit)` lets staff go straight to an existing order's items. Create still follows the sequence.
 
 [API](https://pkg.go.dev/halogenhq.dev/halogen/form#Wizard.SkippableOn).
 
@@ -102,19 +102,19 @@ A step's fields inherit its restrictions, as [Apply visibility to a group](compo
 
 ### Step content [#stepschema]
 
-`Step.Schema` appends fields and layouts, a [repeater](../forms/repeater.md) among them. The rules of a step's fields run both on **Next** and on the final submit.
+`Step.Schema` appends fields and layouts, a [repeater](../forms/repeater.md) among them. The rules of the item repeater run both on **Next** and on the final submit.
 
 [API](https://pkg.go.dev/halogenhq.dev/halogen/form#Step.Schema).
 
 ### Step description [#stepdescription]
 
-`Step.Description` adds a line below the label. **Customer** says who the step asks about.
+`Step.Description` adds a line below the label. **Customer** says that the step asks where the order ships too.
 
 [API](https://pkg.go.dev/halogenhq.dev/halogen/form#Step.Description).
 
 ### Step icon [#stepicon]
 
-`Step.Icon` replaces the step's number. The order form marks **Shipping** with `schema.IconTruck`.
+`Step.Icon` replaces the step's number. The order form marks **Items** with `schema.IconPackage`.
 
 [API](https://pkg.go.dev/halogenhq.dev/halogen/form#Step.Icon).
 
@@ -126,7 +126,9 @@ A step's fields inherit its restrictions, as [Apply visibility to a group](compo
 
 ### After validation [#stepafter_validation]
 
-`AfterValidation` fills in a later step from the one the user finished. In the [orders resource](#usage), `shipToCustomer` looks up the customer once **Customer** passes validation and sets the country of **Shipping**.
+`AfterValidation` fills in a later step from the one the user finished. This form puts the customer and the shipping country in steps of their own. Once **Customer** passes validation, `shipToCustomer` looks up the customer and sets the country of **Shipping**.
+
+::include[../../../go/examples/shop/docs/layouts/wizard/admin/shipping.go#layouts/wizard/3]{meta='title="admin/orders.go"'}
 
 The hook takes the request's context and the form's `*form.State`, whose `Get` and `Set` take pointers into the model that the form's function receives. That is why `shipToCustomer` takes `o` and returns the hook. `Get` reports `false` when the state holds no value for the field, so a missing customer leaves the country alone. The user can still change the suggested country before saving.
 

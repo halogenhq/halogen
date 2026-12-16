@@ -48,6 +48,15 @@ pub(crate) struct Offer {
 impl Offer {
     // A token opens nothing by itself: each call still runs under its interface's access and the user's policies.
     pub(crate) async fn of<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Self> {
+        Self::reaching(panel, user, panel.ai.api.is_some()).await
+    }
+
+    // A client's token is for the MCP server alone (RFC 8707), so its consent offers what the server opens.
+    pub(crate) async fn of_client<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Self> {
+        Self::reaching(panel, user, false).await
+    }
+
+    async fn reaching<U: PanelUser>(panel: &AnyPanel<U>, user: &U, with_api: bool) -> laravel::Result<Self> {
         let mut scopes = BTreeSet::new();
         let mut resources = Vec::new();
         for resource in panel
@@ -58,7 +67,7 @@ impl Offer {
             let schema = resource.schema();
             let accesses: Vec<_> = [
                 panel.ai.mcp.is_some().then(|| schema.mcp_access()),
-                panel.ai.api.is_some().then(|| schema.api_access()),
+                with_api.then(|| schema.api_access()),
             ]
             .into_iter()
             .flatten()
@@ -120,6 +129,10 @@ impl Offer {
     // What a client's consent may grant as well: no client gets more than the user's own token.
     pub(crate) fn offers(&self, scope: Scope) -> bool {
         self.scopes.contains(&scope)
+    }
+
+    pub(crate) fn resources(&self) -> &[AiResourceOption] {
+        &self.resources
     }
 
     pub(crate) fn lifetime(&self, days: u16) -> Result<laravel::time::Span, Refusal> {
@@ -206,8 +219,8 @@ fn oauth<U>(panel: &AnyPanel<U>) -> Option<&super::Oauth<U>> {
     panel.ai.oauth.as_ref().filter(|_| has_oauth)
 }
 
-pub(crate) fn mcp_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
-    panel.root_url(MCP)
+pub(crate) fn mcp_url<U: PanelUser>(panel: &AnyPanel<U>) -> Option<String> {
+    panel.ai.mcp.is_some().then(|| panel.root_url(MCP))
 }
 
 pub(crate) fn item<U: PanelUser>(panel: &AnyPanel<U>, token: &PersonalAccessToken, now: Timestamp) -> AccessTokenItem {

@@ -64,7 +64,7 @@ func (p *panel) showConsent(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	offer, err := p.aiOffer(r)
+	offer, err := p.clientOffer(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -76,10 +76,7 @@ func (p *panel) showConsent(r *web.Request) *web.Response {
 	if err := cache.Put(r, p.pendingKey(r, id), *pending, pendingConsent); err != nil {
 		return web.Fail(err)
 	}
-	resources, err := p.consentResources(r)
-	if err != nil {
-		return web.Fail(err)
-	}
+	resources := consentResources(offer)
 	props := pages.OAuthAuthorize{
 		Client: schema.OAuthClientInfo{Name: client.Name, Host: client.Host(), LogoURI: client.LogoURI, ClientURI: client.ClientURI},
 		URL:    p.rootURL(r) + authorizePath, Request: id, RedirectURI: pending.RedirectURI, IsStepUp: given,
@@ -112,19 +109,15 @@ func (p *panel) storeConsent(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	resources, err := p.consentResources(r)
+	offer, err := p.clientOffer(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	slugs := make([]string, len(resources))
-	for i, resource := range resources {
-		slugs[i] = resource.Slug
+	slugs := make([]string, len(offer.resources))
+	for i, resource := range offer.resources {
+		slugs[i] = resource.Value
 	}
-	offer, err := p.aiOffer(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	// A forged answer may tick a scope that the page didn't show.
+	// A forged answer may tick a scope or a resource that the page didn't show.
 	ticked := slices.DeleteFunc(slices.Clone(answer.Scopes), func(scope string) bool { return !slices.Contains(offer.scopes, ai.Scope(scope)) })
 	grant := chosenGrant(pending.Grant, ticked, answer.Resources, slugs)
 	if !answer.Allow || grant.IsEmpty() {
@@ -236,20 +229,11 @@ func (p *panel) consentScopes(r *web.Request, asked, granted ai.Grant, offered [
 	return scopes
 }
 
-func (p *panel) consentResources(r *web.Request) ([]schema.ConsentResource, error) {
-	resources := []schema.ConsentResource{}
-	for _, resource := range p.resources {
-		if resource.isNested() {
-			continue
-		}
-		lists, err := isAllowed(resource.authorizeViewAny(r))
-		if err != nil {
-			return nil, err
-		}
-		if lists {
-			resources = append(resources, schema.ConsentResource{Slug: resource.labels.Slug, Label: resource.labels.In(r).NavigationLabel})
-		}
+func consentResources(offer tokenOffer) []schema.ConsentResource {
+	resources := make([]schema.ConsentResource, len(offer.resources))
+	for i, resource := range offer.resources {
+		resources[i] = schema.ConsentResource{Slug: resource.Value, Label: resource.Label}
 	}
 
-	return resources, nil
+	return resources
 }

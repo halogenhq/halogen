@@ -147,6 +147,8 @@ var scenes = map[string]func() resource{
 	"layouts/tabs/5":        product(layouttabs.InlineLabelsForm),
 	"layouts/tabs/6":        product(layouttabs.PublicDetailsForm),
 	"layouts/tabs/7":        product(layouttabs.GreenBadgeForm),
+	"layouts/tabs/8":        order(layouttabs.ItemsTabForm),
+	"layouts/wizard/1":      func() resource { return wizard.Orders() },
 	"layouts/wizard/2":      order(wizard.ReviewFirstForm),
 	"layouts/content/1":     func() resource { return content.Orders() },
 	"layouts/content/2":     order(content.AddressCheckForm),
@@ -463,6 +465,11 @@ var scenes = map[string]func() resource{
 		return customers().
 			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Phone).Tel()) }).
 			Table(func(c *models.Customer) *table.Table { return table.New(textinputcolumn.Phone(c)) })
+	},
+	"tables/text-input-column/7": func() resource {
+		return products().
+			Form(func(p *models.Product) *form.Form { return form.New(form.NewTextInput(&p.Price)) }).
+			Table(func(p *models.Product) *table.Table { return table.New(textinputcolumn.Price(p)) })
 	},
 	"tables/text-input-column/8": func() resource {
 		return customers().

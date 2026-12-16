@@ -30,6 +30,16 @@ const (
 	newTokenQuery = "new_token=1"
 )
 
+// The MCP server that a token connects to: none in a panel that serves its HTTP API alone.
+func (p *panel) tokenMCPURL(ctx context.Context) *string {
+	if p.ai.mcp == nil {
+		return nil
+	}
+	url := p.mcpURL(ctx)
+
+	return &url
+}
+
 func (p *panel) keepsAIAccess() bool {
 	return p.ai.tokens != nil || p.ai.oauth != nil
 }
@@ -69,7 +79,7 @@ type tokenOffer struct {
 }
 
 func (p *panel) tokenOffer(ctx context.Context) (tokenOffer, error) {
-	offer, err := p.aiOffer(ctx)
+	offer, err := p.aiOffer(ctx, p.ai.api != nil)
 	if err != nil {
 		return tokenOffer{}, err
 	}
@@ -78,11 +88,16 @@ func (p *panel) tokenOffer(ctx context.Context) (tokenOffer, error) {
 	return offer, nil
 }
 
-func (p *panel) aiOffer(ctx context.Context) (tokenOffer, error) {
+// A client's token is for the MCP server alone (RFC 8707), so its consent offers what the server opens.
+func (p *panel) clientOffer(ctx context.Context) (tokenOffer, error) {
+	return p.aiOffer(ctx, false)
+}
+
+func (p *panel) aiOffer(ctx context.Context, withAPI bool) (tokenOffer, error) {
 	offer := tokenOffer{resources: []schema.AIResourceOption{}}
 	offered := map[ai.Scope]bool{}
 	for _, resource := range p.resources {
-		exposures := p.openExposures(resource)
+		exposures := p.openExposures(resource, withAPI)
 		if resource.isNested() || len(exposures) == 0 {
 			continue
 		}
@@ -129,13 +144,13 @@ func (p *panel) aiOffer(ctx context.Context) (tokenOffer, error) {
 	return offer, nil
 }
 
-// What the resource opens to the interfaces that the panel serves.
-func (p *panel) openExposures(resource *resource) []bind.Exposure {
+// What the resource opens to the MCP server, and to the HTTP API with withAPI, that the panel serves.
+func (p *panel) openExposures(resource *resource, withAPI bool) []bind.Exposure {
 	var open []bind.Exposure
 	if exposure := resource.exposures[bind.InterfaceMCP]; p.ai.mcp != nil && exposure.IsOpen() {
 		open = append(open, exposure)
 	}
-	if exposure := resource.exposures[bind.InterfaceAPI]; p.ai.api != nil && exposure.IsOpen() {
+	if exposure := resource.exposures[bind.InterfaceAPI]; withAPI && p.ai.api != nil && exposure.IsOpen() {
 		open = append(open, exposure)
 	}
 
@@ -212,7 +227,7 @@ func scopeNames(scopes []ai.Scope) []string {
 // user's own page.
 func (p *panel) aiAccess(ctx context.Context, user, record string) (*schema.AIAccessState, error) {
 	state := &schema.AIAccessState{
-		IsOwn: record == "", MCPURL: p.mcpURL(ctx), Clients: []schema.AIClientItem{}, Tokens: []schema.AccessTokenItem{},
+		IsOwn: record == "", MCPURL: p.tokenMCPURL(ctx), Clients: []schema.AIClientItem{}, Tokens: []schema.AccessTokenItem{},
 	}
 	if p.ai.tokens != nil {
 		tokens, err := p.ai.tokens.List(ctx, user)
@@ -402,7 +417,7 @@ func (p *panel) storeAccessToken(r *web.Request) *web.Response {
 	p.dispatchAI(r, ai.AccessTokenCreated{Actor: user, Token: created.ID, Name: created.Name, Grant: created.Grant, ExpiresAt: created.ExpiresAt})
 
 	return web.JSON(schema.CreatedAccessToken{
-		PlainText: created.PlainText(), Token: p.accessTokenItem(r, created.AccessToken), MCPURL: p.mcpURL(r),
+		PlainText: created.PlainText(), Token: p.accessTokenItem(r, created.AccessToken), MCPURL: p.tokenMCPURL(r),
 	}).WithHeader("Cache-Control", "no-store")
 }
 

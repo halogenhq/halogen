@@ -1,6 +1,6 @@
 //! The comment queue through the newsroom's MCP server, under The Forge: a moderator's agent deletes
 //! spam once she confirms it, and approves every pending comment but a few in one call, with each
-//! comment's outcome.
+//! comment's outcome, and never reads a reader's email.
 
 use app::admin::resources::CommentResource;
 use app::models::{Comment, CommentStatus, Post, Role};
@@ -31,11 +31,10 @@ async fn a_moderator_s_agent_deletes_a_comment_once_she_confirms_it(app: Applica
     let asked = mcp
         .tool(Tool::DeleteRecord, json!({ "resource": "comments", "key": spam.id }))
         .await;
+    // The client is kept from the reader's email, which the resource's computed title may read, so
+    // the confirmation names the comment by its reader.
     let message = asked.assert_input_required();
-    assert!(
-        message.starts_with(&format!("Delete “Comment by {} on ", spam.author_name)) && message.ends_with("”?"),
-        "the confirmation names the comment by its title: {message}"
-    );
+    assert_eq!(message, format!("Delete “{}”?", spam.author_name));
     assert!(
         Comment::find(spam.id).await?.is_some(),
         "nothing is deleted before she answers"
@@ -141,6 +140,48 @@ async fn a_forged_expired_reused_or_borrowed_confirmation_deletes_nothing(app: A
 }
 
 #[laravel::test]
+async fn a_reader_s_email_reaches_no_ai_client(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = Post::factory().recycle(&forge).create().await?;
+    let comment = create!(Comment::factory() {
+        post: &post,
+        status: CommentStatus::Pending,
+        author_name: "Quill Reader",
+        author_email: "quill.reader@readers.test",
+    })
+    .await?;
+    let mcp = app.halogen().tenant(&forge).mcp(&moderator);
+
+    let described = mcp
+        .tool(Tool::DescribeResources, json!({ "resource": "comments" }))
+        .await;
+    let listed = mcp
+        .tool(
+            Tool::ListRecords,
+            json!({ "resource": "comments", "search": "Quill Reader" }),
+        )
+        .await;
+    let read = mcp
+        .tool(Tool::GetRecord, json!({ "resource": "comments", "key": comment.id }))
+        .await;
+    for answer in [&described, &listed, &read] {
+        answer.assert_ok();
+        let text = answer.structured().to_string();
+        assert!(
+            !text.contains("quill.reader@readers.test") && !text.contains("author_email"),
+            "{text}"
+        );
+    }
+    // The list describes each reader with their email, which leaves with the field.
+    listed.assert_structured(json!({ "records": [{ "key": comment.id.to_string() }] }));
+    // The comment's title, which the resource computes, may read any field, so the client reads the
+    // reader's name in its place.
+    read.assert_structured(json!({ "title": "Quill Reader" }));
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_client_without_form_elicitation_is_refused_the_delete(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
@@ -211,6 +252,15 @@ async fn a_moderator_approves_every_pending_comment_but_two_in_one_call(app: App
             .into_iter()
             .flatten()
             .all(|outcome| outcome["outcome"] == "succeeded"),
+        "{outcomes}"
+    );
+    // A comment's title, which the resource computes, may read the reader's email.
+    assert!(
+        outcomes
+            .as_array()
+            .into_iter()
+            .flatten()
+            .all(|outcome| outcome.get("title").is_none()),
         "{outcomes}"
     );
     for key in held {

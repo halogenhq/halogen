@@ -39,7 +39,7 @@ The [renderer](../concepts/schema-and-renderers.md) draws each resource from the
 - [Authorize operations](authorization.md) and [scope queries](scoping.md) for each user.
 - [Choose labels, paths and navigation](labels-and-urls.md).
 - [Edit in list modals](simple-resources.md) when the form is short.
-- Show related records in [record pages](record-pages.md) or [nested resources](nested-resources.md).
+- Show related records in [relation managers](relation-managers.md), [record pages](record-pages.md) or [nested resources](nested-resources.md).
 - [Configure global search](global-search.md) and [add widgets](widgets.md) that summarize the records in scope.
 - [Run hooks](lifecycle-hooks.md), [replace a write](replacing-writes.md) or [handle concurrent edits](stale-saves.md).
 - [Restore or permanently delete records](soft-deletes.md).

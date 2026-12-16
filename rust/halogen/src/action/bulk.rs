@@ -351,6 +351,14 @@ impl BulkOutcome {
         }
     }
 
+    // The titles come from the resource's `record_title`, which may read a field that a client is
+    // kept from.
+    pub(crate) fn without_titles(&mut self) {
+        for record in &mut self.records {
+            record.title = None;
+        }
+    }
+
     /// Each selected record, with what the run did with it, in the order of the selection.
     pub fn records(&self) -> &[BulkRecord] {
         &self.records

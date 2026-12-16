@@ -13,7 +13,7 @@ prerequisites:
 filament: Nested resource
 ---
 
-Give order items [resource pages](index.md) of their own under each order. The order supplies the URL's prefix, the breadcrumbs and the sub-navigation. For short edits in a modal beside the order's form, use a relation manager instead.
+Give order items [resource pages](index.md) of their own under each order. The order supplies the URL's prefix, the breadcrumbs and the sub-navigation. For short edits in a modal beside the order's form, use a [relation manager](relation-managers.md) instead.
 
 ## Declare the parent relationship
 

@@ -523,7 +523,7 @@ function Choice({ id, value, label }: { id: string; value: string; label: string
     );
 }
 
-// Shown once, with the panel's MCP URL that a client connects to.
+// Shown once, with the panel's MCP URL that a client connects to, which a panel that serves its HTTP API alone has none of.
 function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone: () => void }) {
     const t = useTranslator();
     const id = useId();
@@ -552,7 +552,7 @@ function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone
             </DialogHeader>
             <FieldGroup>
                 {copyable('token', t('ai.tokens.token'), created.plainText)}
-                {copyable('mcp', t('ai.mcp_url'), created.mcpUrl)}
+                {created.mcpUrl !== undefined && copyable('mcp', t('ai.mcp_url'), created.mcpUrl)}
             </FieldGroup>
             <DialogFooter>
                 <Button className={cn('h-control', colorClass('primary', 'solid'))} onClick={onDone}>

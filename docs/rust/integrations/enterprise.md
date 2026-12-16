@@ -27,10 +27,11 @@ HALOGEN_MCP_IDP_TENANT=acme
 
 The issuer turns the grant on. `HALOGEN_MCP_IDP_JWKS_URI` is the public HTTPS address of its JWK set, and `HALOGEN_MCP_IDP_ALGORITHMS` lists the asymmetric algorithms that it may sign with, RS256 and ES256 unless set. An issuer that several organizations share also takes a tenant. An application may set the section in `src/app.rs` instead, with `config.section_mut::<halogen::ai::oauth::enterprise::EnterpriseAuthorization>()`.
 
-The token endpoint reads the section at each assertion. An issuer without its keys, or a shared-secret algorithm such as HS256, fails that request with an error that names the setting:
+A panel with an OAuth server reads the section as it boots. An issuer without its keys, or a shared-secret algorithm such as HS256, stops the boot:
 
 ```text
-enterprise-managed authorization names an issuer without its JWK set: set HALOGEN_MCP_IDP_JWKS_URI
+the panel at `/admin` can't boot:
+- its OAuth server: HALOGEN_MCP_IDP_ISSUER names an identity provider without its keys: set HALOGEN_MCP_IDP_JWKS_URI
 ```
 
 The panel finds an identity's user by their verified address, so the `OauthStore` derive needs a user model that derives `laravel::auth::MustVerifyEmail`, as [email verification](../users-and-access/email-verification.md) describes.

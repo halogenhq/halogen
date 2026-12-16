@@ -50,7 +50,7 @@ The filter offers **Without deleted records**, **With deleted records** and **On
 
 A delete's toast offers **Restore** to a user whom `Restore` allows, and stays until that user closes it. Other users get the message alone. The bulk delete's **Restore** puts back the records that it deleted.
 
-A relation manager deletes through its related resource. When the orders' resource keeps a trash, deleting an order from a customer's Orders tab offers the same **Restore**, which the orders' resource checks against its own policy. [Restore a deleted record](../actions/undo.md#restore-a-deleted-record) covers the offer and its expiry.
+A [relation manager](relation-managers.md) deletes through its related resource. When the orders' resource keeps a trash, deleting an order from a customer's Orders tab offers the same **Restore**, which the orders' resource checks against its own policy. [Restore a deleted record](../actions/undo.md#restore-a-deleted-record) covers the offer and its expiry.
 
 ## Keep the trash out of related data
 
@@ -87,5 +87,6 @@ Call the actions with `halogentest.CallAction`, read the toast's restore control
 
 - Reference: [TrashedFilter](../tables/trashed-filter.md)
 - How-to: [Let users undo](../actions/undo.md)
+- How-to: [Manage related records](relation-managers.md)
 - Explanation: [The life of a write](../concepts/writes.md)
 - Testing: [Test resource pages and writes](../testing/resources.md)

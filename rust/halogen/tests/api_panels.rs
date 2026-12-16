@@ -1,6 +1,7 @@
 //! The panel's HTTP API and a panel without UI (P59 T59.1, T59.5), on a resource whose records no
 //! test reads and an in-memory table of personal access tokens: what the panel serves without pages,
-//! its problems, its limits, the boot's refusals, and its OpenAPI document, validated as OpenAPI 3.1.
+//! its problems, its limits, the boot's refusals, its OpenAPI document, validated as OpenAPI 3.1, and
+//! the tokens that a panel with no MCP server gives for its API.
 //! The challenge to a script without a credential is the HTTP case `api/unauthenticated.json`.
 
 use halogen::action::{ActionDefinition, PageAction, PageActions};
@@ -379,6 +380,23 @@ fn openapi_registry() -> Registry<'static> {
     })
     .prepare()
     .expect("the schemas' references resolve")
+}
+
+#[laravel::test(app = beside_pages_app)]
+async fn a_user_creates_a_token_for_the_api_of_a_panel_without_an_mcp_server(app: Application) {
+    let created = app
+        .post("/admin/access-tokens")
+        .acting_as(&EDITOR)
+        .with_password_confirmed(&EDITOR)
+        .json(json!({ "name": "Nightly import", "scopes": ["read"], "resources": ["books"], "expiresInDays": 30 }))
+        .await;
+    created.assert_ok();
+    let body = created.json();
+    assert_eq!(
+        body["token"]["grant"],
+        json!({ "scopes": ["read"], "resources": ["Books"] })
+    );
+    assert!(body.get("mcpUrl").is_none(), "{body}");
 }
 
 #[laravel::test(app = beside_pages_app)]

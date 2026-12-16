@@ -41,7 +41,7 @@ Chain a built-in's own setters where you list it. This menu reads an order in a 
 
 ::include[../../../go/examples/shop/docs/actions/built-in-actions/admin/orders.go#actions/built-in-actions/1]{meta='title="admin/orders.go"'}
 
-`InModal` on `ViewAction` opens a read-only modal even when the resource has a View page. Simple resources and relation managers edit in modals, and a regular resource's Edit trigger navigates to its Edit page.
+`InModal` on `ViewAction` opens a read-only modal even when the resource has a View page. Simple resources and [relation managers](../resources/relation-managers.md) edit in modals, and a regular resource's Edit trigger navigates to its Edit page.
 
 ## Copy a record
 
@@ -79,4 +79,5 @@ Call a built-in by name with `halogentest.CallAction(browser, record, "replicate
 - How-to: [Place actions on pages](placing-actions.md)
 - How-to: [Delete, trash and restore records](../resources/soft-deletes.md)
 - How-to: [Let users undo](undo.md)
+- How-to: [Manage related records](../resources/relation-managers.md)
 - Explanation: [The life of a write](../concepts/writes.md)

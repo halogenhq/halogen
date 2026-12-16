@@ -303,12 +303,19 @@ pub(super) fn global_search(
                         if !reaches {
                             continue;
                         }
-                        let title: ::std::string::String = #title;
-                        let details: ::std::vec::Vec<(::halogen::i18n::Label, ::std::string::String)> = #details;
+                        // The resource's title and details may read a field that the client is kept from.
+                        let (title, details) = if withheld.is_empty() {
+                            let title: ::std::string::String = #title;
+                            let details: ::std::vec::Vec<(::halogen::i18n::Label, ::std::string::String)> = #details;
+                            (title, details.into_iter().map(|(label, value)| (label.text(), value)).collect())
+                        } else {
+                            let erased = ::halogen::ErasedRecord::new(resource.slug(), record);
+                            (::halogen::macro_support::withheld_title(resource, &erased, withheld)?, ::std::vec::Vec::new())
+                        };
                         found.push(::halogen::macro_support::FoundRecord {
                             key: route_key_of(record)?,
                             title,
-                            details: details.into_iter().map(|(label, value)| (label.text(), value)).collect(),
+                            details,
                         });
                     }
                     ::core::result::Result::Ok(found)
