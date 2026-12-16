@@ -9,9 +9,27 @@ on:
 permissions: {}
 
 jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+      - run: npm ci
+      - run: npm run copies
+      - run: npm run check
+      - if: ${{ !cancelled() }}
+        run: npm run types:check
+      - if: ${{ !cancelled() }}
+        run: npm test --workspace @halogenhq/react
+
   go:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -19,16 +37,38 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-go
-      - run: go test ./table ./internal/...
+      - run: go tool -modfile=tools/go.mod golangci-lint run .
         working-directory: go
-      - run: go test ./tests/conformance ./tests/events
+      - if: ${{ !cancelled() }}
+        run: go test ./...
+        working-directory: go
+      - if: ${{ !cancelled() }}
+        run: go test ./...
         working-directory: go/examples/demo
+        env:
+          DATABASE_URL: 'sqlite::memory:'
 
-  # This branch's bundle in the Go Forge, which builds in a minute: the filter's map in its popover, then the modals'
-  # failed scenarios with what they do in the console.
+  rust:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: e2e
+      - run: cargo test -p halogen-demo --no-default-features --features sqlite --profile ci --locked --test conformance
+        working-directory: rust
+        env:
+          DATABASE_URL: 'sqlite::memory:'
+
+  # This branch's bundle in the Go Forge, which builds in a minute.
   browser:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     container:
@@ -55,23 +95,26 @@ jobs:
       - uses: ./.github/actions/setup-go
       - run: go build && cp .env.example .env && ./demo key:generate
         working-directory: go/examples/demo
-      - run: npx playwright test custom-components.spec.ts --project=react-chromium --trace=on
-        id: map
+      - run: cp .github/port-check/import-task.spec.ts conformance/browser/
+      - run: >-
+          npx playwright test import-task.spec.ts action-modals.spec.ts dashboard-moderation.spec.ts ai-access.spec.ts
+          session-lock.spec.ts shell-navigation.spec.ts shell-layers.spec.ts list-visits.spec.ts keyboard.spec.ts
+          csp.spec.ts --project=react-chromium
+        id: scenarios
         continue-on-error: true
         working-directory: conformance/browser
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: results-map
+          name: results-chromium
           path: conformance/browser/test-results
           if-no-files-found: ignore
-      - run: git apply .github/port-check/debug.patch && npm run copies && cd go/examples/demo && go build
-      - run: npx playwright test action-modals.spec.ts dashboard-moderation.spec.ts --project=react-chromium --trace=on
+      - run: npx playwright test joined-controls.spec.ts reflow.spec.ts --project=react-webkit --repeat-each=3
         working-directory: conformance/browser
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: results-modals
+          name: results-webkit
           path: conformance/browser/test-results
           if-no-files-found: ignore
-      - run: test "${{ steps.map.outcome }}" = success
+      - run: test "${{ steps.scenarios.outcome }}" = success
