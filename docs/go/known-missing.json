@@ -97,16 +97,6 @@
       "reason": "a group or a fieldset has no related record to edit, as Rust's Group::belongs_to and Fieldset::has_one do (T70.14)"
     },
     {
-      "page": "layouts/tabs",
-      "phase": "P70",
-      "reason": "its samples need a Repeater over a relation's records, as Rust's Repeater::has_many is (T70.14)"
-    },
-    {
-      "page": "layouts/wizard",
-      "phase": "P70",
-      "reason": "its samples need a Repeater over a relation's records, as Rust's Repeater::has_many is (T70.14)"
-    },
-    {
       "page": "pages/schema-pages",
       "phase": "P70",
       "reason": "Page.Table takes only a source table, with no table over a resource that keeps to the resource's scope and policy, as Rust's PageTable::resource does in its low-stock report (T70.17)"

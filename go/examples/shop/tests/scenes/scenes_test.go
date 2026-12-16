@@ -76,6 +76,8 @@ import (
 	content "shop/docs/layouts/content/admin"
 	fusedgroup "shop/docs/layouts/fused-group/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
+	layouttabs "shop/docs/layouts/tabs/admin"
+	wizard "shop/docs/layouts/wizard/admin"
 	broadcast "shop/docs/notifications/broadcast/admin"
 	databasenotifications "shop/docs/notifications/database/admin"
 	cancelled "shop/docs/notifications/database/notifications"
@@ -134,6 +136,13 @@ var scenes = map[string]func() resource{
 	"layouts/compose/4":     order(compose.ShippingTabs),
 	"layouts/compose/5":     customer(compose.Contact),
 	"layouts/compose/7":     product(compose.Contents),
+	"layouts/tabs/1":        func() resource { return layouttabs.Products() },
+	"layouts/tabs/3":        product(layouttabs.PricingFirstForm),
+	"layouts/tabs/4":        product(layouttabs.UnboxedTabsForm),
+	"layouts/tabs/5":        product(layouttabs.InlineLabelsForm),
+	"layouts/tabs/6":        product(layouttabs.PublicDetailsForm),
+	"layouts/tabs/7":        product(layouttabs.GreenBadgeForm),
+	"layouts/wizard/2":      order(wizard.ReviewFirstForm),
 	"layouts/content/1":     func() resource { return content.Orders() },
 	"layouts/content/2":     order(content.AddressCheckForm),
 	"layouts/content/3":     order(content.GiftOrderForm),
