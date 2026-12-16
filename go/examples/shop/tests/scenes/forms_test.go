@@ -10,6 +10,7 @@ import (
 	checkbox "shop/docs/forms/checkbox/admin"
 	colorpicker "shop/docs/forms/color-picker/admin"
 	datetimepicker "shop/docs/forms/date-time-picker/admin"
+	extrainputs "shop/docs/forms/extra-inputs/admin"
 	access "shop/docs/forms/field-authorization/admin"
 	hidden "shop/docs/forms/hidden/admin"
 	phone "shop/docs/forms/one-time-code-input/admin"
@@ -41,6 +42,8 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/date-time-picker/10":   order(datetimepicker.CarrierHolidays),
 		"forms/date-time-picker/11":   product(datetimepicker.QuarterHours),
 		"forms/date-time-picker/12":   order(datetimepicker.WorkingWeek),
+		"forms/extra-inputs/1":        func() resource { return extrainputs.Orders() },
+		"forms/extra-inputs/2":        func() resource { return extrainputs.Customers() },
 		"forms/field-authorization/1": func() resource { return access.Orders() },
 		"forms/field-authorization/2": order(access.Shipment),
 		"forms/field-authorization/3": order(access.StatusSection),
