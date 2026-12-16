@@ -154,6 +154,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: `halogen:prune` keeps the discussion of a record whose key the messages hold in another case.
 - An import that failed keeps its files when its batch finishes after the failure, so it can be tried again.
 - Rust: open lists show the records that an import writes after `workflow:recover` or `workflow:retry` takes it up.
+- Rust: a user's import into a list holds back only theirs under the same panel and tenant, where it held back those under every other.
 - A user's queued runs say "Stopped" for an import that failed, where they said "Cancelled".
 - A toast tells why the server refuses the run of a notification's action, which nothing on the page showed.
 - Rust: on the `sync` queue, a queued export or action ends though the browser left its request, which stopped it halfway.

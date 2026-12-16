@@ -18,6 +18,7 @@ use crate::relation_manager::bind;
 use crate::resource::ResourceAbility;
 use crate::schema::Status;
 use crate::tenancy::Segments;
+use crate::workplace::Workplace;
 use crate::{Notification, Panel, Resource};
 use crate::{PanelId, PanelUser};
 
@@ -199,7 +200,8 @@ async fn resume<U: PanelUser>(
     }
     let is_resumed = match run.status {
         RunStatus::Failed => {
-            let (is_resumed, waits) = in_turn(&list_key(&owner(user), place), |going| async move {
+            let list = list_key(&owner(user), &Workplace::current(), place);
+            let (is_resumed, waits) = in_turn(&list, |going| async move {
                 let is_resumed = match going {
                     Some(going) => going == run.id,
                     None => enqueue(laravel::workflow::retry(run.id)).await?,
