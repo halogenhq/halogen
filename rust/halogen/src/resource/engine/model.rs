@@ -36,6 +36,8 @@ pub struct ModelFacts {
     columns: Vec<ColumnFact>,
     relations: Vec<RelationFact>,
     pub(crate) relation_columns: Vec<RelationColumn>,
+    // The related columns that the global search looks in, by relation.
+    searched_related: Vec<(&'static str, ColumnFact)>,
 }
 
 struct FieldFact {
@@ -169,6 +171,7 @@ impl ModelFacts {
             columns: Vec::new(),
             relations: Vec::new(),
             relation_columns: Vec::new(),
+            searched_related: Vec::new(),
         }
     }
 
@@ -198,6 +201,20 @@ impl ModelFacts {
     pub fn relation_columns(mut self, columns: Vec<RelationColumn>) -> Self {
         self.relation_columns = columns;
         self
+    }
+
+    /// With the related columns that the global search looks in, each with the name of its relation.
+    #[must_use]
+    pub fn searched_related(mut self, columns: Vec<(&'static str, ColumnFact)>) -> Self {
+        self.searched_related = columns;
+        self
+    }
+
+    // Whether the global search's column `column` of the records that `relation` relates holds text.
+    pub(crate) fn is_related_text(&self, relation: &str, column: &str) -> bool {
+        self.searched_related
+            .iter()
+            .any(|(name, fact)| *name == relation && fact.name() == column && fact.is_text())
     }
 
     // Every record, whatever the resource's query scope.

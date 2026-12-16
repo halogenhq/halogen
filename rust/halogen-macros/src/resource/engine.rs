@@ -63,6 +63,22 @@ pub(super) fn model_facts(
     let columns = columns
         .iter()
         .map(|column| column_fact(&quote!(ResourceModel), column, &column_name(column)));
+    let global_columns = args.global_search.iter().flat_map(|global| &global.columns);
+    let searched_related = global_columns.filter_map(|column| match column {
+        GlobalColumn::Model(_) => None,
+        GlobalColumn::Relation {
+            relation,
+            related: RelatedColumn { model, column },
+        } => {
+            let fact = column_fact(
+                &quote!(#model),
+                column,
+                &quote_spanned!(column.span()=> ::laravel::model::Column::name(&#model::#column)),
+            );
+            let name = relation_name(relation);
+            Some(quote!((#name, #fact)))
+        }
+    });
     let relations = relations.iter().map(|NamedRelation { relation, queried }| {
         let name = relation_name(relation);
         let queried = match queried {
@@ -86,6 +102,7 @@ pub(super) fn model_facts(
                         .columns(::std::vec![#(#columns),*])
                         .relations(::std::vec![#(#relations),*])
                         .relation_columns(::std::vec![#(#relation_columns),*])
+                        .searched_related(::std::vec![#(#searched_related),*])
                 });
             &FACTS
         }

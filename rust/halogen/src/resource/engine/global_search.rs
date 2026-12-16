@@ -55,8 +55,9 @@ pub fn global_searched<'a>(
                 conditions.extend(model.search_condition(name, term, folded, term_mode).await?);
             }
             for column in &related {
-                if let Some(relation) = column.relation().and_then(|name| model.relation(name))
-                    && column.is_text()
+                if let Some(name) = column.relation()
+                    && let Some(relation) = model.relation(name)
+                    && model.is_related_text(name, column.name())
                 {
                     let folded = table.is_search_folded(&column.table_name());
                     let matches = model.text_matches(column.name(), term, folded, term_mode)?;
