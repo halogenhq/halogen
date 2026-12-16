@@ -60,7 +60,7 @@ An absent optional prop isn't an empty result. A renderer must preserve retained
 
 A resource schema is a once prop. Visits sharing that schema can leave `resource` out. A simple resource's `recordModal` loads when its modal opens. Widget data can arrive after the page. A lazy section loads its entries on demand.
 
-Counts load after the page. The badges of the navigation, the sub-navigation, the relation managers' tabs, the list's tabs and the actions without a record are each a deferred prop of the `default` group.
+Counts load after the page. The badges of the sub-navigation, the relation managers' tabs, the list's tabs and the actions without a record are each a deferred prop of the `default` group. The shell asks for `navigationBadges` by itself.
 
 An action whose `countBadge` is `true` has its badge in `actionBadges`, by its name. Draw its trigger with room for a count until the prop arrives. An action missing from the map shows its fixed `badge`, or none. A partial reload that asks for `actionStates` asks for `actionBadges` too.
 
