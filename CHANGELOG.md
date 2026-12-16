@@ -10,6 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Resource` in the contract takes `lens`, the name of the lens whose table a list shows, and `@halogenhq/core` exports `listUrl`, the address that a list's requests go under. In Rust, that is the optional field `lens` of `halogen::schema::Resource`: end a literal of the struct with `..Default::default()`.
 - `halogen::schema`'s `Default` covers 19 more structs, such as `SavedView`, `Grid` and `BuilderBlock`, so that a literal of one can end with `..Default::default()`. A patch may add an optional field to a public struct that has `Default`, and adds none to one without it, as the [support policy](https://halogenhq.dev/docs/0.x/shared/support-policy) says.
 
+### Fixed
+
+- A Go panel without a home dashboard boots with a plugin that adds a widget, and shows none, as a Rust panel does.
+- `runPluginElements` runs under Vitest from the published `@halogenhq/conformance`. Node refused the package's import of the `en` catalog, so a plugin's element cases failed before the first one.
+
 ## [0.4.0] - 2026-12-17
 
 [Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).
