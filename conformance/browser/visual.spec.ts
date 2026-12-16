@@ -7,7 +7,8 @@
 // The seed dates its records from the day of the run, so whatever follows the calendar or the clock is masked here or
 // hidden by `visual.css`. Reduced motion has the charts draw at once. The compact shots set the density on the shell's
 // root, as `Panel::density(Density::Compact)` has the shell do. The screenshots come first in the run, on the seed as
-// it is, and the `update snapshots` label on a pull request retakes them in CI, in Playwright's image.
+// it is, and the `update snapshots` label on a pull request retakes them in CI, in Playwright's image. Each comparison is
+// soft, so one run reports every screenshot that differs.
 import { fileURLToPath } from 'node:url';
 
 import type { Locator, Page } from '@playwright/test';
@@ -95,14 +96,14 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
                 await expect(page.getByRole('status').filter({ hasText: 'Loading more' })).toHaveCount(0);
             }
             await settle(page);
-            await expect(page).toHaveScreenshot(`${name}-${variant}.png`, options(page));
+            await expect.soft(page).toHaveScreenshot(`${name}-${variant}.png`, options(page));
             await page.setViewportSize({ width, height });
         };
 
         /** Compares one part of the page, an overlay or what sticks to the window, with its baseline. */
         const part = async (page: Page, name: string, part: Locator) => {
             await part.waitFor();
-            await expect(part).toHaveScreenshot(`${name}-${variant}.png`, options(part));
+            await expect.soft(part).toHaveScreenshot(`${name}-${variant}.png`, options(part));
         };
 
         test('the auth pages', async ({ page: tab }) => {
@@ -127,7 +128,7 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
                     const { x, y, width, height } = search.closest('header')!.getBoundingClientRect();
                     return { x, y, width, height };
                 });
-            await expect(tab).toHaveScreenshot(`top-bar-${variant}.png`, { clip: bar, ...options(tab) });
+            await expect.soft(tab).toHaveScreenshot(`top-bar-${variant}.png`, { clip: bar, ...options(tab) });
         });
 
         test('the lists', async ({ page: tab }) => {
@@ -173,7 +174,7 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
                 const { x, y, width, height } = stuck.getBoundingClientRect();
                 return { x, y, width, height };
             });
-            await expect(tab).toHaveScreenshot(`action-bar-${variant}.png`, { clip, ...options(tab) });
+            await expect.soft(tab).toHaveScreenshot(`action-bar-${variant}.png`, { clip, ...options(tab) });
             await tab.goto('/admin/forge/posts/1');
             await page(tab, 'post-view');
         });

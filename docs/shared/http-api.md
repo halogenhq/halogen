@@ -103,6 +103,8 @@ With a representation, a list leaves out each record that the user may list but 
 
 `GET /{resource}/{key}` answers the fields of the View page, or the representation. It leaves out what the resource keeps out, the relationship of a kept-out foreign key, and what the user's policies hide. `Cache-Control: private, no-cache` has a client ask again before each reuse.
 
+The policy alone decides whether the user reads a record: by its `view`, or by its `update` where it has no `view`. A resource without a View page answers its records too, so leaving the page out hides none of them.
+
 `ETag` carries the record's version as a strong entity tag. Send it back as it came, quotes included, and read no meaning into its text. `If-None-Match` with the current tag answers `304` with no body. A resource that checks no version sends no `ETag`.
 
 | Request | Answer |
