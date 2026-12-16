@@ -190,6 +190,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: the 404 page of a tenant that the user can't open loads no navigation badges, where a badge that reads the tenant's key failed it with a `500`.
 - Go: the page paints the tenant's row before the renderer's bundle runs, so the sidebar's items don't move as it starts.
 - Go: the Activity page lists the writes of a resource over a record store, where an entry of one failed the page with a `500`.
+- Go: the event of a store's save names the record by the key that it has after the save, where one that renamed a file named a file that was gone.
 - The Activity page links no entry to a resource that has no View page, where Rust's link led to a `404` and Go left the entry out.
 
 ## [0.4.0] - 2026-12-16
