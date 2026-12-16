@@ -45,7 +45,8 @@
                     "[data-halogen-empty-state]",
                     "[data-halogen-auth-card]",
                     "[data-halogen-toast]",
-                    "[data-sticky-action-bar]"
+                    "[data-sticky-action-bar]",
+                    "[data-sticky-action-bar][data-stuck]"
                 ]
             }
         ]

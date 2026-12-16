@@ -96,6 +96,8 @@ for (const { width, height, touch, density, colorScheme, webkit } of VARIANTS) {
                 await expect(page.getByRole('status').filter({ hasText: 'Loading more' })).toHaveCount(0);
             }
             await settle(page);
+            // The form's action bar rests in a window as tall as the page, and drops its line a frame or more later.
+            await expect(page.locator('[data-sticky-action-bar][data-stuck]')).toHaveCount(0);
             await expect.soft(page).toHaveScreenshot(`${name}-${variant}.png`, options(page));
             await page.setViewportSize({ width, height });
         };
