@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -81,6 +82,24 @@ func TestAccountsEmailChangeWaitsForVerificationAndCanBeReverted(t *testing.T) {
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.EmailChanged) bool { return e.Actor == "3" })
 	client.Client.NewBrowser().WithoutRedirects().Get(revert).AssertRedirect("/admin/login")
 	halogentest.AssertSecurityEvent(t, events, func(e accounts.EmailChangeReverted) bool { return e.Actor == "3" })
+	author.Get(verify).AssertRedirect("/admin")
+	author.Get(page).AssertOK().AssertProp("record.email", "author@example.com")
+}
+
+// The database cache's keys hold 255 characters.
+func TestAccountsEmailChangeToALongAddressIsTakenBack(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"CACHE_STORE": "database"}))
+	emails := mailtest.New(client)
+	author := client.Client.NewBrowser().WithoutRedirects()
+	author.PostJSON("/admin/login", map[string]string{"email": "author@example.com", "password": "password"}).AssertRedirect("/admin")
+	label := strings.Repeat("a", 60)
+	long := label + "@" + label + "." + label + "." + label + ".test"
+	const page = "/admin/forge/profile"
+	profile := map[string]any{"name": "An Pham", "email": long, "locale": "en", "avatar": nil, "bio": nil, "current_password": "password"}
+	author.WithHeader("Referer", page).PatchJSON(page, profile).AssertRedirect(page)
+	verify, revert := halogentest.EmailChangeLinks(t, emails, "author@example.com", long)
+
+	client.Client.NewBrowser().WithoutRedirects().Get(revert).AssertRedirect("/admin/login")
 	author.Get(verify).AssertRedirect("/admin")
 	author.Get(page).AssertOK().AssertProp("record.email", "author@example.com")
 }

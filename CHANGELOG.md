@@ -160,6 +160,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An import that failed keeps its files when its batch finishes after the failure, so it can be tried again.
 - Rust: open lists show the records that an import writes after `workflow:recover` or `workflow:retry` takes it up.
 - Rust: a user's import into a list holds back only theirs under the same panel and tenant, where it held back those under every other.
+- Keys of any length fit the columns of the queue, the workflows and the cache. With UUID keys, PostgreSQL and MySQL refused an import through a relation manager, and a change to a long email address couldn't be taken back.
 - A user's queued runs say "Stopped" for an import that failed, where they said "Cancelled".
 - A toast tells why the server refuses the run of a notification's action, which nothing on the page showed.
 - Rust: on the `sync` queue, a queued export or action ends though the browser left its request, which stopped it halfway.
@@ -199,6 +200,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the sidebar stays collapsed after a reload in a panel that doesn't set its `Sidebar`.
 - Go: an error page under a tenant loads the sidebar's badges and the render hooks' props, where the reload failed and the panel showed the server's error in a frame.
 - The error page of a user without a home, in a panel that sets one, leads to the panel by its name, where the link named a dashboard that the panel doesn't have.
+- Go: an error page under a tenant keeps the sidebar's tenant menu and its switcher, where the sidebar showed no tenant.
 - Go: an address under the panel's path that has no page answers the panel's own 404 page, under its tenant, where it answered the application's.
 - Go: an action that leads to the list that it ran on, as a delete does, keeps the list's search, filters, tab and page, where the list opened without them.
 - Go: the global search finds a record once where a resource and its `Clone` both show it, under the first of the two.
@@ -208,6 +210,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: the Activity page lists the writes of a resource over a record store, where an entry of one failed the page with a `500`.
 - Go: the event of a store's save names the record by the key that it has after the save, where one that renamed a file named a file that was gone.
 - The Activity page links no entry to a resource that has no View page, where Rust's link led to a `404` and Go left the entry out.
+- Go: a page sends each user a resource's infolist, its rows' expansion and an action's modal and content without the fields, entries and layouts that `VisibleFor` hides from them, and with the fields that `EditableFor` keeps from them read-only. A list, a relation manager and a table widget sent every entry of the infolist, and a modal every field and entry.
+- Rust: an action's modal content leaves out the entries and layouts that `visible_for` hides from the user, where it sent each of them.
+- Go: a View page with an infolist, and its record in a modal, keep the breadcrumb of the resource's cluster.
+- Go: a record that allows none of its list's or relation manager's bulk actions can't be selected, where its row showed a checkbox.
 
 ## [0.4.0] - 2026-12-16
 

@@ -26,6 +26,7 @@ use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use laravel::{broadcast, cache, notification, queue, storage, workflow};
 use rust_xlsxwriter::Workbook;
+use sha2::{Digest, Sha256};
 
 use crate::support::{anvil, forge, staff};
 
@@ -491,13 +492,11 @@ async fn a_list_that_loads_as_a_sheet_is_tried_again_goes_on_following_it(app: A
     };
 
     // The lock that a change of the moderator's runs holds.
-    let owner: String = moderator
-        .id
-        .to_string()
-        .bytes()
+    let user: String = Sha256::digest(moderator.id.to_string())
+        .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
-    let lock = cache::lock(&format!("halogen.queued-runs.{owner}:lock"), 1.minute())?;
+    let lock = cache::lock(&format!("halogen.queued-runs:{user}:lock"), 1.minute())?;
     assert!(lock.acquire().await?);
     let loaded = AtomicBool::new(false);
     let load = async {

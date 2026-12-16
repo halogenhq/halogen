@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"path"
 	"reflect"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/names"
 )
 
 // A run's jobs, callbacks and workflow steps write their messages in the locale of the request that started it.
@@ -78,6 +80,33 @@ func (o origin) path() string {
 	}
 
 	return path
+}
+
+// The list's path under the panel's and its tenant's, by the rule that the Rust edition's follows too.
+func (o origin) list() string {
+	list := o.Resource
+	if o.Parent != "" {
+		list = path.Dir(o.Resource) + "/" + pathSegment(o.Parent) + "/" + path.Base(o.Resource)
+	}
+	if o.Relation != "" {
+		list += "/" + pathSegment(o.Record) + "/relations/" + o.Relation
+	}
+
+	return list
+}
+
+// Every character but RFC 3986's unreserved ones is escaped, which url.PathEscape leaves some of.
+func pathSegment(key string) string {
+	return strings.ReplaceAll(url.QueryEscape(key), "+", "%20")
+}
+
+func (o origin) batchName(kind string, action ...string) string {
+	parts := []string{"halogen", kind, o.Resource}
+	if o.Relation != "" {
+		parts = append(parts, o.Relation)
+	}
+
+	return names.Stored(strings.Join(append(parts, action...), "."))
 }
 
 // The path under the user's directory keeps a download through another panel or tenant from finding the file.

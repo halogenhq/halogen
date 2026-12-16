@@ -163,8 +163,12 @@ func (t *sourceTable) declaredFor(ctx context.Context, slug string) (schema.Reso
 		return schema.Resource{}, err
 	}
 	table, err := bind.AdjustTable(ctx, seen.list.Adjustments, seen.list.Schema)
+	if err != nil {
+		return schema.Resource{}, err
+	}
+	table, err = shownExpansion(seen.withheld.Table(table), seen.expansion)
 	labels := labelsOf(t.row)
-	return schema.Resource{Slug: slug, ModelLabel: labels.ModelLabel, PluralModelLabel: labels.PluralModelLabel, NavigationLabel: labels.NavigationLabel, RecordRouteKeyName: t.key, Table: seen.withheld.Table(table)}, err
+	return schema.Resource{Slug: slug, ModelLabel: labels.ModelLabel, PluralModelLabel: labels.PluralModelLabel, NavigationLabel: labels.NavigationLabel, RecordRouteKeyName: t.key, Table: table}, err
 }
 
 // Query reads the list state from the request.

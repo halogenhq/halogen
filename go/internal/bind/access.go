@@ -246,7 +246,7 @@ func Fill(form schema.Form, values map[string]jsontext.Value) schema.Form {
 
 // A field's own children, such as a repeater's, are named within it, so only a layout's are fields of the form.
 func eachField(components []schema.Component, change func(column string, component *schema.Component) bool) []schema.Component {
-	var changed []schema.Component
+	changed := make([]schema.Component, 0, len(components))
 	for _, component := range components {
 		if column := nameOf(component); column != "" {
 			if !change(column, &component) {

@@ -1,7 +1,7 @@
 use laravel::queue::{PushedBatch, QueueFake};
 
 use crate::Resource;
-use crate::export::ExportJobs;
+use crate::export::{ExportJobs, batch_name};
 
 /// Assertions on the queued exports that laravel-rust's queue fake recorded, which it holds without
 /// running their jobs, and the jobs themselves, for a test to run one at a time. The request queues
@@ -106,5 +106,5 @@ impl AssertsQueuedExports for QueueFake {
 }
 
 fn export_batch<R: Resource<U> + Default, U>() -> String {
-    format!("halogen.export.{}", R::default().identity().slug())
+    batch_name("export", R::default().identity().slug(), None, None)
 }

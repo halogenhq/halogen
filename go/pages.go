@@ -240,8 +240,12 @@ func (pg *resourcePages) rows(r *web.Request, trace trace, query schema.TableQue
 		if read.recordActions[key], err = pg.actionStates(r, pg.placed(placeRecord), row); err != nil {
 			return indexRows{}, err
 		}
-		if read.bulkActions[key], err = pg.bulkNames(r, row); err != nil {
+		bulk, err := pg.bulkNames(r, row)
+		if err != nil {
 			return indexRows{}, err
+		}
+		if len(bulk) > 0 {
+			read.bulkActions[key] = bulk
 		}
 	}
 	if err := pg.labelCells(r, listing.Records); err != nil {

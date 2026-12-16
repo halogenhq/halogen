@@ -11,6 +11,7 @@ use laravel::rate_limit::Limit;
 
 use crate::auth::user_param;
 use crate::events::{EmailChangeRequested, dispatch_security};
+use crate::hash::cache_key;
 use crate::http::throttle;
 use crate::mail::{EmailChangeNotice, EmailChangeVerification};
 use crate::{Notification, PanelUser, Status};
@@ -127,7 +128,7 @@ where
 }
 
 pub(crate) fn blocked_key(panel: &str, user: &str, email: &str) -> String {
-    format!("halogen.email_change.blocked:{panel}|{user}|{}", email.to_lowercase())
+    cache_key("halogen.email_change.blocked", &[panel, user, &email.to_lowercase()])
 }
 
 pub(crate) async fn block(panel: &str, user: &str, email: &str) -> laravel::Result<()> {

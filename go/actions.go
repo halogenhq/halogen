@@ -348,15 +348,16 @@ func (r *resource) boundFormActions() []bind.FormAction {
 	return r.actions.form
 }
 
-// An actionAnswer is what a request makes of an action's schema, or of a group's: its words in the request's locale and
-// its modal's adjustments.
+// An actionAnswer is what a request makes of an action's schema, or of a group's: its words in the request's locale,
+// and what the user may see and change of its modal.
 type actionAnswer struct {
 	Label *string `json:"label,omitzero"`
 	// By their schema's key.
-	Texts   map[string]string `json:"texts,omitempty"`
-	Modal   *bind.Adjusted    `json:"modal,omitzero"`
-	Content *bind.Adjusted    `json:"content,omitzero"`
-	Footers []actionAnswer    `json:"footers,omitempty"`
+	Texts   map[string]string    `json:"texts,omitempty"`
+	Modal   *bind.Adjusted       `json:"modal,omitzero"`
+	Access  *bind.Access         `json:"access,omitzero"`
+	Content *bind.InfolistAccess `json:"content,omitzero"`
+	Footers []actionAnswer       `json:"footers,omitempty"`
 	// A group's actions.
 	Items []actionAnswer `json:"items,omitempty"`
 }
@@ -413,8 +414,15 @@ func answerAction(ctx context.Context, action *bind.Action) (actionAnswer, error
 		}
 		answer.Modal = &modal
 	}
-	if action.Content != nil && len(action.Content.Adjustments) > 0 {
-		content, err := bind.ResolveAdjustments(ctx, action.Content.Adjustments)
+	if len(action.Inputs) > 0 {
+		access, err := bind.ResolveAccess(ctx, action.Inputs)
+		if err != nil {
+			return answer, err
+		}
+		answer.Access = &access
+	}
+	if action.Content != nil {
+		content, err := bind.ResolveInfolistAccess(ctx, action.Content)
 		if err != nil {
 			return answer, err
 		}
@@ -486,12 +494,15 @@ func (a actionAnswer) action(action *bind.Action) (schema.Action, error) {
 		}
 		shown.Schema = modal.Components
 	}
+	if a.Access != nil {
+		shown.Schema = a.Access.Form(schema.Form{Components: shown.Schema}).Components
+	}
 	if a.Content != nil {
-		content, err := a.Content.Form(schema.Form{Columns: action.Content.Schema.Columns, Components: action.Content.Schema.Components})
+		content, err := a.Content.Infolist(action.Content.Schema)
 		if err != nil {
 			return shown, err
 		}
-		shown.ModalContent = &schema.Infolist{Columns: action.Content.Schema.Columns, Components: content.Components}
+		shown.ModalContent = &content
 	}
 	if len(action.Footers) > 0 {
 		shown.ExtraFooterActions = make([]schema.Action, len(action.Footers))

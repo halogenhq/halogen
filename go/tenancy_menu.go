@@ -55,8 +55,15 @@ func (p *panel) shareTenant(r *web.Request, panel, props inertia.Props, member a
 		return
 	}
 	panel["tenant"] = inertia.Lazy(func(ctx context.Context) (*schema.PanelTenant, error) {
+		if member == nil {
+			return nil, nil
+		}
+		ctx, _, err := p.openPage(ctx, r, member)
+		if err != nil {
+			return nil, err
+		}
 		current, ok := tenantOf(ctx)
-		if member == nil || !ok {
+		if !ok {
 			return nil, nil
 		}
 		return p.panelTenant(ctx, current)
@@ -66,6 +73,10 @@ func (p *panel) shareTenant(r *web.Request, panel, props inertia.Props, member a
 	}
 	switchPath := tenant.SwitchPath(r.Route().URI, r.URL.Path, p.path, p.tenantOptions.domain != "")
 	props["tenants"] = inertia.Optional(func(ctx context.Context) ([]schema.TenantItem, error) {
+		ctx, _, err := p.openPage(ctx, r, member)
+		if err != nil {
+			return nil, err
+		}
 		return p.otherTenants(ctx, member, switchPath)
 	})
 }

@@ -26,7 +26,7 @@ import (
 	"go.laravel.com/workflow"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
@@ -70,15 +70,6 @@ type queuedRun struct {
 	Version      string         `json:"version,omitzero"`
 	Input        jsontext.Value `json:"input,omitzero"`
 	Chunk        int            `json:"chunk"`
-}
-
-func (run *queuedRun) batchName() string {
-	name := "halogen.action." + run.Origin.Resource
-	if run.Origin.Relation != "" {
-		name += "." + run.Origin.Relation
-	}
-
-	return name + "." + run.Action
 }
 
 func (run *queuedRun) chunks() int {
@@ -168,7 +159,7 @@ func (pg *resourcePages) queue(r *web.Request, action *bind.Action, kind queuedK
 		chunks[chunk] = pg.panel.jobs.runChunk(run.part(chunk), chunk, user)
 	}
 	batch, err := queue.NewBatch(chunks...).
-		Name(run.batchName()).
+		Name(run.Origin.batchName("action", run.Action)).
 		AllowFailures().
 		Finally(pg.panel.jobs.runFinished(run, user)).
 		Dispatch(r)
@@ -508,13 +499,13 @@ func (f followedRun) id() string {
 	return f.Batch
 }
 
-func queuedRunsKey(owner string) string {
-	return "halogen.queued-runs." + owner
+func queuedRunsKey(user string) string {
+	return names.CacheKey("halogen.queued-runs", user)
 }
 
 // An import that its user tries again before a page showed that it stopped is followed already.
 func followRun(ctx context.Context, run followedRun) error {
-	return changeRuns(ctx, queuedRunsKey(files.Owner(auth.ID(ctx))), func(_ context.Context, runs []followedRun) ([]followedRun, error) {
+	return changeRuns(ctx, queuedRunsKey(auth.ID(ctx)), func(_ context.Context, runs []followedRun) ([]followedRun, error) {
 		return append(slices.DeleteFunc(runs, func(followed followedRun) bool { return followed.id() == run.id() }), run), nil
 	})
 }
@@ -577,7 +568,7 @@ func (f followedRun) state(ctx context.Context) (runState, bool, error) {
 // A run that ended shows once, after which it is no longer followed. It is read under the lock, so that one which its
 // user tries again meanwhile stays.
 func (p *panel) queuedRuns(ctx context.Context, user, base string) ([]schema.QueuedRun, error) {
-	key := queuedRunsKey(files.Owner(user))
+	key := queuedRunsKey(user)
 	shown := []schema.QueuedRun{}
 	if followed, err := cache.Has(ctx, key); err != nil || !followed {
 		return shown, err
@@ -641,7 +632,7 @@ func (p *panel) queuedRunRoutes(route *routing.Router) {
 
 func (p *panel) cancelQueuedRun(r *web.Request) *web.Response {
 	id := r.PathValue("run")
-	followed, _, err := cache.Get[[]followedRun](r, queuedRunsKey(files.Owner(auth.ID(r))))
+	followed, _, err := cache.Get[[]followedRun](r, queuedRunsKey(auth.ID(r)))
 	if err != nil {
 		return web.Fail(err)
 	}

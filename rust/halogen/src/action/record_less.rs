@@ -249,6 +249,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
                 Some(runner) => runner.modal_access(user).await?,
                 None => FieldAccess::default(),
             },
+            content: None,
             footers: Vec::new(),
         })
     }

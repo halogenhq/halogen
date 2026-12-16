@@ -415,7 +415,7 @@ func (pg *resourcePages) viewEntries(r *web.Request, record any, page *pages.Res
 		return nil
 	}
 	page.Resource = schemaProp(r, &pg.panel.broadcasting, pg.resource, func() (schemaChanges, error) {
-		return schemaChanges{Infolist: shown.infolist}, nil
+		return schemaChanges{Crumb: pg.clusterCrumb(r), Infolist: shown.infolist}, nil
 	})
 	kept := project(page.Record, pg.resource.namingColumns())
 	maps.Copy(kept, shown.values)
@@ -515,6 +515,9 @@ func (pg *resourcePages) infolistView(r *web.Request, record any, shown recordEn
 		return view, err
 	}
 	declared.Infolist = shown.infolist
+	if crumb := pg.clusterCrumb(r); crumb != nil {
+		declared.Breadcrumbs = append([]schema.Breadcrumb{*crumb}, declared.Breadcrumbs...)
+	}
 	kept := project(view.Record, pg.resource.namingColumns())
 	maps.Copy(kept, shown.values)
 	view.Resource, view.Record = declared, kept

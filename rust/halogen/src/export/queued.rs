@@ -12,7 +12,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{ExportRequest, ExportSpec, ExportedColumn, Sheet};
+use crate::activity_log::key_text;
 use crate::form::disk;
+use crate::hash::stored_name;
+use crate::page::parse_record_page_path;
 use crate::relation_manager::{Managed, reach};
 use crate::resource::ErasedRecord;
 use crate::resource::engine::records::Records;
@@ -167,12 +170,10 @@ impl QueuedExport {
     }
 
     /// The name of the batch, `halogen.export.{resource}`, or `halogen.export.{resource}.{relation}`
-    /// for a relation manager's, which `halogen::testing` asserts on.
+    /// for a relation manager's, which `halogen::testing` asserts on. A nested resource's `{resource}`
+    /// is `{parent}/{slug}`.
     pub fn batch_name(&self) -> String {
-        match &self.manager {
-            Some(manager) => format!("halogen.export.{}.{}", self.resource, manager.relation),
-            None => format!("halogen.export.{}", self.resource),
-        }
+        batch_name("export", &self.resource, self.manager.as_ref(), None)
     }
 
     // Writes the part of the job `chunk`: the rows of the records of `pages`, as they come. `attributes` gives each
@@ -310,23 +311,40 @@ fn changed_columns() -> laravel::Error {
 
 // In hex, which keeps any key one path segment.
 pub(crate) fn owner<U: Authenticatable>(user: &U) -> String {
-    hex(&serde_json::to_string(&user.auth_id()).unwrap_or_default())
+    hex::encode(serde_json::to_string(&user.auth_id()).unwrap_or_default())
+}
+
+// The key that `owner` has in hex, as text.
+pub(crate) fn owner_key(owner: &str) -> String {
+    unhex(owner)
+        .and_then(|key| serde_json::from_str::<Value>(&key).ok())
+        .map_or_else(|| owner.to_owned(), |key| key_text(&key))
+}
+
+// A nested resource's has its parent's slug, without the parent record's key.
+pub(crate) fn batch_name(kind: &str, resource: &str, manager: Option<&Managed>, action: Option<&str>) -> String {
+    let resource = match parse_record_page_path(resource) {
+        Some((parent, _, slug)) => format!("{parent}/{slug}"),
+        None => resource.to_owned(),
+    };
+    let relation = manager.map(|manager| manager.relation.as_str());
+    let parts: Vec<&str> = ["halogen", kind, &resource]
+        .into_iter()
+        .chain(relation)
+        .chain(action)
+        .collect();
+    stored_name(parts.join("."))
 }
 
 // A download through another panel or under another tenant, which the user may still reach, finds nothing.
 pub(crate) fn workplace_owner(owner: &str, workplace: &Workplace) -> String {
-    format!("{owner}/{}", hex(&workplace.key()))
+    format!("{owner}/{}", hex::encode(workplace.key()))
 }
 
 // The URL of the panel that wrote the file at `path`, as `workplace_owner` names its directory. A run queued outside a
 // request has none.
 pub(crate) fn panel_url(path: &str) -> Option<String> {
-    let directory = path.split('/').nth(2)?;
-    let key = (0..directory.len())
-        .step_by(2)
-        .map(|at| u8::from_str_radix(directory.get(at..at + 2)?, 16).ok())
-        .collect::<Option<Vec<u8>>>()?;
-    let key = String::from_utf8(key).ok()?;
+    let key = unhex(path.split('/').nth(2)?)?;
     let (url, _) = key.split_once(' ')?;
     (!url.is_empty()).then(|| url.to_owned())
 }
@@ -342,15 +360,15 @@ pub(crate) fn place(resource: &str, manager: Option<&Managed>) -> String {
 // The resource's own directory keeps a download through another resource's URL, whose records the user may still list,
 // from reaching it.
 pub(crate) fn file_path(owner: &str, resource: &str, name: &str) -> String {
-    format!("{DIRECTORY}/{owner}/{}/{name}", hex(resource))
+    format!("{DIRECTORY}/{owner}/{}/{name}", hex::encode(resource))
 }
 
 pub(crate) fn work_directory(owner: &str, resource: &str, id: &str) -> String {
     file_path(owner, resource, id)
 }
 
-fn hex(text: &str) -> String {
-    text.bytes().map(|byte| format!("{byte:02x}")).collect()
+fn unhex(text: &str) -> Option<String> {
+    String::from_utf8(hex::decode(text).ok()?).ok()
 }
 
 #[cfg(test)]
@@ -381,6 +399,14 @@ mod tests {
             ..export
         };
         assert_eq!(managed.batch_name(), "halogen.export.staff.posts");
+        let nested = QueuedExport {
+            resource: "meetups/12/agenda-items".into(),
+            manager: None,
+            ..managed.clone()
+        };
+        assert_eq!(nested.batch_name(), "halogen.export.meetups/agenda-items");
+        assert_eq!(owner_key(&managed.owner), "42");
+        assert_eq!(owner_key(&hex::encode(r#""01JQ""#)), "01JQ");
         assert_eq!(managed.place(), "staff/7/relations/posts");
         assert_ne!(
             managed.keys_path(2),

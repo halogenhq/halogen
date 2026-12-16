@@ -306,8 +306,12 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 		if readOnly {
 			continue
 		}
-		if table.BulkActions[key], err = reading.bulkNames(r, row); err != nil {
+		bulk, err := reading.bulkNames(r, row)
+		if err != nil {
 			return schema.RelationManagerTable{}, err
+		}
+		if len(bulk) > 0 {
+			table.BulkActions[key] = bulk
 		}
 	}
 	if err := mp.imageURLs(r, &table.Records, table.Can); err != nil {
