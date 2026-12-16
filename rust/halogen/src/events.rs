@@ -398,7 +398,7 @@ pub struct ExportDownloaded {
     pub resource: String,
     /// The user's key.
     pub actor: Value,
-    /// The name of a queued export's file, such as `01K7XRWX0E4CMFRGZ8F5T0XFJN.xlsx`. None for a
+    /// The name of a queued export's file, such as `01k7xrwx0e4cmfrgz8f5t0xfjn.xlsx`. None for a
     /// streamed export, which has no file.
     pub file: Option<String>,
 }

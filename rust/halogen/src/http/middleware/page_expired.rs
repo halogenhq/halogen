@@ -9,7 +9,7 @@ pub(crate) struct PageExpired<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 impl<U: PanelUser, P: PanelId> Middleware for PageExpired<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let visit = request.header("x-inertia").is_some() && request.header("precognition").is_none();
+        let visit = request.header("x-inertia").is_some() && !request.is_attempting_precognition();
         match PreventRequestForgery::new().handle(request, next).await {
             Err(error) if visit && error.is::<TokenMismatch>() => {
                 // Halogen's own wording: the panel's wording of a `403` tells of a denial.

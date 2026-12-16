@@ -67,7 +67,7 @@ Creating a token needs a recent password confirmation. The user copies the secre
 A client sends the credential in the `Authorization` header.
 
 ```text
-Authorization: Bearer shop_01JF8Z7W2M3K4Q5R6S7T8V9W0X...
+Authorization: Bearer shop_01jf8z7w2m3k4q5r6s7t8v9w0x...
 ```
 
 A token is a prefix, a ULID, a random secret and a checksum. Halogen parses it from the end, so a changed prefix leaves the existing tokens working. It refuses a malformed value before any lookup, and compares hashes in constant time.

@@ -35,6 +35,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Breaking:** the Rust edition runs on Laravel for Rust 0.4, which stores ULIDs in lowercase. On PostgreSQL and SQLite, migrate the IDs that 0.3 wrote before you start the panel, as [the upgrade guide](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4#stored-ulids) shows: a token, a saved view or a discussion keeps its uppercase ID until then, and nothing finds it.
+- **Breaking:** `ResourceImports::prune_imported_rows` and `ManagesRelation::prune_imported_rows` take the IDs of the imports whose rows go, in place of a ULID that they started before.
+- **Breaking:** Rust's `one_of` and `not_one_of` of a field take `laravel::validation::IntoRuleChoice`: text, or the variants of a `laravel::Enum`.
+- **Breaking:** `halogen::testing` leaves `precognitive` and the assertion on a valid answer to Laravel, whose `assert_successful_precognition` takes the place of `assert_precognition_valid`.
+- Rust: a panel's handlers see no `Precognition` header, which the panel reads after the host's middleware, and each route that validates live answers `Vary: Precognition`.
 - **Breaking:** the `translations` prop is gone. The panel serves each locale's messages as a module at `{panel}/lang/{locale}.js`, compressed once and immutable at its content hash, and `panel.catalogUrl` names it. Read a message with `useTranslator()` of `@halogenhq/react` or `translator(props)` of `@halogenhq/core`, which takes `panel` alone, in place of `props.translations`.
 - **Breaking:** `lang` is one of the panel's own path segments, so no resource or page can take it as its slug.
 - **Breaking:** Go's `i18n.Translator` has no `Version`.
@@ -88,6 +93,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.
+- Rust: an import that ends deletes the record of its rows before its files, so a prune finds what a stop between the two leaves.
+- Rust: `halogen:prune` keeps the discussion of a record whose key the messages hold in another case.
 - A search, a filter or a tab that follows "select every matching record" leaves none of its rows selected.
 - An action that opens after another shows none of what the first read of its record.
 - A poll or a prefetch never takes the toast of a save.

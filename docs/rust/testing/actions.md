@@ -86,7 +86,7 @@ Retrieve the jobs and callback with `queued_run`. Change access before `app.job`
 
 ## Validate an action's input without running it
 
-Turn the run into a Precognition request with `precognitive()`, or with `precognitive_only([ChangeCustomerInput::customer_id])` for the fields of one step. Check it with `assert_precognition_valid()` or `assert_precognition_invalid([ChangeCustomerInput::customer_id])`, which name the same keys of the action's input. Neither request changes the record or dispatches an event.
+Turn the run into a Precognition request with `precognitive()`, or with `precognitive_only([ChangeCustomerInput::customer_id])` for the fields of one step. Check it with `assert_successful_precognition()`, or with `assert_precognition_invalid([ChangeCustomerInput::customer_id])`, which names the same keys of the action's input. Neither request changes the record or dispatches an event.
 
 ## Open an action from a link
 

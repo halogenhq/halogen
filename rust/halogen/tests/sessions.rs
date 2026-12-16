@@ -206,8 +206,7 @@ async fn an_ended_session_refuses_what_a_page_sends_and_leads_a_visit_to_the_log
         .assert_unauthorized()
         .assert_exact_json(json!({ "message": "Unauthenticated." }));
     save()
-        .header("accept", "application/json")
-        .header("precognition", "true")
+        .precognitive()
         .await
         .assert_unauthorized()
         .assert_header("precognition", "true");

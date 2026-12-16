@@ -1,0 +1,165 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Every route that a form or a modal submits to answers live validation, with the named fields' errors as a 422 or a 204, and writes nothing: a create, an edit, a page's form, a record action, a bulk action, a relation manager's create and edit, a row action of one, and a user menu action.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/categories",
+                "headers": { "precognition": "true", "precognition-validate-only": "name" },
+                "json": { "name": "" }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "precognition": "true", "precognition-success": null },
+                "json": { "message": "$any", "errors": { "name": ["The name field is required."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "headers": { "precognition": "true", "precognition-validate-only": "name" },
+                "json": { "name": "" }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "precognition": "true", "precognition-success": null },
+                "json": { "message": "$any", "errors": { "name": ["The name field is required."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/tags/1",
+                "headers": { "precognition": "true", "precognition-validate-only": "name" },
+                "json": { "name": "Rust language" }
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true" } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/website/settings",
+                "headers": { "precognition": "true", "precognition-validate-only": "site_name" },
+                "json": { "site_name": "", "contact_email": "newsroom@example.com", "comments_enabled_by_default": true }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "precognition": "true", "precognition-success": null },
+                "json": { "message": "$any", "errors": { "site_name": ["The site name field is required."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/website/settings",
+                "headers": { "precognition": "true", "precognition-validate-only": "site_name" },
+                "json": { "site_name": "The Forge Weekly", "contact_email": "newsroom@example.com", "comments_enabled_by_default": true }
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/change-author",
+                "headers": { "precognition": "true", "precognition-validate-only": "user_id" },
+                "json": {}
+            },
+            "response": {
+                "status": 422,
+                "headers": { "precognition": "true", "precognition-success": null },
+                "json": { "message": "$any", "errors": { "user_id": "$any" } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/5/actions/change-author",
+                "headers": { "precognition": "true", "precognition-validate-only": "user_id" },
+                "json": { "user_id": 2 }
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/bulk-actions/email-selected-subscribers",
+                "headers": { "precognition": "true", "precognition-validate-only": "subject" },
+                "json": { "keys": ["1"], "input": { "subject": "" } }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "precognition": "true", "precognition-success": null },
+                "json": { "message": "$any", "errors": { "subject": ["The subject field is required."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/bulk-actions/email-selected-subscribers",
+                "headers": { "precognition": "true", "precognition-validate-only": "subject" },
+                "json": { "keys": ["1"], "input": { "subject": "Your address" } }
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/relations/posts",
+                "headers": { "precognition": "true", "precognition-validate-only": "title" },
+                "json": { "title": "" }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "precognition": "true", "precognition-success": null },
+                "json": { "message": "$any", "errors": { "title": ["The title field is required."] } }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/staff/3/relations/posts/5",
+                "headers": { "precognition": "true", "precognition-validate-only": "title" },
+                "json": { "title": "TypeScript 6, a month on" }
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/relations/posts/5/actions/delete",
+                "headers": { "precognition": "true" },
+                "json": {}
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/user-menu/actions/clear-my-drafts",
+                "persona": "author",
+                "headers": { "precognition": "true" },
+                "json": {}
+            },
+            "response": { "status": 204, "headers": { "precognition": "true", "precognition-success": "true" } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 5, "title": "TypeScript 6 in practice", "user_id": 3, "published": false, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "query": { "search": "rust" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "records": { "data": [{ "id": 1, "name": "Rust", "$etc": true }], "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

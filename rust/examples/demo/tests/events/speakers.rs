@@ -217,8 +217,7 @@ async fn more_items_than_a_repeater_processes_are_a_413(app: Application) -> lar
         .tenant(&forge)
         .store_raw::<MeetupResource>(speakers(items(501)))
         .acting_as_past_challenge(&moderator)
-        .header("accept", "application/json")
-        .header("precognition", "true")
+        .precognitive()
         .await
         .assert_status(413)
         .assert_json_path("message", message);

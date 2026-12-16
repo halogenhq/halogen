@@ -67,9 +67,9 @@ A write that takes Precognition authorizes and validates its input and writes no
 
 | Helper | Does |
 |---|---|
-| [`request.precognitive()`](https://docs.rs/halogen/latest/halogen/testing/trait.MakesPrecognitiveRequests.html#tymethod.precognitive) | Sends the request with `Precognition: true`, asking for JSON |
+| [`request.precognitive()`](https://laravel.com/rust/docs/0.x/validation#testing-precognition) | Laravel's. Sends the request with `Precognition: true`, asking for JSON |
 | [`request.precognitive_only(columns)`](https://docs.rs/halogen/latest/halogen/testing/trait.MakesPrecognitiveRequests.html#tymethod.precognitive_only) | The same, validating only the fields of `columns`, such as `[Product::sku]`, as `Precognition-Validate-Only` names them |
-| [`response.assert_precognition_valid()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsPrecognition.html#tymethod.assert_precognition_valid) | Passes on a `204` with `Precognition-Success: true` |
+| [`response.assert_successful_precognition()`](https://laravel.com/rust/docs/0.x/validation#testing-precognition) | Laravel's. Passes on a `204` with `Precognition: true` and `Precognition-Success: true` |
 | [`response.assert_precognition_invalid(columns)`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsPrecognition.html#tymethod.assert_precognition_invalid) | Passes on a `422` with an error on each of those fields, such as `[Product::sku]` |
 | [`response.assert_precognition_link_invalid()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsPrecognition.html#tymethod.assert_precognition_link_invalid) | Passes on a `422` on the records that a relation manager's `AttachAction` or `AssociateAction` links |
 
@@ -382,8 +382,8 @@ Import `halogen::testing::prelude::*` beside `laravel::testing::prelude::*`. As 
 | [`InteractsWithHalogen`](https://docs.rs/halogen/latest/halogen/testing/trait.InteractsWithHalogen.html) | `Application` | [`app.halogen()`](https://docs.rs/halogen/latest/halogen/testing/trait.InteractsWithHalogen.html#tymethod.halogen) |
 | [`AssertsHalogenPages`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsHalogenPages.html) | `TestResponse` | [`assert_halogen()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsHalogenPages.html#tymethod.assert_halogen), [`assert_halogen_partial_reload()`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsHalogenPages.html#tymethod.assert_halogen_partial_reload) |
 | [`AssertsHalogenJson`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsHalogenJson.html) | `TestResponse` | The [JSON answers](#json-answers) |
-| [`MakesPrecognitiveRequests`](https://docs.rs/halogen/latest/halogen/testing/trait.MakesPrecognitiveRequests.html) | `TestRequest` | `precognitive`, `precognitive_only` |
-| [`AssertsPrecognition`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsPrecognition.html) | `TestResponse` | `assert_precognition_valid`, `assert_precognition_invalid`, `assert_precognition_link_invalid` |
+| [`MakesPrecognitiveRequests`](https://docs.rs/halogen/latest/halogen/testing/trait.MakesPrecognitiveRequests.html) | `TestRequest` | `precognitive_only` |
+| [`AssertsPrecognition`](https://docs.rs/halogen/latest/halogen/testing/trait.AssertsPrecognition.html) | `TestResponse` | `assert_precognition_invalid`, `assert_precognition_link_invalid` |
 | [`SubmitsHalogenForms`](https://docs.rs/halogen/latest/halogen/testing/trait.SubmitsHalogenForms.html) | `TestRequest` | [`submitted_from(page)`](https://docs.rs/halogen/latest/halogen/testing/trait.SubmitsHalogenForms.html#tymethod.submitted_from) |
 | [`PassesMultiFactorChallenges`](https://docs.rs/halogen/latest/halogen/testing/trait.PassesMultiFactorChallenges.html) | `TestRequest` | [`acting_as_past_challenge(&user)`](https://docs.rs/halogen/latest/halogen/testing/trait.PassesMultiFactorChallenges.html#tymethod.acting_as_past_challenge) |
 | [`ConfirmsPasswords`](https://docs.rs/halogen/latest/halogen/testing/trait.ConfirmsPasswords.html) | `TestRequest` | [`with_password_confirmed(&user)`](https://docs.rs/halogen/latest/halogen/testing/trait.ConfirmsPasswords.html#tymethod.with_password_confirmed) |

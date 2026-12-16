@@ -84,14 +84,10 @@ async fn a_precognition_request_validates_without_submitting(app: Application) -
             .tenant(&forge)
             .submit::<SettingsPage>(settings(site_name, "{}"))
             .acting_as_past_challenge(&editor)
-            .header("accept", "application/json")
-            .header("precognition", "true")
+            .precognitive()
     };
 
-    precognition("The Anvil")
-        .await
-        .assert_no_content()
-        .assert_header("precognition-success", "true");
+    precognition("The Anvil").await.assert_successful_precognition();
     precognition("")
         .await
         .assert_status(422)

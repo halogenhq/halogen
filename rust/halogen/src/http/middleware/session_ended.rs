@@ -35,7 +35,7 @@ pub(crate) fn unauthenticated(request: &Request) -> Response {
     let message = json!({ "message": "Unauthenticated." });
     let response = (StatusCode::UNAUTHORIZED, Json(message)).into_response();
     // Precognition's client throws on an answer without it.
-    if request.header("precognition") == Some("true") {
+    if request.is_attempting_precognition() {
         return response.with_header("precognition", "true");
     }
     response

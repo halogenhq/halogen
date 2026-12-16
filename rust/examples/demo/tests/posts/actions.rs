@@ -501,7 +501,7 @@ async fn a_precognition_request_validates_the_input_and_runs_nothing(app: Applic
 
     precognition(json!({ "user_id": author.id }))
         .await
-        .assert_precognition_valid();
+        .assert_successful_precognition();
     precognition(json!({}))
         .await
         .assert_precognition_invalid([ChangeAuthorInput::user_id]);
