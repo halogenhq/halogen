@@ -16,10 +16,10 @@ import (
 	"shop/tests"
 )
 
-// The stats page states that orders of 10.00 and 10.25 average 10.12: a
-// decimal's average is divided exactly and rounded half to even at the
-// totals' scale, in a stat, in a trend's bucket and in a partition's group.
-func TestAnAverageOfTotalsRoundsHalfToEvenAtTheirScale(t *testing.T) {
+// The stats page states that orders of 10.00 and 10.25 average 10.13: a
+// decimal's average is divided exactly and its tie rounded away from zero at
+// the totals' scale, in a stat, in a trend's bucket and in a partition's group.
+func TestAnAverageOfTotalsRoundsATieAwayFromZeroAtTheirScale(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	customer := client.Create(factories.Customer)
@@ -37,15 +37,15 @@ func TestAnAverageOfTotalsRoundsHalfToEvenAtTheirScale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(widgets.NewStatsOverview(stat).Schema(ctx).Stats[0].Value); got != `"10.12"` {
-		t.Errorf("the orders average %s, not \"10.12\"", got)
+	if got := string(widgets.NewStatsOverview(stat).Schema(ctx).Stats[0].Value); got != `"10.13"` {
+		t.Errorf("the orders average %s, not \"10.13\"", got)
 	}
 	days, err := widgets.NewTrend(orders(), func(o *models.Order) *time.Time { return &o.PlacedAt }).Per(schema.IntervalDay).Last(1).Avg(ctx, total)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(days) != 1 || days[0].Aggregate != 10.12 {
-		t.Errorf("today's orders average %v, not 10.12", days)
+	if len(days) != 1 || days[0].Aggregate != 10.13 {
+		t.Errorf("today's orders average %v, not 10.13", days)
 	}
 	groups, err := widgets.NewPartition(orders(), func(o *models.Order) **models.Customer { return &o.Customer }).
 		Labels(func(c *models.Customer) *string { return &c.Name }).
@@ -53,7 +53,7 @@ func TestAnAverageOfTotalsRoundsHalfToEvenAtTheirScale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(groups) != 1 || groups[0].Aggregate != 10.12 {
-		t.Errorf("the customer's orders average %v, not 10.12", groups)
+	if len(groups) != 1 || groups[0].Aggregate != 10.13 {
+		t.Errorf("the customer's orders average %v, not 10.13", groups)
 	}
 }

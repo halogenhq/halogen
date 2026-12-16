@@ -57,6 +57,6 @@ func TestAnAverageOfWeeksDaysWeighsEachDayByItsRows(t *testing.T) {
 func TestAnExactAverageOfWeeksDaysDividesTheirSumsTotal(t *testing.T) {
 	got := combine(functionAvg, true, []bucket{{value: numeric.MustParse("10.00"), count: 2}, {value: numeric.MustParse("0.05"), count: 2}})
 	if got != 2.51 {
-		t.Errorf("the week's average is %v, not 2.51, 10.05 / 4 rounded half to even", got)
+		t.Errorf("the week's average is %v, not 2.51, 10.05 / 4 at the totals' scale", got)
 	}
 }
