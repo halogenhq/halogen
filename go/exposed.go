@@ -520,8 +520,7 @@ func (e exposed) delete(r *web.Request, record any, version string) error {
 		r = replacingWrite(r, replacedWrite{delete: action.Delete})
 	}
 
-	return db.Transaction(r, func(ctx context.Context) error {
-		tx := r.WithContext(ctx)
+	locked := func(tx *web.Request) error {
 		if version != "" {
 			current, err := e.resource.lockRecord(tx, record)
 			if err != nil {
@@ -537,5 +536,11 @@ func (e exposed) delete(r *web.Request, record any, version string) error {
 			record = current
 		}
 		return pg.deleteLocked(tx, writes, record)
-	})
+	}
+	// A store's record has no row to lock.
+	if e.resource.isStored() {
+		return locked(r)
+	}
+
+	return db.Transaction(r, func(ctx context.Context) error { return locked(r.WithContext(ctx)) })
 }

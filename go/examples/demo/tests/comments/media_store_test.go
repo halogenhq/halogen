@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net/http"
+	"slices"
 	"sync"
 	"testing"
 
@@ -11,10 +12,15 @@ import (
 	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 
+	"demo/admin"
 	"demo/models"
+	"demo/policies"
 	"demo/stores"
 	"demo/tests"
 )
@@ -93,6 +99,51 @@ func TestARenameKeepsTheImagesApartAndTheirExtension(t *testing.T) {
 		t.Fatalf("the rename saves %+v, %v", saved, err)
 	}
 	client.Disk("local").AssertMissing("posts/hanoi-meetup-room.jpg").AssertExists("posts/hanoi-room-2026.JPG")
+}
+
+// A script renames and deletes the images through the store, as the library's pages do, and neither reads nor sorts by
+// the size that the access keeps out.
+func TestAScriptKeepsTheLibraryThroughItsStore(t *testing.T) {
+	library := admin.Media().API(func(f *stores.MediaFile) *api.Access {
+		return api.NewReadAccess().Update().Delete().WithoutFields(&f.Size)
+	})
+	client := serve(t, halogen.NewPanel("desk", policies.ViewPanel).
+		AccessTokens(ai.NewAccessTokens("halogen_access_tokens")).
+		API(api.New()).
+		Resources(library))
+	ctx := client.Context()
+	fillTheFolder(t, ctx)
+	scripted := halogentest.NewAPI(t, client, "desk", "/desk/api", tests.Staff(t, ctx, models.RoleEditor)).
+		Scopes(ai.ScopeRead, ai.ScopeWrite, ai.ScopeDelete)
+
+	page := scripted.Request(http.MethodGet, "/media?search=room&sort=name", nil).AssertOK().JSON[struct {
+		Data []map[string]any `json:"data"`
+	}]()
+	var names []any
+	for _, image := range page.Data {
+		names = append(names, image["name"])
+		if size, ok := image["size"]; ok {
+			t.Errorf("the list tells the size %v", size)
+		}
+	}
+	if !slices.Equal(names, []any{"hanoi-meetup-room.jpg", "hanoi-room-copy.jpg"}) {
+		t.Errorf("the list reads %v", names)
+	}
+	halogentest.AssertProblemStatus(t, scripted.Request(http.MethodGet, "/media?sort=size", nil), http.StatusUnprocessableEntity)
+
+	read := scripted.Get("media", "hanoi-room-copy.jpg").AssertOK()
+	if size, ok := read.JSON[map[string]any]()["size"]; ok {
+		t.Errorf("the image tells the size %v", size)
+	}
+	rename := map[string]any{"name": "hanoi-room-wide.jpg"}
+	halogentest.AssertProblemStatus(t, scripted.Patch("media", "hanoi-room-copy.jpg", rename), http.StatusPreconditionRequired)
+	halogentest.AssertProblemStatus(t, scripted.WithHeader("If-Match", `"another"`).Patch("media", "hanoi-room-copy.jpg", rename), http.StatusPreconditionFailed)
+	client.Disk("local").AssertExists("posts/hanoi-room-copy.jpg")
+	saved := scripted.WithHeader("If-Match", read.Header.Get("ETag")).Patch("media", "hanoi-room-copy.jpg", rename).AssertOK()
+	client.Disk("local").AssertMissing("posts/hanoi-room-copy.jpg").AssertExists("posts/hanoi-room-wide.jpg")
+
+	scripted.WithHeader("If-Match", saved.Header.Get("ETag")).Delete("media", "hanoi-room-wide.jpg").AssertNoContent()
+	client.Disk("local").AssertMissing("posts/hanoi-room-wide.jpg")
 }
 
 func TestTwoRenamesToOneNameKeepBothImages(t *testing.T) {
