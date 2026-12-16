@@ -222,7 +222,8 @@ func (p *Panel[U]) Dashboards(dashboards ...DashboardPage[U]) *Panel[U] {
 }
 
 // Widgets adds widgets to the panel's home dashboard, after its own, which
-// read no filters.
+// read no filters. A panel without a home dashboard shows none, so a plugin
+// adds its widget whatever the panel's home is.
 func (p *Panel[U]) Widgets(widgets ...WidgetItem) *Panel[U] {
 	p.engine.widgets = append(p.engine.widgets, widgets...)
 
@@ -681,9 +682,6 @@ func (p *panel) dashboardProblems() []error {
 	}
 	if homes > 0 && p.home != nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel has a home dashboard and a %s, which both claim the panel's own path: give the dashboard a slug, or drop the %s", p.id, p.home.setter, p.home.setter))
-	}
-	if len(p.widgets) > 0 && homes == 0 {
-		problems = append(problems, fmt.Errorf("halogen: the %s panel's widgets show on its home dashboard, which it has none of: add one with Dashboards", p.id))
 	}
 	bound, more := bindWidgets(p.widgets, bind.WidgetTarget{User: p.users.Type(), Filters: reflect.TypeFor[struct{}]()}, "widget")
 	for _, err := range more {
