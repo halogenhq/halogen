@@ -164,8 +164,8 @@ func (a *ResourceURLAction[U]) VisibleFor(ability func() auth.Ability[U]) *Resou
 }
 
 // CountBadgeFunc sets the badge on the trigger's corner to the one that
-// badge reads for the request's user on each request, or none for nil, in
-// place of CountBadge, such as how many records wait for them.
+// badge reads for the page's user, or none for nil, in place of CountBadge,
+// such as how many records wait for them. The page reads it after it shows.
 func (a *ResourceURLAction[U]) CountBadgeFunc(badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *ResourceURLAction[U] {
 	a.countBadge = badge
 
@@ -201,6 +201,7 @@ func (a *ResourceURLAction[U]) BindAction(target bind.ActionTarget) (bind.Action
 		action.Authorize = func(ctx context.Context, _ any) error { return allows(ctx) }
 	}
 	if badge := a.countBadge; badge != nil {
+		action.Schema.CountBadge = new(true)
 		action.CountBadge = func(ctx context.Context) (*schema.NavigationBadge, error) { return badge(ctx, auth.User[U](ctx)) }
 	}
 	a.apply(&action.Schema, a.labelText)

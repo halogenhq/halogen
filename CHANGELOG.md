@@ -94,6 +94,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a numbered list counts beside its first page's records, shows the `total` that a visit to another page carries instead of counting again, and reads the pages of its second half from the end.
 - Go: a page past the last shows the last page.
 - Go: a list whose records belong to a tenant through a parent looks up each record's parent, where SQLite listed every parent's key first.
+- **Breaking:** the badge that `count_badge_with` in Rust and `CountBadgeFunc` in Go read loads after the page, in the deferred prop `actionBadges` by the action's name, where `actionStates` held it and the page waited for it. The action's `countBadge` tells a renderer to keep room for it.
 - One query counts the tabs with a badge, in place of one for each. `ResourceReads::tab_counts` takes the tabs, in place of `count`.
 - One query sums every group of a page, in place of one for each.
 - The list page's `summaries` is two props: `pageSummaries`, which comes with the records, and `allSummaries`, a deferred prop for which neither the records nor the tabs' counts wait. `IndexRecords::page_summaries` and `ResourceReads::summaries` take the place of `IndexRecords::summaries`.

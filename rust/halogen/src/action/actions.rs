@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use schemars::Schema;
 use serde_json::{Map, Value};
 
+use super::badges::ActionBadges;
 use super::group::ActionGroup;
 use super::record::{Kind, RecordAction};
 use super::record_less::{RecordLessAction, ResourceAction};
@@ -414,6 +415,16 @@ impl<R: ModelResource> Actions<R> {
         user: &R::User,
     ) -> laravel::Result<BTreeMap<String, schema::RecordActionState>> {
         record_less_states(self.record_less(), user).await
+    }
+
+    /// The badges that the actions that run on no record read for `user`, of those that the page
+    /// shows, which `states` holds, as [`states`](Self::states) or
+    /// [`record_less_states`](Self::record_less_states) gave them.
+    pub fn badges(&self, user: &R::User, states: &BTreeMap<String, schema::RecordActionState>) -> ActionBadges
+    where
+        R::User: Clone,
+    {
+        ActionBadges::of(self.record_less(), user, states)
     }
 
     /// The action named `name` that runs on no record and on the server. Any other name, such as a

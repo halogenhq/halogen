@@ -891,6 +891,13 @@
                 {
                     "type": "object",
                     "properties": {
+                        "actionBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it\nshows: an action with nothing to show has none. Absent when no action that the user sees has such a\nbadge.",
+                            "type": "object"
+                        },
                         "actionStates": {
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/RecordActionState"
@@ -1324,6 +1331,13 @@
                                 "$ref": "./schema.schema.json#/$defs/ActionItem"
                             },
                             "description": "The actions in the page's header that the user may see."
+                        },
+                        "actionBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it\nshows: an action with nothing to show has none. Absent when no action that the user sees has such a\nbadge.",
+                            "type": "object"
                         },
                         "actionStates": {
                             "additionalProperties": {
@@ -1975,6 +1989,13 @@
                 {
                     "type": "object",
                     "properties": {
+                        "actionBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it\nshows: an action with nothing to show has none. Absent when no action that the user sees has such a\nbadge.",
+                            "type": "object"
+                        },
                         "actionStates": {
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/RecordActionState"
@@ -2315,6 +2336,13 @@
                 {
                     "type": "object",
                     "properties": {
+                        "actionBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it\nshows: an action with nothing to show has none. Absent when no action that the user sees has such a\nbadge.",
+                            "type": "object"
+                        },
                         "actionStates": {
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/RecordActionState"
@@ -2383,6 +2411,13 @@
                 {
                     "type": "object",
                     "properties": {
+                        "actionBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it\nshows: an action with nothing to show has none. Absent when no action that the user sees has such a\nbadge.",
+                            "type": "object"
+                        },
                         "actionStates": {
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/RecordActionState"
@@ -2536,6 +2571,13 @@
                 {
                     "type": "object",
                     "properties": {
+                        "actionBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the header's and the toolbar's actions whose `countBadge` is set, by name, which the page\nloads after it shows: an action with nothing to show has none. Absent when no action that the user\nsees has such a badge.",
+                            "type": "object"
+                        },
                         "actionStates": {
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/RecordActionState"
@@ -2843,6 +2885,13 @@
                 {
                     "type": "object",
                     "properties": {
+                        "actionBadges": {
+                            "additionalProperties": {
+                                "$ref": "./schema.schema.json#/$defs/NavigationBadge"
+                            },
+                            "description": "The badges of the header's actions whose `countBadge` is set, by name, which the page loads after it\nshows: an action with nothing to show has none. Absent when no action that the user sees has such a\nbadge.",
+                            "type": "object"
+                        },
                         "actionStates": {
                             "additionalProperties": {
                                 "$ref": "./schema.schema.json#/$defs/RecordActionState"

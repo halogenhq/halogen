@@ -142,6 +142,10 @@ pub struct ResourcesIndexProps {
     /// user, by name.
     #[serde(default)]
     pub action_states: BTreeMap<String, RecordActionState>,
+    /// The badges of the header's and the toolbar's actions whose `countBadge` is set, by name, which
+    /// the page loads after it shows: an action with nothing to show has none. Absent when no action
+    /// that the user sees has such a badge.
+    pub action_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// The widgets above the table that the user may see, which read its query.
     #[serde(default)]
     pub header_widgets: Vec<Widget>,
@@ -200,6 +204,10 @@ pub struct ResourcesCreateProps {
     /// What each of the header's actions is for the user, by name.
     #[serde(default)]
     pub action_states: BTreeMap<String, RecordActionState>,
+    /// The badges of the header's actions whose `countBadge` is set, by name, which the page loads
+    /// after it shows: an action with nothing to show has none. Absent when no action that the user
+    /// sees has such a badge.
+    pub action_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// What the page shows above its content in place of its title, heading, subheading and last
     /// breadcrumb, as the resource sets them.
     #[serde(default, skip_serializing_if = "PageHeading::is_empty")]
@@ -241,6 +249,10 @@ pub struct ResourcesEditProps {
     /// What each of the header's actions is on the record, by name.
     #[serde(default)]
     pub action_states: BTreeMap<String, RecordActionState>,
+    /// The badges of the header's actions whose `countBadge` is set, by name, which the page loads
+    /// after it shows: an action with nothing to show has none. Absent when no action that the user
+    /// sees has such a badge.
+    pub action_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// What each of the form's actions that run on the server is on the record, by name.
     #[serde(default)]
     pub form_actions: BTreeMap<String, RecordActionState>,
@@ -345,6 +357,10 @@ pub struct ResourcesViewProps {
     /// What each of the header's actions is on the record, by name.
     #[serde(default)]
     pub action_states: BTreeMap<String, RecordActionState>,
+    /// The badges of the header's actions whose `countBadge` is set, by name, which the page loads
+    /// after it shows: an action with nothing to show has none. Absent when no action that the user
+    /// sees has such a badge.
+    pub action_badges: Option<BTreeMap<String, NavigationBadge>>,
     /// Whether the user may view the record, which the previews of its private files require.
     #[serde(default)]
     pub can_view: bool,

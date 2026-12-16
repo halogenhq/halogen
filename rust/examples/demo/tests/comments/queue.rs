@@ -59,7 +59,7 @@ async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) 
         .missing("tabCounts")
         .clone();
     // The counts load after the page, for the tabs that show one.
-    page.deferred("default", &["tabCounts"])
+    page.deferred("default", &["tabCounts", "actionBadges"])
         .load_deferred_props()
         .await
         .equals("tabCounts", json!({ "pending": 2, "spam": 1 }));
@@ -400,8 +400,7 @@ async fn the_tab_badges_count_the_comments_without_listing_them(app: Application
         .assert_halogen()
         .clone();
     let reads = Queries::matching(|sql| names(sql, "comments"));
-    page.deferred("default", &["tabCounts"])
-        .load_deferred_props()
+    page.reload_only(&["tabCounts"])
         .await
         .equals("tabCounts", json!({ "pending": 1, "spam": 1 }));
     // One query counts for the Pending and Spam badges, and none reads a page of their comments.

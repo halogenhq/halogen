@@ -1,7 +1,7 @@
 # P74: Performance
 
 - **Status:** in progress
-- **Effort:** 23 tasks in five waves: seven large, eleven medium and five small.
+- **Effort:** 24 tasks in five waves: seven large, eleven medium and six small.
 - **Source:** the maintainer's request of 2026-12-16 to measure Halogen against similar panels and make it as light and fast as it can be, with any depth of change allowed (D74). Two analyses of `main` at `fe96eb6b8` hold the evidence: the [browser](../research/performance-browser-2026-12-16.md) and the [server and the build](../research/performance-server-and-build-2026-12-16.md).
 - **Milestone:** M6, waves E1 to E5. released as 0.4.0
 - **Depends on:** P73 merged. E5 follows P75's L2 (D75), and Y4 waits for it. It takes P38 T38.12 and T38.13, and finishes P73 T73.1.
@@ -44,6 +44,7 @@
 | T74.17 | **Summaries:** one query for a page's groups, and the summary of all matches as a deferred prop | S | E4 | done |
 | T74.18 | **One answer per request to what a user may see.** The schema's key hashes that and a boot revision, so the schema is built only when the browser lacks it (T47.1) | L | E4 | in progress |
 | T74.19 | **A row encodes the columns it shows,** its version read from its column, its abilities resolved once, related sorts in Go as a join, global search ordered | L | E4 | in progress |
+| T74.24 | **A trigger's count badge loads after the page.** Rust's comments list takes 117 ms at a million rows where Go's takes 3.5 ms: its "Pending" header action counts inside the page's own response. Go counts in the same place, and its Forge only lacked the action. The navigation's badges and `tabCounts` load after the page already. The counts move to a deferred prop, `actionBadges` | S | E4 | in progress |
 | T74.20 | **Go's engine compiled once.** See the notes | L | E5 | todo |
 | T74.21 | **Rust's engine compiled once,** with the rest of P73 T73.1. See the notes | L | E5 | todo |
 
@@ -87,7 +88,7 @@
 1. **E1:** T74.1 and T74.2 first, since every other task reads its numbers there. Then T74.3 ‖ T74.4 ‖ T74.5 ‖ T74.6.
 2. **E2:** T74.7 ‖ T74.8 ‖ T74.9 ‖ T74.10 ‖ T74.22. T74.8 and T74.9 share the contract and one lane.
 3. **E3:** T74.11 ─▶ T74.12 ─▶ T74.23, beside T74.13.
-4. **E4:** T74.14 ‖ T74.15 ‖ T74.16, T74.17 ‖ T74.18 ─▶ T74.19.
+4. **E4:** T74.14 ‖ T74.15 ‖ T74.16, T74.17 ‖ T74.18 ─▶ T74.19 ─▶ T74.24.
 5. **E5:** T74.20 ‖ T74.21.
 
 After E5 the traces and benches run again on the same machine, and `docs/*/concepts/performance.md` is rewritten from them.
@@ -157,6 +158,16 @@ After E5 the traces and benches run again on the same machine, and `docs/*/conce
 - **A selected row:** 47 % was Playwright finding the checkbox, which the trace's clicks leave out from here on. Of the rest, the row's colour transition leads, then the selection bar's measuring. A selection rendered its row alone already.
 - **The first visit:** the first render is 28 %, the chart 16 %, `lang` and `dir` 9 %, the toolbars' measuring 8 % and the pinned columns' offsets 5 %. The list drew four times more than it had to, once for each late prop, and draws once.
 - Recharts draws a chart in five commits, and the fonts that arrive late lay the page out again: both stay.
+
+The same trace before the fix and after it (runs 49688361593 at `9bc7fbe6c` and 49696655232 at `ead82d30e`), main thread for each action:
+
+| Action | Rust | Go |
+|---|---|---|
+| A badge response | 231 to 19 ms | 108 to 14 ms |
+| A row selected | 217 to 81 ms | 118 to 72 ms |
+| A letter typed | 26 to 22 ms | 13 to 19 ms |
+
+Go's second runner was about 1.5 times slower, which is the letter's rise. The posts list's first visit is usable after 3,105 ms in Rust, from 3,671 ms, and after 2,950 ms with server rendering, from 3,445 ms.
 
 **T74.14 to T74.17** (#280). The bench at a million rows, before them and after (run 49682111534 at `bac79db8c`):
 

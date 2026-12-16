@@ -102,6 +102,7 @@ pub(super) async fn list<U: PanelUser>(
     let widgets = resource_props(panel, &user, &resource, Location::Index(query.clone()), query_string).await?;
     let filters = filters_prop(panel, &user, &resource, &table);
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
+    let action_badges = action_badges(&resource, &user, RecordLessPage::Index, request).await?;
     let icon_nodes = icon_nodes_prop(
         panel,
         &user,
@@ -206,6 +207,7 @@ pub(super) async fn list<U: PanelUser>(
             heading => heading,
     };
     let mut props = props.into_iter().chain(widgets).collect::<Props>();
+    props.extend(action_badges);
     props.extend(cluster_navigation.unwrap_or(sub_navigation));
     Ok(inertia::render(PageComponent::ResourcesIndex, props).into_response())
 }
@@ -487,6 +489,24 @@ fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: R
     )
 }
 
+// The page has the prop only when an action that the user sees reads a badge, which takes the header's states: a reload
+// that leaves the prop out reads neither.
+async fn action_badges<U: PanelUser>(
+    resource: &Arc<dyn Resource<U>>,
+    user: &U,
+    page: RecordLessPage,
+    request: &Request,
+) -> laravel::Result<Option<(&'static str, Prop)>> {
+    let component = match page {
+        RecordLessPage::Index => PageComponent::ResourcesIndex,
+        RecordLessPage::Create => PageComponent::ResourcesCreate,
+    };
+    if !partial::takes(request, component, "actionBadges") {
+        return Ok(None);
+    }
+    Ok(header(resource, user, page).await?.badges.prop())
+}
+
 // `nodes`, and the drawings of the header's actions and of the cluster's sub-navigation.
 fn icon_nodes_prop<U: PanelUser>(
     panel: &AnyPanel<U>,
@@ -618,6 +638,7 @@ async fn create_page<U: PanelUser>(
         inertia::null()
     };
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Create);
+    let action_badges = action_badges(&resource, &user, RecordLessPage::Create, request).await?;
     let form_actions = form_action_runs::states(&*resource, &user, Operation::Create, None).await?;
     let heading = heading_prop(&user, &resource, ResourcePage::Create);
     let cluster_navigation = cluster_navigation_props(panel, &user, &resource, true).await?;
@@ -640,6 +661,7 @@ async fn create_page<U: PanelUser>(
         iconNodes => icon_nodes,
         heading => heading,
     };
+    props.extend(action_badges);
     props.extend(cluster_navigation.into_iter().flatten());
     Ok(inertia::render(PageComponent::ResourcesCreate, props))
 }
@@ -888,6 +910,7 @@ async fn record_page<U: PanelUser>(
         entry_urls,
         header_actions,
         action_states,
+        action_badges,
         can_view,
         locked_form,
         infolist,
@@ -913,6 +936,7 @@ async fn record_page<U: PanelUser>(
         hide_fields(&access, &mut record);
         form_props(panel, user, resource, &record, operation, can_view)
     };
+    props.extend(action_badges.prop());
     let schema_prop = if partial::takes(request, component, "resource") {
         schema_prop(
             resource,

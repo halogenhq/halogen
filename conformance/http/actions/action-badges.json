@@ -1,0 +1,64 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The comments' Pending link shows a moderator how many comments wait, of which the seed has 40. The list names the action's `countBadge` and leaves the badge out of its state, and a deferred prop of the page holds the badge. A viewer, whom the list shows no such action, gets no such prop.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "tab": "approved" }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "headerActions": [{ "name": "pending", "countBadge": true, "badge": "$absent", "$etc": true }],
+                    "actionStates": { "pending": { "url": "$any" } },
+                    "actionBadges": "$absent",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "tab": "approved" },
+                "partial": { "component": "Halogen/Resources/Index", "only": ["actionBadges"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "actionBadges": { "pending": { "label": "40", "color": "warning" } } }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "tab": "approved" },
+                "persona": "viewer"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "actionStates": { "pending": "$absent", "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": { "tab": "approved" },
+                "persona": "viewer",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["actionBadges"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "actionBadges": "$absent", "$etc": true }
+            }
+        }
+    ]
+}

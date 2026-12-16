@@ -10,6 +10,9 @@ type Action struct {
 	Badge *NavigationBadge `json:"badge,omitzero"`
 	// Color is the trigger's color.
 	Color Color `json:"color,omitzero"`
+	// CountBadge is whether the trigger shows a badge that the server reads for each user, which the
+	// page's `actionBadges` holds.
+	CountBadge *bool `json:"countBadge,omitzero"`
 	// DeselectRecordsAfterCompletion is whether a bulk action clears the selection once it has run.
 	DeselectRecordsAfterCompletion *bool `json:"deselectRecordsAfterCompletion,omitzero"`
 	// ExtraFooterActions is the actions beside the modal's submit button, each of which opens its own

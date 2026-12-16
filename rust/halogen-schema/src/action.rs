@@ -41,6 +41,10 @@ pub struct Action {
     pub labeled_from: Option<ContainerSize>,
     /// The badge on the trigger's corner, such as a count.
     pub badge: Option<NavigationBadge>,
+    /// Whether the trigger shows a badge that the server reads for each user, which the page's
+    /// `actionBadges` holds.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub count_badge: bool,
     /// Whether the action asks the user to confirm before it runs.
     pub requires_confirmation: bool,
     /// Whether a run needs the user's password, or their second factor, confirmed within the panel's

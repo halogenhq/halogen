@@ -325,6 +325,7 @@ pub async fn show<P: CustomPage, I: PanelId>(
         iconNodes => icon_nodes,
         props => inertia::lazy(async move || P::props(&user, query).await),
     };
+    props.extend(header.badges.prop());
     props.extend(cluster.into_iter().flatten());
     Ok(inertia::render(P::COMPONENT, props).without_ssr())
 }

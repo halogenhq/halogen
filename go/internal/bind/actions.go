@@ -240,7 +240,7 @@ type Action struct {
 	// on record, which the page shows in place of the action's.
 	Style func(ctx context.Context, record any) schema.RecordActionState
 	// CountBadge, when set, returns the badge on the trigger of an action
-	// on no record for the user on ctx, read on each request.
+	// on no record for the user on ctx, which the page loads after it shows.
 	CountBadge func(ctx context.Context) (*schema.NavigationBadge, error)
 	// SuccessTitle and FailureTitle head a bulk run's toast in place of the
 	// panel's count, when it ran on every record or skipped some.
