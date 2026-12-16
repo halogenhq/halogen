@@ -681,6 +681,7 @@ impl FormInput {
         if operation == Operation::Edit && record.is_some_and(|record| form.is_disabled_for(record)) {
             access.lock_others(form, &[]);
         }
+        let keys = ItemKeys::of(form, &input);
         let (states, mut input) = form.resolve(operation, input, record, &access, imported)?;
         let rules = form
             .fields()
@@ -698,7 +699,7 @@ impl FormInput {
             form.validate_resolved(operation, &states, &mut input, &access, rules, unique)
                 .await,
         )?;
-        Precognition::asked(form.check_dependent_options(operation, &input, record).await)?;
+        Precognition::asked(form.check_dependent_options(operation, &input, &keys, record).await)?;
         Precognition::asked(form.check_search_results(operation, &input, record).await)?;
         let precognition = Precognition::current();
         // Each check spends one of the user's guesses, which typing mustn't.
