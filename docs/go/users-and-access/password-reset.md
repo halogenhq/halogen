@@ -1,6 +1,6 @@
 ---
 title: Let users reset a password
-description: Send a single-use recovery link, customize the request and reset forms, and test delivery without sending mail.
+description: Email a single-use recovery link, set its paths and forms, and test the flow without sending mail.
 type: how-to
 related:
   - users-and-access/panel-access
@@ -12,19 +12,19 @@ prerequisites:
 filament: passwordReset
 ---
 
-A team member who forgets their password can choose **Forgot password?** on the login page. Configure mail and a queue worker first. Laravel for Go keeps reset tokens in the default cache. If you run several servers, use a store they all share.
+A team member who forgets their password can choose **Forgot password?** on the login page and receive a link by email. Configure the mailer and a queue worker first. Laravel for Go keeps the reset tokens in the default cache, which several servers must share.
 
 ## Enable the recovery pages
 
-Call `PasswordReset` on the panel that handles recovery. Laravel for Go builds the link from the route named `password.reset`, so give that route to one panel in your application.
+Call `PasswordReset` on the panel that handles the recovery. Laravel for Go builds the emailed link from the route named `password.reset`, so one panel of an application offers it.
 
 ::include[../../../go/examples/shop/docs/users-and-access/password-reset/admin/panel.go#users-and-access/password-reset/1]{meta='title="admin/panel.go"'}
 
-Both recovery pages ask for an email address, whatever `LoginField` your team logs in with. Laravel for Go finds the member with `FindByEmail` of the application's user provider, and its `auth.ModelUsers` reads the `email` column. The user model implements `mail.Recipient` to tell the mailer where to deliver the link. Shop imports `go.laravel.com/mail` in `models/user.go` and uses the member's email address.
+Both pages work with an email address, whatever `LoginField` the team logs in with. The account is the one that `FindByEmail` of the application's user provider returns, and `auth.ModelUsers` looks in the `email` column. The mail goes to the address that the user type gives as a `mail.Recipient`. Shop's model returns its own:
 
 ::include[../../../go/examples/shop/models/user.go#users-and-access/password-reset/2]{meta='title="models/user.go"'}
 
-If the user type lacks that method, registration fails with this message.
+A user type without that method fails the boot:
 
 ```text
 halogen: the admin panel resets passwords by email, but its user type isn't a mail.Recipient: give it a MailAddress method
@@ -32,38 +32,37 @@ halogen: the admin panel resets passwords by email, but its user type isn't a ma
 
 ## Follow the reset flow
 
-1. The member submits their email address at `/admin/forgot-password`. The panel dispatches `halogen.PasswordResetRequested` for a valid request. If the account exists and the [panel access ability](panel-access.md) allows it, the panel queues `auth.ResetPasswordEmail`.
-2. The member opens `/admin/reset-password/{token}`. The link carries the address in its `email` query parameter. With tenants the path is `/admin/{token}/reset-password`. Opening the form checks the token and panel access without spending the token.
-3. The member enters the replacement password twice. The form posts to `/admin/reset-password`. A successful reset consumes the token, ends the member's other sessions, dispatches `halogen.PasswordReset` and redirects to login.
+1. The member submits their address at `/admin/forgot-password`, and the panel dispatches `halogen.PasswordResetRequested`. When the account exists and the [panel's access rule](panel-access.md) lets it in, the panel queues `auth.ResetPasswordEmail`.
+2. The link opens `/admin/reset-password/{token}` with the address in its `email` parameter, or `/admin/{token}/reset-password` in a panel with tenants. Opening it checks the token and the access, and leaves the token valid.
+3. The member types the new password twice. The panel saves it, spends the token, ends the member's other sessions, dispatches `halogen.PasswordReset` and goes to the login page.
 
-A link lasts 60 minutes. A repeat request within 60 seconds sends no further message. A replacement link invalidates the earlier one. Opening an invalid, used or expired link shows **This link has expired**.
+A link lasts 60 minutes, and a later one replaces it. A second request within 60 seconds sends nothing. A link that is spent, replaced, expired or made up opens **This link has expired**.
 
-The request form gives the same answer for a queued message, an unknown address, denied access, a repeat request or a queue failure.
+The request form has one answer for a link that was sent, an unknown address, a refused user, an early repeat and a failure to queue the mail:
 
 > If an account matches, we've emailed it a link to reset its password.
 
-The panel waits at least 500 ms from the start of a request for a link, including one with invalid input. `Panel.Timebox` changes that minimum for login and link requests. A request that takes longer finishes without an extra wait and logs a warning.
+Its answer also takes at least 500 ms, so its time tells nothing either. `Timebox` sets that minimum for the login and for this form, as [Configure login](login.md#make-every-attempt-take-as-long) explains.
 
-Each form allows two submissions per minute per IP address. The reset form also allows two per minute per email address, with its capitals and accents left out. Over a limit the email field reports the wait immediately.
+Each form takes two submissions a minute from one IP address. The form that sets the password takes two a minute for one email address as well, whatever its capitals and accents. Past a limit, the email field says how long to wait.
 
 ## Change the paths or forms
 
-Set `RequestPasswordResetRouteSlug` for the request page and `ResetPasswordRouteSlug` for the reset page and its emailed links. Give each a distinct path segment.
+`RequestPasswordResetRouteSlug` names the path of the form that asks for a link, and `ResetPasswordRouteSlug` the path that the link opens. Each is one path segment that nothing else in the panel uses.
 
-For extra fields, call `PasswordResetPages(request, reset)`. Build each page with `halogen.NewAccountPage[D]()`, where `D` holds that page's additional input. Its `Form` appears above the built-in fields. Leave `email` to the panel, along with `password`, `password_confirmation` and `token` on the reset page.
-
-Use `AuthenticateFunc` to check the validated extra input before account lookup or token verification. The panel still handles the limits and password confirmation.
+`PasswordResetPages` takes the place of `PasswordReset` when you give the panel [two pages of your own](customize-auth-pages.md#replace-the-password-reset-pages). Those pages arrange the fields, ask for more input and check a request before the account or the token is looked at. Tokens, limits and the single answer stay the panel's.
 
 ## Diagnose delivery failures
 
-Check application errors first. The panel reports a failure to queue mail without revealing it to the requester. Run `laravel queue:work` on the configured connection and check the mailer's destination. Shop uses the log mailer for local development. Keep recovery links out of production logs.
+Look in the application's error reports first: a mail that can't be queued is reported there, and the browser never shows it. Then check that `laravel queue:work` runs on the configured connection, and where the mailer delivers. The link has the scheme and the host that the request arrived with, so an application behind a load balancer has to [trust its proxies](https://laravel.com/go/docs/0.x/middleware#trusting-proxies). Shop's log mailer writes each link to the log, which suits development alone.
 
-`halogen.PasswordResetRequested` carries the address of each request, and `halogen.PasswordReset` the member whose password changed. Laravel for Go's own `auth.PasswordResetLinkSent` fires only when a link goes out, so a request that the panel refused dispatches none.
+`halogen.PasswordResetRequested` carries the address of every request, and `halogen.PasswordReset` the member whose password changed. Laravel for Go's `auth.PasswordResetLinkSent` fires only when a link goes out.
 
-In a test, use `mailtest.New(client)` and read the queued `auth.ResetPasswordEmail`. Open its URL with the query intact, submit the token, then open the link again and assert that `isExpired` is true. Use `halogentest.AssertSecurityEvent` with `eventtest.New(client)` to check both of the panel's events. Laravel for Go's [password reset guide](https://laravel.com/go/docs/0.x/passwords) covers the token and mail APIs.
+In a test, `mailtest.New(client)` holds the queued `auth.ResetPasswordEmail`. Open its URL with the query, submit the token, then open the link again and check that `isExpired` is true. `halogentest.AssertSecurityEvent` reads the panel's events from `eventtest.New(client)`. Laravel for Go's [password guide](https://laravel.com/go/docs/0.x/passwords) covers the tokens and the mail.
 
 ## See also
 
+- How-to: [Customize account forms](customize-auth-pages.md)
 - How-to: [Require verified email addresses](email-verification.md)
 - Explanation: [How a panel handles a request](../concepts/request-lifecycle.md)
 - How-to: [Run and develop a panel](../getting-started/development.md)

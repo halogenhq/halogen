@@ -46,6 +46,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen::RendererId` names an asset module's renderer by its `ID`.
 - `halogen:doctor` lists each panel's themes with the theme contract's version that they target, as `themes` in `--json` and in the `doctor` tool of `halogen:mcp`.
 - The CI of a generated plugin or theme refuses a literal color in a stylesheet's rules, with stylelint.
+- Go: the login and password reset pages of the application's own arrange and change the panel's fields, and answer every invalid field at once.
+- Go's `i18n.Translator.Label` gives the label of a message, which each request reads in its locale.
 
 ### Changed
 
@@ -165,6 +167,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A save that syncs a belongs-to-many field reads its links once, and the activity page counts the records of its bulk runs in one query.
 - Rust: a user's connected applications are read in one query.
 - Go: the View page loads only the relations that its record lacks, so a relation that the resource's query loads stays as the query loaded it.
+- **Breaking:** Go: `accounts.NewLogin`, `NewRequestPasswordReset` and `NewResetPassword` take the place of `halogen.NewAccountPage`. `Form` receives the panel's fields and returns the whole form, and `AuthenticateFunc` receives the request in place of its context.
+- Go: the account pages lay their forms out in one column unless the form sets its own, as Rust's do.
 - The selection bar lies on the card's surface, with its bulk actions outlined beside the count, the destructive ones last, and a selected row is grey with a bar in the primary at its start, as a selected card has a border in the primary.
 
 ### Fixed
