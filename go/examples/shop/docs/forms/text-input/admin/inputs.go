@@ -52,6 +52,20 @@ func RevealableFields(in *TeamMember) []form.Component {
 
 //#endregion forms/text-input/7
 
+//#region forms/text-input/8
+
+// Account is what a user confirms before a change to their account.
+type Account struct {
+	CurrentPassword string `json:"current_password"`
+}
+
+// AccountFields check the password that the user types against their own.
+func AccountFields(in *Account) []form.Component {
+	return []form.Component{form.NewTextInput(&in.CurrentPassword).Password().CurrentPassword()}
+}
+
+//#endregion forms/text-input/8
+
 //#region forms/text-input/9
 
 // ShippingInput is a parcel's weight, kept as the text the user typed.

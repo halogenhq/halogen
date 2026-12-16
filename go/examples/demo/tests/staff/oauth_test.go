@@ -220,6 +220,21 @@ func TestLinhConnectsClaudeWithoutDeleteAndLaterAllowsItsStepUp(t *testing.T) {
 	claude.exchange(code).AssertOK().AssertJSONPath("scope", "read:posts write:posts actions:posts")
 }
 
+func TestTheConsentPageOffersTheResourcesThatTheMCPServerOpens(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleAdmin)
+
+	// The subscribers' addresses stay out of the server, so the page never offers them.
+	page := claude.ask("read").AssertOK()
+	var slugs []string
+	for _, resource := range page.Prop[[]map[string]any]("resources") {
+		slugs = append(slugs, resource["slug"].(string))
+	}
+	if !slices.Contains(slugs, "posts") || slices.Contains(slugs, "subscribers") {
+		t.Errorf("the consent page offers %v", slugs)
+	}
+}
+
 func TestAClientGetsNoScopeThatTheUsersRoleIsntOfferedForAToken(t *testing.T) {
 	client := tests.New(t)
 	claude := connects(t, client, models.RoleViewer)

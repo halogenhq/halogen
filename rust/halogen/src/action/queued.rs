@@ -82,6 +82,8 @@ pub struct QueuedRun {
     workplace: Workplace,
     #[serde(default)]
     manager: Option<Managed>,
+    #[serde(default)]
+    withholds_titles: bool,
 }
 
 impl QueuedRun {
@@ -134,6 +136,16 @@ impl QueuedRun {
             failure_title: None,
             workplace: Workplace::current(),
             manager: None,
+            withholds_titles: false,
+        }
+    }
+
+    // A client of a resource that keeps fields out reads no title that a closure computed, though the user's own
+    // notification still names the records.
+    pub(crate) fn withholding_titles(self) -> Self {
+        Self {
+            withholds_titles: true,
+            ..self
         }
     }
 
@@ -387,7 +399,12 @@ pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) 
         toast = toast.or(outcomes.toast);
     }
     progressed(&panel, user, &run.id).await;
-    let ended = outcome.to_schema();
+    let mut ended = outcome.to_schema();
+    if run.withholds_titles {
+        for record in &mut ended {
+            record.title = None;
+        }
+    }
     cache::put(&ended_key(&run.id), ended, LIFETIME).await?;
     let notification = match (&run.kind, toast) {
         (_, Some(toast)) if outcome.unprocessed() == 0 => notification_of(toast),
@@ -709,6 +726,7 @@ mod tests {
             failure_title: None,
             workplace: Workplace::default(),
             manager: None,
+            withholds_titles: false,
         }
     }
 

@@ -1,6 +1,7 @@
 package table
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"reflect"
@@ -422,7 +423,8 @@ func (c *TextInputColumn) bind(probe *bind.Probe) (bound, error) {
 	if nullable {
 		value = value.Elem()
 	}
-	number := value == reflect.TypeFor[numeric.Decimal]() || isScalarKind(value.Kind()) && value.Kind() != reflect.String && value.Kind() != reflect.Bool
+	decimal := value == reflect.TypeFor[numeric.Decimal]()
+	number := decimal || isScalarKind(value.Kind()) && value.Kind() != reflect.String && value.Kind() != reflect.Bool
 	if !number && value.Kind() != reflect.String {
 		problems = append(problems, fmt.Errorf("the %s input column writes text or a number, which its column, whose type is %s, doesn't hold", name, shown.field.Type))
 	}
@@ -440,6 +442,9 @@ func (c *TextInputColumn) bind(probe *bind.Probe) (bound, error) {
 		PrefixIcon: c.prefixIcon, PrefixIconColor: c.prefixColor, SuffixIcon: c.suffixIcon, SuffixIconColor: c.suffixColor,
 	}
 	switch {
+	// A decimal travels as text, so that its digits reach the server exactly.
+	case decimal:
+		input.InputMode = cmp.Or(c.inputMode, schema.InputModeDecimal)
 	case number:
 		input.Type = schema.TextInputTypeNumber
 	case c.email:

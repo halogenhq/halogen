@@ -8,11 +8,11 @@ use serde_json::{Map, Value};
 use super::capabilities::Sealed;
 use super::writes::database_transactions;
 use super::{
-    BoxFuture, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility,
-    RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization,
-    ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation,
-    ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, SchemaAnswer, TableActions, TableAnswer,
-    TableQuery,
+    BoxFuture, ExposedSchema, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord,
+    RecordAbility, RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog,
+    ResourceAuthorization, ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity,
+    ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, SchemaAnswer,
+    TableActions, TableAnswer, TableQuery,
 };
 use crate::NotificationAction;
 use crate::action::{
@@ -707,6 +707,10 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
     fn api_access(&self) -> &Exposure {
         self.inner.schema().api_access()
     }
+
+    fn exposed_schema<'a>(&'a self, user: &'a U, exposure: &'a Exposure) -> BoxFuture<'a, ExposedSchema> {
+        self.inner.schema().exposed_schema(user, exposure)
+    }
 }
 
 impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
@@ -835,6 +839,14 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
 
     fn page_version<'a>(&'a self, record: &'a crate::ErasedRecord<'a>) -> BoxFuture<'a, Option<Value>> {
         self.inner.reads().page_version(record)
+    }
+
+    fn record_attributes(
+        &self,
+        record: &crate::ErasedRecord<'_>,
+        names: &[&str],
+    ) -> laravel::Result<Map<String, Value>> {
+        self.inner.reads().record_attributes(record, names)
     }
 
     fn find_key<'a>(&'a self, user: &'a U, column: &'a str, value: Value) -> BoxFuture<'a, Option<Value>> {

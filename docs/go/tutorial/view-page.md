@@ -50,7 +50,7 @@ Create the resource in package `admin`. Its own form asks for an order and a pro
 
 ## The record page includes its lines
 
-Add a relation manager for `Order.Items`. In this form the open order supplies the parent, so Sam only chooses the product, quantity and unit price.
+Add a [relation manager](../resources/relation-managers.md) for `Order.Items`. In this form the open order supplies the parent, so Sam only chooses the product, quantity and unit price.
 
 ::include[../../../go/examples/shop/admin/items.go#tutorial/view-page/5]{meta='title="admin/items.go"'}
 

@@ -207,13 +207,14 @@ impl halogen::ResourceHooks for CommentResource {
     }
 
     /// A moderator clears the pending queue with an AI client, approving and flagging comments a page
-    /// at a time, and deleting the spam once they confirm.
+    /// at a time, and deleting the spam once they confirm. A reader's email stays with the moderators.
     fn mcp() -> McpAccess<Self> {
         McpAccess::read()
             .update()
             .delete()
             .bulk_action::<ApproveSelected>()
             .bulk_action::<MarkSelectedAsSpam>()
+            .without_fields([Comment::author_email])
     }
 
     /// A moderator's hourly script, on her personal access token, approves the pending comments of

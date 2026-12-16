@@ -237,7 +237,7 @@ fn reply<U: PanelUser>(
     let (outcomes, data) = match ran {
         Ran::Queued { batch, label, records } => {
             if call.round.has_tasks() {
-                let task = tasks::started(call.panel, call.caller, batch, &label, records)?;
+                let task = tasks::started(call.panel, call.caller, batch, &label)?;
                 return Ok(task.into());
             }
             return Ok(Answer {

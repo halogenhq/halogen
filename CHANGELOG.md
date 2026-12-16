@@ -73,6 +73,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `halogen::auth::record_login`, and Go's `accounts.RecordLogin`, record a login that the application's own login page did, for the confirmations that a login stands for.
 - `@halogenhq/core` exports `isConfirmationRequired`, which tells the `423` of a missing confirmation from a lock's.
 - A text column of a relationship to several records takes `list`, `bulleted`, `limit_list` and `expandable_limited_list`, which format the list of their values. Go's `table.NewRelationshipTextColumn` takes such a relationship, as `&p.Tags`.
+- `StoreHooks` takes `mcp` and `api`, which open a resource over a record store to the MCP server and the HTTP API, and the boot checks what they open against the actions that the resource runs.
 
 ### Changed
 
@@ -214,9 +215,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** a text entry's `file_attachments_disk` and `file_attachments_visibility`, and Go's `FileAttachmentsDisk` and `FileAttachmentsVisibility`, fail the boot without `html()` or `HTML`, which they did nothing without.
 - Go: the boot error of a missing sum field asks for a `*numeric.Decimal` over a decimal column and a `*float64` over a float, where it always asked for `*int64`.
 - **Breaking:** an upload names what it is for and its field in the query string of `POST {panel}/uploads`, and its multipart form holds the `file` alone. Core's `uploadFile` and both test kits send it so.
+- **Breaking:** the contract's `AiAccessState` and `CreatedAccessToken` leave out `mcpUrl` in a panel that serves its HTTP API alone. It is an `Option<String>` in `halogen-schema` and a `*string` in Go's `schema`, and the token's dialog shows the MCP server's URL only in a panel that has one.
 
 ### Fixed
 
+- Go: a `TextInputColumn` over a `numeric.Decimal` sends its value as text with a decimal keyboard, as Rust's does, where it asked for a number input.
 - Go: the boot checks the navigation icon of a resource, a page, a dashboard and a cluster against Lucide's names, as it checks a form's or a table's. A name that Lucide lacks drew no icon.
 - Go: `CurrentPanel` in a job returns the panel whose request dispatched it, as Rust's `is_panel` reads it, where it returned nil.
 - Go: the CI that `make:halogen-plugin --module` writes fails when the build leaves a file of `go/dist` that git doesn't track as built, which the module's zip would lack. It compared the tracked files alone, so a new chunk that nobody committed passed.
@@ -230,6 +233,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a write event shows a change of a column that the model's JSON leaves out, such as a password's hash, as `[redacted]` on both sides, and `null` where it is null. An update compared the masks alone, so it never reported such a change.
 - Go: a create page, a create modal and a relation manager's form send the labels of the records that their relationship selects start on, from the URL's `fill` or a default, where the select showed the record's key. A record that the select doesn't offer the user gets none.
 - Rust: a page's source table that expands its rows refuses to boot, since no endpoint of the page reads a row's expansion.
+- Rust: a panel with an OAuth server refuses to boot when `HALOGEN_MCP_IDP_ISSUER` names no JWK set or `HALOGEN_MCP_IDP_ALGORITHMS` a shared-secret algorithm, as Go does. The token endpoint failed each identity assertion instead.
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.
 - Rust: an import that ends deletes the record of its rows before its files, so a prune finds what a stop between the two leaves.
 - Rust: `halogen:prune` keeps the discussion of a record whose key the messages hold in another case.
@@ -313,6 +317,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: a client's consent offers and grants only the scopes that a personal access token of the user may cover, where it granted what the client asked.
 - An import's start and an upload check the user's access and count the throttle before they read the body, so a refused user sends no file. They read the whole body first, up to 21 MiB for an import.
 - Rust: the panel's routes that take no file refuse a multipart body over 2 MiB, where they took the application's upload limit. The host's `Panel::routes` and `authenticated_routes` keep it.
+- Rust: the account page offers personal access tokens in a panel whose HTTP API needs them and that serves no MCP server, which had no way to create one in its pages.
+- The OAuth consent page offers the resources that the MCP server opens to the user, as the client's token reaches that server alone. It offered every resource that the user lists.
+- Rust: `tasks/get` reports each record's outcome once a queued action's run ends, where it gave the jobs' counts alone.
+- Rust: a list of a resource with `ApiAccess::representation` reads its page's records in one query, where it read one record a row.
+- Rust: a resource with `without_fields` gives the MCP server and the HTTP API no value that its own closures compute, which could read a kept-out column: computed columns and entries leave their results, a title comes from the `record_title_attribute` or the route key in place of `record_title`, in a list, a read, a confirmation and the global search, whose details go too, and a run's outcomes, queued or not, carry none.
+- Rust: a resource over a record store under a tenant describes itself to the MCP server, which `describe-resources` skipped after a `404`.
 
 ## [0.4.0] - 2026-12-16
 

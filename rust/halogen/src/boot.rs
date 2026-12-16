@@ -486,7 +486,7 @@ impl<U: PanelUser> panel::AnyPanel<U> {
             panel::branding::problems(self, config),
             panel::http::problems(self),
             panel::auth::problems(self),
-            panel::ai::problems(self),
+            panel::ai::problems(self, config),
             crate::tenancy::problems(self),
             crate::navigation::problems(self),
             crate::cluster::problems(self),

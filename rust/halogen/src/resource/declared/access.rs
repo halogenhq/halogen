@@ -192,6 +192,32 @@ impl<U: PanelUser> ResourceAuthorization<U> for DeclaredResource<'_, U> {
         })
     }
 
+    fn viewable<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<(String, ErasedRecord<'static>)>> {
+        if self.related_resource().is_some() {
+            return Box::pin(async { Err(laravel::abort(404)) });
+        }
+        Box::pin(async move {
+            let engine = self.engine(Some(user));
+            let model = engine.model();
+            let wanted = model.parse_route_keys(keys);
+            if wanted.is_empty() {
+                return Ok(Vec::new());
+            }
+            let records = engine
+                .scoped()
+                .filter(model.route_key_column().is_in(wanted))
+                .get()
+                .await?;
+            let mut viewable = Vec::new();
+            for record in records.into_owned(engine.slug()) {
+                if self.allows(Some(user), &record, RecordAbility::View).await?.allowed() {
+                    viewable.push((model.route_key_of(&record)?, record));
+                }
+            }
+            Ok(viewable)
+        })
+    }
+
     fn locked_owner<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ErasedRecord<'static>> {
         if self.related_resource().is_some() {
             return Box::pin(async { Err(laravel::abort(404)) });

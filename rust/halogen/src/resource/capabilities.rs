@@ -854,6 +854,11 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     /// the list and the create page are a `404`, and a denial a `403`.
     fn owner<'a>(&'a self, user: &'a U, page: ResourcePage<'a, str>) -> BoxFuture<'a, ErasedRecord<'static>>;
 
+    /// The records of `keys`, route keys, that `user` may read on their View pages, each with its key,
+    /// as [`owner`](Self::owner) authorizes the View page's record: none for a key outside the user's
+    /// query scope, nor for a record that the policy keeps from them.
+    fn viewable<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<(String, ErasedRecord<'static>)>>;
+
     /// The record whose route key is `key`, read again inside the transaction of a write, locked until
     /// it ends, and authorized as [`owner`](Self::owner) authorizes the View page's: as another write
     /// left it, for a record page's save. A key outside the scope is a `404`, and a denial a `403`.

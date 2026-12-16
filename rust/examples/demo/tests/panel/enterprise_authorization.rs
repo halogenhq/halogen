@@ -3,7 +3,7 @@
 //! the newsroom may use. These tests turn it on for their own application through its config section,
 //! with a fixture identity provider whose JWK set the HTTP fakes serve, beside Claude's metadata
 //! document, and exchange its ID-JAGs for the seeded staff, through the OAuth store's links and at the
-//! panel's token endpoint.
+//! panel's token endpoint. A provider without its keys, or with a shared secret, stops the boot.
 
 use app::admin;
 use app::admin::profile::ProfilePage;
@@ -236,4 +236,33 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
         .assert_redirect_back();
     call(&app, &minh, access_token).await.assert_status(401);
     Ok(())
+}
+
+#[laravel::test]
+async fn an_identity_provider_without_its_keys_or_with_a_shared_secret_stops_the_boot() {
+    let refused = async |envs: Vec<(&'static str, &'static str)>| {
+        let app = app::testing::configure().with_envs(envs).create();
+        app.boot().await.expect_err("the panel boots").to_string()
+    };
+    let without_keys = refused(vec![("HALOGEN_MCP_IDP_ISSUER", ISSUER)]).await;
+    assert!(
+        without_keys.contains(
+            "- its OAuth server: HALOGEN_MCP_IDP_ISSUER names an identity provider without its keys: set \
+             HALOGEN_MCP_IDP_JWKS_URI"
+        ),
+        "{without_keys}"
+    );
+    let shared_secret = refused(vec![
+        ("HALOGEN_MCP_IDP_ISSUER", ISSUER),
+        ("HALOGEN_MCP_IDP_JWKS_URI", JWKS_URI),
+        ("HALOGEN_MCP_IDP_ALGORITHMS", "HS256"),
+    ])
+    .await;
+    assert!(
+        shared_secret.contains(
+            "- its OAuth server: HALOGEN_MCP_IDP_ALGORITHMS names `HS256`, which isn't an asymmetric algorithm such \
+             as RS256 or ES256"
+        ),
+        "{shared_secret}"
+    );
 }

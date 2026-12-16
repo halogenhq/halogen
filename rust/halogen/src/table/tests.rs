@@ -618,6 +618,8 @@ fn a_column_kept_out_of_a_client_leaves_however_many_columns_show_it() {
                 .description(Post::BODY),
             TextColumn::new(Post::BODY).sortable().searchable(),
             TextColumn::new(Post::RATING).sortable(),
+            // Its closure may read the body.
+            TextColumn::computed("excerpt", |_: &Post| "kept out"),
         ))
         .default_sort(Post::BODY, SortDirection::Desc)
         .filters([TernaryFilter::new(Post::BODY), TernaryFilter::new(Post::RATING)])
