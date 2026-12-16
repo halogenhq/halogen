@@ -14,12 +14,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-type resourceEditors interface {
-	editorContent(field string) (*bind.Content, bool)
-	fieldAccess(ctx context.Context) (bind.Access, error)
-}
-
-func (r *Resource[M, U]) editorContent(field string) (*bind.Content, bool) {
+func (r *resource) editorContent(field string) (*bind.Content, bool) {
 	for _, input := range r.inputs {
 		if input.Field.Column == field && input.Content != nil {
 			return input.Content, true
@@ -30,12 +25,8 @@ func (r *Resource[M, U]) editorContent(field string) (*bind.Content, bool) {
 }
 
 func (pg *resourcePages) editor(r *web.Request) (*bind.Content, error) {
-	editors, ok := pg.resource.(resourceEditors)
-	if !ok {
-		return nil, web.Errorf(http.StatusNotFound, "Not Found")
-	}
 	field := r.PathValue("field")
-	access, err := editors.fieldAccess(r)
+	access, err := pg.resource.fieldAccess(r)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +44,7 @@ func (pg *resourcePages) editor(r *web.Request) (*bind.Content, error) {
 	if !canList && !canCreate {
 		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
-	content, ok := editors.editorContent(field)
+	content, ok := pg.resource.editorContent(field)
 	if !ok {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}

@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -35,26 +36,27 @@ type Records struct {
 	// keys, which are distinct, is a record of base, the related model's
 	// query that the options keep to, or of all its records for nil, that
 	// the function keeps for the user on ctx.
-	Holds func(ctx context.Context, base any, keys []any) (bool, error)
+	Holds func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
 }
 
-// Choices are how a select or a filter offers R's records: by Title, one of
-// R's columns, which the search looks in unless Search names others, each
+// Choices are how a select or a filter offers Model's records: by Title, one
+// of its columns, which the search looks in unless Search names others, each
 // labelled by Label, or else by its title, and passed through Decorate,
 // which may give it a description or an image of the record, Limit of them
 // at most, or 50, of those that Narrow keeps, if set.
-type Choices[R any] struct {
+type Choices struct {
+	Model    rows.Model
 	Title    string
 	Search   []string
-	Label    func(record *R) string
-	Decorate []func(record *R, option *schema.SelectOption)
+	Label    func(record any) string
+	Decorate []func(record any, option *schema.SelectOption)
 	Limit    int
-	Narrow   func(ctx context.Context, query *model.Builder[R]) *model.Builder[R]
+	Narrow   func(ctx context.Context, query rows.Rows) rows.Rows
 }
 
-// NewRecords returns the options of R's records that choices describe.
-func NewRecords[R any](choices Choices[R]) (Records, error) {
-	t := reflect.TypeFor[R]()
+// NewRecords returns the options that choices describe.
+func NewRecords(choices Choices) (Records, error) {
+	t := choices.Model.Type()
 	key, err := model.KeyField(t)
 	if err != nil {
 		return Records{}, err
@@ -91,47 +93,47 @@ func NewRecords[R any](choices Choices[R]) (Records, error) {
 		return Records{}, fmt.Errorf("a select loads %d options at a time: it loads one at least", choices.Limit)
 	}
 	limit := cmp.Or(choices.Limit, optionsLimit)
-	of := func(found []R) []schema.SelectOption {
+	of := func(found []any) []schema.SelectOption {
 		options := make([]schema.SelectOption, len(found))
-		for i := range found {
-			record := reflect.ValueOf(&found[i]).Elem()
+		for i, held := range found {
+			record := reflect.ValueOf(held).Elem()
 			options[i] = schema.SelectOption{
 				Value: fmt.Sprint(record.FieldByIndex(key.Index).Interface()),
 				Label: fmt.Sprint(record.FieldByIndex(title).Interface()),
 			}
 			if choices.Label != nil {
-				options[i].Label = choices.Label(&found[i])
+				options[i].Label = choices.Label(held)
 			}
 			for _, d := range choices.Decorate {
-				d(&found[i], &options[i])
+				d(held, &options[i])
 			}
 		}
 		return options
 	}
 	// base returns the related model's query that the options keep to.
-	base := func(ctx context.Context, from any) *model.Builder[R] {
-		b := model.Query[R]()
-		if scoped, ok := from.(*model.Builder[R]); ok {
-			b = scoped
+	base := func(ctx context.Context, from rows.Rows) rows.Rows {
+		if from == nil {
+			from = choices.Model.Query()
 		}
 		if choices.Narrow != nil {
-			b = choices.Narrow(ctx, b)
+			return choices.Narrow(ctx, from)
 		}
-		return b
+		return from
 	}
 
 	keyType := t.FieldByIndex(key.Index).Type
 
 	records := Records{
 		KeysOf: func(stored jsontext.Value) ([]string, error) {
-			var found []R
-			if len(stored) > 0 {
-				if err := json.Unmarshal(stored, &found); err != nil {
-					return nil, err
-				}
+			if len(stored) == 0 {
+				return []string{}, nil
 			}
-			slices.SortFunc(found, func(a, b R) int {
-				return compareKeys(reflect.ValueOf(a).FieldByIndex(key.Index), reflect.ValueOf(b).FieldByIndex(key.Index))
+			found, err := choices.Model.Decode(stored)
+			if err != nil {
+				return nil, err
+			}
+			slices.SortFunc(found, func(a, b any) int {
+				return compareKeys(reflect.ValueOf(a).Elem().FieldByIndex(key.Index), reflect.ValueOf(b).Elem().FieldByIndex(key.Index))
 			})
 			keys := make([]string, len(found))
 			for i, option := range of(found) {
@@ -153,11 +155,11 @@ func NewRecords[R any](choices Choices[R]) (Records, error) {
 			return parsed, nil
 		},
 		Options: func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error) {
-			b, _, err := Search(ctx, base(ctx, query.Base), searched, query.Search)
+			q, _, err := Search(ctx, base(ctx, query.Base), searched, query.Search)
 			if err != nil {
 				return nil, err
 			}
-			found, err := OrderBy(ctx, b, choices.Title, false).Limit(cmp.Or(query.Limit, limit)).Get(ctx)
+			found, err := OrderBy(ctx, q, choices.Title, false).Limit(cmp.Or(query.Limit, limit)).Get(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -167,7 +169,7 @@ func NewRecords[R any](choices Choices[R]) (Records, error) {
 			if len(values) == 0 {
 				return nil, nil
 			}
-			found, err := model.Query[R]().WhereIn(keyColumn, values).Get(ctx)
+			found, err := choices.Model.Query().WhereIn(keyColumn, values).Get(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -175,7 +177,7 @@ func NewRecords[R any](choices Choices[R]) (Records, error) {
 		},
 	}
 	if choices.Narrow != nil {
-		records.Holds = func(ctx context.Context, from any, keys []any) (bool, error) {
+		records.Holds = func(ctx context.Context, from rows.Rows, keys []any) (bool, error) {
 			count, err := base(ctx, from).WhereIn(keyColumn, keys).Count(ctx)
 			return count == len(keys), err
 		}

@@ -33,9 +33,9 @@ import (
 
 type resourcePages struct {
 	panel    *panel
-	resource anyResource
+	resource *resource
 	// Nil for a resource's own pages.
-	manager relationManaging
+	manager *relationManager
 	// Nil but while a page is read.
 	decisions *recordDecisions
 }
@@ -118,18 +118,18 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 		read, err := rows()
 		return read.listing.FilterIndicators, err
 	})
-	if summarizing, ok := resource.(summarizing); ok && summarizes(table) {
+	if summarizes(table) {
 		page.PageSummaries = loadedAfterPage(lazyLoaded, func(ctx context.Context) (schema.Nullable[schema.ColumnSummaries], error) {
 			read, err := rows()
 			if err != nil {
 				return schema.Nullable[schema.ColumnSummaries]{}, err
 			}
-			return nullableSummaries(summarizing.pageSummaries(ctx, query, read.listing))
+			return nullableSummaries(pg.resource.pageSummaries(ctx, query, read.listing))
 		})
 		// A request of its own, so that neither the rows nor the tabs' counts wait for an aggregate of
 		// every matching record.
 		page.AllSummaries = inertia.Defer(func(ctx context.Context) (schema.Nullable[schema.ColumnSummaries], error) {
-			return nullableSummaries(summarizing.allSummaries(ctx, query))
+			return nullableSummaries(pg.resource.allSummaries(ctx, query))
 		}, "summaries")
 	}
 	page.CanCreate = inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) })
@@ -255,13 +255,11 @@ func (pg *resourcePages) rows(r *web.Request, trace trace, query schema.TableQue
 	if err := pg.imageURLs(r, &read.listing.Records, read.can); err != nil {
 		return indexRows{}, err
 	}
-	if lazy, ok := pg.resource.(lazyColumns); ok {
-		names, err := lazy.lazyColumns(r)
-		if err != nil {
-			return indexRows{}, err
-		}
-		withoutLazy(read.listing.Records, names)
+	names, err := pg.resource.lazyColumns(r)
+	if err != nil {
+		return indexRows{}, err
 	}
+	withoutLazy(read.listing.Records, names)
 
 	return read, nil
 }
@@ -493,7 +491,7 @@ func fillOf(query url.Values) map[string]any {
 
 func (pg *resourcePages) store(r *web.Request) *web.Response {
 	trace := newTrace(pg.resource, "store")
-	var writes anyResource
+	var writes *resource
 	err := trace.authorize(r, func(r *web.Request) (err error) {
 		writes, err = pg.writes(r, nil, "")
 		return err
@@ -739,7 +737,7 @@ func (pg *resourcePages) update(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	var writes anyResource
+	var writes *resource
 	err = trace.authorize(r, func(r *web.Request) (err error) {
 		writes, err = pg.writes(r, record, schema.RecordAbilityUpdate)
 		return err
@@ -876,7 +874,7 @@ func (pg *resourcePages) recordSchemaProp(r *web.Request, record any) *inertia.P
 	})
 }
 
-func (pg *resourcePages) writes(r *web.Request, record any, ability schema.RecordAbility) (anyResource, error) {
+func (pg *resourcePages) writes(r *web.Request, record any, ability schema.RecordAbility) (*resource, error) {
 	switch {
 	case pg.resource == nil:
 		return nil, auth.DenyAsNotFound()
@@ -919,8 +917,7 @@ func (pg *resourcePages) viewURL(r *web.Request, can []schema.RecordAbility, key
 }
 
 func (pg *resourcePages) recordVersions(r *web.Request, rows []any, editable bool) (schema.Nullable[schema.RecordVersions], error) {
-	locks, ok := pg.resource.(recordLocks)
-	if !ok || !editable && !slices.ContainsFunc(bind.Actions(pg.placed(placeToolbar)), requiresVersion) {
+	if !editable && !slices.ContainsFunc(bind.Actions(pg.placed(placeToolbar)), requiresVersion) {
 		return schema.Nullable[schema.RecordVersions]{}, nil
 	}
 	versions := schema.RecordVersions{}
@@ -929,7 +926,7 @@ func (pg *resourcePages) recordVersions(r *web.Request, rows []any, editable boo
 		if err != nil {
 			return schema.Nullable[schema.RecordVersions]{}, err
 		}
-		if versions[key], err = locks.recordVersion(r, row); err != nil {
+		if versions[key], err = pg.resource.recordVersion(r, row); err != nil {
 			return schema.Nullable[schema.RecordVersions]{}, err
 		}
 	}
@@ -937,22 +934,12 @@ func (pg *resourcePages) recordVersions(r *web.Request, rows []any, editable boo
 	return schema.NewNullable(versions), nil
 }
 
-type savingHooks interface {
-	savedToast(ctx context.Context, record any, created bool) (*Notification, bool, error)
-	savedPage(record any, created bool) (RedirectPage, bool)
-	recordTitle(record any) (string, error)
-}
-
 func (pg *resourcePages) savedToast(r *web.Request, record any, created bool) error {
-	hooks, _ := pg.resource.(savingHooks)
-	if hooks != nil {
-		toast, ok, err := hooks.savedToast(r, record, created)
-		if ok || err != nil {
-			if toast != nil && err == nil {
-				err = toast.Send(r)
-			}
-			return err
+	if hooked, ok, err := pg.resource.savedToast(r, record, created); ok || err != nil {
+		if hooked != nil && err == nil {
+			err = hooked.Send(r)
 		}
+		return err
 	}
 	message := "resources.notifications.saved"
 	if created {
@@ -960,14 +947,12 @@ func (pg *resourcePages) savedToast(r *web.Request, record any, created bool) er
 	}
 	labels := pg.resource.Labels().In(r)
 	toast := NewNotification(str.UpperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
-	if hooks != nil {
-		title, err := hooks.recordTitle(record)
-		if err != nil {
-			return err
-		}
-		if title != "" {
-			toast.Body(title)
-		}
+	title, err := pg.resource.recordTitle(record)
+	if err != nil {
+		return err
+	}
+	if title != "" {
+		toast.Body(title)
 	}
 	canView, err := isAllowed(pg.resource.authorize(r, schema.RecordAbilityView, record))
 	if err != nil {
@@ -995,10 +980,8 @@ func (pg *resourcePages) savedRedirect(r *web.Request, record any, created, sect
 	if created {
 		page = pg.panel.createPageRedirect
 	}
-	if hooks, ok := pg.resource.(savingHooks); ok {
-		if hooked, ok := hooks.savedPage(record, created); ok {
-			page = hooked
-		}
+	if hooked, ok := pg.resource.savedPage(record, created); ok {
+		page = hooked
 	}
 	if section {
 		page = RedirectPageEdit

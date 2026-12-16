@@ -11,6 +11,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/optional"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
@@ -337,7 +338,7 @@ func (e *RichEditor) Plugin(plugin richcontent.Plugin) *RichEditor {
 //
 //	form.NewRichEditor(&p.Content).Mentions[models.User]("name", "name", "email")
 func (e *RichEditor) Mentions[R any](title string, searchable ...string) *RichEditor {
-	records, err := bind.NewRecords(bind.Choices[R]{Title: title, Search: searchable})
+	records, err := bind.NewRecords(bind.Choices{Model: rows.ModelOf[R](), Title: title, Search: searchable})
 	if err != nil {
 		e.problems = append(e.problems, fmt.Errorf("its mentions: %w", err))
 	}

@@ -7,11 +7,11 @@ package halogen
 // hands the plugin its cluster. A nested resource, whose pages live under
 // its parent record, can't join one.
 func (r *Resource[M, U]) Cluster(c *Cluster) *Resource[M, U] {
-	r.in = c
+	r.engine.in = c
 
 	return r
 }
 
-func (r *Resource[M, U]) cluster() *Cluster {
+func (r *resource) cluster() *Cluster {
 	return r.in
 }

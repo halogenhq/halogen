@@ -62,20 +62,6 @@ func (a *Accounts) MembersOnly(guard web.MiddlewareFunc) web.MiddlewareFunc {
 	}
 }
 
-// AuthorizeList runs guest, the policy that takes an optional user, or
-// else member, the ordinary members' policy, and refuses a list that has
-// neither as missing.
-func AuthorizeList[U any](ctx context.Context, guest func() auth.GuestAbility[U], member func() auth.Ability[U]) error {
-	if guest != nil {
-		return auth.Authorize(ctx, guest())
-	}
-	if member == nil {
-		return auth.DenyAsNotFound()
-	}
-
-	return auth.Authorize(ctx, member())
-}
-
 // IsGuest reports whether ctx is a guest's read of a resource.
 func IsGuest(ctx context.Context) bool {
 	scope := accountsession.From(ctx)

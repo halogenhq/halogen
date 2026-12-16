@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	"go.laravel.com/db"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -34,47 +33,26 @@ type optionsQuery struct {
 	Values []string
 	// Related is the resource in the panel of the model whose records a
 	// relationship's options are, whose scope the options keep to.
-	Related anyResource
+	Related *resource
 	// Limit is how many options to find at most in place of the field's or
 	// the filter's own limit, or 0 for that one.
 	Limit int
 }
 
-type scopedResource interface {
-	anyResource
-	modelType() reflect.Type
-	scopedQuery(ctx context.Context) any
-	scopedChoices(ctx context.Context, keys []string) any
-	holdsAll(ctx context.Context, keys []any) (bool, error)
-	// The first record that the user may reach whose title column holds value.
-	keysByTitle(ctx context.Context, title, key, value string) ([]any, error)
-	// One answer for each of records, in their order.
-	reached(ctx context.Context, records []any) ([]bool, error)
-	scopedRows(ctx context.Context, scope string) (*db.Query, string)
+func (r *resource) modelType() reflect.Type {
+	return r.model.Type()
 }
 
-func (r *Resource[M, U]) modelType() reflect.Type {
-	return reflect.TypeFor[M]()
-}
-
-func (r *Resource[M, U]) scopedQuery(ctx context.Context) any {
-	return r.scoped(ctx)
-}
-
-func (r *Resource[M, U]) scopedChoices(ctx context.Context, keys []string) any {
-	return r.scoped(ctx).WhereIn(r.keyColumn, keys)
-}
-
-func (r *Resource[M, U]) holdsAll(ctx context.Context, keys []any) (bool, error) {
+func (r *resource) holdsAll(ctx context.Context, keys []any) (bool, error) {
 	count, err := r.scoped(ctx).WhereIn(r.keyColumn, keys).Count(ctx)
 
 	return count == len(keys), err
 }
 
-func (p *panel) resourceOf(model reflect.Type) (scopedResource, bool) {
+func (p *panel) resourceOf(model reflect.Type) (*resource, bool) {
 	for _, resource := range p.resources {
-		if scoped, ok := resource.(scopedResource); ok && scoped.modelType() == model {
-			return scoped, true
+		if resource.modelType() == model {
+			return resource, true
 		}
 	}
 
@@ -106,7 +84,7 @@ func optionFields(inputs []bind.Input, prefix string) iter.Seq2[string, bind.Inp
 	}
 }
 
-func (r *Resource[M, U]) fieldRelated(field string) (reflect.Type, bool) {
+func (r *resource) fieldRelated(field string) (reflect.Type, bool) {
 	for path, input := range optionFields(r.inputs, "") {
 		if path == field {
 			return input.Related, true
@@ -116,7 +94,7 @@ func (r *Resource[M, U]) fieldRelated(field string) (reflect.Type, bool) {
 	return nil, false
 }
 
-func (r *Resource[M, U]) fieldSearches(field string) bool {
+func (r *resource) fieldSearches(field string) bool {
 	for path, input := range optionFields(r.inputs, "") {
 		if path == field {
 			return input.SearchResults
@@ -126,7 +104,7 @@ func (r *Resource[M, U]) fieldSearches(field string) bool {
 	return false
 }
 
-func (r *Resource[M, U]) fieldOptions(ctx context.Context, field string, query optionsQuery) ([]schema.SelectOption, error) {
+func (r *resource) fieldOptions(ctx context.Context, field string, query optionsQuery) ([]schema.SelectOption, error) {
 	for path, input := range optionFields(r.inputs, "") {
 		if path == field {
 			return input.Options(ctx, boundQuery(ctx, query))
@@ -136,7 +114,7 @@ func (r *Resource[M, U]) fieldOptions(ctx context.Context, field string, query o
 	return nil, web.Errorf(http.StatusNotFound, "Not Found")
 }
 
-func (r *Resource[M, U]) filterRelated(filter string) (reflect.Type, bool) {
+func (r *resource) filterRelated(filter string) (reflect.Type, bool) {
 	for _, bound := range r.list.Filters {
 		if bound.Name == filter && bound.Options != nil {
 			return bound.Related, true
@@ -146,7 +124,7 @@ func (r *Resource[M, U]) filterRelated(filter string) (reflect.Type, bool) {
 	return nil, false
 }
 
-func (r *Resource[M, U]) filterOptions(ctx context.Context, filter string, query optionsQuery) ([]schema.SelectOption, error) {
+func (r *resource) filterOptions(ctx context.Context, filter string, query optionsQuery) ([]schema.SelectOption, error) {
 	for _, bound := range r.list.Filters {
 		if bound.Name != filter || bound.Options == nil {
 			continue
@@ -160,7 +138,7 @@ func (r *Resource[M, U]) filterOptions(ctx context.Context, filter string, query
 	return nil, web.Errorf(http.StatusNotFound, "Not Found")
 }
 
-func (r *Resource[M, U]) filterPreloads(filter string) bool {
+func (r *resource) filterPreloads(filter string) bool {
 	for _, bound := range r.list.Filters {
 		if bound.Name == filter {
 			return bound.Options != nil && bound.Preloads
@@ -170,16 +148,16 @@ func (r *Resource[M, U]) filterPreloads(filter string) bool {
 	return false
 }
 
-func (r *Resource[M, U]) optionLabels(ctx context.Context, record any) (schema.OptionLabels, error) {
+func (r *resource) optionLabels(ctx context.Context, record any) (schema.OptionLabels, error) {
 	access, err := bind.ResolveAccess(ctx, r.inputs)
 	if err != nil {
 		return nil, err
 	}
-	labels, err := r.itemOptionLabels(ctx, record.(*M), access)
+	labels, err := r.itemOptionLabels(ctx, record, access)
 	if err != nil {
 		return nil, err
 	}
-	fields := reflect.ValueOf(record.(*M)).Elem()
+	fields := reflect.ValueOf(record).Elem()
 	for _, input := range r.inputs {
 		if input.OptionLabels == nil || input.Related == nil && !input.SearchResults || access.IsHidden(input.Field.Column) {
 			continue
@@ -188,7 +166,7 @@ func (r *Resource[M, U]) optionLabels(ctx context.Context, record any) (schema.O
 			continue
 		}
 		if input.SearchResults {
-			label, ok, err := r.searchResultLabel(ctx, record.(*M), input)
+			label, ok, err := r.searchResultLabel(ctx, record, input)
 			if err != nil {
 				return nil, err
 			}
@@ -198,7 +176,7 @@ func (r *Resource[M, U]) optionLabels(ctx context.Context, record any) (schema.O
 			continue
 		}
 		if input.Link != nil {
-			attributes, err := r.editAttributes(record.(*M))
+			attributes, err := r.editAttributes(record)
 			if err != nil {
 				return nil, err
 			}
@@ -233,7 +211,7 @@ func (r *Resource[M, U]) optionLabels(ctx context.Context, record any) (schema.O
 }
 
 // False when the select labels none of the values.
-func (r *Resource[M, U]) searchResultLabel(ctx context.Context, record *M, input bind.Input) (schema.OptionLabel, bool, error) {
+func (r *resource) searchResultLabel(ctx context.Context, record any, input bind.Input) (schema.OptionLabel, bool, error) {
 	attributes, err := r.editAttributes(record)
 	if err != nil {
 		return schema.OptionLabel{}, false, err
@@ -257,7 +235,7 @@ func (r *Resource[M, U]) searchResultLabel(ctx context.Context, record *M, input
 	return schema.OptionLabel{Label: found[0].Label}, true, nil
 }
 
-func (r *Resource[M, U]) itemOptionLabels(ctx context.Context, record *M, access bind.Access) (schema.OptionLabels, error) {
+func (r *resource) itemOptionLabels(ctx context.Context, record any, access bind.Access) (schema.OptionLabels, error) {
 	labels := schema.OptionLabels{}
 	panel, ok := ctx.Value(panelKey{}).(*panel)
 	if !ok {
@@ -301,7 +279,7 @@ func (r *Resource[M, U]) itemOptionLabels(ctx context.Context, record *M, access
 		if !allowed {
 			continue
 		}
-		found, err := input.Options(ctx, bind.OptionsQuery{Base: related.scopedChoices(ctx, keys), Limit: len(keys)})
+		found, err := input.Options(ctx, bind.OptionsQuery{Base: related.scoped(ctx).WhereIn(related.keyColumn, keys), Limit: len(keys)})
 		if err != nil {
 			return nil, err
 		}
@@ -350,8 +328,8 @@ func itemOptionValues(inputs []bind.Input, record schema.ResourceRecord, path st
 
 func boundQuery(ctx context.Context, query optionsQuery) bind.OptionsQuery {
 	bound := bind.OptionsQuery{Search: query.Search, Parents: query.Parents, Record: query.Record, Limit: query.Limit}
-	if related, ok := query.Related.(scopedResource); ok {
-		bound.Base = related.scopedQuery(ctx)
+	if query.Related != nil {
+		bound.Base = query.Related.scoped(ctx)
 	}
 
 	return bound
@@ -425,7 +403,7 @@ func (pg *resourcePages) filterOptions(r *web.Request) *web.Response {
 	return web.JSON(nonNil(found))
 }
 
-func (pg *resourcePages) related(r *web.Request, model reflect.Type) (anyResource, error) {
+func (pg *resourcePages) related(r *web.Request, model reflect.Type) (*resource, error) {
 	resource, ok := pg.panel.resourceOf(model)
 	if !ok {
 		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
@@ -473,7 +451,7 @@ func nonNil(options []schema.SelectOption) []schema.SelectOption {
 }
 
 // An edit keeps a choice that the stored record already holds, though the search no longer labels it.
-func (r *Resource[M, U]) checkSearchResults(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
+func (r *resource) checkSearchResults(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
 	var invalid validation.Errors
 	check := func(field bind.Input, key string, value, was any) error {
 		chosen := optionValues(value)

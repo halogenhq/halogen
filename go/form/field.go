@@ -18,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -71,7 +72,8 @@ type field[F any] struct {
 	defaultWire       reflect.Type
 	unique            bool
 	distinct          bool
-	uniqueWhere       any
+	uniqueWhere       func(query rows.Rows) rows.Rows
+	uniqueIn          reflect.Type
 	rules             []validation.Rule
 	columnRules       []func(probe *bind.Probe) (validation.Rule, error)
 	attribute         *i18n.Label
@@ -604,6 +606,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		Unique:       f.unique,
 		Distinct:     f.distinct,
 		UniqueWhere:  f.uniqueWhere,
+		UniqueIn:     f.uniqueIn,
 		VisibleFor:   f.visibleFor,
 		EditableFor:  f.editableFor,
 		StateUpdated: stateUpdated(probe, f.afterStateUpdated),

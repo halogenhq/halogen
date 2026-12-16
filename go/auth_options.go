@@ -20,9 +20,9 @@ import (
 const defaultTimebox = 500 * time.Millisecond
 
 type accountOptions struct {
-	login                      AnyAccountPage
-	requestPasswordReset       AnyAccountPage
-	resetPassword              AnyAccountPage
+	login                      *accountPage
+	requestPasswordReset       *accountPage
+	resetPassword              *accountPage
 	loginSlug                  string
 	requestPasswordResetSlug   string
 	resetPasswordSlug          string

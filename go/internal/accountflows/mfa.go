@@ -106,7 +106,7 @@ func (m *MultiFactor) Check() error {
 }
 
 func (m *MultiFactor) row(user auth.Authenticatable) rows.Rows {
-	return m.users.Rows().WhereEq(m.key, user.AuthIdentifier())
+	return m.users.Rows().Where(m.key, "=", user.AuthIdentifier())
 }
 
 func (m *MultiFactor) secret(user auth.Authenticatable) string {

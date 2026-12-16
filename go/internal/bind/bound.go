@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -84,10 +85,10 @@ type Input struct {
 	// which the resource checks against its table, leaving out the record
 	// that it updates.
 	Unique bool
-	// UniqueWhere, when set, narrows the rows that the unique rule checks:
-	// a func(*model.Builder[M]) *model.Builder[M] over the resource's model
-	// M, which the resource checks when it boots.
-	UniqueWhere any
+	// UniqueWhere, when set, narrows the rows that the unique rule checks, a
+	// query of UniqueIn, which the resource checks when it boots.
+	UniqueWhere func(query rows.Rows) rows.Rows
+	UniqueIn    reflect.Type
 	// VisibleFor and EditableFor, when set, decide who sees the field and who
 	// changes it.
 	VisibleFor  *Ability
@@ -112,7 +113,7 @@ type Input struct {
 	// Holds, for a relationship select that narrows its options, reports
 	// whether each of keys is a record of base, the related resource's
 	// scope or nil, that the select's function keeps for the user on ctx.
-	Holds func(ctx context.Context, base any, keys []any) (bool, error)
+	Holds func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
 	// Parents are the columns of the fields whose values a select's options
 	// follow, in order, which a write checks its choice against.
 	Parents []string
@@ -314,10 +315,9 @@ type Table struct {
 	// EmptyStateActions are the types of the list page's header actions
 	// that an empty list offers, which the resource names at boot.
 	EmptyStateActions []reflect.Type
-	// SearchQuery, when set, narrows the list's query, a *model.Builder of
-	// the resource's model, to what ?search= finds, in place of the
-	// searchable columns, for the request on ctx, and its Callback the
-	// model and the user that it takes.
+	// SearchQuery, when set, narrows the list's query to what ?search=
+	// finds, in place of the searchable columns, for the request on ctx, and
+	// its Callback the model and the user that it takes.
 	SearchQuery *Narrowing
 	// NamedSorts order the list by the name that ?sort= or the default sort
 	// names, through their functions over its query.
@@ -561,19 +561,18 @@ type OptionForms struct {
 	Create, Edit bool
 }
 
-// Narrowing is a function of the host's over the list's query, a
-// *model.Builder of Callback's model, for the request on ctx, with what it
-// takes beside it.
+// Narrowing is a function of the host's over the list's query, of Callback's
+// model, for the request on ctx, with what it takes beside it.
 type Narrowing struct {
 	Callback Callback
-	Narrow   func(ctx context.Context, query any, value string) any
+	Narrow   func(ctx context.Context, query rows.Rows, value string) rows.Rows
 }
 
 // NamedSort is a sort that no column holds, which Order gives the list's
-// query, a *model.Builder of Callback's model, in a direction.
+// query, of Callback's model, in a direction.
 type NamedSort struct {
 	Callback Callback
-	Order    func(query any, descending bool) any
+	Order    func(query rows.Rows, descending bool) rows.Rows
 }
 
 // Cell is a column whose State gives each record's cell its state, or nil

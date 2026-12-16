@@ -91,7 +91,7 @@ func (p *Panel[U]) CollaborationDraftRetention(retention time.Duration) *Panel[U
 	return p
 }
 
-func (p *panel) collaborationProblems(booted map[anyResource]bool) []error {
+func (p *panel) collaborationProblems(booted map[*resource]bool) []error {
 	if p.collaboration.drafts != nil {
 		return nil
 	}
@@ -121,7 +121,7 @@ func (p *panel) pruneDrafts(ctx context.Context) error {
 	return err
 }
 
-func (r *Resource[M, U]) collaborativeFields() []string {
+func (r *resource) collaborativeFields() []string {
 	var fields []string
 	for _, input := range r.inputs {
 		if isCollaborative(input) {
@@ -137,7 +137,7 @@ func isCollaborative(input bind.Input) bool {
 }
 
 // The user may join when they could write the field now: the policy, the form's lock and the field's conditions allow it.
-func (r *Resource[M, U]) joinDocument(ctx context.Context, routeKey, field string) (string, error) {
+func (r *resource) joinDocument(ctx context.Context, routeKey, field string) (string, error) {
 	at := slices.IndexFunc(r.inputs, func(input bind.Input) bool { return input.Field.Column == field && isCollaborative(input) })
 	if at < 0 {
 		return "", web.Errorf(http.StatusNotFound, "Not Found")
@@ -195,7 +195,7 @@ func cmpError(err, fallback error) error {
 	return fallback
 }
 
-func (p *panel) joinDocument(ctx context.Context, resource anyResource, routeKey, field string) (collaboration.Document, error) {
+func (p *panel) joinDocument(ctx context.Context, resource *resource, routeKey, field string) (collaboration.Document, error) {
 	if p.collaboration.drafts == nil {
 		return collaboration.Document{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}

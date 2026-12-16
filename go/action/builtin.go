@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 )
 
 type builtin[T any] struct {
@@ -45,7 +46,9 @@ func (b *builtin[T]) bind(kind bind.ActionKind) *bind.Action {
 type EditAction struct {
 	builtin[*EditAction]
 
-	save any
+	save func(ctx context.Context, record any, values db.Values) error
+	// The type of SaveFunc's write, which the resource's model must take.
+	writes reflect.Type
 }
 
 // NewEditAction returns the built-in Edit.
@@ -70,7 +73,10 @@ func NewEditAction() *EditAction {
 //		return model.Update(ctx, tag, values)
 //	})
 func (a *EditAction) SaveFunc[M any](write func(ctx context.Context, record *M, values db.Values) error) *EditAction {
-	a.save = write
+	a.writes = reflect.TypeOf(write)
+	a.save = func(ctx context.Context, record any, values db.Values) error {
+		return write(ctx, rows.As[M](record), values)
+	}
 
 	return a
 }
@@ -79,7 +85,7 @@ func (a *EditAction) SaveFunc[M any](write func(ctx context.Context, record *M, 
 func (a *EditAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	action := a.bind(bind.ActionRecord)
 	if a.save != nil {
-		if err := checkWrite(a.save, target.Model, "SaveFunc", reflect.TypeFor[db.Values]()); err != nil {
+		if err := checkWrite(a.writes, target.Model, "SaveFunc", reflect.TypeFor[db.Values]()); err != nil {
 			return bind.ActionItem{}, err
 		}
 		action.Save = a.save
@@ -88,13 +94,13 @@ func (a *EditAction) BindAction(target bind.ActionTarget) (bind.ActionItem, erro
 	return bind.ActionItem{Action: action}, nil
 }
 
-func checkWrite(write any, model reflect.Type, setter string, args ...reflect.Type) error {
+func checkWrite(write, model reflect.Type, setter string, args ...reflect.Type) error {
 	if model == nil {
 		return nil
 	}
 	in := append([]reflect.Type{reflect.TypeFor[context.Context](), reflect.PointerTo(model)}, args...)
-	if want := reflect.FuncOf(in, []reflect.Type{reflect.TypeFor[error]()}, false); reflect.TypeOf(write) != want {
-		return fmt.Errorf("its %s's write is of type %T: the records are %s, so give it a %s", setter, write, model.Name(), want)
+	if want := reflect.FuncOf(in, []reflect.Type{reflect.TypeFor[error]()}, false); write != want {
+		return fmt.Errorf("its %s's write is of type %s: the records are %s, so give it a %s", setter, write, model.Name(), want)
 	}
 
 	return nil
@@ -124,7 +130,9 @@ func (a *ViewAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 type DeleteAction struct {
 	builtin[*DeleteAction]
 
-	delete any
+	delete func(ctx context.Context, record any) error
+	// The type of DeleteFunc's write, which the resource's model must take.
+	writes reflect.Type
 }
 
 // NewDeleteAction returns the built-in Delete.
@@ -141,7 +149,8 @@ func NewDeleteAction() *DeleteAction {
 // and runs BeforeDelete, then calls write with the record, and runs the
 // delete's event and AfterDelete.
 func (a *DeleteAction) DeleteFunc[M any](write func(ctx context.Context, record *M) error) *DeleteAction {
-	a.delete = write
+	a.writes = reflect.TypeOf(write)
+	a.delete = func(ctx context.Context, record any) error { return write(ctx, rows.As[M](record)) }
 
 	return a
 }
@@ -150,7 +159,7 @@ func (a *DeleteAction) DeleteFunc[M any](write func(ctx context.Context, record 
 func (a *DeleteAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
 	action := a.bind(bind.ActionRecord)
 	if a.delete != nil {
-		if err := checkWrite(a.delete, target.Model, "DeleteFunc"); err != nil {
+		if err := checkWrite(a.writes, target.Model, "DeleteFunc"); err != nil {
 			return bind.ActionItem{}, err
 		}
 		action.Delete = a.delete
@@ -259,7 +268,9 @@ type ReplicateAction struct {
 	builtin[*ReplicateAction]
 
 	excluded any
-	mutate   any
+	mutate   func(copied any, values *bind.FormValues, record any)
+	// The type of MutateRecordDataFunc's function, which the resource's model must take.
+	mutates reflect.Type
 }
 
 // NewReplicateAction returns the built-in Replicate.
@@ -283,7 +294,10 @@ func (a *ReplicateAction) ExcludedAttributes[M any](fields func(p *M) []any) *Re
 // before the create runs on them, as next month's meetup moves the dates
 // of this one.
 func (a *ReplicateAction) MutateRecordDataFunc[M any](mutate func(data *form.FormData[M], record *M)) *ReplicateAction {
-	a.mutate = mutate
+	a.mutates = reflect.TypeOf(mutate)
+	a.mutate = func(copied any, values *bind.FormValues, record any) {
+		mutate(form.FormDataOf(rows.As[M](copied), values), rows.As[M](record))
+	}
 
 	return a
 }
@@ -305,8 +319,8 @@ func (a *ReplicateAction) BindAction(target bind.ActionTarget) (bind.ActionItem,
 		}
 	}
 	if a.mutate != nil {
-		if kind := reflect.TypeOf(a.mutate); kind.NumIn() != 2 || kind.In(1) != reflect.PointerTo(target.Model) {
-			return bind.ActionItem{}, fmt.Errorf("its MutateRecordDataFunc is of type %T: the records are %s", a.mutate, target.Model.Name())
+		if a.mutates.In(1) != reflect.PointerTo(target.Model) {
+			return bind.ActionItem{}, fmt.Errorf("its MutateRecordDataFunc is of type %s: the records are %s", a.mutates, target.Model.Name())
 		}
 		action.Mutate = a.mutate
 	}

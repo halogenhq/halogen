@@ -12,11 +12,13 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/rows"
+	"halogenhq.dev/halogen/internal/users"
 	"halogenhq.dev/halogen/schema"
 )
 
 func TestAListKeepsAMissingImageAsItIsStored(t *testing.T) {
-	r := &Resource[story, storyUser]{routeKey: "id"}
+	r := &resource{model: rows.ModelOf[story](), users: users.Of[storyUser](), routeKey: "id"}
 	r.list.Images = []bind.ImageColumn{{Name: "cover", Storage: files.Storage{Disk: "public"}}}
 	missing := []string{`null`, `""`, `[]`}
 	var rows []schema.ResourceRecord

@@ -12,11 +12,10 @@ import (
 	"unicode"
 
 	"go.laravel.com/db"
-	"go.laravel.com/model"
-	laravelsearch "go.laravel.com/search"
 
 	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/internal/fulltext"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -99,10 +98,9 @@ type Constraint struct {
 	// Values are what Eq, GT, GTE, LT and LTE compare with, one, what In
 	// takes, and the two ends of Between.
 	Values []any
-	// Scope, for ConstraintScope, narrows the list's query, a
-	// *model.Builder of the resource's model, for the request on ctx, and
-	// returns the narrowed query.
-	Scope func(ctx context.Context, query any) (any, error)
+	// Scope, for ConstraintScope, narrows the list's query for the request
+	// on ctx.
+	Scope func(ctx context.Context, query rows.Rows) rows.Rows
 	// Groups, for ConstraintAny, are the groups of constraints of which a
 	// record passes every one of any.
 	Groups [][]Constraint
@@ -156,85 +154,58 @@ const (
 	ConstraintInSub
 )
 
-// Constrain keeps b's records to those that pass every one of constraints,
+// Constrain keeps q's records to those that pass every one of constraints,
 // for the request on ctx.
-func Constrain[M any](ctx context.Context, b *model.Builder[M], constraints []Constraint) (*model.Builder[M], error) {
+func Constrain(ctx context.Context, q rows.Rows, constraints []Constraint) rows.Rows {
 	for _, constraint := range constraints {
 		switch constraint.Op {
 		case ConstraintEq:
-			b = b.WhereEq(constraint.Column, constraint.Values[0])
+			q = q.Where(constraint.Column, "=", constraint.Values[0])
 		case ConstraintIn:
-			b = b.WhereIn(constraint.Column, constraint.Values)
+			q = q.WhereIn(constraint.Column, constraint.Values)
 		case ConstraintInSub:
-			b = b.WhereIn(constraint.Column, constraint.Sub(ctx))
+			q = q.WhereIn(constraint.Column, constraint.Sub(ctx))
 		case ConstraintNull:
-			b = b.WhereNull(constraint.Column)
+			q = q.WhereNull(constraint.Column)
 		case ConstraintNotNull:
-			b = b.WhereNotNull(constraint.Column)
+			q = q.WhereNotNull(constraint.Column)
 		case ConstraintGt:
-			b = b.WhereGt(constraint.Column, constraint.Values[0])
+			q = q.Where(constraint.Column, ">", constraint.Values[0])
 		case ConstraintGe:
-			b = b.WhereGe(constraint.Column, constraint.Values[0])
+			q = q.Where(constraint.Column, ">=", constraint.Values[0])
 		case ConstraintLt:
-			b = b.WhereLt(constraint.Column, constraint.Values[0])
+			q = q.Where(constraint.Column, "<", constraint.Values[0])
 		case ConstraintLe:
-			b = b.WhereLe(constraint.Column, constraint.Values[0])
+			q = q.Where(constraint.Column, "<=", constraint.Values[0])
 		case ConstraintBetween:
-			b = b.WhereBetween(constraint.Column, constraint.Values[0], constraint.Values[1])
+			q = q.WhereBetween(constraint.Column, constraint.Values[0], constraint.Values[1])
 		case ConstraintNe:
-			b = b.WhereNe(constraint.Column, constraint.Values[0])
+			q = q.Where(constraint.Column, "!=", constraint.Values[0])
 		case ConstraintNotIn:
-			b = b.WhereNotIn(constraint.Column, constraint.Values)
+			q = q.WhereNotIn(constraint.Column, constraint.Values)
 		case ConstraintLike, ConstraintNotLike:
-			b = b.WhereRaw(dialect.Like(db.From(ctx).Dialect(), constraint.Column, constraint.Values[0].(string), constraint.Op == ConstraintNotLike))
+			q = q.WhereRaw(dialect.Like(db.From(ctx).Dialect(), constraint.Column, constraint.Values[0].(string), constraint.Op == ConstraintNotLike))
 		case ConstraintNotBetween:
-			b = b.WhereGroup(func(g *model.Builder[M]) *model.Builder[M] {
-				return g.WhereLt(constraint.Column, constraint.Values[0]).OrWhereGt(constraint.Column, constraint.Values[1])
+			q = q.WhereGroup(func(g rows.Rows) rows.Rows {
+				return g.Where(constraint.Column, "<", constraint.Values[0]).OrWhere(constraint.Column, ">", constraint.Values[1])
 			})
 		case ConstraintHas:
-			b = b.Has(constraint.Column)
+			q = q.Has(constraint.Column)
 		case ConstraintDoesntHave:
-			b = b.DoesntHave(constraint.Column)
+			q = q.DoesntHave(constraint.Column)
 		case ConstraintAny:
-			var err error
-			b = b.WhereGroup(func(either *model.Builder[M]) *model.Builder[M] {
+			q = q.WhereGroup(func(either rows.Rows) rows.Rows {
 				for _, group := range constraint.Groups {
-					either = either.OrWhereGroup(func(all *model.Builder[M]) *model.Builder[M] {
-						constrained, failed := Constrain(ctx, all, group)
-						if failed != nil {
-							err = failed
-							return all
-						}
-						return constrained
-					})
+					either = either.OrWhereGroup(func(all rows.Rows) rows.Rows { return Constrain(ctx, all, group) })
 				}
 				return either
 			})
-			if err != nil {
-				return nil, err
-			}
 		case ConstraintScope:
-			var err error
-			b = b.Scope(func(b *model.Builder[M]) *model.Builder[M] {
-				narrowed, failed := constraint.Scope(ctx, b)
-				if failed != nil {
-					err = failed
-					return b
-				}
-				typed, ok := narrowed.(*model.Builder[M])
-				if !ok {
-					err = fmt.Errorf("halogen: a list's function narrowed a value of type %T, not the list's *model.Builder", narrowed)
-					return b
-				}
-				return typed
-			})
-			if err != nil {
-				return nil, err
-			}
+			q = q.Scope(func(q rows.Rows) rows.Rows { return constraint.Scope(ctx, q) })
 		}
 	}
 
-	return b, nil
+	return q
 }
 
 // RelatedColumn is a column of the record that a belongs-to relationship
@@ -299,12 +270,12 @@ func SearchPhrase(search string) string {
 	return string(phrase[:min(len(phrase), maxSearchLength)])
 }
 
-// Search keeps b's records to those that search finds in searched's
+// Search keeps q's records to those that search finds in searched's
 // columns, in its mode (D41), and reports whether a search engine found
 // more of them than the list reads. By default each term of search is
 // contained in one of the columns, ignoring case and accents but in its
 // exact columns, and the user's text matches literally.
-func Search[M any](ctx context.Context, b *model.Builder[M], searched Searched, search string) (*model.Builder[M], bool, error) {
+func Search(ctx context.Context, q rows.Rows, searched Searched, search string) (rows.Rows, bool, error) {
 	var words []string
 	if !searched.Whole {
 		words = searchTerms(search)
@@ -312,24 +283,24 @@ func Search[M any](ctx context.Context, b *model.Builder[M], searched Searched, 
 		words = []string{phrase}
 	}
 	if len(words) == 0 {
-		return b, false, nil
+		return q, false, nil
 	}
 	switch searched.Mode {
 	case schema.SearchModeEngine:
-		return engineSearch(ctx, b, searched, search)
+		return engineSearch(ctx, q, searched, search)
 	case schema.SearchModeFullText:
 		if len(searched.FullText) > 0 {
-			found, err := fullTextSearch(ctx, b, searched, words)
+			found, err := fullTextSearch(ctx, q, searched, words)
 			return found, false, err
 		}
 	}
 
-	return containsSearch(ctx, b, searched, words), false, nil
+	return containsSearch(ctx, q, searched, words), false, nil
 }
 
-func containsSearch[M any](ctx context.Context, b *model.Builder[M], searched Searched, words []string) *model.Builder[M] {
+func containsSearch(ctx context.Context, q rows.Rows, searched Searched, words []string) rows.Rows {
 	if len(searched.Columns)+len(searched.Related) == 0 {
-		return b
+		return q
 	}
 	d := db.From(ctx).Dialect()
 	contains := dialect.Contains
@@ -337,7 +308,7 @@ func containsSearch[M any](ctx context.Context, b *model.Builder[M], searched Se
 		contains = dialect.Trigram
 	}
 	for _, word := range words {
-		b = b.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
+		q = q.WhereGroup(func(group rows.Rows) rows.Rows {
 			for _, column := range searched.Columns {
 				group = group.OrWhereRaw(contains(d, column, word, !slices.Contains(searched.Exact, column)))
 			}
@@ -353,26 +324,26 @@ func containsSearch[M any](ctx context.Context, b *model.Builder[M], searched Se
 		})
 	}
 
-	return b
+	return q
 }
 
-func fullTextSearch[M any](ctx context.Context, b *model.Builder[M], searched Searched, words []string) (*model.Builder[M], error) {
-	matches, err := fullTextMatches(ctx, reflect.TypeFor[M](), searched, words)
+func fullTextSearch(ctx context.Context, q rows.Rows, searched Searched, words []string) (rows.Rows, error) {
+	matches, err := fullTextMatches(ctx, q.Model(), searched, words)
 	if err != nil {
 		return nil, err
 	}
 	for _, m := range matches {
 		switch {
 		case m.fullText != nil:
-			b = b.WhereFullText(*m.fullText)
+			q = q.WhereFullText(*m.fullText)
 		case m.clause != "":
-			b = b.WhereRaw(m.clause, m.args...)
+			q = q.WhereRaw(m.clause, m.args...)
 		default:
-			b = b.WhereIn(m.column, m.values)
+			q = q.WhereIn(m.column, m.values)
 		}
 	}
 
-	return b, nil
+	return q, nil
 }
 
 // match is a condition of a search, which a query of any model takes: a full-text search, a clause with its
@@ -578,14 +549,14 @@ func (s Searched) relevance(d db.Dialect, search string) []orderTerm {
 	return scores.read(sqlTerms(d, d.Quote(rankedAlias+"."+rankedScore), ordering{nullable: true}, d != db.SQLite))
 }
 
-func engineSearch[M any](ctx context.Context, b *model.Builder[M], searched Searched, text string) (*model.Builder[M], bool, error) {
-	keys, err := laravelsearch.Query[M](strings.TrimSpace(text)).Limit(fulltext.MaxEngineResults + 1).Keys(ctx)
+func engineSearch(ctx context.Context, q rows.Rows, searched Searched, text string) (rows.Rows, bool, error) {
+	keys, err := q.SearchKeys(ctx, strings.TrimSpace(text), fulltext.MaxEngineResults+1)
 	if err != nil {
 		return nil, false, err
 	}
 	capped := len(keys) > fulltext.MaxEngineResults
 
-	return b.WhereIn(searched.Table+"."+searched.Key, keys[:min(len(keys), fulltext.MaxEngineResults)]), capped, nil
+	return q.WhereIn(searched.Table+"."+searched.Key, keys[:min(len(keys), fulltext.MaxEngineResults)]), capped, nil
 }
 
 // A quoted phrase is one term, and a search of more than maxSearchTerms terms is one term as a whole.
@@ -625,9 +596,9 @@ type OptionsQuery struct {
 	Parents []string
 	Record  string
 	// Base, for a relationship's options, is the related model's query that
-	// the options keep to, a *model.Builder of the related model: the scope
-	// of its resource in the panel. Without it, they are all its records.
-	Base any
+	// the options keep to: the scope of its resource in the panel. Without
+	// it, they are all its records.
+	Base rows.Rows
 	// Limit is how many options to find at most, in place of the select's
 	// own limit, such as one more than a filter's page shows, which tells
 	// whether more follow.

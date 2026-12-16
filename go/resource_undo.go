@@ -36,7 +36,7 @@ type inverse struct {
 }
 
 type collectingUndo struct {
-	resource anyResource
+	resource *resource
 	changes  map[string]schema.ResourceRecord
 }
 
@@ -72,7 +72,7 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 		return err
 	}
 	if run.resource.checksVersion() {
-		v, err := run.resource.(recordLocks).recordVersion(ctx, record)
+		v, err := run.resource.recordVersion(ctx, record)
 		if err != nil {
 			return err
 		}
@@ -84,7 +84,7 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 	return nil
 }
 
-func (r *Resource[M, U]) checksVersion() bool { return !r.withoutVersionCheck }
+func (r *resource) checksVersion() bool { return !r.withoutVersionCheck }
 
 func (pg *resourcePages) deletedToast(r *web.Request, key string) error {
 	toast := NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(schema.StatusSuccess)
@@ -175,7 +175,7 @@ func (pg *resourcePages) offerUndo(r *web.Request, toast *Notification, keys []s
 			return sendOriginal(r, toast)
 		}
 		// The related resource is the panel's, of its users.
-		pg = &resourcePages{panel: pg.panel, resource: related.(anyResource)}
+		pg = &resourcePages{panel: pg.panel, resource: related}
 	}
 	if restore && !pg.resource.hasSoftDeletes() {
 		return sendOriginal(r, toast)
@@ -303,7 +303,7 @@ func (pg *resourcePages) putBack(ctx context.Context, patch inverse) error {
 		return err
 	}
 	if len(patch.Previous) == 0 {
-		current, err := pg.resource.(recordLocks).lockRecord(ctx, record)
+		current, err := pg.resource.lockRecord(ctx, record)
 		if err != nil {
 			return err
 		}

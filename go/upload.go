@@ -77,7 +77,7 @@ func (p *panel) filesDiskProblems(filesystems config.Filesystems) []error {
 	return problems
 }
 
-func (r *Resource[M, U]) transferDisks() [][2]string {
+func (r *resource) transferDisks() [][2]string {
 	var disks [][2]string
 	if r.export != nil && r.export.Disk != "" {
 		disks = append(disks, [2]string{"the " + r.Labels().Slug + " resource's export file disk", r.export.Disk})
@@ -133,10 +133,6 @@ type uploadRequest struct {
 	Field  string                        `json:"field"`
 	Record string                        `json:"record"`
 	File   *web.Upload                   `json:"file"`
-}
-
-type resourceUploads interface {
-	uploadField(ctx context.Context, path string, operation schema.Operation) (bind.Input, error)
 }
 
 // A file waits a day for a save in this session, checked by the field's rules, and only where the user may change it.
@@ -289,10 +285,10 @@ func largestUpload(input bind.Input) int64 {
 	return largest
 }
 
-func (r *Resource[M, U]) uploadInputs() []bind.Input {
+func (r *resource) uploadInputs() []bind.Input {
 	inputs := slices.Clone(r.inputs)
 	for _, page := range r.recordPages() {
-		inputs = append(inputs, page.recordForm().uploadInputs()...)
+		inputs = append(inputs, page.uploadInputs()...)
 	}
 	for _, items := range r.actions.bound {
 		for _, action := range bind.Actions(items) {
@@ -303,11 +299,7 @@ func (r *Resource[M, U]) uploadInputs() []bind.Input {
 	return inputs
 }
 
-func formUploadField(r *web.Request, resource anyResource, sent uploadRequest) (bind.Input, error) {
-	uploads, ok := resource.(resourceUploads)
-	if !ok {
-		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
-	}
+func formUploadField(r *web.Request, resource *resource, sent uploadRequest) (bind.Input, error) {
 	operation := schema.OperationCreate
 	if sent.Record != "" {
 		record, err := resource.find(r, sent.Record)
@@ -322,10 +314,10 @@ func formUploadField(r *web.Request, resource anyResource, sent uploadRequest) (
 		return bind.Input{}, err
 	}
 
-	return uploads.uploadField(r, sent.Field, operation)
+	return resource.uploadField(r, sent.Field, operation)
 }
 
-func (p *panel) actionUploadField(r *web.Request, resource anyResource, sent uploadRequest) (bind.Input, error) {
+func (p *panel) actionUploadField(r *web.Request, resource *resource, sent uploadRequest) (bind.Input, error) {
 	pg := &resourcePages{panel: p, resource: resource}
 	var action *bind.Action
 	var record any
@@ -353,7 +345,7 @@ func (p *panel) actionUploadField(r *web.Request, resource anyResource, sent upl
 	return upload.FieldAt(r, action.Inputs, sent.Field, schema.OperationCreate)
 }
 
-func (p *panel) resourceBySlug(slug string) anyResource {
+func (p *panel) resourceBySlug(slug string) *resource {
 	for _, resource := range p.resources {
 		if resource.Labels().Slug == slug {
 			return resource
@@ -363,11 +355,11 @@ func (p *panel) resourceBySlug(slug string) anyResource {
 	return nil
 }
 
-func (r *Resource[M, U]) uploadField(ctx context.Context, path string, operation schema.Operation) (bind.Input, error) {
+func (r *resource) uploadField(ctx context.Context, path string, operation schema.Operation) (bind.Input, error) {
 	return upload.FieldAt(ctx, r.inputs, path, operation)
 }
 
-func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *M) (*upload.Stored, error) {
+func (r *resource) storeFiles(req *web.Request, written *written, record any) (*upload.Stored, error) {
 	var stored schema.ResourceRecord
 	if record != nil {
 		var err error
@@ -394,12 +386,7 @@ func (pg *resourcePages) storeModalFiles(r *web.Request, action *bind.Action, in
 	return storeActionFiles(r, files.ResourceActionTarget(pg.resource.Labels().Slug, action.Schema.Name), action, input)
 }
 
-type resourceImages interface {
-	// A private image has a signed URL only for a record whose abilities in can, by its route key, hold view.
-	imageURLs(ctx context.Context, records *schema.Records, can schema.RecordAbilities) error
-}
-
-func (r *Resource[M, U]) imageURLs(ctx context.Context, records *schema.Records, can schema.RecordAbilities) error {
+func (r *resource) imageURLs(ctx context.Context, records *schema.Records, can schema.RecordAbilities) error {
 	if len(r.list.Images) == 0 {
 		return nil
 	}
@@ -447,10 +434,5 @@ func (r *Resource[M, U]) imageURLs(ctx context.Context, records *schema.Records,
 }
 
 func (pg *resourcePages) imageURLs(ctx context.Context, records *schema.Records, can schema.RecordAbilities) error {
-	images, ok := pg.resource.(resourceImages)
-	if !ok {
-		return nil
-	}
-
-	return images.imageURLs(ctx, records, can)
+	return pg.resource.imageURLs(ctx, records, can)
 }

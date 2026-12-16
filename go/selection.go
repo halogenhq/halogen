@@ -26,7 +26,7 @@ func (pg *resourcePages) withSelection(r *web.Request, action *bind.Action, inpu
 	return pg.resource.selectedInput(r, *action.Selection, input)
 }
 
-func (r *Resource[M, U]) selectedInput(req *web.Request, field bind.Field, input any) (any, error) {
+func (r *resource) selectedInput(req *web.Request, field bind.Field, input any) (any, error) {
 	body, err := req.Bind[map[string]any]()
 	if err != nil {
 		return nil, err
@@ -43,7 +43,7 @@ func (r *Resource[M, U]) selectedInput(req *web.Request, field bind.Field, input
 	}
 	selected := reflect.MakeSlice(field.Type, 0, len(keys))
 	if len(keys) > 0 {
-		route, err := bind.ColumnOf(reflect.TypeFor[M](), r.routeKey)
+		route, err := bind.ColumnOf(r.model.Type(), r.routeKey)
 		if err != nil {
 			return nil, err
 		}
@@ -51,8 +51,8 @@ func (r *Resource[M, U]) selectedInput(req *web.Request, field bind.Field, input
 		if err != nil {
 			return nil, err
 		}
-		for i := range records {
-			selected = reflect.Append(selected, reflect.ValueOf(&records[i]).Elem().FieldByIndex(route.Index))
+		for _, record := range records {
+			selected = reflect.Append(selected, reflect.ValueOf(record).Elem().FieldByIndex(route.Index))
 		}
 	}
 	result := reflect.New(reflect.TypeOf(input)).Elem()
@@ -84,13 +84,8 @@ func selectedKey(t reflect.Type, value any) (any, bool) {
 	return nil, false
 }
 
-type collectionSource interface {
-	recordLocks
-	selection(context.Context, []string) (map[string]any, error)
-}
-
-func (r *Resource[M, U]) selection(ctx context.Context, keys []string) (map[string]any, error) {
-	route, err := bind.ColumnOf(reflect.TypeFor[M](), r.routeKey)
+func (r *resource) selection(ctx context.Context, keys []string) (map[string]any, error) {
+	route, err := bind.ColumnOf(r.model.Type(), r.routeKey)
 	if err != nil {
 		return nil, err
 	}
@@ -109,12 +104,12 @@ func (r *Resource[M, U]) selection(ctx context.Context, keys []string) (map[stri
 		if err != nil {
 			return nil, err
 		}
-		for i := range records {
-			key, err := r.routeKeyOf(&records[i])
+		for _, record := range records {
+			key, err := r.routeKeyOf(record)
 			if err != nil {
 				return nil, err
 			}
-			selected[key] = &records[i]
+			selected[key] = record
 		}
 	}
 	return selected, nil
@@ -135,11 +130,7 @@ func (pg *resourcePages) runCollection(r *web.Request, trace trace, action *bind
 }
 
 func (pg *resourcePages) collect(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) ([]schema.RecordOutcome, *bind.Result, error) {
-	source, ok := pg.resource.(collectionSource)
-	if !ok {
-		return nil, nil, web.Errorf(http.StatusNotFound, "Not Found")
-	}
-	selected, err := source.selection(r, keys)
+	selected, err := pg.resource.selection(r, keys)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -166,7 +157,7 @@ func (pg *resourcePages) collect(r *web.Request, trace trace, action *bind.Actio
 			var snapshots []actionSnapshot
 			for _, i := range allowed {
 				key := keys[i]
-				record, err := source.lockRecord(tx, selected[key])
+				record, err := pg.resource.lockRecord(tx, selected[key])
 				if web.StatusOf(err) == http.StatusNotFound {
 					continue
 				}
@@ -181,7 +172,7 @@ func (pg *resourcePages) collect(r *web.Request, trace trace, action *bind.Actio
 					continue
 				}
 				if sent, ok := versions[key]; ok && requiresVersion(action) {
-					current, err := source.recordVersion(tx, record)
+					current, err := pg.resource.recordVersion(tx, record)
 					if err != nil {
 						return err
 					}

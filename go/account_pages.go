@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -22,8 +23,14 @@ import (
 //		return form.New(form.NewCallout("For The Forge's staff").Status(schema.StatusInfo))
 //	})
 type AccountPage[D any] struct {
-	form         func(probe *bind.Probe, p *D) (bind.Form, error)
-	authenticate func(ctx context.Context, data D) error
+	engine *accountPage
+}
+
+// What its form collects crosses it as an any that holds a *D.
+type accountPage struct {
+	newData      func() any
+	form         func() (bind.Form, error)
+	authenticate func(ctx context.Context, data any) error
 	booted       bool
 	bootErr      error
 	declared     schema.Form
@@ -33,7 +40,7 @@ type AccountPage[D any] struct {
 // NewAccountPage returns an account page whose form collects D besides the
 // panel's fields.
 func NewAccountPage[D any]() *AccountPage[D] {
-	return &AccountPage[D]{}
+	return &AccountPage[D]{&accountPage{newData: func() any { return new(D) }}}
 }
 
 // Form shows the components that build returns over D's fields, such as a
@@ -42,7 +49,11 @@ func NewAccountPage[D any]() *AccountPage[D] {
 // page that asks for a reset link, and the email address, the new password
 // and its confirmation on the page that sets it.
 func (a *AccountPage[D]) Form[F FormSchema](build func(d *D) F) *AccountPage[D] {
-	a.form = func(probe *bind.Probe, p *D) (bind.Form, error) { return build(p).BindForm(probe) }
+	a.engine.form = func() (bind.Form, error) {
+		probe, d := bind.NewProbe[D]()
+
+		return build(d).BindForm(probe)
+	}
 
 	return a
 }
@@ -56,7 +67,7 @@ func (a *AccountPage[D]) Form[F FormSchema](build func(d *D) F) *AccountPage[D] 
 // Since nothing of the account is checked yet, a refusal tells nothing of
 // it.
 func (a *AccountPage[D]) AuthenticateFunc(authenticate func(ctx context.Context, data D) error) *AccountPage[D] {
-	a.authenticate = authenticate
+	a.engine.authenticate = func(ctx context.Context, data any) error { return authenticate(ctx, *rows.As[D](data)) }
 
 	return a
 }
@@ -64,13 +75,12 @@ func (a *AccountPage[D]) AuthenticateFunc(authenticate func(ctx context.Context,
 // AnyAccountPage is an account page of any data, which the panel's setters
 // take.
 type AnyAccountPage interface {
-	bootAccount() error
-	components() []schema.Component
-	columns() []string
-	validated(r *web.Request) (func(context.Context) error, error)
+	accountPage() *accountPage
 }
 
-func (a *AccountPage[D]) bootAccount() error {
+func (a *AccountPage[D]) accountPage() *accountPage { return a.engine }
+
+func (a *accountPage) boot() error {
 	if a.booted {
 		return a.bootErr
 	}
@@ -78,19 +88,14 @@ func (a *AccountPage[D]) bootAccount() error {
 	if a.form == nil {
 		return nil
 	}
-	probe, p := bind.NewProbe[D]()
-	bound, err := a.form(probe, p)
+	bound, err := a.form()
 	a.declared, a.inputs = bound.Schema, bound.Inputs
 	a.bootErr = err
 
 	return err
 }
 
-func (a *AccountPage[D]) components() []schema.Component {
-	return a.declared.Components
-}
-
-func (a *AccountPage[D]) columns() []string {
+func (a *accountPage) columns() []string {
 	names := make([]string, len(a.inputs))
 	for i, input := range a.inputs {
 		names[i] = input.Field.Column
@@ -99,10 +104,10 @@ func (a *AccountPage[D]) columns() []string {
 	return names
 }
 
-func (a *AccountPage[D]) validated(r *web.Request) (func(context.Context) error, error) {
-	var data D
+func (a *accountPage) validated(r *web.Request) (func(context.Context) error, error) {
+	data := a.newData()
 	if len(a.inputs) > 0 {
-		if err := validate.Fill(r, "", a.inputs, schema.OperationCreate, &data); err != nil {
+		if err := validate.Fill(r, "", a.inputs, schema.OperationCreate, data); err != nil {
 			return nil, err
 		}
 	}
@@ -120,7 +125,7 @@ func (a *AccountPage[D]) validated(r *web.Request) (func(context.Context) error,
 // whose AuthenticateFunc checks a login before its password.
 func (p *Panel[U]) Login(page AnyAccountPage) *Panel[U] {
 	p.engine.checks.sets("Login")
-	p.engine.account.login = page
+	p.engine.account.login = page.accountPage()
 
 	return p
 }
@@ -131,7 +136,7 @@ func (p *Panel[U]) Login(page AnyAccountPage) *Panel[U] {
 func (p *Panel[U]) PasswordResetPages(request, reset AnyAccountPage) *Panel[U] {
 	p.engine.checks.sets("PasswordResetPages")
 	p.engine.passwordReset = true
-	p.engine.account.requestPasswordReset, p.engine.account.resetPassword = request, reset
+	p.engine.account.requestPasswordReset, p.engine.account.resetPassword = request.accountPage(), reset.accountPage()
 
 	return p
 }
@@ -140,7 +145,7 @@ func (p *panel) accountPageProblems() []error {
 	var problems []error
 	for _, page := range []struct {
 		name   string
-		page   AnyAccountPage
+		page   *accountPage
 		fields []string
 	}{
 		{"login", p.account.login, []string{p.loginField, "password", "remember"}},
@@ -150,7 +155,7 @@ func (p *panel) accountPageProblems() []error {
 		if page.page == nil {
 			continue
 		}
-		if err := page.page.bootAccount(); err != nil {
+		if err := page.page.boot(); err != nil {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s page: %w", p.id, page.name, err))
 			continue
 		}
@@ -164,16 +169,16 @@ func (p *panel) accountPageProblems() []error {
 	return problems
 }
 
-func accountForm(page AnyAccountPage, fields schema.Form) schema.Form {
+func accountForm(page *accountPage, fields schema.Form) schema.Form {
 	if page == nil {
 		return fields
 	}
-	fields.Components = append(append([]schema.Component{}, page.components()...), fields.Components...)
+	fields.Components = append(append([]schema.Component{}, page.declared.Components...), fields.Components...)
 
 	return fields
 }
 
-func accountCheck(r *web.Request, page AnyAccountPage) (func(context.Context) error, error) {
+func accountCheck(r *web.Request, page *accountPage) (func(context.Context) error, error) {
 	if page == nil {
 		return func(context.Context) error { return nil }, nil
 	}
@@ -181,7 +186,7 @@ func accountCheck(r *web.Request, page AnyAccountPage) (func(context.Context) er
 	return page.validated(r)
 }
 
-func checkAccount(r *web.Request, page AnyAccountPage) error {
+func checkAccount(r *web.Request, page *accountPage) error {
 	authenticate, err := accountCheck(r, page)
 	if err != nil {
 		return err

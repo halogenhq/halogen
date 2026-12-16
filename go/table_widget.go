@@ -10,17 +10,13 @@ import (
 	"slices"
 	"strings"
 
-	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/icons"
+	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
-
-type narrowedIndex interface {
-	indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query any) any, limit int) (recordList, error)
-}
 
 func (p *panel) tableData(r *web.Request, model reflect.Type, defaults bind.TableDefaults) (schema.TableWidgetData, error) {
 	resource, ok := p.resourceOf(model)
@@ -66,20 +62,12 @@ func (p *panel) tableData(r *web.Request, model reflect.Type, defaults bind.Tabl
 			limit = int(*query.PerPage)
 		}
 	}
-	var listing recordList
-	switch narrowed, ok := resource.(narrowedIndex); {
-	case ok:
-		listing, err = narrowed.indexNarrowed(r, query, defaults.Narrow, limit)
-	case defaults.Narrow == nil && limit == 0:
-		listing, err = resource.listRecords(r, query)
-	default:
-		err = fmt.Errorf("halogen: the %s resource's list reads no narrowed query or limit, which its table widget sets", resource.Labels().Slug)
-	}
+	listing, err := resource.indexNarrowed(r, query, defaults.Narrow, limit)
 	if err != nil {
 		return schema.TableWidgetData{}, err
 	}
 	// The related resource is the panel's, of its users.
-	pg := (&resourcePages{panel: p, resource: resource.(anyResource)}).reading()
+	pg := (&resourcePages{panel: p, resource: resource}).reading()
 	data := schema.TableWidgetData{
 		Resource:      declared,
 		Records:       listing.Records,
@@ -154,14 +142,10 @@ func unaskedFilters(filters map[string]schema.FilterValue, rawQuery string) map[
 	return filters
 }
 
-func (r *Resource[M, U]) indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query any) any, limit int) (recordList, error) {
+func (r *resource) indexNarrowed(req *web.Request, query schema.TableQuery, narrow func(query rows.Rows) rows.Rows, limit int) (recordList, error) {
 	scoped := r.scoped(req)
 	if narrow != nil {
-		narrowed, ok := narrow(scoped).(*model.Builder[M])
-		if !ok {
-			return recordList{}, fmt.Errorf("halogen: the %s resource's table was narrowed to another model's query", r.labels.Slug)
-		}
-		scoped = narrowed
+		scoped = narrow(scoped)
 	}
 
 	return r.index(req, scoped, query, limit)

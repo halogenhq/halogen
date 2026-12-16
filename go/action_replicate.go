@@ -10,24 +10,15 @@ import (
 
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
-type replicates interface {
-	replicate(req *web.Request, action *bind.Action, record any) (any, error)
-}
-
 func (pg *resourcePages) replicate(r *web.Request, trace trace, action *bind.Action, record any) *web.Response {
-	copies, ok := pg.resource.(replicates)
-	if !ok {
-		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
-	}
 	var created any
 	err := trace.write(r, func(r *web.Request) error {
 		return pg.transaction(r, func(r *web.Request) (err error) {
-			created, err = copies.replicate(r, action, record)
+			created, err = pg.resource.replicate(r, action, record)
 			return err
 		})
 	})
@@ -44,25 +35,24 @@ func (pg *resourcePages) replicate(r *web.Request, trace trace, action *bind.Act
 	return pg.savedRedirect(r, created, true, true)
 }
 
-func (r *Resource[M, U]) replicate(req *web.Request, action *bind.Action, record any) (any, error) {
+func (r *resource) replicate(req *web.Request, action *bind.Action, record any) (any, error) {
 	if err := r.authorizeCreate(req); err != nil {
 		return nil, err
 	}
-	source := record.(*M)
-	copied := *source
+	copied := r.model.Copy(record)
 	var inputs []bind.Input
 	for _, input := range r.inputs {
 		if input.Writes(schema.OperationCreate) && !input.Password && !slices.Contains(action.Excluded, input.Field.Column) {
 			inputs = append(inputs, input)
 		}
 	}
-	copyValue := reflect.ValueOf(&copied).Elem()
-	if mutate, ok := action.Mutate.(func(*form.FormData[M], *M)); ok {
+	copyValue := reflect.ValueOf(copied).Elem()
+	if action.Mutate != nil {
 		values := &bind.FormValues{Written: inputs, Field: func(column string) (bind.Input, bool) {
 			input, ok := r.input(column, schema.OperationCreate)
 			return input, ok && input.Link == nil
 		}}
-		mutate(form.FormDataOf(&copied, values), source)
+		action.Mutate(copied, values, record)
 		if values.Err != nil {
 			return nil, values.Err
 		}

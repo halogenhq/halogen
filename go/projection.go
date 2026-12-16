@@ -15,12 +15,12 @@ import (
 // a custom component that reads more of the record than the page declares,
 // and halogen:doctor reports it.
 func (r *Resource[M, U]) WithoutProjection() *Resource[M, U] {
-	r.wholeRecords = true
+	r.engine.wholeRecords = true
 
 	return r
 }
 
-func (r *Resource[M, U]) whole(record *M, attributes schema.ResourceRecord) (schema.ResourceRecord, error) {
+func (r *resource) whole(record any, attributes schema.ResourceRecord) (schema.ResourceRecord, error) {
 	if !r.wholeRecords {
 		return attributes, nil
 	}

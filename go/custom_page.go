@@ -142,7 +142,7 @@ func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPageDefinition[U
 		ownAuthorize: users.AbilityOf(page.Authorize),
 	}
 	engine.authorize = func(ctx context.Context) error {
-		return granted(ctx, engine.ability(), page.Authorize)(ctx, auth.User[U](ctx))
+		return granted(ctx, users.Held(auth.User[U](ctx)), engine.ability(), engine.ownAuthorize)
 	}
 	if query := reflect.TypeFor[Q](); query.Kind() != reflect.Struct {
 		engine.problems = append(engine.problems, fmt.Errorf("its query string's parameters, of type %s, aren't a struct: take struct{} for none", query))

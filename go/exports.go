@@ -102,7 +102,7 @@ func (e *queuedExport) file() string {
 }
 
 // The policy is checked before anything else is read.
-func (r *Resource[M, U]) storeExport(p *panel, req *web.Request) *web.Response {
+func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 	if err := r.authorizeExport(req); err != nil {
 		return web.Fail(err)
 	}
@@ -163,8 +163,8 @@ func (r *Resource[M, U]) storeExport(p *panel, req *web.Request) *web.Response {
 	return r.backToList(req, listQuery)
 }
 
-func (r *Resource[M, U]) backToList(ctx context.Context, query string) *web.Response {
-	list, err := r.IndexURL(ctx)
+func (r *resource) backToList(ctx context.Context, query string) *web.Response {
+	list, err := pageURL(ctx, r, "index", "")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -183,7 +183,7 @@ func exportStartKey(at origin, body exportRequest) string {
 	return fmt.Sprintf("halogen.exports.start:%x", asked)
 }
 
-func (r *Resource[M, U]) chooseExport(ctx context.Context, p *panel, body exportRequest) (bind.Sheet, bind.ExportFormat, error) {
+func (r *resource) chooseExport(ctx context.Context, p *panel, body exportRequest) (bind.Sheet, bind.ExportFormat, error) {
 	format, ok := r.export.Format(body.Format)
 	if !ok {
 		return nil, nil, exportInvalid("format", p.trans(ctx, "exports.format.unknown", nil))
@@ -210,7 +210,7 @@ func exportInvalid(field, message string) error {
 	return &web.InputError{Fields: invalid}
 }
 
-func (r *Resource[M, U]) userSheet(ctx context.Context) (bind.Sheet, error) {
+func (r *resource) userSheet(ctx context.Context) (bind.Sheet, error) {
 	seen, err := r.tableFor(ctx)
 	if err != nil {
 		return nil, err
@@ -223,7 +223,7 @@ func (r *Resource[M, U]) userSheet(ctx context.Context) (bind.Sheet, error) {
 	return r.export.Sheet(seen.withheld.Table(table).Columns, r.export.Labels(ctx), seen.hidden), nil
 }
 
-func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, limit int) ([]any, error) {
+func (r *resource) exportKeys(ctx context.Context, body exportRequest, limit int) ([]any, error) {
 	table, err := r.tableFor(ctx)
 	if err != nil {
 		return nil, err
@@ -246,7 +246,7 @@ func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, lim
 	return listing.Keys(ctx, limit)
 }
 
-func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys []any) iter.Seq2[[]bind.ExportCell, error] {
+func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, keys []any) iter.Seq2[[]bind.ExportCell, error] {
 	return func(yield func([]bind.ExportCell, error) bool) {
 		table, err := r.tableFor(ctx)
 		if err != nil {
@@ -276,10 +276,10 @@ func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys 
 			writer := wire.NewNumberWriter()
 			byKey := make(map[string]int, len(records))
 			rows := make([]schema.ResourceRecord, len(records))
-			for i := range records {
-				key, err := writer.Attribute(&records[i], r.keyColumn)
+			for i, record := range records {
+				key, err := writer.Attribute(record, r.keyColumn)
 				if err == nil {
-					rows[i], err = exportRow(writer, list, r.export.Columns, &records[i], names)
+					rows[i], err = exportRow(writer, list, r.export.Columns, record, names)
 				}
 				if err != nil {
 					yield(nil, err)
@@ -289,7 +289,7 @@ func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys 
 			}
 			for _, key := range chunk {
 				i, ok := byKey[fmt.Sprint(key)]
-				if ok && !yield(sheet.Cells(&records[i], rows[i], zone), nil) {
+				if ok && !yield(sheet.Cells(records[i], rows[i], zone), nil) {
 					return
 				}
 			}
@@ -326,7 +326,7 @@ func keyOf(value jsontext.Value) string {
 	return string(value)
 }
 
-func (r *Resource[M, U]) streamExport(p *panel, req *web.Request) *web.Response {
+func (r *resource) streamExport(p *panel, req *web.Request) *web.Response {
 	if !req.HasValidSignature() {
 		return web.Abort(http.StatusForbidden)
 	}
@@ -365,7 +365,7 @@ func (r *Resource[M, U]) streamExport(p *panel, req *web.Request) *web.Response 
 	}).WithHeader("Content-Type", format.ContentType())
 }
 
-func (r *Resource[M, U]) downloadExport(p *panel, req *web.Request) *web.Response {
+func (r *resource) downloadExport(p *panel, req *web.Request) *web.Response {
 	if r.export == nil {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -556,7 +556,7 @@ func isAlphanumeric(text string) bool {
 	return true
 }
 
-func (r *Resource[M, U]) exportFiles(p *panel) files.Storage {
+func (r *resource) exportFiles(p *panel) files.Storage {
 	if r.export != nil && r.export.Disk != "" {
 		return files.Storage{Disk: r.export.Disk}
 	}
@@ -564,7 +564,7 @@ func (r *Resource[M, U]) exportFiles(p *panel) files.Storage {
 	return p.files()
 }
 
-func (r *Resource[M, U]) planExport(ctx context.Context, p *panel, export *queuedExport) error {
+func (r *resource) planExport(ctx context.Context, p *panel, export *queuedExport) error {
 	if err := r.authorizeExport(ctx); err != nil {
 		return err
 	}
@@ -596,7 +596,7 @@ func (r *Resource[M, U]) planExport(ctx context.Context, p *panel, export *queue
 	return nil
 }
 
-func (r *Resource[M, U]) writeExportRange(ctx context.Context, p *panel, export *queuedExport, index int) error {
+func (r *resource) writeExportRange(ctx context.Context, p *panel, export *queuedExport, index int) error {
 	if err := r.authorizeExport(ctx); err != nil {
 		return err
 	}
@@ -634,7 +634,7 @@ func (r *Resource[M, U]) writeExportRange(ctx context.Context, p *panel, export 
 }
 
 // A 403 once the user lost a column, since the file would mix two sets of columns under one header.
-func (r *Resource[M, U]) frozenSheet(ctx context.Context, export *queuedExport) (bind.Sheet, error) {
+func (r *resource) frozenSheet(ctx context.Context, export *queuedExport) (bind.Sheet, error) {
 	sheet, err := r.userSheet(ctx)
 	if err != nil {
 		return nil, err
@@ -648,7 +648,7 @@ func (r *Resource[M, U]) frozenSheet(ctx context.Context, export *queuedExport) 
 }
 
 // The parts go last, so a retry after the notification only deletes them.
-func (r *Resource[M, U]) finishExport(ctx context.Context, p *panel, export *queuedExport) error {
+func (r *resource) finishExport(ctx context.Context, p *panel, export *queuedExport) error {
 	if err := r.authorizeExport(ctx); err != nil {
 		return err
 	}
@@ -717,7 +717,7 @@ func (r *Resource[M, U]) finishExport(ctx context.Context, p *panel, export *que
 	return disk.DeleteDirectory(ctx, export.work())
 }
 
-func failExport(ctx context.Context, p *panel, resource transfers, export *queuedExport) error {
+func failExport(ctx context.Context, p *panel, resource *resource, export *queuedExport) error {
 	disk := resource.exportFiles(p).Use(ctx)
 	if err := disk.DeleteDirectory(ctx, export.work()); err != nil {
 		return err

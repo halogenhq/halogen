@@ -21,16 +21,10 @@ import (
 
 type optionForm struct {
 	grant   bind.OptionForms
-	related optionFormTarget
+	related *resource
 }
 
-type optionFormTarget interface {
-	anyResource
-	findKey(ctx context.Context, key string) (any, error)
-	optionOf(record any) (key, title string, err error)
-}
-
-func (r *Resource[M, U]) optionForms(ctx context.Context) (map[string]optionForm, error) {
+func (r *resource) optionForms(ctx context.Context) (map[string]optionForm, error) {
 	access, err := r.fieldAccess(ctx)
 	if err != nil {
 		return nil, err
@@ -45,11 +39,7 @@ func (r *Resource[M, U]) optionForms(ctx context.Context) (map[string]optionForm
 		if !offered.Create && !offered.Edit || input.Related == nil || access.IsLocked(column) {
 			continue
 		}
-		scoped, ok := panel.resourceOf(input.Related)
-		if !ok {
-			continue
-		}
-		related, ok := scoped.(optionFormTarget)
+		related, ok := panel.resourceOf(input.Related)
 		if !ok {
 			continue
 		}
@@ -74,16 +64,16 @@ func (r *Resource[M, U]) optionForms(ctx context.Context) (map[string]optionForm
 	return forms, nil
 }
 
-func (r *Resource[M, U]) findKey(ctx context.Context, key string) (any, error) {
-	record, err := r.scoped(ctx).Find(ctx, key)
+func (r *resource) findKey(ctx context.Context, key string) (any, error) {
+	record, err := r.scoped(ctx).FromRouteBy(ctx, key, r.keyColumn)
 	if err != nil {
 		return nil, err
 	}
 
-	return &record, r.loadLinks(ctx, &record)
+	return record, r.loadLinks(ctx, record)
 }
 
-func (r *Resource[M, U]) optionOf(record any) (key, title string, err error) {
+func (r *resource) optionOf(record any) (key, title string, err error) {
 	value, err := model.RouteKey(record, r.keyColumn)
 	if err != nil || r.titleColumn == "" {
 		return fmt.Sprint(value), "", err
@@ -104,7 +94,7 @@ func (pg *resourcePages) optionFormOf(r *web.Request, granted func(bind.OptionFo
 	}
 
 	// The related resource is the panel's, of its users.
-	return &resourcePages{panel: pg.panel, resource: form.related.(anyResource)}, nil
+	return &resourcePages{panel: pg.panel, resource: form.related}, nil
 }
 
 func (pg *resourcePages) optionFormCreate(r *web.Request) *web.Response {
@@ -156,7 +146,7 @@ func (pg *resourcePages) optionFormEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	record, err := related.resource.(optionFormTarget).findKey(r, r.PathValue("key"))
+	record, err := related.resource.findKey(r, r.PathValue("key"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -220,7 +210,7 @@ func (pg *resourcePages) optionFormUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	record, err := related.resource.(optionFormTarget).findKey(r, r.PathValue("key"))
+	record, err := related.resource.findKey(r, r.PathValue("key"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -240,7 +230,7 @@ func (pg *resourcePages) optionFormUpdate(r *web.Request) *web.Response {
 }
 
 func (pg *resourcePages) chooseOption(r *web.Request, related *resourcePages, record any) *web.Response {
-	key, title, err := related.resource.(optionFormTarget).optionOf(record)
+	key, title, err := related.resource.optionOf(record)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -257,7 +247,7 @@ func (pg *resourcePages) chooseOption(r *web.Request, related *resourcePages, re
 	return web.Back()
 }
 
-func (r *Resource[M, U]) fieldOptionLabels(ctx context.Context, field string, keys []string) ([]schema.SelectOption, error) {
+func (r *resource) fieldOptionLabels(ctx context.Context, field string, keys []string) ([]schema.SelectOption, error) {
 	for _, input := range r.inputs {
 		if input.Field.Column == field && input.OptionLabels != nil {
 			return input.OptionLabels(ctx, keys)

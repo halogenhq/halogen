@@ -11,11 +11,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-type readOnlyTables interface {
-	isTableReadOnly(ctx context.Context) (bool, error)
-}
-
-func (r *Resource[M, U]) isTableReadOnly(ctx context.Context) (bool, error) {
+func (r *resource) isTableReadOnly(ctx context.Context) (bool, error) {
 	table, err := r.tableFor(ctx)
 	if err != nil {
 		return false, err
@@ -42,7 +38,7 @@ func readOnlyTable(table schema.Table) schema.Table {
 	return table
 }
 
-func (r *Resource[M, U]) emptyStateActions() ([]string, []error) {
+func (r *resource) emptyStateActions() ([]string, []error) {
 	var names []string
 	var problems []error
 	for _, named := range r.list.EmptyStateActions {
@@ -69,11 +65,10 @@ const (
 
 // A header of a page besides the table may still offer the action to a user whose table is read-only.
 func (pg *resourcePages) refuseReadOnly(r *web.Request, action string, run tableRun) error {
-	tables, ok := pg.resource.(readOnlyTables)
-	if !ok || pg.manager != nil {
+	if pg.manager != nil {
 		return nil
 	}
-	readOnly, err := tables.isTableReadOnly(r)
+	readOnly, err := pg.resource.isTableReadOnly(r)
 	if err != nil || !readOnly {
 		return err
 	}
