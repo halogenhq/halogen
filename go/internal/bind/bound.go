@@ -364,6 +364,9 @@ type Table struct {
 	// Cells are the columns whose functions give each record's cell its
 	// state, which the row carries under schema.CellStates.
 	Cells []Cell
+	// RelatedLinks are the columns whose cells link to the record that their
+	// relationship relates to each record.
+	RelatedLinks []RelatedLink
 	// ClickActions are the record actions that a click on a column's cell
 	// runs, which the resource checks it offers.
 	ClickActions []ClickAction
@@ -565,6 +568,7 @@ func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []stri
 	narrowed.Computed = slices.DeleteFunc(slices.Clone(t.Computed), func(computed Computed) bool { return out(computed.Name) })
 	narrowed.JoinRows = slices.DeleteFunc(slices.Clone(t.JoinRows), func(column JoinRowColumn) bool { return out(column.Field.Column) })
 	narrowed.Cells = slices.DeleteFunc(slices.Clone(t.Cells), func(cell Cell) bool { return out(cell.Name) })
+	narrowed.RelatedLinks = slices.DeleteFunc(slices.Clone(t.RelatedLinks), func(link RelatedLink) bool { return out(link.Name) })
 	narrowed.Images = slices.DeleteFunc(slices.Clone(t.Images), func(image ImageColumn) bool { return out(image.Name) })
 	narrowed.Editable = maps.Clone(t.Editable)
 	narrowed.Summaries = maps.Clone(t.Summaries)
@@ -733,6 +737,25 @@ type Cell struct {
 	Name    string
 	State   func(record any) *schema.CellState
 	HasIcon bool
+}
+
+// RelatedLink is a column whose cells link to the record of Model that the
+// relationship at Index of the list's model relates to each record.
+type RelatedLink struct {
+	Name  string
+	Model reflect.Type
+	Index []int
+}
+
+// Related returns the record that the list loaded for record, or nil for
+// none.
+func (l RelatedLink) Related(record any) any {
+	related := reflect.ValueOf(record).Elem().FieldByIndex(l.Index)
+	if related.Kind() != reflect.Pointer || related.IsNil() {
+		return nil
+	}
+
+	return related.Interface()
 }
 
 // Editable is a column whose cells write its column through the resource's

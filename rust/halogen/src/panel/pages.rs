@@ -507,6 +507,14 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         }
     }
     for resource in &panel.resources {
+        for (column, model) in resource.identity().related_links() {
+            if panel.unnested_resource_of(model).is_none() {
+                problems.push(unlinked(
+                    &format!("the `{}` resource", resource.identity().slug()),
+                    column,
+                ));
+            }
+        }
         for (field, model) in resource.identity().relationships() {
             if panel.resource_of(model).is_none() {
                 problems.push(format!(
@@ -548,7 +556,25 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                     manager.relationship(),
                 ));
             }
+            for (column, model) in manager.related_links() {
+                if panel.unnested_resource_of(model).is_none() {
+                    let owner = format!(
+                        "the `{}` resource's relation manager of `{}`",
+                        resource.identity().slug(),
+                        manager.relationship(),
+                    );
+                    problems.push(unlinked(&owner, column));
+                }
+            }
         }
     }
     problems
+}
+
+fn unlinked(owner: &str, column: &str) -> String {
+    format!(
+        "{owner} can't link `{column}` to its related record: the panel has no resource for its model, or only one nested \
+         under a parent record. Add the model's resource, whose policy decides the page that the cell opens, or drop \
+         `url_to_related()`"
+    )
 }

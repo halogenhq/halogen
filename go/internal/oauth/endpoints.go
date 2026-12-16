@@ -215,6 +215,24 @@ func failure(r *web.Request, err error) *web.Response {
 	return ErrorResponse(r, err)
 }
 
+// ReadForm and ReadMetadata answer a body that doesn't parse with the
+// endpoint's error (RFC 6749, section 5.2, and RFC 7591, section 3.2.2). The
+// router parses the body before the handler, and would answer an error page.
+var (
+	ReadForm     = readBody(InvalidRequest("the parameters are malformed"))
+	ReadMetadata = readBody(&Error{"invalid_client_metadata", "the body isn't a client's JSON metadata"})
+)
+
+func readBody(malformed *Error) web.MiddlewareFunc {
+	return func(r *web.Request, next web.Next) *web.Response {
+		if failed, ok := errors.AsType[*web.Error](r.ParseInput()); ok && failed.Status == http.StatusBadRequest {
+			return malformed.Response()
+		}
+
+		return next(r)
+	}
+}
+
 // Every client is public, so one that sends a secret isn't known.
 func form(r *web.Request) (Parameters, error) {
 	if r.Header.Get("Authorization") != "" {

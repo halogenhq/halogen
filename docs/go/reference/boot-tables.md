@@ -84,6 +84,20 @@ halogen: the admin panel's orders resource: its table's number column runs the m
 
 Register `MarkAsShipped` in `RecordActions`, or remove the column's `Action[MarkAsShipped]()`.
 
+### A cell that can't link to its related record
+
+```text
+halogen: the admin panel's orders resource: its table: the table's column 1: the items__quantity column can't link to its related record: the items relationship relates several records. Link a column of a relationship to one record, or drop URLToRelated
+```
+
+A cell opens one page, so [`URLToRelated`](../tables/column-basics.md#url_to_related) takes a relationship to one record, such as `&o.Customer`. That record's page comes from the model's resource, which the panel needs outside any parent:
+
+```text
+halogen: the admin panel's orders resource: its customer__name column can't link to its related record: the panel has no resource of models.Customer, or only one nested under a parent record. Add the model's resource, whose policy decides the page that the cell opens, or drop URLToRelated
+```
+
+Register `Customers()` in the panel, or link the cell with [`URLFunc`](../tables/column-basics.md#url_with). On a column that shows no relationship, `URLToRelated` fails with `the number column shows no related record that URLToRelated can link to: show one with NewRelationshipTextColumn, or link with URLFunc`.
+
 ### An empty-state action absent from the header
 
 ```text

@@ -264,6 +264,7 @@ type labeledParts struct {
 	owner   string
 	actions []bind.ActionItem
 	inputs  []bind.Input
+	links   []bind.RelatedLink
 }
 
 func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
@@ -272,7 +273,7 @@ func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 		if resource == nil {
 			return
 		}
-		part := labeledParts{owner: owner, inputs: resource.formInputs()}
+		part := labeledParts{owner: owner, inputs: resource.formInputs(), links: resource.list.RelatedLinks}
 		for place := range places {
 			part.actions = append(part.actions, resource.boundActions(actionPlace(place))...)
 		}
@@ -292,14 +293,14 @@ func (p *panel) partsOf(booted map[*resource]bool) []labeledParts {
 		}
 	}
 	for _, page := range p.pages {
-		parts = append(parts, labeledParts{p.owner(page.path()+" page", ""), page.boundHeader, page.inputs})
+		parts = append(parts, labeledParts{owner: p.owner(page.path()+" page", ""), actions: page.boundHeader, inputs: page.inputs})
 	}
 	for i, page := range p.customPages {
 		plugin := p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.pages }, i)
 		parts = append(parts, labeledParts{owner: p.owner(page.slug+" page", plugin), actions: page.bound})
 	}
 	for _, dashboard := range p.dashboards {
-		parts = append(parts, labeledParts{p.owner(dashboardName(dashboard), ""), dashboard.boundActions, dashboard.form.Inputs})
+		parts = append(parts, labeledParts{owner: p.owner(dashboardName(dashboard), ""), actions: dashboard.boundActions, inputs: dashboard.form.Inputs})
 	}
 
 	return parts
@@ -330,6 +331,7 @@ func (p *panel) partProblems(booted map[*resource]bool) []error {
 		for _, field := range unrelatedSelects(part.inputs, hasResource) {
 			problems = append(problems, fmt.Errorf("halogen: %s: its %s field relates to %s, which the panel has no resource of: add that model's resource, whose query scope and policy bound the records it offers and writes", part.owner, field.Field.Column, field.Related))
 		}
+		problems = append(problems, p.linkProblems(part.owner, part.links)...)
 	}
 
 	return problems

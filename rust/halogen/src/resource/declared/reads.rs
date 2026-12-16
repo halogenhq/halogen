@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 
 use super::{DeclaredResource, ResourceReads};
 use crate::form::OPTIONS_LIMIT;
-use crate::resource::engine::finders::{find_key, tree_node};
+use crate::resource::engine::finders::{find_key, record_links, tree_node};
 use crate::resource::engine::list::{expansion, index, matching_keys, summaries, tab_counts};
 use crate::resource::engine::options::{can_choose, record_options, record_options_for};
 use crate::resource::{BoxFuture, ErasedRecord, FormRecord, IndexRecords, Narrowing, RecordOptions, TableQuery};
@@ -175,6 +175,13 @@ impl<U: PanelUser> ResourceReads<U> for DeclaredResource<'_, U> {
 
     fn can_choose<'a>(&'a self, user: &'a U, options: &'a RecordOptions, keys: &'a [String]) -> BoxFuture<'a, bool> {
         can_choose(self.engine(Some(user)), options, keys)
+    }
+
+    fn record_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {
+        Box::pin(async move {
+            let declares_view = self.policy()?.declares_view;
+            record_links::<U>(self.engine(Some(user)), declares_view, self.parts.facts.is_simple, keys).await
+        })
     }
 
     fn tree_node<'a>(&'a self, parent: &'a str, key: &'a Value) -> BoxFuture<'a, Option<(String, Value)>> {

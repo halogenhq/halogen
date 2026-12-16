@@ -52,7 +52,8 @@ pub use crate::resource::engine::options::{
 };
 pub use crate::resource::engine::records::Records;
 pub use crate::resource::engine::relations::{
-    ReadsRelatedTitle, ReadsTitleAlone, RelatedTitle, RelationColumn, RelationFact,
+    ReadsRelatedTitle, ReadsTitleAlone, RelatedTitle, RelatesOne, RelatesSeveral, RelationColumn, RelationFact,
+    related_links,
 };
 pub use crate::resource::engine::viewer::Viewer;
 pub use crate::resource::engine::writer::{ChildAccess, Writer, Writing};

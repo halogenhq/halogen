@@ -180,6 +180,12 @@ pub trait ResourceIdentity<U>: Send + Sync + Sealed {
         Vec::new()
     }
 
+    /// The table's columns that link their related record, by name, with their related models'
+    /// `TypeId`s, through whose resources the list links them.
+    fn related_links(&self) -> Vec<(&'static str, TypeId)> {
+        Vec::new()
+    }
+
     /// The route key of the record of `user`'s query scope whose key is `key`, the model's key as
     /// text, as a relationship select holds it. None when no record of the scope has it, or the key
     /// isn't one of the model's.
@@ -656,6 +662,16 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
     /// `options` finds, without its search and its limit, which one `in (..)` query counts. A key
     /// that isn't one of the model's is none.
     fn can_choose<'a>(&'a self, user: &'a U, options: &'a RecordOptions, keys: &'a [String]) -> BoxFuture<'a, bool>;
+
+    /// For each of `keys`, JSON values of the model's key, the URL of the page of its record that
+    /// `user` may open, as a [`url_to_related`](crate::table::TextColumn::url_to_related) cell links
+    /// it: its View page when the policy's `view` allows the record, or else its edit page when
+    /// `update` does, which one `in (..)` query reads. None for a record outside the user's scope,
+    /// and by default.
+    fn record_links<'a>(&'a self, user: &'a U, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {
+        let _ = user;
+        Box::pin(async move { Ok(vec![None; keys.len()]) })
+    }
 
     /// The record whose key is `key`, a JSON value of the model's key, in a tree whose records nest
     /// under the one whose key their column `parent` holds: its route key and its parent's key, read

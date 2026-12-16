@@ -97,6 +97,7 @@ import (
 	viewpagereading "shop/docs/resources/view-page/reading"
 	checkboxcolumn "shop/docs/tables/checkbox-column/admin"
 	colorcolumn "shop/docs/tables/color-column/admin"
+	columnbasics "shop/docs/tables/column-basics/admin"
 	editablecells "shop/docs/tables/editable-cells/admin"
 	emptystate "shop/docs/tables/empty-state/admin"
 	filterbasics "shop/docs/tables/filter-basics/admin"
@@ -374,6 +375,13 @@ var scenes = map[string]func() resource{
 	"layouts/grid-and-flex/4":       product(gridandflex.DetailsBesideStatusForm),
 	"tables/checkbox-column/1":      func() resource { return checkboxcolumn.Products() },
 	"tables/color-column/1":         func() resource { return colorcolumn.Products() },
+	"tables/column-basics/1":        func() resource { return columnbasics.Customers() },
+	"tables/column-basics/2":        customerTable(columnbasics.OrdersTable),
+	"tables/column-basics/3":        orderTable(columnbasics.TotalTable),
+	"tables/column-basics/4":        customerTable(columnbasics.YearTable),
+	"tables/column-basics/5":        orderTable(columnbasics.PlacedTable),
+	"tables/column-basics/6":        customerTable(columnbasics.EmailTable),
+	"tables/column-basics/12":       customerTable(columnbasics.AlignedOrdersTable),
 	"tables/filter-basics/1":        orderTable(filterbasics.OrdersTable),
 	"tables/grouping/1":             orderTable(grouping.OrdersTable),
 	"tables/grouping/3":             orderTable(grouping.ByDay),
@@ -484,6 +492,9 @@ var scenes = map[string]func() resource{
 	},
 }
 
+// The previews that draw what the staff see, whom a VisibleFor refuses a column.
+var staffScenes = []string{"tables/column-basics/1"}
+
 // The modal of an action on orders holds the fields.
 var inputScenes = map[string]func() resource{
 	"forms/one-time-code-input/1": inputForm(phone.PhoneFields),
@@ -562,12 +573,15 @@ type resource = halogen.PanelResource[models.User]
 
 func TestEachPreviewedSampleDrawsItsPreview(t *testing.T) {
 	client := tests.New(t)
-	// The frame draws a scene as an admin, whom a VisibleFor shows everything.
-	admin := client.Create(factories.User)
-	ctx := auth.WithUser(client.Context(), &admin)
+	// The frame draws the other scenes as an admin, whom a VisibleFor shows everything.
+	admin, staff := client.Create(factories.User), client.Create(factories.User.State(factories.Staff))
 	for id, build := range scenes {
 		t.Run(id, func(t *testing.T) {
-			declared := halogentest.ResourceSchema(t, ctx, build())
+			user := &admin
+			if slices.Contains(staffScenes, id) {
+				user = &staff
+			}
+			declared := halogentest.ResourceSchema(t, auth.WithUser(client.Context(), user), build())
 			var scene struct {
 				Form     any `json:"form"`
 				Actions  any `json:"actions"`

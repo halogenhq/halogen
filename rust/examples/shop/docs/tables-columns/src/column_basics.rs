@@ -296,3 +296,29 @@ pub mod card_title_card_description {
         ))
     }
 }
+
+pub mod url_with {
+    use crate::models::*;
+    use halogen::table::*;
+    fn table(table: Table<Customer>) -> Table<Customer> {
+        table.columns((
+            //#region tables/column-basics/18
+            TextColumn::new(Customer::email).url_with(|customer: &Customer| {
+                Some(format!("mailto:{}", customer.email))
+            }),
+            //#endregion tables/column-basics/18
+        ))
+    }
+}
+
+pub mod url_to_related {
+    use crate::models::*;
+    use halogen::table::*;
+    fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            //#region tables/column-basics/19
+            TextColumn::relationship(Order::customer, Customer::name).url_to_related(),
+            //#endregion tables/column-basics/19
+        ))
+    }
+}

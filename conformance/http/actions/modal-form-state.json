@@ -4,6 +4,10 @@
     "persona": "moderator",
     "steps": [
         {
+            "request": { "method": "GET", "path": "/admin/forge/meetups" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
             "request": {
                 "method": "POST",
                 "path": "/admin/forge/meetups/bulk-actions/add-speakers-to-selected/form-state",

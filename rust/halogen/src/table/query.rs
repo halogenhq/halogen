@@ -50,6 +50,15 @@ impl TableSpec {
         columns.chain(entries).collect()
     }
 
+    // Those whose cells link their related record, whether a user sees them or not.
+    pub(crate) fn related_link_columns(&self) -> impl Iterator<Item = &'static str> {
+        self.columns
+            .iter()
+            .map(|column| column.column())
+            .filter(|column| column.links_related())
+            .map(Column::name)
+    }
+
     /// The columns the table shows.
     pub fn iter_columns(&self) -> impl Iterator<Item = &Column> {
         self.shown_columns().map(|column| column.column())
