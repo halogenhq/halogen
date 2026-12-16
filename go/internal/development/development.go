@@ -64,6 +64,21 @@ type Resource struct {
 	Parent           string            `json:"parent,omitzero"`
 	RelationManagers []RelationManager `json:"relationManagers"`
 	Policy           []doctor.Policy   `json:"policy"`
+	// MCPAccess and APIAccess are what the panel's MCP server and HTTP API
+	// open of the resource, nil when either opens nothing.
+	MCPAccess *Access `json:"mcpAccess,omitzero"`
+	APIAccess *Access `json:"apiAccess,omitzero"`
+}
+
+// Access is what an interface opens of a resource, whatever the user's
+// grant and policies.
+type Access struct {
+	// Operations are read, create, update and delete, those that it opens.
+	Operations       []string `json:"operations"`
+	Actions          []string `json:"actions"`
+	BulkActions      []string `json:"bulkActions"`
+	RelationManagers []string `json:"relationManagers"`
+	ExcludedFields   []string `json:"excludedFields"`
 }
 
 // RelationManager is a relation manager of a resource.
