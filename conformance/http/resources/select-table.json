@@ -24,7 +24,7 @@
             "request": {
                 "method": "GET",
                 "path": "/admin/forge/comments/fields/post_id/table",
-                "query": { "search": "React practice" },
+                "query": { "search": "property practice" },
                 "headers": { "Accept": "application/json" }
             },
             "response": {
@@ -45,9 +45,9 @@
                         },
                         "$etc": true
                     },
-                    "records": { "data": [{ "id": 3, "title": "React 19 in practice", "$etc": true }], "total": 1, "$etc": true },
-                    "options": [{ "value": "3", "label": "React 19 in practice" }],
-                    "query": { "search": "React practice", "$etc": true },
+                    "records": { "data": [{ "id": 9, "title": "Property-based testing in practice", "$etc": true }], "total": 1, "$etc": true },
+                    "options": [{ "value": "9", "label": "Property-based testing in practice" }],
+                    "query": { "search": "property practice", "$etc": true },
                     "$etc": true
                 }
             }
