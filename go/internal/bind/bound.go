@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/rows"
 	"halogenhq.dev/halogen/schema"
 )
@@ -24,7 +25,9 @@ import (
 // sends and the inputs it writes.
 type Form struct {
 	Schema schema.Form
-	Inputs []Input
+	// HasColumns says that the form sets its own columns.
+	HasColumns bool
+	Inputs     []Input
 	// Adjustments are what the form's components change for each request.
 	Adjustments []Adjustment
 	// DisabledWhen, when set, locks the edit page's form while it holds over
@@ -38,6 +41,14 @@ type Form struct {
 	Entries []Entry
 	// StepHooks are the AfterValidation of its wizard's steps.
 	StepHooks []StepHook
+}
+
+// OneColumn lays the form out in one column, as a guest page's card does,
+// unless it sets its own.
+func (f *Form) OneColumn() {
+	if !f.HasColumns {
+		f.Schema.Columns = grid.Columns(1)
+	}
 }
 
 // FieldsOf returns every field of inputs by its path after prefix, a list's

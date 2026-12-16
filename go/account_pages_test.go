@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"testing"
 
@@ -74,9 +75,14 @@ func TestAHostsLoginPageLaysOutThePanelsFieldsAndChecksTheLoginFirst(t *testing.
 	if names := formNames(page); names != "For the staff,email,password,captcha,remember" {
 		t.Errorf("the login's form is %s", names)
 	}
-	login := page.Prop[struct {
+	form := page.Prop[struct {
+		Columns    map[string]int   `json:"columns"`
 		Components []map[string]any `json:"components"`
-	}]("form").Components[1]
+	}]("form")
+	if !maps.Equal(form.Columns, map[string]int{"default": 1}) {
+		t.Errorf("the login's columns are %v", form.Columns)
+	}
+	login := form.Components[1]
 	for prop, want := range map[string]any{
 		"type": "email", "label": "Email address", "autocomplete": "username", "autofocus": true, "required": true,
 		"default": "ann@example.com", "helperText": "Your work address.",

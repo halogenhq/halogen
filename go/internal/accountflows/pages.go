@@ -145,10 +145,12 @@ func bindPage[I, F any](page *accountsession.Page[F], stored reflect.Type, field
 	var bound bind.Form
 	var err error
 	if page.Form == nil {
-		bound, err = own.Columns(1).BindForm(probe)
+		bound, err = own.BindForm(probe)
 	} else {
 		bound, err = page.Form(probe, data, supplied)
 	}
+
+	bound.OneColumn()
 
 	names := slices.Clone(reserved)
 	for i := range stored.NumField() {

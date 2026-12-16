@@ -85,8 +85,9 @@ func newPage[D, F any]() *Page[D, F] {
 }
 
 // Form lays the form out: layout returns its components, over D's fields and
-// the panel's own, which it places and may change. Without Form, the page
-// shows the panel's fields in their order. A form that leaves out a field
+// the panel's own, which it places and may change, in one column unless it
+// sets its own. Without Form, the page shows the panel's fields in their
+// order. A form that leaves out a field
 // that the page can't do without, such as the login page's password, keeps
 // the panel from booting.
 func (p *Page[D, F]) Form(layout func(d *D, fields F) *form.Form) *Page[D, F] {

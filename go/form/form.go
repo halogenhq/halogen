@@ -6,6 +6,7 @@
 package form
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -22,7 +23,7 @@ var saves = []schema.Operation{schema.OperationCreate, schema.OperationEdit}
 // Form is a resource's form: its components, laid out in a grid of columns.
 type Form struct {
 	components      []Component
-	columns         schema.Responsive[int]
+	columns         *schema.Responsive[int]
 	maxWidth        schema.Width
 	tableOfContents bool
 	disabledWhen    *Expression
@@ -39,13 +40,13 @@ type Component interface {
 // New returns a form of components, which lays them out in as many of two
 // columns as its container fits.
 func New(components ...Component) *Form {
-	return &Form{components: components, columns: grid.Columns(2)}
+	return &Form{components: components}
 }
 
 // Columns lays the form out in as many of columns as its container fits,
 // each at least 14rem wide, one on a narrow screen.
 func (f *Form) Columns(columns int) *Form {
-	f.columns = grid.Columns(columns)
+	f.columns = new(grid.Columns(columns))
 
 	return f
 }
@@ -55,7 +56,7 @@ func (f *Form) Columns(columns int) *Form {
 //
 //	form.New(...).ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeMD, 2))
 func (f *Form) ResponsiveColumns(columns schema.Responsive[int]) *Form {
-	f.columns = grid.Counts(columns)
+	f.columns = new(grid.Counts(columns))
 
 	return f
 }
@@ -99,11 +100,12 @@ func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
 	adjustments, components, placeErr := adjusting.placed(components)
 	bound := bind.Form{
 		Schema: schema.Form{
-			Columns:         f.columns,
+			Columns:         *cmp.Or(f.columns, new(grid.Columns(2))),
 			Components:      components,
 			MaxWidth:        f.maxWidth,
 			TableOfContents: optional.Of(f.tableOfContents),
 		},
+		HasColumns:  f.columns != nil,
 		Inputs:      inputs,
 		Adjustments: adjustments,
 		Actions:     probe.TakeFormActions(),
