@@ -916,6 +916,10 @@ pub(crate) fn kind(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 ])
             }
 
+            fn related_links(&self) -> ::std::vec::Vec<(&'static str, ::core::any::TypeId)> {
+                ::halogen::macro_support::related_links(&self.parts.table, self.parts.model)
+            }
+
             fn importer(&self) -> ::core::option::Option<&::halogen::import::Importer> {
                 self.parts.import.as_ref()
             }

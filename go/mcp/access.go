@@ -80,7 +80,8 @@ func (a *Access) BulkAction[A any]() *Access {
 
 // WithoutFields keeps the columns that fields point to in the probe out of
 // everything that a client reads, filters, sorts and writes, though the user
-// sees them in the panel.
+// sees them in the panel. What shows a relationship leaves with its foreign
+// key, as the customer's name does with &p.CustomerID.
 func (a *Access) WithoutFields(fields ...any) *Access {
 	a.excluded = append(a.excluded, fields...)
 
@@ -93,12 +94,12 @@ func (a *Access) BindMCPAccess(probe *bind.Probe) (bind.Exposure, error) {
 	if a == nil {
 		return bind.Exposure{}, errors.New("its function returns no access: return mcp.NewAccess() to open nothing")
 	}
-	columns, err := probe.Columns(a.excluded)
+	kept, err := probe.KeptOut(a.excluded)
 	if err != nil {
 		return bind.Exposure{}, fmt.Errorf("its WithoutFields: %w", err)
 	}
 	exposure := a.exposure
-	exposure.ExcludedFields = columns
+	exposure.KeptOut = kept
 
 	return exposure, nil
 }

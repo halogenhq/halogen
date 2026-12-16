@@ -102,6 +102,12 @@ func (l Listing) Ordered() rows.Rows {
 	return ordered(l.matching, l.order)
 }
 
+// Matching returns the listing's query in no order, for a read of some of its
+// records by key.
+func (l Listing) Matching() rows.Rows {
+	return l.matching
+}
+
 // Count returns how many records the listing holds, or counts limit of them
 // at most unless it is 0.
 func (l Listing) Count(ctx context.Context, limit int) (int, error) {

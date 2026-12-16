@@ -463,6 +463,21 @@ func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (so
 	}, nil
 }
 
+func (c *column[C]) relatedLink(probe *bind.Probe, name string) (*bind.RelatedLink, error) {
+	if c.kind != kindRelated {
+		return nil, fmt.Errorf("the %s column shows no related record that URLToRelated can link to: show one with NewRelationshipTextColumn, or link with URLFunc", name)
+	}
+	relation, err := probe.Relation(c.ptr)
+	if err != nil {
+		return nil, err
+	}
+	if probe.Type().FieldByIndex(relation.Index).Type.Kind() == reflect.Slice {
+		return nil, fmt.Errorf("the %s column can't link to its related record: the %s relationship relates several records. Link a column of a relationship to one record, or drop URLToRelated", name, relation.Name)
+	}
+
+	return &bind.RelatedLink{Name: name, Model: relation.Related, Index: relation.Index}, nil
+}
+
 func (c *column[C]) computedSource(probe *bind.Probe) (source, error) {
 	if c.model != probe.Type() {
 		return source{}, fmt.Errorf("the %s column computes its value from a *%s, but the table lists %s: write its function over *%s", c.name, c.model.Name(), probe.Model(), probe.Model())
@@ -544,6 +559,8 @@ type bound struct {
 	cell func(record any) *schema.CellState
 	// Whether a function gives the cells an icon.
 	cellIcon bool
+	// What links each record's cell to its related record.
+	link *bind.RelatedLink
 	// The type of the record action that a click on the cell runs, which the resource checks it offers.
 	action reflect.Type
 	// What a write of the column's cell checks.

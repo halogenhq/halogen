@@ -188,6 +188,9 @@ type Input struct {
 	// [TreeNode] returns it, so that a save refuses a parent that is the
 	// record or sits under it.
 	TreeNode func(ctx context.Context, key any) (parent any, found bool, err error)
+	// IgnoresRecord is whether a select of the form's own model leaves the
+	// record being edited out, so that a save refuses it.
+	IgnoresRecord bool
 	// Password is whether the field masks a password, which a schema page
 	// never shows from the data that its mount gives.
 	Password bool
@@ -364,6 +367,9 @@ type Table struct {
 	// Cells are the columns whose functions give each record's cell its
 	// state, which the row carries under schema.CellStates.
 	Cells []Cell
+	// RelatedLinks are the columns whose cells link to the record that their
+	// relationship relates to each record.
+	RelatedLinks []RelatedLink
 	// ClickActions are the record actions that a click on a column's cell
 	// runs, which the resource checks it offers.
 	ClickActions []ClickAction
@@ -372,6 +378,9 @@ type Table struct {
 	RecordColor func(record any) schema.Color
 	// RecordColorModel is the model whose records RecordColor reads.
 	RecordColorModel reflect.Type
+	// RecordURL, when set, gives each record the URL that its row links to
+	// in place of the record's page, or "" for a row that isn't a link.
+	RecordURL func(record any) string
 	// ReadOnlyFor, when set, reports whether the table is read-only for the
 	// user on ctx: it offers them no action and no selection, and the panel
 	// refuses their runs of its actions.
@@ -472,13 +481,20 @@ func Columns(t reflect.Type) (nullable, text, enums []string) {
 }
 
 // For returns the table as the user on ctx sees it, with the names of the
-// columns that their VisibleFor withholds from the user and of those in
-// without, which it leaves out of its search, sorts, filters and rows. A
-// table that searches its model's engine matches as Contains does for a user
-// from whom it withholds a column of the engine's index. It is t when it
-// withholds none.
-func (t *Table) For(ctx context.Context, without ...string) (*Table, []string, error) {
-	withheld := slices.Clone(without)
+// columns that their VisibleFor withholds from the user, which it leaves out
+// of its search, sorts, filters and rows. A table that searches its model's
+// engine matches as Contains does for a user from whom it withholds a column
+// of the engine's index. It is t when it withholds none.
+func (t *Table) For(ctx context.Context) (*Table, []string, error) {
+	return t.ForClient(ctx, nil)
+}
+
+// ForClient returns the table as For does, for a client that acts as the
+// user on ctx, also without what without keeps out: its columns, what the
+// table shows of its relationships, and every computed column, whose function
+// may read one of them.
+func (t *Table) ForClient(ctx context.Context, without *KeptOut) (*Table, []string, error) {
+	withheld := t.keptOut(without)
 	for name, visible := range t.VisibleFor {
 		shown, err := visible.Allows(ctx)
 		if err != nil {
@@ -493,7 +509,8 @@ func (t *Table) For(ctx context.Context, without ...string) (*Table, []string, e
 	}
 	slices.Sort(withheld)
 	withheld = slices.Compact(withheld)
-	out := func(name string) bool { return slices.Contains(withheld, name) }
+	// A filter, a group or a sort may name a relationship's column that no column of the table shows.
+	out := func(name string) bool { return slices.Contains(withheld, name) || without.Holds(name) }
 	narrowed := *t
 	narrowed.Sortable = slices.DeleteFunc(slices.Clone(t.Sortable), out)
 	narrowed.Searchable = slices.DeleteFunc(slices.Clone(t.Searchable), func(name string) bool {
@@ -511,6 +528,9 @@ func (t *Table) For(ctx context.Context, without ...string) (*Table, []string, e
 		delete(narrowed.Individual, name)
 	}
 	narrowed.SearchRelated = slices.DeleteFunc(slices.Clone(t.SearchRelated), func(column RelatedColumn) bool {
+		if without.Holds(column.Name()) {
+			return true
+		}
 		for _, name := range withheld {
 			if related, ok := t.Related[name]; ok && related == column {
 				return true
@@ -554,6 +574,7 @@ func (t *Table) For(ctx context.Context, without ...string) (*Table, []string, e
 	narrowed.Computed = slices.DeleteFunc(slices.Clone(t.Computed), func(computed Computed) bool { return out(computed.Name) })
 	narrowed.JoinRows = slices.DeleteFunc(slices.Clone(t.JoinRows), func(column JoinRowColumn) bool { return out(column.Field.Column) })
 	narrowed.Cells = slices.DeleteFunc(slices.Clone(t.Cells), func(cell Cell) bool { return out(cell.Name) })
+	narrowed.RelatedLinks = slices.DeleteFunc(slices.Clone(t.RelatedLinks), func(link RelatedLink) bool { return out(link.Name) })
 	narrowed.Images = slices.DeleteFunc(slices.Clone(t.Images), func(image ImageColumn) bool { return out(image.Name) })
 	narrowed.Editable = maps.Clone(t.Editable)
 	narrowed.Summaries = maps.Clone(t.Summaries)
@@ -563,6 +584,24 @@ func (t *Table) For(ctx context.Context, without ...string) (*Table, []string, e
 	}
 
 	return &narrowed, withheld, nil
+}
+
+// The names of t's columns that without keeps out, and those that it names itself.
+func (t *Table) keptOut(without *KeptOut) []string {
+	if without == nil {
+		return nil
+	}
+	names := slices.Clone(without.Fields)
+	for _, column := range t.Schema.Columns {
+		if name := nameOf(schema.Component{Props: column.Props}); without.Holds(name) {
+			names = append(names, name)
+		}
+	}
+	for _, computed := range t.Computed {
+		names = append(names, computed.Name)
+	}
+
+	return names
 }
 
 // Withheld is what a table's schema leaves out for a user whom its
@@ -704,6 +743,25 @@ type Cell struct {
 	Name    string
 	State   func(record any) *schema.CellState
 	HasIcon bool
+}
+
+// RelatedLink is a column whose cells link to the record of Model that the
+// relationship at Index of the list's model relates to each record.
+type RelatedLink struct {
+	Name  string
+	Model reflect.Type
+	Index []int
+}
+
+// Related returns the record that the list loaded for record, or nil for
+// none.
+func (l RelatedLink) Related(record any) any {
+	related := reflect.ValueOf(record).Elem().FieldByIndex(l.Index)
+	if related.Kind() != reflect.Pointer || related.IsNil() {
+		return nil
+	}
+
+	return related.Interface()
 }
 
 // Editable is a column whose cells write its column through the resource's

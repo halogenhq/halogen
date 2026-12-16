@@ -11,7 +11,6 @@ related:
 prerequisites:
   - tables
 filament: Column
-roadmap: [P26]
 ---
 
 A column tells the [resource list](index.md) which value to show and how users can work with it. Choose which values everyone can read before deciding which columns to hide on smaller screens.
@@ -31,6 +30,8 @@ In `CustomerResource`, staff can search names, order customers by purchase count
 | Option | Method | Takes | Does |
 |---|---|---|---|
 | [Label](#label) | `label` | `impl Into<Label>` | Names the header. |
+| [Header help](#header_tooltip) | `header_tooltip` | `impl Into<Label>` | Adds an explanation beside the header. |
+| [Wrapped headers](#wrap_header) | `wrap_header` | None | Lets a long title span lines. |
 | [Sorting](#sortable) | `sortable` | None | Offers a sort key. |
 | [Search](#searchable) | `searchable` | None | Includes text in list search. |
 | [User visibility](#toggleable) | `toggleable` | None | Lets users hide a visible column. |
@@ -42,15 +43,13 @@ In `CustomerResource`, staff can search names, order customers by purchase count
 | [Vertical alignment](#vertical_alignment) | `vertical_alignment` | `VerticalAlignment` | Positions contents within a tall row. |
 | [Column width](#width) | `width` | a CSS width | Sets the column's width. |
 | [Remaining width](#grow) | `grow` | None | Uses spare width. |
-| [Header help](#header_tooltip) | `header_tooltip` | `impl Into<Label>` | Adds an explanation beside the header. |
-| [Wrapped headers](#wrap_header) | `wrap_header` | None | Lets a long title span lines. |
 | [Empty sort values](#sort_nulls) | `sort_nulls` | `Nulls` | Chooses where nulls sort. |
 | [Card title](#card_title-card_description-card_badge-card_meta) | `card_title` | None | Provides the card heading. |
 | [Card description](#card_title-card_description-card_badge-card_meta) | `card_description` | None | Adds supporting text. |
 | [Card badge](#card_title-card_description-card_badge-card_meta) | `card_badge` | None | Places a badge beside the title. |
 | [Card meta](#card_title-card_description-card_badge-card_meta) | `card_meta` | None | Adds a detail to the card. |
 | [Value links](#url_with) | `url_with` | `Fn(&M) -> Option<String>` | Gives a cell its own destination. |
-| [Related record links](#url_to_related) | `url_to_related` | None | Opens a related record. |
+| [Related record links](#url_to_related) | `url_to_related` | None | Opens the related record's page. |
 
 Check the individual column reference for the search, sorting and linking options it supports.
 
@@ -200,23 +199,45 @@ Any explicit role switches the card to explicit placement. A column hidden in th
 
 ## Links
 
+A click on a cell opens its row's page. A column with a link of its own sends the click elsewhere. With both setters on one column, the last one applies.
+
 ### Value links [#url_with]
 
 Use `url_with` on the email column to open a message addressed to the customer. The closure takes a `&Customer` and returns an optional URL for that cell.
 
-::include[../../../rust/examples/shop/samples/roadmap/tables/column-basics.rs#tables/column-basics/18]
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/18]
 
-Halogen checks the URL scheme. Returning `None` leaves the row's normal navigation in effect. Use `open_url_in_new_tab()` to open the destination in a separate tab.
+The closure runs on the server for each row of the page. Halogen checks the URL's scheme, and a `None` or an unsafe URL leaves the row's link in effect. Use `open_url_in_new_tab()` to open the destination in a separate tab.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.url_with)
 
 ### Related record links [#url_to_related]
 
-On the orders table, give `url_to_related()` a relationship column. The customer's name links to the authorized customer page. If the user has no permitted destination, the name stays plain text.
+On the orders table, call `url_to_related()` on the [relationship column](relationship-columns.md#textcolumnrelationship) that shows the customer's name. Each name opens the customer it belongs to.
 
-::include[../../../rust/examples/shop/samples/roadmap/tables/column-basics.rs#tables/column-basics/19]
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/19]
 
-[Relationship values](relationship-columns.md#textcolumnrelationship)
+The related model's resource decides the destination for each record:
+
+| The user's access to the related record | The cell opens |
+|---|---|
+| The policy's `view` allows it | Its View page |
+| `view` denies it or the policy has none, and `update` allows it | Its Edit page |
+| Neither allows it, or the resource's query leaves it out | The row's page, as a cell without a link |
+
+Shop's `CustomerPolicy` has no `view`, so a customer's name opens the Edit page. The URL carries the related resource's [route key](../resources/labels-and-urls.md): a link to an order ends in its number. A guest gets no link.
+
+Each linked column adds one query to the page of records, which reads the related records for their policy. A `#[belongs_to]` relation's foreign key must hold the related record's primary key.
+
+The panel refuses to boot when the relation holds several records, as an order's items do:
+
+```text
+OrderResource can't link `items__quantity` to its related record: `items` relates several records. Link a column of a relation to one record, or drop `url_to_related()`
+```
+
+It also refuses a related model without a resource of its own in the panel. A [nested resource](../resources/nested-resources.md) doesn't count, since its URL needs a parent that the cell doesn't name. Link such a cell with [`url_with`](#url_with).
+
+[API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.url_to_related)
 
 ## Testing
 
@@ -224,10 +245,11 @@ The test imports `app::admin::resources::CustomerResource`. It requests the list
 
 ::include[../../../rust/examples/shop/docs/tables-columns/tests/samples/column_basics.rs#tables/column-basics/20]{meta='title="tests/tables.rs"'}
 
-For **Spent**, also request the list as staff. Check that both the schema and the records omit the restricted total. [Test tables](../testing/tables.md) covers the assertions.
+For **Spent**, also request the list as staff. Check that both the schema and the records omit the restricted total. For a linked cell, compare `records.data.0.$cells.customer__name.url` with `equals`, and check with `missing` that a user without access gets none. [Test tables](../testing/tables.md) covers the assertions.
 
 ## See also
 
 - How-to: [Lay out a table on every screen](layout.md)
 - Explanation: [Tables, queries and filters](index.md)
+- Reference: [Relationship and aggregate columns](relationship-columns.md)
 - Testing: [Test tables](../testing/tables.md)

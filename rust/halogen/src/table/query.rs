@@ -50,6 +50,15 @@ impl TableSpec {
         columns.chain(entries).collect()
     }
 
+    // Those whose cells link their related record, whether a user sees them or not.
+    pub(crate) fn related_link_columns(&self) -> impl Iterator<Item = &'static str> {
+        self.columns
+            .iter()
+            .map(|column| column.column())
+            .filter(|column| column.links_related())
+            .map(Column::name)
+    }
+
     /// The columns the table shows.
     pub fn iter_columns(&self) -> impl Iterator<Item = &Column> {
         self.shown_columns().map(|column| column.column())
@@ -73,6 +82,12 @@ impl TableSpec {
         self.foreign_keys
             .iter()
             .any(|&(name, foreign_key)| name == relation && self.is_withheld(foreign_key))
+    }
+
+    // Whether the table withholds `column`, a column of the model's, or of the record that `relation` relates, which
+    // leaves with a foreign key that `withholding` keeps out.
+    pub(crate) fn withholds_searched(&self, column: &str, relation: Option<&str>) -> bool {
+        self.is_withheld(column) || relation.is_some_and(|relation| self.withheld_relations.contains(&relation))
     }
 
     pub(super) fn shown_filters(&self) -> impl Iterator<Item = &Arc<dyn FilterSpec>> {
@@ -321,6 +336,10 @@ impl TableSpec {
                     .relation()
                     .is_some_and(|relation| self.is_relation_withheld(relation))
         })
+    }
+
+    pub(crate) fn groups_schema(&self) -> Vec<schema::TableGroup> {
+        self.shown_groups().map(GroupSpec::to_schema).collect()
     }
 
     fn query_group(&self, query: &TableQuery) -> Option<(&GroupSpec, bool)> {

@@ -2,9 +2,10 @@
 //! with one report of every problem. Each fixture is a resource of this test: an empty label, a slug
 //! that the panel has, nullable cursor sorts, a lazily loaded list that scrolls
 //! infinitely, a modal relationship select that the form doesn't have, a rule on a column that the
-//! form doesn't have, a relationship select of a column that no relation holds its key in, two
-//! actions of one page on one key binding, actions placed where they can't run, and a component
-//! that no asset module lists.
+//! form doesn't have, a relationship select of a column that no relation holds its key in, links to
+//! one of several related records and to a record that the panel has no resource for, two actions of
+//! one page on one key binding, actions placed where they can't run, and a component that no asset
+//! module lists.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -13,7 +14,7 @@ use app::admin::components::MapPicker;
 use app::admin::pages::CalendarPage;
 use app::admin::panel;
 use app::admin::resources::{IssueResource, PostResource, SubscriberResource};
-use app::models::{Category, CategoryPolicy, Post, PostPolicy, User};
+use app::models::{Category, CategoryPolicy, Post, PostPolicy, Tag, User};
 use app::write::Write;
 use halogen::action::{Actions, BulkActions, DeleteAction, EditAction};
 use halogen::auth::social::Provider;
@@ -157,7 +158,8 @@ impl halogen::ResourceHooks for RuledCategoryResource {
     }
 }
 
-/// Chooses a staff member for a post's fee, an amount rather than any relation's key.
+/// Chooses a staff member for a post's fee, an amount rather than any relation's key, and links a post
+/// to its tags and to its author.
 #[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "paid-posts")]
 impl halogen::ResourceHooks for PaidPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
@@ -165,7 +167,11 @@ impl halogen::ResourceHooks for PaidPostResource {
     }
 
     fn table(table: Table<Post>) -> Table<Post> {
-        table.columns((TextColumn::new(Post::title),))
+        table.columns((
+            TextColumn::new(Post::title),
+            TextColumn::relationship(Post::tags, Tag::handle).url_to_related(),
+            TextColumn::relationship(Post::user, User::name).url_to_related(),
+        ))
     }
 }
 
@@ -249,9 +255,14 @@ fn every_misuse_fails_the_boot_in_one_report() {
 - PaidPostResource's relationship select of `fee` writes a related record's key in a column that no \
          `#[belongs_to]` relation of Post holds its key in: choose the relation's foreign key, as in \
          `Select::relationship(Post::user_id, User::name)`
+- PaidPostResource can't link `tags__handle` to its related record: `tags` relates several records. Link a column \
+         of a relation to one record, or drop `url_to_related()`
 - AssignedCategoryResource's form has no relationship select of the same column and title as the action \
          `assign-category`'s `user_id`: an action's relationship select chooses among the records that the form's does
 - UploadsResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another
+- the `paid-posts` resource can't link `user__name` to its related record: the panel has no resource for its model, \
+         or only one nested under a parent record. Add the model's resource, whose policy decides the page that the \
+         cell opens, or drop `url_to_related()`
 - the `paid-posts` resource's `fee` relates to a model that the panel has no resource for: add that model's \
          resource, whose query scope and policy bound the records it offers and writes"
     );

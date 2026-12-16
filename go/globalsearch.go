@@ -236,7 +236,9 @@ func (r *resource) searchGlobally(ctx context.Context, text string) ([]GlobalSea
 	s := &r.search
 	searched := *list
 	searched.Searchable = slices.DeleteFunc(slices.Clone(s.columns), func(name string) bool { return slices.Contains(hidden, name) })
-	searched.SearchRelated = slices.DeleteFunc(slices.Clone(s.related), func(c bind.RelatedColumn) bool { return slices.Contains(hidden, c.Relation+"__"+c.Column) })
+	searched.SearchRelated = slices.DeleteFunc(slices.Clone(s.related), func(c bind.RelatedColumn) bool {
+		return slices.Contains(hidden, c.Name()) || r.keptOut(ctx).Holds(c.Name())
+	})
 	if len(searched.Searchable)+len(searched.SearchRelated) == 0 {
 		return nil, nil
 	}
@@ -284,30 +286,8 @@ func (r *resource) searchGlobally(ctx context.Context, text string) ([]GlobalSea
 }
 
 func (r *resource) searchResult(ctx context.Context, record any) (*GlobalSearchResult, error) {
-	verb := "edit"
-	if r.policy.view != nil && !r.simple {
-		allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
-		if err != nil {
-			return nil, err
-		}
-		if allowed {
-			verb = "show"
-		}
-	}
-	if verb == "edit" {
-		if r.withoutEdit {
-			return nil, nil
-		}
-		if ok, err := isAllowed(r.authorize(ctx, schema.RecordAbilityUpdate, record)); !ok {
-			return nil, err
-		}
-	}
-	key, err := r.routeKeyOf(record)
-	if err != nil {
-		return nil, err
-	}
-	location, err := pageURL(ctx, r, verb, key)
-	if err != nil {
+	location, err := r.openURL(ctx, record)
+	if err != nil || location == "" {
 		return nil, err
 	}
 	s := &r.search

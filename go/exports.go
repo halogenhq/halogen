@@ -113,6 +113,9 @@ func (r *resource) storeExport(p *panel, req *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if most := r.list.Schema.MaxSelectableRecords; int64(len(body.Keys)) > most || int64(len(body.Except)) > most {
+		return web.Abort(http.StatusUnprocessableEntity)
+	}
 	at, listQuery := r.originAt(req, p), body.Query
 	if at.Relation != "" {
 		body.Query = namespacedQuery(body.Query, at.Relation)
@@ -224,21 +227,7 @@ func (r *resource) userSheet(ctx context.Context) (bind.Sheet, error) {
 }
 
 func (r *resource) exportKeys(ctx context.Context, body exportRequest, limit int) ([]any, error) {
-	table, err := r.tableFor(ctx)
-	if err != nil {
-		return nil, err
-	}
-	list := table.list
-	query := table.sorted(bind.ParseQuery(body.Query, list))
-	filtered := r.aggregateQueries(ctx, list.Aggregates)
-	scoped := r.trashScope(ctx, query)
-	if body.Keys != nil {
-		scoped = scoped.WhereIn(r.routeKey, body.Keys)
-	}
-	if len(body.Except) > 0 {
-		scoped = scoped.WhereNotIn(r.routeKey, body.Except)
-	}
-	listing, err := bind.List(ctx, scoped, list, query, r.keyColumn, filtered)
+	listing, err := r.exportListing(ctx, body)
 	if err != nil {
 		return nil, err
 	}
@@ -246,9 +235,33 @@ func (r *resource) exportKeys(ctx context.Context, body exportRequest, limit int
 	return listing.Keys(ctx, limit)
 }
 
-func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, keys []any) iter.Seq2[[]bind.ExportCell, error] {
+func (r *resource) exportListing(ctx context.Context, body exportRequest) (bind.Listing, error) {
+	table, err := r.tableFor(ctx)
+	if err != nil {
+		return bind.Listing{}, err
+	}
+	list := table.list
+	query := table.sorted(bind.ParseQuery(body.Query, list))
+	scoped := r.trashScope(ctx, query)
+	if body.Keys != nil {
+		scoped = scoped.WhereIn(r.routeKey, body.Keys)
+	}
+	if len(body.Except) > 0 {
+		scoped = scoped.WhereNotIn(r.routeKey, body.Except)
+	}
+
+	return bind.List(ctx, scoped, list, query, r.keyColumn, r.aggregateQueries(ctx, list.Aggregates))
+}
+
+// A record that left the list since its key was read, as one deleted or out of the export's filters, is left out.
+func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, body exportRequest, keys []any) iter.Seq2[[]bind.ExportCell, error] {
 	return func(yield func([]bind.ExportCell, error) bool) {
 		table, err := r.tableFor(ctx)
+		if err != nil {
+			yield(nil, err)
+			return
+		}
+		listing, err := r.exportListing(ctx, body)
 		if err != nil {
 			yield(nil, err)
 			return
@@ -256,15 +269,18 @@ func (r *resource) exportRows(ctx context.Context, sheet bind.Sheet, keys []any)
 		list := table.list
 		names := sheet.Names()
 		zone := i18n.Timezone(ctx)
-		for chunk := range slices.Chunk(keys, exportChunk) {
-			builder := r.scoped(ctx).WhereIn(r.keyColumn, chunk)
-			if relations := slices.Compact(slices.Sorted(slices.Values(append(list.Relations(), r.export.Relations...)))); len(relations) > 0 {
-				builder = builder.With(relations...)
+		aggregates := slices.Concat(list.Aggregates, r.export.Aggregates)
+		filtered := r.aggregateQueries(ctx, aggregates)
+		matching := bind.WithAggregates(listing.Matching(), r.export.Aggregates, filtered)
+		loaded := list.Relations()
+		for _, relation := range r.export.Relations {
+			if !slices.Contains(loaded, relation) {
+				loaded = append(loaded, relation)
+				matching = matching.With(relation)
 			}
-			aggregates := slices.Concat(list.Aggregates, r.export.Aggregates)
-			filtered := r.aggregateQueries(ctx, aggregates)
-			builder = bind.WithAggregates(builder, aggregates, filtered)
-			records, err := builder.Get(ctx)
+		}
+		for chunk := range slices.Chunk(keys, exportChunk) {
+			records, err := matching.WhereIn(r.keyColumn, chunk).Get(ctx)
 			if err != nil {
 				yield(nil, err)
 				return
@@ -361,7 +377,7 @@ func (r *resource) streamExport(p *panel, req *web.Request) *web.Response {
 	return web.StreamDownload(pending.Origin.fileName(r.labels.Slug)+"."+format.Extension(), func(w io.Writer) error {
 		ctx, cancel := context.WithTimeout(req, r.export.Timeout)
 		defer cancel()
-		return format.Write(w, headers, protected, r.exportRows(ctx, sheet, keys))
+		return format.Write(w, headers, protected, r.exportRows(ctx, sheet, pending.Request, keys))
 	}).WithHeader("Content-Type", format.ContentType())
 }
 
@@ -622,7 +638,7 @@ func (r *resource) writeExportRange(ctx context.Context, p *panel, export *queue
 		plain[i] = keyOf(key)
 	}
 	var part bytes.Buffer
-	for cells, err := range r.exportRows(ctx, sheet, plain) {
+	for cells, err := range r.exportRows(ctx, sheet, export.Request, plain) {
 		if err != nil {
 			return err
 		}

@@ -2,9 +2,12 @@ package comments
 
 import (
 	"encoding/json/v2"
+	"net/url"
+	"reflect"
 	"testing"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/admin/widgets"
 	"demo/models"
@@ -68,6 +71,40 @@ func TestTheDashboardsPendingCommentsOfferTheQueuesActions(t *testing.T) {
 	}
 	if len(pending.RecordActions) == 0 {
 		t.Error("the widget's rows offer no action")
+	}
+}
+
+func TestTheDashboardsPendingCommentsTurnTheirPagesByCursor(t *testing.T) {
+	client := tests.New(t)
+	moderator := tests.As(t, client, models.RoleModerator)
+	first := halogentest.TableWidgetData[widgets.PendingComments](t, moderator.Get("/admin/forge/audience").AssertOK()).Records.Cursor
+	if first == nil || first.NextCursor == nil || first.PrevCursor != nil {
+		t.Fatalf("the widget's first page is %+v", first)
+	}
+
+	// The cursor is the widget's own, beside the dashboard's other tables.
+	turn := func(cursor string) *schema.CursorPaginator {
+		t.Helper()
+		query := url.Values{"pending-comments[cursor]": {cursor}}
+		page := moderator.Get("/admin/forge/audience?" + query.Encode()).AssertOK()
+
+		return halogentest.TableWidgetData[widgets.PendingComments](t, page).Records.Cursor
+	}
+	second := turn(*first.NextCursor)
+	if second == nil || second.PrevCursor == nil || len(second.Data) == 0 {
+		t.Fatalf("the widget's second page is %+v", second)
+	}
+	seen := map[string]bool{}
+	for _, row := range first.Data {
+		seen[string(row["id"])] = true
+	}
+	for _, row := range second.Data {
+		if seen[string(row["id"])] {
+			t.Errorf("the second page repeats the comment %s", row["id"])
+		}
+	}
+	if back := turn(*second.PrevCursor); back == nil || !reflect.DeepEqual(back.Data, first.Data) {
+		t.Error("the previous cursor doesn't lead back to the first page")
 	}
 }
 

@@ -783,21 +783,24 @@ func (r *resource) chosen(ctx context.Context, field bind.Input, record any) (va
 	if err != nil || record == nil {
 		return rule, err
 	}
+	ignored := ""
+	if field.TreeNode != nil || field.IgnoresRecord {
+		key, err := model.RouteKey(record, r.keyColumn)
+		if err != nil {
+			return nil, err
+		}
+		ignored = keyText(reflect.ValueOf(key))
+	}
 	switch rule := rule.(type) {
 	case chosenKeysRule:
 		if attributes, err := r.editAttributes(record); err == nil {
 			_ = json.Unmarshal(attributes[field.Field.Column], &rule.linked)
 		}
+		rule.ignored = ignored
 		return rule, nil
 	case chosenRule:
 		rule.stored = keyText(reflect.ValueOf(record).Elem().FieldByIndex(field.Field.Index))
-		if field.TreeNode != nil {
-			key, err := model.RouteKey(record, r.keyColumn)
-			if err != nil {
-				return nil, err
-			}
-			rule.tree, rule.record = field.TreeNode, keyText(reflect.ValueOf(key))
-		}
+		rule.tree, rule.ignored = field.TreeNode, ignored
 		return rule, nil
 	}
 
@@ -810,7 +813,8 @@ type chosenRule struct {
 	stored  string
 	held    func() ([]string, error)
 	tree    func(ctx context.Context, key any) (any, bool, error)
-	record  string
+	// The key of the record being edited, which the field leaves out.
+	ignored string
 }
 
 // Validate fails with the exists rule's message on a record that the user
@@ -826,12 +830,15 @@ func (c chosenRule) Validate(ctx context.Context, field validation.Field) error 
 			return err
 		}
 	}
+	if c.ignored != "" && fmt.Sprint(key) == c.ignored {
+		return &validation.Failure{Rule: "exists"}
+	}
 	allowed, err := reaches(ctx, c.related, c.holds, []any{key})
 	if err != nil {
 		return err
 	}
 	if allowed && c.tree != nil {
-		nested, err := nestsUnder(ctx, c.tree, key, c.record)
+		nested, err := nestsUnder(ctx, c.tree, key, c.ignored)
 		if err != nil {
 			return err
 		}
@@ -890,6 +897,7 @@ type chosenKeysRule struct {
 	holds   func(ctx context.Context, base rows.Rows, keys []any) (bool, error)
 	link    *bind.Link
 	linked  []string
+	ignored string
 }
 
 // Validate fails with the exists rule's message when a key that the record
@@ -905,6 +913,9 @@ func (c chosenKeysRule) Validate(ctx context.Context, field validation.Field) er
 	}
 	if len(added) == 0 {
 		return nil
+	}
+	if c.ignored != "" && slices.Contains(added, c.ignored) {
+		return &validation.Failure{Rule: "exists"}
 	}
 	typed, err := c.link.Keys(added)
 	if err != nil {

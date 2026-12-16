@@ -1,8 +1,9 @@
 //! What the posts' pages ask the database for: a partial reload of the list, such as the bell's,
 //! the sidebar's badges' or the weekly chart's, runs only its own prop's queries, a visit from a
 //! page that has the sidebar and the same schema sends neither again, though the list reads its
-//! filters' related records on each visit, and the list and its file read their authors' and
-//! sections' names alone, through the posts' relations.
+//! filters' related records on each visit, the list reads its authors once for the pages that their
+//! names link to, and its file reads the authors' and sections' names alone, through the posts'
+//! relations.
 
 use std::sync::{Arc, Mutex};
 
@@ -297,7 +298,9 @@ async fn a_visit_between_the_posts_pages_sends_the_schema_and_the_sidebar_once(
 }
 
 #[laravel::test]
-async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Application) -> laravel::Result<()> {
+async fn the_list_reads_its_authors_once_for_their_links_and_its_file_their_names_alone(
+    app: Application,
+) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let news = Category::create()
@@ -312,7 +315,7 @@ async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Ap
             .await?;
     }
     // Each name comes through the post's relation as the one value of an aggregate, so that no
-    // author's password or token leaves the database for a list that shows their name.
+    // author's password or token leaves the database for a file that holds their name.
     let titles = |queries: &[String], table: &str| -> usize {
         queries
             .iter()
@@ -355,7 +358,12 @@ async fn the_list_and_its_file_read_the_authors_and_sections_names_alone(app: Ap
         .filter(|sql| names(sql, "categories") && sql.contains(" in ("))
         .count();
     assert_eq!(sections, 1, "one query labels the page's sections: {queries:#?}");
-    assert_eq!(whole_users(&queries), Vec::<String>::new());
+    // The staff's policy reads each author whom a name links to.
+    assert_eq!(
+        whole_users(&queries).len(),
+        1,
+        "one query links the page's authors: {queries:#?}"
+    );
 
     let file = by_author.export_rows::<PostResource>(&editor).await?;
     let author = file[0]

@@ -79,6 +79,9 @@ func (p *panel) routes(route *routing.Router) {
 			Notify: func(ctx context.Context, toast schema.Notification) { (&Notification{toast: toast}).send(ctx) },
 		})
 		p.extensionRoutes(open, member)
+		// Laravel counts each member of each item of a list as a field. A list has a cap of its own, and the
+		// body's size still bounds the request.
+		member = member.Limits(web.Limits{Fields: web.NoLimit})
 		p.accountRoutes(route, member)
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")

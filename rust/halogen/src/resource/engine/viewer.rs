@@ -64,6 +64,10 @@ pub trait Viewer: Send + Sync {
     /// Labels the cells of `table`'s relationship selects in a page of `records`.
     fn label_related_cells<'a>(&'a self, table: &'a TableSpec, records: &'a mut Value) -> BoxFuture<'a, ()>;
 
+    /// For each of `keys`, JSON values of the key of the model `model`, the URL of the page of its
+    /// record that they may open, through the model's resource in the panel. None for a guest.
+    fn record_links<'a>(&'a self, model: TypeId, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>>;
+
     /// What `table`'s row expansion shows them of `record`.
     fn expansion_states<'a>(
         &'a self,
@@ -97,6 +101,19 @@ impl<U: PanelUser> Viewer for Option<&U> {
 
     fn label_related_cells<'a>(&'a self, table: &'a TableSpec, records: &'a mut Value) -> BoxFuture<'a, ()> {
         Box::pin(label_related_cells(table, *self, records))
+    }
+
+    fn record_links<'a>(&'a self, model: TypeId, keys: &'a [Value]) -> BoxFuture<'a, Vec<Option<String>>> {
+        Box::pin(async move {
+            let Some(user) = *self else {
+                return Ok(vec![None; keys.len()]);
+            };
+            let panel = crate::panel::current::<U>().await?;
+            match panel.unnested_resource_of(model) {
+                Some(related) => related.reads().record_links(user, keys).await,
+                None => Ok(vec![None; keys.len()]),
+            }
+        })
     }
 
     fn expansion_states<'a>(

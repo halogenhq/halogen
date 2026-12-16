@@ -17,8 +17,8 @@ import (
 
 // StoreResource is a resource over the records that a store keeps, which
 // NewStoreResource returns. Its setters are a model's resource's that a
-// store serves: its pages, form, table, infolist, policy, actions, hooks,
-// navigation and labels. What reads a model's table, such as a query scope,
+// store serves: its pages, form, table, infolist, policy, actions, what it
+// opens to the HTTP API and the MCP server, hooks, navigation and labels. What reads a model's table, such as a query scope,
 // soft deletes, global search, relation managers, exports and imports,
 // tenant ownership, reordering, a parent resource, resource widgets and a
 // version column, is no setter of it.
@@ -176,6 +176,23 @@ func (s *StoreResource[R, U]) RequiresTenantSubscription() *StoreResource[R, U] 
 // tenant's subscription, as [Resource.WithoutTenantSubscription] does.
 func (s *StoreResource[R, U]) WithoutTenantSubscription() *StoreResource[R, U] {
 	s.resource.WithoutTenantSubscription()
+
+	return s
+}
+
+// API sets what the resource opens to the scripts of a panel with an HTTP
+// API, as [Resource.API] does. The store finds, writes and deletes each
+// record as it does for the panel's pages.
+func (s *StoreResource[R, U]) API[A APIAccess](access func(p *R) A) *StoreResource[R, U] {
+	s.resource.API(access)
+
+	return s
+}
+
+// MCP sets what the resource opens to the AI clients of a panel with an MCP
+// server, as [Resource.MCP] does.
+func (s *StoreResource[R, U]) MCP[A MCPAccess](access func(p *R) A) *StoreResource[R, U] {
+	s.resource.MCP(access)
 
 	return s
 }

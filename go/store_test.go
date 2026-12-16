@@ -16,8 +16,10 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/mcp"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
@@ -103,6 +105,24 @@ func TestAStoreResourceRefusesPagesAndActionsThatItsStoreCantServe(t *testing.T)
 		"it has an Edit page, which its store halogen_test.listedClippings can't serve: the store has no Update method, of StoreUpdater",
 		"it has a delete action, which its store halogen_test.listedClippings can't serve: the store has no Delete method, of StoreDeleter",
 		"the source cannot sort by note",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}
+
+func TestAStoreResourcesAccessOpensOnlyWhatItRuns(t *testing.T) {
+	message := boot(t, scripted().Resources(halogen.NewStoreResource[clipping, user](listedClippings{}, func(c *clipping) *string { return &c.Name }).
+		Policy(halogen.Policy[clipping, user]{ViewAny: func() auth.Ability[user] { return everyone() }}).
+		WithoutCreatePage().WithoutEditPage().WithoutViewPage().RecordActions().EditHeaderActions().
+		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Sortable()) }).
+		API(func(*clipping) *api.Access { return api.NewReadAccess().Delete().BulkAction[action.DeleteBulkAction]() }).
+		MCP(func(*clipping) *mcp.Access { return mcp.NewReadAccess().Action[renote]() })))
+	for _, want := range []string{
+		"its API access opens the delete bulk action, which the resource doesn't run: show it in its ToolbarActions",
+		"its API access opens deleting a record, which the resource doesn't run",
+		"its MCP access opens the renote action, which the resource doesn't run",
 	} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)

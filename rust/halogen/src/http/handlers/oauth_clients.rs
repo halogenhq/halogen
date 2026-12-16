@@ -6,6 +6,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::oauth_consents::server;
+use super::oauth_tokens::parsed;
 use crate::ai::oauth::{OauthClientRow, OauthError, has_redirect_uris, host_of, https_only};
 use crate::{Panel, PanelId, PanelUser};
 
@@ -23,12 +24,17 @@ struct Registration {
 
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
-    request: Request,
+    request: laravel::Result<Request>,
 ) -> laravel::Result<Response> {
     let (_, oauth) = server(&panel)?;
+    let malformed = OauthError::new("invalid_client_metadata", "the body isn't a client's JSON metadata");
+    let request = match parsed(request, malformed.clone())? {
+        Ok(request) => request,
+        Err(error) => return Ok(error.into_response()),
+    };
     let registration: Registration = match request.content().map(|body| serde_json::from_slice(body)) {
         Some(Ok(registration)) => registration,
-        _ => return Ok(invalid_metadata("the body isn't a client's JSON metadata")),
+        _ => return Ok(malformed.into_response()),
     };
     if !has_redirect_uris(&registration.redirect_uris) {
         return Ok(OauthError::new(

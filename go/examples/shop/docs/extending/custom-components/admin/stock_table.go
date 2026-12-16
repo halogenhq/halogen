@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"fmt"
+
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -13,12 +15,15 @@ import (
 // StockTable draws each product's stock as a bar at the end of its cell.
 func StockTable(p *models.Product) *table.Table {
 	return table.New(
-		table.NewTextColumn(&p.Name).Description(&p.SKU).Searchable(),
+		table.NewTextColumn(&p.Name).Searchable(),
 		StockLevel(&p.Stock).
 			Label("Stock").
 			Sortable().
 			Alignment(schema.AlignmentEnd).
-			HeaderTooltip("Units on the shelf"),
+			Description(&p.SKU).
+			TooltipFunc(func(p *models.Product) string {
+				return fmt.Sprintf("%d units on the shelf", p.Stock)
+			}),
 	)
 }
 

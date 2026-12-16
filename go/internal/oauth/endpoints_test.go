@@ -25,9 +25,9 @@ func endpoints(t *testing.T) *laraveltest.Client {
 	}
 
 	return laraveltest.New(t, laravel.Options{Routes: laravel.Routes{Bare: func(route *routing.Router, _ *config.Config) {
-		route.Post("/oauth/token", e.Token)
-		route.Post("/oauth/revoke", e.Revoke)
-		route.Post("/oauth/register", e.Register)
+		route.Post("/oauth/token", e.Token).Middleware(ReadForm)
+		route.Post("/oauth/revoke", e.Revoke).Middleware(ReadForm)
+		route.Post("/oauth/register", e.Register).Middleware(ReadMetadata)
 	}}})
 }
 
@@ -77,6 +77,8 @@ func TestARegistrationTakesOnlyWhatThePanelServes(t *testing.T) {
 	} {
 		assertRefuses(t, client.PostJSON("/oauth/register", refused.body), 400, refused.code, refused.description)
 	}
+	assertRefuses(t, client.PostBody("/oauth/register", "application/json", []byte(`{"redirect_uris":`)),
+		400, "invalid_client_metadata", "the body isn't a client's JSON metadata")
 }
 
 func TestARedirectURIIsHTTPSOrLoopback(t *testing.T) {
