@@ -27,6 +27,7 @@ Before you write against Laravel for Go, read its guide for the version that the
 | What the panels of one application share | `internal/registry`: the panels, their places, the plugins they installed and the stores they registered |
 | Tenants | `tenancy*.go`, with package `tenancy` for what a host implements |
 | The rest, a file each | Global search, the activity log, discussions, collaboration, notifications, saved views, exports, imports, broadcasting, the doctor |
+| Programs that act as a user | `ai_access.go`, the panel's and the resources' settings and what keeps them from booting; `ai_server.go`, the routes and a request's credential; `ai_operations.go`, the scopes and the limits; `ai_account.go` and `oauth_consent.go`, with `internal/oauth`, the users' tokens and consents; `exposed*.go`, the records, runs and schemas that both interfaces open; `api_*.go`, the HTTP API; `mcp_*.go`, the MCP server's tools. What a host configures is packages `ai`, `api` and `mcp` |
 | The development server | `development.go`, what a coding agent reads of a panel; `internal/development`, its types and the hook that hands them over; `internal/devmcp`, the tools and the docs search; `internal/devmcp/stdio`, the MCP SDK; `console/mcp.go`, the command |
 
 The builders are `form`, `table`, `entries`, `action`, `widgets`, `export`, `imports` and `navigation`. None imports the root package. What a builder declares is bound to a type of `internal/bind`, which the root package reads, so the panel never imports a builder to know what it built. A builder names a wire value through `schema` (D71).
@@ -208,10 +209,19 @@ All three answer through `bundle.File`, and `conformance/http/assets/` holds wha
 
 `halogen:mcp` has the build tag `halogen_dev_mcp`, so an application links neither the MCP SDK nor the embedded docs without it:
 
-- Only `console/mcp.go` and `internal/devmcp/stdio` import the SDK. The test kit's `NewDevMCP` calls the tools without it.
+- Of the server, only `console/mcp.go` and `internal/devmcp/stdio` import the SDK. The test kit's `NewDevMCP` calls the tools without it.
 - The root package imports `internal/development` alone, and hands it the panels through its hooks.
 - The tools' names, schemas and messages are `conformance/dev-mcp`'s, the same in Rust.
 - `internal/redaction` takes out of an answer what it takes out of a schema snapshot.
+
+### The panel's MCP server
+
+An application links the SDK for its panel's server once it imports package `mcp`, whose `New` hands the panel `internal/mcpserver`:
+
+- `internal/mcpserver` is the transport and the only code of the server that imports the SDK. `internal/mcpwire` is what passes between it and the panel: a call, its answers and a task.
+- A tool of `mcp_*.go` reads through `exposed*.go` and writes through the pages' own handlers, with a request of their shape. It checks the access, the credential's scope and the policy before either, and holds no query or write of its own.
+- A refusal that the client's model can act on is a `toolError`, and the tools' names, schemas and codes are `docs/shared/mcp-tools.md`'s, the same in Rust.
+- `halogentest.NewMCP` calls the server through the panel's routes.
 
 ### The asset version
 
