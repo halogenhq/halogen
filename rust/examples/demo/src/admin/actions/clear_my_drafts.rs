@@ -1,4 +1,4 @@
-use halogen::action::UserMenuAction;
+use halogen::action::PanelAction;
 use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
 use laravel::db;
@@ -10,7 +10,7 @@ use crate::models::{Post, PostPolicy, Publication, User};
 #[derive(Action)]
 pub struct ClearMyDrafts;
 
-impl UserMenuAction<User> for ClearMyDrafts {
+impl PanelAction<User> for ClearMyDrafts {
     type Input = ();
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {

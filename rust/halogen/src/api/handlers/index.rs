@@ -10,6 +10,7 @@ use crate::api::problem;
 use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
 use crate::resource::exposed::ListRequest;
+use crate::schema::RecordPage;
 
 // An error names the query's parameter, since no JSON Pointer locates a query string.
 pub(crate) async fn index<U: PanelUser>(
@@ -25,15 +26,14 @@ pub(crate) async fn index<U: PanelUser>(
         Err(error) if error.is::<InvalidInput>() => return problem::invalid_query(&error),
         Err(error) => return Err(error),
     };
-    let mut body = records.page;
-    if let Value::Object(page) = &mut body {
-        if let Some(groups) = records.groups {
-            page.insert("groups".to_owned(), serde_json::to_value(groups)?);
-        }
-        if let Some(summaries) = records.summaries {
-            page.insert("summaries".to_owned(), serde_json::to_value(summaries)?);
-        }
-    }
+    let Value::Object(page) = records.page else {
+        return Err(laravel::Error::msg("a page of records isn't a paginator"));
+    };
+    let body = RecordPage {
+        page,
+        groups: records.groups,
+        summaries: records.summaries,
+    };
     Ok(([(header::CACHE_CONTROL, "private, no-cache")], Json(body)).into_response())
 }
 

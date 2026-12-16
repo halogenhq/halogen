@@ -40,6 +40,13 @@ pub trait EntrySpec: Send + Sync + 'static {
         Box::pin(async { Ok(()) })
     }
 
+    /// Whether the entry shows, under `name`, a state that a closure computes from the record rather
+    /// than a column's value.
+    fn computes(&self, name: &str) -> bool {
+        let base = self.base();
+        base.name() == name && base.state.is_some() && self.relation().is_none()
+    }
+
     /// Gives a relationship entry the name and the values of its relation.
     fn bind(&mut self, relations: &[EntryRelationSpec]) {
         let _ = relations;

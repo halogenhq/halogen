@@ -292,10 +292,9 @@ type MenuItem struct {
 	bound bind.MenuItem
 }
 
-// MenuAction is an action of the user menu, as action.NewUserMenuAction
-// returns it.
-type MenuAction interface {
-	BindMenuAction(target bind.ActionTarget) (*bind.Action, error)
+// PanelAction is an action of the panel, as action.NewPanelAction returns it.
+type PanelAction interface {
+	BindPanelAction(target bind.ActionTarget) (*bind.Action, error)
 }
 
 // NewMenuItem returns the user menu's link labeled label, words or a
@@ -312,8 +311,8 @@ func NewMenuItem[T i18n.Words](label T) *MenuItem {
 // it, and its Authorize, beside the item's VisibleFor, decides who sees
 // it:
 //
-//	navigation.NewActionMenuItem(action.NewUserMenuAction(ClearMyDrafts{}))
-func NewActionMenuItem(action MenuAction) *MenuItem {
+//	navigation.NewActionMenuItem(action.NewPanelAction(ClearMyDrafts{}))
+func NewActionMenuItem(action PanelAction) *MenuItem {
 	return &MenuItem{bound: bind.MenuItem{Action: action}}
 }
 

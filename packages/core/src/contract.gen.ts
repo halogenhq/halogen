@@ -1,4 +1,121 @@
 /**
+ * Where a queued run is.
+ *
+ * This interface was referenced by `HalogenContractV1HTTPAPI`'s JSON-Schema
+ * via the `definition` "RunState".
+ */
+export type RunState = 'queued' | 'finished' | 'cancelled';
+
+/**
+ * The success bodies of the panel's HTTP API. Its errors are the `Problem` of the errors file, a record is the resource's own JSON, and a search answers a list of `GlobalSearchResultGroup`.
+ */
+export interface HalogenContractV1HTTPAPI {
+    [k: string]: unknown;
+}
+/**
+ * The body of the `202` to an action that the queue runs, whose `Location` header holds the same URL.
+ *
+ * This interface was referenced by `HalogenContractV1HTTPAPI`'s JSON-Schema
+ * via the `definition` "AcceptedRun".
+ */
+export interface AcceptedRun {
+    /**
+     * The URL of the run, which answers its `RunStatus`.
+     */
+    run: string;
+}
+/**
+ * What an action of a resource did, or the detach of related records. `data` is the data that the action answers with, or `null` without any.
+ *
+ * This interface was referenced by `HalogenContractV1HTTPAPI`'s JSON-Schema
+ * via the `definition` "ActionRunResult".
+ */
+export interface ActionRunResult {
+    data: unknown;
+    /**
+     * The outcome of each record that the request selected, or none for an action of the resource as a whole.
+     */
+    records: RecordOutcome[];
+}
+/**
+ * What an action of the panel did, which runs on no resource: the data that it answers with, or `null` without any.
+ *
+ * This interface was referenced by `HalogenContractV1HTTPAPI`'s JSON-Schema
+ * via the `definition` "PanelActionResult".
+ */
+export interface PanelActionResult {
+    data: unknown;
+}
+/**
+ * A page of a resource's records: Laravel's paginator, beside the page's groups and the summaries. The list's pagination decides the rest of its keys. Numbered pages carry `current_page`, `from` and `to`, with `total`, `last_page` and `links` when the list counts its records, and cursor pages `next_cursor` and `prev_cursor`.
+ *
+ * This interface was referenced by `HalogenContractV1HTTPAPI`'s JSON-Schema
+ * via the `definition` "RecordPage".
+ */
+export interface RecordPage {
+    current_page?: number;
+    current_page_url?: string;
+    /**
+     * The page's records, each as the resource represents it.
+     */
+    data: ResourceRecord[];
+    first_page_url?: string;
+    /**
+     * The position of the page's first record, `null` on an empty page.
+     */
+    from?: number | null;
+    /**
+     * The groups of the page's records, on a page that the request groups.
+     */
+    groups?: RecordGroup[];
+    last_page?: number;
+    last_page_url?: string;
+    links?: PaginatorLink[];
+    next_cursor?: string | null;
+    next_page_url: string | null;
+    path?: string;
+    per_page: number;
+    prev_cursor?: string | null;
+    prev_page_url: string | null;
+    /**
+     * The summaries of the columns, when the request asks for them and the list sums any up.
+     */
+    summaries?: TableSummaries;
+    /**
+     * The position of the page's last record, `null` on an empty page.
+     */
+    to?: number | null;
+    total?: number;
+}
+/**
+ * A queued run, which the URL of its `202` answers to the user who started it.
+ *
+ * This interface was referenced by `HalogenContractV1HTTPAPI`'s JSON-Schema
+ * via the `definition` "RunStatus".
+ */
+export interface RunStatus {
+    /**
+     * The action's name.
+     */
+    action: string;
+    /**
+     * The run's ID.
+     */
+    id: string;
+    /**
+     * How much of the run is done, in percent.
+     */
+    progress: number;
+    /**
+     * The outcome of each record, once the run ended.
+     */
+    records?: RecordOutcome[];
+    /**
+     * Where the run is.
+     */
+    status: RunState;
+}
+/**
  * The channels that the panel broadcasts on, by pattern. `{panel}` is the panel's path without its slashes, `root` for `/`, after its domain and `;` when it has one, and under a tenant followed by `.{tenant}`; `{resource}` is the resource's slug, a cluster's `/` written `;`; `{key}` is a record's primary key, and a record whose key holds a dot has no channel of its own. The private channels take the `private-` prefix, which the names here leave out.
  *
  * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema

@@ -2,7 +2,7 @@ use laravel::prelude::*;
 use serde_json::{Map, Value};
 
 use crate::PanelId;
-use crate::action::MenuAction;
+use crate::action::AnyPanelAction;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
 use crate::tenancy::Segments;
@@ -17,7 +17,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     run(&panel, find(&panel, &action)?, &user, input).await
 }
 
-pub(super) fn find<'a, U: PanelUser>(panel: &'a AnyPanel<U>, action: &str) -> laravel::Result<&'a MenuAction<U>> {
+pub(super) fn find<'a, U: PanelUser>(panel: &'a AnyPanel<U>, action: &str) -> laravel::Result<&'a AnyPanelAction<U>> {
     panel
         .user_menu_action(action)
         .filter(|_| !panel.navigation.shell.without_user_menu)
@@ -26,11 +26,11 @@ pub(super) fn find<'a, U: PanelUser>(panel: &'a AnyPanel<U>, action: &str) -> la
 
 pub(crate) async fn run<U: PanelUser>(
     panel: &AnyPanel<U>,
-    menu_action: &MenuAction<U>,
+    menu_action: &AnyPanelAction<U>,
     user: &U,
     input: Map<String, Value>,
 ) -> laravel::Result<Response> {
-    let ran = menu_action.run(user, input).await;
+    let ran = menu_action.run_in(panel, user, input).await;
     if Precognition::current().is_some() {
         return precognition::respond(ran);
     }

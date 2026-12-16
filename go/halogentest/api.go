@@ -2,6 +2,7 @@ package halogentest
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
@@ -83,11 +84,12 @@ func (a *API) WithHeader(name, value string) *API {
 }
 
 // Index lists the records of the resource whose slug is resource,
-// GET {api}/{resource}.
+// GET {api}/{resource}. It fails t when the page breaks Halogen's contract, as
+// Search, Action and Run do for their answers.
 func (a *API) Index(resource string) *webtest.Response {
 	a.t.Helper()
 
-	return a.Request(http.MethodGet, "/"+resource, nil)
+	return a.valid("api.schema.json#/$defs/RecordPage", a.Request(http.MethodGet, "/"+resource, nil))
 }
 
 // Get reads the record of resource whose key is key, GET {api}/{resource}/{key}.
@@ -123,7 +125,8 @@ func (a *API) Delete(resource string, key any) *webtest.Response {
 // Action runs the action A with body, its selection and its input: at
 // POST {api}/{resource}/actions/{name} on the one resource whose api.Access
 // opens it, or at POST {api}/actions/{name} when the panel's API serves it as
-// a page's. It fails t when neither, or more than one resource, opens A.
+// a page's or its own. It fails t when neither, or more than one resource,
+// opens A.
 func (a *API) Action[A any](body any) *webtest.Response {
 	a.t.Helper()
 	path, err := testhook.APIActionPath(a.client.Context(), a.panel, reflect.TypeFor[A]())
@@ -131,7 +134,12 @@ func (a *API) Action[A any](body any) *webtest.Response {
 		a.t.Fatalf("halogentest: %v", err)
 	}
 
-	return a.Request(http.MethodPost, path, body)
+	definition := "api.schema.json#/$defs/ActionRunResult"
+	if strings.HasPrefix(path, "/actions/") {
+		definition = "api.schema.json#/$defs/PanelActionResult"
+	}
+
+	return a.valid(definition, a.Request(http.MethodPost, path, body))
 }
 
 // Search searches the records that the panel's API lets the client read,
@@ -139,7 +147,21 @@ func (a *API) Action[A any](body any) *webtest.Response {
 func (a *API) Search(search string) *webtest.Response {
 	a.t.Helper()
 
-	return a.Request(http.MethodGet, "/search?"+url.Values{"search": {search}}.Encode(), nil)
+	response := a.Request(http.MethodGet, "/search?"+url.Values{"search": {search}}.Encode(), nil)
+	if response.Status != http.StatusOK {
+		return response
+	}
+	var groups []jsontext.Value
+	if err := json.Unmarshal([]byte(response.Body), &groups); err != nil {
+		a.t.Fatalf("halogentest: the answer of a search: %v", err)
+	}
+	for _, group := range groups {
+		if err := Validate("pages.schema.json#/$defs/GlobalSearchResultGroup", group); err != nil {
+			a.t.Fatalf("halogentest: the answer of a search breaks the contract: %v", err)
+		}
+	}
+
+	return response
 }
 
 // OpenAPI reads the API's OpenAPI document, GET {api}/openapi.json.
@@ -153,7 +175,23 @@ func (a *API) OpenAPI() *webtest.Response {
 func (a *API) Run(location string) *webtest.Response {
 	a.t.Helper()
 
-	return a.send(http.MethodGet, location, nil)
+	return a.valid("api.schema.json#/$defs/RunStatus", a.send(http.MethodGet, location, nil))
+}
+
+func (a *API) valid(definition string, response *webtest.Response) *webtest.Response {
+	a.t.Helper()
+	switch response.Status {
+	case http.StatusOK:
+	case http.StatusAccepted:
+		definition = "api.schema.json#/$defs/AcceptedRun"
+	default:
+		return response
+	}
+	if err := Validate(definition, []byte(response.Body)); err != nil {
+		a.t.Fatalf("halogentest: the answer of a %d breaks the contract: %v", response.Status, err)
+	}
+
+	return response
 }
 
 // Request sends method to path under the API, such as /posts?per_page=5,

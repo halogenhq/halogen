@@ -20,7 +20,7 @@ use crate::hash::cache_key;
 use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::relation_manager::{Managed, reach};
-use crate::schema::{self, Status};
+use crate::schema::{self, RunState, RunStatus, Status};
 use crate::workplace::Workplace;
 use crate::{Notification, PanelUser, Resource};
 
@@ -460,24 +460,6 @@ struct Started {
     owner: String,
     workplace: String,
     action: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub(crate) struct RunStatus {
-    pub(crate) id: String,
-    pub(crate) action: String,
-    pub(crate) status: RunState,
-    pub(crate) progress: u8,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) records: Option<Vec<schema::RecordOutcome>>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum RunState {
-    Queued,
-    Finished,
-    Cancelled,
 }
 
 // No other user, panel or tenant finds the run.

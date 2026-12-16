@@ -3,6 +3,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use laravel::auth::Access;
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::capabilities::Sealed;
@@ -529,6 +530,14 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
 }
 
 impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
+    fn attribute_schema(&self, name: &str) -> Option<Schema> {
+        self.inner.schema().attribute_schema(name)
+    }
+
+    fn formats_state(&self, name: &str) -> bool {
+        self.inner.schema().formats_state(name)
+    }
+
     fn declared(&self) -> schema::Resource {
         let mut declared = self.inner.schema().declared();
         declared

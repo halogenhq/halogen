@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 
 use super::auth::Profile;
 use super::{AnyPanel, HomeUrl, Panel};
-use crate::action::MenuAction;
+use crate::action::AnyPanelAction;
 use crate::boot::short_name;
 use crate::cluster::{ClusterInfo, RegisteredCluster};
 use crate::custom::{CustomPage, RegisteredPage};
@@ -82,10 +82,10 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// The panel fails to boot, with a report of every problem, when one of the resource's labels is
     /// empty: its navigation label, or the label of a form field or entry, a column, a filter or an
     /// action. Assistive technology names a control by its label, so a control without one can't be
-    /// told apart. And when a relationship select of an action's modal has none of the same column
-    /// and title in the form, whose records it chooses among; when its slug is another resource's or
-    /// a page's, or one of the panel's own paths, such as `login` or `verify-email`, whose routes
-    /// would shadow it; and when building it found a problem, such as a form field it can't save.
+    /// told apart. And when a relationship select of an action's modal relates to a model that the
+    /// panel has no resource of; when its slug is another resource's or a page's, or one of the
+    /// panel's own paths, such as `login` or `verify-email`, whose routes would shadow it; and when
+    /// building it found a problem, such as a form field it can't save.
     ///
     /// A resource that joins a [`Cluster`](crate::Cluster) brings the cluster along: its item in the
     /// navigation, its page at its path, which leads to its first member that the user may open, and
@@ -470,8 +470,14 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 .to_owned(),
         );
     }
-    problems.extend(unrelated_menu_modals(panel, "the user menu", panel.user_menu_actions()));
-    problems.extend(unrelated_menu_modals(
+    let own = panel.actions.iter().map(|action| &**action);
+    problems.extend(unrelated_panel_modals(panel, "the panel", own));
+    problems.extend(unrelated_panel_modals(
+        panel,
+        "the user menu",
+        panel.user_menu_actions(),
+    ));
+    problems.extend(unrelated_panel_modals(
         panel,
         "the tenant menu",
         panel.tenant_menu_actions(),
@@ -483,7 +489,7 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         .flat_map(|factors| &factors.hosted)
     {
         let owner = format!("the multi-factor provider `{}`", hosted.provider.id());
-        problems.extend(unrelated_menu_modals(panel, &owner, hosted.actions.iter()));
+        problems.extend(unrelated_panel_modals(panel, &owner, hosted.actions.iter()));
     }
     for page in &panel.pages {
         for (field, model) in page.related_models() {
@@ -593,12 +599,12 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     problems
 }
 
-fn unrelated_menu_modals<'a, U: PanelUser>(
+fn unrelated_panel_modals<'a, U: PanelUser>(
     panel: &AnyPanel<U>,
     owner: &str,
-    actions: impl Iterator<Item = &'a MenuAction<U>>,
+    actions: impl Iterator<Item = &'a AnyPanelAction<U>>,
 ) -> Vec<String> {
-    let forms: Vec<_> = actions.filter_map(MenuAction::modal_form).collect();
+    let forms: Vec<_> = actions.filter_map(AnyPanelAction::modal_form).collect();
     unrelated_modals(panel, owner, &forms)
 }
 

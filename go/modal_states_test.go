@@ -121,7 +121,7 @@ func TestALiveFieldOfEveryActionsModalAnswersAsItsRunIsAuthorized(t *testing.T) 
 		Pages(halogen.NewPage[greeting]("Greetings", everyone).
 			Form(func(p *greeting) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
 			HeaderActions(action.NewPageAction(stampAll{&ran}))).
-		UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(stampAll{&ran})))
+		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(stampAll{&ran})))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	member, other := client.ActingAs(&staffer{ID: 1}).Client, client.ActingAs(&staffer{ID: 2}).Client
 	// The page that opens a modal starts the session, whose cookies a first request gets.
@@ -298,7 +298,7 @@ func TestASelectOfEveryActionsModalAnswersItsOptionsAsItsRunIsAuthorized(t *test
 		Pages(halogen.NewPage[greeting]("Greetings", everyone).
 			Form(func(p *greeting) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
 			HeaderActions(action.NewPageAction(redirectAll{}))).
-		UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(redirectAll{})))
+		UserMenuItems(navigation.NewActionMenuItem(action.NewPanelAction(redirectAll{})))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel}})
 	member, other := client.ActingAs(&staffer{ID: 1}).Client, client.ActingAs(&staffer{ID: 2}).Client
 	// The page that opens a modal starts the session, whose cookies a first request gets.

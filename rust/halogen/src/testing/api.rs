@@ -82,6 +82,7 @@ impl<'a, U: PanelUser, T> TestApi<'a, U, T> {
     /// Lists the records of `R`, `GET {api}/{resource}`.
     pub fn index<R: Resource<U> + Default>(&self) -> ApiRequest<'_, 'a, U, T> {
         self.request(Method::GET, &format!("/{}", slug::<U, R>()))
+            .answers(Wire::RecordPage)
     }
 
     /// Reads the record of `R` whose key is `key`, `GET {api}/{resource}/{key}`.
@@ -109,7 +110,7 @@ impl<'a, U: PanelUser, T> TestApi<'a, U, T> {
 
     /// Runs the action `A` with `body`, its `selection` and its `input`: at
     /// `POST {api}/{resource}/actions/{action}` on the one resource whose `ApiAccess` opens it, or
-    /// at `POST {api}/actions/{action}` when the panel's `Api` serves it as a page's.
+    /// at `POST {api}/actions/{action}` when the panel's `Api` serves it as a page's or its own.
     ///
     /// # Panics
     ///
@@ -126,6 +127,7 @@ impl<'a, U: PanelUser, T> TestApi<'a, U, T> {
             .append_pair("search", search)
             .finish();
         self.request(Method::GET, &format!("/search?{query}"))
+            .answers(Wire::GlobalSearch)
     }
 
     /// Reads the API's OpenAPI document, `GET {api}/openapi.json`.
@@ -137,7 +139,7 @@ impl<'a, U: PanelUser, T> TestApi<'a, U, T> {
     pub fn run(&self, location: &str) -> ApiRequest<'_, 'a, U, T> {
         let mut request = self.request(Method::GET, "");
         request.path = Path::Absolute(location.to_owned());
-        request
+        request.answers(Wire::RunStatus)
     }
 
     /// A request of `method` to `path` under the API, such as `/posts?per_page=5`.
@@ -148,6 +150,7 @@ impl<'a, U: PanelUser, T> TestApi<'a, U, T> {
             path: Path::Api(path.to_owned()),
             body: None,
             headers: Vec::new(),
+            answers: None,
         }
     }
 
@@ -208,7 +211,8 @@ enum Path {
 }
 
 /// A request of a [`TestApi`], with its bearer token: await it for the response, after the headers
-/// that it needs, such as `If-Match`.
+/// that it needs, such as `If-Match`. With `contract-checks`, a page of records, a search, an action's
+/// answer and a run are validated against Halogen's contract.
 #[must_use = "a request is sent only when awaited"]
 pub struct ApiRequest<'r, 'a, U, T> {
     api: &'r TestApi<'a, U, T>,
@@ -216,6 +220,8 @@ pub struct ApiRequest<'r, 'a, U, T> {
     path: Path,
     body: Option<Value>,
     headers: Vec<(String, String)>,
+    // What the contract calls the body of a `200`, where the method knows it.
+    answers: Option<Wire>,
 }
 
 impl<U, T> std::fmt::Debug for ApiRequest<'_, '_, U, T> {
@@ -228,6 +234,11 @@ impl<U, T> std::fmt::Debug for ApiRequest<'_, '_, U, T> {
 }
 
 impl<'r, 'a, U: PanelUser, T> ApiRequest<'r, 'a, U, T> {
+    fn answers(mut self, wire: Wire) -> Self {
+        self.answers = Some(wire);
+        self
+    }
+
     /// Sends `value` in the header `name`, such as `if-match` with a record's `ETag`.
     pub fn header(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         self.headers.push((name.into(), value.into()));
@@ -246,13 +257,17 @@ impl<'r, 'a, U: PanelUser, T> ApiRequest<'r, 'a, U, T> {
     ///
     /// Fails when the client's token can't be created (see [`TestAccessToken::create`]).
     pub async fn build(self) -> laravel::Result<TestRequest> {
+        Ok(self.url_and_build().await?.1)
+    }
+
+    async fn url_and_build(self) -> laravel::Result<(String, TestRequest)> {
         let token = self.api.credential().await?;
         let url = self.api.url(&self.path).await?;
         let mut request = self
             .api
             .panel
             .app()
-            .request(self.method, url)
+            .request(self.method, url.clone())
             .token(token)
             .header("accept", "application/json");
         if let Some(body) = self.body {
@@ -261,7 +276,7 @@ impl<'r, 'a, U: PanelUser, T> ApiRequest<'r, 'a, U, T> {
         for (name, value) in self.headers {
             request = request.header(&name, value);
         }
-        Ok(request)
+        Ok((url, request))
     }
 }
 
@@ -271,10 +286,22 @@ impl<'r, 'a: 'r, U: PanelUser, T: 'r> IntoFuture for ApiRequest<'r, 'a, U, T> {
 
     fn into_future(self) -> Self::IntoFuture {
         Box::pin(async move {
-            match self.build().await {
-                Ok(request) => request.await,
+            let (answers, is_action) = (self.answers.clone(), matches!(self.path, Path::Action(_)));
+            let (response, url) = match self.url_and_build().await {
+                Ok((url, request)) => (request.await, url),
                 Err(error) => panic!("the API request can't be sent: {error}"),
+            };
+            let wire = match (response.status().as_u16(), answers) {
+                (202, _) => Some(Wire::AcceptedRun),
+                (200, Some(wire)) => Some(wire),
+                (200, None) if is_action && url.contains("/api/actions/") => Some(Wire::PanelActionResult),
+                (200, None) if is_action => Some(Wire::ActionRunResult),
+                _ => None,
+            };
+            if let Some(wire) = wire {
+                assert_contract(wire, &format!("the answer of `{url}`"), &response.json());
             }
+            response
         })
     }
 }

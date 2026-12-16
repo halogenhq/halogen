@@ -1,0 +1,32 @@
+{
+    "description": "The outcomes of `RunStatus`, which a run carries once it ended.",
+    "ref": "api.schema.json#/$defs/RunStatus",
+    "document": {
+        "action": "publish",
+        "id": "01kcj2q3nb4s1v3w9x7y5z6a8m",
+        "progress": 100,
+        "status": "finished"
+    },
+    "cases": [
+        {
+            "field": "records",
+            "state": "absent"
+        },
+        {
+            "field": "records",
+            "state": "value",
+            "value": [
+                {
+                    "key": "7",
+                    "outcome": "succeeded",
+                    "title": "Phở at dawn"
+                },
+                {
+                    "key": "8",
+                    "outcome": "rejected",
+                    "reason": "This post is already published."
+                }
+            ]
+        }
+    ]
+}

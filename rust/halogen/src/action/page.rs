@@ -210,6 +210,7 @@ impl<P: PanelPage> PageActions<P> {
 
     pub(crate) async fn exposed(&self, user: &P::User, name: &str) -> laravel::Result<ExposedAction> {
         let action = self.find(name)?;
+        action.authorize(user).await?;
         let input = action.input_json_schema(user).await?.map(Schema::to_value);
         Ok(ExposedAction::of(
             action.localized_schema(),

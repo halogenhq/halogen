@@ -4,7 +4,7 @@
 //! request is authorized as the run is, runs nothing and writes no session. The run checks the choices
 //! of the modal's own selects, though no form of the panel has them.
 
-use halogen::action::{Actions, BulkActions, FooterAction, PageAction, PageActions, UserMenuAction};
+use halogen::action::{Actions, BulkActions, FooterAction, PageAction, PageActions, PanelAction};
 use halogen::form::{Form, FormState, Select, TextInput};
 use halogen::i18n::Label;
 use halogen::store::{Capability, RecordStore};
@@ -203,7 +203,7 @@ impl PageAction<Desk> for Stamp {
     }
 }
 
-impl UserMenuAction<User> for Stamp {
+impl PanelAction<User> for Stamp {
     type Input = StampInput;
 
     fn definition(definition: ActionDefinition<(), StampInput>) -> ActionDefinition<(), StampInput> {

@@ -913,9 +913,9 @@ func list(table *bind.Table, column bound) error {
 			return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a related record's: leave it unsortable, or page by number", name)
 		}
 		if table.Related == nil {
-			table.Related = map[string]bind.RelatedColumn{}
+			table.Related, table.RelatedTypes = map[string]bind.RelatedColumn{}, map[string]reflect.Type{}
 		}
-		table.Related[name] = *shown.related
+		table.Related[name], table.RelatedTypes[name] = *shown.related, shown.field.Type
 		if column.base.Searchable {
 			table.SearchRelated = append(table.SearchRelated, *shown.related)
 		}

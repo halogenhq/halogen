@@ -33,6 +33,7 @@ pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id
 pub(crate) use self::pages::PageActionRunner;
 pub use self::provider::HalogenServiceProvider;
 use crate::PanelUser;
+use crate::action::AnyPanelAction;
 use crate::boot::BootChecks;
 use crate::dashboard::AnyDashboard;
 use crate::page::AnyPage;
@@ -75,6 +76,8 @@ pub struct AnyPanel<U> {
     pub(crate) resource_slugs: BTreeMap<TypeId, String>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
     pub(crate) page_actions: Vec<PageActionRunner<U>>,
+    // The panel's own, which no menu and no page shows.
+    pub(crate) actions: Vec<Arc<AnyPanelAction<U>>>,
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
     pub(crate) widgets: Vec<WidgetConfiguration<U>>,
     pub(crate) home_url: Option<HomeUrl<U>>,
@@ -140,6 +143,7 @@ impl<U: PanelUser> Panel<U> {
             resource_slugs: BTreeMap::new(),
             pages: Vec::new(),
             page_actions: Vec::new(),
+            actions: Vec::new(),
             dashboard: None,
             widgets: Vec::new(),
             home_url: None,

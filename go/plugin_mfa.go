@@ -84,7 +84,7 @@ func (p *panel) bindFactorActions() []error {
 		}
 		names := map[string]bool{}
 		for _, item := range provider.Actions() {
-			action, err := item.BindMenuAction(bind.ActionTarget{User: p.users.Type()})
+			action, err := item.BindPanelAction(bind.ActionTarget{User: p.users.Type()})
 			if err != nil {
 				problems = append(problems, fmt.Errorf("halogen: the %s panel's multi-factor authentication provider %s: %w", p.id, id, err))
 				continue
