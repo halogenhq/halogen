@@ -22,7 +22,7 @@ import (
 func uploadCover(t *testing.T, browser *webtest.Client, width, height int) string {
 	t.Helper()
 	response := browser.WithHeader("Accept", "application/json").
-		Upload("/admin/forge/uploads", url.Values{"resource": {"posts"}, "field": {"cover"}}, webtest.FakeImage("file", "cover.png", width, height)).
+		Upload("/admin/forge/uploads?"+url.Values{"resource": {"posts"}, "field": {"cover"}}.Encode(), nil, webtest.FakeImage("file", "cover.png", width, height)).
 		AssertOK()
 
 	return response.JSON[map[string]string]()["token"]
@@ -102,12 +102,29 @@ func TestACoverTooNarrowForTheWebsiteIsRefusedWithTheFieldsLabel(t *testing.T) {
 	author := tests.As(t, client, models.RoleAuthor)
 
 	author.WithHeader("Accept", "application/json").
-		Upload("/admin/forge/uploads", url.Values{"resource": {"posts"}, "field": {"cover"}}, webtest.FakeImage("file", "thumbnail.png", 320, 180)).
+		Upload("/admin/forge/uploads?"+url.Values{"resource": {"posts"}, "field": {"cover"}}.Encode(), nil, webtest.FakeImage("file", "thumbnail.png", 320, 180)).
 		AssertUnprocessable().
 		AssertInvalidMessage("file", "The cover field must be at least 640 pixels wide.")
 	author.WithHeader("Accept", "application/json").
-		Upload("/admin/forge/uploads", url.Values{"resource": {"posts"}, "field": {"title"}}, webtest.FakeImage("file", "cover.png", 640, 360)).
+		Upload("/admin/forge/uploads?"+url.Values{"resource": {"posts"}, "field": {"title"}}.Encode(), nil, webtest.FakeImage("file", "cover.png", 640, 360)).
 		AssertNotFound()
+}
+
+// A cover cut off inside its file, which the server refuses with a 400 once
+// it reads it.
+const cutOff = "--halogen\r\nContent-Disposition: form-data; name=\"file\"; filename=\"cover.png\"\r\n\r\nPNG"
+
+func TestAViewerIsRefusedBeforeTheUploadReadsTheirFile(t *testing.T) {
+	client := tests.New(t)
+	upload := func(role models.Role) *webtest.Response {
+		return tests.As(t, client, role).WithHeader("Accept", "application/json").
+			PostBody("/admin/forge/uploads?resource=posts&field=cover", "multipart/form-data; boundary=halogen", []byte(cutOff))
+	}
+
+	// The viewer's refusal comes before the body, which the author's upload
+	// reads and finds cut off.
+	upload(models.RoleViewer).AssertForbidden()
+	upload(models.RoleAuthor).AssertStatus(400)
 }
 
 func TestTheListShowsALicensedCoverOnlyToWhomMayViewThePost(t *testing.T) {
@@ -175,7 +192,7 @@ func TestTheContentHasNoH1AndKeepsItsImagesPrivate(t *testing.T) {
 	}
 
 	image := author.WithHeader("Accept", "application/json").
-		Upload("/admin/forge/uploads", url.Values{"resource": {"posts"}, "field": {"content"}}, webtest.FakeImage("file", "diagram.png", 64, 48)).
+		Upload("/admin/forge/uploads?"+url.Values{"resource": {"posts"}, "field": {"content"}}.Encode(), nil, webtest.FakeImage("file", "diagram.png", 64, 48)).
 		AssertOK().
 		JSON[map[string]string]()["token"]
 	author.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{

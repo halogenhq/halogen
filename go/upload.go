@@ -128,6 +128,8 @@ func (p *panel) files() files.Storage {
 	return files.Storage{Disk: p.filesDisk}
 }
 
+// What the upload is for, in the query string, which the panel authorizes
+// before it reads the file.
 type uploadRequest struct {
 	Resource string `json:"resource"`
 	// Page is the page's path under the panel, empty for the home dashboard.
@@ -135,7 +137,10 @@ type uploadRequest struct {
 	Action string                        `json:"action"`
 	Field  string                        `json:"field"`
 	Record string                        `json:"record"`
-	File   *web.Upload                   `json:"file"`
+}
+
+type uploadBody struct {
+	File *web.Upload `json:"file"`
 }
 
 // A file waits a day for a save in this session, checked by the field's rules, and only where the user may change it.
@@ -144,7 +149,7 @@ func (p *panel) upload(r *web.Request) *web.Response {
 	if _, err := rate.Attempt(r, "halogen.uploads:"+owner, uploadLimit); err != nil {
 		return web.Fail(err)
 	}
-	sent, err := r.Bind[uploadRequest]()
+	sent, err := r.Query[uploadRequest]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -156,7 +161,7 @@ func (p *panel) upload(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	var form uploadRequest
+	var form uploadBody
 	rules := append([]validation.Rule{rule.Required, rule.File}, field.Upload.Rules.Validation()...)
 	if err := r.ValidateInto(&form, validate.Field{Ptr: &form.File, Rules: rules, Label: field.AttributeIn(r)}); err != nil {
 		return web.Fail(err)

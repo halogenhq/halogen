@@ -634,10 +634,9 @@ async fn an_image_whose_listener_fails_is_saved_with_its_files(app: Application)
     let local = storage::fake("local").unwrap();
     hold(&app, &["cover.jpg"]).await;
     let uploaded = app
-        .post("/admin/uploads")
+        .post("/admin/uploads?resource=media&record=cover.jpg&field=original")
         .acting_as(&EDITOR)
         .header("accept", "application/json")
-        .form([("resource", "media"), ("record", "cover.jpg"), ("field", "original")])
         .attach("file", Attachment::fake("cover-original.pdf", 4))
         .await;
     uploaded.assert_ok();

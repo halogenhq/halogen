@@ -208,7 +208,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(ShareNavigation(panel.clone()))
         .with(RenderMaintenance(panel.clone()))
         .with(PageExpired(panel.clone()))
-        .with(panel.http.middleware.clone());
+        .with(panel.http.middleware.clone())
+        // Only the uploads and the imports take a file, and each route sets its own limit, so that a multipart body
+        // elsewhere is no larger than the text that `LimitBody` allows.
+        .with(LimitUploads::megabytes(2));
     let head = Head::new()
         .exact_title(panel.brand())
         .title_template(format!("%s · {}", panel.brand()))
@@ -392,10 +395,12 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                 if has_locales {
                     route.put("/locale", locales::update::<U, I>);
                 }
-                // The host's fixed paths beat the resources' `/{resource}`.
-                for register in &host_routes {
-                    register(route);
-                }
+                // The host's fixed paths beat the resources' `/{resource}`. They keep the application's upload limit.
+                route.without_middleware::<LimitUploads>().group(|route| {
+                    for register in &host_routes {
+                        register(route);
+                    }
+                });
                 route.middleware(guest).group(|route| {
                     for routes in [login, password_reset, registration].into_iter().flatten() {
                         routes(route, &slugs);
@@ -466,9 +471,11 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                         .post("/broadcasting/auth", channels.clone())
                         .without_middleware::<WriteSession>();
                 }
-                for register in &authenticated_routes {
-                    register(route);
-                }
+                route.without_middleware::<LimitUploads>().group(|route| {
+                    for register in &authenticated_routes {
+                        register(route);
+                    }
+                });
                 let has_readable_routes = guest_routes.is_none();
                 // What a panel's pages read and write, under its tenant when it has tenants. A tenant whose
                 // subscription the panel or a page or a resource requires gets past the user's account alone.
@@ -576,8 +583,11 @@ fn account_routes<U: PanelUser, I: PanelId>(
     has_database_notifications: bool,
     ai: AiRoutes,
 ) {
+    // A file field's own size is under the application's upload limit.
     route
         .post("/uploads", uploads::store::<U, I>)
+        .middleware(uploads::AuthorizeUpload::<U, I>::new())
+        .without_middleware::<LimitUploads>()
         .without_middleware::<WriteSession>();
     route.delete("/queued-runs/{id}", action_runs::queued::destroy::<U>);
     route
@@ -867,7 +877,8 @@ fn collection_routes<U: PanelUser, I: PanelId>(
     route.get("/{resource}/exports/{file}", exports::files::show::<U, I>);
     route
         .post("/{resource}/imports", imports::store::<U, I>)
-        .middleware(import_uploads);
+        .middleware(import_uploads)
+        .middleware(imports::AuthorizeImport::<U, I>::new());
     route.get("/{resource}/imports/example", imports::example::show::<U, I>);
     if has_saved_views {
         route.post("/{resource}/saved-views", saved_views::store::<U, I>);
@@ -971,7 +982,8 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
             "/{resource}/{key}/relations/{relation}/imports",
             imports::store_related::<U, I>,
         )
-        .middleware(import_uploads);
+        .middleware(import_uploads)
+        .middleware(imports::AuthorizeImport::<U, I>::new());
     route.get(
         "/{resource}/{key}/relations/{relation}/imports/example",
         imports::example::show_related::<U, I>,

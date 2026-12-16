@@ -570,6 +570,25 @@ async fn an_upload_needs_a_create_or_an_update_of_the_record_it_names(app: Appli
     Ok(())
 }
 
+// A cover cut off inside its file, which the server refuses with a `400` once it reads it.
+const CUT_OFF: &str = "--halogen\r\nContent-Disposition: form-data; name=\"file\"; filename=\"cover.png\"\r\n\r\nPNG";
+
+#[laravel::test]
+async fn a_viewer_is_refused_before_the_upload_reads_their_file(app: Application) -> laravel::Result<()> {
+    let Masthead { author, viewer, .. } = Masthead::hire().await?;
+    let upload = |user: &User| {
+        app.post("/admin/forge/uploads?resource=posts&field=cover")
+            .acting_as_past_challenge(user)
+            .header("accept", "application/json")
+            .header("content-type", "multipart/form-data; boundary=halogen")
+            .body(CUT_OFF)
+    };
+    // The viewer's refusal comes before the body, which the author's upload reads and finds cut off.
+    upload(&viewer).await.assert_forbidden();
+    upload(&author).await.assert_status(400);
+    Ok(())
+}
+
 #[laravel::test]
 async fn a_writer_uploads_at_most_sixty_files_a_minute(app: Application) -> laravel::Result<()> {
     storage::fake("local")?;

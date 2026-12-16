@@ -57,6 +57,22 @@ func NewExistsIconColumn[R any](relation *R) *IconColumn {
 	return c
 }
 
+// NewJoinRowIconColumn returns a column of a relation manager's table that
+// shows the column of the join row that links each record to the owner as
+// an icon, as [NewJoinRowTextColumn] shows it as text:
+//
+//	table.NewJoinRowIconColumn(func(s *models.Supply) *bool { return &s.Preferred }).Boolean()
+func NewJoinRowIconColumn[J, V any](field func(row *J) *V) *IconColumn {
+	c := &IconColumn{}
+	c.column = newColumn(c, nil)
+	c.ofJoinRow(reflect.TypeFor[J](), func() (any, any) {
+		row := new(J)
+		return row, field(row)
+	})
+
+	return c
+}
+
 // Boolean shows a bool column's value as a check in the success color, or a
 // cross in the danger color.
 func (c *IconColumn) Boolean() *IconColumn {

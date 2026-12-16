@@ -132,15 +132,15 @@ After a run, the dashboard reloads the widget's prop and `navigationBadges`. The
 
 ## Testing
 
-`halogentest.TableWidgetData[W]` reads the table's data from the page, or from the partial reload of the widget's prop that the browser sends, and checks it against the contract. It returns the `schema.TableWidgetData`: the page of records, what the user may do to each, their record actions and the query that read them, whose `Tab` names the open tab. `halogentest.AssertWidgetVisible[W]` and `AssertWidgetHidden[W]` check who sees the widget.
+`halogentest.TableWidgetData[W]` reads the table's data from the page, or from the partial reload of the widget's prop that the browser sends, and checks it against the contract. It returns the `schema.TableWidgetData`: the page of records, what the user may do to each, their record actions and the query that read them, whose `Tab` names the open tab. `halogentest.AssertWidgetVisible[W]` and `AssertWidgetHidden[W]` check who sees the widget, as [Test pages, dashboards and widgets](../testing/pages-and-widgets.md) shows.
 
-Check the records that a tab or a filter keeps on the resource's own list, which `halogentest.ReadList` reads. Its `AssertCanSeeTableRecords` and `AssertCanNotSeeTableRecords` take the records' route keys:
+Check the records that a tab or a filter keeps on the resource's own list, which `halogentest.ReadList` reads. Its `AssertCanSeeTableRecords` and `AssertCanNotSeeTableRecords` take the records' route keys, as the [table assertions](../testing/tables.md) do:
 
 ::include[../../../go/examples/shop/docs/widgets/table-widgets/tests/orders_test.go#widgets/table-widgets/8]{meta='title="tests/orders_test.go"'}
 
 ## See also
 
-- Reference: [Stats widgets](stats.md)
-- Reference: [Chart widgets](charts.md)
-- How-to: [Add widgets to resource pages](../resources/widgets.md)
+- How-to: [Write a widget](write-a-widget.md)
+- How-to: [Build a dashboard](dashboards.md)
 - How-to: [Add tabs to a list](../tables/tabs.md)
+- Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)

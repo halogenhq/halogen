@@ -173,7 +173,7 @@ func must[T any](value T, err error) T {
 
 func portrait(browser *webtest.Client, resource, path string) string {
 	return browser.WithHeader("Accept", "application/json").
-		Upload("/admin/forge/uploads", url.Values{"resource": {resource}, "field": {path}}, webtest.FakeImage("file", "portrait.png", 64, 64)).
+		Upload("/admin/forge/uploads?"+url.Values{"resource": {resource}, "field": {path}}.Encode(), nil, webtest.FakeImage("file", "portrait.png", 64, 64)).
 		AssertOK().
 		JSON[map[string]string]()["token"]
 }
