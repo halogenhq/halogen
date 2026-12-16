@@ -221,6 +221,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Go: a panel's forms and its HTTP API take a JSON body of more than 1,000 fields, such as a repeater's items, where Laravel's limit on form fields answered 413. The body's 2 MiB limit stands.
+- Go: an export reads its rows through the list's own query, as Rust's does. An export of the trash came out with no row, and a queued one wrote a record that its filters no longer kept.
+- Go: an export refuses more selected records than the table's `MaxSelectableRecords` with a 422, as Rust's does.
 - Go: a `TextInputColumn` over a `numeric.Decimal` sends its value as text with a decimal keyboard, as Rust's does, where it asked for a number input.
 - Go: the boot checks the navigation icon of a resource, a page, a dashboard and a cluster against Lucide's names, as it checks a form's or a table's. A name that Lucide lacks drew no icon.
 - Go: `CurrentPanel` in a job returns the panel whose request dispatched it, as Rust's `is_panel` reads it, where it returned nil.

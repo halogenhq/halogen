@@ -12,11 +12,15 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/export"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -254,6 +258,36 @@ func TestAListSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T
 		AssertProp("records.data.0.slug", featured.Slug).
 		AssertProp("records.data.0.$color", "warning").
 		AssertPropMissing("records.data.1")
+}
+
+func TestAnExportOfTheTrashHoldsTheDeletedComments(t *testing.T) {
+	policy := open[models.Comment]()
+	policy.Restore, policy.ForceDelete = policy.Delete, policy.Delete
+	client := fixture(t, panels.NewResource[models.Comment]().
+		Policy(policy).
+		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
+		Table(func(c *models.Comment) *table.Table {
+			return table.New(table.NewTextColumn(&c.AuthorName)).Filters(table.NewTrashedFilter())
+		}).
+		Export(func(*models.Comment) *export.Exporter { return export.New() }).
+		ToolbarActions(action.NewExportAction()))
+	ctx := client.Context()
+	deleted, err := model.Query[models.Comment]().OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &deleted, db.Values{"author_name": "Deleted reader", "deleted_at": time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	editor := tests.As(t, client, models.RoleEditor)
+	choice := halogentest.ExportChoice{Format: "csv", Keys: []string{strconv.FormatInt(deleted.ID, 10)}}
+	for query, want := range map[string]int{"": 0, "filter[trashed]=false": 1, "filter[trashed]=true": 1} {
+		choice.Query = query
+		rows := halogentest.ExportRows(t, editor, "/fixture/comments", choice)
+		if len(rows) != want+1 || want == 1 && !slices.Contains(rows[1], "Deleted reader") {
+			t.Errorf("the export of %q holds %q", query, rows)
+		}
+	}
 }
 
 func TestARelationshipFilterKeepsToTheRecordsItsQueryOffers(t *testing.T) {
