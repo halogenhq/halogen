@@ -189,7 +189,7 @@ func newsroom(posts *halogen.Resource[models.Post, models.User], comments *halog
 		Tags().NavigationIcon(schema.IconTags).WithoutNavigation(),
 		meetups,
 		agenda,
-		Venues().NavigationIcon(schema.IconMapPin).NavigationGroup(deskEvents).NavigationSort(2).
+		Venues(meetups).NavigationIcon(schema.IconMapPin).NavigationGroup(deskEvents).NavigationSort(2).
 			FooterWidgets(halogenwidgets.New(widgets.VenueActivity{Meetups: meetups}).On(halogenwidgets.PageView)),
 		Subscribers().NavigationIcon(schema.IconMail).NavigationGroup(deskAudience).NavigationSort(1).
 			HeaderWidgets(

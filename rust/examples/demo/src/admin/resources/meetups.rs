@@ -1,6 +1,7 @@
 use halogen::action::{
     ActionGroup, Actions, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction, ReplicateAction,
 };
+use halogen::custom::CustomField;
 use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
     self, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form,
@@ -9,20 +10,22 @@ use halogen::form::{
 };
 use halogen::i18n::{Catalog, Label, timezone};
 use halogen::table::{
-    Alignment, DateStyle, FontWeight, IconColumn, IconSize, QueryFilter, Sort, SortDirection, Table, TextColumn,
-    TextSize,
+    Alignment, DateStyle, FontWeight, IconColumn, IconSize, Indicator, QueryFilter, Sort, SortDirection, Table,
+    TextColumn, TextSize,
 };
 use halogen::{Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Status, SubNavigation, Width};
 use laravel::db::{Builder, Direction, expr};
 use laravel::time::{Dates, Timestamp, ToSpan};
 use laravel::validation::Rule;
+use serde::{Deserialize, Serialize};
 
 use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream, UploadSlides};
+use crate::admin::components::{MapPicker, MapPickerProps};
 use crate::admin::navigation::Desk;
 use crate::admin::newsroom::Newsroom;
 use crate::admin::resources::AgendaItemResource;
 use crate::admin::resources::venues::booking_form;
-use crate::models::{AgendaItem, Audience, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
+use crate::models::{AgendaItem, Audience, Level, Location, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
 /// Meetups run on Hanoi time, whatever the organiser's own zone.
 const TIMEZONE: &str = "Asia/Ho_Chi_Minh";
@@ -35,6 +38,29 @@ const LANGUAGES: [(&str, &str); 6] = [
     ("ko", "Korean"),
     ("fr", "French"),
 ];
+
+/// The "Near a place" filter's form: a pin on the map, and how far around it the organizer looks.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct Near {
+    pub place: Location,
+    pub km: i32,
+}
+
+/// The meetups whose venue is in the square that reaches `km` to each side of the place.
+fn near(query: Builder<Meetup>, _user: &User, Near { place, km }: &Near) -> Builder<Meetup> {
+    // A degree of latitude is 111.32 km, and one of longitude narrows toward the poles.
+    let north = f64::from(*km) / 111.32;
+    let east = north / place.lat.to_radians().cos();
+    let lat = || Venue::location.path("lat");
+    let lng = || Venue::location.path("lng");
+    query.has_where(
+        Meetup::venue,
+        lat().ge(place.lat - north)
+            & lat().le(place.lat + north)
+            & lng().ge(place.lng - east)
+            & lng().le(place.lng + east),
+    )
+}
 
 /// The magazine's talks, workshops and socials, at a venue or online. Moderators run their
 /// logistics; the agenda is the editors' programme, which `AgendaItemPolicy` guards slot by slot.
@@ -422,14 +448,44 @@ impl halogen::ResourceHooks for MeetupResource {
                     .badge()
                     .toggleable_hidden_by_default(),
             ))
-            // On by default: organisers plan ahead.
-            .filters([QueryFilter::new("upcoming")
-                .label("Upcoming")
-                .toggle()
-                .default()
-                .query_with(|query: Builder<Meetup>, _user: &User| {
-                    query.filter(Meetup::starts_at.ge(Timestamp::now()))
-                })])
+            .filters((
+                // On by default: organisers plan ahead.
+                QueryFilter::new("upcoming")
+                    .label("Upcoming")
+                    .toggle()
+                    .default()
+                    .query_with(|query: Builder<Meetup>, _user: &User| {
+                        query.filter(Meetup::starts_at.ge(Timestamp::now()))
+                    }),
+                // Two nights in one city share its readers, so an organizer looks around a place before booking it.
+                QueryFilter::new("near")
+                    .label("Near a place")
+                    .schema(|form: Form<Near>| {
+                        form.components((
+                            MapPicker::new(
+                                Near::place,
+                                MapPickerProps {
+                                    center: [21.0285, 105.8542],
+                                    zoom: 10,
+                                },
+                            )
+                            .required(),
+                            TextInput::new(Near::km)
+                                .label("Within")
+                                .required()
+                                .integer()
+                                .min_value(1)
+                                .max_value(1000)
+                                .suffix("km")
+                                .helper_text("To each side of the pin, so a corner reaches a little farther."),
+                        ))
+                    })
+                    .query_with(near)
+                    .indicators_with(|near: &Near| {
+                        let Location { lat, lng } = near.place;
+                        vec![Indicator::new(format!("Within {} km of {lat}, {lng}", near.km)).removable()]
+                    }),
+            ))
             // Organisers look up what is on in a city, which the list shows only as the venue's name.
             .searchable([(Meetup::venue, Venue::city)])
             // Those still to come, the soonest first, then the cancelled ones, then those past.

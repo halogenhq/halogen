@@ -132,7 +132,7 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
     const latitude = page.getByRole('spinbutton', { name: 'Latitude' });
     const longitude = page.getByRole('spinbutton', { name: 'Longitude' });
     // The map opens at the center of the typed props, so a click on its middle places the venue there (B16).
-    const map = page.getByRole('region', { name: 'Map: click to place the venue' });
+    const map = page.getByRole('region', { name: 'Map: click to place the pin' });
     await expect(map, 'the map picker draws its map').toBeVisible();
     await map.click();
     await expect(latitude, 'a click on the map writes its latitude').toHaveValue(/^21\.0[23]/);

@@ -239,7 +239,7 @@ impl PageHandler<CalendarPage> for MoveMeetup {
     }
 
     async fn handle(user: &User, input: MoveMeetupInput) -> laravel::Result<MovedMeetup> {
-        let meetup = Meetup::find(input.meetup).await?.ok_or_else(|| laravel::abort(404))?;
+        let meetup = Meetup::find_or_fail(input.meetup).await?;
         MeetupPolicy::update(user, &meetup).authorize()?;
         let zone = timezone();
         let day = civil::Date::strptime("%Y-%m-%d", &input.day)?;

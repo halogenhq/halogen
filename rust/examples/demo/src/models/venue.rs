@@ -59,6 +59,15 @@ impl FormValue for Location {
     fn encode(input: Self) -> Value {
         serde_json::to_value(input).unwrap_or(Value::Null)
     }
+
+    fn from_query(mut value: Value) -> Value {
+        for coordinate in ["lat", "lng"] {
+            if let Some(degrees) = value.get_mut(coordinate) {
+                *degrees = f64::from_query(degrees.take());
+            }
+        }
+        value
+    }
 }
 
 /// A place where the magazine holds its meetups, in Vietnam or Singapore.

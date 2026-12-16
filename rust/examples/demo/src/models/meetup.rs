@@ -228,7 +228,7 @@ impl MeetupFactory {
             title: fake.sentence(),
             starts_at: starts_at,
             ends_at: starts_at + 3.hours(),
-            languages: Json(vec!["vi".to_owned()]),
+            languages: vec!["vi".to_owned()],
         })
     }
 }

@@ -11,6 +11,7 @@ mod email_selected_subscribers;
 mod feature;
 mod locate_on_map;
 mod mark_as_spam;
+mod meetups_nearby;
 mod open_original;
 mod preview_post;
 mod publish;
@@ -42,6 +43,7 @@ pub use email_selected_subscribers::{EmailSelectedSubscribers, EmailSubscribersI
 pub use feature::Feature;
 pub use locate_on_map::{LocateOnMap, NOMINATIM};
 pub use mark_as_spam::{MarkAsSpam, MarkSelectedAsSpam};
+pub use meetups_nearby::meetups_nearby;
 pub use open_original::open_original;
 pub use preview_post::preview_post;
 pub use publish::{Publish, PublishInput};
