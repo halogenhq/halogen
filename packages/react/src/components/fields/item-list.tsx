@@ -140,8 +140,6 @@ type ItemListProps = {
     keys: string[];
     reorderable: boolean;
     onReorder: (order: string[]) => void;
-    // What screen readers call the item.
-    labelOf: (index: number) => string;
     orientation?: 'vertical' | 'grid';
     className?: string;
     style?: CSSProperties;
@@ -151,7 +149,7 @@ type ItemListProps = {
 };
 
 // In the order that a move shows.
-export function ItemList({ keys, reorderable, onReorder, labelOf, orientation, children, ...props }: ItemListProps) {
+export function ItemList({ keys, reorderable, onReorder, orientation, children, ...props }: ItemListProps) {
     if (!reorderable) {
         const items = keys.map((key, index) => children(index, key, false));
         return renderElement('div', { className: props.className, style: props.style, children: items }, props.render);
@@ -160,7 +158,6 @@ export function ItemList({ keys, reorderable, onReorder, labelOf, orientation, c
         <SortableList
             keys={keys}
             onReorder={onReorder}
-            labelOf={(key) => labelOf(keys.indexOf(key))}
             orientation={orientation}
             className={props.className}
             style={props.style}

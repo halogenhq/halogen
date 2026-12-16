@@ -60,7 +60,6 @@ export function RepeaterField({ component, context, id, error, disabled }: ListF
         keys,
         reorderable: can.reorder,
         onReorder: edit.reorder,
-        labelOf: (index: number) => headingOf(component, index, itemLabelOf(itemAt(index), component), t),
     };
     const row = (index: number, key: string, sortable: boolean): RowProps => ({
         component,
