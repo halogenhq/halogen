@@ -42,9 +42,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamps();
 
             // A title's posts, which every list of the panel starts from, in the order of each of
-            // the posts' and the drafts' sorts, and by the Stage filter.
-            table.index(["publication_id", "created_at"]);
+            // the posts' and the drafts' sorts. The key's comes first: MySQL reads all of a title's
+            // posts through the first of these, which then follows the table's own order.
             table.index(["publication_id", "id"]);
+            table.index(["publication_id", "created_at"]);
             table.index(["publication_id", "title"]);
             table.index(["publication_id", "published_at"]);
             table.index(["publication_id", "updated_at"]);
@@ -58,27 +59,25 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // The slug that `after_save` checks, and the Cover filter.
             table.index(["slug"]);
             table.index(["cover"]);
-            // What is out, and when: the Published filter, the Calendar and the weekly chart.
-            table.index(["published_at"]);
-            table.index(["published", "published_at"]);
         })
         .await?;
 
-    // The order that the posts list opens in, of every post and of the published ones: by stage, the
+    // The order that the posts list opens in, of the published posts and of every post: by stage, the
     // latest first and the posts without a date last. Postgres puts those first going down, so its
-    // list orders them apart, as its indexes do.
+    // list orders them apart, as its indexes do. When a filter keeps half of the posts, MySQL and
+    // MariaDB cost two indexes of the same columns alike and take the first.
     let indexes = match tx.driver() {
         Driver::Postgres => [
-            "CREATE INDEX posts_publication_id_stage_published_at_id_index \
-             ON posts (publication_id, stage, (published_at IS NULL), published_at DESC, id DESC)",
             "CREATE INDEX posts_publication_id_published_stage_published_at_id_index \
              ON posts (publication_id, published, stage, (published_at IS NULL), published_at DESC, id DESC)",
+            "CREATE INDEX posts_publication_id_stage_published_at_id_published_index \
+             ON posts (publication_id, stage, (published_at IS NULL), published_at DESC, id DESC, published)",
         ],
         _ => [
-            "CREATE INDEX posts_publication_id_stage_published_at_id_index \
-             ON posts (publication_id, stage, published_at DESC, id DESC)",
             "CREATE INDEX posts_publication_id_published_stage_published_at_id_index \
              ON posts (publication_id, published, stage, published_at DESC, id DESC)",
+            "CREATE INDEX posts_publication_id_stage_published_at_id_published_index \
+             ON posts (publication_id, stage, published_at DESC, id DESC, published)",
         ],
     };
     for index in indexes {

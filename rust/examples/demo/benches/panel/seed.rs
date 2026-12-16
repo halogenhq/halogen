@@ -143,7 +143,8 @@ pub async fn grow(rows: u64, engine: &str) -> laravel::Result<()> {
 fn subscriber(publication: i64, index: u64, now: Timestamp) -> laravel::Result<impl IntoRow<Subscriber>> {
     let hash = mix(index);
     let (first, last) = (*pick(&FIRST_NAMES, hash), *pick(&LAST_NAMES, hash >> 8));
-    let status = match hash % 20 {
+    // Not the name's bits: each status would fill a stretch of the index by address, which starts with the name.
+    let status = match (hash >> 32) % 20 {
         0 | 1 => SubscriberStatus::Unsubscribed,
         2..=4 => SubscriberStatus::Pending,
         5 => SubscriberStatus::Bounced,

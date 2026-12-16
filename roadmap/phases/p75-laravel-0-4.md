@@ -70,7 +70,7 @@
 - "Try again" on a failed import goes through `workflow::retry`, for the run's owner, in its panel and tenant, while its files are kept. P66 T66.10 starts from the same calls.
 - A short lock per user, resource and query stops a second click on Export.
 
-**T75.15, what goes back with the tags.** The patch in `rust/Cargo.toml` and `allow-git` in `deny.toml` go, CI's `cargo package` verifies again (without `--no-verify`, with `--features laravel-rust/database-postgres`), and `model_that_is_not_a_model.stderr` gets the registry's path.
+**T75.15, what goes back with the tags.** The patch in `rust/Cargo.toml` and `allow-git` in `deny.toml` go, CI's `cargo package` verifies again (without `--no-verify`, with `--features laravel-rust/database-postgres`), `model_that_is_not_a_model.stderr` gets the registry's path, and `full.yml`'s `skeleton-rust` and `plugin-template` lose the step that copies `laravel-rust-0.x.toml`. Both skeletons' jobs take the tag `v0.4.0`.
 
 ## Order
 

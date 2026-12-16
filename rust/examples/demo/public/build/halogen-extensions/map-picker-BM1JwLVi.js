@@ -4519,7 +4519,7 @@ var h = (e) => ({
 	lng: e?.lng.toString() ?? ""
 });
 function g({ component: g, value: _, onChange: v, onBlur: ee, id: te, ariaDescribedBy: ne, error: re, disabled: y }) {
-	let { center: ie, zoom: b } = g.props, x = _ ? [_.lat, _.lng] : null, [ae, S] = s(() => h(_)), oe = o(null), C = o(null), se = o(v);
+	let { center: ie, zoom: b } = g.props, x = _ ? [Number(_.lat), Number(_.lng)] : null, [ae, S] = s(() => h(_)), oe = o(null), C = o(null), se = o(v);
 	se.current = v, a(() => {
 		let e = oe.current;
 		if (!e) return;
@@ -4593,7 +4593,7 @@ function g({ component: g, value: _, onChange: v, onBlur: ee, id: te, ariaDescri
 		children: [/* @__PURE__ */ c("div", {
 			ref: oe,
 			role: "region",
-			"aria-label": "Map: click to place the venue",
+			"aria-label": "Map: click to place the pin",
 			className: "isolate h-64 overflow-hidden rounded-lg border @xl:h-80"
 		}), /* @__PURE__ */ l("div", {
 			className: "grid gap-3 @md:grid-cols-2",
