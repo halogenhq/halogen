@@ -3,16 +3,19 @@ use quote::{ToTokens, quote};
 
 pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &impl ToTokens) -> TokenStream {
     quote! {
-        /// The rows of a page's records, with the values of the `shown` relation columns, what the
-        /// user may do to each, where the rows that the table gives a URL of their own lead, what
-        /// each record action is on each, and which bulk actions each allows, by route key.
+        /// The rows of a page's records, each the one that `row` writes of its record beside the values
+        /// that its lazy columns compute, with what the user may do to each, where the rows that the
+        /// table gives a URL of their own lead, what each record action is on each, and which bulk
+        /// actions each allows, by route key.
         async fn rows(
             user: ::core::option::Option<&#user>,
             table: &::halogen::table::Table<ResourceModel>,
             resource: &#resource,
             records: &[ResourceModel],
-            shown: &[&str],
-            row: impl Fn(&ResourceModel, Value) -> (Value, ::core::option::Option<::halogen::json::Map<::std::string::String, Value>>),
+            row: impl Fn(&ResourceModel) -> ::laravel::Result<(
+                Value,
+                ::core::option::Option<::halogen::json::Map<::std::string::String, Value>>,
+            )>,
             scope: Scope<'_>,
         ) -> ::laravel::Result<(
             ::std::vec::Vec<Value>,
@@ -37,11 +40,8 @@ pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &
             let mut lazy_states = ::std::collections::BTreeMap::new();
             let mut keys = ::std::vec::Vec::with_capacity(records.len());
             for model in records {
-                let mut record = to_json(model)?;
-                let key = route_key(&record)?;
-                if let Value::Object(attributes) = &mut record {
-                    attributes.extend(relation_values(model, shown)?);
-                }
+                let (row, lazy) = row(model)?;
+                let key = route_key(&row)?;
                 match table.record_url_of(model) {
                     ::halogen::table::RecordUrl::Page => {}
                     ::halogen::table::RecordUrl::Url(url) => {
@@ -64,7 +64,6 @@ pub(super) fn rows(resource: &impl ToTokens, row_states: &impl ToTokens, user: &
                         versions.insert(key.clone(), version);
                     }
                 }
-                let (row, lazy) = row(model, record);
                 if let ::core::option::Option::Some(lazy) = lazy {
                     lazy_states.insert(key.clone(), lazy);
                 }
@@ -116,8 +115,12 @@ pub(super) fn sorting(
             #index_names
             // A page that asks for the lazy columns' values reads them beside each row.
             let loads_lazy_states = narrowing.lazy_states() == ::halogen::table::LazyStates::Loaded;
-            let row = |model: &ResourceModel, record: Value| {
-                (#index_row_of, loads_lazy_states.then(|| table.lazy_states(model)))
+            let row = |model: &ResourceModel| -> ::laravel::Result<(
+                Value,
+                ::core::option::Option<::halogen::json::Map<::std::string::String, Value>>,
+            )> {
+                let row = #index_row_of;
+                ::core::result::Result::Ok((row, loads_lazy_states.then(|| table.lazy_states(model))))
             };
             let (matching, search_capped) = match narrowing.keys() {
                 ::core::option::Option::Some(keys) => {
@@ -145,7 +148,7 @@ pub(super) fn sorting(
                 _ if narrowing.limit().is_some() => {
                     let page = ::halogen::macro_support::simple_page(&builder, per_page, ::core::option::Option::None).await?;
                     let groups = record_groups(table, &query, page.items())?;
-                    let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
+                    let (rows, states) = rows(user, table, resource, page.items(), row, scope).await?;
                     let mut rows = rows.into_iter();
                     (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, false, states)
                 }
@@ -162,7 +165,7 @@ pub(super) fn sorting(
                     let page = if keep_query { page.with_query_string() } else { page };
                     let groups = record_groups(table, &query, page.items())?;
                     let paged = page.previous_page_url().is_some() || page.next_page_url().is_some();
-                    let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
+                    let (rows, states) = rows(user, table, resource, page.items(), row, scope).await?;
                     let mut rows = rows.into_iter();
                     (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, paged, states)
                 }
@@ -171,7 +174,7 @@ pub(super) fn sorting(
                     let page = if keep_query { page.with_query_string() } else { page };
                     let groups = record_groups(table, &query, page.items())?;
                     let paged = page.previous_page_url().is_some() || page.next_page_url().is_some();
-                    let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
+                    let (rows, states) = rows(user, table, resource, page.items(), row, scope).await?;
                     let mut rows = rows.into_iter();
                     (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, paged, states)
                 }
@@ -181,7 +184,7 @@ pub(super) fn sorting(
                     let page = if keep_query { page.with_query_string() } else { page };
                     scroll = ::core::option::Option::Some(::laravel::inertia::ProvidesScrollMetadata::scroll_metadata(&page));
                     let groups = record_groups(table, &query, page.items())?;
-                    let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
+                    let (rows, states) = rows(user, table, resource, page.items(), row, scope).await?;
                     let mut rows = rows.into_iter();
                     (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, false, states)
                 }
@@ -288,14 +291,15 @@ pub(super) fn sorting(
             let values = records
                 .iter()
                 .map(|record| {
-                    let attributes = to_json(record)?;
-                    let value = |name: &str| attributes.get(name).cloned().unwrap_or(Value::Null);
                     ::core::result::Result::Ok(match foreign {
                         ::core::option::Option::Some(foreign) => (
-                            value(foreign.name),
+                            ::halogen::macro_support::attribute_of(record, foreign.name)?,
                             relation_values(record, &[group.column])?.remove(group.column).unwrap_or(Value::Null),
                         ),
-                        ::core::option::Option::None => (value(group.column), value(group.column)),
+                        ::core::option::Option::None => {
+                            let value = ::halogen::macro_support::attribute_of(record, group.column)?;
+                            (::core::clone::Clone::clone(&value), value)
+                        }
                     })
                 })
                 .collect::<::laravel::Result<::std::vec::Vec<(Value, Value)>>>()?;

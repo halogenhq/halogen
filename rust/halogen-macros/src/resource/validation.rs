@@ -124,7 +124,7 @@ pub(super) fn validation(parts: Validation) -> TokenStream {
             #link_stored
             // A relationship that ignores the record being edited may not choose it.
             let except = match record {
-                ::core::option::Option::Some(record) => ::core::option::Option::Some(route_key(&to_json(record)?)?),
+                ::core::option::Option::Some(record) => ::core::option::Option::Some(route_key_of(record)?),
                 ::core::option::Option::None => ::core::option::Option::None,
             };
             let input = ::halogen::macro_support::FormInput::validate(

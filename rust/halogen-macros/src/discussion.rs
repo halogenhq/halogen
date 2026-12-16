@@ -366,7 +366,7 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
                 };
                 ::core::result::Result::Ok(::core::option::Option::Some(::halogen::discussions::RecordDiscussion {
                     key: ::halogen::activity_log::key_text(&key_value(&model)?),
-                    route_key: route_key(&to_json(&model)?)?,
+                    route_key: route_key_of(&model)?,
                     title: ::halogen::ResourceIdentity::<#user>::record_title(
                         self,
                         &::halogen::ErasedRecord::new(::halogen::ResourceIdentity::<#user>::slug(self), &model),

@@ -135,7 +135,7 @@ pub(super) fn reordering(declaration: &Declaration) -> syn::Result<Reordering> {
                         }
                         let mut found = found
                             .into_iter()
-                            .map(|record| ::core::result::Result::Ok((route_key(&to_json(&record)?)?, record)))
+                            .map(|record| ::core::result::Result::Ok((route_key_of(&record)?, record)))
                             .collect::<::laravel::Result<::std::collections::HashMap<::std::string::String, ResourceModel>>>()?;
                         let mut records = keys
                             .iter()

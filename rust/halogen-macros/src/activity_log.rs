@@ -278,7 +278,7 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
                 for model in scoped(user, scope).filter(meta.key.is_in(parsed.clone())).get().await? {
                     let state = if allows(scope, user, &model, ::halogen::RecordAbility::View).await?.allowed() {
                         ActivityReach::Viewable {
-                            route_key: route_key(&to_json(&model)?)?,
+                            route_key: route_key_of(&model)?,
                         }
                     } else {
                         ActivityReach::Hidden

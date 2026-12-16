@@ -1027,7 +1027,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     let mut join_rows = ::std::collections::BTreeMap::new();
                     for row in &rows {
                         let join_row = ::halogen::macro_support::to_wire(::halogen::json::to_value(&row.join)?);
-                        join_rows.insert(route_key(&to_json(&row.model)?)?, join_row);
+                        join_rows.insert(route_key_of(&row.model)?, join_row);
                     }
                     ::core::result::Result::Ok(join_rows)
                 })
@@ -1358,7 +1358,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                     trace.query(scoped(user, scope).filter(column(route_key_name).is_in(wanted)).get()).await?;
                 let mut keys = ::std::vec::Vec::with_capacity(records.len());
                 for selected in &records {
-                    keys.push(to_json(selected)?[route_key_name].clone());
+                    keys.push(::halogen::macro_support::attribute_of(selected, route_key_name)?);
                 }
                 input.insert(field.to_owned(), Value::Array(keys));
             }

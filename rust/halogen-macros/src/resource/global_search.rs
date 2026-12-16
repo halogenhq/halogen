@@ -450,7 +450,7 @@ pub(super) fn global_search(
                         let title: ::std::string::String = #title;
                         let details: ::std::vec::Vec<(::halogen::i18n::Label, ::std::string::String)> = #details;
                         found.push(::halogen::macro_support::FoundRecord {
-                            key: route_key(&to_json(record)?)?,
+                            key: route_key_of(record)?,
                             title,
                             details: details.into_iter().map(|(label, value)| (label.text(), value)).collect(),
                         });

@@ -131,9 +131,9 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
                 if let ::core::option::Option::Some(title) = own_title(record) {
                     return ::core::result::Result::Ok(title);
                 }
-                let record = to_json(record)?;
                 let title = #title_column.unwrap_or(<ResourceModel as ::laravel::model::Model>::META.route_key);
-                ::core::result::Result::Ok(::halogen::macro_support::option_text(&record[title]).unwrap_or_default())
+                let title = ::halogen::macro_support::attribute_of(record, title)?;
+                ::core::result::Result::Ok(::halogen::macro_support::option_text(&title).unwrap_or_default())
             }
 
             fn record_key(
@@ -142,7 +142,7 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
             ) -> ::laravel::Result<Value> {
                 let record = record.downcast_ref::<ResourceModel>()?;
                 let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
-                ::core::result::Result::Ok(to_json(record)?.get(key).cloned().unwrap_or_default())
+                ::halogen::macro_support::attribute_of(record, key)
             }
 
             fn action_modal<'a>(

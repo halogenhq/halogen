@@ -264,11 +264,8 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     let sort = Sort::of(&table, query, related_trash(::core::option::Option::Some(user)).await?)?;
                     let pages = keyset_pages(matching, sort, names, slug);
                     let export = action.prepare((sheet, format), rows, request, pages, move |model: &ResourceModel| {
-                        let mut record = to_json(model)?;
-                        if let Value::Object(attributes) = &mut record {
-                            attributes.extend(relation_values(model, &shown)?);
-                        }
-                        ::core::result::Result::Ok(record)
+                        let relations = relation_values(model, &shown)?;
+                        ::halogen::macro_support::attributes_of(model, &shown, relations).map(Value::Object)
                     });
                     ::core::result::Result::Ok(::core::option::Option::Some(export))
                 })
@@ -341,11 +338,8 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                     export
                         .write_part(chunk, sheet, pages, move |model: &ResourceModel| {
                             let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
-                            let mut record = to_json(model)?;
-                            if let Value::Object(attributes) = &mut record {
-                                attributes.extend(relation_values(model, &shown)?);
-                            }
-                            ::core::result::Result::Ok(record)
+                            let relations = relation_values(model, &shown)?;
+                            ::halogen::macro_support::attributes_of(model, &shown, relations).map(Value::Object)
                         })
                         .await
                 })

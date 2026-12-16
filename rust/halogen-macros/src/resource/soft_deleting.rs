@@ -162,7 +162,7 @@ pub(super) fn soft_deleting(
                     let mut restorable = ::std::vec::Vec::new();
                     for record in &records {
                         if allows(scope, user, record, ::halogen::RecordAbility::Restore).await?.allowed() {
-                            restorable.push(route_key(&to_json(record)?)?);
+                            restorable.push(route_key_of(record)?);
                         }
                     }
                     ::core::result::Result::Ok(restorable)

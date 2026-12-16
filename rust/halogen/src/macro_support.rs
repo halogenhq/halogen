@@ -20,12 +20,13 @@ pub use crate::form::input::{FormInput, to_wire};
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::model_database::{connection, is_null, quote_column, settle, text_matches, transaction};
 pub use crate::page::nested_problems;
+pub use crate::resource::attributes::{attribute_of, attributes_of};
 pub use crate::resource::conditions::{
     FilterColumns, Filtered, TypedLiteral, UntypedLiteral, column, condition, qualified, untyped,
 };
 pub use crate::resource::finders::{
     find_record, finds_every_key, first_record, key_value, offered_page, record_json, record_object, required_columns,
-    route_key, route_keys, select_options,
+    route_key, route_key_of, route_keys, select_options,
 };
 pub use crate::resource::list::{ListOrder, counts, cursor_page, numbered_page, simple_page};
 pub use crate::resource::order::{collation_name, nulls_key};
@@ -38,7 +39,7 @@ pub use crate::resource::{
     PageHeader, PageHeaders, RecordLessPage, RecordOptions, Reordering, ResourcePolicy, Revisions, SavedRecord,
     SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, Update, UserTable, bound_slug,
     configured_labels, decode_key, edit_attributes, exposed_schema, index_attributes, nested_parent, parse_key,
-    project, registration_slug, version_token,
+    registration_slug, version_token,
 };
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::check_written_cell;

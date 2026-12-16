@@ -84,10 +84,10 @@ pub(crate) fn bulk_items(
             let ::core::option::Option::Some(name) = name else {
                 return ::core::result::Result::Ok(::core::option::Option::None);
             };
-            ::core::result::Result::Ok(match &to_json(record)?[name] {
+            ::core::result::Result::Ok(match ::halogen::macro_support::attribute_of(record, name)? {
                 Value::Null => ::core::option::Option::None,
-                Value::String(title) => ::core::option::Option::Some(::core::clone::Clone::clone(title)),
-                title => ::core::option::Option::Some(::std::string::ToString::to_string(title)),
+                Value::String(title) => ::core::option::Option::Some(title),
+                title => ::core::option::Option::Some(::std::string::ToString::to_string(&title)),
             })
         }
     }
@@ -122,7 +122,7 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
                 chunk.iter().filter_map(|key| ::halogen::macro_support::parse_key(key).ok()).collect();
             let records = trace.query(scoped(user, scope).filter(column(route_key_name).is_in(keys)).get()).await?;
             for record in records {
-                let key = route_key(&to_json(&record)?)?;
+                let key = route_key_of(&record)?;
                 let title = record_title(&record)?;
                 if let ::core::option::Option::Some(rejected) = trace.authorize(run.rejection(user, &record)).await? {
                     outcome.set(&key, title, rejected);

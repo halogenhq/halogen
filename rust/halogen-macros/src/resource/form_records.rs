@@ -154,7 +154,6 @@ pub(super) fn edit_record(resource: &Ident, edit_record_of: &TokenStream) -> Tok
     quote! {
         /// The record, projected to the attributes that the edit and View pages show.
         fn edit_record(resource: &#resource, model: &ResourceModel) -> ::laravel::Result<Value> {
-            let record = to_json(model)?;
             resource.form.format_states(#edit_record_of)
         }
     }

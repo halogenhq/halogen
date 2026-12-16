@@ -622,7 +622,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     trace.query(scoped(user, scope).filter(column(route_key_name).is_in(wanted)).get()).await?;
                 let mut keys = ::std::vec::Vec::with_capacity(records.len());
                 for selected in &records {
-                    keys.push(to_json(selected)?[route_key_name].clone());
+                    keys.push(::halogen::macro_support::attribute_of(selected, route_key_name)?);
                 }
                 input.insert(field.to_owned(), Value::Array(keys));
             }

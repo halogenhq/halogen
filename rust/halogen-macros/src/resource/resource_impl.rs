@@ -741,7 +741,7 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
                 };
                 match find_by_key(user, key, self.current_scope()).await? {
                     ::core::option::Option::Some(record) => {
-                        ::core::result::Result::Ok(::core::option::Option::Some(route_key(&to_json(&record)?)?))
+                        ::core::result::Result::Ok(::core::option::Option::Some(route_key_of(&record)?))
                     }
                     ::core::option::Option::None => ::core::result::Result::Ok(::core::option::Option::None),
                 }

@@ -25,11 +25,12 @@ use crate::i18n::Label;
 use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, form_access, table_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
 use crate::relation_manager::{ModelQuery, RelationManager};
+use crate::resource::attributes::{attribute_of, attributes_of};
 use crate::resource::finders::record_object;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders,
     RecordOptions, Revisions, SavedRecord, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery,
-    Update, edit_attributes, index_attributes, project, version_token,
+    Update, edit_attributes, index_attributes, version_token,
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
@@ -328,13 +329,14 @@ impl<R: StoreResource> StoreParts<R> {
         let Some(name) = self.declaration.record_title_attribute else {
             return Ok(None);
         };
-        Ok(crate::macro_support::option_text(&to_json(record)?[name]))
+        Ok(crate::macro_support::option_text(&attribute_of(record, name)?))
     }
 
     fn edit_record(&self, record: &R::Model, schema: &schema::Resource) -> laravel::Result<Value> {
         let names = edit_attributes(schema);
-        let projected = project(to_json(record)?, names.iter().map(String::as_str), &names);
-        self.form().format_states(Value::Object(projected))
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        self.form()
+            .format_states(Value::Object(attributes_of(record, &names, Map::new())?))
     }
 
     fn version(
@@ -501,6 +503,7 @@ impl<R: StoreResource> StoreParts<R> {
         // The columns that the user may see, those with a visibility check included, as the page shows them.
         schema.table = self.table_schema(&table);
         let shown = index_attributes(&schema);
+        let shown: Vec<&str> = shown.iter().map(String::as_str).collect();
         let mut rows = Vec::with_capacity(page.rows.len());
         let mut index = IndexRecords {
             records: Value::Null,
@@ -519,7 +522,7 @@ impl<R: StoreResource> StoreParts<R> {
         };
         for record in &page.rows {
             let key = record_key(record)?;
-            let mut row = project(to_json(record)?, shown.iter().map(String::as_str), &shown);
+            let mut row = attributes_of(record, &shown, Map::new())?;
             row.extend(table.computed_states(record, LazyStates::Inline));
             match table.record_url_of(record) {
                 RecordUrl::Page => {}
@@ -1662,7 +1665,7 @@ fn to_json<M: Row>(record: &M) -> laravel::Result<Value> {
 }
 
 fn key_value<M: Row>(record: &M) -> laravel::Result<Value> {
-    Ok(to_json(record)?.get(M::KEY).cloned().unwrap_or(Value::Null))
+    attribute_of(record, M::KEY)
 }
 
 fn changes<M: Row>(before: Option<&M>, after: Option<&M>) -> laravel::Result<Vec<FieldChange>> {
