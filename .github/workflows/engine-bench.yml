@@ -1,6 +1,6 @@
 name: engine-bench
 
-# What decides the plan of the bench's `subscribers: search`: the commit, or the pending list of its trigram index.
+# T74.20's proof that a request costs no more: the Go edition's bench on PostgreSQL, at BEFORE and at this commit, and the Rust edition's on the same rows.
 # It runs when this file changes. The lane's last commit deletes it.
 on:
   push:
@@ -45,46 +45,56 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup-go
-      - name: Search the subscribers of fresh rows at each commit, with autovacuum and without it
-        env:
-          PGPASSWORD: password
+      - name: Bench the commit before, on rows that are vacuumed too
         run: |
           git worktree add -q --detach /tmp/before "$BEFORE"
-          (cd /tmp/before/go/examples/demo && go test -c -tags bench -o /tmp/before.test ./bench)
-          (cd go/examples/demo && go test -c -tags bench -o /tmp/after.test ./bench)
-          mkdir -p /tmp/bench
-          sql() { psql -h 127.0.0.1 -U postgres -d halogen_bench -qtA -c "$1"; }
-          sql 'create extension if not exists pgstattuple'
-          cat > /tmp/row.py <<'PY'
-          import json, sys
-          path, side, rows, autovacuum, pending, vacuumed = sys.argv[1:]
-          case, = [c for c in json.load(open(path))['scales'][0]['cases'] if c['name'] == 'subscribers: search']
-          plan = 'trigram' if any('trigram' in line for line in case['plans'][0]['lines']) else 'status'
-          print(f"| {side} | {rows} | {autovacuum} | {pending} | {vacuumed or 'never'} | {plan} | {case['p50_ms']} |")
-          PY
-          search() {
-            local side=$1 reuse=$2 rows=$3 autovacuum=$4 n=$5 directory=$GITHUB_WORKSPACE
-            if [ "$side" = before ]; then directory=/tmp/before; fi
-            (cd "$directory/go/examples/demo/bench" && BENCH_REUSE=$reuse BENCH_OUT="/tmp/bench/$n.json" "/tmp/$side.test" -test.run '^$' -test.bench 'ThePanel/rows/subscribers:_(list|search)$' -test.benchtime 10s -test.timeout 20m)
-            python3 /tmp/row.py "/tmp/bench/$n.json" "$side" "$rows" "$autovacuum" "$(sql "select pending_pages from pgstatginindex('subscribers_email_trigram')")" "$(sql "select last_autovacuum from pg_stat_user_tables where relname = 'subscribers'")" >> /tmp/table.md
-          }
-          echo -e '| Commit | Rows | Autovacuum | Pending pages of the trigram index after it | Last autovacuum | Plan | p50, ms |\n|---|---|---|--:|---|---|--:|' > /tmp/table.md
-          search after 0 fresh on 1
-          search before 0 fresh on 2
-          search before 0 fresh on 3
-          search after 0 fresh on 4
-          sql 'alter system set autovacuum = off'
-          sql 'select pg_reload_conf()'
-          search before 0 fresh off 5
-          search after 1 kept off 6
-          search after 0 fresh off 7
-          search before 1 kept off 8
-          sql 'vacuum subscribers'
-          search before 1 vacuumed off 9
-          search after 1 vacuumed off 10
-          tee -a "$GITHUB_STEP_SUMMARY" < /tmp/table.md
+          cp go/examples/demo/bench/seed_test.go /tmp/before/go/examples/demo/bench/
+          cd /tmp/before/go/examples/demo && go test -tags bench ./bench -run '^$' -bench . -benchtime 10s -timeout 80m
+        env:
+          BENCH_OUT: /tmp/bench/before.json
+      - name: Bench this commit against it
+        run: go test -tags bench ./bench -run '^$' -bench . -benchtime 10s -timeout 80m
+        working-directory: go/examples/demo
+        env:
+          BENCH_OUT: /tmp/bench/after.json
+          BENCH_BASELINE: /tmp/bench/before.json
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: engine-bench
           path: /tmp/bench
+
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen_bench
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_bench
+      BENCH_ROWS: '10000'
+      BENCH_OUT: ${{ github.workspace }}/bench/rust.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: bench
+          save: false
+      - run: cargo bench -p halogen-demo --no-default-features --features postgres --bench panel --locked
+        working-directory: rust
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-bench
+          path: bench
