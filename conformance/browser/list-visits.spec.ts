@@ -18,10 +18,7 @@ async function total(page: Page) {
     return Number(summary.match(/of (\d+)/)![1]);
 }
 
-test('the posts list reloads only what changes, and a save invalidates its prefetch', async ({
-    page,
-    run,
-}) => {
+test('the posts list reloads only what changes, and a save invalidates its prefetch', async ({ page, run }) => {
     const scripts: string[] = [];
     page.on(
         'request',
