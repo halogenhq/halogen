@@ -499,6 +499,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         &table_filters,
         &filters.constrained,
     );
+    let engine = engine(declaration, &mode, &title_column, &index_attributes);
     let items = [
         tenancy.items,
         labels_of,
@@ -511,7 +512,7 @@ pub(crate) fn generate(args: Args, block: ItemImpl, manager: Option<Manager>) ->
         resource_schema(declaration, &record_title_attribute, &title_column),
         write_helpers(&columns),
         model_facts(&args, &read_columns, &named, &relations.columns),
-        engine(declaration, &mode, &title_column, &index_attributes),
+        engine,
         record_writes,
         change_items(&columns),
         database(),
