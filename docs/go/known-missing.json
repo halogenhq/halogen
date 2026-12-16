@@ -32,11 +32,6 @@
       "reason": "a block's item can't hold a relationship select, since Select.Relationship needs a model's belongs-to field and an item is a JSON struct (T70.14); Go Shop's categories gain their page of blocks with it"
     },
     {
-      "page": "forms/dependent-options",
-      "phase": "P70",
-      "reason": "an action modal's select has no options route for its dependent options (T70.9), and Go Shop's customers have no region column, which the first sample's select writes"
-    },
-    {
       "page": "forms/extra-inputs",
       "phase": "P70",
       "reason": "a resource's form has no input beside its model's columns (T70.45)"

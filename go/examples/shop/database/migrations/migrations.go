@@ -32,6 +32,7 @@ var All = []db.Migration{
 	{Name: "2026_12_10_001000_index_the_lists_and_relations", Run: indexTheListsAndRelations},
 	{Name: "2026_12_10_004000_add_deleted_at_to_customers_table", Run: addDeletedAtToCustomersTable},
 	{Name: "2026_12_10_004001_add_lock_version_to_orders_table", Run: addLockVersionToOrdersTable},
+	{Name: "2026_12_10_005000_add_region_to_customers_table", Run: addRegionToCustomersTable},
 	{Name: "2026_12_10_006000_create_tags_table", Run: createTagsTable},
 	{Name: "2026_12_10_006001_create_product_tag_table", Run: createProductTagTable},
 	{Name: "2026_12_10_006002_add_color_and_image_to_categories_table", Run: addColorAndImageToCategoriesTable},
@@ -254,6 +255,13 @@ func addLockVersionToOrdersTable(ctx context.Context) error {
 }
 
 //#endregion resources/stale-saves/1
+
+func addRegionToCustomersTable(ctx context.Context) error {
+	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
+		// The state, province or territory, for the countries whose addresses name one.
+		table.String("region").Length(100).Nullable()
+	})
+}
 
 func createTagsTable(ctx context.Context) error {
 	return schema.Create(ctx, "tags", func(table *schema.Blueprint) {
