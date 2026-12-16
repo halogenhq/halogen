@@ -31,7 +31,7 @@ use crate::schema::{self, BuiltinActionName};
 use crate::{PanelId, PanelUser, Resource};
 
 /// How many selected records a bulk action loads at once.
-pub const BULK_CHUNK: usize = 100;
+pub(crate) const BULK_CHUNK: usize = 100;
 
 const NAMED_REASONS: usize = 3;
 
@@ -1030,7 +1030,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
         self.runner.is_all_records()
     }
 
-    /// `run`, a queued run of the action, planned for it: in chunks of [`BULK_CHUNK`] keys, one job
+    /// `run`, a queued run of the action, planned for it: in chunks of a hundred keys, one job
     /// each, or for a [`BulkCollectionAction`], in one job, with the titles of its notification.
     pub fn plan(&self, run: QueuedRun) -> QueuedRun {
         let chunk = if self.is_all_records() { usize::MAX } else { BULK_CHUNK };

@@ -11,8 +11,10 @@ use laravel::workflow::{self, Resumed, Run, RunId, Status, Workflow};
 use serde_json::Value;
 
 use super::QueuedImport;
+use crate::Notification;
 use crate::export::owner_key;
 use crate::hash::{cache_key, stored_name};
+use crate::resource::BoxFuture;
 use crate::resource::key_segment;
 use crate::workplace::Workplace;
 use crate::{ModelResource, PanelUser};
@@ -185,6 +187,39 @@ impl QueuedImport {
             }
         }
         Ok(())
+    }
+
+    /// Runs the import as `user` in `run`: a batch for each [`BATCH_CHUNKS`] chunks of the file, which
+    /// `dispatch` queues and the run waits for once, then the notification of how it went, which
+    /// `notify` sends. The files stay until the user is told, so that a notification that fails sends
+    /// again from them.
+    ///
+    /// # Errors
+    ///
+    /// Fails as a step of the run fails, which the run then tries again.
+    pub async fn run<U: PanelUser>(
+        &self,
+        run: &Run,
+        user: &U,
+        dispatch: &(dyn Fn(Range<u64>, usize) -> BoxFuture<'static, BatchId> + Send + Sync),
+        notify: &(dyn for<'n> Fn(&'n U, Notification) -> BoxFuture<'n, ()> + Send + Sync),
+    ) -> laravel::Result<()> {
+        self.set_run_attributes(run);
+        let batches = run.step("plan", async { Ok(self.batches()) }).await?;
+        for (batch, chunks) in batches.into_iter().enumerate() {
+            let queued = run
+                .step(format!("dispatch batch {batch}"), dispatch(chunks.clone(), batch))
+                .await?;
+            self.wait_for_batch(run, batch, queued).await?;
+            run.step(format!("complete batch {batch}"), self.complete(run.id(), user, chunks))
+                .await?;
+        }
+        run.step("finish", async {
+            let notification = self.finish(user).await?;
+            notify(user, notification).await
+        })
+        .await?;
+        run.step("forget", self.discard()).await
     }
 
     /// Deletes the import's work files and the record of its rows, as a run that finished, that was

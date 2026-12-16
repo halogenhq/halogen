@@ -2,19 +2,17 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use super::Declaration;
-use super::lifecycle::{AfterSave, Lifecycle};
+use super::lifecycle::Lifecycle;
 use super::saving::Saving;
 use super::version::Version;
 
 pub(super) struct RecordWrites<'a> {
     pub(super) user: &'a syn::Path,
     pub(super) lifecycle: &'a Lifecycle,
-    pub(super) after_save: &'a AfterSave,
     pub(super) saving: &'a Saving,
     pub(super) version: &'a Version,
     pub(super) can_view: &'a TokenStream,
     pub(super) delete_record_write: &'a TokenStream,
-    pub(super) record_title_attribute: &'a TokenStream,
 }
 
 pub(super) fn delete_record_write(
@@ -25,7 +23,7 @@ pub(super) fn delete_record_write(
     let user = declaration.user;
     let model_delete = match declaration.manager {
         None => model_delete,
-        Some(_) => quote!(async {
+        Some(_) => quote!(async move {
             let related =
                 ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await?;
             let erased = ::halogen::ErasedRecord::new(related.identity().slug(), &record);
@@ -48,25 +46,27 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
     let RecordWrites {
         user,
         lifecycle,
-        after_save,
         saving,
         version,
         can_view,
         delete_record_write,
-        record_title_attribute,
     } = parts;
-    let Lifecycle {
-        before_delete,
-        after_delete,
-        keep_deleted,
-        ..
-    } = lifecycle;
-    let AfterSave {
-        create_page_redirect,
-        edit_page_redirect,
-        created_notification,
-        saved_notification,
-    } = after_save;
+    let hook = |call: &Option<TokenStream>, record: TokenStream| match call {
+        Some(call) => quote!(::core::option::Option::Some(::std::boxed::Box::pin(async move {
+            match &#record {
+                ::core::option::Option::Some(record) => #call(record, self.user).await,
+                ::core::option::Option::None => ::core::result::Result::Ok(()),
+            }
+        }))),
+        None => quote!(::core::option::Option::None),
+    };
+    let before_delete = hook(&lifecycle.before_delete, quote!(self.record));
+    // The model's `delete` takes the record, so `after_delete` gets a copy.
+    let after_delete = hook(&lifecycle.after_delete, quote!(self.deleted));
+    let keep_deleted = lifecycle
+        .after_delete
+        .is_some()
+        .then(|| quote!(self.deleted = ::core::option::Option::Some(::core::clone::Clone::clone(&record));));
     let Saving {
         model_create,
         model_update,
@@ -94,34 +94,6 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
                 can.push("delete");
             }
             ::core::result::Result::Ok(can)
-        }
-
-        /// The record that a create, when `created`, or an update saved: its route key, which the
-        /// page redirects to, what the user may now do to it, its title, the one that the resource's
-        /// `record_title` gives the record as saved or else its title attribute's value, and the page
-        /// and the toast that the resource's hooks choose.
-        async fn saved(
-            user: &#user,
-            record: &ResourceModel,
-            scope: Scope<'_>,
-            created: bool,
-        ) -> ::laravel::Result<::halogen::macro_support::SavedRecord> {
-            let attributes = to_json(record)?;
-            let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
-            let (redirect, notification) = if created {
-                (#create_page_redirect, #created_notification)
-            } else {
-                (#edit_page_redirect, #saved_notification)
-            };
-            ::core::result::Result::Ok(::halogen::macro_support::SavedRecord {
-                key: route_key(&attributes)?,
-                model_key: attributes[<ResourceModel as ::laravel::model::Model>::META.key.name()].clone(),
-                can: abilities(::core::option::Option::Some(user), record, scope).await?,
-                title: own_title(record)
-                    .or_else(|| title.and_then(|title| ::halogen::macro_support::option_text(&attributes[title.as_str()]))),
-                redirect,
-                notification,
-            })
         }
 
         /// Inserts the record that a create's input describes, through the model's setters,
@@ -166,38 +138,61 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
             #model_update
         }
 
-        /// Deletes the record of the resource at `slug` between the `before_delete` and
-        /// `after_delete` hooks, through the action's replaced write, the resource's `delete_record` or the
-        /// model, and dispatches `RecordDeleted`.
+        /// The delete of one record by `user`, through the action's replaced write, the resource's
+        /// `delete_record` or the model.
+        // Generic over the model, which stays unknown for a struct that isn't a `#[model]`, so that the struct's
+        // fields add no error of their own.
+        struct Delete<'a, M> {
+            slug: &'a str,
+            user: &'a #user,
+            using: ::core::option::Option<&'a ::halogen::ReplacedDelete<M, #user>>,
+            record: ::core::option::Option<M>,
+            deleted: ::core::option::Option<M>,
+        }
+
+        impl ::halogen::macro_support::RecordDelete for Delete<'_, ResourceModel> {
+            fn record(&self) -> ::core::option::Option<::halogen::ErasedRecord<'_>> {
+                self.record.as_ref().map(|record| ::halogen::ErasedRecord::new(self.slug, record))
+            }
+
+            fn before_delete(&self) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'_, ()>> {
+                #before_delete
+            }
+
+            fn delete(&mut self) -> ::halogen::macro_support::BoxFuture<'_, ()> {
+                let ::core::option::Option::Some(record) = self.record.take() else {
+                    return ::halogen::macro_support::deleted_twice(self.slug);
+                };
+                #keep_deleted
+                let user = self.user;
+                match self.using {
+                    ::core::option::Option::Some(using) => using.call(record, user),
+                    ::core::option::Option::None => ::std::boxed::Box::pin(#delete_record_write),
+                }
+            }
+
+            fn after_delete(&self) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'_, ()>> {
+                #after_delete
+            }
+        }
+
+        /// Deletes `record` of the resource at `slug` between the `before_delete` and `after_delete`
+        /// hooks, and dispatches `RecordDeleted`.
         async fn delete_record(
             slug: &str,
             user: &#user,
             record: ResourceModel,
             using: ::core::option::Option<&::halogen::ReplacedDelete<ResourceModel, #user>>,
         ) -> ::laravel::Result<()> {
-            #before_delete
-            let changes = changes(::core::option::Option::Some(&record), ::core::option::Option::None)?;
-            let key = key_value(&record)?;
-            #keep_deleted
-            let trace = ::halogen::macro_support::Trace::new(slug, "delete");
-            match using {
-                ::core::option::Option::Some(using) => trace.write(using.call(record, user)).await?,
-                ::core::option::Option::None => {
-                    ::halogen::macro_support::boxed(|| trace.write(#delete_record_write)).await?;
-                }
-            }
-            let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
-            ::halogen::macro_support::dispatch_write(::halogen::events::RecordDeleted {
-                panel,
-                resource: slug.into(),
-                key,
-                actor,
-                origin,
-                changes,
-            })
-            .await?;
-            #after_delete
-            ::core::result::Result::Ok(())
+            let mut hooks = Delete {
+                slug,
+                user,
+                using,
+                record: ::core::option::Option::Some(record),
+                deleted: ::core::option::Option::None,
+            };
+            let deleting = ::halogen::macro_support::Deleting { slug, model: model_facts(), writes: write_facts() };
+            ::halogen::macro_support::delete(deleting, ::halogen::macro_support::written_by(user), &mut hooks).await
         }
     }
 }

@@ -12,8 +12,8 @@ pub(super) struct Projection {
     pub(super) construct: TokenStream,
     /// The attributes that a row of the list may carry, or `None` for all of them.
     pub(super) index_attributes: TokenStream,
-    /// The record `model` of the edit and View pages.
-    pub(super) edit_record_of: TokenStream,
+    /// The attributes of the edit and View pages' record, or `None` for all of them.
+    pub(super) edit_attributes: TokenStream,
 }
 
 impl Projection {
@@ -28,7 +28,7 @@ impl Projection {
                 #fields
             }),
             index_attributes: quote!(::core::option::Option::None),
-            edit_record_of: quote!(to_json(model)?),
+            edit_attributes: quote!(::core::option::Option::None),
         }
     }
 
@@ -131,11 +131,7 @@ impl Projection {
                 resource
             },
             index_attributes: quote!(::core::option::Option::Some(#resource::INDEX_KEYS)),
-            edit_record_of: quote!(Value::Object(::halogen::macro_support::attributes_of(
-                model,
-                &resource.edit_attributes,
-                Map::new(),
-            )?)),
+            edit_attributes: quote!(::core::option::Option::Some(resource.edit_attributes.as_slice())),
         })
     }
 }

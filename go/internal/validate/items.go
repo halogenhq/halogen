@@ -41,11 +41,12 @@ func ItemsForProcessing(inputs []bind.Input, submitted map[string]any) error {
 // validated alone. Each item passes the rules of its form's fields over its
 // own values, which also decide its expressions, and takes the place of its
 // values in the list as a [bind.Item], which the list's Dehydrate writes. A
-// list's errors join failed, the failure of the input's own rules: an
-// item's under its path, such as speakers.1.name, or a block's under its
-// data, as sections.2.data.title; an item that isn't an object, or a block
-// of no type the list declares, under its path; and a list over a type of
-// block's most under the list. A distinct field's value that an earlier
+// list's errors join failed, the failure of the input's own rules, in which
+// a member of a field's value fails under the field, as a struct's own Rules
+// do: an item's under its path, such as speakers.1.name, or a block's under
+// its data, as sections.2.data.title; an item that isn't an object, or a
+// block of no type the list declares, under its path; and a list over a type
+// of block's most under the list. A distinct field's value that an earlier
 // item holds fails on the later item.
 func Items(r *web.Request, inputs []bind.Input, validated []int, wire reflect.Value, operation schema.Operation, failed error) error {
 	var invalid validation.Errors
@@ -55,7 +56,7 @@ func Items(r *web.Request, inputs []bind.Input, validated []int, wire reflect.Va
 		if !ok {
 			return failed
 		}
-		invalid, bag = slices.Clone(input.Fields), input.Bag
+		invalid, bag = onFields(inputs, input.Fields), input.Bag
 	}
 	for _, i := range validated {
 		field := inputs[i]
@@ -79,6 +80,27 @@ func Items(r *web.Request, inputs []bind.Input, validated []int, wire reflect.Va
 	}
 
 	return &web.InputError{Fields: invalid, Bag: bag}
+}
+
+// The page shows a field's errors under its path, and a list's items' under
+// theirs, so the failures of a member of a value that isn't a list, such as
+// a point's location.lng, are the field's.
+func onFields(inputs []bind.Input, failed validation.Errors) validation.Errors {
+	var invalid validation.Errors
+	for _, failure := range failed {
+		column, under, nested := strings.Cut(failure.Field, ".")
+		member, _, _ := strings.Cut(under, ".")
+		if _, err := strconv.Atoi(member); nested && err != nil && slices.ContainsFunc(inputs, func(input bind.Input) bool {
+			return input.Field.Column == column && input.Items == nil
+		}) {
+			failure.Field = column
+		}
+		for _, message := range failure.Messages {
+			invalid.Add(failure.Field, message)
+		}
+	}
+
+	return invalid
 }
 
 func validateList(r *web.Request, field bind.Input, list []any, operation schema.Operation) (validation.Errors, error) {

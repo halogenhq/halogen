@@ -13,10 +13,14 @@ import (
 	hidden "shop/docs/forms/hidden/admin"
 	phone "shop/docs/forms/one-time-code-input/admin"
 	radio "shop/docs/forms/radio/admin"
+	richeditor "shop/docs/forms/rich-editor/admin"
+	selects "shop/docs/forms/select/admin"
 	textarea "shop/docs/forms/textarea/admin"
 	timepicker "shop/docs/forms/time-picker/admin"
 	trees "shop/docs/forms/tree-selects/admin"
+	validationrules "shop/docs/forms/validation-rules/admin"
 	compose "shop/docs/layouts/compose/admin"
+	content "shop/docs/layouts/content/admin"
 )
 
 func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
@@ -44,6 +48,25 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/hidden/3":              order(hidden.CounterForm),
 		"forms/one-time-code-input/3": inputForm(phone.SubmitCode),
 		"forms/radio/6":               order(radio.Counter),
+		"forms/rich-editor/3":         product(richeditor.ShortToolbarForm),
+		"forms/rich-editor/6":         product(richeditor.TableToolsForm),
+		"forms/rich-editor/7":         product(richeditor.BrandColorsForm),
+		"forms/rich-editor/9":         product(richeditor.PhotographedDescriptionForm),
+		"forms/rich-editor/12":        order(richeditor.MentionsForm),
+		"forms/rich-editor/14":        product(richeditor.CalloutsForm),
+		"forms/select/5":              customer(selects.GroupedCountriesForm),
+		"forms/select/7":              order(selects.ShippingCountryForm),
+		"forms/select/8":              order(selects.CarrierCountryForm),
+		"forms/select/9":              customer(selects.WelcomeNewslettersForm),
+		"forms/select/10":             order(selects.StatusForUserForm),
+		"forms/select/12":             customer(selects.OneOrTwoNewslettersForm),
+		"forms/select/14":             customer(selects.SearchableCountryForm),
+		"forms/select/15":             order(selects.CustomerLookupForm),
+		"forms/select/16":             customer(selects.DescribedNewslettersForm),
+		"forms/select/17":             order(selects.StatusIconsForm),
+		"forms/select/18":             order(selects.CarrierDeliversForm),
+		"forms/select/19":             order(selects.CustomerNotFoundForm),
+		"forms/select/20":             customer(selects.CountryAboveForm),
 		"forms/textarea/4":            order(textarea.GrowingNotes),
 		"forms/textarea/6":            order(textarea.PackingNotes),
 		"forms/textarea/7":            order(textarea.TrimmedNotes),
@@ -57,7 +80,9 @@ func TestFormSamplesWithoutPreviewsBoot(t *testing.T) {
 		"forms/tree-selects/1":        func() resource { return trees.Categories() },
 		"forms/tree-selects/2":        func() resource { return trees.Products() },
 		"forms/tree-selects/3":        product(trees.ExpandedCategories),
+		"forms/validation-rules/1":    product(validationrules.SKUForm),
 		"layouts/compose/6":           customer(compose.NarrowForm),
+		"layouts/content/11":          order(content.DeletionForm),
 	} {
 		t.Run(id, func(t *testing.T) {
 			halogentest.AssertResourceBoots(t, build())

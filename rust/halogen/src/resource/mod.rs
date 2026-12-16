@@ -827,7 +827,7 @@ pub enum Reordering {
 ///
 /// The hash changes only when a column of the form's fields does, so a save can't tell that another
 /// save changed a column the form doesn't show.
-pub fn version_token(column: Option<Value>, projected: &Value) -> Value {
+pub(crate) fn version_token(column: Option<Value>, projected: &Value) -> Value {
     column.unwrap_or_else(|| Value::String(content_hash(projected.to_string())))
 }
 

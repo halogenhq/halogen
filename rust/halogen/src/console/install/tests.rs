@@ -320,7 +320,7 @@ fn writes_the_notifications_model_and_migration_once() {
         },
     );
     let model = project.read("src/models/database_notification.rs");
-    assert!(model.contains("#[derive(halogen::DatabaseNotificationStore)]\n#[database_notification(user = User)]\npub struct DatabaseNotification {"));
+    assert!(model.contains("#[derive(halogen::DatabaseNotificationStore)]\npub struct DatabaseNotification {"));
     assert!(model.contains("    pub user_id: i64,\n"));
     assert!(model.contains("use laravel::str::Ulid;\n"));
     assert_eq!(
@@ -372,7 +372,7 @@ fn writes_the_saved_views_model_and_migration_once() {
         },
     );
     let model = project.read("src/models/saved_view.rs");
-    assert!(model.contains("#[derive(halogen::SavedViewStore)]\n#[saved_view(user = User)]\npub struct SavedView {"));
+    assert!(model.contains("#[derive(halogen::SavedViewStore)]\npub struct SavedView {"));
     assert!(model.contains("    pub user_id: i64,\n"));
     assert!(model.contains("    pub state: Json<TableState>,\n"));
     assert_eq!(
@@ -414,15 +414,13 @@ fn writes_the_access_tokens_model_and_migration_once() {
         },
     );
     let model = project.read("src/models/access_token.rs");
-    assert!(
-        model.contains("#[derive(halogen::AccessTokenStore)]\n#[access_token(user = User)]\npub struct AccessToken {")
-    );
+    assert!(model.contains("#[derive(halogen::AccessTokenStore)]\npub struct AccessToken {"));
     assert!(model.contains("    pub user_id: Uuid,\n"));
     assert!(model.contains("use laravel::str::{Ulid, Uuid};\n"));
     assert!(model.contains("    #[serde(skip)]\n    pub token_hash: String,\n"));
     assert!(model.contains("    pub scopes: Json<Grant>,\n"));
     let clients = project.read("src/models/oauth_client.rs");
-    assert!(clients.contains("#[derive(halogen::OauthStore)]\n#[oauth(user = User)]\npub struct OauthClient {"));
+    assert!(clients.contains("#[derive(halogen::OauthStore)]\npub struct OauthClient {"));
     assert!(clients.contains("    pub redirect_uris: Json<Vec<String>>,\n"));
     let tokens = project.read("src/models/oauth_token.rs");
     assert!(tokens.contains("    pub user_id: Uuid,\n"));
@@ -625,10 +623,7 @@ fn writes_the_activity_log_model_and_migration_once() {
         },
     );
     let model = project.read("src/models/activity_entry.rs");
-    assert!(
-        model
-            .contains("#[derive(halogen::ActivityLogStore)]\n#[activity_log(user = User)]\npub struct ActivityEntry {")
-    );
+    assert!(model.contains("#[derive(halogen::ActivityLogStore)]\npub struct ActivityEntry {"));
     assert!(model.contains("    pub user_id: Option<i64>,\n"));
     assert!(model.contains("    pub origin: Option<Json<Origin>>,\n    pub changes: Json<Vec<FieldChange>>,\n"));
     assert_eq!(
@@ -668,11 +663,7 @@ fn writes_the_discussions_model_and_migration_once() {
         },
     );
     let model = project.read("src/models/discussion_message.rs");
-    assert!(
-        model.contains(
-            "#[derive(halogen::DiscussionStore)]\n#[discussion(user = User)]\npub struct DiscussionMessage {"
-        )
-    );
+    assert!(model.contains("#[derive(halogen::DiscussionStore)]\npub struct DiscussionMessage {"));
     assert!(model.contains("    pub user_id: Option<i64>,\n"));
     assert!(model.contains("    pub parent_id: Option<Ulid>,\n"));
     assert_eq!(

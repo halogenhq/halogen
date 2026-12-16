@@ -342,7 +342,7 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
                         let ::core::result::Result::Ok(route_key) = ::halogen::macro_support::parse_key::<RouteKey>(key) else {
                             return ::core::result::Result::Ok(::core::option::Option::None);
                         };
-                        find_by_route_key(user, route_key, scope).await?
+                        find_by_route_key(::core::option::Option::Some(user), route_key, scope).await?
                     }
                     ::halogen::discussions::DiscussionKey::Primary(key) => {
                         let meta = <ResourceModel as ::laravel::model::Model>::META;

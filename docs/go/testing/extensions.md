@@ -1,0 +1,83 @@
+---
+title: Test server extensions and stores
+description: Check plugins in any panel, test a plugin module without an application, and check component props, record stores and renderers.
+type: how-to
+related:
+  - testing/index
+  - plugins/publish
+  - concepts/type-safety
+  - concepts/writes
+prerequisites:
+  - testing/set-up
+---
+
+Start with the contract your extension implements. A plain Go test checks a plugin in a panel, a record store or a renderer's bundle. Use Shop's [`tests.New`](set-up.md) for routes, services and stored records. The checks, such as `AssertPluginConforms`, are in [`halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest).
+
+## Check a plugin
+
+Import Shop's `plugins` package and its panel policy. Build a panel that lists the plugin as `plugins.New()` gives it, then pass `halogentest.AssertPluginConforms` the panel, the plugin's ID and the directory of its components' schemas.
+
+::include[../../../go/examples/shop/docs/testing/extensions/tests/stock_alerts_test.go#testing/extensions/1]{meta='title="tests/stock_alerts_test.go"'}
+
+`go test` runs each package in its own directory, so `os.DirFS` takes the path from the test's package to `resources/js/halogen`. The check boots the panel as `halogentest.AssertPanelBoots` does and finds the plugin by its ID. It compares the plugin's schema version with this Halogen's, and validates its resources' schemas and its render hooks against the contract. Run it with a panel of each renderer the plugin ships a module for.
+
+It also validates the props that the panel sets once with `Props` on the plugin's components. Each component that the plugin's asset modules list needs a `<name>.schema.json` in the `fs.FS`, such as `stock-alerts-notice.schema.json` for `StockAlertsNotice`. A failure names the component, its owner, such as a render hook or a resource, the location in the props and the schema's rule.
+
+The check runs neither the plugin's `Install` nor its `Boot`. Start the application with `tests.New` to test the settings that `Install` reads and the errors it returns, as [Build a plugin](../plugins/build.md#test-the-plugin) does. Use [a panel boot test](smoke-tests.md#check-that-the-panel-boots) for the values your panel configures. A hook's `PropsFunc` computes its props on each visit, so read them from a page with `halogentest.AssertRenderHookProps`.
+
+## Check a plugin in a panel of its own ID and tenant
+
+Build the panel yourself when the plugin relies on a particular ID, resource or page. Here the maintenance banner, generic over the user type, joins a panel whose ID is `suppliers`, which `NewPanel` serves at `/suppliers`.
+
+::include[../../../go/examples/shop/docs/testing/extensions/tests/suppliers_test.go#testing/extensions/2]{meta='title="tests/suppliers_test.go"'}
+
+A panel's ID is a string, so a plugin serves a panel of any ID. Its type argument decides the users: `maintenancebanner.New[U]()` serves the panels of any user type, as [a plugin of any panel](../plugins/reference.md#a-plugin-of-any-panel) shows, while Shop's Stock alerts takes a `*halogen.Panel[models.User]` and serves Shop's panels alone. To check tenant ownership too, add `Tenant[models.Store]()` to the panel and register the resources the plugin expects. The boot refuses each resource that doesn't say which tenant owns its records with `TenantOwnershipRelationship` or `WithoutTenantScope`.
+
+## Test a plugin module [#test-a-plugin-crate]
+
+A plugin in a module of its own, as `make:halogen-plugin --module` writes it, is generic over the application's user. Its tests declare a user type of their own in the test package, with the three methods of `auth.Authenticatable`, and build `laravel.Options` without an application.
+
+::include[../../../go/examples/shop/docs/testing/extensions/module/maintenance_banner_test.go#testing/extensions/3]{meta='title="maintenance_banner_test.go"'}
+
+The first test checks that a user of the test's type opens the panel's home. To check the plugin's output, assert its props on the response. `ActingAs` sends each request as the user you pass, so the user type needs no table.
+
+A plugin module imports no database driver, so the options list the drivers that its tests run on. `laraveltest.Env` sets `DATABASE_URL` to SQLite in memory unless the environment names another database, and `RefreshDatabase` gives each test a database of its own. The panel's `Register` runs the plugin's `Install`, which adds the banner's migrations and reads its message. Pass `laraveltest.Env` with the plugin's variables to exercise its settings, as the second test does.
+
+Keep the module's tests on fixtures of their own, since the module imports no application. The CI that the generator writes runs `go test ./...` in the module's `go` directory on SQLite and PostgreSQL, and with `--migration` on MySQL and MariaDB too. To test the plugin inside an application, use that application's own `tests.New`.
+
+## Check a custom component's props
+
+Put the `StockStepper` of [custom elements](../extending/custom-elements.md) on a product form and keep its schema in `resources/js/halogen/stock-stepper.schema.json`. Read the file and pass `halogentest.AssertCustomProps` the component's name, the schema and the props of a page that shows the component.
+
+::include[../../../go/examples/shop/docs/testing/extensions/tests/components_test.go#testing/extensions/4]{meta='title="tests/components_test.go"'}
+
+`start` returns Shop with a panel whose product form holds the stepper and whose asset module lists it. The assertion walks the page's parts that you pass, such as its `resource` and `panel` props, and checks every custom field, column or entry of that name, and every render hook whose props are set once. A page that renders none of them fails too. A step sent as the text `"1"` rather than an integer fails with the location of the owner in those parts, the location in the props and the schema's rule.
+
+Generate the component's TypeScript types from the same schema with `json2ts`. Check props that a request computes through their pages: `halogentest.AssertRenderHookProps` for a render hook's `PropsFunc`, and `halogentest.CustomWidgetData` for a custom widget's data.
+
+## Check a record store
+
+Give a rate card a `Service`, its key, and the `Zone` it ships to. `fixtures` builds the `halogentest.StoreFixtures` with three visible services, a search with one match, a sort on the zone and one key outside the user's scope.
+
+::include[../../../go/examples/shop/docs/testing/extensions/tests/rate_cards_test.go#testing/extensions/6]{meta='title="tests/rate_cards_test.go"'}
+
+Fill the shipping service's fake with those cards. Give two the same zone to exercise the key tiebreaker. Call `halogentest.AssertStoreConforms(t, ctx, store, fixtures(admin))` to check pages of two records, totals, search, sorting both ways and lookups by key.
+
+For a writable store, give the fixtures `Create` and `Update` with a `form.FormData` of the record. A store that implements `halogen.StoreVersioner` must refuse an update with a version that isn't the record's own as `halogen.Stored` with `Stale` set and the record as it is. A store that implements `halogen.StoreDeleter` then deletes the record that the check wrote. Pass a context from `halogentest.InTenant` to a store with tenants, and check requests across tenants with `halogentest.AssertStoreTenantIsolation`, which reads the store's records past their scope through the `halogentest.StoredRecords` you give it. [Tenant isolation](tenancy.md) covers those requests.
+
+## Check a renderer
+
+Import the renderer's package and call the assertion in a plain test.
+
+::include[../../../go/examples/shop/docs/testing/extensions/tests/renderer_test.go#testing/extensions/7]{meta='title="tests/renderer_test.go"'}
+
+The check covers the renderer's ID, its schema version, the bundle's files, the Vite manifest, the shared modules' entries, each page's chunk, the generator stubs and the stylesheet's path in its npm package. It reads the bundle that the package embeds, never the npm package.
+
+Use [frontend conformance tests](../../shared/frontend-conformance.md) for rendering, custom elements and accessibility.
+
+## See also
+
+- **How-to** [Build a plugin](../plugins/build.md)
+- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Testing** [Smoke-test every resource](smoke-tests.md)
+- **Reference** [Plugin registration and lifecycle](../plugins/reference.md)

@@ -2,19 +2,6 @@
   "description": "The pages of the Rust edition that the Go edition has no page for yet, each as { \"page\", \"phase\" }, the phase being the one that writes its Go page: P70 for a page of v1, and its own phase for a page of a phase after 1.0, whose Go half lands with that phase. An entry has a \"reason\" when its page waits on a builder or a part of Go Shop that the Go edition lacks. The docs test fails on a Rust page that has no Go page and no entry here, unless the docs skill's outline marks it as the Rust edition's alone, and on an entry for a page that Go has, that Rust lacks or that the outline marks so.",
   "missing": [
     {
-      "page": "actions/modals",
-      "phase": "P70"
-    },
-    {
-      "page": "actions/placing-actions",
-      "phase": "P70",
-      "reason": "per-panel action lists on a shared declaration, as Rust's in_panel gives them, need T70.9"
-    },
-    {
-      "page": "actions/reference",
-      "phase": "P70"
-    },
-    {
       "page": "concepts/performance",
       "phase": "P70",
       "reason": "its published budgets and benchmark need a measured run of go/examples/demo/bench at 10,000 and 1,000,000 rows, and its cost model T70.24's lean SQL projection and the streamed export by keyset"
@@ -42,12 +29,12 @@
     {
       "page": "forms/builder",
       "phase": "P70",
-      "reason": "a relationship select or AfterStateUpdated in a block's item has no options route by its path, as the sample's product block needs, which T70.14 left and no later task owns yet; Go Shop's categories gain their page of blocks with it"
+      "reason": "a block's item can't hold a relationship select, since Select.Relationship needs a model's belongs-to field and an item is a JSON struct (T70.14); Go Shop's categories gain their page of blocks with it"
     },
     {
       "page": "forms/dependent-options",
       "phase": "P70",
-      "reason": "an action modal's select has no options route for its dependent options (T70.9)"
+      "reason": "an action modal's select has no options route for its dependent options (T70.9), and Go Shop's customers have no region column, which the first sample's select writes"
     },
     {
       "page": "forms/extra-inputs",
@@ -70,29 +57,9 @@
       "reason": "a repeater over a relation's records (Rust's has_many) and its stored item positions (order_column) aren't built, which T70.14 left and no later task owns yet"
     },
     {
-      "page": "forms/rich-editor",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/select",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/validation-rules",
-      "phase": "P70"
-    },
-    {
-      "page": "infolists/entry-basics",
-      "phase": "P70"
-    },
-    {
-      "page": "infolists/image-entry",
-      "phase": "P70"
-    },
-    {
       "page": "infolists/text-entry",
       "phase": "P70",
-      "reason": "a relationship entry loads with no related resource's scope or view_any, which no task owns yet"
+      "reason": "TextEntry has no FileAttachmentsDisk or FileAttachmentsVisibility, which resolve the images that a rich text's data-id names on the View page (T70.14)"
     },
     {
       "page": "integrations/access",
@@ -125,11 +92,6 @@
       "phase": "P54"
     },
     {
-      "page": "layouts/content",
-      "phase": "P70",
-      "reason": "its samples need Repeater (T70.14)"
-    },
-    {
       "page": "layouts/section-and-fieldset",
       "phase": "P70",
       "reason": "a group or a fieldset has no related record to edit, as Rust's Group::belongs_to and Fieldset::has_one do (T70.14)"
@@ -155,22 +117,6 @@
       "reason": "its \"List it in the plugin directory\" section describes the directory's index, its listing and its checks, which aren't built (T65.13)"
     },
     {
-      "page": "reference/boot-configuration",
-      "phase": "P70"
-    },
-    {
-      "page": "reference/boot-forms",
-      "phase": "P70"
-    },
-    {
-      "page": "reference/boot-resources",
-      "phase": "P70"
-    },
-    {
-      "page": "reference/boot-tables",
-      "phase": "P70"
-    },
-    {
       "page": "reference/configuration",
       "phase": "P70",
       "reason": "its enterprise identity provider settings need T70.49 and its assistant provider settings T70.53"
@@ -179,14 +125,6 @@
       "page": "reference/filament-map",
       "phase": "P70",
       "reason": "its rows for relationship repeaters and passkeys name what Go doesn't build: Repeater has no relation's records (T70.14) and there is no passkey provider (T70.41)"
-    },
-    {
-      "page": "resources/activity-log",
-      "phase": "P70"
-    },
-    {
-      "page": "resources/create-a-resource",
-      "phase": "P70"
     },
     {
       "page": "resources/definition",
@@ -199,17 +137,9 @@
       "reason": "the page collects typed export options, which neither edition builds yet (T17.5)"
     },
     {
-      "page": "resources/global-search",
-      "phase": "P70"
-    },
-    {
       "page": "resources/imports",
       "phase": "P70",
       "reason": "the page collects typed import options, which neither edition builds yet (T17.7)"
-    },
-    {
-      "page": "resources/labels-and-urls",
-      "phase": "P70"
     },
     {
       "page": "resources/lenses",
@@ -220,18 +150,6 @@
       "page": "resources/lifecycle-hooks",
       "phase": "P70",
       "reason": "a resource's hooks take no extra input (T70.45)"
-    },
-    {
-      "page": "resources/list-page",
-      "phase": "P70"
-    },
-    {
-      "page": "resources/record-pages",
-      "phase": "P70"
-    },
-    {
-      "page": "resources/record-stores",
-      "phase": "P70"
     },
     {
       "page": "resources/relation-managers",
@@ -249,10 +167,6 @@
       "reason": "a column has no link to a related record's page, as Rust's url_to_related gives (T70.10)"
     },
     {
-      "page": "tables/icon-column",
-      "phase": "P70"
-    },
-    {
       "page": "tables/large-tables",
       "phase": "P70",
       "reason": "streamed exports need keyset paging, including sorts on related columns (T70.24)"
@@ -260,11 +174,7 @@
     {
       "page": "tables/search",
       "phase": "P70",
-      "reason": "a table can't search a relationship's field that no column shows (T70.27)"
-    },
-    {
-      "page": "tables/text-formatting",
-      "phase": "P70"
+      "reason": "a table sends no searchLabels, so the search box can't name a search target that no column shows, as the page's first sample does (T70.27)"
     },
     {
       "page": "tables/text-input-column",
@@ -279,10 +189,6 @@
     {
       "page": "testing/assistant",
       "phase": "P56"
-    },
-    {
-      "page": "testing/extensions",
-      "phase": "P70"
     },
     {
       "page": "testing/http-api",

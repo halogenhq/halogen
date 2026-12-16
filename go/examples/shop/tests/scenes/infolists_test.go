@@ -1,0 +1,33 @@
+package scenes
+
+import (
+	"testing"
+
+	"halogenhq.dev/halogen/halogentest"
+
+	entrybasics "shop/docs/infolists/entry-basics/admin"
+	imageentry "shop/docs/infolists/image-entry/admin"
+)
+
+func TestInfolistSamplesWithoutPreviewsBoot(t *testing.T) {
+	for id, build := range map[string]func() resource{
+		"infolists/entry-basics/3":  orderInfolist(entrybasics.ShipmentInfolist),
+		"infolists/entry-basics/7":  customerInfolist(entrybasics.EmailInfolist),
+		"infolists/entry-basics/8":  order(entrybasics.CreatedForm),
+		"infolists/entry-basics/10": productInfolist(entrybasics.CostInfolist),
+		"infolists/entry-basics/12": orderInfolist(entrybasics.ShippedInfolist),
+		"infolists/entry-basics/17": productInfolist(entrybasics.SearchEnginesInfolist),
+		"infolists/entry-basics/18": productInfolist(entrybasics.PurchasingInfolist),
+		"infolists/entry-basics/21": order(entrybasics.NumberForm),
+		"infolists/image-entry/1":   productInfolist(imageentry.PhotosInfolist),
+		"infolists/image-entry/4":   productInfolist(imageentry.CoverInfolist),
+		"infolists/image-entry/5":   productInfolist(imageentry.StoredPhotosInfolist),
+		"infolists/image-entry/6":   productInfolist(imageentry.CheckedPhotosInfolist),
+		"infolists/image-entry/7":   productInfolist(imageentry.FallbackPhotoInfolist),
+		"infolists/image-entry/8":   productInfolist(imageentry.RingedPhotosInfolist),
+	} {
+		t.Run(id, func(t *testing.T) {
+			halogentest.AssertResourceBoots(t, build())
+		})
+	}
+}

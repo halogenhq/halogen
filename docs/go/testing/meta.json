@@ -12,6 +12,7 @@
     "authorization",
     "events-and-notifications",
     "exports-and-imports",
+    "extensions",
     "tenancy",
     "browser-tests"
   ]

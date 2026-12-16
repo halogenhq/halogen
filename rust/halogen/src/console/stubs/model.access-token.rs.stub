@@ -4,12 +4,9 @@ use laravel::model::model;
 use laravel::str::{{ ids }};
 use laravel::time::Timestamp;
 
-use crate::models::User;
-
 /// A personal access token, with which an AI client acts as its user, within the token's grant.
 #[model(table = "halogen_access_tokens")]
 #[derive(halogen::AccessTokenStore)]
-#[access_token(user = User)]
 pub struct AccessToken {
     pub id: Ulid,
     pub user_id: {{ user_key }},

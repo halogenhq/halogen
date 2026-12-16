@@ -3,6 +3,7 @@
 //! action that only the contributors' panel registers.
 
 use halogen::action::{PageAction, PageActions};
+use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, FormState, TextInput};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::AssertableHalogenPage;
@@ -139,19 +140,19 @@ impl Page for Usage {
     }
 }
 
-/// A page whose table sorts by a field that its source doesn't sort by.
-struct Unsorted;
+/// A page whose table sorts by a field that its source doesn't sort by, and expands its rows.
+struct Overclaimed;
 
-impl PanelPage for Unsorted {
+impl PanelPage for Overclaimed {
     type User = User;
-    const SLUG: &'static str = "unsorted";
+    const SLUG: &'static str = "overclaimed";
 
     fn title() -> halogen::i18n::Label {
-        "Unsorted".into()
+        "Overclaimed".into()
     }
 }
 
-impl Page for Unsorted {
+impl Page for Overclaimed {
     type Data = ();
 
     async fn authorize(_user: &User) -> laravel::Result<Access> {
@@ -165,7 +166,9 @@ impl Page for Unsorted {
     fn table() -> Option<PageTable<User>> {
         Some(PageTable::source(
             Report,
-            Table::new().columns((TextColumn::new(CrawlError::clicks).sortable(),)),
+            Table::new()
+                .columns((TextColumn::new(CrawlError::clicks).sortable(),))
+                .expand(Infolist::new().components((TextEntry::new(CrawlError::url),))),
         ))
     }
 }
@@ -399,7 +402,8 @@ async fn a_live_field_of_the_pages_form_fills_another(app: Application) {
 
 #[test]
 fn the_boot_refuses_a_table_that_claims_more_than_its_source() {
-    let panel = Panel::new(any_user::<User>).renderer::<Fixture>().page::<Unsorted>();
+    let panel = Panel::new(any_user::<User>).renderer::<Fixture>().page::<Overclaimed>();
     let report = boot_report(&panel);
     assert!(report.contains("`clicks`"), "{report}");
+    assert!(report.contains("expands its rows"), "{report}");
 }

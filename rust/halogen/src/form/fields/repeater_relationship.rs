@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use super::repeater::Repeater;
 use crate::form::{FormInput, FormSpec, FormValue, relation_name};
 use crate::model_column::{HasKey, HasQuery, HasRelation, ModelColumn, Position};
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, ErasedRecord};
 use crate::table::option_text;
 use crate::{RecordAbility, Resource};
 
@@ -461,7 +461,7 @@ impl ItemKeys {
 /// The items that a save writes through a has-many repeater, in order, each with the key of the
 /// related record that it updates, if any (see [`Repeater::has_many`]).
 #[derive(Debug)]
-pub struct Children {
+pub(crate) struct Children {
     items: Vec<Child>,
 }
 
@@ -469,7 +469,7 @@ impl Children {
     /// Takes the validated items of `field`, the has-many repeater `has_many`, from `form`, each with
     /// the key that `keys` read from the input before validation, in order. None when the input
     /// doesn't write the field.
-    pub fn take(form: &mut FormInput, field: &'static str, has_many: &HasMany, keys: &ItemKeys) -> Option<Self> {
+    pub(crate) fn take(form: &mut FormInput, field: &'static str, has_many: &HasMany, keys: &ItemKeys) -> Option<Self> {
         let items = form.take::<ItemValues>(field)?;
         Some(Self::of(field, items, has_many, keys.list(field)))
     }
@@ -506,7 +506,7 @@ impl Children {
     /// Keeps the records of `stored`, each with its JSON, whose keys under `key` are among `checked`:
     /// those that the save's version check saw and locked. A record that another save added since
     /// then is neither updated nor deleted.
-    pub fn retain_checked<N>(stored: &mut Vec<(N, Value)>, key: &str, checked: &[ItemKeys]) {
+    pub(crate) fn retain_checked<N>(stored: &mut Vec<(N, Value)>, key: &str, checked: &[ItemKeys]) {
         stored.retain(|(_, json)| {
             let stored_key = json.get(key).and_then(option_text);
             stored_key.is_some() && checked.iter().any(|checked| checked.key == stored_key)
@@ -518,7 +518,7 @@ impl Children {
     /// first to, updates it, unless its values and its position in `order_column` are the record's
     /// already, which keeps it as it is. Every other item creates a record. The stored records that
     /// no item carries are left out.
-    pub fn pair<N>(self, stored: Vec<(N, Value)>, key: &str, order_column: Option<&str>) -> ChildWrites<N> {
+    pub(crate) fn pair<N>(self, stored: Vec<(N, Value)>, key: &str, order_column: Option<&str>) -> ChildWrites<N> {
         let mut stored: Vec<Option<(N, Value)>> = stored.into_iter().map(Some).collect();
         let mut writes = Vec::new();
         for item in self.items {
@@ -546,16 +546,16 @@ impl Children {
 
 /// What a save writes through a has-many repeater (see [`Children::pair`]).
 #[derive(Debug)]
-pub struct ChildWrites<N> {
+pub(crate) struct ChildWrites<N> {
     /// The creates, updates and kept records, in the order of the items.
-    pub writes: Vec<ChildWrite<N>>,
+    pub(crate) writes: Vec<ChildWrite<N>>,
     /// The related records that no item carries, which a deletable repeater deletes.
-    pub left_out: Vec<N>,
+    pub(crate) left_out: Vec<N>,
 }
 
 /// One item's write.
 #[derive(Debug)]
-pub enum ChildWrite<N> {
+pub(crate) enum ChildWrite<N> {
     /// The item creates a related record.
     Create(Child),
     /// The item updates the related record that it carries the key of.
@@ -603,7 +603,7 @@ impl Child {
     /// Takes the items of `field`, the has-many repeater `has_many` of the item form, which the save
     /// writes as the related records of the item's own, under paths such as
     /// `agenda_items.1.talks.0`. None when the item doesn't write the field.
-    pub fn children(&mut self, field: &'static str, has_many: &HasMany) -> Option<Children> {
+    pub(crate) fn children(&mut self, field: &'static str, has_many: &HasMany) -> Option<Children> {
         let position = self.nested.iter().position(|(name, _)| *name == field)?;
         let (_, items) = self.nested.swap_remove(position);
         let path = format!("{}.{field}", self.path);
@@ -613,7 +613,7 @@ impl Child {
     /// The keys that the version check saw of the records of the has-many repeater `field` that the
     /// item's record holds, among `checked`, the records that it saw of the item's repeater. None
     /// for the item that creates its record, which holds none yet.
-    pub fn checked<'a>(&self, checked: &'a [ItemKeys], field: &str) -> &'a [ItemKeys] {
+    pub(crate) fn checked<'a>(&self, checked: &'a [ItemKeys], field: &str) -> &'a [ItemKeys] {
         checked
             .iter()
             .find(|record| record.key.is_some() && record.key == self.key)
@@ -621,11 +621,11 @@ impl Child {
     }
 
     /// Fails with the item's errors, if any value didn't decode.
-    pub fn finish(self) -> laravel::Result<()> {
+    pub fn finish(&mut self) -> laravel::Result<()> {
         if self.errors.is_empty() {
             Ok(())
         } else {
-            Err(self.errors.into())
+            Err(std::mem::replace(&mut self.errors, InvalidInput::new()).into())
         }
     }
 
@@ -637,7 +637,7 @@ impl Child {
 
 /// The policy of a has-many repeater's related records: their resource's in the panel, which
 /// authorizes each write of a save as `user`.
-pub struct ChildPolicy<'a, U> {
+pub(crate) struct ChildPolicy<'a, U> {
     resource: &'a dyn Resource<U>,
     user: &'a U,
     can_create: Option<bool>,
@@ -656,7 +656,7 @@ impl<'a, U: Sync> ChildPolicy<'a, U> {
     /// The policy of the related records of the repeater at `path`, as `agenda_items` or
     /// `agenda_items.talks`, from `related`, the resources of the form's relationships by field
     /// path. The panel checks at boot that it has the resource, so a missing one is a `500`.
-    pub fn new(related: &[(&str, &'a dyn Resource<U>)], path: &str, user: &'a U) -> laravel::Result<Self> {
+    pub(crate) fn new(related: &[(&str, &'a dyn Resource<U>)], path: &str, user: &'a U) -> laravel::Result<Self> {
         let (_, resource) = related.iter().find(|(name, _)| *name == path).ok_or_else(|| {
             laravel::Error::msg(format!(
                 "the `{path}` repeater's related records have no resource in the panel, whose policy authorizes \
@@ -672,7 +672,7 @@ impl<'a, U: Sync> ChildPolicy<'a, U> {
 
     /// Fails with a `403` unless the policy lets the user create a related record, which it asks
     /// once per policy.
-    pub async fn authorize_create(&mut self) -> laravel::Result<()> {
+    pub(crate) async fn authorize_create(&mut self) -> laravel::Result<()> {
         let allowed = match self.can_create {
             Some(allowed) => allowed,
             None => *self
@@ -684,8 +684,8 @@ impl<'a, U: Sync> ChildPolicy<'a, U> {
 
     /// Fails with the policy's denial, a `403`, unless it lets the user `ability` `record`, a
     /// related record.
-    pub async fn authorize<M: Any + Send + Sync>(&self, record: &M, ability: RecordAbility) -> laravel::Result<()> {
-        let record = crate::ErasedRecord::new(self.resource.identity().slug(), record);
+    pub(crate) async fn authorize(&self, record: &ErasedRecord<'_>, ability: RecordAbility) -> laravel::Result<()> {
+        let record = record.of_resource(self.resource.identity().slug());
         self.resource
             .authorization()
             .access(self.user, &record, ability)
@@ -696,7 +696,7 @@ impl<'a, U: Sync> ChildPolicy<'a, U> {
 
 /// The `403` of a save that would delete the related records of the repeater at `path`, which is
 /// `without_deleting`, as it deletes the record that holds them.
-pub fn kept_children_error(path: &str) -> laravel::Error {
+pub(crate) fn kept_children_error(path: &str) -> laravel::Error {
     laravel::abort_with(
         403,
         format!("The record can't be deleted: the `{path}` repeater keeps the related records it holds."),

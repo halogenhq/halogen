@@ -34,6 +34,10 @@ impl<'a> ErasedUser<'a> {
     pub(crate) fn downcast_ref<U: Any>(self) -> Option<&'a U> {
         self.user.downcast_ref()
     }
+
+    pub(crate) fn as_any(self) -> &'a (dyn Any + Send + Sync) {
+        self.user
+    }
 }
 
 impl fmt::Debug for ErasedUser<'_> {

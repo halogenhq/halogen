@@ -12,8 +12,9 @@ import type { Page } from '@playwright/test';
 import { expect, openDashboard, redirectsNotice, signIn, test } from './support';
 
 /**
- * How much of the focused element's box the elements over it hide, as the share of its middle and corners they cover,
- * or `null` while nothing in sight has the focus.
+ * How much of the focused element's box the elements over it hide, as the share of its middle and the middles of its
+ * top and bottom edges they cover, or `null` while nothing in sight has the focus. A sticky layer spans the page, so
+ * it covers an edge's middle as soon as it covers the edge, which a rounded corner would leave outside the element.
  */
 function hiddenFocus(page: Page) {
     return page.evaluate(() => {
@@ -21,10 +22,11 @@ function hiddenFocus(page: Page) {
         if (!element || element === document.body) return null;
         const box = element.getBoundingClientRect();
         if (box.width === 0 || box.height === 0) return null;
+        const middle = box.left + box.width / 2;
         const points = [
-            [box.left + box.width / 2, box.top + box.height / 2],
-            [box.left + 2, box.top + 2],
-            [box.right - 2, box.bottom - 2],
+            [middle, box.top + box.height / 2],
+            [middle, box.top + 2],
+            [middle, box.bottom - 2],
         ];
         const covered = points.filter(([x, y]) => {
             const top = document.elementFromPoint(x, y);
@@ -134,10 +136,12 @@ test('the shell, avatars, banner and action bar', async ({ page, renderer }) => 
     const shell = page.locator('[data-halogen-shell="app"]');
     await expect(shell).toBeVisible();
     const shellSidebar = shell.getByText('Dashboard', { exact: true });
-    expect(
-        await shell.evaluate((element) => element.firstElementChild!.getBoundingClientRect().width),
-        'the same width',
-    ).toBe(width);
+    // The browser paints the shell once its stylesheets load, which a read of its layout doesn't wait for.
+    await expect
+        .poll(() => shell.evaluate((element) => element.firstElementChild!.getBoundingClientRect().width), {
+            message: 'the same width',
+        })
+        .toBe(width);
     expect((await shellSidebar.boundingBox())!.y, "the dashboard's item at its place").toBeCloseTo(first, 0);
     await page.unroute(new RegExp(`/vendor/halogen-${renderer}/app\\.js`));
 

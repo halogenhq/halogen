@@ -100,7 +100,11 @@ func NewSourceTable[R any, U auth.Authenticatable, K any, T TableSchema](source 
 	field, keyErr := probe.Resolve(key(p))
 	list, err := build(p).BindTable(probe, field.Column)
 	t := newSourceTable(source, field.Column, list)
-	t.problem = errors.Join(keyErr, err, t.check(source.Capabilities()))
+	var expansion error
+	if list.Expansion != nil {
+		expansion = errors.New("a page's source table has no endpoint that reads a row's expansion, so remove Expand")
+	}
+	t.problem = errors.Join(keyErr, err, expansion, t.check(source.Capabilities()))
 
 	return &SourceTable[R, U]{t}
 }
@@ -166,7 +170,7 @@ func (t *sourceTable) declaredFor(ctx context.Context, slug string) (schema.Reso
 	if err != nil {
 		return schema.Resource{}, err
 	}
-	table, err = shownExpansion(seen.withheld.Table(table), seen.expansion)
+	table, err = shownExpansion(bind.SearchLabels(seen.withheld.Table(table), seen.list.UnshownSearch), seen.expansion)
 	labels := labelsOf(t.row)
 	return schema.Resource{Slug: slug, ModelLabel: labels.ModelLabel, PluralModelLabel: labels.PluralModelLabel, NavigationLabel: labels.NavigationLabel, RecordRouteKeyName: t.key, Table: table}, err
 }

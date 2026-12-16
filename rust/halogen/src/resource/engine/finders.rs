@@ -24,6 +24,18 @@ pub(crate) async fn find(engine: &dyn ResourceEngine, key: &str) -> laravel::Res
         .ok_or_else(|| laravel::abort(404))
 }
 
+// The record of `find`, locked until the transaction ends, or `None` when the key doesn't parse or no record of the
+// viewer's scope has it.
+pub(crate) async fn find_locked(
+    engine: &dyn ResourceEngine,
+    key: &str,
+) -> laravel::Result<Option<ErasedRecord<'static>>> {
+    let Some(key) = engine.model().parse_route_key(key) else {
+        return Ok(None);
+    };
+    by_route_key(engine, key).lock_for_update().first(engine.slug()).await
+}
+
 fn by_route_key(engine: &dyn ResourceEngine, key: Expr) -> ModelQuery {
     engine.scoped().filter(engine.model().route_key_column().eq(key))
 }
@@ -176,7 +188,7 @@ pub fn reaches_nothing<M: Model>(builder: Builder<M>) -> Builder<M> {
 /// # Errors
 ///
 /// Fails when the count fails.
-pub async fn finds_every_key<M: Model>(query: Builder<M>, keys: &[String]) -> laravel::Result<bool> {
+pub(crate) async fn finds_every_key<M: Model>(query: Builder<M>, keys: &[String]) -> laravel::Result<bool> {
     let Some(keys) = keys
         .iter()
         .map(|key| parse_key::<M::Key>(key).ok())

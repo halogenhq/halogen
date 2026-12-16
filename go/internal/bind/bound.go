@@ -219,6 +219,9 @@ type Table struct {
 	Searchable []string
 	// SearchRelated are the related records' columns that ?search= looks in.
 	SearchRelated []RelatedColumn
+	// UnshownSearch are the labels of what ?search= looks in that no
+	// column shows, a model's column or a related record's.
+	UnshownSearch []string
 	// PageSizes are the page sizes that ?per_page= may ask for, the first
 	// being the default.
 	PageSizes []int
@@ -479,14 +482,16 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 // Withheld is what a table's schema leaves out for a user whom its
 // VisibleFor withholds columns from, as data: the columns, and of what the
 // user keeps, the filters and the groups by name, the constraints of the
-// query builders by their filter's name and the default group. It is empty
-// for a user who sees every column.
+// query builders by their filter's name and the default group, and whether
+// the search looks in nothing the user may see. It is empty for a user who
+// sees every column.
 type Withheld struct {
 	Columns      []string                  `json:"columns,omitempty"`
 	Filters      []string                  `json:"filters,omitempty"`
 	Constraints  map[string]jsontext.Value `json:"constraints,omitempty"`
 	Groups       []string                  `json:"groups,omitempty"`
 	DefaultGroup *schema.DefaultSort       `json:"defaultGroup,omitzero"`
+	Unsearchable bool                      `json:"unsearchable,omitzero"`
 }
 
 // Withheld returns what t's schema leaves out with columns, the columns that
@@ -496,6 +501,7 @@ func (t *Table) Withheld(columns []string) Withheld {
 		return Withheld{}
 	}
 	withheld := Withheld{Columns: columns, DefaultGroup: t.Schema.DefaultGroup}
+	withheld.Unsearchable = len(t.Searchable)+len(t.SearchRelated) == 0 && t.SearchQuery == nil
 	for _, filter := range t.Filters {
 		withheld.Filters = append(withheld.Filters, filter.Name)
 		if filter.Constraints != nil {
@@ -536,8 +542,32 @@ func (w Withheld) Table(declared schema.Table) schema.Table {
 		return !slices.Contains(w.Groups, group.Name)
 	})
 	declared.DefaultGroup = w.DefaultGroup
+	if w.Unsearchable {
+		declared.Searchable, declared.SearchLabels = nil, nil
+	}
 
 	return declared
+}
+
+// SearchLabels returns shown, a table as its user sees it, with the labels
+// that its search input's placeholder names when they aren't those of its
+// searchable columns alone: theirs, then unshown, the labels of what the
+// search looks in that no column shows.
+func SearchLabels(shown schema.Table, unshown []string) schema.Table {
+	if len(unshown) == 0 || shown.Searchable == nil {
+		return shown
+	}
+	var labels []string
+	for _, column := range shown.Columns {
+		var searchable bool
+		var label string
+		if json.Unmarshal(column.Props["searchable"], &searchable) == nil && searchable && json.Unmarshal(column.Props["label"], &label) == nil {
+			labels = append(labels, label)
+		}
+	}
+	shown.SearchLabels = slices.Compact(append(labels, unshown...))
+
+	return shown
 }
 
 func keptConstraints(shown, kept jsontext.Value) jsontext.Value {

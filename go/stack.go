@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/accountflows"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/compression"
 	"halogenhq.dev/halogen/internal/panelsession"
@@ -108,6 +109,7 @@ func (p *panel) stack() web.Stack {
 		panelsession.Ended{Opens: p.accounts.IsGuestRead},
 		web.MiddlewareFunc(p.localize),
 		web.MiddlewareFunc(p.recordRememberedLogin),
+		web.MiddlewareFunc(p.caughtTenant),
 		inertia.Middleware{
 			RootView:       p.viewNamespace() + "::app",
 			Share:          p.share,
@@ -134,6 +136,19 @@ func (p *panel) recordRememberedLogin(r *web.Request, next web.Next) *web.Respon
 		if p.authorizeAccess(in) == nil {
 			dispatch(in, LoggedIn{Panel: p.path, Actor: auth.ID(r), IP: r.IP(), Remembered: true})
 		}
+	}
+
+	return next(r)
+}
+
+// The impersonation link's route catches a tenant's unknown page of one segment, which ServeMux gives it over the tenant's
+// fallback, so the tenant comes from its segment here, before Inertia shares the shell of the page's 404.
+func (p *panel) caughtTenant(r *web.Request, next web.Next) *web.Response {
+	if p.tenancy == nil || p.tenantOptions.domain != "" || p.tenantOptions.prefix != "" || r.PathValue("tenant") != "" {
+		return next(r)
+	}
+	if segment := accountflows.CaughtPage(r); segment != "" {
+		r.SetPathValue("tenant", segment)
 	}
 
 	return next(r)

@@ -10,6 +10,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"time"
@@ -557,13 +558,20 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		columns = append(columns, column)
 	}
 	table.SearchQuery = t.searchQuery
+	named := slices.Collect(maps.Values(names))
+	var unshown []string
 	for _, ptr := range t.searchable {
 		if related, ok := ptr.(*RelatedSearch); ok {
 			column, err := related.bind(probe)
 			if err != nil {
 				problems = append(problems, fmt.Errorf("the table's search: %w", err))
-			} else if !slices.Contains(table.SearchRelated, column) {
+				continue
+			}
+			if !slices.Contains(table.SearchRelated, column) {
 				table.SearchRelated = append(table.SearchRelated, column)
+			}
+			if name := column.Relation + "__" + column.Column; !slices.Contains(named, name) {
+				unshown = append(unshown, bind.Field{Column: name}.Label())
 			}
 			continue
 		}
@@ -572,8 +580,14 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			problems = append(problems, fmt.Errorf("the table's search: %w", err))
 			continue
 		}
-		if !slices.Contains(hidden, field.Column) && !slices.Contains(table.Searchable, field.Column) {
+		if slices.Contains(hidden, field.Column) {
+			continue
+		}
+		if !slices.Contains(table.Searchable, field.Column) {
 			table.Searchable = append(table.Searchable, field.Column)
+		}
+		if !slices.Contains(named, field.Column) {
+			unshown = append(unshown, field.Label())
 		}
 	}
 	placeOnCards(columns, title)
@@ -618,6 +632,12 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if set {
 			*flag = new(true)
 		}
+	}
+	// A search through a function names no column, and each request names the columns that its user sees.
+	if t.searchQuery != nil {
+		table.Schema.SearchLabels = []string{}
+	} else {
+		table.UnshownSearch = unshown
 	}
 	for _, size := range pageSizes {
 		switch {

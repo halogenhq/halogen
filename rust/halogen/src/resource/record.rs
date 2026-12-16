@@ -73,6 +73,25 @@ impl<'a> ErasedRecord<'a> {
         self.as_any().downcast_ref().ok_or_else(|| self.mismatch::<M>())
     }
 
+    /// The record as `M`, to change, as [`owned`](Self::owned) holds it.
+    ///
+    /// # Errors
+    ///
+    /// A `500` that names the resource and the record's type when the record isn't an `M`, or when it
+    /// is borrowed, which nothing can change.
+    pub fn downcast_mut<M: Any>(&mut self) -> laravel::Result<&mut M> {
+        let error = self.mismatch::<M>();
+        match &mut self.record {
+            Held::Owned(record) => (**record).downcast_mut().ok_or(error),
+            Held::Borrowed(_) => Err(laravel::Error::msg(format!(
+                "the resource `{}` lent a record of `{}`, which can't be changed as a `{}`",
+                self.resource,
+                self.type_name,
+                type_name::<M>(),
+            ))),
+        }
+    }
+
     /// The record as `M`, moved out of an owned record, as [`owned`](Self::owned) holds it.
     ///
     /// # Errors
@@ -105,7 +124,16 @@ impl<'a> ErasedRecord<'a> {
         std::ptr::from_ref(self.as_any()).cast::<()>().addr()
     }
 
-    fn as_any(&self) -> &(dyn Any + Send + Sync) {
+    // The same record, as a record of the resource whose slug is `resource`.
+    pub(crate) fn of_resource<'b>(&'b self, resource: &'b str) -> ErasedRecord<'b> {
+        ErasedRecord {
+            record: Held::Borrowed(self.as_any()),
+            type_name: self.type_name,
+            resource: Cow::Borrowed(resource),
+        }
+    }
+
+    pub(crate) fn as_any(&self) -> &(dyn Any + Send + Sync) {
         match &self.record {
             Held::Borrowed(record) => *record,
             Held::Owned(record) => &**record,
