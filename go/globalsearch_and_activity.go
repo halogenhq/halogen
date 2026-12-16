@@ -424,7 +424,7 @@ func (r *resource) activityFields() []string {
 	}
 	var fields []string
 	for _, input := range r.inputs {
-		if input.Link == nil && !input.Password && !input.CurrentPassword && input.Upload == nil {
+		if input.Link == nil && input.Children == nil && !input.Password && !input.CurrentPassword && input.Upload == nil {
 			fields = append(fields, input.Field.Column)
 		}
 	}

@@ -2,6 +2,7 @@ package form
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"reflect"
@@ -18,7 +19,9 @@ import (
 )
 
 type itemForm struct {
-	item       reflect.Type
+	item reflect.Type
+	// Whether item is a model, whose records the items are.
+	ofModel    bool
 	components func(probe *bind.Probe) []Component
 	columns    schema.Responsive[int]
 }
@@ -33,10 +36,21 @@ func newItemForm[I any](build func(item *I) []Component) itemForm {
 	}
 }
 
+func (f itemForm) probe() *bind.Probe {
+	if !f.ofModel {
+		return bind.ItemProbeOf(f.item)
+	}
+	probe := bind.ProbeOf(reflect.New(f.item).Interface())
+	probe.AllowChildren()
+
+	return probe
+}
+
 type boundItems struct {
 	components  []schema.Component
 	adjustments []bind.Adjustment
 	inputs      []bind.Input
+	entries     []bind.Entry
 }
 
 func (b boundItems) shown(ctx context.Context) ([]schema.Component, error) {
@@ -46,7 +60,7 @@ func (b boundItems) shown(ctx context.Context) ([]schema.Component, error) {
 }
 
 func (f itemForm) bind(what string) (boundItems, error) {
-	probe := bind.ItemProbeOf(f.item)
+	probe := f.probe()
 	adjusting := &adjusting{}
 	components, inputs, err := bindChildren(probe, visibility{adjusting: adjusting}, what, f.components(probe))
 	adjustments, components, placeErr := adjusting.placed(components)
@@ -63,10 +77,12 @@ func (f itemForm) bind(what string) (boundItems, error) {
 			problems = append(problems, fmt.Errorf("the %s field of %s can't be unique, which only a model's column can be", input.Field.Column, what))
 		case input.FillOnCreate != nil:
 			problems = append(problems, fmt.Errorf("the %s field of %s can't fill on create, which only a form's own fields do", input.Field.Column, what))
+		case input.Link != nil:
+			problems = append(problems, fmt.Errorf("the %s field of %s can't write a belongs-to-many relationship, which only a form's own fields do", input.Field.Column, what))
 		}
 	}
 
-	return boundItems{components: components, adjustments: adjustments, inputs: inputs}, errors.Join(problems...)
+	return boundItems{components: components, adjustments: adjustments, inputs: inputs, entries: probe.TakeEntries()}, errors.Join(problems...)
 }
 
 type listCounts struct {
@@ -112,11 +128,12 @@ func (l list) listRules() []validation.Rule {
 // validates each item with its form, over its own values, and reports an
 // item's errors under its path, such as speakers.1.name; the items are
 // written whole, so a field of the item that the form doesn't hold takes
-// its zero value.
+// its zero value. [NewHasManyRepeater] repeats related records instead.
 type Repeater struct {
 	field[*Repeater]
 	list
 	textKeys
+	relationship
 
 	// itemProps returns the items' form and their table's headers as each request shows them.
 	itemProps func(ctx context.Context) (map[string]any, error)
@@ -368,12 +385,15 @@ func (r *Repeater) Collapsed() *Repeater {
 }
 
 func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
-	column, err := probe.Resolve(r.ptr)
+	column, err := r.columnOf(probe)
 	if err != nil {
 		return schema.Component{}, nil, err
 	}
-	problems := slices.Clone(r.problems)
-	item, isList := listItem(column.Type)
+	problems := append(slices.Clone(r.problems), r.relationshipProblems(probe, column.Column)...)
+	item, isList := r.related, true
+	if item == nil {
+		item, isList = listItem(column.Type)
+	}
 	switch {
 	case r.items == nil:
 		problems = append(problems, fmt.Errorf("the %s repeater has no item form: give it one with Schema or Simple", column.Column))
@@ -386,6 +406,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		return schema.Component{}, nil, err
 	}
 	items := *r.items
+	items.ofModel = r.related != nil
 	if r.columnsSet {
 		items.columns = r.columnsOfItem
 	}
@@ -403,7 +424,7 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	if err != nil {
 		problems = append(problems, err)
 	}
-	itemProbe := bind.ItemProbeOf(items.item)
+	itemProbe := items.probe()
 	var itemLabel *string
 	if r.itemLabel != nil {
 		field, err := r.itemLabel(itemProbe)
@@ -479,8 +500,19 @@ func (r *Repeater) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	}
 	input := resolved.input
 	input.Items = &bind.Items{Kinds: []bind.ItemKind{{Inputs: form.inputs}}, MaxItemsForProcessing: r.processing}
-	input.Wire, input.Dehydrate = reflect.TypeFor[[]any](), dehydrateItems(column.Type, item, nil)
-	input.EditableFor = itemsEditableFor(input.EditableFor, form.inputs)
+	input.Wire = reflect.TypeFor[[]any]()
+	if r.related == nil {
+		input.Dehydrate = dehydrateItems(column.Type, item, nil)
+		input.EditableFor = itemsEditableFor(input.EditableFor, form.inputs)
+	} else {
+		input.Dehydrate = dehydrateRecords
+		input.Children, err = r.children(probe, itemProbe, form)
+		if err != nil {
+			return schema.Component{}, nil, fmt.Errorf("the %s repeater: %w", column.Column, err)
+		}
+		input.Children.Keeps = r.withoutDeleting
+		input.Format = func(stored jsontext.Value) (jsontext.Value, error) { return input.Children.Items(stored, true) }
+	}
 	component, err := schema.ComponentOf(schema.BuiltinComponent{Repeater: repeater})
 
 	return component, []bind.Input{input}, err

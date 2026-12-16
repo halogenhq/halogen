@@ -19,17 +19,31 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// ItemsForProcessing fails with a 413 when submitted, a request's input by
-// column, holds more items in one of the lists of inputs than the list
-// processes, before anything reads them.
-func ItemsForProcessing(inputs []bind.Input, submitted map[string]any) error {
+// ItemsForProcessing fails with a 413 when values, the input of a request or
+// a record that a page shows, by column, holds more items in one of the
+// lists of inputs than the list processes, whether the list is a field's or
+// another list's item's, before anything reads them.
+func ItemsForProcessing(inputs []bind.Input, values map[string]any) error {
 	for _, input := range inputs {
-		if input.Items == nil || input.Items.MaxItemsForProcessing == 0 {
+		if input.Items == nil {
 			continue
 		}
-		list, ok := submitted[input.Field.Column].([]any)
-		if ok && len(list) > input.Items.MaxItemsForProcessing {
-			return web.Errorf(http.StatusRequestEntityTooLarge, "The `%s` field processes at most %d items.", input.Field.Column, input.Items.MaxItemsForProcessing)
+		list, _ := values[input.Field.Column].([]any)
+		if most := input.Items.MaxItemsForProcessing; most > 0 && len(list) > most {
+			return web.Errorf(http.StatusRequestEntityTooLarge, "The `%s` field processes at most %d items.", input.Field.Column, most)
+		}
+		for _, value := range list {
+			item, _ := value.(map[string]any)
+			block := ""
+			if input.Items.Blocks {
+				block, _ = item["type"].(string)
+				item, _ = item["data"].(map[string]any)
+			}
+			if kind, known := input.Items.Kind(block); known {
+				if err := ItemsForProcessing(kind.Inputs, item); err != nil {
+					return err
+				}
+			}
 		}
 	}
 
@@ -47,7 +61,8 @@ func ItemsForProcessing(inputs []bind.Input, submitted map[string]any) error {
 // its data, as sections.2.data.title; an item that isn't an object, or a
 // block of no type the list declares, under its path; and a list over a type
 // of block's most under the list. A distinct field's value that an earlier
-// item holds fails on the later item.
+// item holds fails on the later item. An item of a related record carries
+// its key, and leaves out the fields that the user may not write.
 func Items(r *web.Request, inputs []bind.Input, validated []int, wire reflect.Value, operation schema.Operation, failed error) error {
 	var invalid validation.Errors
 	bag := ""
@@ -106,6 +121,14 @@ func onFields(inputs []bind.Input, failed validation.Errors) validation.Errors {
 func validateList(r *web.Request, field bind.Input, list []any, operation schema.Operation) (validation.Errors, error) {
 	column, items := field.Field.Column, field.Items
 	attribute := field.AttributeIn(r)
+	access, err := itemAccess(r, field)
+	if err != nil {
+		return nil, err
+	}
+	within := column
+	if outer := ItemsPath(r); outer != "" {
+		within = outer + "." + column
+	}
 	var invalid validation.Errors
 	counts := map[string]int{}
 	for index, value := range list {
@@ -134,9 +157,16 @@ func validateList(r *web.Request, field bind.Input, list []any, operation schema
 			continue
 		}
 		counts[kind.Block]++
-		item, failed, err := validateItem(r, kind, values, operation)
+		in := within
+		if items.Blocks {
+			in += "." + kind.Block
+		}
+		item, failed, err := validateItem(r.WithContext(context.WithValue(r.Context(), itemsPathKey{}, in)), kind, values, operation, access)
 		if err != nil {
 			return nil, err
+		}
+		if field.Children != nil {
+			item.Key = field.Children.KeyOf(values)
 		}
 		if items.Blocks {
 			path += ".data"
@@ -164,10 +194,30 @@ func validateList(r *web.Request, field bind.Input, list []any, operation schema
 	return invalid, nil
 }
 
+type itemsPathKey struct{}
+
+// ItemsPath returns the path of the items whose fields ctx validates, as
+// orders.items, or as sections.quote for a type of block, and nothing for a
+// form's own fields.
+func ItemsPath(ctx context.Context) string {
+	path, _ := ctx.Value(itemsPathKey{}).(string)
+
+	return path
+}
+
+// A JSON list with an item's field that the user may not write is read-only whole, so only related records have any left.
+func itemAccess(ctx context.Context, field bind.Input) (bind.Access, error) {
+	if field.Children == nil {
+		return bind.Access{}, nil
+	}
+
+	return bind.ResolveAccess(ctx, field.Children.Inputs)
+}
+
 // Laravel for Go gathers nested rules only from a type of its own, so each item validates as a request's body (LG2).
-func validateItem(r *web.Request, kind *bind.ItemKind, values map[string]any, operation schema.Operation) (bind.Item, validation.Errors, error) {
+func validateItem(r *web.Request, kind *bind.ItemKind, values map[string]any, operation schema.Operation, access bind.Access) (bind.Item, validation.Errors, error) {
 	values = cleaned(r, kind.Inputs, values, operation)
-	states, _, _ := bind.ResolveStates(kind.Inputs, values, operation, bind.Access{})
+	states, _, _ := bind.ResolveStates(kind.Inputs, values, operation, access)
 	body, err := json.Marshal(values)
 	if err != nil {
 		return bind.Item{}, nil, err
@@ -185,7 +235,7 @@ func validateItem(r *web.Request, kind *bind.ItemKind, values map[string]any, op
 	var validated []int
 	for i, field := range kind.Inputs {
 		column := field.Field.Column
-		if !field.Writes(operation) || states.IsExcluded(column) {
+		if !field.Writes(operation) || access.IsLocked(column) || states.IsExcluded(column) {
 			continue
 		}
 		validated = append(validated, i)

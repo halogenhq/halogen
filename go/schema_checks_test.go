@@ -119,6 +119,25 @@ func TestAPanelRefusesASelectOfRecordsThatItHasNoResourceOf(t *testing.T) {
 	}
 }
 
+func TestAPanelRefusesARepeaterOfRecordsThatItHasNoResourceOf(t *testing.T) {
+	stocked := shelves().Form(func(s *shelf) *form.Form {
+		return form.New(form.NewHasManyRepeater(&s.Books).Schema(func(b *book) []form.Component {
+			return []form.Component{form.NewTextInput(&b.Title)}
+		}))
+	})
+
+	message := boot(t, halogen.NewPanel("admin", everyone).Resources(stocked))
+	if want := "the admin panel's shelves resource: its books repeater writes the records of halogen_test.book, which the panel has no resource of: add that model's resource, whose policy decides who writes them"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+	if want := "its form's books repeater: an item could leave out title, whose column book requires"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+	if message := boot(t, halogen.NewPanel("admin", everyone).Resources(stocked, books())); strings.Contains(message, "has no resource of") {
+		t.Errorf("a repeater of records that the panel has a resource of fails:\n%s", message)
+	}
+}
+
 func TestAPanelRefusesASelectNarrowedForAnotherUserType(t *testing.T) {
 	hung := func(p *plaque) *form.Form {
 		return form.New(form.NewSelect(&p.ShelfID).Relationship(&p.Shelf, "name").

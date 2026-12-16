@@ -15,11 +15,11 @@ import (
 
 // Customers is the people who buy from the shop: a list that searches them
 // by name and sorts them by name, country, how many orders each has placed
-// and the day they joined, and the form that writes how to reach them, the
-// discount a loyal customer takes and the newsletters they asked for, which
-// the whole team saves, and an import of a sheet of customers. A customer's
-// View page reads how to reach them, their orders as the rows of a table and
-// the addresses they ship to as cards.
+// and the day they joined, the form that writes how to reach them, the
+// discount a loyal customer takes, the newsletters they asked for and the
+// addresses they ship to, which the whole team saves, and an import of a
+// sheet of customers. A customer's View page reads how to reach them, their
+// orders as the rows of a table and their addresses as cards.
 func Customers() *Resource[models.Customer] {
 	return panels.NewResource[models.Customer]().
 		Policy(Policy[models.Customer]{
@@ -52,6 +52,23 @@ func Customers() *Resource[models.Customer] {
 					Suggestions("wholesale", "vip", "press").
 					TagRules(rule.AlphaDash, rule.Max(20)).
 					MaxItems(5),
+				form.NewRepeater(&c.Addresses).
+					Schema(func(a *models.Address) []form.Component {
+						return []form.Component{
+							form.NewTextInput(&a.Label).Required().MaxLength(50),
+							form.NewTextInput(&a.Street).Required(),
+							form.NewFusedGroup("Postal code and city").Columns(3).Schema(
+								form.NewTextInput(&a.PostalCode).MaxLength(20),
+								form.NewTextInput(&a.City).Required().MaxLength(100).ColumnSpan(2),
+							),
+							form.NewTextInput(&a.Country).Required().MaxLength(100),
+							// One address at most is the primary.
+							form.NewToggle(&a.Primary).
+								Distinct().
+								HelperText("Where an order ships unless the customer picks another."),
+						}
+					}).
+					ItemLabel(func(a *models.Address) *string { return &a.Label }),
 			)
 		}).
 		Infolist(func(c *models.Customer) *entries.Infolist {

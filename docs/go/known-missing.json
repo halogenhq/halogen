@@ -42,11 +42,6 @@
       "reason": "Select has no CreateOptionFormWith and there is no TableSelect, which the halogen crate lacks too"
     },
     {
-      "page": "forms/repeater",
-      "phase": "P70",
-      "reason": "a repeater over a relation's records (Rust's has_many) and its stored item positions (order_column) aren't built, which T70.14 left and no later task owns yet"
-    },
-    {
       "page": "infolists/text-entry",
       "phase": "P70",
       "reason": "TextEntry has no FileAttachmentsDisk or FileAttachmentsVisibility, which resolve the images that a rich text's data-id names on the View page (T70.14)"
@@ -93,8 +88,7 @@
     },
     {
       "page": "reference/filament-map",
-      "phase": "P70",
-      "reason": "its row for relationship repeaters names what Go doesn't build: Repeater has no relation's records (T70.14)"
+      "phase": "P70"
     },
     {
       "page": "resources/definition",

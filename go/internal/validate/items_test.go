@@ -33,6 +33,31 @@ func TestAListOverTheItemsItProcessesIsA413(t *testing.T) {
 	}
 }
 
+func TestAListInAnotherListsItemsKeepsItsOwnCap(t *testing.T) {
+	links := []bind.Input{{Field: bind.Field{Column: "links"}, Items: &bind.Items{MaxItemsForProcessing: 1}}}
+	inputs := []bind.Input{
+		{Field: bind.Field{Column: "speakers"}, Items: &bind.Items{Kinds: []bind.ItemKind{{Inputs: links}}}},
+		{Field: bind.Field{Column: "sections"}, Items: &bind.Items{Blocks: true, Kinds: []bind.ItemKind{{Block: "sponsor", Inputs: links}}}},
+	}
+	one := map[string]any{"links": []any{"a"}}
+	two := map[string]any{"links": []any{"a", "b"}}
+	for name, test := range map[string]struct {
+		values map[string]any
+		fits   bool
+	}{
+		"a link each":               {map[string]any{"speakers": []any{one, one}}, true},
+		"two links of a speaker":    {map[string]any{"speakers": []any{one, two}}, false},
+		"two links of a sponsor":    {map[string]any{"sections": []any{map[string]any{"type": "sponsor", "data": two}}}, false},
+		"a block of another type":   {map[string]any{"sections": []any{map[string]any{"type": "quote", "data": two}}}, true},
+		"items that aren't objects": {map[string]any{"speakers": []any{"one"}, "sections": []any{nil}}, true},
+	} {
+		err := validate.ItemsForProcessing(inputs, test.values)
+		if failure, ok := errors.AsType[*web.Error](err); test.fits != (err == nil) || err != nil && (!ok || failure.Status != http.StatusRequestEntityTooLarge) {
+			t.Errorf("%s: the cap fails with %v", name, err)
+		}
+	}
+}
+
 func TestTheErrorOverABlocksMostNamesItInTheRequestsLocale(t *testing.T) {
 	type sponsor struct {
 		Name string `json:"name"`

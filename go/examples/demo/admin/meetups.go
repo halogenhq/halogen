@@ -89,6 +89,7 @@ func Meetups() *Resource[models.Meetup] {
 					ColumnSpanFull(),
 				form.NewHidden(&m.SlideNames),
 				speakers(m),
+				agenda(m),
 			).Columns(2)
 		}).
 		Table(func(m *models.Meetup) *table.Table {
@@ -191,6 +192,32 @@ func speakers(m *models.Meetup) *form.Repeater {
 		MaxItems(8).
 		Cloneable().
 		Collapsible().
+		ColumnSpanFull()
+}
+
+// The slots are records of their own, which the meetup's save writes in order. A slot is three short values, so the
+// agenda reads as a running order, one tight row each.
+func agenda(m *models.Meetup) *form.Repeater {
+	return form.NewHasManyRepeater(&m.AgendaItems).
+		Schema(func(a *models.AgendaItem) []form.Component {
+			return []form.Component{
+				form.NewTextInput(&a.Title).Required().MaxLength(255),
+				form.NewTimePicker(&a.StartsAt).Required().MinutesStep(5),
+				form.NewTextInput(&a.Minutes).MinValue(5).MaxValue(240),
+			}
+		}).
+		Table(
+			form.NewTableColumn("Title").MarkAsRequired(),
+			form.NewTableColumn("Starts at").MarkAsRequired().Width("10rem"),
+			form.NewTableColumn("Minutes").Width("8rem"),
+		).
+		Compact().
+		Label("Agenda").
+		ItemLabel(func(a *models.AgendaItem) *string { return &a.Title }).
+		AddActionLabel("Add slot").
+		OrderColumn(func(a *models.AgendaItem) *int32 { return &a.Position }).
+		MaxItems(12).
+		Cloneable().
 		ColumnSpanFull()
 }
 

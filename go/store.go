@@ -188,6 +188,11 @@ func (r *resource) storeProblems() []error {
 			problems = append(problems, errors.New(problem))
 		}
 	}
+	for _, input := range r.inputs {
+		if input.Children != nil {
+			problems = append(problems, fmt.Errorf("its store writes the record alone, not the related records of its %s repeater: repeat a list of the record's own with NewRepeater, whose items the store saves", input.Field.Column))
+		}
+	}
 	for _, name := range undoing {
 		problems = append(problems, fmt.Errorf("its store's records have no model's table, whose row its %s action reads to undo its run: remove its Undoable", name))
 	}

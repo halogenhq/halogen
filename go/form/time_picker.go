@@ -139,7 +139,7 @@ func (t *TimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	setFlags(map[**bool]bool{&picker.Native: t.native, &picker.WithoutSeconds: !t.steps.showsSeconds(t.seconds != nil && !*t.seconds)})
 	component, err := schema.ComponentOf(schema.BuiltinComponent{TimePicker: picker})
 	input := resolved.input
-	input.Format = formatClock
+	input.Format, input.Canonical = formatClock, formatClock
 
 	return component, []bind.Input{input}, errors.Join(err, kindOf(resolved.field.Column, resolved.field.Type, reflect.String, "a time picker writes text"))
 }
