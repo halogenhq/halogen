@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- The activity log tells how an import ended, finished, failed or cancelled, with the rows that it wrote and refused. The panel dispatches `ImportEnded` for it, beside `ImportStarted`.
+
+### Fixed
+
+- An import cancelled before its first rows ran deletes its files at once. They waited for `halogen:prune`.
+
 ## [0.4.0] - 2026-12-17
 
 [Upgrade to 0.4](https://halogenhq.dev/rust/docs/0.x/upgrade/0-4).

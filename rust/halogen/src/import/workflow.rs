@@ -3,15 +3,16 @@
 use std::ops::Range;
 
 use laravel::cache::{self, Lock};
-use laravel::db;
+use laravel::db::{self, Connection};
 use laravel::queue::{self, BatchId};
 use laravel::time::ToSpan;
 use laravel::validation::InvalidInput;
 use laravel::workflow::{self, Resumed, Run, RunId, Status, Workflow};
 use serde_json::Value;
 
-use super::QueuedImport;
+use super::{PROGRESS_LIFETIME, QueuedImport};
 use crate::Notification;
+use crate::events::{ImportEnd, ImportEnded, dispatch_security};
 use crate::export::owner_key;
 use crate::hash::{cache_key, stored_name};
 use crate::resource::BoxFuture;
@@ -170,6 +171,78 @@ impl QueuedImport {
         Ok(())
     }
 
+    /// Tells of the end of an import whose `run` was cancelled, once the batch that it stopped has
+    /// finished: an [`ImportEnded`] event, with the rows written and refused by then.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the run's store can't be read.
+    pub async fn tell_cancelled<U: PanelUser>(&self, run: RunId) -> laravel::Result<()> {
+        // A run cancelled as its batch finished tells of it both here and where it was cancelled.
+        let told = format!("halogen.import-cancelled.{}", self.id);
+        if is_cancelled(run).await? && cache::add(&told, true, PROGRESS_LIFETIME).await? {
+            self.tell_end::<U>(ImportEnd::Cancelled).await;
+        }
+        Ok(())
+    }
+
+    // A chunk that has run left the file of its failures.
+    async fn has_batch_in_flight(&self, run: RunId) -> laravel::Result<bool> {
+        let Some(run) = workflow::find(run).await? else {
+            return Ok(false);
+        };
+        let queued = run
+            .steps()
+            .iter()
+            .filter(|step| step.name().starts_with("dispatch batch "))
+            .count() as u64;
+        let disk = self.disk()?;
+        for chunk in 0..self.chunks().min(queued * BATCH_CHUNKS) {
+            if disk.missing(&self.failures_path(chunk)).await? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    // The panel cancels an import by its ID, when no job may have it.
+    pub(super) async fn remember(&self) -> laravel::Result<()> {
+        cache::put(&kept_key(&self.id), self, PROGRESS_LIFETIME).await
+    }
+
+    // Its error is reported, so that the import's end goes on.
+    pub(super) async fn tell_end<U: PanelUser>(&self, end: ImportEnd) {
+        match self.ended::<U>(end).await {
+            Ok(event) => dispatch_security(event).await,
+            Err(error) => laravel::report(error),
+        }
+    }
+
+    async fn ended<U: PanelUser>(&self, end: ImportEnd) -> laravel::Result<ImportEnded> {
+        self.workplace.enter();
+        let panel = crate::panel::current::<U>().await?;
+        let written = self.connection()?.table(IMPORTED_ROWS_TABLE);
+        let written = written
+            .filter(db::col("import_id").eq(self.id.as_str()))
+            .count()
+            .await?;
+        Ok(ImportEnded {
+            panel: panel.path.to_string(),
+            resource: self.place(),
+            actor: self.owner_id(),
+            end,
+            written: written as u64,
+            refused: self.refused().await?,
+        })
+    }
+
+    fn connection(&self) -> laravel::Result<Connection> {
+        match &self.connection {
+            Some(name) => db::connection(name),
+            None => db::default_connection(),
+        }
+    }
+
     /// The key that keeps one import of a user's into a resource, or into a manager's owner record,
     /// running at a time under one panel and tenant, `halogen.import.{user}/{panel}/{tenant}/{resource}`.
     /// One over 255 characters, which its column holds, is its first 190, a dot and its SHA-256.
@@ -216,7 +289,9 @@ impl QueuedImport {
         }
         run.step("finish", async {
             let notification = self.finish(user).await?;
-            notify(user, notification).await
+            notify(user, notification).await?;
+            self.tell_end::<U>(ImportEnd::Finished).await;
+            Ok(())
         })
         .await?;
         run.step("forget", self.discard()).await
@@ -240,17 +315,34 @@ impl QueuedImport {
 
     // The rows' record goes first, since `halogen:prune` finds by its files the import that this leaves behind.
     pub(super) async fn forget(&self) -> laravel::Result<()> {
-        let connection = match &self.connection {
-            Some(name) => db::connection(name)?,
-            None => db::default_connection()?,
-        };
-        connection
+        self.connection()?
             .table(IMPORTED_ROWS_TABLE)
             .filter(db::col("import_id").eq(self.id.as_str()))
             .delete()
             .await?;
+        cache::forget(&kept_key(&self.id)).await?;
         self.disk()?.delete_directory(&self.work_directory()).await
     }
+}
+
+fn kept_key(id: &str) -> String {
+    format!("halogen.import.{id}")
+}
+
+/// Cancels the run `run` of the import `id`. A batch in flight tells of its end and deletes its files, once its jobs
+/// have stopped.
+pub(crate) async fn cancel<U: PanelUser>(id: &str, run: RunId) -> laravel::Result<()> {
+    if !workflow::cancel(run).await? {
+        return Ok(());
+    }
+    let Some(import) = cache::get::<QueuedImport>(&kept_key(id)).await? else {
+        return Ok(());
+    };
+    if import.has_batch_in_flight(run).await? {
+        return Ok(());
+    }
+    import.tell_cancelled::<U>(run).await?;
+    import.discard().await
 }
 
 pub(super) async fn is_cancelled(run: RunId) -> laravel::Result<bool> {

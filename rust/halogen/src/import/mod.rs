@@ -47,9 +47,10 @@ pub use workflow::{
     BATCH_CHECK_MINUTES, BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow, LIST_ATTRIBUTE,
     RECORD_LOCK_SECONDS, record_lock,
 };
-pub(crate) use workflow::{import_run, in_turn, list_key};
+pub(crate) use workflow::{cancel, import_run, in_turn, list_key};
 
 use crate::broadcast::gathered;
+use crate::events::ImportEnd;
 use crate::export::{self, file_path, owner, work_directory};
 use crate::form::{FormSpec, FormValue, disk};
 use crate::i18n::Label;
@@ -618,6 +619,7 @@ impl QueuedImport {
         for (chunk, rows) in (0..).zip(rows.chunks(size)) {
             disk.put(&self.input_path(chunk), serde_json::to_vec(rows)?).await?;
         }
+        self.remember().await?;
         Ok(self)
     }
 
@@ -737,6 +739,7 @@ impl QueuedImport {
     /// written before it stopped stay written, and the import's files and the record of its rows
     /// stay until `halogen:prune` deletes them, so that "Try again" resumes it while they are kept.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
+        self.tell_end::<U>(ImportEnd::Failed).await;
         self.workplace.enter();
         let panel = crate::panel::current::<U>().await?;
         let notification = Notification::new(panel.trans("imports.failed.title", &[]))
@@ -750,6 +753,23 @@ impl QueuedImport {
             .mark_as_read()
             .close();
         Ok(notification.actions([retry]))
+    }
+
+    // A chunk that a cancelled or failed run left has no file of its failures.
+    async fn refused(&self) -> laravel::Result<u64> {
+        let disk = self.disk()?;
+        let mut refused = 0;
+        for chunk in 0..self.chunks() {
+            let path = self.failures_path(chunk);
+            if !disk.missing(&path).await? {
+                refused += disk.json::<Vec<Failure>>(&path).await?.len() as u64;
+            }
+        }
+        Ok(refused)
+    }
+
+    fn owner_id(&self) -> Value {
+        export::owner_id(&self.owner)
     }
 
     // Every cell is kept from running as a formula, and the `sensitive` columns' are blank.
