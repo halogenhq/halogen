@@ -519,7 +519,8 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
         limit: u64,
     ) -> BoxFuture<'a, Vec<String>>;
 
-    /// The record of the View page, which shows the infolist, or else the form read-only. `related`
+    /// The record of the View page, which shows the infolist, or else the form read-only, and which the
+    /// HTTP API and the MCP server read too, with or without the page. `related`
     /// holds the resources of the [`entry_relations`](ResourceIdentity::entry_relations)' related
     /// models, by relation: an entry shows only the related records of that resource's `query` scope,
     /// and none to a user whom its policy doesn't allow to `view_any`. A relation without a resource
@@ -808,6 +809,13 @@ pub trait ResourceAuthorization<U>: Send + Sync + Sealed {
     /// [`ResourceConfiguration`](crate::ResourceConfiguration) creates no records, and a store-backed
     /// resource whose store doesn't create (see [`StorePages`](crate::store::StorePages)).
     fn has_create_page(&self) -> bool {
+        true
+    }
+
+    /// Whether the resource has a View page, whose URL is a `404` without one. Every resource has one
+    /// but a store-backed resource that leaves it out (see [`StorePages`](crate::store::StorePages)).
+    /// The HTTP API and the MCP server read a record without it, as the policy lets them.
+    fn has_view_page(&self) -> bool {
         true
     }
 
@@ -1209,11 +1217,6 @@ pub trait ResourceDevelopment<U>: Send + Sync + Sealed {
 
     /// Whether the resource has an edit page, unless it is simple.
     fn has_edit_page(&self) -> bool {
-        true
-    }
-
-    /// Whether the resource has a View page.
-    fn has_view_page(&self) -> bool {
         true
     }
 }

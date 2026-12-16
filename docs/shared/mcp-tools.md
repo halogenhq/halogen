@@ -78,7 +78,9 @@ A list with no matches can return this `structuredContent`.
 
 When `next` has a value, pass it as `cursor` with the same resource and parent, without the original query's options. The cursor carries the list's query and expires after an hour. A list that skips counting returns `null` for `count`.
 
-`get-record` returns the View page's attributes, its related records and the version for an update. `field` reads one attribute in full. `search-records` runs the global search and names each match by its resource and key.
+`get-record` returns the View page's attributes, its related records and the version for an update. `field` reads one attribute in full. The policy alone decides whether the user reads a record: by its `view`, or by its `update` where it has no `view`. A resource without a View page answers its records too, so leaving the page out hides none of them.
+
+`search-records` runs the global search and names each match by its resource and key.
 
 A resource that keeps fields from its clients keeps a foreign key's relationship with it: no tool returns, searches, filters, sorts or groups by the related record's columns, or lists it in `related`. Every value that the resource's own code computes stays out too, since it could read a kept-out field: computed columns and entries go, a record's title is its title attribute or its key, a run's outcomes carry no title, and search results carry no details.
 

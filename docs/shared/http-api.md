@@ -87,6 +87,8 @@ A representation answers for a record that the user may view, so a list leaves o
 
 `GET /{resource}/{key}` answers the record as its View page projects it, or as the resource's representation answers, with no field that the resource keeps out or that the user's policies hide, and nothing of a relationship whose foreign key is kept out. `Cache-Control: private, no-cache` tells a client to ask again each time.
 
+The policy alone decides whether the user reads a record: by its `view`, or by its `update` where it has no `view`. A resource without a View page answers its records too, so leaving the page out hides none of them.
+
 The record's version is its `ETag`, a strong entity tag that names the record and its version. Keep it whole, quotes included, and never read anything into it. A read with `If-None-Match` that names the current tag is a `304` with no body. A resource that checks no version sends no `ETag`.
 
 `POST /{resource}` creates a record from the body's fields and answers `201` with the record, its `ETag` and its URL in `Location`, or with no body when the user may not read what they created. `PATCH` saves the body's fields alone, so none of them is required, and answers the record with its new `ETag`. `DELETE` answers `204`.

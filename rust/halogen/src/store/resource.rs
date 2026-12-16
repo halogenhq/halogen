@@ -819,10 +819,6 @@ impl<R: StoreResource> crate::ResourceDevelopment<R::User> for R {
     fn has_edit_page(&self) -> bool {
         self.parts().declaration.pages.edit
     }
-
-    fn has_view_page(&self) -> bool {
-        self.parts().declaration.pages.view
-    }
 }
 
 impl<R: StoreResource> ResourceIdentity<R::User> for R {
@@ -1250,9 +1246,6 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
         Box::pin(async move {
             let user = member(user)?;
             let parts = self.parts();
-            if !parts.declaration.pages.view {
-                return Err(laravel::abort(404));
-            }
             let trace = Trace::new(self.slug(), "view");
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
@@ -1499,6 +1492,10 @@ impl<R: StoreResource> ResourceAuthorization<R::User> for R {
 
     fn has_create_page(&self) -> bool {
         self.parts().declaration.pages.create
+    }
+
+    fn has_view_page(&self) -> bool {
+        self.parts().declaration.pages.view
     }
 
     fn viewable<'a>(
@@ -1842,6 +1839,10 @@ fn member<U>(user: Option<&U>) -> laravel::Result<&U> {
 }
 
 async fn find<R: StoreResource>(store: &R::Store, user: &R::User, key: &str) -> laravel::Result<R::Model> {
+    // No page or action needs it, but a program may still ask for a record of the list.
+    if !<R::Store as RecordStore<R::User>>::CAPABILITIES.contains(&Capability::Find) {
+        return Err(laravel::abort(404));
+    }
     store.find(key, user).await?.ok_or_else(|| laravel::abort(404))
 }
 
