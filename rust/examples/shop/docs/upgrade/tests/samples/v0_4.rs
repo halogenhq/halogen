@@ -8,6 +8,7 @@ mod stored_ulids_are_lowercase {
     use halogen::events::FieldChange;
     use halogen::store::{AccessTokenStore, OauthStore};
     use laravel::db::{self, Json};
+    use laravel::str::Ulid;
     use laravel::testing::prelude::*;
     use laravel::time::ToSpan;
     use upgrade::v0_4::stored_ulids_are_lowercase::migrate;
@@ -70,22 +71,22 @@ mod stored_ulids_are_lowercase {
 
         db::transaction(async |tx| migrate(tx).await).await?;
 
-        assert!(ActivityEntry::find(ENTRY.parse()?).await?.is_some());
-        let reply = DiscussionMessage::find_or_fail(REPLY.parse()?).await?;
-        assert_eq!(reply.parent_id, Some(MESSAGE.parse()?));
+        assert!(ActivityEntry::find(ENTRY.parse::<Ulid>()?).await?.is_some());
+        let reply = DiscussionMessage::find_or_fail(REPLY.parse::<Ulid>()?).await?;
+        assert_eq!(reply.parent_id, Some(MESSAGE.parse::<Ulid>()?));
         assert_eq!(
-            OauthToken::find_or_fail(TOKEN.parse()?)
+            OauthToken::find_or_fail(TOKEN.parse::<Ulid>()?)
                 .await?
                 .oauth_client_id,
-            CLIENT.parse()?
+            CLIENT.parse::<Ulid>()?
         );
 
         assert!(<OauthClient as OauthStore<User>>::revoke_token(TOKEN).await?);
         <AccessToken as AccessTokenStore<User>>::revoke(&user, ACCESS_TOKEN).await?;
-        let token = AccessToken::find_or_fail(ACCESS_TOKEN.parse()?).await?;
+        let token = AccessToken::find_or_fail(ACCESS_TOKEN.parse::<Ulid>()?).await?;
         assert!(token.revoked_at.is_some());
 
-        OauthClient::find_or_fail(CLIENT.parse()?)
+        OauthClient::find_or_fail(CLIENT.parse::<Ulid>()?)
             .await?
             .delete()
             .await?;
