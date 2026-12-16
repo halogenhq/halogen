@@ -8,6 +8,7 @@ import (
 	"halogenhq.dev/halogen/api"
 	"halogenhq.dev/halogen/react"
 
+	shop "shop/admin"
 	"shop/models"
 	"shop/policies"
 )
@@ -19,7 +20,8 @@ func Panel() *halogen.Panel[models.User] {
 		Renderer(react.New()).
 		AccessTokens(AccessTokens).
 		API(api.New()).
-		Resources(Orders(), Customers())
+		DatabaseNotifications(Notifications).
+		Resources(Orders(), Customers(), OrderItems(), shop.Products(), Categories(), Tags())
 }
 
 //#endregion integrations/http-api/1

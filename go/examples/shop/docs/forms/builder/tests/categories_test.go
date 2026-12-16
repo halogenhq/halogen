@@ -18,10 +18,10 @@ import (
 
 func TestABannerNeedsAHeading(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(withPageBuilder))
-	staff := client.Create(factories.User.State(factories.Staff))
+	admin := client.Create(factories.User)
 	category := client.Create(factories.Category)
 	edit := "/admin/categories/" + strconv.FormatInt(category.ID, 10) + "/edit"
-	browser := client.ActingAs(&staff).Client.From(edit)
+	browser := client.ActingAs(&admin).Client.From(edit)
 	page := browser.Get(edit).AssertOK()
 	input := halogentest.ReadFormPage(t, page).Submitted()
 	input["page"] = []models.PageBlock{

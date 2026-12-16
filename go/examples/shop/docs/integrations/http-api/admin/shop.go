@@ -15,4 +15,12 @@ var (
 	AccessTokens = admin.AccessTokens
 	// Customers are Shop's own.
 	Customers = admin.Customers
+	// OrderItems are Shop's own.
+	OrderItems = admin.OrderItems
+	// Categories are Shop's own.
+	Categories = admin.Categories
+	// Tags are Shop's own.
+	Tags = admin.Tags
+	// Notifications are Shop's own.
+	Notifications = admin.Notifications
 )
