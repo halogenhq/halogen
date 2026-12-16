@@ -38,6 +38,7 @@ import (
 	modals "shop/docs/actions/modals/admin"
 	modalsfixed "shop/docs/actions/modals/fixed"
 	modalsfooter "shop/docs/actions/modals/footer"
+	placingactions "shop/docs/actions/placing-actions/admin"
 	writeanaction "shop/docs/actions/write-an-action/admin"
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
 	checkbox "shop/docs/forms/checkbox/admin"
@@ -185,6 +186,7 @@ var scenes = map[string]func() resource{
 	"actions/modals/4":              productActions(action.NewRecordAction(modals.AddPhotos{})),
 	"actions/modals/5":              customerActions(action.NewRecordAction(modals.TakePhoneOrder{})),
 	"actions/modals/6":              productActions(modalsfooter.RestockOrActivate()),
+	"actions/placing-actions/2":     orderToolbar(action.NewResourceAction(placingactions.CancelStaleOrders{})),
 	"actions/write-an-action/2":     orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
 	"forms/checkbox-list/1":         func() resource { return checkboxlist.Customers() },
 	"forms/checkbox-list/3":         customer(checkboxlist.NewslettersForm),
@@ -479,6 +481,9 @@ func TestEachPreviewedSampleDrawsItsPreview(t *testing.T) {
 			switch {
 			case strings.HasPrefix(id, "actions/"):
 				part, built, want = "actions", declared.Table.RecordActions, scene.Actions
+				if len(declared.Table.RecordActions) == 0 {
+					built = declared.Table.ToolbarActions
+				}
 			case strings.HasPrefix(id, "tables/"):
 				part, built, want = "table", declared.Table, scene.Resource.Table
 			case strings.HasPrefix(id, "infolists/"):
@@ -776,6 +781,17 @@ func orderActions(actions ...action.Item) func() resource {
 			Form(func(o *models.Order) *form.Form { return form.New(form.NewTextInput(&o.Number)) }).
 			Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) }).
 			RecordActions(actions...)
+	}
+}
+
+// Its actions on no record stand in the toolbar, and no row has any.
+func orderToolbar(actions ...action.Item) func() resource {
+	return func() resource {
+		return orders().
+			Form(func(o *models.Order) *form.Form { return form.New(form.NewTextInput(&o.Number)) }).
+			Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) }).
+			RecordActions().
+			ToolbarActions(actions...)
 	}
 }
 

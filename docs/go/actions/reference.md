@@ -179,6 +179,7 @@ Use `halogentest.CallAction` for a record action, or a page's header action with
 
 ## See also
 
+- How-to: [Place actions on pages](placing-actions.md)
 - Reference: [Built-in actions](built-in-actions.md)
 - Testing: [Test actions](../testing/actions.md)
 - Explanation: [The life of a write](../concepts/writes.md)
