@@ -16,7 +16,7 @@ import (
 // Customers is the people who buy from the shop, whose form checks the
 // newsletters each of them asked for.
 func Customers() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
+	return panels.NewResource[models.Customer]().
 		Policy(halogen.Policy[models.Customer, models.User]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
@@ -135,3 +135,5 @@ func NewsletterColumnsForm(c *models.Customer) *form.Form {
 }
 
 //#endregion forms/checkbox-list/9
+
+var panels = halogen.For[models.User]()

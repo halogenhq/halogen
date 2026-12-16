@@ -40,7 +40,7 @@ Your application chooses the database drivers and lists them in `laravel.Options
 
 A builder's setters return the same pointer, so a field can be one expression: `form.NewTextInput(&p.SKU).Required().MaxLength(32)`. `p` is the probe, a zero value of the model that the resource hands its form and table functions. A field names its column by a pointer to the probe's field, so the compiler checks the field, and the panel resolves it to its column when it registers.
 
-A list of components is a constructor's arguments, as in `form.New(fields...)` and `table.New(columns...)`. `halogen.NewResource[models.Product, models.User]()` names the model and the user types, since Go infers type parameters from arguments alone. A field that isn't a column, or two fields on one column, stops the application as it starts, with every problem listed.
+A list of components is a constructor's arguments, as in `form.New(fields...)` and `table.New(columns...)`. `panels.NewResource[models.Product]()` names the model, since Go infers type parameters from arguments alone, and [`panels`](installation.md#define-panel-entry) holds the type of the panel's users, which the panel's package writes once. A field that isn't a column, or two fields on one column, stops the application as it starts, with every problem listed.
 
 Builder declarations run once, when the panel registers, and do no I/O. Code that reads the database or the request, such as a `BeforeCreate` hook, takes the request's `context.Context` and returns an `error`, which halts the request. Laravel for Go serves each request on a goroutine of its own, so a hook's query waits without holding up other requests.
 

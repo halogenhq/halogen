@@ -23,9 +23,13 @@ import (
 	"shop/tests"
 )
 
+var panels = halogen.For[models.User]()
+
+type Resource[M any] = halogen.Resource[M, models.User]
+
 func TestThePluginLoadsItsReactModuleOnAReactPanel(t *testing.T) {
 	panel := halogen.NewPanel("admin", policies.ViewPanel).Renderer(react.New()).
-		RenderHooks(halogen.NewRenderHook[models.User](schema.RenderHookSidebarNavEnd, "StockAlertsNotice").Props(struct{}{})).
+		RenderHooks(panels.NewRenderHook(schema.RenderHookSidebarNavEnd, "StockAlertsNotice").Props(struct{}{})).
 		Plugins(targets.StockAlerts{})
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
 		o.Packages[len(o.Packages)-1] = panel

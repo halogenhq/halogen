@@ -99,7 +99,7 @@ func TestThePanelStubRendersGo(t *testing.T) {
 	}
 	// The panel admits nobody outside local development and tests until the
 	// application writes its own rule.
-	for _, want := range []string{"package admin", `"app/models"`, `halogen.NewPanel("admin", viewPanel)`, "Renderer(renderer.New())", "case config.Local, config.Testing:\n\t\t\treturn nil\n\t\tdefault:\n\t\t\treturn auth.Deny("} {
+	for _, want := range []string{"package admin", `"app/models"`, "var panels = halogen.For[models.User]()", "Resource[M any] = halogen.Resource[M, models.User]", `halogen.NewPanel("admin", viewPanel)`, "Renderer(renderer.New())", "case config.Local, config.Testing:\n\t\t\treturn nil\n\t\tdefault:\n\t\t\treturn auth.Deny("} {
 		if !strings.Contains(string(source), want) {
 			t.Errorf("the panel doesn't hold %s:\n%s", want, source)
 		}
@@ -120,7 +120,7 @@ func TestTheResourceStubRendersGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A resource boots only with every ability its pages need.
-	for _, want := range []string{"func Posts() *halogen.Resource[models.Post, models.User]", "form.NewTextInput(&p.Title).Required(),", "ViewAny: func() auth.Ability[models.User] { return everyone },", "Delete:  each,"} {
+	for _, want := range []string{"func Posts() *Resource[models.Post] {", "return panels.NewResource[models.Post]().", "form.NewTextInput(&p.Title).Required(),", "ViewAny: func() auth.Ability[models.User] { return everyone },", "Delete:  each,"} {
 		if !strings.Contains(string(source), want) {
 			t.Errorf("the resource doesn't hold %s:\n%s", want, source)
 		}

@@ -18,5 +18,5 @@ type ProductSalesProps struct {
 // ProductSales returns the render hook in which the ProductSales component
 // of the asset module renders.
 func ProductSales(hook schema.RenderHook) *halogen.RenderHook[models.User] {
-	return halogen.NewRenderHook[models.User](hook, "ProductSales")
+	return panels.NewRenderHook(hook, "ProductSales")
 }

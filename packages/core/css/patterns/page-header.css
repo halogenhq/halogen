@@ -15,7 +15,7 @@
     }
 }
 
-/* The page title, 24 / 32 semibold, and 20 / 28 on a phone, where the window is the page. */
+/* The page title, 28 / 34 semibold, and 20 / 28 on a phone, where the window is the page. */
 @utility page-title {
     @apply text-xl wrap-anywhere;
     font-weight: var(--text-page-title--font-weight);

@@ -20,7 +20,7 @@ import (
 // Orders counts the pending orders that the user reaches beside the list's
 // item.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	orders := halogen.NewResource[models.Order, models.User]()
+	orders := panels.NewResource[models.Order]()
 
 	return orders.
 		Policy(halogen.Policy[models.Order, models.User]{
@@ -50,3 +50,5 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 }
 
 //#endregion realtime/live-data/7
+
+var panels = halogen.For[models.User]()

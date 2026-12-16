@@ -19,6 +19,8 @@ import (
 	"halogenhq.dev/halogen/table"
 )
 
+var panels = halogen.For[user]()
+
 // The models of these tests are fixtures of misuse: a resource that names
 // fields that aren't its model's columns, which the panel refuses at boot.
 
@@ -74,7 +76,7 @@ func boot(t *testing.T, panel *halogen.Panel[user]) string {
 
 func TestAPanelRefusesEveryFieldThatIsntAColumnAtOnce(t *testing.T) {
 	outside := ""
-	posts := halogen.NewResource[post, user]().
+	posts := panels.NewResource[post]().
 		Policy(open[post]()).
 		Form(func(p *post) *form.Form {
 			return form.New(
@@ -106,7 +108,7 @@ func TestAPanelRefusesEveryFieldThatIsntAColumnAtOnce(t *testing.T) {
 
 func TestAPanelRefusesTwoResourcesWithOneSlug(t *testing.T) {
 	posts := func() *halogen.Resource[post, user] {
-		return halogen.NewResource[post, user]().Policy(open[post]()).Table(func(p *post) *table.Table {
+		return panels.NewResource[post]().Policy(open[post]()).Table(func(p *post) *table.Table {
 			return table.New(table.NewTextColumn(&p.Title))
 		})
 	}
@@ -124,7 +126,7 @@ type publication struct {
 }
 
 func TestAPanelWithTenantsRefusesUsersOfNoTenantAndAResourceThatNoTenantOwns(t *testing.T) {
-	posts := halogen.NewResource[post, user]().Policy(open[post]()).Table(func(p *post) *table.Table {
+	posts := panels.NewResource[post]().Policy(open[post]()).Table(func(p *post) *table.Table {
 		return table.New(table.NewTextColumn(&p.Title))
 	})
 
@@ -140,7 +142,7 @@ func TestAPanelWithTenantsRefusesUsersOfNoTenantAndAResourceThatNoTenantOwns(t *
 }
 
 func TestAPanelRefusesAResourceWithNoTableOrAnIDThatIsntKebabCase(t *testing.T) {
-	posts := halogen.NewResource[post, user]().Policy(open[post]()).Slug("Blog_Posts")
+	posts := panels.NewResource[post]().Policy(open[post]()).Slug("Blog_Posts")
 
 	message := boot(t, halogen.NewPanel("Admin", everyone).Resources(posts))
 	for _, want := range []string{
@@ -166,7 +168,7 @@ type note struct {
 
 func TestAResourceRefusesAFormThatACreateCouldSubmitWithoutARequiredColumn(t *testing.T) {
 	notes := func(build func(n *note) *form.Form) *halogen.Resource[note, user] {
-		return halogen.NewResource[note, user]().
+		return panels.NewResource[note]().
 			Policy(open[note]()).
 			Form(build).
 			Table(func(n *note) *table.Table { return table.New(table.NewTextColumn(&n.Title)) })
@@ -204,7 +206,7 @@ func TestAResourceRefusesAFormThatACreateCouldSubmitWithoutARequiredColumn(t *te
 }
 
 func TestAPanelRefusesAQueuedExportAndAnImportThatNoNotificationReports(t *testing.T) {
-	posts := halogen.NewResource[post, user]().
+	posts := panels.NewResource[post]().
 		Policy(open[post]()).
 		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title)) }).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).

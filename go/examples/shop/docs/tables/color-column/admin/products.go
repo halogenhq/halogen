@@ -14,7 +14,7 @@ import (
 
 // Products lists the products with swatches of the colors each comes in.
 func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
@@ -37,3 +37,5 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 
 //#endregion tables/color-column/1
+
+var panels = halogen.For[models.User]()

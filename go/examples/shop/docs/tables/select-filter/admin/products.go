@@ -14,7 +14,7 @@ import (
 
 // Products filters the catalog by one or several statuses and by category.
 func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
@@ -39,3 +39,5 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 
 //#endregion tables/select-filter/1
+
+var panels = halogen.For[models.User]()

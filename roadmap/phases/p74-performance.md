@@ -45,7 +45,7 @@
 | T74.18 | **One answer per request to what a user may see.** The schema's key hashes that and a boot revision, so the schema is built only when the browser lacks it (T47.1) | L | E4 | done |
 | T74.19 | **A row encodes the columns it shows,** its version read from its column, its abilities resolved once, related sorts in Go as a join, global search ordered | L | E4 | done |
 | T74.24 | **A trigger's count badge loads after the page.** Rust's comments list takes 117 ms at a million rows where Go's takes 3.5 ms: its "Pending" header action counts inside the page's own response. Go counts in the same place, and its Forge only lacked the action. The navigation's badges and `tabCounts` load after the page already. The counts move to a deferred prop, `actionBadges` | S | E4 | done |
-| T74.20 | **Go's engine compiled once.** See the notes | L | E5 | todo |
+| T74.20 | **Go's engine compiled once.** See the notes | L | E5 | done |
 | T74.21 | **Rust's engine compiled once,** with the rest of P73 T73.1. See the notes | L | E5 | todo |
 
 ## Notes
@@ -72,12 +72,19 @@
 | One pass of `jsontext.Decoder` | 73 µs, 1,583 allocations | 423 µs, 164 kB |
 | The compiled encoder | 20 µs, 113 allocations | 20 µs, 37 kB |
 
-**T74.20, Go's engine compiled once.** Every package that names a panel compiles Halogen's generic code again: `go build ./...` of Go Shop takes 11m44s on a hosted runner, and its tests take 50 s of their own. The engine becomes one non-generic type under thin typed setters of `Panel[U]` and `Resource[M, U]`, which stay generic so that a resource of another user type doesn't compile.
-1. Samples return `laravel.Package` where the caller only registers the panel, once one caller's numbers show that it helps.
-2. The pilot: `resourcePages` without type parameters. Its numbers decide the order of the rest.
-3. The panel's engine, the model's operations and the read path, the write path, then transfers, relations, stores and search, one pull request each.
-- E4 writes T74.14 to T74.19 in Go as functions without type parameters, so nothing is written twice.
-- **Done when:** the root package's generic code is the typed surface alone, and Go Shop's build time is recorded before and after each step.
+**T74.20, Go's engine compiled once.** Every package that names a panel compiled Halogen's generic code again. The engine is one type without type parameters, under `Panel[U]` and `Resource[M, U]`, whose typed setters stay generic so that a resource of another user type doesn't compile. `halogen.For[U]()` writes the user type once (D77).
+
+| Go Shop, on one hosted runner | Before | Pages | Writes, reads, transfers and stores | After |
+|---|---|---|---|---|
+| `go build ./...` | 641 s | 302 s | 252 s | 250 s |
+| Its processor time | 2,436 s | | | 942 s |
+| Functions | 1,462,878 | | | 768,751 |
+| Machine code | 463.7 MB | | | 180.2 MB |
+| `shop/admin` alone | 12.1 s | | | 4.9 s |
+
+- The panel's benches answer with the same queries, policy calls and bytes in all 23 cases, and no case is slower.
+- The builder packages (`form`, `table`, `entries`, `action`) stay generic: they're the typed surface, and the steps above took the cost that a panel pays.
+- Samples return `*halogen.Panel`, not `laravel.Package`: once the engine compiled once, the narrower type saved nothing.
 
 **T74.21, Rust's engine compiled once.** T73.1's target stands, with one rule added: a function generic over `R: ModelResource` is a shim whose body calls a function that isn't. Otherwise each body still compiles once per resource in the host.
 - It needs a lane that may compile, on a hosted runner.

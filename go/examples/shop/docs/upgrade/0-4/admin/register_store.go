@@ -20,7 +20,7 @@ type NewStore struct {
 
 // RegisterStorePage returns the page that opens a store.
 func RegisterStorePage() *halogen.Page[NewStore, models.User] {
-	return halogen.NewPage[NewStore, models.User]("Open a store", policies.ViewPanel).
+	return halogen.NewPage[NewStore]("Open a store", policies.ViewPanel).
 		Slug("new").
 		Form(func(p *NewStore) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required(), form.NewTextInput(&p.Slug).Required())

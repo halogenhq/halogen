@@ -50,3 +50,5 @@ func productSales(ctx context.Context, _ *models.User, page halogen.HookPage) (a
 }
 
 //#endregion extending/render-hooks/5
+
+var panels = halogen.For[models.User]()

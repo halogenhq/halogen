@@ -18,5 +18,5 @@ type OrdersToShipProps struct {
 // OrdersToShip returns the render hook in which the OrdersToShip component
 // of the asset module renders.
 func OrdersToShip(hook schema.RenderHook) *halogen.RenderHook[models.User] {
-	return halogen.NewRenderHook[models.User](hook, "OrdersToShip")
+	return panels.NewRenderHook(hook, "OrdersToShip")
 }

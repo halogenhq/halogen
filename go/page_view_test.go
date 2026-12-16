@@ -30,7 +30,7 @@ func TestAnEntryShowsTheActionOfItsTypeWhateverItsName(t *testing.T) {
 		return infolist.New(infolist.NewTextEntry(&e.Title).SuffixAction[shelve]())
 	}
 	resource := func() *halogen.Resource[entry, user] {
-		return halogen.NewResource[entry, user]().
+		return panels.NewResource[entry]().
 			Policy(open[entry]()).
 			Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 			Infolist(shown)
@@ -96,7 +96,7 @@ func TestASectionsHeaderShowsTheRecordActionsThatTheRecordOffers(t *testing.T) {
 }
 
 func TestASectionsHeaderRefusesARecordActionThatTheResourceDoesntOffer(t *testing.T) {
-	err := hooks(halogen.NewResource[entry, user]().
+	err := hooks(panels.NewResource[entry]().
 		Policy(open[entry]()).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 		Infolist(func(e *entry) *infolist.Infolist {
@@ -106,7 +106,7 @@ func TestASectionsHeaderRefusesARecordActionThatTheResourceDoesntOffer(t *testin
 	if want := "its infolist's section shows the halogen_test.shelve action in its header, which isn't one of its record actions"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
-	err = hooks(halogen.NewResource[entry, user]().
+	err = hooks(panels.NewResource[entry]().
 		Policy(open[entry]()).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
 		Form(func(e *entry) *form.Form {

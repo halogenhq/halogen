@@ -9,7 +9,6 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -29,11 +28,11 @@ var starts = []models.Stage{models.StagePitch, models.StageDraft}
 // review. A draft goes to the editors from the primary button of its edit
 // page. Its labels, its fields', its columns' and its button's come from the
 // Portal catalog, in the writer's language.
-func Drafts() *halogen.Resource[models.Post, models.User] {
-	return halogen.NewResource[models.Post, models.User]().
+func Drafts() *Resource[models.Post] {
+	return panels.NewResource[models.Post]().
 		Slug("drafts").
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
-		Policy(halogen.Policy[models.Post, models.User]{
+		Policy(Policy[models.Post]{
 			ViewAny: policies.ViewAnyPosts,
 			Create:  policies.CreatePost,
 			View:    policies.ViewPost,

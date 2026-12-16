@@ -32,7 +32,7 @@ type Profile struct {
 // schema page that reads it in its mount and writes it in its submit, below
 // which the panel offers to change the password.
 func ProfilePage() *halogen.Page[Profile, models.User] {
-	return halogen.NewPage[Profile, models.User]("Profile", policies.ViewPanel).
+	return halogen.NewPage[Profile]("Profile", policies.ViewPanel).
 		Form(func(p *Profile) *form.Form {
 			return form.New(
 				form.NewSection("Account").Schema(

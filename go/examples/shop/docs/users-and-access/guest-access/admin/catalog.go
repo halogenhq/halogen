@@ -26,7 +26,7 @@ func isAdmin(user *models.User) bool {
 // Catalog is what anyone may read of the catalog: the active products,
 // logged in or not, and every product for an admin.
 func Catalog() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Slug("catalog").
 		Policy(halogen.Policy[models.Product, models.User]{
 			GuestViewAny: func() auth.GuestAbility[models.User] {
@@ -79,3 +79,5 @@ func Panel() *halogen.Panel[models.User] {
 }
 
 //#endregion users-and-access/guest-access/1
+
+var panels = halogen.For[models.User]()

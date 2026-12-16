@@ -99,11 +99,11 @@ func dashboardOf(t testing.TB, dashboard *halogen.Dashboard[staff, newsroomFilte
 }
 
 func dashboards(t testing.TB) []halogentest.Parts {
-	newsroom := halogen.NewDashboard[staff, newsroomFilters]("").
+	newsroom := panels.NewDashboard[newsroomFilters]("").
 		Title("Newsroom").
 		Columns(3).
 		Filters(section)
-	desk := halogen.NewDashboard[staff, newsroomFilters]("desk").
+	desk := panels.NewDashboard[newsroomFilters]("desk").
 		Title("Desk").
 		PersistFilters().
 		FiltersInModal().

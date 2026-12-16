@@ -26,3 +26,5 @@ func Panel() *halogen.Panel[models.User] {
 }
 
 //#endregion extending/render-hooks/2
+
+var panels = halogen.For[models.User]()

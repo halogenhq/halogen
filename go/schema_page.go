@@ -39,7 +39,7 @@ import (
 // profile: a form over the data D, which MountFunc fills and SubmitFunc
 // takes, under an ability of the users of type U.
 //
-//	halogen.NewPage[forms.Settings, models.User]("Settings", policies.ViewSettings).
+//	halogen.NewPage[forms.Settings]("Settings", policies.ViewSettings).
 //		Form(func(s *forms.Settings) *form.Form {
 //			return form.New(form.NewTextInput(&s.SiteName).Required())
 //		}).
@@ -221,7 +221,7 @@ func (pg *Page[D, U]) NavigationLabel[T i18n.Words](label T) *Page[D, U] {
 // the page's item, such as a count, or none when it returns nil. The page
 // loads the badges after it shows.
 func (pg *Page[D, U]) NavigationBadgeFunc(badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *Page[D, U] {
-	pg.engine.badge = func(ctx context.Context) (*schema.NavigationBadge, error) { return badge(ctx, auth.User[U](ctx)) }
+	pg.engine.badge = users.ReadOf(badge)
 
 	return pg
 }
@@ -261,10 +261,13 @@ func (pg *Page[D, U]) Form[F FormSchema](build func(p *D) F) *Page[D, U] {
 // MountFunc fills the form with the data that mount returns for the user,
 // which the page then edits; nil leaves the form to its fields' defaults.
 func (pg *Page[D, U]) MountFunc(mount func(ctx context.Context, user *U) (*D, error)) *Page[D, U] {
-	pg.engine.mount = func(ctx context.Context) (any, error) {
-		data, err := mount(ctx, auth.User[U](ctx))
+	pg.engine.mount = nil
+	if mount != nil {
+		pg.engine.mount = func(ctx context.Context) (any, error) {
+			data, err := mount(ctx, auth.User[U](ctx))
 
-		return rows.Held(data), err
+			return rows.Held(data), err
+		}
 	}
 
 	return pg
@@ -275,9 +278,7 @@ func (pg *Page[D, U]) MountFunc(mount func(ctx context.Context, user *U) (*D, er
 // shows, or nil for the panel's "Saved.". A page without one shows its
 // form read-only.
 func (pg *Page[D, U]) SubmitFunc(submit func(ctx context.Context, user *U, data D) (*Notification, error)) *Page[D, U] {
-	pg.engine.submit = func(ctx context.Context, data any) (*Notification, error) {
-		return submit(ctx, auth.User[U](ctx), *rows.As[D](data))
-	}
+	pg.engine.submit = submittedOver(submit)
 
 	return pg
 }

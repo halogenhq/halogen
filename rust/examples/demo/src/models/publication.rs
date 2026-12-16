@@ -17,7 +17,7 @@ pub struct Publication {
     pub tagline: Option<String>,
     /// The path of the title's logo on the `public` disk, which the tenant menu shows.
     pub logo: Option<String>,
-    /// The title's accent, as `#1447e6`.
+    /// The title's accent, as `#c9f31d`.
     pub color: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

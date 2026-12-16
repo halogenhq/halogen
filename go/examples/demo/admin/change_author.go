@@ -31,7 +31,7 @@ type ChangeAuthorInput struct {
 // who already has it is refused.
 type ChangeAuthor struct {
 	// The new author's notification opens its edit page.
-	posts *halogen.Resource[models.Post, models.User]
+	posts *Resource[models.Post]
 }
 
 // Definition asks for the new author, starting from the current one.

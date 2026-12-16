@@ -19,7 +19,7 @@ import (
 
 // Products offers to pull the supplier's catalog into an empty list.
 func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
@@ -66,3 +66,5 @@ func (SyncSupplierCatalog) Handle(ctx context.Context, _ *models.User, _ struct{
 func syncCatalog(context.Context) (int, error) {
 	return 0, nil
 }
+
+var panels = halogen.For[models.User]()

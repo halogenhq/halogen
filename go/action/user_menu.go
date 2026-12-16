@@ -13,7 +13,7 @@ import (
 // {panel}/user-menu/actions/{name}; one without a modal or a confirmation
 // runs as soon as the user picks it.
 //
-//	panel.UserMenuItems(navigation.NewActionMenuItem[models.User](action.NewUserMenuAction(ClearMyDrafts{})))
+//	panel.UserMenuItems(navigation.NewActionMenuItem(action.NewUserMenuAction(ClearMyDrafts{})))
 type UserMenu[U, I any] interface {
 	// Definition sets how the action shows and what its modal collects.
 	// Its VisibleFunc and DisabledFunc receive a struct{}.

@@ -13,10 +13,10 @@ import (
 )
 
 // Categories returns the shop's category resource.
-func Categories() *halogen.Resource[models.Category, models.User] {
-	return halogen.NewResource[models.Category, models.User]().
+func Categories() *Resource[models.Category] {
+	return panels.NewResource[models.Category]().
 		Simple().
-		Policy(halogen.Policy[models.Category, models.User]{
+		Policy(Policy[models.Category]{
 			ViewAny: policies.ViewAnyCategories,
 			Create:  policies.CreateCategory,
 			Update:  policies.UpdateCategory,
@@ -40,9 +40,9 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 //#region forms/tree-selects/2
 
 // Products returns the shop's product resource.
-func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
-		Policy(halogen.Policy[models.Product, models.User]{
+func Products() *Resource[models.Product] {
+	return panels.NewResource[models.Product]().
+		Policy(Policy[models.Product]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
 			Update:  policies.UpdateProduct,
@@ -76,3 +76,10 @@ func ExpandedCategories(p *models.Product) *form.Form {
 }
 
 //#endregion forms/tree-selects/3
+
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)

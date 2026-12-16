@@ -30,7 +30,7 @@ func shippingDescriptions() map[string]string {
 
 // Orders returns the shop's order resource.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
+	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
@@ -165,3 +165,5 @@ func DownColumns(o *models.Order) *form.Form {
 }
 
 //#endregion forms/radio/11
+
+var panels = halogen.For[models.User]()

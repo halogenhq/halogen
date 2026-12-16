@@ -22,7 +22,7 @@ func (SupplierCatalog) Schema() int { return 1 }
 func (SupplierCatalog) Register(panel *halogen.Panel[models.User]) {
 	panel.
 		NavigationGroups(navigation.NewGroup("Catalog").Icon(schema.IconPackage)).
-		NavigationItems(navigation.NewItem[models.User]("Supplier catalog").
+		NavigationItems(navigation.NewItem("Supplier catalog").
 			URL("https://supplier.example/catalog").
 			Icon(schema.IconTruck).
 			Group("Catalog").

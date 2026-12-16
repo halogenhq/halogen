@@ -2,15 +2,13 @@ package tests
 
 import (
 	"os"
+	"shop/admin"
+	"shop/bootstrap"
 	"testing"
 
 	laravel "go.laravel.com"
 
 	"halogenhq.dev/halogen/navigation"
-
-	"shop/admin"
-	"shop/bootstrap"
-	"shop/models"
 )
 
 // TestAFailedStartReportsEveryProblem starts Shop with a second tags
@@ -24,7 +22,7 @@ func TestAFailedStartReportsEveryProblem(t *testing.T) {
 	options := bootstrap.Options()
 	broken := admin.Panel().
 		Resources(admin.Tags().Slug("Labels")).
-		NavigationItems(navigation.NewItem[models.User]("Storefront"))
+		NavigationItems(navigation.NewItem("Storefront"))
 	options.Packages[len(options.Packages)-1] = broken
 	_, err := laravel.New(options)
 	const want = "laravel: the package *halogen.Panel[shop/models.User]: halogen: the Storefront navigation item leads nowhere: set its URL or URLFunc\n" +

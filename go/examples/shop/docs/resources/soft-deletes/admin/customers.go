@@ -18,7 +18,7 @@ import (
 // Customers keeps a deleted customer in the trash, with their orders,
 // until an admin restores them or deletes them for good.
 func Customers() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
+	return panels.NewResource[models.Customer]().
 		Policy(halogen.Policy[models.Customer, models.User]{
 			ViewAny:     policies.ViewAnyCustomers,
 			Create:      policies.CreateCustomer,
@@ -53,3 +53,5 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 }
 
 //#endregion resources/soft-deletes/3
+
+var panels = halogen.For[models.User]()

@@ -7,7 +7,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -21,9 +20,9 @@ import (
 
 // Orders is the customers' orders, whose edit page offers to cancel the
 // order or delete it.
-func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
-		Policy(halogen.Policy[models.Order, models.User]{
+func Orders() *Resource[models.Order] {
+	return panels.NewResource[models.Order]().
+		Policy(Policy[models.Order]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
 			Update:  policies.UpdateOrder,
@@ -72,9 +71,9 @@ func (CancelOrder) Handle(ctx context.Context, order *models.Order, _ *models.Us
 
 // LockedOrders is the customers' orders, whose edit page locks an order
 // once it is delivered or cancelled.
-func LockedOrders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
-		Policy(halogen.Policy[models.Order, models.User]{
+func LockedOrders() *Resource[models.Order] {
+	return panels.NewResource[models.Order]().
+		Policy(Policy[models.Order]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
 			Update:  policies.UpdateOrder,

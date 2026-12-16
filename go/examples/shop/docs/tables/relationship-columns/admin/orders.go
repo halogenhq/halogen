@@ -15,7 +15,7 @@ import (
 // Orders lists each order beside its customer, its count of lines and the
 // units they hold.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
+	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
@@ -51,3 +51,5 @@ func CustomerTable(o *models.Order) *table.Table {
 }
 
 //#endregion tables/relationship-columns/2
+
+var panels = halogen.For[models.User]()

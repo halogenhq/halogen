@@ -21,7 +21,7 @@ type LoginHelpProps struct {
 // LoginHelp returns the render hook in which the LoginHelp component of the
 // asset module renders, such as LoginHelp(schema.RenderHookLoginFormAfter).
 func LoginHelp(hook schema.RenderHook) *halogen.RenderHook[models.User] {
-	return halogen.NewRenderHook[models.User](hook, "LoginHelp")
+	return panels.NewRenderHook(hook, "LoginHelp")
 }
 
 //#endregion extending/render-hooks/1

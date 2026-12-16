@@ -45,9 +45,14 @@ async fn the_panel_shows_the_magazines_branding(app: Application) {
         .equals("panel.brandLogo", "/logo.svg")
         .equals("panel.darkModeBrandLogo", "/logo-dark.svg")
         .equals("panel.brandLogoHeight", "2rem");
-    // The accent's shades follow the page's stylesheet, The Forge's theme, so that they override its
-    // tokens, and carry the page's nonce.
-    let html = login.text();
+    // The staff's panel keeps Halogen's own accent.
+    assert!(!login.text().contains(":root{--primary:"), "{}", login.text());
+}
+
+#[laravel::test]
+async fn the_portals_accent_overrides_the_tokens_of_its_stylesheet(app: Application) {
+    // Its shades follow the page's stylesheet, The Forge's theme, and carry the page's nonce.
+    let html = app.get("/write/register").await.assert_ok().text();
     let (stylesheet, favicon, colors) = (
         html.find("/build/halogen/theme.css").unwrap(),
         html.find(r#"<link rel="icon" href="/favicon.ico">"#).unwrap(),

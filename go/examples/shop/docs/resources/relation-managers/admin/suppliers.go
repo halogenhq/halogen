@@ -14,7 +14,7 @@ import (
 
 // ProductsManager links a supplier to the products it sells.
 func ProductsManager() *halogen.RelationManager[models.Supplier, models.Product, models.User] {
-	return halogen.NewRelationManager[models.User](func(s *models.Supplier) *[]models.Product { return &s.Products }).
+	return panels.NewRelationManager(func(s *models.Supplier) *[]models.Product { return &s.Products }).
 		RecordTitleAttribute(func(p *models.Product) *string { return &p.Name }).
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
@@ -32,9 +32,9 @@ func ProductsManager() *halogen.RelationManager[models.Supplier, models.Product,
 }
 
 // Suppliers lists the suppliers, each with its products.
-func Suppliers() *halogen.Resource[models.Supplier, models.User] {
-	return halogen.NewResource[models.Supplier, models.User]().
-		Policy(halogen.Policy[models.Supplier, models.User]{
+func Suppliers() *Resource[models.Supplier] {
+	return panels.NewResource[models.Supplier]().
+		Policy(Policy[models.Supplier]{
 			ViewAny: policies.ViewAnySuppliers,
 			Create:  policies.CreateSupplier,
 			Update:  policies.UpdateSupplier,

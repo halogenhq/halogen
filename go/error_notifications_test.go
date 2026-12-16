@@ -24,7 +24,7 @@ func preferencesFailing(t *testing.T, failure error, debug bool, configure func(
 	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
 	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
-	page := halogen.NewPage[preferences, staffer]("Preferences", allowed).
+	page := halogen.NewPage[preferences]("Preferences", allowed).
 		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) }).
 		SubmitFunc(func(context.Context, *staffer, preferences) (*halogen.Notification, error) { return nil, failure })
 	panel := configure(halogen.NewPanel("admin", allowed).Renderer(renderer).Pages(page))

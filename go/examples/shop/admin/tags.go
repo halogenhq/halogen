@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -13,10 +12,10 @@ import (
 // Tags is the labels that products are tagged with. A tag is a name and its
 // slug, so the list creates and edits them in its modal, with no page of
 // their own.
-func Tags() *halogen.Resource[models.Tag, models.User] {
-	return halogen.NewResource[models.Tag, models.User]().
+func Tags() *Resource[models.Tag] {
+	return panels.NewResource[models.Tag]().
 		Simple().
-		Policy(halogen.Policy[models.Tag, models.User]{
+		Policy(Policy[models.Tag]{
 			ViewAny: policies.ViewAnyTags,
 			Create:  policies.CreateTag,
 			Update:  policies.UpdateTag,

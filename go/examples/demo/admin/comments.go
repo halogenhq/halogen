@@ -27,8 +27,8 @@ var moderation = []models.CommentStatus{models.CommentStatusPending, models.Comm
 // Comments is the moderation queue for the current title's posts, whose
 // comments belong to the title of their post. Its Comments badge counts
 // those that wait for a moderator.
-func Comments() *halogen.Resource[models.Comment, models.User] {
-	comments := halogen.NewResource[models.Comment, models.User]()
+func Comments() *Resource[models.Comment] {
+	comments := panels.NewResource[models.Comment]()
 	waiting := func(ctx context.Context, _ *models.User) (*schema.NavigationBadge, error) {
 		query, err := comments.ScopedQuery(ctx)
 		if err != nil {
@@ -44,7 +44,7 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
 		NavigationGroup(deskNewsroom).NavigationIcon(schema.IconMessageSquare).NavigationSort(2).
 		NavigationBadgeFunc(waiting).
-		Policy(halogen.Policy[models.Comment, models.User]{
+		Policy(Policy[models.Comment]{
 			ViewAny: policies.ViewAnyComments, Create: policies.CreateComment, Update: policies.ModerateComment, Delete: policies.ModerateComment, Restore: policies.RestoreComment, ForceDelete: policies.ForceDeleteComment,
 		}).
 		// A comment reads with its post, which its title names.
@@ -97,7 +97,7 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 		}).
 		// A moderator who opened the list on another tab, or searched it, gets back to the queue with its
 		// count from the header.
-		IndexHeaderActions(action.NewResourceURLAction[models.User]("Pending").
+		IndexHeaderActions(action.NewResourceURLAction("Pending").
 			URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
 				return widgets.NewListURL(comments).Tab("pending").URL(ctx)
 			}).
@@ -120,7 +120,7 @@ func commentTitle(comment *models.Comment) string {
 
 // PostComments moderates a single thread under its post.
 func PostComments() *halogen.RelationManager[models.Post, models.Comment, models.User] {
-	return halogen.NewRelationManager[models.User](func(p *models.Post) *[]models.Comment { return &p.Comments }).
+	return panels.NewRelationManager(func(p *models.Post) *[]models.Comment { return &p.Comments }).
 		Icon(schema.IconMessageSquare).RecordTitleAttribute(func(c *models.Comment) *string { return &c.AuthorName }).
 		Form(func(c *models.Comment) *form.Form {
 			return form.New(form.NewTextInput(&c.AuthorName).Label("Author").Required().MaxLength(255), form.NewMarkdownEditor(&c.Body).Required())

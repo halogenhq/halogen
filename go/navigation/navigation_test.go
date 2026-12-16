@@ -19,7 +19,7 @@ func (u user) AuthPassword() string      { return "" }
 func (u user) AuthRememberToken() string { return "" }
 
 func TestAnItemLeadsWhereItsURLFuncSendsTheUserAndMatchesItExactly(t *testing.T) {
-	item := navigation.NewItem[user]("My drafts").
+	item := navigation.NewItem("My drafts").
 		URLFunc(func(_ context.Context, u *user) (string, error) { return "/admin/forge/posts?author=" + u.ID, nil }).
 		Group("Newsroom").
 		VisibleFor(func() auth.Ability[user] {
@@ -41,12 +41,12 @@ func TestAnItemLeadsWhereItsURLFuncSendsTheUserAndMatchesItExactly(t *testing.T)
 
 func TestAGroupAddedTwiceKeepsItsPlaceAndTakesTheItemsOfBoth(t *testing.T) {
 	newsroom := navigation.NewGroup("Newsroom")
-	drafts := navigation.NewItem[user]("Drafts").URL("/drafts").Group("Elsewhere")
-	builder := navigation.NewBuilder[user]().
-		Items(navigation.NewItem[user]("Home").URL("/")).
+	drafts := navigation.NewItem("Drafts").URL("/drafts").Group("Elsewhere")
+	builder := navigation.NewBuilder().
+		Items(navigation.NewItem("Home").URL("/")).
 		Group(newsroom, drafts).
 		Group(navigation.NewGroup("Shop").Collapsed()).
-		Group(navigation.NewGroup("Newsroom").Icon("newspaper").Collapsible(), navigation.NewItem[user]("Ideas").URL("/ideas"))
+		Group(navigation.NewGroup("Newsroom").Icon("newspaper").Collapsible(), navigation.NewItem("Ideas").URL("/ideas"))
 
 	var placed []string
 	for group, item := range builder.BindItems() {
@@ -75,9 +75,9 @@ func TestAGroupOfACatalogsLabelIsOneGroupByItsKey(t *testing.T) {
 		Messages("en", []byte(`{"newsroom": "Newsroom"}`)).
 		Messages("vi", []byte(`{"newsroom": "Tòa soạn"}`))
 	newsroom := desks.Label("newsroom")
-	builder := navigation.NewBuilder[user]().
-		Group(navigation.NewGroup(newsroom).Icon("newspaper"), navigation.NewItem[user]("Posts").URL("/posts")).
-		Group(navigation.NewGroup(newsroom).Collapsible(), navigation.NewItem[user]("Tags").URL("/tags"))
+	builder := navigation.NewBuilder().
+		Group(navigation.NewGroup(newsroom).Icon("newspaper"), navigation.NewItem("Posts").URL("/posts")).
+		Group(navigation.NewGroup(newsroom).Collapsible(), navigation.NewItem("Tags").URL("/tags"))
 	groups := builder.Groups()
 	if len(groups) != 1 {
 		t.Fatalf("the groups are %+v", groups)
@@ -97,7 +97,7 @@ func TestGroupsOfTwoCatalogsWithOneKeyAndOfItsWordsStayApart(t *testing.T) {
 	catalog := func(name, newsroom string) i18n.Label {
 		return i18n.NewCatalog(name, desk("newsroom")).Messages("en", []byte(`{"newsroom": "`+newsroom+`"}`)).Label("newsroom")
 	}
-	builder := navigation.NewBuilder[user]().
+	builder := navigation.NewBuilder().
 		Group(navigation.NewGroup(catalog("desks", "Newsroom")).Icon("newspaper")).
 		Group(navigation.NewGroup(catalog("rooms", "The newsroom"))).
 		Group(navigation.NewGroup("newsroom"))
@@ -112,7 +112,7 @@ func TestGroupsOfTwoCatalogsWithOneKeyAndOfItsWordsStayApart(t *testing.T) {
 }
 
 func TestAResourcesItemLaysItsOwnSettingsOverTheResourcesAndLeadsToItsList(t *testing.T) {
-	item := navigation.NewResourceItem[user]("posts").Icon("pen").Sort(2).OpenURLInNewTab()
+	item := navigation.NewResourceItem("posts").Icon("pen").Sort(2).OpenURLInNewTab()
 	shown, group := item.BindItem().Overlay(schema.NavigationItem{Label: "Posts", URL: "/admin/posts", Icon: "file", ActiveIcon: "file-text", Sort: new(int64(5))}, i18n.LabelOf("Newsroom"))
 	if shown.Label != "Posts" || shown.Icon != "pen" || shown.ActiveIcon != "file-text" || *shown.Sort != 2 || !*shown.OpenURLInNewTab || group.Key() != "Newsroom" {
 		t.Errorf("the item is %+v in %q", shown, group.Key())
@@ -120,7 +120,7 @@ func TestAResourcesItemLaysItsOwnSettingsOverTheResourcesAndLeadsToItsList(t *te
 	if problem := item.BindItem().Problem(); problem != nil {
 		t.Errorf("the item has a problem: %v", problem)
 	}
-	if problem := navigation.NewPageItem[user]("settings").URL("/settings").BindItem().Problem(); problem == nil || !strings.Contains(problem.Error(), "leads to its page") {
+	if problem := navigation.NewPageItem("settings").URL("/settings").BindItem().Problem(); problem == nil || !strings.Contains(problem.Error(), "leads to its page") {
 		t.Errorf("the problem is %v", problem)
 	}
 }

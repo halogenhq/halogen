@@ -15,7 +15,7 @@ import (
 // Customers is the people who buy from the shop, whose form slides the
 // discount a loyal customer takes off every order.
 func Customers() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
+	return panels.NewResource[models.Customer]().
 		Policy(halogen.Policy[models.Customer, models.User]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
@@ -50,3 +50,5 @@ func DiscountForm(c *models.Customer) *form.Form {
 }
 
 //#endregion forms/slider/3
+
+var panels = halogen.For[models.User]()

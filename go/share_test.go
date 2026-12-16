@@ -17,7 +17,7 @@ type tag struct {
 
 func TestAnItemUnderAnotherResourcesKeepsToItsGroupAndOneLevel(t *testing.T) {
 	resource := func() *halogen.Resource[tag, user] {
-		return halogen.NewResource[tag, user]().
+		return panels.NewResource[tag]().
 			Policy(open[tag]()).
 			Table(func(p *tag) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
 	}
@@ -31,7 +31,7 @@ func TestAnItemUnderAnotherResourcesKeepsToItsGroupAndOneLevel(t *testing.T) {
 	unregistered := resource().Slug("unregistered").NavigationParentItem(outside)
 
 	message := boot(t, halogen.NewPanel("admin", everyone).
-		NavigationItems(navigation.NewItem[user]("Analytics")).
+		NavigationItems(navigation.NewItem("Analytics")).
 		Resources(top, middle, below, astray, namesake, unregistered))
 	for _, want := range []string{
 		"the below resource's item is under the middle resource's, which is itself under another",

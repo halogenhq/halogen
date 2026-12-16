@@ -152,13 +152,30 @@ func formFields(dir, model string) (string, []formField, error) {
 		}
 		for _, decl := range file.Decls {
 			if function, ok := decl.(*ast.FuncDecl); ok && function.Type.Results != nil && len(function.Type.Results.List) == 1 &&
-				strings.HasPrefix(types.ExprString(function.Type.Results.List[0].Type), "*halogen.Resource[models."+model+",") {
+				isResourceOf(function.Type.Results.List[0].Type, model) {
 				return function.Name.Name, fieldsOf(file, model), nil
 			}
 		}
 	}
 
 	return "", nil, fmt.Errorf("the panel's package declares no resource of %s: write one with make:halogen-resource %s", model, model)
+}
+
+// A host names the type as *Resource[models.Post], its alias, or as
+// *halogen.Resource[models.Post, models.User].
+func isResourceOf(result ast.Expr, model string) bool {
+	pointer, ok := result.(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	switch named := pointer.X.(type) {
+	case *ast.IndexExpr:
+		return types.ExprString(named.X) == "Resource" && types.ExprString(named.Index) == "models."+model
+	case *ast.IndexListExpr:
+		return types.ExprString(named.X) == "halogen.Resource" && types.ExprString(named.Indices[0]) == "models."+model
+	}
+
+	return false
 }
 
 func fieldsOf(file *ast.File, model string) []formField {

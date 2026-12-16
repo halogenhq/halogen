@@ -22,6 +22,10 @@ import (
 	"demo/tests"
 )
 
+var panels = halogen.For[models.User]()
+
+type Policy[M any] = halogen.Policy[M, models.User]
+
 type fileUnderInput struct {
 	CategoryID int64            `json:"category_id"`
 	Category   *models.Category `json:"category,omitzero" model:"belongs_to"`
@@ -46,9 +50,9 @@ func (fileUnder) Handle(ctx context.Context, post *models.Post, _ *models.User, 
 
 // Its posts' record action files a post from its modal, beside the categories, which each title owns.
 func filing(modal action.Item, categories bool) *halogen.Panel[models.User] {
-	resources := []halogen.PanelResource[models.User]{halogen.NewResource[models.Post, models.User]().
+	resources := []halogen.PanelResource[models.User]{panels.NewResource[models.Post]().
 		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
-		Policy(halogen.Policy[models.Post, models.User]{
+		Policy(Policy[models.Post]{
 			ViewAny: policies.ViewAnyPosts,
 			Create:  policies.CreatePost,
 			View:    policies.ViewPost,
@@ -66,9 +70,9 @@ func filing(modal action.Item, categories bool) *halogen.Panel[models.User] {
 		}).
 		RecordActions(modal)}
 	if categories {
-		resources = append(resources, halogen.NewResource[models.Category, models.User]().
+		resources = append(resources, panels.NewResource[models.Category]().
 			TenantOwnershipRelationship(func(c *models.Category) *int64 { return &c.PublicationID }).
-			Policy(halogen.Policy[models.Category, models.User]{
+			Policy(Policy[models.Category]{
 				ViewAny: policies.ViewAnyCategories,
 				Create:  policies.CreateCategory,
 				View:    policies.ViewCategory,

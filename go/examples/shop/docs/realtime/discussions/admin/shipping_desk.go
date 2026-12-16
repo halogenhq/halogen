@@ -31,7 +31,7 @@ func admins() auth.Ability[models.User] {
 func ShippingDeskPage() *halogen.Page[ShippingDesk, models.User] {
 	orders := Orders()
 
-	return halogen.NewPage[ShippingDesk, models.User]("Shipping desk", policies.ViewPanel).
+	return halogen.NewPage[ShippingDesk]("Shipping desk", policies.ViewPanel).
 		NavigationIcon(schema.IconTruck).
 		Form(func(d *ShippingDesk) *form.Form {
 			return form.New(entries.NewTextEntry(&d.ToShip).Label("Orders to ship"))

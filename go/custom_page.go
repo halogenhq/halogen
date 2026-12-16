@@ -220,7 +220,7 @@ func (c *CustomPage[U]) NavigationSort(sort int) *CustomPage[U] {
 // the page's item, such as a count, or none when it returns nil. The page
 // loads the badges after it shows.
 func (c *CustomPage[U]) NavigationBadgeFunc(badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *CustomPage[U] {
-	c.engine.badge = func(ctx context.Context) (*schema.NavigationBadge, error) { return badge(ctx, auth.User[U](ctx)) }
+	c.engine.badge = users.ReadOf(badge)
 
 	return c
 }

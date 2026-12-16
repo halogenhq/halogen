@@ -5,7 +5,6 @@ import (
 
 	"go.laravel.com/auth"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
@@ -21,9 +20,9 @@ import (
 // and ships from each row or a selection. An order is written beside an aside that keeps where it is on
 // its way in view, and read on its View page with what the customer ordered
 // under it.
-func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
-		Policy(halogen.Policy[models.Order, models.User]{
+func Orders() *Resource[models.Order] {
+	return panels.NewResource[models.Order]().
+		Policy(Policy[models.Order]{
 			ViewAny:    policies.ViewAnyOrders,
 			Create:     policies.CreateOrder,
 			Update:     policies.UpdateOrder,

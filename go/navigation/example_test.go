@@ -35,7 +35,7 @@ func Example() {
 			navigation.NewGroup("Administration").Collapsed(),
 		).
 		NavigationItems(
-			navigation.NewItem[User]("Analytics").URL("https://analytics.example").Group("Administration").OpenURLInNewTab(),
+			navigation.NewItem("Analytics").URL("https://analytics.example").Group("Administration").OpenURLInNewTab(),
 		)
 
 	fmt.Println(panel.Check())

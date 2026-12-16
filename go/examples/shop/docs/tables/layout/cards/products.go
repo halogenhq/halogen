@@ -17,7 +17,7 @@ import (
 // category and price, its SKU in a collapsed panel, up to three cards a
 // line on a wide screen.
 func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
 			Create:  policies.CreateProduct,
@@ -76,3 +76,5 @@ func StockTable(p *models.Product) *table.Table {
 }
 
 //#endregion tables/layout/5
+
+var panels = halogen.For[models.User]()

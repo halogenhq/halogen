@@ -12,10 +12,10 @@ import (
 )
 
 // Categories reads a category in a modal over the list.
-func Categories() *halogen.Resource[models.Category, models.User] {
-	return halogen.NewResource[models.Category, models.User]().
+func Categories() *Resource[models.Category] {
+	return panels.NewResource[models.Category]().
 		Simple().
-		Policy(halogen.Policy[models.Category, models.User]{
+		Policy(Policy[models.Category]{
 			ViewAny: policies.ViewAnyCategories,
 			Create:  policies.CreateCategory,
 			Update:  policies.UpdateCategory,
@@ -36,3 +36,10 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 }
 
 //#endregion resources/view-page/5
+
+var panels = halogen.For[models.User]()
+
+type (
+	Resource[M any] = halogen.Resource[M, models.User]
+	Policy[M any]   = halogen.Policy[M, models.User]
+)

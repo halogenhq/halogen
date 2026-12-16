@@ -14,7 +14,7 @@ import (
 // reads the lines on the order's View page, and adds, changes or removes one
 // on its edit page when the customer calls.
 func OrderItemsManager() *halogen.RelationManager[models.Order, models.OrderItem, models.User] {
-	return halogen.NewRelationManager[models.User](func(o *models.Order) *[]models.OrderItem { return &o.Items }).
+	return panels.NewRelationManager(func(o *models.Order) *[]models.OrderItem { return &o.Items }).
 		Title("Items").
 		Icon(schema.IconPackage).
 		Form(func(i *models.OrderItem) *form.Form {

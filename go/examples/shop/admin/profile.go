@@ -25,7 +25,7 @@ type Profile struct {
 // which the panel offers to change the password. The address that they log
 // in with, where their password reset links go, shows read-only.
 func ProfilePage() *halogen.Page[Profile, models.User] {
-	return halogen.NewPage[Profile, models.User]("Profile", policies.ViewPanel).
+	return halogen.NewPage[Profile]("Profile", policies.ViewPanel).
 		Form(func(p *Profile) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Name).Required().MaxLength(255),

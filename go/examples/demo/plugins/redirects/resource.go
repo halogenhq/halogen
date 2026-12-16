@@ -17,7 +17,7 @@ func redirectResource[U User]() *halogen.Resource[Redirect, U] {
 		labels[i] = table.ValueLabel(status, status.Label())
 	}
 
-	return halogen.NewResource[Redirect, U]().
+	return halogen.For[U]().NewResource[Redirect]().
 		Policy(halogen.Policy[Redirect, U]{ViewAny: ViewAny[U], Create: Create[U], Update: Update[U], Delete: Delete[U]}).
 		WithoutTenantScope().
 		NavigationIcon(schema.IconArrowRightLeft).

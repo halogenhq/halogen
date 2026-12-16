@@ -16,7 +16,7 @@ import (
 // Customers is the people who buy from the shop, whose form writes each
 // one's name, email address, phone number and country.
 func Customers() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
+	return panels.NewResource[models.Customer]().
 		Policy(halogen.Policy[models.Customer, models.User]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
@@ -139,3 +139,5 @@ func CountryDefaultForm(c *models.Customer) *form.Form {
 }
 
 //#endregion forms/text-input/34
+
+var panels = halogen.For[models.User]()

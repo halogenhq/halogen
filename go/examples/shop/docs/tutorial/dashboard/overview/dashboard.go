@@ -12,10 +12,12 @@ import (
 
 // ShopDashboard is the panel's home page: how the shop did over the last month.
 func ShopDashboard() *halogen.Dashboard[models.User, struct{}] {
-	return halogen.NewDashboard[models.User, struct{}]("").
+	return panels.NewDashboard[struct{}]("").
 		Widgets(
 			halogenwidgets.New(widgets.ShopOverview{}).Eager(),
 		)
 }
 
 //#endregion tutorial/dashboard/2
+
+var panels = halogen.For[models.User]()

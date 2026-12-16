@@ -15,7 +15,7 @@ import (
 
 // Categories creates and edits the catalog's shelves in its list's modal.
 func Categories() *halogen.Resource[models.Category, models.User] {
-	return halogen.NewResource[models.Category, models.User]().
+	return panels.NewResource[models.Category]().
 		Simple().
 		Policy(halogen.Policy[models.Category, models.User]{
 			ViewAny: policies.ViewAnyCategories,
@@ -49,3 +49,5 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 }
 
 //#endregion resources/simple-resources/1
+
+var panels = halogen.For[models.User]()

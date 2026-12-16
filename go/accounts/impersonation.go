@@ -31,20 +31,20 @@ type ImpersonationStopped struct{ Panel, Actor, Impersonated string }
 
 // ImpersonateAction opens the panel as a user of its user resource, behind
 // a signed link that lasts a minute.
-type ImpersonateAction[U auth.Authenticatable] struct{}
+type ImpersonateAction struct{}
 
 // NewImpersonateAction returns the built-in action on a record of the
 // panel's user resource.
-func NewImpersonateAction[U auth.Authenticatable]() *ImpersonateAction[U] {
-	return &ImpersonateAction[U]{}
+func NewImpersonateAction() *ImpersonateAction {
+	return &ImpersonateAction{}
 }
 
 // BindAction binds the signed handoff to the panel's own user type.
-func (*ImpersonateAction[U]) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
-	if target.User != reflect.TypeFor[U]() || target.Model != target.User {
+func (*ImpersonateAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+	if target.Model != target.User {
 		return bind.ActionItem{}, errors.New("halogen: ImpersonateAction belongs on the panel's user resource")
 	}
-	action := &bind.Action{Type: reflect.TypeFor[ImpersonateAction[U]](), Impersonates: true, Kind: bind.ActionRecord, Schema: schema.Action{Name: "impersonate", Label: "Impersonate", Icon: schema.IconVenetianMask}}
+	action := &bind.Action{Type: reflect.TypeFor[ImpersonateAction](), Impersonates: true, Kind: bind.ActionRecord, Schema: schema.Action{Name: "impersonate", Label: "Impersonate", Icon: schema.IconVenetianMask}}
 	action.Prepare = func(*web.Request) (any, error) { return nil, nil }
 	action.Authorize = func(ctx context.Context, record any) error {
 		scope := accountsession.From(ctx)
@@ -58,7 +58,7 @@ func (*ImpersonateAction[U]) BindAction(target bind.ActionTarget) (bind.ActionIt
 		if scope == nil {
 			return nil, auth.DenyAsNotFound()
 		}
-		link, err := urls.TemporarySignedURL(ctx, scope.Path+"/impersonation/"+url.PathEscape((*record.(*U)).AuthIdentifier()), time.Minute, nil)
+		link, err := urls.TemporarySignedURL(ctx, scope.Path+"/impersonation/"+url.PathEscape(record.(auth.Authenticatable).AuthIdentifier()), time.Minute, nil)
 		if err != nil {
 			return nil, err
 		}

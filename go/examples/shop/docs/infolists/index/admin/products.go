@@ -17,7 +17,7 @@ import (
 // Products is the catalog, whose View page shows a product's photos,
 // status, category, price and stock.
 func Products() *halogen.Resource[models.Product, models.User] {
-	return halogen.NewResource[models.Product, models.User]().
+	return panels.NewResource[models.Product]().
 		Policy(halogen.Policy[models.Product, models.User]{
 			ViewAny: policies.ViewAnyProducts,
 			View:    policies.ViewProduct,
@@ -59,3 +59,5 @@ func Products() *halogen.Resource[models.Product, models.User] {
 }
 
 //#endregion infolists/index/2
+
+var panels = halogen.For[models.User]()

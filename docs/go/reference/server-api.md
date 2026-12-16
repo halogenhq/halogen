@@ -56,14 +56,15 @@ Each path below is relative to the module. Application code imports these public
 
 | Area | Entry points |
 |---|---|
-| Panel and appearance | `Panel`, `Renderer`, `NewColors`, `NewFormDefaults`, `CurrentPanel` |
-| Models and policies | `NewResource`, `Resource`, `Policy`, `NewRelationManager`, `NewHasOneRelationManager` |
+| Panel and appearance | `Panel`, `Renderer`, `NewColors`, `NewFormDefaults` |
+| Constructors for the panel's users | `For`, which returns `NewResource`, `NewRelationManager`, `NewHasOneRelationManager`, `NewRecordPage`, `NewSubNavigation`, `NewDashboard`, `NewRenderHook` and `CurrentPanel` |
+| Models and policies | `Resource`, `Policy`, `RelationManager` |
 | The panel's resources | `PanelResource`, which `Panel.Resources`, `Panel.ResourcesFunc`, `RenderHook.Resources` and `NavigationParentItem` take |
-| Pages | `NewPage`, `NewRecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster` |
+| Pages | `NewPage`, `RecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster` |
 | External records | `TableSource`, `NewStoreResource`, `StoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`, `Stored` |
 | Messages and live updates | `NewNotification`, `NewNotificationAction`, [write and broadcast events](events.md) |
 | Stores of optional features | `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore` |
-| Extensions | `Plugin`, `NewRenderHook`, `NewAssetModule`, `NewEmbeddedAssetModule` |
+| Extensions | `Plugin`, `RenderHook`, `NewAssetModule`, `NewEmbeddedAssetModule` |
 | Browser protections | `Directive` and its constants, such as `DirectiveImgSrc`, which [`Panel.ContentSecurityPolicy`](../deployment/csp.md) takes |
 
 `PanelResource[U]` is what a panel of users `U` lists. `NewResource` and `NewStoreResource` are the only ways to make one, and the method that carries `U` is unexported, so `Resources` refuses a resource of another user type at compile time. A `PanelResource` offers `Labels`, its slug and labels, which a plugin or a `ResourcesFunc` picks a resource out by.
@@ -78,7 +79,7 @@ The store of each optional feature is an interface of the root package, which th
 
 ## Declarations and builders [#the-macros]
 
-`halogen.NewResource[models.Product, models.User]()` takes the model's type and the user's. In the form's callback, `form.NewTextInput(&p.Name)` takes a pointer to a field of the product that the builder hands it, so the compiler checks the field's type. At registration the panel resolves each pointer to its column and reports every invalid declaration together.
+`halogen.For[models.User]()` returns the constructors of what a panel shows its users, which the panel's package keeps as [`panels`](../getting-started/installation.md#define-panel-entry), so `panels.NewResource[models.Product]()` takes the model's type alone. In the form's callback, `form.NewTextInput(&p.Name)` takes a pointer to a field of the product that the builder hands it, so the compiler checks the field's type. At registration the panel resolves each pointer to its column and reports every invalid declaration together.
 
 A page declares its data as a struct, an action implements the methods its constructor asks for, and a catalog declares its keys with `i18n.NewCatalog`. A setter of shown words has a type parameter `T i18n.Words`, so it takes a string or a catalog's `i18n.Label`. A storage implementation is registered on the panel that uses it; [optional capabilities](optional-features.md) lists what the application registers.
 

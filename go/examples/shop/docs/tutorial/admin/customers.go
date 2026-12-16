@@ -2,7 +2,6 @@ package admin
 
 //#region tutorial/customers/3
 import (
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -12,9 +11,9 @@ import (
 )
 
 // Contacts lists the customers and maintains their contact details.
-func Contacts() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
-		Policy(halogen.Policy[models.Customer, models.User]{
+func Contacts() *Resource[models.Customer] {
+	return panels.NewResource[models.Customer]().
+		Policy(Policy[models.Customer]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
 			Update:  policies.UpdateCustomer,
@@ -48,7 +47,7 @@ func contactTable(c *models.Customer) *table.Table {
 //#region tutorial/orders/8
 
 // Customers adds order counts to the contacts.
-func Customers() *halogen.Resource[models.Customer, models.User] {
+func Customers() *Resource[models.Customer] {
 	return Contacts().Table(func(c *models.Customer) *table.Table {
 		return table.New(
 			table.NewTextColumn(&c.Name).Description(&c.Email).Sortable().Searchable(),

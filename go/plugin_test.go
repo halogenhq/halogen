@@ -22,10 +22,10 @@ func (redirects) ID() string    { return "redirects" }
 func (r redirects) Schema() int { return max(r.schema, 1) }
 func (r redirects) Register(panel *halogen.Panel[user]) {
 	broken := ""
-	panel.Resources(halogen.NewResource[post, user]().Policy(open[post]()).
+	panel.Resources(panels.NewResource[post]().Policy(open[post]()).
 		Form(func(*post) *form.Form { return form.New(form.NewTextInput(&broken)) }).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }))
-	panel.RenderHooks(halogen.NewRenderHook[user](schema.RenderHookBodyEnd, "redirects-banner"))
+	panel.RenderHooks(panels.NewRenderHook(schema.RenderHookBodyEnd, "redirects-banner"))
 	panel.ContentSecurityPolicyReportTo("https://reports.example.com/csp")
 }
 
@@ -88,7 +88,7 @@ func (reports) Props(context.Context, *user, struct{}) (struct{}, error) {
 }
 
 func TestAPanelRefusesSlugsThatItsOwnPathsOrAnotherPageTake(t *testing.T) {
-	posts := halogen.NewResource[post, user]().Policy(open[post]()).Slug("uploads").
+	posts := panels.NewResource[post]().Policy(open[post]()).Slug("uploads").
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
 
 	message := boot(t, halogen.NewPanel("admin", everyone).Resources(posts).CustomPages(

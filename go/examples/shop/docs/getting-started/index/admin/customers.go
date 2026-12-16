@@ -15,7 +15,7 @@ import (
 // Customers lists the shop's customers with how many orders each placed,
 // and writes their name, email and country.
 func Customers() *halogen.Resource[models.Customer, models.User] {
-	return halogen.NewResource[models.Customer, models.User]().
+	return panels.NewResource[models.Customer]().
 		Policy(halogen.Policy[models.Customer, models.User]{
 			ViewAny: policies.ViewAnyCustomers,
 			Create:  policies.CreateCustomer,
@@ -39,3 +39,5 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 }
 
 //#endregion getting-started/index/1
+
+var panels = halogen.For[models.User]()

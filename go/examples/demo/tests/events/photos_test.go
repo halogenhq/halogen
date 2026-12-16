@@ -30,6 +30,10 @@ import (
 	"demo/tests"
 )
 
+var panels = halogen.For[models.User]()
+
+type Policy[M any] = halogen.Policy[M, models.User]
+
 var (
 	errIndexDown = errors.New("the search index is down")
 	errTakenBack = errors.New("the request takes back what it wrote")
@@ -49,9 +53,9 @@ func withListenersThatFail(_ testing.TB, options *laravel.Options) {
 func withGallery(_ testing.TB, options *laravel.Options) {
 	options.Packages = append(options.Packages, halogen.NewPanel("gallery", policies.ViewPanel).
 		Renderer(react.New()).
-		Resources(halogen.NewResource[models.Venue, models.User]().
+		Resources(panels.NewResource[models.Venue]().
 			Slug("halls").
-			Policy(halogen.Policy[models.Venue, models.User]{
+			Policy(Policy[models.Venue]{
 				ViewAny: policies.ViewAnyVenues,
 				View:    policies.ViewVenue,
 				Create:  policies.CreateVenue,

@@ -69,7 +69,7 @@ func (p *Panel[U]) Manifest() *Panel[U] {
 
 // ThemeColor sets the color of the browser's chrome around the panel, such
 // as a phone's status bar, in light and dark mode:
-// halogen.NewThemeColor("#fafaf9").Dark("#0c0d0b"), the page's own.
+// halogen.NewThemeColor("#fafaf9").Dark("#10110f"), the page's own.
 func (p *Panel[U]) ThemeColor(color *ThemeColor) *Panel[U] {
 	p.engine.checks.sets("ThemeColor")
 	p.engine.look.themeColor = color

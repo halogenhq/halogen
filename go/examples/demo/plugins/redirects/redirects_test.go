@@ -63,7 +63,7 @@ func posts() *halogen.Resource[post, user] {
 	allow := func() auth.Ability[user] { return func(context.Context, *user) error { return nil } }
 	each := func(*post) auth.Ability[user] { return allow() }
 
-	return halogen.NewResource[post, user]().
+	return halogen.For[user]().NewResource[post]().
 		Policy(halogen.Policy[post, user]{ViewAny: allow, Create: allow, Update: each, Delete: each}).
 		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })

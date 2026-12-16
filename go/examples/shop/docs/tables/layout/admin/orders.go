@@ -16,7 +16,7 @@ import (
 // Orders shows each order on a phone as a card of its number, its customer,
 // its status and when and for how much it was placed.
 func Orders() *halogen.Resource[models.Order, models.User] {
-	return halogen.NewResource[models.Order, models.User]().
+	return panels.NewResource[models.Order]().
 		Policy(halogen.Policy[models.Order, models.User]{
 			ViewAny: policies.ViewAnyOrders,
 			Create:  policies.CreateOrder,
@@ -95,3 +95,5 @@ func ArrangedTable(o *models.Order) *table.Table {
 }
 
 //#endregion tables/layout/4
+
+var panels = halogen.For[models.User]()
