@@ -30,16 +30,59 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-go
-      - run: go tool -modfile=tools/go.mod golangci-lint run .
+      - run: test -z "$(gofmt -l go)"
+      - if: ${{ !cancelled() }}
+        run: go tool -modfile=tools/go.mod golangci-lint run ./...
         working-directory: go
       - if: ${{ !cancelled() }}
-        run: go test .
+        run: go test ./...
         working-directory: go
       - if: ${{ !cancelled() }}
         run: go test ./...
         working-directory: go/examples/demo
         env:
           DATABASE_URL: 'sqlite::memory:'
+
+  rust:
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+        with:
+          name: copies
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: tests
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-nextest@0.9.152
+          fallback: none
+      - run: cargo fmt --all --check
+      - if: ${{ !cancelled() }}
+        run: cargo clippy -p halogen --all-targets --locked -- -D warnings
+      - if: ${{ !cancelled() }}
+        run: cargo nextest run -p halogen --cargo-profile ci --locked --no-fail-fast
 
   forge:
     name: forge (${{ matrix.backend }})
