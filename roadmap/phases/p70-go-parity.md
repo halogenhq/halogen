@@ -439,6 +439,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
 **T70.50 notes**
 - **P55 in Go (D68).** Use `github.com/modelcontextprotocol/go-sdk` (v1.9.1 on the Go module proxy on 2026-12-14). Check its supported MCP revision when the task starts. Mount Streamable HTTP on `app.Bare` with the panel's middleware and P54's credentials. Match Rust's tools, schemas, access checks, tenant and parent arguments, results and test assertions in `halogentest`.
 - **The HTTP cases** of the MCP server that Y5 wrote pass against The Forge in Go.
+- **Where to start:** it waits until 0.4.0 is out. `callMCP` in `go/ai_server.go` admits a call and answers `501`. The tools read records through `ForClient` and `exposed.go`, compare `resource.formVersion`, find the panel's own actions with `panel.ownAction` beside the pages', and set an `Origin` of the kind MCP with the client's name, which `callerOf` fills for access tokens alone.
 
 **T70.51 notes**
 - **The version of a record** that the API and the MCP server give and compare is the edit page's (`resource.formVersion` in `go/writes.go`), which covers the records of a has-many repeater. Both the read and the write use it, as Rust's do since #367. A cell and an undo compare the record's own.
