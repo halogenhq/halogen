@@ -417,7 +417,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         ) -> ::laravel::Result<::laravel::auth::Access> {
             let _ = scope;
             let user = user.into();
-            let ability = answering(ability);
+            let ability = answering(::core::marker::PhantomData::<#user>, ability);
             let ask = async move {
                 match ability {
                     ::halogen::RecordAbility::View => view_access(user, record, #update_ability).await,

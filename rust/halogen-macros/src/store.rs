@@ -208,7 +208,7 @@ pub(crate) fn expand(args: StoreArgs, block: ItemImpl) -> syn::Result<TokenStrea
                     record: &ResourceModel,
                     ability: ::halogen::RecordAbility,
                 ) -> ::laravel::Result<::laravel::auth::Access> {
-                    let ability = answering(ability);
+                    let ability = answering(::core::marker::PhantomData::<#user>, ability);
                     let ask = async move {
                         match ability {
                             ::halogen::RecordAbility::View => #view.await,
