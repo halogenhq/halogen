@@ -8,16 +8,19 @@ use serde::Deserialize;
 use crate::Colors;
 use crate::csp::ContentSecurityPolicy;
 use crate::schema::Density;
-use crate::theme::{Preset, Sheet};
+use crate::theme::{Preset, Selected, Sheet};
 use crate::{Renderer, Theme};
 
 const CONTRAST: &str = include_str!("../../resources/contrast.json");
 
-/// Asserts that the theme `T` keeps the design system's rules on the renderer `R`'s stylesheet, the one the panel
-/// layers it over: its stylesheet loads only its own files, with no other origin; it sets no token that the
-/// renderer's stylesheet doesn't define; and the tokens it computes to, with its [colors](Theme::colors), keep the
-/// contrast rules of `@halogenhq/core`'s `css/contrast.json` in light and dark mode and in every density, 4.5:1 for
-/// text and 3:1 for boundaries, focus rings and chart marks.
+const CONTRACTS: &str = include_str!("../../resources/theme-contract.json");
+
+/// Asserts that the theme `T` keeps the rules of the version of the theme contract that it
+/// [targets](Theme::CONTRACT), over the renderer `R`'s stylesheet. It loads only its own files, with no other origin.
+/// It sets only the version's design tokens, and its rules select only the root, `.dark` and the version's frozen
+/// `data-halogen-*` hooks. Its tokens, with its [colors](Theme::colors), keep the contrast rules of
+/// `@halogenhq/core`'s `css/contrast.json` in light and dark mode and in every density, 4.5:1 for text and 3:1 for
+/// boundaries, focus rings and chart marks.
 ///
 /// ```ignore
 /// #[test]
@@ -44,26 +47,59 @@ pub fn assert_theme_conforms<T: Theme, R: Renderer>() {
     );
 }
 
+#[derive(Deserialize)]
+struct ThemeContract {
+    tokens: HashSet<String>,
+    hooks: HashSet<String>,
+}
+
 fn problems(preset: &Preset, base: &[Sheet]) -> Vec<String> {
     let (sheets, mut problems) = preset.stylesheets(&ContentSecurityPolicy::default());
-    let defined: HashSet<&str> = base
-        .iter()
-        .flat_map(|sheet| &sheet.properties)
-        .map(String::as_str)
-        .collect();
-    let mut unknown = HashSet::new();
-    for sheet in &sheets {
-        for property in &sheet.properties {
-            if !defined.contains(property.as_str()) && unknown.insert(property) {
-                problems.push(format!(
-                    "`{}` sets `{property}`, which the renderer's stylesheet doesn't define: set only its tokens",
-                    sheet.path
-                ));
-            }
-        }
+    problems.extend(preset.contract_problem());
+    let contracts: HashMap<String, ThemeContract> = serde_json::from_str(CONTRACTS).expect("the theme contract parses");
+    if let Some(contract) = contracts.get(&preset.contract.to_string()) {
+        problems.extend(contract_problems(preset.contract, contract, &sheets));
     }
     let sheets: Vec<&Sheet> = base.iter().chain(&sheets).collect();
     problems.extend(contrast_problems(&sheets, &preset.colors));
+    problems
+}
+
+fn contract_problems(version: u32, contract: &ThemeContract, sheets: &[Sheet]) -> Vec<String> {
+    let mut reported = HashSet::new();
+    let mut problems = Vec::new();
+    let mut report = |problem: String| {
+        if reported.insert(problem.clone()) {
+            problems.push(problem);
+        }
+    };
+    for sheet in sheets {
+        let path = &sheet.path;
+        for token in sheet
+            .properties
+            .iter()
+            .filter(|token| !contract.tokens.contains(*token))
+        {
+            report(format!(
+                "`{path}` sets `{token}`, which isn't a token of version {version} of the theme contract: set only its \
+                 tokens"
+            ));
+        }
+        for selected in &sheet.selected {
+            let what = match selected {
+                Selected::Attribute(name) if contract.hooks.contains(name) => continue,
+                Selected::Class(name) if name == "dark" => continue,
+                Selected::Attribute(name) => format!("the attribute `{name}`"),
+                Selected::Class(name) => format!("the class `.{name}`"),
+                Selected::Id(name) => format!("the ID `#{name}`"),
+                Selected::Element(name) => format!("the element `{name}`"),
+            };
+            report(format!(
+                "`{path}` selects {what}, the renderer's own markup: style the root, `.dark` and the hooks of version \
+                 {version} of the theme contract alone"
+            ));
+        }
+    }
     problems
 }
 
@@ -248,6 +284,7 @@ mod tests {
 
     impl Theme for Soft {
         const ID: &'static str = "soft-theme";
+        const CONTRACT: u32 = 1;
         const ASSETS: Embedded = laravel::embed!("tests/support/themes/soft");
     }
 
@@ -255,16 +292,24 @@ mod tests {
 
     impl Theme for Faded {
         const ID: &'static str = "faded-theme";
+        const CONTRACT: u32 = 1;
         const ASSETS: Embedded = laravel::embed!("tests/support/themes/faded");
     }
 
     #[test]
-    fn the_crates_contrast_rules_are_cores() {
+    fn the_crates_contrast_rules_and_theme_contract_are_cores() {
         assert_eq!(
             CONTRAST,
             include_str!("../../../../packages/core/css/contrast.json"),
             "copy packages/core/css/contrast.json to rust/halogen/resources/contrast.json"
         );
+        assert_eq!(
+            CONTRACTS,
+            include_str!("../../../../packages/core/css/theme-contract.json"),
+            "copy packages/core/css/theme-contract.json to rust/halogen/resources/theme-contract.json"
+        );
+        let contracts: HashMap<String, ThemeContract> = serde_json::from_str(CONTRACTS).expect("the contract parses");
+        assert!(contracts.contains_key(&crate::theme::CONTRACT.to_string()));
     }
 
     #[test]
@@ -314,7 +359,8 @@ mod tests {
         let problems = problems(&Preset::of::<Faded>(), &base());
         assert!(
             problems.contains(
-                &"`theme.css` sets `--glow`, which the renderer's stylesheet doesn't define: set only its tokens"
+                &"`theme.css` sets `--glow`, which isn't a token of version 1 of the theme contract: set only its \
+                 tokens"
                     .to_owned()
             ),
             "{problems:#?}"
@@ -330,6 +376,27 @@ mod tests {
             !problems.iter().any(|problem| problem.contains("dark mode")),
             "{problems:#?}"
         );
+    }
+
+    #[test]
+    fn a_theme_that_styles_the_renderers_markup_does_not_conform() {
+        let contracts: HashMap<String, ThemeContract> = serde_json::from_str(CONTRACTS).expect("the contract parses");
+        let sheet = Sheet::read(
+            "theme.css",
+            "[data-halogen-card][data-halogen-state='open']:hover, .dark { --radius: 0; }\n\
+             [data-halogen-card] h2, [data-slot='card'], .card { margin: 0; }",
+        );
+        let problems = contract_problems(1, &contracts["1"], &[sheet]);
+        for what in ["the element `h2`", "the attribute `data-slot`", "the class `.card`"] {
+            assert!(
+                problems.contains(&format!(
+                    "`theme.css` selects {what}, the renderer's own markup: style the root, `.dark` and the hooks of \
+                     version 1 of the theme contract alone"
+                )),
+                "{problems:#?}"
+            );
+        }
+        assert_eq!(problems.len(), 3, "{problems:#?}");
     }
 
     #[test]

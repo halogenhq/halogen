@@ -145,10 +145,12 @@ fn make_crate(
         .repository
         .map(|url| format!("\n    \"repository\": \"{url}\","))
         .unwrap_or_default();
+    let contract = crate::theme::CONTRACT.to_string();
     let values = [
         ("theme", theme.as_str()),
         ("title", &title),
         ("id", id),
+        ("contract", &contract),
         ("crate_name", &crate_name),
         ("lib", &lib),
         ("halogen", env!("CARGO_PKG_VERSION")),
@@ -273,6 +275,7 @@ mod tests {
             "pub struct Soft;",
             "impl Theme for Soft {",
             r#"const ID: &'static str = "soft-theme";"#,
+            "const CONTRACT: u32 = 1;",
             r#"const ASSETS: Embedded = laravel::embed!("dist");"#,
         ] {
             assert!(lib.contains(line), "{line}\n{lib}");

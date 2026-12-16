@@ -18,6 +18,7 @@ struct Soft;
 
 impl Theme for Soft {
     const ID: &'static str = "soft-theme";
+    const CONTRACT: u32 = 1;
     const ASSETS: Embedded = laravel::embed!("tests/support/themes/soft");
     const DENSITY: Option<Density> = Some(Density::Compact);
 
@@ -31,6 +32,7 @@ struct Twin;
 
 impl Theme for Twin {
     const ID: &'static str = "soft-theme";
+    const CONTRACT: u32 = 1;
     const ASSETS: Embedded = Soft::ASSETS;
 }
 
@@ -39,7 +41,17 @@ struct Broken;
 
 impl Theme for Broken {
     const ID: &'static str = "broken-theme";
+    const CONTRACT: u32 = 1;
     const ASSETS: Embedded = laravel::embed!("tests/support/themes/broken");
+}
+
+/// A theme written for a theme contract that this Halogen doesn't draw.
+struct Ahead;
+
+impl Theme for Ahead {
+    const ID: &'static str = "ahead-theme";
+    const CONTRACT: u32 = 2;
+    const ASSETS: Embedded = Soft::ASSETS;
 }
 
 /// A panel with Soft, added twice, and a primary color of its own.
@@ -137,6 +149,18 @@ fn two_themes_of_one_id_fail_the_boot() {
     assert!(
         report.contains(
             "- the themes `Soft` and `Twin` share the ID `soft-theme`, which names the files the panel serves of each"
+        ),
+        "{report}"
+    );
+}
+
+#[test]
+fn a_theme_for_another_version_of_the_theme_contract_fails_the_boot() {
+    let report = boot_report(&panel().theme_preset::<Ahead>());
+    assert!(
+        report.contains(
+            "- the theme `Ahead`: it targets version 2 of the theme contract, but this Halogen draws version 1: update \
+             Halogen to a release that draws version 2, or take the theme's release for version 1"
         ),
         "{report}"
     );
