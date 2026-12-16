@@ -59,6 +59,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
+use laravel::config::queue::ConnectionConfig;
 use serde_json::{Map, Value};
 
 use crate::events::{Origin, PANEL};
@@ -83,6 +84,27 @@ where
 /// Dispatches `event`, with the listeners' futures on the heap, as [`boxed`] keeps them.
 pub fn dispatch<E: Send + Sync + 'static>(event: E) -> BoxFuture<'static, ()> {
     boxed(|| laravel::event::dispatch(event))
+}
+
+/// Awaits `dispatch`. The `sync` queue runs the job inside it, so there it takes a task of its own, whose
+/// stack isn't the request's and which a client that leaves doesn't cancel halfway.
+pub async fn enqueue<T, D>(dispatch: D) -> laravel::Result<T>
+where
+    T: Send + 'static,
+    D: IntoFuture<Output = laravel::Result<T>, IntoFuture: Send + 'static>,
+{
+    if runs_jobs_inline() {
+        return laravel::task::spawn(dispatch.into_future()).await?;
+    }
+    dispatch.await
+}
+
+fn runs_jobs_inline() -> bool {
+    let config = laravel::config();
+    matches!(
+        config.queue.connections.get(&config.queue.default),
+        Some(ConnectionConfig::Sync)
+    )
 }
 
 // `boxed` for a future that can't be named as `Send`, such as an async closure's.
@@ -420,7 +442,74 @@ pub async fn validate_filters<M: 'static>(table: &Table<M>, mut query: TableQuer
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use laravel::task;
+    use laravel::testing::prelude::*;
+    use tokio::sync::Notify;
+
     use super::*;
+
+    fn on(connection: &str) -> Application {
+        Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .with_env("QUEUE_CONNECTION", connection)
+            .create()
+    }
+
+    fn sync() -> Application {
+        on("sync")
+    }
+
+    fn database() -> Application {
+        on("database")
+    }
+
+    // Drops the dispatch once its work has started, as the server drops the request of a client that left, and
+    // answers whether the work went on to its end.
+    async fn ends_without_its_request() -> bool {
+        let (started, resume) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+        let ended = Arc::new(AtomicBool::new(false));
+        let work = {
+            let (started, resume, ended) = (Arc::clone(&started), Arc::clone(&resume), Arc::clone(&ended));
+            async move {
+                started.notify_one();
+                resume.notified().await;
+                ended.store(true, Ordering::SeqCst);
+                started.notify_one();
+                Ok(())
+            }
+        };
+        task::select! {
+            _ = enqueue(work) => panic!("the dispatch waits for its work"),
+            () = started.notified() => {}
+        }
+        resume.notify_one();
+        let _ = task::timeout(1.seconds(), started.notified()).await;
+        ended.load(Ordering::SeqCst)
+    }
+
+    #[laravel::test(app = sync)]
+    async fn a_job_that_sync_runs_ends_after_its_client_left(_app: Application) {
+        assert!(ends_without_its_request().await);
+    }
+
+    #[laravel::test(app = database)]
+    async fn a_dispatch_to_a_worker_takes_no_task(_app: Application) {
+        assert!(!ends_without_its_request().await);
+    }
+
+    #[laravel::test(app = sync)]
+    async fn a_job_that_sync_runs_has_the_requests_context_and_answers_its_error(_app: Application) {
+        laravel::context::add_hidden("halogen.test", "the request's");
+        let read: Option<String> = enqueue(async { Ok(laravel::context::get_hidden("halogen.test")) })
+            .await
+            .expect("the work's answer");
+        assert_eq!(read.as_deref(), Some("the request's"));
+
+        let failed = enqueue(async { Err::<(), _>(laravel::abort_with(409, "The export failed.")) }).await;
+        assert_eq!(failed.expect_err("the work's error").status(), 409);
+    }
 
     #[test]
     fn a_create_option_form_of_another_model_names_the_form_it_was_read_as() {

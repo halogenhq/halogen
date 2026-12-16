@@ -907,28 +907,12 @@ async fn record_page<U: PanelUser>(
         _ => (PageComponent::ResourcesEdit, Operation::Edit),
     };
     let mut nodes = icon_nodes::of(&(&header_actions, &action_states));
-    let mut props = Props::new();
-    if infolist.is_some() {
-        for section in lazy_sections {
-            let prop = format!("lazyEntries.{section}");
-            let (panel, resource, user, key) = (panel.clone(), Arc::clone(resource), user.clone(), key.to_owned());
-            let entries = inertia::optional(async move || {
-                let related = panel.entry_resources(&*resource);
-                resource
-                    .reads()
-                    .lazy_entries(Some(&user), &key, &section, &related)
-                    .await
-            });
-            props = props.with(prop, entries);
-        }
+    let mut props = if infolist.is_some() {
+        lazy_entries(panel, user, resource, key, lazy_sections)
     } else {
         hide_fields(&access, &mut record);
-        let (panel, user, labelled, shown) = (panel.clone(), user.clone(), Arc::clone(resource), record.clone());
-        let labels = inertia::lazy(async move || option_labels(&panel, &user, &*labelled, &shown, operation).await);
-        let (resource, shown) = (Arc::clone(resource), record.clone());
-        let file_urls = inertia::lazy(async move || file_urls(resource.schema().form_fields(), &shown, can_view).await);
-        props = props.with("optionLabels", labels).with("fileUrls", file_urls);
-    }
+        form_props(panel, user, resource, &record, operation, can_view)
+    };
     let schema_prop = if partial::takes(request, component, "resource") {
         schema_prop(
             resource,
@@ -964,23 +948,12 @@ async fn record_page<U: PanelUser>(
         if let Some(badges) = boxed(|| sub_navigation_badges(panel, user, resource, key)).await? {
             props = props.with("subNavigationBadges", badges);
         }
-        let (items, named) = (
-            record_sub_navigation(panel, user, resource, &owner, key, page),
-            record_sub_navigation(panel, user, resource, &owner, key, page),
-        );
-        props = props.with(
-            "subNavigation",
-            inertia::lazy(async move || items.await.map(|items| items.to_vec())),
-        );
-        icon_nodes::prop(nodes, async move { named.await.map(|items| icon_nodes::of(&*items)) })
+        let (items, icon_nodes) = sub_navigation_props(panel, user, resource, &owner, key, page, nodes);
+        props = props.with("subNavigation", items);
+        icon_nodes
     };
     if resource.navigation().has_record_headings() {
-        let (user, resource, owner) = (user.clone(), Arc::clone(resource), owner.clone());
-        let heading = inertia::lazy(async move || {
-            let page = ResourcePage::of_record(page, owner.record());
-            resource.navigation().page_heading(&user, page).await
-        });
-        props = props.with("heading", heading);
+        props = props.with("heading", heading(user, resource, &owner, page));
     }
     // In a panel that broadcasts, the edit form follows the saves that other browsers make, and shows
     // who else has the record open.
@@ -1013,6 +986,71 @@ async fn record_page<U: PanelUser>(
         component,
         props.into_iter().chain(managers).chain(widgets).collect::<Props>(),
     ))
+}
+
+fn lazy_entries<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    key: &str,
+    sections: Vec<String>,
+) -> Props {
+    let mut props = Props::new();
+    for section in sections {
+        let prop = format!("lazyEntries.{section}");
+        let (panel, resource, user, key) = (panel.clone(), Arc::clone(resource), user.clone(), key.to_owned());
+        let entries = inertia::optional(async move || {
+            let related = panel.entry_resources(&*resource);
+            resource
+                .reads()
+                .lazy_entries(Some(&user), &key, &section, &related)
+                .await
+        });
+        props = props.with(prop, entries);
+    }
+    props
+}
+
+fn form_props<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    record: &Value,
+    operation: Operation,
+    can_view: bool,
+) -> Props {
+    let (panel, user, labelled, shown) = (panel.clone(), user.clone(), Arc::clone(resource), record.clone());
+    let labels = inertia::lazy(async move || option_labels(&panel, &user, &*labelled, &shown, operation).await);
+    let (resource, shown) = (Arc::clone(resource), record.clone());
+    let file_urls = inertia::lazy(async move || file_urls(resource.schema().form_fields(), &shown, can_view).await);
+    Props::new().with("optionLabels", labels).with("fileUrls", file_urls)
+}
+
+fn sub_navigation_props<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    owner: &ReadRecord,
+    key: &str,
+    page: Operation,
+    nodes: IconNodes,
+) -> (Prop, Prop) {
+    let (items, named) = (
+        record_sub_navigation(panel, user, resource, owner, key, page),
+        record_sub_navigation(panel, user, resource, owner, key, page),
+    );
+    (
+        inertia::lazy(async move || items.await.map(|items| items.to_vec())),
+        icon_nodes::prop(nodes, async move { named.await.map(|items| icon_nodes::of(&*items)) }),
+    )
+}
+
+fn heading<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, owner: &ReadRecord, page: Operation) -> Prop {
+    let (user, resource, owner) = (user.clone(), Arc::clone(resource), owner.clone());
+    inertia::lazy(async move || {
+        let page = ResourcePage::of_record(page, owner.record());
+        resource.navigation().page_heading(&user, page).await
+    })
 }
 
 // Read once a request, however many of the page's props ask for it.
