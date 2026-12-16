@@ -30,12 +30,13 @@ use super::capabilities::{
 };
 use super::engine::ResourceEngine;
 use super::engine::writes::EditForm;
-use super::{ParentRecord, Resource};
+use super::{LensSpec, ParentRecord, Resource, Revisions};
 use crate::PanelUser;
 use crate::schema::Breadcrumb;
+use crate::table::TableSpec;
 
-/// A declared resource: its parts, its typed code, and where it stands, as a resource of its own, nested
-/// under a parent record, or a relation manager's view of a related resource.
+/// A declared resource: its parts, its typed code, and where it stands, as a resource of its own, one of
+/// its lenses, nested under a parent record, or a relation manager's view of a related resource.
 pub struct DeclaredResource<'a, U> {
     parts: Arc<ResourceParts<U>>,
     typed: Arc<dyn TypedResource<U> + 'a>,
@@ -44,6 +45,8 @@ pub struct DeclaredResource<'a, U> {
 
 enum Place<'a, U> {
     Own,
+    // The lens's place in the parts.
+    Lens(usize),
     Nested { slug: String, breadcrumbs: Vec<Breadcrumb> },
     Related(&'a dyn Resource<U>),
 }
@@ -79,10 +82,15 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
     /// The resource's slug where it stands.
     pub fn slug(&self) -> &str {
         match &self.place {
-            Place::Own => &self.parts.labels.slug,
+            Place::Own | Place::Lens(_) => &self.parts.labels.slug,
             Place::Nested { slug, .. } => slug,
             Place::Related(related) => related.identity().slug(),
         }
+    }
+
+    /// The table of the resource's list, or of its lens's.
+    pub fn table(&self) -> &TableSpec {
+        self.shown_lens().map_or(&self.parts.table, LensSpec::table)
     }
 
     /// The engine that reads and writes the model's records for `user`, or a guest.
@@ -119,7 +127,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
     fn breadcrumbs(&self) -> Vec<Breadcrumb> {
         match &self.place {
             Place::Nested { breadcrumbs, .. } => breadcrumbs.clone(),
-            Place::Own | Place::Related(_) => Vec::new(),
+            Place::Own | Place::Lens(_) | Place::Related(_) => Vec::new(),
         }
     }
 
@@ -127,8 +135,20 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
     fn related_resource(&self) -> Option<&'a dyn Resource<U>> {
         match self.place {
             Place::Related(related) => Some(related),
-            Place::Own | Place::Nested { .. } => None,
+            Place::Own | Place::Lens(_) | Place::Nested { .. } => None,
         }
+    }
+
+    fn shown_lens(&self) -> Option<&LensSpec> {
+        match self.place {
+            Place::Lens(index) => self.parts.lenses.get(index),
+            _ => None,
+        }
+    }
+
+    // Of the schema of the list that it shows.
+    fn revisions(&self) -> &Revisions {
+        self.shown_lens().map_or(&self.parts.revisions, |lens| &lens.revisions)
     }
 
     fn policy(&self) -> laravel::Result<&Policy<U>> {
@@ -136,6 +156,21 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
             .policy
             .as_ref()
             .ok_or_else(|| laravel::Error::msg(format!("the resource `{}` has no policy", self.slug())))
+    }
+}
+
+impl<U: PanelUser> DeclaredResource<'static, U> {
+    /// The resource with its lens `name` in place of its list.
+    pub fn lens(&self, name: &str) -> Option<Arc<dyn Resource<U>>> {
+        if !matches!(self.place, Place::Own) {
+            return None;
+        }
+        let index = self.parts.lenses.iter().position(|lens| lens.name() == name)?;
+        Some(Arc::new(DeclaredResource {
+            parts: Arc::clone(&self.parts),
+            typed: Arc::clone(&self.typed),
+            place: Place::Lens(index),
+        }))
     }
 }
 

@@ -1,0 +1,13 @@
+error: a nested resource has no `lenses`, since its list is a page of its parent record: give its table a tab instead
+  --> tests/ui/nested_resource_with_lenses.rs:19:8
+   |
+19 |     fn lenses() -> Vec<Lens<Post>> {
+   |        ^^^^^^
+
+warning: unused imports: `PostPolicy` and `User`
+ --> tests/ui/nested_resource_with_lenses.rs:6:21
+  |
+6 | use support::{Post, PostPolicy, User};
+  |                     ^^^^^^^^^^  ^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default

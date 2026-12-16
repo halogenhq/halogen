@@ -2,6 +2,7 @@
 // policies, the projection or the hooks (D47).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laravel::queue::BatchId;
@@ -438,6 +439,7 @@ struct Cursor {
     panel: String,
     user: Value,
     resource: String,
+    lens: Option<String>,
     query: TableQuery,
     expires: i64,
 }
@@ -465,26 +467,50 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         self.resource.schema().exposed_schema(self.user, self.exposure()).await
     }
 
-    pub(crate) async fn list(&self, request: ListRequest) -> laravel::Result<ExposedPage> {
-        let schema = self.schema().await?;
-        let summaries = request.summaries;
-        let query = match request.cursor.as_deref() {
-            Some(cursor) => {
-                let asks = request.search.is_some()
-                    || request.read.is_some()
-                    || !request.filters.is_empty()
-                    || request.sort.is_some()
-                    || request.group.is_some()
-                    || request.per_page.is_some();
-                if asks {
-                    return Err(InvalidInput::new()
-                        .with("cursor", "A cursor reads on the list it came from: send it alone.")
-                        .into());
-                }
-                self.read_cursor(cursor)?
-            }
-            None => client_query(&schema, &self.resource.schema().declared().table, request)?,
+    // Takes the name of a lens out of `read`, since none of the resource's tabs are the lens's.
+    fn lens(&self, read: &mut Option<String>) -> Option<Arc<dyn Resource<U>>> {
+        let lens = read.as_deref().and_then(|name| self.resource.lens(name))?;
+        *read = None;
+        Some(lens)
+    }
+
+    fn over<'b>(&'b self, lens: Option<&'b Arc<dyn Resource<U>>>) -> Exposed<'b, U> {
+        let resource = lens.map_or(self.resource, |lens| &**lens);
+        Exposed::new(self.panel, self.user, resource, self.interface)
+    }
+
+    pub(crate) async fn list(&self, mut request: ListRequest) -> laravel::Result<ExposedPage> {
+        let Some(cursor) = request.cursor.take() else {
+            let lens = self.lens(&mut request.read);
+            let list = self.over(lens.as_ref());
+            let (schema, summaries) = (list.schema().await?, request.summaries);
+            let query = client_query(&schema, &list.resource.schema().declared().table, request)?;
+            return list.read_page(schema, query, summaries).await;
         };
+        let asks = request.search.is_some()
+            || request.read.is_some()
+            || !request.filters.is_empty()
+            || request.sort.is_some()
+            || request.group.is_some()
+            || request.per_page.is_some();
+        if asks {
+            return Err(InvalidInput::new()
+                .with("cursor", "A cursor reads on the list it came from: send it alone.")
+                .into());
+        }
+        let mut cursor = self.read_cursor(&cursor)?;
+        let lens = self.lens(&mut cursor.lens);
+        let list = self.over(lens.as_ref());
+        list.read_page(list.schema().await?, cursor.query, request.summaries)
+            .await
+    }
+
+    async fn read_page(
+        &self,
+        schema: ExposedSchema,
+        query: TableQuery,
+        summaries: bool,
+    ) -> laravel::Result<ExposedPage> {
         let kept_out = self.kept_out();
         let narrowing = Narrowing::of_client(self.interface, kept_out.fields.to_vec(), MAX_PER_PAGE);
         let narrowing = if summaries { narrowing.summarizing() } else { narrowing };
@@ -544,7 +570,12 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         })
     }
 
-    pub(crate) async fn page(&self, request: ListRequest, page: Option<u64>) -> laravel::Result<ExposedRecords> {
+    pub(crate) async fn page(&self, mut request: ListRequest, page: Option<u64>) -> laravel::Result<ExposedRecords> {
+        let lens = self.lens(&mut request.read);
+        self.over(lens.as_ref()).numbered_page(request, page).await
+    }
+
+    async fn numbered_page(&self, request: ListRequest, page: Option<u64>) -> laravel::Result<ExposedRecords> {
         let schema = self.schema().await?;
         let (summaries, cursor) = (request.summaries, request.cursor.clone());
         let declared = self.resource.schema().declared();
@@ -657,12 +688,13 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             panel: self.panel.path.to_string(),
             user: serde_json::to_value(self.user.auth_id())?,
             resource: self.resource.identity().slug().to_owned(),
+            lens: self.resource.identity().lens().map(|lens| lens.name().to_owned()),
             query,
             expires: now() + CURSOR_LIFETIME_SECONDS,
         })
     }
 
-    fn read_cursor(&self, cursor: &str) -> laravel::Result<TableQuery> {
+    fn read_cursor(&self, cursor: &str) -> laravel::Result<Cursor> {
         let user = serde_json::to_value(self.user.auth_id())?;
         laravel::crypt::decrypt::<Cursor>(cursor)
             .ok()
@@ -670,9 +702,12 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 cursor.panel == self.panel.path
                     && cursor.user == user
                     && cursor.resource == self.resource.identity().slug()
+                    && cursor
+                        .lens
+                        .as_deref()
+                        .is_none_or(|lens| self.resource.lens(lens).is_some())
                     && cursor.expires >= now()
             })
-            .map(|cursor| cursor.query)
             .ok_or_else(|| {
                 laravel::abort_with(
                     410,
@@ -883,6 +918,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             RunOn::Resource => return Ok(Vec::new()),
             RunOn::Records { selection, .. } => selection,
         };
+        let mut lens = None;
         let (selection, query) = match selection {
             ClientSelection::Keys(keys) => (Selection::Keys(keys.clone()), TableQuery::default()),
             ClientSelection::All { .. } if action.requires_version => {
@@ -899,23 +935,27 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 filters,
                 except,
             } => {
+                let mut read = read.clone();
+                lens = self.lens(&mut read);
                 let request = ListRequest {
-                    read: read.clone(),
+                    read,
                     search: search.clone(),
                     filters: filters.clone(),
                     ..ListRequest::default()
                 };
-                let query = client_query(&self.schema().await?, &self.resource.schema().declared().table, request)?;
+                let list = self.over(lens.as_ref());
+                let query = client_query(&list.schema().await?, &list.resource.schema().declared().table, request)?;
                 (Selection::All { except: except.clone() }, query)
             }
         };
+        let list = self.over(lens.as_ref()).resource;
         let max = if action.is_queued {
             MAX_QUEUED_RECORDS
         } else {
-            self.resource.schema().declared().table.max_selectable_records
+            list.schema().declared().table.max_selectable_records
         };
         selection
-            .resolve_up_to(self.resource, self.user, query, max)
+            .resolve_up_to(list, self.user, query, max)
             .await?
             .ok_or_else(|| {
                 InvalidInput::new()
@@ -1174,7 +1214,10 @@ fn client_query(
         if table.tabs.iter().any(|tab| tab.name == read) {
             query.tab = Some(read);
         } else {
-            invalid.add("read", format!("`{read}` isn't a tab of these records' list."));
+            invalid.add(
+                "read",
+                format!("`{read}` is neither a tab nor a lens of these records' list."),
+            );
         }
     }
     if let Some(group) = request.group {
@@ -1337,8 +1380,15 @@ impl DescribedRecords {
                 .collect();
             json_schema::object(properties, Vec::new(), false)
         };
+        // A lens's rows hold the attributes of its own columns.
+        let mut row = index_attributes(&declared);
+        for lens in resource.navigation().lenses() {
+            if let Some(shown) = resource.lens(lens.name()) {
+                row.extend(index_attributes(&shown.schema().declared()));
+            }
+        }
         Self {
-            row: described(index_attributes(&declared), false),
+            row: described(row, false),
             record: described(view_attributes(&declared), declared.infolist.is_none()),
         }
     }

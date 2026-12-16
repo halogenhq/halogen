@@ -16,7 +16,7 @@ use crate::mcp::McpAccess;
 use crate::navigation::Badge;
 use crate::notification::Notification;
 use crate::relation_manager::{HeaderActions, RelationManagers};
-use crate::resource::{RecordLessPage, ResourceConfiguration};
+use crate::resource::{Lens, RecordLessPage, ResourceConfiguration};
 use crate::schema::PageHeading;
 use crate::store::StoreResource;
 use crate::table::Table;
@@ -44,8 +44,8 @@ use crate::{ModelResource, ResourcePage, SubNavigation};
 ///
 /// The attribute declares the associated types from its arguments: `Input` from `input = ..`,
 /// `Configuration` from `configuration = ..` and `Parent` from a nested resource's `parent = ..`, each
-/// `()` without it. It reads `form`, `table`, `infolist`, `export` and `rules` for the columns and
-/// relations they name. Any method that isn't a hook belongs in an `impl` of its own.
+/// `()` without it. It reads `form`, `table`, `lenses`, `infolist`, `export` and `rules` for the
+/// columns and relations they name. Any method that isn't a hook belongs in an `impl` of its own.
 ///
 /// Each create and save hook runs inside the write's transaction, when the write has one, and its
 /// error halts the write. Read the [resource guide](https://halogenhq.dev/rust/docs/0.x/resources/lifecycle-hooks)
@@ -74,6 +74,12 @@ pub trait ResourceHooks: ModelResource + Sized {
 
     /// The list's table, built on `table`.
     fn table(table: Table<Self::Model>) -> Table<Self::Model>;
+
+    /// Other lists of the records, each with a table and a query of its own and a page at
+    /// `{resource}/lenses/{name}`. None by default. A nested resource has none.
+    fn lenses() -> Vec<Lens<Self::Model>> {
+        Vec::new()
+    }
 
     /// What the View page shows, built on `infolist`. Without it, the View page shows the form
     /// read-only.

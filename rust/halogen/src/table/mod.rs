@@ -1,7 +1,7 @@
 //! The list page of a resource, built from columns and filters bound to typed model columns.
 
 mod builder;
-mod callback;
+pub(crate) mod callback;
 mod cards;
 mod column;
 pub(crate) mod columns;

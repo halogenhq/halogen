@@ -536,12 +536,11 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
         }
     }
     for resource in &panel.resources {
-        for (column, model) in resource.identity().related_links() {
-            if panel.unnested_resource_of(model).is_none() {
-                problems.push(unlinked(
-                    &format!("the `{}` resource", resource.identity().slug()),
-                    column,
-                ));
+        let owner = format!("the `{}` resource", resource.identity().slug());
+        problems.extend(unlinked(panel, &owner, resource.identity().related_links()));
+        for lens in resource.navigation().lenses() {
+            if let Some(shown) = resource.lens(lens.name()) {
+                problems.extend(unlinked(panel, &lens.owner(&owner), shown.identity().related_links()));
             }
         }
         for (field, model) in resource.identity().relationships() {
@@ -553,7 +552,6 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
                 ));
             }
         }
-        let owner = format!("the `{}` resource", resource.identity().slug());
         problems.extend(unrelated_modals(panel, &owner, &resource.actions().modal_forms()));
         for field in resource.schema().form_fields() {
             let Some(options) = field.relationship() else {
@@ -589,11 +587,7 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             }
             let owner = format!("{owner}'s relation manager of `{}`", manager.relationship());
             problems.extend(unrelated_modals(panel, &owner, &manager.modal_forms()));
-            for (column, model) in manager.related_links() {
-                if panel.unnested_resource_of(model).is_none() {
-                    problems.push(unlinked(&owner, column));
-                }
-            }
+            problems.extend(unlinked(panel, &owner, manager.related_links()));
         }
     }
     problems
@@ -628,10 +622,16 @@ fn unrelated_modals<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, forms: &[(&s
     problems
 }
 
-fn unlinked(owner: &str, column: &str) -> String {
-    format!(
-        "{owner} can't link `{column}` to its related record: the panel has no resource for its model, or only one nested \
-         under a parent record. Add the model's resource, whose policy decides the page that the cell opens, or drop \
-         `url_to_related()`"
-    )
+fn unlinked<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, links: Vec<(&'static str, TypeId)>) -> Vec<String> {
+    links
+        .into_iter()
+        .filter(|(_, model)| panel.unnested_resource_of(*model).is_none())
+        .map(|(column, _)| {
+            format!(
+                "{owner} can't link `{column}` to its related record: the panel has no resource for its model, or only \
+                 one nested under a parent record. Add the model's resource, whose policy decides the page that the cell \
+                 opens, or drop `url_to_related()`"
+            )
+        })
+        .collect()
 }

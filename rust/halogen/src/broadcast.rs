@@ -430,7 +430,7 @@ pub(crate) fn channels<U: PanelUser, I: PanelId>(panel: &Panel<U, I>) -> Channel
     let mut followed: Vec<&'static str> = panel
         .resources
         .iter()
-        .flat_map(|resource| resource.schema().live_events().iter().map(LiveEvent::channel))
+        .flat_map(|resource| followed_events(&**resource).map(LiveEvent::channel))
         .collect();
     followed.sort_unstable();
     followed.dedup();
@@ -443,6 +443,16 @@ pub(crate) fn channels<U: PanelUser, I: PanelId>(panel: &Panel<U, I>) -> Channel
         );
     }
     channels
+}
+
+// What the resource's list and its lenses follow, which the same users open.
+fn followed_events<U>(resource: &dyn Resource<U>) -> impl Iterator<Item = &LiveEvent> {
+    let lenses = resource.navigation().lenses().iter();
+    resource
+        .schema()
+        .live_events()
+        .iter()
+        .chain(lenses.flat_map(|lens| lens.table().live_events()))
 }
 
 #[derive(Debug, Deserialize)]
@@ -487,11 +497,7 @@ async fn live_channel_access<U: PanelUser, I: PanelId>(
         return Ok(false);
     }
     for resource in &panel.resources {
-        if resource
-            .schema()
-            .live_events()
-            .iter()
-            .any(|event| event.channel == channel)
+        if followed_events(&**resource).any(|event| event.channel == channel)
             && resource.authorization().can_view_any(Some(&user)).await?
         {
             return Ok(true);

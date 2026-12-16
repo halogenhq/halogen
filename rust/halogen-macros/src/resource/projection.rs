@@ -14,7 +14,7 @@ pub(super) struct Projection {
 }
 
 impl Projection {
-    /// `fields` are the parts' fields beside the form, the table, the labels and the edit attributes, and `finish`
+    /// `fields` are the parts' fields beside the form, the table, the lenses, the labels and the edit attributes, and `finish`
     /// what the constructor gives from its `parts`.
     pub(super) fn whole(fields: &TokenStream, finish: &TokenStream) -> Self {
         Self {
@@ -23,6 +23,7 @@ impl Projection {
                 let parts = ::halogen::macro_support::ResourceParts {
                     form,
                     table,
+                    lenses,
                     labels,
                     #fields
                     edit_attributes: ::core::option::Option::None,
@@ -74,7 +75,7 @@ impl Projection {
             keys: quote! {
                 impl #resource {
                     /// The attributes that the list page may receive of a record: its route key, its
-                    /// title and the table's columns.
+                    /// title and the columns of its tables.
                     const INDEX_KEYS: &'static [&'static str] =
                         &[<ResourceModel as ::laravel::model::Model>::META.route_key, #(#index_keys),*];
 
@@ -88,26 +89,15 @@ impl Projection {
                 let mut parts = ::halogen::macro_support::ResourceParts {
                     form,
                     table,
+                    lenses,
                     labels,
                     #fields
                     edit_attributes: ::core::option::Option::None,
                 };
-                let schema = parts.declared_schema();
-                for name in &::halogen::macro_support::index_attributes(&schema) {
-                    // A computed column's value, and a relation manager's join row's, isn't an attribute.
-                    let is_attribute = !parts
-                        .table
-                        .iter_columns()
-                        .any(|column| (column.is_computed() || column.join_row_type().is_some()) && column.name() == name);
-                    if !Self::INDEX_KEYS.contains(&name.as_str()) && is_attribute {
-                        parts.problems.push(::std::format!(
-                            "{} can't show `{name}` on the list page: write its column as `{}::{name}` in `table()`",
-                            ::core::stringify!(#resource),
-                            ::core::stringify!(#model),
-                        ));
-                    }
-                }
-                let mut edit_attributes = ::halogen::macro_support::edit_attributes(&schema);
+                let unread =
+                    parts.unread_columns(::core::stringify!(#resource), ::core::stringify!(#model), Self::INDEX_KEYS);
+                parts.problems.extend(unread);
+                let mut edit_attributes = ::halogen::macro_support::edit_attributes(&parts.declared_schema());
                 // No column holds an extra input, so the record has none to show.
                 let form = &parts.form;
                 edit_attributes

@@ -295,7 +295,7 @@ pub(crate) async fn reach<'a, U: PanelUser>(
 ) -> laravel::Result<Reached<'a, U>> {
     Ok(match manager {
         Some(managed) => Reached::Manager(bind(panel, user, slug, &managed.owner, &managed.relation).await?),
-        None => Reached::Resource(panel.resource_at(user, slug).await?),
+        None => Reached::Resource(panel.list_at(user, slug).await?),
     })
 }
 

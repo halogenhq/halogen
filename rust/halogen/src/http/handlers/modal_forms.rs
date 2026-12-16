@@ -106,7 +106,7 @@ pub(crate) mod bulk_actions {
         Params(Segments((slug, action, field))): Params<Segments<(String, String, String)>>,
         request: Request,
     ) -> laravel::Result<Json<FieldOptions>> {
-        let resource = panel.resource_at(&user, &slug).await?;
+        let resource = panel.list_at(&user, &slug).await?;
         let form = resource_form(&*resource, &user, RunsOn::Selection, &action).await?;
         options(&panel, &user, form, &field, &request).await
     }
@@ -117,7 +117,7 @@ pub(crate) mod bulk_actions {
         Params(Segments((slug, action))): Params<Segments<(String, String)>>,
         input: ValidRequest<StateUpdate>,
     ) -> laravel::Result<Json<FormStatePatch>> {
-        let resource = panel.resource_at(&user, &slug).await?;
+        let resource = panel.list_at(&user, &slug).await?;
         let form = resource_form(&*resource, &user, RunsOn::Selection, &action).await?;
         state(&user, form, input).await
     }

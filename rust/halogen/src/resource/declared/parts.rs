@@ -17,7 +17,7 @@ use crate::page::SubNavigationPage;
 use crate::relation_manager::RelationManager;
 use crate::resource::engine::model::ModelFacts;
 use crate::resource::engine::writes::WriteFacts;
-use crate::resource::{Exposure, Labels, Revisions};
+use crate::resource::{Exposure, Labels, LensSpec, Revisions};
 use crate::schema::{Icon, Width};
 use crate::table::spec::TableSpec;
 use crate::tenancy::TenantOwnership;
@@ -33,6 +33,8 @@ pub struct ResourceParts<U> {
     pub infolist: Option<InfolistSpec>,
     /// The list's table.
     pub table: TableSpec,
+    /// Its lenses.
+    pub lenses: Vec<LensSpec>,
     /// The export, when it has one.
     pub export: Option<ExportSpec>,
     /// The import, when it has one.

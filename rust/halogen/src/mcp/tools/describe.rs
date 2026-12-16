@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use super::{Answer, Call, Failure, Tool, allowed, can, reachable, run_action, unknown_resource};
 use crate::ai::Operation;
 use crate::resource::exposed::Interface;
+use crate::schema::TableGroup;
 use crate::{PanelUser, Resource};
 
 #[derive(Deserialize, JsonSchema)]
@@ -149,6 +150,25 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
             })
         })
         .collect();
+    let mut reads: Vec<Value> = declared
+        .table
+        .tabs
+        .iter()
+        .map(|tab| json!({ "name": tab.name, "label": tab.label }))
+        .collect();
+    for lens in resource.navigation().lenses() {
+        if let Some(shown) = resource.lens(lens.name()) {
+            let schema = call.exposed(&*shown).schema().await?;
+            reads.push(json!({
+                "name": lens.name(),
+                "label": lens.label(),
+                "filters": schema.filters,
+                "sorts": schema.sorts,
+                "groups": groups(&schema.groups),
+                "search": { "searchable": schema.is_searchable, "columns": schema.search_columns },
+            }));
+        }
+    }
     Ok(json!({
         "resource": resource.identity().slug(),
         "label": resource.navigation().navigation_label(),
@@ -158,23 +178,21 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
         "titleAttribute": declared.record_title_attribute,
         "parent": parent,
         "fields": fields,
-        "reads": declared
-            .table
-            .tabs
-            .iter()
-            .map(|tab| json!({ "name": tab.name, "label": tab.label }))
-            .collect::<Vec<_>>(),
+        "reads": reads,
         "filters": schema.filters,
         "sorts": schema.sorts,
-        "groups": schema
-            .groups
-            .iter()
-            .map(|group| json!({ "name": group.name, "label": group.label }))
-            .collect::<Vec<_>>(),
+        "groups": groups(&schema.groups),
         "search": { "searchable": schema.is_searchable, "columns": schema.search_columns },
         "create": create,
         "update": update,
         "actions": actions,
         "tools": tools,
     }))
+}
+
+fn groups(groups: &[TableGroup]) -> Vec<Value> {
+    groups
+        .iter()
+        .map(|group| json!({ "name": group.name, "label": group.label }))
+        .collect()
 }

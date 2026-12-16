@@ -28,8 +28,15 @@ pub(crate) fn delegated(target: &TokenStream, user: &syn::Path, declared: &Token
             }
         }
     });
-    let nest = nests.then(|| {
+    let moved = nests.then(|| {
         quote! {
+            fn lens(
+                &self,
+                name: &str,
+            ) -> ::core::option::Option<::std::sync::Arc<dyn ::halogen::Resource<#user>>> {
+                self.0.lens(name)
+            }
+
             fn nest(
                 self: ::std::sync::Arc<Self>,
                 parent: ::halogen::ParentRecord,
@@ -93,7 +100,7 @@ pub(crate) fn delegated(target: &TokenStream, user: &syn::Path, declared: &Token
             }
 
             #development
-            #nest
+            #moved
         }
     }
 }

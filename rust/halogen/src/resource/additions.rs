@@ -286,6 +286,11 @@ fn additions_problems<U: Send + Sync + 'static>(
         .iter()
         .map(|column| column.name.as_str())
         .collect();
+    for lens in resource.navigation().lenses() {
+        for column in lens.table().iter_columns() {
+            columns.push(column.name());
+        }
+    }
     for column in &additions.columns {
         if columns.contains(&column.name) {
             problems.push(format!(
@@ -329,6 +334,16 @@ impl<U: Send + Sync + 'static> Added<U> {
             .iter()
             .map(AsRef::as_ref)
             .filter(move |action| kind(action.placement))
+    }
+
+    // The additions on `inner`, the resource under a parent record or with a lens.
+    fn around(&self, inner: Arc<dyn Resource<U>>) -> Arc<dyn Resource<U>> {
+        Arc::new(Self {
+            inner,
+            route_key: self.route_key,
+            actions: self.actions.clone(),
+            columns: self.columns.clone(),
+        })
     }
 
     fn find(&self, name: &str, kind: fn(Placement) -> bool) -> Option<&AddedAction<U>> {
@@ -518,14 +533,12 @@ impl<U: Send + Sync + 'static> Resource<U> for Added<U> {
         self.inner.development()
     }
 
+    fn lens(&self, name: &str) -> Option<Arc<dyn Resource<U>>> {
+        Some(self.around(self.inner.lens(name)?))
+    }
+
     fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
-        let inner = Arc::clone(&self.inner).nest(parent)?;
-        Ok(Arc::new(Self {
-            inner,
-            route_key: self.route_key,
-            actions: self.actions.clone(),
-            columns: self.columns.clone(),
-        }))
+        Ok(self.around(Arc::clone(&self.inner).nest(parent)?))
     }
 }
 
