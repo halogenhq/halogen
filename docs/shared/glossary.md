@@ -42,6 +42,7 @@ Halogen uses one word for each concept across editions, the wire and the browser
 | Global search | Authorized search across panel resources | Global search |
 | Infolist | Read-only entries and layout for a View page | Infolist |
 | Layout component | Section, Grid, Tabs or another arrangement of content | Layout schema component |
+| Lens | Another list of a resource, with its own table and query | No direct equivalent |
 | Live field | Field whose change or blur requests server state | Live field |
 | MCP server | Scoped resource-tools endpoint for external clients | No core equivalent |
 | Model | Application data type behind stored records | Eloquent model |

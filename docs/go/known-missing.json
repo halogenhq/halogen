@@ -45,11 +45,6 @@
       "reason": "the page collects typed import options, which neither edition builds yet (T17.7)"
     },
     {
-      "page": "resources/lenses",
-      "phase": "P70",
-      "reason": "the resource has no lens declaration or lens query (T70.27)"
-    },
-    {
       "page": "testing/assistant",
       "phase": "P56"
     },

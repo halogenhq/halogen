@@ -87,6 +87,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a `CustomColumn` takes `Tooltip`, `TooltipFunc`, `Description`, `DescriptionFunc`, `SearchableIndividually`, `WithoutGlobalSearch` and `WithoutSearchFolding`, as Rust's does.
 - `Panel::action::<A>()` in Rust and `Panel.Actions` in Go add an action that no page and no menu shows, which the HTTP API and the MCP server open by its name, also in a panel without pages.
 - The OpenAPI document describes a list's rows and a record by the types of the columns that they show, where it gave an open object.
+- A resource's lenses, other lists of its records with a table, a query and a URL of their own: `lenses` and `Lens` in Rust, `Resource.Lenses` and `NewLens` in Go. The list's sub-navigation links to them, and the HTTP API's and the MCP server's `read` takes a lens's name beside a tab's. `TestPanel::lens` sends a test's requests to one.
+- `Resource` in the contract takes `lens`, the name of the lens whose table a list shows, and `@halogenhq/core` exports `listUrl`, the address that a list's requests go under.
 - `contract/v1` describes the HTTP API's successful answers in `api.schema.json`. `halogen-schema` and Go's `schema` hold `RecordPage`, `ActionRunResult`, `PanelActionResult`, `AcceptedRun` and `RunStatus`, and both test kits check the answers against them.
 
 ### Changed

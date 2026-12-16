@@ -44,6 +44,7 @@ Use one word for a concept in declarations, schema keys, tests and documentation
 | filter | A table control that narrows the matching records | scope, condition |
 | tab | A preset restriction on a table's records, with its badge | view, filter |
 | saved view | A named list query and column layout a user keeps | preset, tab |
+| lens | Another list of a resource's records at `{resource}/lenses/{lens}`, with its own table and query | view, report, segment |
 | relation manager | A declaration for records related to an owner. Its title supplies the tab label. Model labels name one or several related records | related resource, relation tab |
 | action | A typed operation with authorization, input, handler and result | command, button |
 | trigger | The button, link or menu item that starts an action | action |

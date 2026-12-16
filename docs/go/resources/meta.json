@@ -21,6 +21,7 @@
     "replacing-writes",
     "stale-saves",
     "soft-deletes",
+    "lenses",
     "record-stores",
     "linking",
     "activity-log",

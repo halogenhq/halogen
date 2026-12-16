@@ -1,47 +1,80 @@
 ---
 title: Offer another view of a resource
-description: Declare a separate table and query for a resource, with its own URL inside the resource’s policy and scope.
+description: Give a resource a second list with its own table, query and URL, behind the policy and the scope that the resource already has.
 type: how-to
 related:
   - tables/tabs
   - tables/saved-views
-  - resources/list-page
-  - testing/mcp
+  - resources/scoping
+  - testing/resources
 prerequisites:
   - resources
-roadmap: [P49]
 ---
 
-Give the packing team a low-stock list with the products closest to selling out first. A lens has its own table and URL within the [products resource](index.md).
+Give the staff who restock the shop a list of the products that are running out, the lowest stock first. A lens is another list of a [resource](index.md), with its own table, query and URL. The rest is the resource's: its records, their pages and actions, and the policy.
 
-## Declare the alternate table
+## Declare a lens
 
-Return a `Vec<Lens<Product>>` from `lenses`. Use the same kebab-case ID in the constructor, the query name and the `#[lens]` attribute.
+Return the resource's lenses from `lenses`. Each has a name in kebab case, a table and, when it lists only some of the records, a query:
 
-::include[../../../rust/examples/shop/samples/roadmap/resources/lenses.rs#resources/lenses/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/lenses.rs#resources/lenses/1]{meta='title="src/admin/resources/products.rs"'}
 
-Open `/admin/products/lenses/low-stock`. The query selects active products with fewer than ten units. The table adds SKU, category and stock to the name and sorts by stock ascending. The URL keeps search, sort, filters and pagination.
+The **Low stock** lens lists the active products below 10 units, with their SKU, category and stock.
 
-## Choose the right kind of view
+| Method | Takes | Does |
+|---|---|---|
+| `table` | `Table<M> -> Table<M>` | Builds the columns, filters, [tabs](../tables/tabs.md), groups, default sort and everything else that the resource's `table` may have, except `reorderable` |
+| `query_with` | `Builder<M>` and `&U`, the panel's user | Keeps some of the records. The rows, tab counts, summaries, selections and exports all start from this query |
+| `label` | Words, or a key of a [catalog](../panels/languages.md#label-your-own-fields-from-a-catalog) | Replaces the label that the name gives, such as **Low stock** |
+| `icon` | `Icon` | Puts an icon before the label in the sub-navigation |
 
-| When the team needs | Use |
+Give the order to the table's `default_sort`, which a user can change, rather than to the query. An editable column saves through the resource's form, so the form needs that field.
+
+The boot refuses a lens without a column, and one whose name isn't in kebab case, repeats another lens or a tab of the list, or takes one of a record's own routes, such as `edit`. A [nested resource](nested-resources.md) has no lenses, since its list is a page of its parent record: give its table a tab. A resource over a [record store](record-stores.md) has none either.
+
+## Open a lens
+
+`/admin/products/lenses/low-stock` is the lens's address. The products list links to it: a resource with lenses shows a sub-navigation with the list first, then each lens in the order of `lenses`. In a [cluster](../panels/clusters.md), the lenses follow the resource in the cluster's sub-navigation.
+
+The lens's label is the page's heading, under a breadcrumb back to the list. A lens has the list's header actions and none of its [widgets](widgets.md). The URL keeps the search, sort, filters and page, as the list's does, and each lens keeps its own [saved views](../tables/saved-views.md), column layout and remembered query.
+
+## Choose between a lens, a tab and a saved view
+
+| The team needs | Use |
 |---|---|
-| A preset condition on the [main list](list-page.md) | A [tab](../tables/tabs.md) |
-| A search, filter, sort or grouping users can share | A [saved view](../tables/saved-views.md) |
-| A task with its own columns, query or actions | A lens |
+| The same columns over a part of the records | A [tab](../tables/tabs.md) |
+| A search, sort and filters that a user names and shares | A [saved view](../tables/saved-views.md) |
+| Other columns, filters or another order for one task | A lens |
+| An item of its own in the sidebar, with its own scope | The resource [registered twice](labels-and-urls.md#register-a-configured-resource) |
 
-## Preserve resource access
+## Keep the resource's access
 
-The lens checks `view_any`. Its query starts inside the [resource scope](scoping.md) and tenant boundary. Links and actions still check each record's policy.
+Whoever passes the policy's `view_any` opens the resource's lenses. A lens's query starts from the records that the resource's [scope](scoping.md) and the tenant let the user reach, so it never shows more of them. Each row's links and actions ask the policy about its record. [Guests](../users-and-access/guest-access.md) who may read the list don't reach its lenses.
 
-## Read the same view from clients
+:::warning
+A lens's query shapes a list and protects nothing. A product with 40 units isn't on the lens, and its page still opens for whoever the policy allows. Put a limit on access in the resource's `query`.
+:::
 
-An [HTTP API](../integrations/http-api.md) or MCP list request can select the declared lens. The same access rules apply.
+## Read a lens from a client
 
-In [client tests](../testing/mcp.md), include a visible product below ten units, one at ten and one below ten outside the user's scope. Only the first belongs in the result.
+The [HTTP API](../integrations/http-api.md) and the [MCP server](../integrations/mcp-server.md) read a lens by its name, in the `read` parameter that also names a tab:
+
+```shell
+curl 'https://shop.example.com/admin/api/products?read=low-stock' \
+  --header "Authorization: Bearer $SHOP_API_TOKEN"
+```
+
+The lens's own filters, sorts and groups apply to the request. An MCP client finds them in the `reads` of `describe-resources`. A field that the resource keeps out of a client stays out of its lenses too.
+
+## Test a lens
+
+`lens` sends a test's list requests to the lens. Check a record on each side of the query's limit:
+
+::include[../../../rust/examples/shop/docs/resources-data/tests/samples/lenses.rs#resources/lenses/2]{meta='title="tests/products.rs"'}
 
 ## See also
 
-- How-to: [Save and share views](../tables/saved-views.md)
-- Explanation: [The schema and its renderers](../concepts/schema-and-renderers.md)
+- How-to: [Add tabs to a list](../tables/tabs.md)
+- How-to: [Scope the records a user sees](scoping.md)
+- Reference: [Resource definition](definition.md#page-content-and-access)
 - Testing: [Test resource pages and writes](../testing/resources.md)

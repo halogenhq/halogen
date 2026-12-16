@@ -240,7 +240,7 @@ The tables below list the page-specific properties from `pages.schema.json`. Nul
 | `savedViews` | Optional, nullable | The views of the list that the user may apply, which the panel's `saved_views` keeps: none for a panel without them and for a table `without_saved_views`. |
 | `searchCapped` | Optional | Whether the search engine found more records than the list reads of it, so that the search should be refined. |
 | `simple` | Optional | Whether the resource is simple: the list creates and edits its records in modals, as it has no create or edit pages. |
-| `subNavigation` | Optional | The sub-navigation of the page: a nested resource's parent record's, whose page the list is, or the cluster's that the resource joins. |
+| `subNavigation` | Optional | The sub-navigation of the page: a nested resource's parent record's, whose page the list is, the cluster's that the resource joins, with its members' lenses, or else the list itself and the resource's lenses, when it has any. |
 | `subNavigationBadges` | Optional | The badges of the sub-navigation, by item URL, which the page loads after it shows: a nested resource's parent record's are those of the resources nested under that record, and the cluster's those of its members. None when no item has a badge. |
 | `tabCounts` | Optional, nullable | How many records each tab with a badge keeps, by name, which load after the page: none when no tab counts. |
 

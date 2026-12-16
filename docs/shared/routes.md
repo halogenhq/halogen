@@ -158,6 +158,10 @@ A dashboard other than the home dashboard answers GET `{panel}/{dashboard}`. Eac
 
 Deletion through the browser is an action POST. The bearer API's DELETE operation is a separate protocol. An export's file carries the media type of the format that wrote it.
 
+### A lens's list
+
+A lens's page is `{panel}/{resource}/lenses/{lens}`. What its list asks for goes under that path, with the same suffixes: an empty one, `/{key}/expansion`, `/{key}/columns/{column}`, `/columns/{column}/options`, `/filters/{filter}/options`, `/bulk-actions/{action}` with its modal's fields, `/exports` and `/saved-views`. Everything else of a record stays under `{panel}/{resource}`.
+
 ### What a modal's fields ask
 
 The fields of an action's modal ask at the URL that the action's run posts to, wherever the action stands: a record, a list, a selection, a relation manager, a page, a dashboard, the user menu, the tenant menu or a multi-factor provider.

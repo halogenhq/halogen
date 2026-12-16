@@ -71,14 +71,14 @@ A token that lacks the scope gets a `403` whose challenge names it: `Bearer erro
 | `page`, `cursor` | The page of a numbered list, or the cursor of a cursor-paginated one |
 | `per_page` | One of the list's page sizes, at most 50 |
 | `group` | One of the list's groups, `-group` from the highest value down |
-| `read` | One of the list's tabs, by name |
+| `read` | One of the list's tabs or lenses, by name |
 | `summaries` | `true` for the summaries of the columns that the list sums up |
 
-[Query strings](query.md) defines the brackets and their limits. A parameter that names a filter, sort, group or tab that the list doesn't offer this user answers `422`. Its errors name the parameter in `detail` and carry no `pointer`, which locates a value of the body.
+[Query strings](query.md) defines the brackets and their limits. A lens answers with its own columns, and takes its own filters, sorts and groups. A parameter that names a filter, sort, group or read that the list doesn't offer this user answers `422`. Its errors name the parameter in `detail` and carry no `pointer`, which locates a value of the body.
 
 No search, filter, sort, group or summary reads a field that the resource keeps out of the API. Keeping out a foreign key keeps out its relationship as well: without `customer_id`, `customer__name` leaves the list and every query.
 
-A page of records is the framework's paginator. Each item of `data` holds the list's columns, or the resource's own representation:
+A page of records is the framework's paginator. Each item of `data` holds the columns of the list or the lens, or the resource's own representation:
 
 ```json
 {
@@ -140,7 +140,7 @@ A bulk action that requires versions takes `keys` and one tag for each, as `"tag
 | `selection` | Runs on |
 |---|---|
 | `{ "keys": ["10263"] }` | The records with these keys; one key at most for an action of one record |
-| `{ "all": true, "filters", "search", "read", "except" }` | Every record that the list's filters, search and tab find, but those of `except`, up to the list's selection limit |
+| `{ "all": true, "filters", "search", "read", "except" }` | Every record that the list's filters, search and read find, but those of `except`, up to the list's selection limit |
 | Absent | No record, for an action of the resource as a whole |
 
 The answer gives each selected record's outcome, and the data that the action returns:

@@ -612,10 +612,11 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | A list's own density | Moderators read two lines of each comment, so the queue opens with room to spare. | `density(TableDensity::Comfortable)` | `Density(schema.TableDensityComfortable)` | [Lay out a table on every screen](../../../docs/rust/tables/layout.md) |
 | Each column's place on a phone's card | Six or seven records to a screen, each by what tells it apart. Posts and Comments. `reflow.spec.ts`. | `card_title`, `card_description`, `card_badge`, `card_meta`; `tests/posts/table.rs` | `CardTitle`, `CardDescription`, `CardBadge`, `CardMeta`; `tests/posts/columns_test.go` | [Lay out a table on every screen](../../../docs/rust/tables/layout.md) |
 
-### Kept queries and saved views
+### Lenses, kept queries and saved views
 
 | Feature | Place and why | Rust | Go | Docs |
 |---|---|---|---|---|
+| A lens: another list of a resource, with its own columns, query and order | Staff → Top writers: the editors thank the quarter's busiest writers at the newsroom's meeting, and the admins see their fees. Case `lists/lens`, `lenses.spec.ts`. | `StaffResource::lenses`; `tests/staff/top_writers.rs` | `topWriters` in `admin/staff.go`; `tests/staff/top_writers_test.go` | [Offer another view of a resource](../../../docs/rust/resources/lenses.md) |
 | A list's query kept for its user, until they log out | The posts' sidebar item returns to the last search, and the next editor on a shared computer sees none of it. `list-visits.spec.ts`. | Built in | Built in | [Tables, queries and filters](../../../docs/rust/tables/index.md) |
 | A list whose query is never kept | Staff search the readers by email address, which the browser forgets. | `without_query_persistence()`; `tests/audience/subscribers.rs` | `WithoutQueryPersistence` in `admin/subscribers.go` | [Tables, queries and filters](../../../docs/rust/tables/index.md) |
 | Saved views: a query and a layout under a name, one of them the default | A moderator lands on "My spam sweep", and the desk plans the week from "This week's tutorials". `saved-views.spec.ts`. | `saved_views::<SavedView>()`, `#[derive(halogen::SavedViewStore)]`; `tests/comments/saved_views.rs`, `tests/posts/saved_views.rs` | `SavedViews` in `admin/saved_views.go`; `tests/posts/saved_views_test.go` | [Save and share views](../../../docs/rust/tables/saved-views.md) |
@@ -880,7 +881,6 @@ In both editions, each place waits for the task that brings its feature:
 - **A post's draft after a reload of its form,** which waits for Inertia to keep remembered state across one (P42 T42.1).
 - **Searches that fold case and accents on SQLite,** in the Rust edition (P45 T45.3, U23).
 - **The posts' list and export without `posts.content`** in their queries, in the Rust edition (P47 T47.2, U43).
-- **Staff's "Top writers by published posts this quarter",** a lens of the staff list (P49 T49.5).
 - **A token's or a consent's limit to some titles,** a post's tags opened to agents through their manager, and an action's own input for agents (P55 T55.8).
 - **The assistant** (P56): the summary of a post's review notes, a suggested excerpt beside an unsaved draft, and a moderator's pending comments in the conversation.
 
