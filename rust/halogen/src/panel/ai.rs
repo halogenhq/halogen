@@ -1,8 +1,11 @@
 use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
+use laravel::config::Config;
+
 use super::{AnyPanel, Panel};
 use crate::PanelUser;
+use crate::ai::oauth::enterprise::EnterpriseAuthorization;
 use crate::ai::{AccessTokens, Mcp, Oauth};
 use crate::api::Api;
 use crate::panel_id::PanelId;
@@ -101,10 +104,18 @@ impl<U> AnyPanel<U> {
     }
 }
 
-pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>, config: Option<&Config>) -> Vec<String> {
     let mut problems = mcp_problems(panel);
     problems.extend(api_problems(panel));
+    problems.extend(identity_provider_problem(panel, config));
     problems
+}
+
+// The environment names the provider, so the boot refuses one that the token endpoint couldn't trust.
+fn identity_provider_problem<U>(panel: &AnyPanel<U>, config: Option<&Config>) -> Option<String> {
+    panel.ai.oauth.as_ref()?;
+    let problem = config?.get::<EnterpriseAuthorization>()?.problem()?;
+    Some(format!("its OAuth server: {problem}"))
 }
 
 fn mcp_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {

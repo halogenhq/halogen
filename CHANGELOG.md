@@ -230,6 +230,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a write event shows a change of a column that the model's JSON leaves out, such as a password's hash, as `[redacted]` on both sides, and `null` where it is null. An update compared the masks alone, so it never reported such a change.
 - Go: a create page, a create modal and a relation manager's form send the labels of the records that their relationship selects start on, from the URL's `fill` or a default, where the select showed the record's key. A record that the select doesn't offer the user gets none.
 - Rust: a page's source table that expands its rows refuses to boot, since no endpoint of the page reads a row's expansion.
+- Rust: a panel with an OAuth server refuses to boot when `HALOGEN_MCP_IDP_ISSUER` names no JWK set or `HALOGEN_MCP_IDP_ALGORITHMS` a shared-secret algorithm, as Go does. The token endpoint failed each identity assertion instead.
 - Rust: `halogen:prune` finds a panel's old imports by their files, where it compared IDs as text: an import that still runs keeps the record of its rows, and so does another panel's.
 - Rust: an import that ends deletes the record of its rows before its files, so a prune finds what a stop between the two leaves.
 - Rust: `halogen:prune` keeps the discussion of a record whose key the messages hold in another case.
