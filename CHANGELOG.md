@@ -212,6 +212,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust: a resource with a `Repeater::has_many` saves an editable cell, an undo and an update through the HTTP API or the MCP server, each of which always conflicted. The version that the API and the MCP server give covers the repeater's records, so a change to one is a change of the record.
 - Go: an undo puts a record back though a record of its `form.NewHasManyRepeater` changed since, where it reported a conflict.
 - Go: `make:halogen-theme --module` writes a theme that `ThemePreset` takes.
+- Go: a widget's `Context.Scope` on a nested resource's page keeps the records under the page's parent record, as the page's list does. It counted every parent's.
 - Go: a write event shows a change of a column that the model's JSON leaves out, such as a password's hash, as `[redacted]` on both sides, and `null` where it is null. An update compared the masks alone, so it never reported such a change.
 - Go: a create page, a create modal and a relation manager's form send the labels of the records that their relationship selects start on, from the URL's `fill` or a default, where the select showed the record's key. A record that the select doesn't offer the user gets none.
 - Rust: a page's source table that expands its rows refuses to boot, since no endpoint of the page reads a row's expansion.
