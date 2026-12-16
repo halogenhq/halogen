@@ -725,7 +725,7 @@ mod tests {
         assert!(
             without_layout(&panel).contains(
                 ".resource::<resources::PostResource>().asset_module(halogen::AssetModule::new(support::renderer::\
-                 Fixture, \"/build/halogen-extensions/extensions.js\").components([components::MapPicker::COMPONENT]))}"
+                 Fixture,\"/build/halogen-extensions/extensions.js\").components([components::MapPicker::COMPONENT]))}"
             ),
             "{panel}"
         );
