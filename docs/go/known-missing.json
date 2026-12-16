@@ -42,12 +42,12 @@
     {
       "page": "forms/builder",
       "phase": "P70",
-      "reason": "a relationship select or AfterStateUpdated in a block's item has no options route by its path, as the sample's product block needs, which T70.14 left and no later task owns yet; Go Shop's categories gain their page of blocks with it"
+      "reason": "a block's item can't hold a relationship select, since Select.Relationship needs a model's belongs-to field and an item is a JSON struct (T70.14); Go Shop's categories gain their page of blocks with it"
     },
     {
       "page": "forms/dependent-options",
       "phase": "P70",
-      "reason": "an action modal's select has no options route for its dependent options (T70.9)"
+      "reason": "an action modal's select has no options route for its dependent options (T70.9), and Go Shop's customers have no region column, which the first sample's select writes"
     },
     {
       "page": "forms/extra-inputs",
@@ -68,18 +68,6 @@
       "page": "forms/repeater",
       "phase": "P70",
       "reason": "a repeater over a relation's records (Rust's has_many) and its stored item positions (order_column) aren't built, which T70.14 left and no later task owns yet"
-    },
-    {
-      "page": "forms/rich-editor",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/select",
-      "phase": "P70"
-    },
-    {
-      "page": "forms/validation-rules",
-      "phase": "P70"
     },
     {
       "page": "infolists/text-entry",

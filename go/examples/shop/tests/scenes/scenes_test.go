@@ -50,6 +50,9 @@ import (
 	markdowneditor "shop/docs/forms/markdown-editor/admin"
 	phone "shop/docs/forms/one-time-code-input/admin"
 	radio "shop/docs/forms/radio/admin"
+	richeditor "shop/docs/forms/rich-editor/admin"
+	richeditorblocks "shop/docs/forms/rich-editor/blocks"
+	selects "shop/docs/forms/select/admin"
 	slider "shop/docs/forms/slider/admin"
 	tagsinput "shop/docs/forms/tags-input/admin"
 	textinput "shop/docs/forms/text-input/admin"
@@ -229,6 +232,21 @@ var scenes = map[string]func() resource{
 	"forms/markdown-editor/1":       func() resource { return markdowneditor.Orders() },
 	"forms/markdown-editor/3":       order(markdowneditor.NotesWithoutTablesForm),
 	"forms/markdown-editor/5":       order(markdowneditor.PhotographedNotesForm),
+	"forms/rich-editor/1":           func() resource { return richeditor.Products() },
+	"forms/rich-editor/4":           product(richeditor.HeadingMenuForm),
+	"forms/rich-editor/5":           product(richeditor.PlainScriptForm),
+	"forms/rich-editor/8":           product(richeditor.SizedDescriptionForm),
+	"forms/rich-editor/11":          product(richeditorblocks.CardsForm),
+	"forms/select/1":                func() resource { return selects.Customers() },
+	"forms/select/3":                order(selects.StatusStepsForm),
+	"forms/select/4":                order(selects.StatusForm),
+	"forms/select/6":                product(selects.FeaturedForm),
+	"forms/select/11":               customer(selects.NewslettersForm),
+	"forms/select/13":               customer(selects.OrderedNewslettersForm),
+	"forms/select/21":               customer(selects.DiscountPrefixForm),
+	"forms/select/22":               customer(selects.DiscountSuffixForm),
+	"forms/select/23":               order(selects.TruckBeforeStatusForm),
+	"forms/select/24":               order(selects.TruckAfterStatusForm),
 	"forms/slider/1":                func() resource { return slider.Customers() },
 	"forms/slider/4":                product(slider.StockLevelsForm),
 	"forms/tags-input/1":            func() resource { return tagsinput.Customers() },
@@ -372,6 +390,7 @@ var scenes = map[string]func() resource{
 var inputScenes = map[string]func() resource{
 	"forms/one-time-code-input/1": inputForm(phone.PhoneFields),
 	"forms/one-time-code-input/2": inputForm(phone.EightDigits),
+	"forms/rich-editor/13":        inputForm(richeditor.OrderEmailFields),
 	"forms/text-input/7":          inputForm(textinput.RevealableFields),
 }
 
