@@ -559,6 +559,12 @@ impl<M: 'static> Table<M> {
         self.spec.create_another = false;
         self
     }
+
+    /// The table's schema, whose cards take their default places without the record's title: the
+    /// first text column that isn't a badge heads them.
+    pub fn to_schema(&self) -> crate::schema::Table {
+        self.spec.to_schema()
+    }
 }
 
 impl TableSpec {

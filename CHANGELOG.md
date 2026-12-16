@@ -60,6 +60,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Breaking:** Go: live validation runs on Laravel's Precognition. An endpoint that `Panel.Routes` or `Panel.AuthenticatedRoutes` registers needs `.Precognitive()` for it, and a route without a form answers a Precognition request with a `400`.
 - Go: a queued action gets its input trimmed, with `null` for an empty text, as an immediate one does.
 - Go: a user whom 0.3 remembered logs in once more, since Laravel drops a remember cookie without an expiry.
+- **Breaking:** Rust: `Form`, `Table`, `Infolist` and `ImportAction` hold their setters and their schema alone. What the panel reads of them, such as `Table::for_user`, isn't public.
+- **Breaking:** Rust: the items of a `RepeatableEntry` and the data of a page with a form are `Send + Sync`.
+- Rust: the code behind forms, tables and infolists is compiled once, in `halogen`, where an application compiled it again for each of its models.
 - **Breaking:** Rust: an import's run records the ID of each batch that it queues, so finish the running imports before you deploy.
 - Rust: an import's run reads its batch every ten minutes, as Go's does, and goes on once the batch has finished, where a lost callback left it waiting.
 - `halogen:prune` runs one at a time on servers that share a cache store, and passes over a file that another prune deleted. Go's scheduled pruning runs on one server each hour.
