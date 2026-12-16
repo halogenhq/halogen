@@ -69,7 +69,7 @@ type tokenOffer struct {
 }
 
 func (p *panel) tokenOffer(ctx context.Context) (tokenOffer, error) {
-	offer, err := p.aiOffer(ctx)
+	offer, err := p.aiOffer(ctx, p.ai.api != nil)
 	if err != nil {
 		return tokenOffer{}, err
 	}
@@ -78,11 +78,16 @@ func (p *panel) tokenOffer(ctx context.Context) (tokenOffer, error) {
 	return offer, nil
 }
 
-func (p *panel) aiOffer(ctx context.Context) (tokenOffer, error) {
+// A client's token is for the MCP server alone (RFC 8707), so its consent offers what the server opens.
+func (p *panel) clientOffer(ctx context.Context) (tokenOffer, error) {
+	return p.aiOffer(ctx, false)
+}
+
+func (p *panel) aiOffer(ctx context.Context, withAPI bool) (tokenOffer, error) {
 	offer := tokenOffer{resources: []schema.AIResourceOption{}}
 	offered := map[ai.Scope]bool{}
 	for _, resource := range p.resources {
-		exposures := p.openExposures(resource)
+		exposures := p.openExposures(resource, withAPI)
 		if resource.isNested() || len(exposures) == 0 {
 			continue
 		}
@@ -129,13 +134,13 @@ func (p *panel) aiOffer(ctx context.Context) (tokenOffer, error) {
 	return offer, nil
 }
 
-// What the resource opens to the interfaces that the panel serves.
-func (p *panel) openExposures(resource *resource) []bind.Exposure {
+// What the resource opens to the MCP server, and to the HTTP API with withAPI, that the panel serves.
+func (p *panel) openExposures(resource *resource, withAPI bool) []bind.Exposure {
 	var open []bind.Exposure
 	if exposure := resource.exposures[bind.InterfaceMCP]; p.ai.mcp != nil && exposure.IsOpen() {
 		open = append(open, exposure)
 	}
-	if exposure := resource.exposures[bind.InterfaceAPI]; p.ai.api != nil && exposure.IsOpen() {
+	if exposure := resource.exposures[bind.InterfaceAPI]; withAPI && p.ai.api != nil && exposure.IsOpen() {
 		open = append(open, exposure)
 	}
 

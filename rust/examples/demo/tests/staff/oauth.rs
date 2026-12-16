@@ -335,6 +335,27 @@ async fn a_denied_or_untrusted_request_issues_no_code(app: Application) -> larav
 }
 
 #[laravel::test]
+async fn the_consent_page_offers_the_resources_that_the_mcp_server_opens(app: Application) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let client_id = register(&app).await;
+
+    // The subscribers' addresses stay out of the server, so the page never offers them.
+    let page = app
+        .get(authorize_url(&client_id, "read"))
+        .acting_as_past_challenge(&linh)
+        .await;
+    let resources = page.assert_inertia().page().props["resources"].clone();
+    let slugs: Vec<&str> = resources
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|resource| resource["slug"].as_str())
+        .collect();
+    assert!(slugs.contains(&"posts") && !slugs.contains(&"subscribers"), "{slugs:?}");
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_client_gets_no_scope_that_the_user_s_role_isn_t_offered_for_a_token(
     app: Application,
 ) -> laravel::Result<()> {

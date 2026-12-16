@@ -48,13 +48,13 @@ A client starts from the resource metadata's URL in the MCP server's authenticat
 
 ## Identify the client
 
-A client may give the HTTPS URL of its Client ID Metadata Document as its ID. Halogen refuses a private address, a redirect and a response past the fetch's limits. The document lists one to ten redirect URIs, each HTTPS or HTTP on the loopback address, and the request's redirect URI must match one of them exactly. The consent page shows only the document's HTTPS links.
+A client may give the HTTPS URL of its Client ID Metadata Document as its ID. Halogen refuses a private address, a redirect and a response past the fetch's limits. The document lists one to ten redirect URIs, each HTTPS or HTTP on the loopback address, and the request's redirect URI must match one of them exactly. The consent page shows the document's HTTPS links alone.
 
 A client without a metadata document registers itself, under the same rule for its redirect URIs, once `DynamicClientRegistration` on the server's value allows it. It is off by default. `mcp.New().AllowedOrigins` admits browser origins beside the panel's own, and any other origin gets a `403`.
 
 ## Approve the requested access
 
-The user passes the panel's access rule and any second factor that it asks for. The consent screen names the client, the destination and the requested scopes that the user's own [token](access.md#let-users-create-tokens) could cover, and leaves out the rest. The user narrows the scopes and the resources before choosing **Allow** or **Deny**.
+The user passes the panel's access rule and any second factor that it asks for. The consent page names the client and its destination. It offers the requested scopes that the user's own [token](access.md#let-users-create-tokens) could hold, and the resources that the MCP server opens to the user, and leaves out the rest, since the client's token reaches that server alone. The user narrows the scopes and the resources before choosing **Allow** or **Deny**, and a scope or a resource that the page didn't offer counts for nothing.
 
 A consent covers the grant that it accepted, and more access asks again. The user's policies apply on every call. The consent's response refuses framing and cross-site submissions.
 
