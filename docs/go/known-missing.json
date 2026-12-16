@@ -2,17 +2,9 @@
   "description": "The pages of the Rust edition that the Go edition has no page for yet, each as { \"page\", \"phase\" }, the phase being the one that writes its Go page: P70 for a page of v1, and its own phase for a page of a phase after 1.0, whose Go half lands with that phase. An entry has a \"reason\" when its page waits on a builder or a part of Go Shop that the Go edition lacks. The docs test fails on a Rust page that has no Go page and no entry here, unless the docs skill's outline marks it as the Rust edition's alone, and on an entry for a page that Go has, that Rust lacks or that the outline marks so.",
   "missing": [
     {
-      "page": "actions/modals",
-      "phase": "P70"
-    },
-    {
       "page": "actions/placing-actions",
       "phase": "P70",
       "reason": "per-panel action lists on a shared declaration, as Rust's in_panel gives them, need T70.9"
-    },
-    {
-      "page": "actions/reference",
-      "phase": "P70"
     },
     {
       "page": "concepts/performance",

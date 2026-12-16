@@ -35,6 +35,9 @@ import (
 
 	"shop/database/factories"
 	confirmation "shop/docs/actions/confirmation/admin"
+	modals "shop/docs/actions/modals/admin"
+	modalsfixed "shop/docs/actions/modals/fixed"
+	modalsfooter "shop/docs/actions/modals/footer"
 	writeanaction "shop/docs/actions/write-an-action/admin"
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
 	checkbox "shop/docs/forms/checkbox/admin"
@@ -177,6 +180,11 @@ var scenes = map[string]func() resource{
 	"actions/confirmation/1":        orderActions(action.NewRecordAction(confirmation.CancelOrder{})),
 	"actions/confirmation/3":        orderActions(action.NewRecordAction(confirmation.ConfirmCancellation{})),
 	"actions/confirmation/4":        orderActions(action.NewRecordAction(confirmation.RefundOrder{})),
+	"actions/modals/1":              productActions(action.NewRecordAction(modals.Restock{})),
+	"actions/modals/3":              orderActions(action.NewRecordAction(modalsfixed.ChangeCustomer{})),
+	"actions/modals/4":              productActions(action.NewRecordAction(modals.AddPhotos{})),
+	"actions/modals/5":              customerActions(action.NewRecordAction(modals.TakePhoneOrder{})),
+	"actions/modals/6":              productActions(modalsfooter.RestockOrActivate()),
 	"actions/write-an-action/2":     orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
 	"forms/checkbox-list/1":         func() resource { return checkboxlist.Customers() },
 	"forms/checkbox-list/3":         customer(checkboxlist.NewslettersForm),
@@ -674,6 +682,15 @@ func customerInfolist(build func(c *models.Customer) *entries.Infolist) func() r
 	}
 }
 
+func customerActions(actions ...action.Item) func() resource {
+	return func() resource {
+		return customers().
+			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Name)) }).
+			Table(func(c *models.Customer) *table.Table { return table.New(table.NewTextColumn(&c.Name)) }).
+			RecordActions(actions...)
+	}
+}
+
 func customerTable(build func(c *models.Customer) *table.Table) func() resource {
 	return func() resource {
 		return customers().
@@ -706,6 +723,15 @@ func productInfolist(build func(p *models.Product) *entries.Infolist) func() res
 			Form(func(p *models.Product) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
 			Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) }).
 			Infolist(build)
+	}
+}
+
+func productActions(actions ...action.Item) func() resource {
+	return func() resource {
+		return products().
+			Form(func(p *models.Product) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
+			Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) }).
+			RecordActions(actions...)
 	}
 }
 
