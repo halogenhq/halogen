@@ -19,7 +19,7 @@ import (
 // and 3:1 for boundaries, focus rings and chart marks. It reads the rules outside media queries:
 //
 //	func TestTheThemeConforms(t *testing.T) {
-//		halogentest.AssertThemeConforms(t, softtheme.New(), react.New())
+//		halogentest.AssertThemeConforms(t, softtheme.New(), renderer)
 //	}
 func AssertThemeConforms(t testing.TB, theme *halogen.Theme, renderer halogen.Renderer) {
 	t.Helper()
