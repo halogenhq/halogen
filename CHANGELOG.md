@@ -50,6 +50,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: passkeys as a second factor. `accounts.NewPasskeyAuthentication` offers them, and `halogentest.NewFakeAuthenticator` adds one and answers with it in a test.
 - Go's `i18n.Translator.Label` gives the label of a message, which each request reads in its locale.
 - Go's `form.NewHasManyRepeater` edits the records of a has-many relationship as the items of a form. `OrderColumn` stores their order, and `AfterCreate`, `AfterSave`, `BeforeDelete` and `AfterDelete` run around each record's write.
+- Go's `Resource.SaveRecordFunc` and `DeleteRecordFunc` replace the write of a save and a delete, as `CreateRecordFunc` does of a create.
+- Go's `FormWithExtra` adds fields that no column stores to a resource's or a relation manager's form, and `form.Extra` gives them to its hooks.
 
 ### Changed
 
