@@ -22,8 +22,7 @@ pub(super) fn field_problems(name: &str, form: &FormSpec) -> Vec<String> {
                 "a `unique` rule needs a table: name the column it checks with `unique_in`"
             } else if options.is_some_and(|options| options.model().is_none()) {
                 "its related model is unknown, so no resource can serve its options"
-            } else if options.is_some_and(|options| options.has_create_option_form() || options.has_edit_option_form())
-            {
+            } else if options.is_some_and(RecordOptions::opens_option_form) {
                 "a page serves no option form: create and edit the record on its resource's pages"
             } else if options.is_some_and(RecordOptions::has_table_select) {
                 "a page serves no table to choose from: drop `table_select`, and let the select search its options"

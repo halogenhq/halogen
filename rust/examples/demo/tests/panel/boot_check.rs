@@ -4,8 +4,8 @@
 //! relationship select of a model that the panel has no resource for, a rule on a column that the
 //! form doesn't have, a relationship select of a column that no relation holds its key in, links to
 //! one of several related records and to a record that the panel has no resource for, two actions of
-//! one page on one key binding, actions placed where they can't run, and a component that no asset
-//! module lists.
+//! one page on one key binding, actions placed where they can't run, option forms in a relation
+//! manager's form, and a component that no asset module lists.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -13,7 +13,7 @@ use app::admin::actions::{ClearMyDrafts, SubmitForReview};
 use app::admin::components::MapPicker;
 use app::admin::pages::CalendarPage;
 use app::admin::panel;
-use app::admin::resources::{IssueResource, PostResource, SubscriberResource};
+use app::admin::resources::{IssueResource, PostResource, StaffResource, SubscriberResource};
 use app::models::{Category, CategoryPolicy, Post, PostPolicy, Tag, User};
 use app::write::Write;
 use halogen::action::{Actions, BulkActions, DeleteAction, EditAction};
@@ -21,6 +21,7 @@ use halogen::auth::social::Provider;
 use halogen::custom::CustomField;
 use halogen::form::{Form, Rule, Rules, Select, TextInput};
 use halogen::import::{ImportAction, ImportColumn};
+use halogen::relation_manager::RelationManagers;
 use halogen::table::{Group, Table, TextColumn};
 use halogen::testing::assert_panel_boots;
 use halogen::{
@@ -420,6 +421,56 @@ fn actions_of_one_page_on_one_key_binding_fail_the_boot_naming_both() {
 - FeaturedCategoryResource's action `feature` binds `mod+k`, which opens the command palette: give it another key
 - FeaturedCategoryResource's actions `feature` and `pin` both bind `f` on one page: give each its own"
     );
+}
+
+/// Lists a category's posts, whose form there creates a tag and edits the author as the post's own does.
+#[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "filed-categories")]
+impl halogen::ResourceHooks for FiledCategoryResource {
+    fn form(form: Form<Category>) -> Form<Category> {
+        form.components((
+            TextInput::new(Category::name).required(),
+            TextInput::new(Category::slug).required(),
+        ))
+    }
+
+    fn table(table: Table<Category>) -> Table<Category> {
+        table.columns((TextColumn::new(Category::name),))
+    }
+
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<FiledPostsRelationManager>()
+    }
+}
+
+#[halogen::relation_manager(relationship = Category::posts, user = User)]
+impl halogen::RelationManagerHooks for FiledPostsRelationManager {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            TextInput::new(Post::title).required(),
+            Select::relationship(Post::user_id, User::name)
+                .required()
+                .edit_option_form(),
+            Select::relationship(Post::reviewer_id, User::name).table_select::<StaffResource>(),
+            Select::belongs_to_many(Post::tags, Tag::name).create_option_form(),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title),))
+    }
+}
+
+#[test]
+fn an_option_form_in_a_relation_managers_form_fails_the_boot_naming_its_select() {
+    let report = boot_report(&panel().resource::<FiledCategoryResource>());
+    for select in ["user_id", "tags"] {
+        let problem = format!(
+            "FiledPostsRelationManager's form opens no option form: drop `create_option_form` and `edit_option_form` \
+             from its `{select}` select, which the resource's form can have"
+        );
+        assert!(report.contains(&problem), "{report}");
+    }
+    assert!(!report.contains("`reviewer_id`"), "{report}");
 }
 
 /// The Calendar, with a module that lists the venues' map picker alone, as after a component was registered in

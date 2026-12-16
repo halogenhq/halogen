@@ -231,7 +231,8 @@ func (s *Select) WithoutMaxItemsForProcessing() *Select {
 // through the form of the related model's resource in the panel, under its
 // policy, validation and hooks, for a user whom that resource lets list and
 // create its records and who may change the select. It takes a
-// relationship select.
+// relationship select of a resource's form: anywhere else, a relation
+// manager's form included, the panel fails to boot.
 func (s *Select) CreateOptionForm() *Select {
 	s.createOptionForm = true
 
@@ -263,7 +264,7 @@ func (s *Select) CreateOptionFormWith[R any](build func(p *R) *Form) *Select {
 
 // EditOptionForm lets the user edit the chosen record in a modal, through
 // the form of the related model's resource, which must let them update it.
-// It takes a select of one relationship's record.
+// It takes a select of one relationship's record, in a resource's form.
 func (s *Select) EditOptionForm() *Select {
 	s.editOptionForm = true
 

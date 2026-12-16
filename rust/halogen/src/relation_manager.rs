@@ -970,6 +970,21 @@ pub fn join_row_problems(manager: &str, row: &str, form: &FormSpec, columns: &[&
     problems
 }
 
+/// The selects of `form`, `manager`'s, that have an option form, which only a resource's own form
+/// serves. A manager's form serves their options and their `table_select`.
+pub fn option_form_problems(manager: &str, form: &FormSpec) -> Vec<String> {
+    form.fields()
+        .filter(|field| field.relationship().is_some_and(RecordOptions::opens_option_form))
+        .map(|field| {
+            format!(
+                "{manager}'s form opens no option form: drop `create_option_form` and `edit_option_form` from its \
+                 `{}` select, which the resource's form can have",
+                field.name(),
+            )
+        })
+        .collect()
+}
+
 /// What keeps `manager`'s actions from linking and unlinking records: `#[halogen::relation_manager]`
 /// compiles the writes of `compiled`, the actions that the manager's own functions name, and an
 /// action that another function adds to their lists shows without its write.

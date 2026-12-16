@@ -234,13 +234,17 @@ halogen: the admin panel's dashboard at "/reports": its category_id field's Quer
 
 Write the function's user argument as the panel's user type, `user *models.User`.
 
-### An option form on a page
+### An option form outside a resource's form
 
 ```text
 halogen: the admin panel's receive-stock page: its form can't open a modal from the category_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith, EditOptionForm and TableSelect
 ```
 
-Drop the setters from the select, which still searches its options as the user types. A resource's form alone opens an option form or the related resource's table. The boot refuses them in a schema page's and a record page's form, among a dashboard's filters, in an action's modal and in the items of a repeater or a builder. Create and edit the related records on their resource's pages.
+```text
+halogen: the admin panel's suppliers resource's products relation manager: its form can't open an option form from the category_id select, which only a resource's form does: drop CreateOptionForm, CreateOptionFormWith and EditOptionForm
+```
+
+Drop the setters from the select, which still searches its options as the user types. A resource's form alone opens an option form. The related resource's table, from `TableSelect`, opens in a relation manager's form too. The boot refuses both in a schema page's and a record page's form, among a dashboard's filters, in an action's modal and in the items of a repeater or a builder. Create and edit the related records on their resource's pages.
 
 ### A record page takes a reserved slug
 

@@ -162,7 +162,7 @@ Use `expanded` to open every branch. The default opens only the path to the sele
 
 ## Creating and editing the related record
 
-The related resource authorizes each modal and saves through its rules, hooks and write events. A denied operation has no button and a direct request returns `403`.
+The related resource authorizes each modal and saves through its rules, hooks and write events. A denied operation has no button and a direct request returns `403`. A resource's form opens these modals. The boot check refuses them in the form of a page or a relation manager, in an item of a repeater or a builder, among a dashboard's filters and in an action's modal.
 
 ### Creating related records [#create_option_form]
 
@@ -202,7 +202,7 @@ A table gives users more columns to compare, with its search, filters and sort, 
 
 The rows are the select's own choices, under the customer resource's policy and scope and the select's `query_with`. The dialog has the table's columns, search, filters, tabs, sort and pages, without its actions, groups and trash filter. A single select replaces its choice, and a select of several keeps the rows chosen on other pages, up to `max_items`. **Choose** writes the selection to the field, and **Cancel** leaves it as it was.
 
-The button shows to users who may list the related records and change the field. A select opens its table in a resource's form alone: the boot check refuses it in a page's form, in an item of a repeater or a builder, among a dashboard's filters and in an action's modal.
+The button shows to users who may list the related records and change the field. A select opens its table in the form of a resource or a relation manager: the boot check refuses it wherever else it refuses the option forms above.
 
 [`table_select` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.table_select)
 

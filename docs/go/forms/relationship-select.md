@@ -160,7 +160,7 @@ A select loads 50 records at a time, by title and then by key. `OptionsLimit` ch
 
 ## Creating and editing the related record
 
-The related resource authorizes each modal and saves through its validation, hooks and events. A user whom it refuses sees no button, and a direct request gets `403`. The form of a resource opens these modals. The boot refuses them in a page's form, in a repeater's or a builder's item, among a dashboard's filters and in an action's modal.
+The related resource authorizes each modal and saves through its validation, hooks and events. A user whom it refuses sees no button, and a direct request gets `403`. The form of a resource opens these modals. The boot refuses them in the form of a page or a relation manager, in a repeater's or a builder's item, among a dashboard's filters and in an action's modal.
 
 ### Creating related records [#create_option_form]
 
@@ -200,7 +200,7 @@ A table gives users more columns to compare, with its search, filters and sort, 
 
 The rows are the select's own choices, under the customer resource's policy and scope and the select's `QueryFunc`. The dialog has the table's columns, search, filters, tabs, sort and pages, without its actions, groups and trash filter. A single select replaces its choice, and a select of several keeps the rows chosen on other pages, up to `MaxItems`. **Choose** writes the selection to the field, and **Cancel** leaves it as it was.
 
-The button shows to users who may list the related records and change the field. The boot refuses `TableSelect` without a relationship, and wherever it refuses the option forms above.
+The button shows to users who may list the related records and change the field. The form of a resource or a relation manager opens the table: the boot refuses `TableSelect` wherever else it refuses the option forms above, and without a relationship.
 
 [`Select.TableSelect` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#Select.TableSelect)
 
