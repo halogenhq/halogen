@@ -1,0 +1,58 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A body that doesn't parse is the client's error, so the authorization server's endpoints answer it as they do any other wrong request, in the JSON of RFC 6749 and RFC 7591, and not with the application's error page. A parameter sent twice is named.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "headers": { "content-type": "application/x-www-form-urlencoded" },
+                "body": "grant_type=refresh_token&client_id=%zz"
+            },
+            "response": {
+                "status": 400,
+                "headers": { "cache-control": "no-store" },
+                "json": { "error": "invalid_request", "error_description": "the parameters are malformed" }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/token",
+                "headers": { "content-type": "application/x-www-form-urlencoded" },
+                "body": "grant_type=refresh_token&client_id=one&client_id=two"
+            },
+            "response": {
+                "status": 400,
+                "headers": { "cache-control": "no-store" },
+                "json": { "error": "invalid_request", "error_description": "the `client_id` parameter is repeated" }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/revoke",
+                "headers": { "content-type": "application/json" },
+                "body": "{\"token\":"
+            },
+            "response": {
+                "status": 400,
+                "headers": { "cache-control": "no-store" },
+                "json": { "error": "invalid_request", "error_description": "the parameters are malformed" }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/oauth/register",
+                "headers": { "content-type": "application/json" },
+                "body": "{\"redirect_uris\":"
+            },
+            "response": {
+                "status": 400,
+                "headers": { "cache-control": "no-store" },
+                "json": { "error": "invalid_client_metadata", "error_description": "the body isn't a client's JSON metadata" }
+            }
+        }
+    ]
+}

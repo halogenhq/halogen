@@ -329,9 +329,11 @@ type request struct {
 	Query   map[string]any    `json:"query"`
 	Headers map[string]string `json:"headers"`
 	// From is the page the request is sent from, its Referer, where a redirect back leads.
-	From  string          `json:"from"`
-	JSON  jsontext.Value  `json:"json"`
-	Form  map[string]any  `json:"form"`
+	From string         `json:"from"`
+	JSON jsontext.Value `json:"json"`
+	Form map[string]any `json:"form"`
+	// Body is sent as it is, of the Content-Type that Headers names.
+	Body  string          `json:"body"`
 	Files map[string]file `json:"files"`
 	// Inertia is whether the request is an Inertia visit, as the renderer sends it.
 	Inertia bool `json:"inertia"`
@@ -417,6 +419,8 @@ func (r *request) build(root string, last *page, renderer string) (*http.Request
 		}
 		body.WriteString(values.Encode())
 		contentType = "application/x-www-form-urlencoded"
+	default:
+		body.WriteString(r.Body)
 	}
 	request := httptest.NewRequest(r.Method, target, &body)
 	// A server reads the request's target as a path, as a browser sends it.

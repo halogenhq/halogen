@@ -33,15 +33,24 @@ pub(crate) struct PendingAuthorization {
     pub(crate) state: Option<String>,
 }
 
+pub(crate) const MALFORMED: &str = "the parameters are malformed";
+
 impl AuthorizationRequest {
-    // A parameter given twice is refused, as OAuth asks.
-    pub(crate) fn parse(query: &str) -> Result<Self, AuthorizationError> {
+    // A parameter given twice is refused, as OAuth asks, and so is a `%` without its two digits, which form_urlencoded
+    // reads as text.
+    pub(crate) fn parse(query: &str) -> Result<Self, String> {
+        let is_escape = |rest: &str| {
+            rest.as_bytes()
+                .get(..2)
+                .is_some_and(|digits| digits.iter().all(u8::is_ascii_hexdigit))
+        };
+        if !query.split('%').skip(1).all(is_escape) {
+            return Err(MALFORMED.to_owned());
+        }
         let mut params = BTreeMap::new();
         for (name, value) in form_urlencoded::parse(query.as_bytes()) {
             if params.insert(name.to_string(), value.to_string()).is_some() {
-                return Err(AuthorizationError::Invalid(format!(
-                    "the `{name}` parameter is repeated"
-                )));
+                return Err(format!("the `{name}` parameter is repeated"));
             }
         }
         Ok(Self { params })
@@ -192,11 +201,15 @@ mod tests {
     }
 
     #[test]
-    fn a_repeated_parameter_is_refused() {
-        assert!(matches!(
-            AuthorizationRequest::parse("client_id=a&client_id=b"),
-            Err(AuthorizationError::Invalid(_))
-        ));
+    fn a_repeated_or_malformed_parameter_is_refused() {
+        let refused = |query| AuthorizationRequest::parse(query).unwrap_err();
+        assert_eq!(
+            refused("client_id=a&client_id=b"),
+            "the `client_id` parameter is repeated"
+        );
+        for query in ["client_id=%zz", "client_id=%2", "client_id=100%"] {
+            assert_eq!(refused(query), MALFORMED);
+        }
     }
 
     #[test]
