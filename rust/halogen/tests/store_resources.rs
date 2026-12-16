@@ -17,7 +17,7 @@ use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, Row, Status, any_user, schema};
+use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, Row, Status, any_user};
 use laravel::auth::Access;
 use laravel::event::Event;
 use laravel::http::client::Attachment;
