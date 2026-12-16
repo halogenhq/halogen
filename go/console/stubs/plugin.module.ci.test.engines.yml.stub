@@ -9,8 +9,8 @@
         include:
           - name: SQLite
             url: 'sqlite::memory:'
-          - name: PostgreSQL 18
-            postgres: postgres:18
+          - name: PostgreSQL 19
+            postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/plugin
           - name: MySQL 9.7
             mysql: mysql:9.7

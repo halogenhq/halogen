@@ -399,14 +399,13 @@ async fn the_tab_badges_count_the_comments_without_listing_them(app: Application
         .await
         .assert_halogen()
         .clone();
-    let counts = Queries::matching(|sql| names(sql, "comments") && sql.starts_with("select count("));
     let reads = Queries::matching(|sql| names(sql, "comments"));
     page.deferred("default", &["tabCounts"])
         .load_deferred_props()
         .await
         .equals("tabCounts", json!({ "pending": 1, "spam": 1 }));
-    // One count for each of the Pending and Spam badges, and no page of their comments.
-    assert_eq!((counts.count(), reads.count()), (2, 2));
+    // One query counts for the Pending and Spam badges, and none reads a page of their comments.
+    assert_eq!(reads.count(), 1);
     Ok(())
 }
 

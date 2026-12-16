@@ -10,9 +10,13 @@ Build the copies when the frontend changed, build the Forge, give it an `.env` w
 |---|---|
 | `HALOGEN_BACKEND` | `rust`, the default, or `go`. `backend.ts` gives each its directory, its console, its catalogs and the scenarios that it doesn't serve yet |
 | `E2E_PORT` | The Forge's port, 8001 by default. Reverb runs 2,000 above it, or on `REVERB_PORT`, and Playwright's image 1,000 above |
-| `BASE_URL`, `SERVER_LOG` | A server that already runs on a fresh seed, and the file that holds its stderr, where the emailed links are |
+| `BASE_URL`, `SERVER_LOG` | A server that already runs on a fresh seed, and the file that holds its stderr, where the emailed links are. It leaves out the Forge of the next section |
 
 Use `localhost` rather than an IP address, which WebAuthn refuses.
+
+### The Forge that renders on the server
+
+The port after `E2E_PORT` serves a second Forge on the same seed, with `INERTIA_SSR`. Before it, the config runs `halogen:ssr` and starts `node bootstrap/ssr/app.js`, on port 13714, which no setting moves in the Rust edition, so a machine runs the suite once at a time. The saved sessions hold on both. A scenario reaches it through the `ssrURL` fixture.
 
 ## Projects
 
@@ -23,6 +27,7 @@ Each renderer has its own, named after its ID:
 | `react-setup` | `staff.setup.ts`, which logs each seeded role in once and saves its session under `.auth/` |
 | `react-visual-chromium`, `react-visual-webkit` | `visual.spec.ts` on the untouched seed, in Playwright's Linux image |
 | `react-chromium` | Every other scenario |
+| `react-ssr-chromium` | `server-rendering.spec.ts`, on [the Forge that renders on the server](#the-forge-that-renders-on-the-server) |
 | `react-webkit` | `reflow.spec.ts`, `focus-and-announcements.spec.ts` and `joined-controls.spec.ts` |
 | `react-login-throttle` | `login-throttle.spec.ts`, as the setup's teardown, since it leaves the address over its limit |
 
@@ -47,16 +52,16 @@ Import `test`, `expect` and the helpers from `support.ts`.
 
 ## The trace
 
-`npm run trace --workspace halogen-browser` runs `trace.config.ts`: `trace.spec.ts` alone, on a fresh seed, against the Forge that `HALOGEN_BACKEND` names. It opens the dashboard, the posts list and a post's form, each in an empty browser and again in a new tab, then types, selects rows and reloads the navigation's badges. It needs no Docker.
+`npm run trace --workspace halogen-browser` runs `trace.config.ts`: `trace.spec.ts` alone, on a fresh seed, against the Forge that `HALOGEN_BACKEND` names. It opens the dashboard, the posts list and a post's form, each in an empty browser and again in a new tab, drawn by the browser and rendered by the server, then types, selects rows and reloads the navigation's badges. It needs no Docker.
 
 | Number | How it is read | What it does |
 |---|---|---|
-| Rounds until usable, and in all | `trace.ts` holds every request through the DevTools protocol's `Fetch` domain, and lets go at once all that the page has made | Fails over its budget |
+| Rounds until the content shows, until it takes input, and in all | `trace.ts` holds every request through the DevTools protocol's `Fetch` domain, and lets go at once all that the page has made | Fails over its budget |
 | Requests, kB | Resource Timing's `transferSize`, which is 0 for a file from the cache | Fails over its budget |
-| First paint, usable, last response, long tasks, layout shift | Paint Timing, Resource Timing, Long Tasks and Layout Instability, on a processor slowed four times | Reports |
+| First paint, content shown, usable, last response, long tasks, layout shift | Paint Timing, Resource Timing, Long Tasks and Layout Instability, on a processor slowed four times | Reports |
 | A letter, a row, a badge response | Event Timing to the next paint, and the protocol's `TaskDuration` for the main thread | Reports |
 
-- **The budgets** are in `trace-budgets.ts`, by page and load. Work that lowers a count lowers its budget in the same change. Milliseconds have none, since they follow the machine.
+- **The budgets** are in `trace-budgets.ts`, by page and load. A page that the server renders has one, for the rounds until its content shows, and reports the rest. Work that lowers a count lowers its budget in the same change. Milliseconds have none, since they follow the machine.
 - **The results** are a table in the job's summary, or on the terminal, and `test-results/trace-<backend>.json`, which CI uploads as `trace-rust` and `trace-go`. Compare two commits by their runs of `trace.yml` or of the `e2e` label.
 - **The cache.** Playwright turns the browser's cache off for a context with a route, as `support.ts`'s fixtures add for the map's tiles. The trace takes Playwright's own `test`, and so holds that a repeat load fetches none of the bundle.
 - **React's commits** aren't here, since `<Profiler>` is off in the production build that the panel ships. `data-table-renders.test.tsx` and `app-layout-renders.test.tsx` in `packages/react/src` name what each change renders.

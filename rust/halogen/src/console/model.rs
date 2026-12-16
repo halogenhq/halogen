@@ -587,7 +587,7 @@ fn declared_by_attribute(item: &syn::ItemImpl) -> Option<(String, bool, BTreeMap
 /// page, and `impl PanelPage for ReportsPage` gives its `type User`, which the crate's reading joins
 /// by the page's name.
 fn page_impl(item: &syn::ItemImpl) -> Option<(String, bool, BTreeMap<String, String>)> {
-    let (_, implemented, _) = item.trait_.as_ref()?;
+    let (implemented, _) = item.trait_.as_ref()?;
     let Type::Path(ty) = &*item.self_ty else {
         return None;
     };

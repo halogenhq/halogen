@@ -67,6 +67,7 @@ func (p *Panel[U]) Check() error {
 	}
 	if p.renderer != nil {
 		problems = append(problems, p.rendererProblems()...)
+		problems = append(problems, p.ssrProblems()...)
 	}
 	booted := map[anyResource]bool{}
 	for _, resource := range p.resources {

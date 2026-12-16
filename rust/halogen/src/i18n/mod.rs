@@ -205,18 +205,21 @@ impl Translator {
             .map_or(key, String::as_str)
     }
 
+    pub(crate) fn messages(&self, locale: &str) -> BTreeMap<String, String> {
+        [FALLBACK, locale]
+            .into_iter()
+            .filter_map(|locale| self.catalogs.get(locale))
+            .flatten()
+            .map(|(key, message)| (key.clone(), message.clone()))
+            .collect()
+    }
+
     /// The ES module whose default export is the messages of `locale` over those of `en`, or `None` for a locale
     /// without messages.
     pub(crate) fn module(&self, locale: &str) -> Option<&Arc<Contents>> {
         let module = self.modules.get(locale)?;
         Some(module.get_or_init(|| {
-            let messages: BTreeMap<&str, &str> = [FALLBACK, locale]
-                .into_iter()
-                .filter_map(|locale| self.catalogs.get(locale))
-                .flatten()
-                .map(|(key, message)| (key.as_str(), message.as_str()))
-                .collect();
-            let messages = serde_json::to_string(&messages).expect("a map of strings is JSON");
+            let messages = serde_json::to_string(&self.messages(locale)).expect("a map of strings is JSON");
             Arc::new(Contents::new(format!("export default {messages};\n").into_bytes()))
         }))
     }

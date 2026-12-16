@@ -59,6 +59,7 @@ type Panel[U auth.Authenticatable] struct {
 	tenantOptions         tenantOptions[U]
 	encryptHistory        bool
 	readiness             bool
+	ssr                   bool
 	databaseTransactions  bool
 	createPageRedirect    RedirectPage
 	editPageRedirect      RedirectPage

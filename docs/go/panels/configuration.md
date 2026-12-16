@@ -57,6 +57,7 @@ A dashboard and a home URL cannot both own the panel home. Duplicate and reserve
 | `ContentSecurityPolicyReportOnly` | Policy enforced | [Report violations without blocking them](../deployment/csp.md#roll-out-a-stricter-policy) |
 | `SessionLock`, `SessionLockWait` | 10 seconds each | Hold and wait for the lock that runs [one write of a session at a time](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) |
 | `WithoutSessionLock` | Lock on | Let a session's writes overlap |
+| `SSR` | Off | [Render the pages on the server](../deployment/server-rendering.md), with a Node process beside the binary |
 | `ReadinessRoute` | Off | Doctor-backed `{path}/ready`, limited to six requests a minute |
 | `ErrorNotification` | Catalog wording | [Status-specific feedback](errors.md) |
 | `WithoutErrorNotifications` | Error toasts on | Delegate failure presentation |

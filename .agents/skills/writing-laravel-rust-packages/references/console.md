@@ -25,6 +25,7 @@ The commands are `#[command]` functions in `rust/halogen/src/console/`, which th
 |---|---|
 | `halogen:doctor` | Reports what a panel's boot can't know, such as a missing index or an unused key |
 | `halogen:prune` | Deletes what the panel's retention settings let go |
+| `halogen:ssr` | Writes the renderer's `ssr.js`, the panels' messages and their versions to `bootstrap/ssr`, for the panels with `Panel::ssr` |
 | `halogen:openapi` | Writes an API's OpenAPI document (`--panel`, `--output`) |
 | `halogen:down`, `halogen:up` | Hold the panels' requests and let them in again, through a marker in the cache |
 | `halogen:install` | Writes the admin panel, the user command, the agents' skill and the features that its flags name |
@@ -33,6 +34,7 @@ The commands are `#[command]` functions in `rust/halogen/src/console/`, which th
 
 - `make:halogen-user` isn't Halogen's. The installer writes it into the application, which owns its user model.
 - `halogen` registers no migration. `halogen:install` copies each optional feature's migration and models into the host (`console/install/features.rs`).
+- `halogen:ssr` keeps an `app.js` that the application wrote, whose server hands Halogen's pages to `halogen.js`. The doctor compares what it wrote with the panel's version, messages and renderer.
 - `halogen:down` refuses a cache store that other processes can't read.
 
 ## Generators

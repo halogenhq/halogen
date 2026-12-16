@@ -14,7 +14,7 @@ Ship the panel inside your application's binary, with the runtime files beside i
 
 ## Build one binary
 
-The release build embeds the renderer's bundle and each plugin's asset modules. `halogenhq.dev/halogen/react` serves the bundle under `/vendor/halogen-react/`, so the release needs no renderer build and no Node runtime. Build your own frontend code, themes and asset modules as their instructions say.
+The release build embeds the renderer's bundle and each plugin's asset modules. `halogenhq.dev/halogen/react` serves the bundle under `/vendor/halogen-react/`, so the release needs no renderer build, and no Node runtime unless the panel [renders its pages on the server](server-rendering.md). Build your own frontend code, themes and asset modules as their instructions say.
 
 ```shell
 GOOS=linux GOARCH=amd64 go build -o shop .
@@ -119,6 +119,8 @@ Run the release from the application's directory, or set `APP_BASE_PATH`. Hold t
 ./shop halogen:doctor --strict
 ```
 
+For a panel that renders on the server, run `./shop halogen:ssr` next and restart its Node process.
+
 Once the doctor passes, start the release binary and admit traffic.
 
 ```shell
@@ -131,7 +133,7 @@ Use `/up` for frequent liveness checks. A configured readiness route inspects th
 
 ## Run what the panel needs beside the server
 
-Keep the workers and the scheduler under process management. The queue carries mail, actions, exports, imports, notifications and broadcasts. Run `./shop schedule:work`, or `schedule:run` every minute, so that the panel's hourly prune runs. A panel that broadcasts also needs a Reverb service that its browsers reach. [Run workers, scheduling and pruning](workers.md) covers each one.
+Keep the workers and the scheduler under process management. The queue carries mail, actions, exports, imports, notifications and broadcasts. Run `./shop schedule:work`, or `schedule:run` every minute, so that the panel's hourly prune runs. A panel that broadcasts also needs a Reverb service that its browsers reach, and one that renders on the server a [Node process](server-rendering.md#run-it-with-each-release) on each host. [Run workers, scheduling and pruning](workers.md) covers the queue and the schedule.
 
 ## Serve panels on their own hosts
 

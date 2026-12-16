@@ -1,9 +1,9 @@
 import { readJson, removeStorage, writeJson } from '@halogenhq/core';
 import { PauseIcon, PlayIcon } from 'lucide-react';
-import { useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useBrowserState } from '@/hooks/use-hydrated';
 import { usePolling } from '@/hooks/use-polling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -23,7 +23,10 @@ type Props = {
 
 export function DataTablePolling({ interval, only, reset, toggle, storageKey, held }: Props) {
     const t = useTranslator();
-    const [paused, setPaused] = useState(() => toggle && readJson(storageKey, 'text') === 'paused');
+    const [paused, setPaused] = useBrowserState(
+        () => false,
+        () => toggle && readJson(storageKey, 'text') === 'paused',
+    );
     usePolling(interval, () => ({ only, reset }), !paused && !held);
 
     if (!toggle) return null;

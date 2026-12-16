@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { parseSync, Visitor, type ESTree } from 'vite';
 import { describe, expect, it } from 'vitest';
 
 // The registry's Button keeps shadcn's look, which Halogen's controls replace wherever the renderer composes one: a
@@ -25,52 +25,41 @@ function compositions(): Composition[] {
         const text = readFileSync(src + file, 'utf8');
         const imported = Object.keys(BUTTONS).filter((tag) => text.includes(`from '${BUTTONS[tag].from}'`));
         if (imported.length === 0) continue;
-        const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-        const at = (node: ts.Node) => `${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
-        const visit = (node: ts.Node) => {
-            if (
-                (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) &&
-                imported.includes(node.tagName.getText())
-            ) {
-                const tag = node.tagName.getText();
-                const props = node.attributes.properties;
-                const attribute = (name: string) =>
-                    props.find(
-                        (prop): prop is ts.JsxAttribute => ts.isJsxAttribute(prop) && prop.name.getText() === name,
-                    );
-                const literal = (name: string, fallback: string) => {
-                    const value = attribute(name);
-                    if (!value) return fallback;
-                    return value.initializer && ts.isStringLiteral(value.initializer) ? value.initializer.text : '';
-                };
+        const textOf = (node: ESTree.Span | null | undefined) => (node ? text.slice(node.start, node.end) : '');
+        const at = (node: ESTree.Span) => `${file}:${text.slice(0, node.start).split('\n').length}`;
+        const literal = (value: ESTree.Node | null) =>
+            value?.type === 'Literal' && typeof value.value === 'string' ? value.value : '';
+        new Visitor({
+            JSXOpeningElement(node) {
+                const tag = textOf(node.name);
+                const attributes = node.attributes.filter((attribute) => attribute.type === 'JSXAttribute');
                 // A spread is a trigger's, whose classes the action trigger's tests check.
-                if (!props.some(ts.isJsxSpreadAttribute))
-                    found.push({
-                        at: at(node),
-                        variant: literal('variant', BUTTONS[tag].variant),
-                        size: literal('size', 'default'),
-                        className: attribute('className')?.initializer?.getText() ?? '',
-                    });
-            }
-            if (imported.includes('Button') && ts.isObjectLiteralExpression(node)) {
-                const property = (name: string) =>
-                    node.properties.find(
-                        (prop): prop is ts.PropertyAssignment =>
-                            ts.isPropertyAssignment(prop) && prop.name.getText() === name,
-                    );
-                const variant = property('variant')?.initializer;
-                const size = property('size')?.initializer;
-                if (variant && ts.isStringLiteral(variant) && variant.text === 'outline')
-                    found.push({
-                        at: at(node),
-                        variant: 'outline',
-                        size: !size ? 'default' : ts.isStringLiteral(size) ? size.text : '',
-                        className: property('className')?.initializer.getText() ?? '',
-                    });
-            }
-            ts.forEachChild(node, visit);
-        };
-        visit(source);
+                if (!imported.includes(tag) || attributes.length < node.attributes.length) return;
+                const attribute = (name: string) => attributes.find((attribute) => textOf(attribute.name) === name);
+                const variant = attribute('variant');
+                const size = attribute('size');
+                found.push({
+                    at: at(node),
+                    variant: variant ? literal(variant.value) : BUTTONS[tag].variant,
+                    size: size ? literal(size.value) : 'default',
+                    className: textOf(attribute('className')?.value),
+                });
+            },
+            ObjectExpression(node) {
+                if (!imported.includes('Button')) return;
+                const properties = node.properties.filter((property) => property.type === 'Property');
+                const property = (name: string) => properties.find(({ key }) => textOf(key) === name);
+                const variant = property('variant');
+                if (!variant || literal(variant.value) !== 'outline') return;
+                const size = property('size');
+                found.push({
+                    at: at(node),
+                    variant: 'outline',
+                    size: size ? literal(size.value) : 'default',
+                    className: textOf(property('className')?.value),
+                });
+            },
+        }).visit(parseSync(file, text).program);
     }
     return found;
 }

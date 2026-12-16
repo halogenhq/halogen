@@ -110,6 +110,9 @@ func Panel() *halogen.Panel[models.User] {
 		// The deploy sends traffic to a release once its tables and its
 		// queue pass the checks of halogen:doctor.
 		ReadinessRoute().
+		// An editor opens the posts from a link many times a day, so a
+		// deploy that sets INERTIA_SSR sends the rows with the page.
+		SSR().
 		Translations("vi", resources.Vietnamese).
 		Catalog(newsroomCatalog).
 		LocaleFunc(locale).

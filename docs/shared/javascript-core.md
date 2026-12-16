@@ -177,6 +177,7 @@ Components, pages and elements share one namespace. Registration throws an error
 | `initials` | Read the first letters of a name's first two words, for an avatar without a picture |
 | [`colorClass`](#color-classes), `isColor`, `chartColor` | Select classes by color role, check a schema color or color a chart mark |
 | `cspNonce` | Read the request nonce for scripts and styles created in the browser |
+| `pageAddress()`, `resolveUrl(url)` | Read the page's address, and resolve a URL against it, in the browser and while a server renders the page |
 | `isSafeUrl(url)` | Check that a URL resolves to `http:`, `https:`, `mailto:` or `tel:` |
 | `isPanelUrl(url, panelPath)` | Check that a URL leads to a page of the panel at `panelPath`, which an Inertia visit can open |
 | `pathOf(url)` | Read a URL's path and query without its origin |

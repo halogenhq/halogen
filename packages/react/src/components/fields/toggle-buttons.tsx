@@ -7,6 +7,7 @@ import { Icon } from '@/components/icon';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { body } from '@/lib/body';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -109,7 +110,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                         <Tooltip key={option.value}>
                             <TooltipTrigger render={button} />
                             {/* In place, it would be the group's last child and take the joined buttons' end corners. */}
-                            <TooltipContent container={document.body}>{tooltip}</TooltipContent>
+                            <TooltipContent container={body}>{tooltip}</TooltipContent>
                         </Tooltip>
                     );
                 })}

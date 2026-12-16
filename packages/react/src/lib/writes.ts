@@ -4,11 +4,11 @@ import { useSyncExternalStore } from 'react';
 import { toast } from '@/lib/toast';
 
 export function useIsWriting(): boolean {
-    return useSyncExternalStore(subscribeToVisits, isWriting);
+    return useSyncExternalStore(subscribeToVisits, isWriting, () => false);
 }
 
 export function useIsVisiting(): boolean {
-    return useSyncExternalStore(subscribeToVisits, isVisiting);
+    return useSyncExternalStore(subscribeToVisits, isVisiting, () => false);
 }
 
 // The `onHttpException` of a write that the page shows before the server answers: its refusal shows as a toast rather

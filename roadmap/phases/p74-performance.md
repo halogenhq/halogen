@@ -1,10 +1,10 @@
 # P74: Performance
 
 - **Status:** in progress
-- **Effort:** 22 tasks in five waves: seven large, ten medium and five small.
+- **Effort:** 23 tasks in five waves: seven large, eleven medium and five small.
 - **Source:** the maintainer's request of 2026-12-16 to measure Halogen against similar panels and make it as light and fast as it can be, with any depth of change allowed (D74). Two analyses of `main` at `fe96eb6b8` hold the evidence: the [browser](../research/performance-browser-2026-12-16.md) and the [server and the build](../research/performance-server-and-build-2026-12-16.md).
-- **Milestone:** M6, waves E1 to E5, released as 0.5.0
-- **Depends on:** P73 merged, and 0.4.0 cut before E1 merges. Y4 waits for it. It takes P38 T38.12 and T38.13, and finishes P73 T73.1.
+- **Milestone:** M6, waves E1 to E5. released as 0.4.0
+- **Depends on:** P73 merged. E5 follows P75's L2 (D75), and Y4 waits for it. It takes P38 T38.12 and T38.13, and finishes P73 T73.1.
 - **Upstream:** none. A session that a request leaves unchanged (U61), a stored `tsvector` (U65) and the order of nulls (U22, LG8) are Halogen's own (D38).
 - **Priority:** must-v1
 - **Goal:** a panel loads what its page shows and nothing else, renders what changed and nothing else, reads lists from indexes, and compiles its engine once. The look, the behaviour, accessibility, plugins and the way a resource is declared stay.
@@ -36,13 +36,14 @@
 | T74.22 | **Nothing large travels raw or uncached.** A host's compiled theme (The Forge's is 261 kB) goes out compressed and immutable under its hashed `?id=` in both editions, and Go compresses its documents and JSON as Rust does | S | E2 | done |
 | T74.11 | **Fields bind to their own state.** The session publishes per field and per item; a keystroke renders its field and what depends on it | L | E3 | done |
 | T74.12 | **One tooltip, menu and shortcut registry per table** | M | E3 | done |
-| T74.13 | **Server rendering as an opt-in.** See the notes | L | E3 | todo |
-| T74.14 | **A search is a union of key sets,** one per index, ranking only the full-text matches (T38.12). The stored vector is the second half of T38.12 | M | E4 | in progress |
-| T74.15 | **Each engine's own nulls order,** by the analysis's table (R2), with the indexes that serve The Forge's lists and a `doctor` check of a list's whole default order | M | E4 | in progress |
-| T74.16 | **Counts and pages in Go as in Rust:** the contract's `total` reused, the count beside the page, the far half read from its end. Tab badges in one query in both editions. Counts stay exact (D74) | S | E4 | in progress |
-| T74.17 | **Summaries:** one query for a page's groups, and the summary of all matches as a deferred prop | S | E4 | in progress |
-| T74.18 | **One answer per request to what a user may see.** The schema's key hashes that and a boot revision, so the schema is built only when the browser lacks it (T47.1) | L | E4 | todo |
-| T74.19 | **A row encodes the columns it shows,** its version read from its column, its abilities resolved once, related sorts in Go as a join, global search ordered | L | E4 | todo |
+| T74.23 | **The list's main thread.** A profile of The Forge's posts list by component, as it opens, as a row is selected and as a badge arrives, then the fix of what leads each | M | E3 | done |
+| T74.13 | **Server rendering as an opt-in.** See the notes | L | E3 | done |
+| T74.14 | **A search is a union of key sets,** one per index, ranking only the full-text matches (T38.12). The stored vector is the second half of T38.12 | M | E4 | done |
+| T74.15 | **Each engine's own nulls order,** by the analysis's table (R2), with the indexes that serve The Forge's lists and a `doctor` check of a list's whole default order | M | E4 | done |
+| T74.16 | **Counts and pages in Go as in Rust:** the contract's `total` reused, the count beside the page, the far half read from its end. Tab badges in one query in both editions. Counts stay exact (D74) | S | E4 | done |
+| T74.17 | **Summaries:** one query for a page's groups, and the summary of all matches as a deferred prop | S | E4 | done |
+| T74.18 | **One answer per request to what a user may see.** The schema's key hashes that and a boot revision, so the schema is built only when the browser lacks it (T47.1) | L | E4 | in progress |
+| T74.19 | **A row encodes the columns it shows,** its version read from its column, its abilities resolved once, related sorts in Go as a join, global search ordered | L | E4 | in progress |
 | T74.20 | **Go's engine compiled once.** See the notes | L | E5 | todo |
 | T74.21 | **Rust's engine compiled once,** with the rest of P73 T73.1. See the notes | L | E5 | todo |
 
@@ -77,7 +78,7 @@
 
 1. **E1:** T74.1 and T74.2 first, since every other task reads its numbers there. Then T74.3 ‖ T74.4 ‖ T74.5 ‖ T74.6.
 2. **E2:** T74.7 ‖ T74.8 ‖ T74.9 ‖ T74.10 ‖ T74.22. T74.8 and T74.9 share the contract and one lane.
-3. **E3:** T74.11 ─▶ T74.12, beside T74.13.
+3. **E3:** T74.11 ─▶ T74.12 ─▶ T74.23, beside T74.13.
 4. **E4:** T74.14 ‖ T74.15 ‖ T74.16, T74.17 ‖ T74.18 ─▶ T74.19.
 5. **E5:** T74.20 ‖ T74.21.
 
@@ -106,7 +107,26 @@ After E5 the traces and benches run again on the same machine, and `docs/*/conce
 - The time until usable is the main thread's work: 4.3 s of long tasks on the posts list. That is E3's.
 - T74.2's code is merged. Its Go numbers and a million rows on MySQL wait for a run after #260.
 
-**E2 and T74.11, T74.12** (#270 to #276). The trace on `main` at `aee5b9b48` reads their numbers.
+**E2 and T74.11, T74.12** (#270 to #276). The trace read `main` at `bac79db8c`, beside E1's reading at `2dc91ff34`.
+
+| Page | Requests | kB, Rust | kB, Go | Rounds in all | Usable, Rust | Usable, Go |
+|---|---|---|---|---|---|---|
+| Dashboard, first visit | 95 to 81 | 1,117 to 871 | 1,183 to 875 | 8 | 1,487 to 1,325 ms | 1,330 to 1,299 ms |
+| Dashboard, again | 19 to 15 | 30 to 17 | 95 to 17 | 5 to 2 | 1,427 to 1,273 ms | 1,267 to 1,301 ms |
+| Posts list, first visit | 81 to 69 | 1,121 to 878 | 1,202 to 882 | 10 to 7 | 2,931 to 2,834 ms | 3,659 to 2,652 ms |
+| Posts list, again | 15 to 14 | 31 to 21 | 111 to 21 | 6 to 2 | 3,063 to 2,699 ms | 2,819 to 2,561 ms |
+| Post edit, first visit | 92 to 77 | 1,190 to 946 | 1,265 to 950 | 10 to 6 | 3,476 to 3,070 ms | 3,342 to 2,861 ms |
+| Post edit, again | 18 to 14 | 53 to 41 | 126 to 42 | 7 to 2 | 3,503 to 3,141 ms | 3,145 to 2,841 ms |
+
+| Main thread, each | Rust | Go |
+|---|---|---|
+| A letter typed in the post form | 85 to 23 ms | 77 to 22 ms |
+| A row selected in the posts list | 265 to 239 ms | 239 to 235 ms |
+| A badge response on the posts list | 245 to 241 ms | 237 to 213 ms |
+
+- Runners differ by more than these milliseconds do: the same trace at `aee5b9b48` had a faster one, and read the posts list usable after 1,449 ms. The counts are the same on each.
+- The first visit asks for more than the 42 to 55 requests that T74.8 set out for, since the first page also prefetches the code of the others, about 15 files. The budgets hold what was read.
+- A selected row and a badge cost what they did after E1, so one tooltip and one menu for a table took out no render of the rows. The posts list still keeps the main thread busy for 3.9 s of its first visit. T74.23 finds out with what.
 
 - **T74.7:** the request says what it does: core's `visitOptions` sends `X-Halogen-Save-Session: true` with each write and each partial visit that the user starts, and a whole page saves without it. Each edition's panel stack decides it before the session starts (`go/internal/panelsession`, `read_session.rs`), and a request that reads writes to no store. A `423` has no second try, since nothing but a write waits for the lock.
 - **T74.7, a session that ends:** a form that isn't saved keeps its page and its values under one toast that opens the login in another tab. Files uploaded before the session ended are chosen again.
@@ -115,3 +135,52 @@ After E5 the traces and benches run again on the same machine, and `docs/*/conce
 - **T74.10:** the once keys are a hash of the contents, so no process has to agree with another.
 - **T74.11:** the form is one stable store, and a list draws again when its items come, go or move.
 - **T74.12:** one tooltip, one popover of reasons and one menu per group for a table, and each shortcut once.
+
+**T74.13** (#288). `Panel::ssr()` and `Panel.SSR()`, off by default, with one Node process for every panel of an application.
+
+- The renderer's build adds `ssr.js` to the bundle, and `halogen:ssr` writes it to `bootstrap/ssr` on each deploy, where both editions' Inertia look for it.
+- Charts, editors and a host's or a plugin's components keep their place in the server's page and are drawn by the browser. The guest pages, the error page and a host's own pages stay the browser's, as does a page whose render fails.
+- The page's content is `inert` until the browser has hydrated it, so nothing that a user types is lost.
+- Left for the first trace: the milliseconds in the docs, the budgets of the server's page and the memory of the Node process.
+
+**T74.23.** A profile of the demo's posts list at a processor four times slower, by what led each number:
+
+- **A badge response:** 40 % was the page's chart drawn again, and 25 to 50 % the whole document styled again, since the renderer wrote `lang` and `dir` with every answer. Both are gone.
+- **A selected row:** 47 % was Playwright finding the checkbox, which the trace's clicks leave out from here on. Of the rest, the row's colour transition leads, then the selection bar's measuring. A selection rendered its row alone already.
+- **The first visit:** the first render is 28 %, the chart 16 %, `lang` and `dir` 9 %, the toolbars' measuring 8 % and the pinned columns' offsets 5 %. The list drew four times more than it had to, once for each late prop, and draws once.
+- Recharts draws a chart in five commits, and the fonts that arrive late lay the page out again: both stay.
+
+**T74.14 to T74.17** (#280). The bench at a million rows, before them and after (run 49682111534 at `bac79db8c`):
+
+| Case, median | Rust, PostgreSQL 18 | Go, PostgreSQL 18 | Go, SQLite |
+|---|---|---|---|
+| posts: list | 292 to 22 ms | 329 to 32 ms | 1,170 to 58 ms |
+| posts: search | 1,330 to 290 ms | 2,800 to 259 ms | 444 to 301 ms |
+| posts: search an author | 22,900 to 1,617 ms | 27,100 to 1,286 ms | 826 to 373 ms |
+| posts: filter | 761 to 52 ms | 812 to 60 ms | 5,300 to 35 ms |
+| subscribers: sort by name | 198 to 181 ms | 363 to 200 ms | 2,400 to 244 ms |
+| subscribers: deep page | 245 to 239 ms | 257 to 99 ms | 128 to 103 ms |
+| comments: list | 158 to 117 ms | 3.5 to 3.5 ms | 3,000 to 2.7 ms |
+| dashboard | 158 to 125 ms | 170 to 131 ms | 3,100 to 686 ms |
+
+The posts list's sums come in a request of their own, 215 ms, 172 ms and 284 ms.
+
+- **T74.14:** the branches of a search are a union of keys, and the index's score joins only the records that it finds. The stored vector is an opt-in, `search_vector`, whose column the application's migration adds.
+- **T74.15:** Rust has no name for a place of the nulls (U22), so an order that an engine's index can't give sorts by whether the value is missing first. `halogen:doctor` reads the default order of a list of 100,000 rows or more against its table's indexes, and names the one it lacks.
+- **T74.16:** the badges are a `union all` of one count each rather than one conditional aggregate (R3), which would read every row that any tab holds. A count of pending comments still grows with them.
+- **T74.17:** a page's groups join the value that one sampled record of each holds rather than a `where in` of their values (R7), so the engine compares them as it groups them. The sums of every match are a deferred prop in a group of their own.
+
+**T74.2, MySQL 8.4 at a million rows, before T74.14 to T74.17** (run 49661892540, InnoDB's default buffer pool of 128 MB):
+
+| Case | Median | What its plan reads |
+|---|--:|---|
+| subscribers: list | 21.7 s | 309,756 rows by key for a count that stops at 10,001 |
+| subscribers: sort by name | 62.2 s | a million rows by key |
+| subscribers: deep page | 44.4 s | a million rows by key, then a sort of half of them |
+| posts: list | 2.6 s | a scan of the table |
+| posts: search | 8.2 s | the full-text matches, then each row |
+| posts: filter | 88.3 s | 499,542 rows by key, for the page and again for the count and the fees' sum |
+| comments: list | 58.3 s | 299,951 pending comments and the post of each |
+| dashboard | 61.3 s | the same pending comments |
+
+The time is one thing in each: an index finds the rows, and InnoDB then reads each one by its key, 0.07 to 0.1 ms a row once the table is larger than the buffer pool. An order, a count or a sum that its index covers doesn't.

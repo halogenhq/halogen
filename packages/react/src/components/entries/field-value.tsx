@@ -8,7 +8,7 @@ import type {
     SelectOption,
     TextEntry,
 } from '@halogenhq/core';
-import { Suspense } from '@/components/suspense';
+import { BrowserSuspense } from '@/components/suspense';
 import { isBlank } from '@/components/columns/placeholder';
 import { EntryView } from '@/components/entries/entry';
 import { ENTRY_LABEL } from '@/components/entries/entry-label';
@@ -91,11 +91,11 @@ export function FieldValue({
             const source = typeof value === 'string' ? value : '';
             const markdown = component.component === 'MarkdownEditor';
             return (
-                <Suspense fallback={<Skeleton aria-hidden className="h-16 w-full" />}>
+                <BrowserSuspense fallback={<Skeleton aria-hidden className="h-16 w-full" />}>
                     <RichText source={source} markdown={markdown}>
                         {(html) => text({ html: true }, html || null)}
                     </RichText>
-                </Suspense>
+                </BrowserSuspense>
             );
         }
         default:

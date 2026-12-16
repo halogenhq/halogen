@@ -96,7 +96,7 @@ fn vector_relevance(language: &str, words: String) -> Raw {
 /// How a full-text search ranks the records it finds: by the score that its index gives each row it
 /// matches, higher the more relevant on Postgres, MySQL and MariaDB, and lower on SQLite, whose score
 /// is FTS5's rank.
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct Relevance {
     /// The keys and the scores of the table's rows that the index matches, under every tenant: the
     /// join keeps the records' own.

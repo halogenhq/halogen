@@ -51,15 +51,16 @@ An agent runs the targeted check of the files it changed: a formatter, a linter,
 |---|---|
 | `frontend` | `npm run copies`, `npm run copies:check`, `npm run check`, `npm run types:check`, `npm test`, `npm run size --workspace @halogenhq/react` |
 | `rust-lint` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings`, `cargo machete`, `cargo deny check advisories licenses sources`, the bans of `halogen`'s own graph, `cargo doc` with `-D warnings` and `cargo package` |
-| `rust-test` | `cargo nextest run -p <crate> --cargo-profile ci --locked --no-fail-fast`, a leg each for the crates with Redirects, Shop with its docs crates, and The Forge on PostgreSQL 18; the crates' doctests with `cargo test --doc` |
+| `rust-test` | `cargo nextest run -p <crate> --cargo-profile ci --locked --no-fail-fast`, a leg each for the crates with Redirects, Shop with its docs crates, and The Forge on PostgreSQL 19; the crates' doctests with `cargo test --doc` |
 | `go-lint` | In `go/`, Go Shop, the Go Forge and its Redirects: `gofmt -l .`, `go generate ./schema` with no change, `go mod tidy -diff`, golangci-lint and govulncheck, as `go tool -modfile=<go/tools/go.mod>` |
-| `go-test` | `go test ./...` in each module, the applications on SQLite and PostgreSQL 18 |
+| `go-test` | `go test ./...` in each module, the applications on SQLite and PostgreSQL 19 |
 | `docs` | lychee offline, and `cargo test -p halogen-shop --test docs_pages` |
 | `e2e` | The browser suite and its trace, when the pull request carries the `e2e` label |
 
 Read `ci.yml` for the exact flags. The other workflows:
 
-- **`full.yml`**, nightly and on each push to a release branch: every engine of D41, each framework's latest release and its `0.x` branch, the browser suite on every engine with WebKit, the MSRV, the plugin templates, the skeleton with Halogen installed, `npm audit` and the links on the web.
+- **`full.yml`**, nightly and on each push to a release branch: every engine of D41, each framework's latest patch, the browser suite on every engine with WebKit, the MSRV, the plugin templates, each edition's skeleton with Halogen installed, `npm audit` and the links on the web.
+- **`laravel-next.yml`**, daily: both editions on the frameworks' `0.x` branches, through `laravel.yml`, which `full.yml` calls for the latest patch. No release waits for it.
 - **`bench.yml`**, weekly and by hand: the Rust edition's bench on every engine and the Go edition's, with the same cases and rows, on PostgreSQL and SQLite. Each report is compared with the previous passing one of its edition and engine, and the run fails when queries or sizes grew past the tolerances of `rust/examples/demo/benches/panel/report.rs` or `go/examples/demo/bench/report_test.go`. Times are reported and never fail it. After an intended cost, a dispatch with `compare` off makes the next baseline. Its `profile` jobs put the functions behind the list's and the bell's CPU time and allocations in the summary. A case added to one edition's bench goes into the other's under the same name.
 - **`trace.yml`**, by hand on any branch: the browser suite's trace alone, whose tables and JSON files compare two commits.
 - **`snapshots.yml`**, on the `update snapshots` label: retakes the screenshots that differ and commits them to the branch.

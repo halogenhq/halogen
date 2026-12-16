@@ -31,7 +31,7 @@ import {
 import type { PerSize } from '@halogenhq/core/grid';
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ReactNode } from 'react';
-import { Suspense } from '@/components/suspense';
+import { BrowserSuspense, Suspense } from '@/components/suspense';
 import * as checkbox from '@/components/fields/checkbox';
 import { FieldHeading, FieldHelperText, hasHelperText, hasHint } from '@/components/fields/field-label';
 import * as textInput from '@/components/fields/text-input';
@@ -145,8 +145,9 @@ export function BuiltinField(props: BuiltinFieldProps) {
         (component.component === 'RichEditor' ||
             component.component === 'MarkdownEditor' ||
             component.component === 'CodeEditor');
+    const Boundary = editor ? BrowserSuspense : Suspense;
     return (
-        <Suspense
+        <Boundary
             fallback={
                 editor ? (
                     <EditorPlaceholder component={component} id={id} />
@@ -156,7 +157,7 @@ export function BuiltinField(props: BuiltinFieldProps) {
             }
         >
             <Control {...props} />
-        </Suspense>
+        </Boundary>
     );
 }
 

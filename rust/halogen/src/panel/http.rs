@@ -26,6 +26,7 @@ pub(crate) struct Http {
     pub(crate) session_lock: Option<BlockSession>,
     pub(crate) has_readiness_route: bool,
     pub(crate) broadcasting: bool,
+    pub(crate) ssr: bool,
 }
 
 impl Default for Http {
@@ -39,6 +40,7 @@ impl Default for Http {
             session_lock: Some(BlockSession::default()),
             has_readiness_route: false,
             broadcasting: false,
+            ssr: false,
         }
     }
 }
@@ -248,6 +250,24 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// counts its rows, so a probe asks seldom, and the route allows 6 requests a minute.
     pub fn readiness_route(mut self) -> Self {
         self.http.has_readiness_route = true;
+        self
+    }
+
+    /// Renders the panel's pages on the server, through [Inertia's server-side
+    /// rendering](https://inertiajs.com/server-side-rendering), so that the first document holds the
+    /// page's rows and fields rather than the panel's painted shell. It takes a Node process beside the
+    /// application: set `INERTIA_SSR=true`, run `halogen:ssr` on each deploy and keep
+    /// `node bootstrap/ssr/app.js` running.
+    ///
+    /// The dashboard, the schema pages, the resources' pages and the activity log render there. The
+    /// guest pages, the error page and the host's own pages don't, nor does a component of the host's or
+    /// a plugin's, whose place the browser fills. A page that the server can't render falls back to the
+    /// shell, which the browser draws the page over.
+    ///
+    /// The panel fails to boot when its renderer has no `ssr.js`
+    /// ([`Renderer::ASSETS`](crate::Renderer::ASSETS)).
+    pub fn ssr(mut self) -> Self {
+        self.http.ssr = true;
         self
     }
 

@@ -14,8 +14,10 @@ const row = (cells: unknown[]) => `| ${cells.join(' | ')} |`;
 const table = (headers: string[], rows: unknown[][]) =>
     [row(headers), row(headers.map(() => '---')), ...rows.map(row)].join('\n');
 
-const within = (count: number, budget: number) =>
-    count > budget ? `**${count} / ${budget}**` : `${count} / ${budget}`;
+const within = (count: number, budget?: number) => {
+    if (budget === undefined) return count;
+    return count > budget ? `**${count} / ${budget}**` : `${count} / ${budget}`;
+};
 
 // Event Timing leaves out an event under 16 ms.
 const duration = (milliseconds = 0) => (milliseconds ? Math.round(milliseconds) : 'under 16');
@@ -43,13 +45,16 @@ export default class TraceReport implements Reporter {
         );
         const summary = `## The Forge's trace (${backend.name})${commit ? ` at ${commit.slice(0, 9)}` : ''}
 
-Each count beside its budget, one over it in bold. The milliseconds have no budget.
+Each count beside its budget, one over it in bold. The milliseconds have no budget, nor do most counts of a page that
+the server renders (\`INERTIA_SSR\`).
 
 ${table(
-    ['Page', 'Load', 'Rounds until usable', 'Rounds in all', 'Requests', 'kB'],
-    loads.map(({ page, load, counts, budget }) => [
+    ['Page', 'Load', 'Rendered by', 'Rounds until shown', 'Until usable', 'In all', 'Requests', 'kB'],
+    loads.map(({ page, load, renderedBy, counts, budget }) => [
         page,
         load,
+        `the ${renderedBy}`,
+        within(counts.shown, budget.shown),
         within(counts.usable, budget.usable),
         within(counts.complete, budget.complete),
         within(counts.requests, budget.requests),
@@ -60,16 +65,30 @@ ${table(
 In milliseconds, on a processor four times slower than the machine's:
 
 ${table(
-    ['Page', 'Load', 'First paint', 'Usable', 'Last response', 'Long tasks', 'Their sum', 'Longest', 'Layout shift'],
-    loads.map(({ page, load, milliseconds: { firstPaint, usable, lastResponse, longTasks }, layoutShift }) => [
+    [
+        'Page',
+        'Load',
+        'Rendered by',
+        'First paint',
+        'Content shown',
+        'Usable',
+        'Last response',
+        'Long tasks',
+        'Their sum',
+        'Longest',
+        'Layout shift',
+    ],
+    loads.map(({ page, load, renderedBy, milliseconds, layoutShift }) => [
         page,
         load,
-        firstPaint,
-        usable,
-        lastResponse,
-        longTasks.length,
-        sum(longTasks),
-        Math.round(Math.max(0, ...longTasks)),
+        `the ${renderedBy}`,
+        milliseconds.firstPaint,
+        milliseconds.shown,
+        milliseconds.usable,
+        milliseconds.lastResponse,
+        milliseconds.longTasks.length,
+        sum(milliseconds.longTasks),
+        Math.round(Math.max(0, ...milliseconds.longTasks)),
         layoutShift,
     ]),
 )}

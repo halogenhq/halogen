@@ -20,10 +20,10 @@ pub struct Icon {
     is_custom: bool,
 }
 
-/// The lucide release whose icons [`Icon`] lists, as `lucide-static` 1.85.0's `icon-nodes.json`
+/// The lucide release whose icons [`Icon`] lists, as `lucide-static` 1.89.0's `icon-nodes.json`
 /// names them. Every lucide package has the same releases, and each renderer pins its framework's
 /// at this one.
-pub const LUCIDE_VERSION: &str = "1.85.0";
+pub const LUCIDE_VERSION: &str = "1.89.0";
 
 /// The drawings of lucide icons, by name, which a response carries beside the names: each icon's SVG
 /// elements, in order, in a view box of 24 by 24.
@@ -454,6 +454,8 @@ icons! {
     Bug = "bug",
     BugOff = "bug-off",
     BugPlay = "bug-play",
+    BugStop = "bug-stop",
+    BugX = "bug-x",
     Building = "building",
     BuildingComplex = "building-complex",
     BuildingComplexPlus = "building-complex-plus",
@@ -485,11 +487,14 @@ icons! {
     CalendarPlus = "calendar-plus",
     CalendarPlus2 = "calendar-plus-2",
     CalendarRange = "calendar-range",
+    CalendarRss = "calendar-rss",
     CalendarSearch = "calendar-search",
     CalendarSync = "calendar-sync",
     CalendarX = "calendar-x",
     CalendarX2 = "calendar-x-2",
     Calendars = "calendars",
+    Camcorder = "camcorder",
+    CamcorderOff = "camcorder-off",
     Camera = "camera",
     CameraOff = "camera-off",
     Can = "can",
@@ -1105,6 +1110,9 @@ icons! {
     Grid3x2 = "grid-3x2",
     Grid3x3 = "grid-3x3",
     Grid3x3Off = "grid-3x3-off",
+    GridLines = "grid-lines",
+    GridLinesHorizontal = "grid-lines-horizontal",
+    GridLinesVertical = "grid-lines-vertical",
     Grip = "grip",
     GripHorizontal = "grip-horizontal",
     GripVertical = "grip-vertical",
@@ -1127,6 +1135,7 @@ icons! {
     HandTruck = "hand-truck",
     Handbag = "handbag",
     HandleBottomRight = "handle-bottom-right",
+    HandsFolded = "hands-folded",
     Handshake = "handshake",
     HardDrive = "hard-drive",
     HardDriveDownload = "hard-drive-download",
@@ -1175,6 +1184,7 @@ icons! {
     HouseHeart = "house-heart",
     HousePlug = "house-plug",
     HousePlus = "house-plus",
+    HousePlusCenter = "house-plus-center",
     HouseWifi = "house-wifi",
     Houses = "houses",
     IceCreamBowl = "ice-cream-bowl",
@@ -1184,6 +1194,7 @@ icons! {
     IdCardLanyard = "id-card-lanyard",
     Image = "image",
     ImageDown = "image-down",
+    ImageExclamationPoint = "image-exclamation-point",
     ImageMinus = "image-minus",
     ImageOff = "image-off",
     ImagePlay = "image-play",
@@ -1500,9 +1511,9 @@ icons! {
     MoveUpRight = "move-up-right",
     MoveVertical = "move-vertical",
     Navigation = "navigation",
-    Navigation2 = "navigation-2",
-    Navigation2Off = "navigation-2-off",
     NavigationOff = "navigation-off",
+    NavigationVertical = "navigation-vertical",
+    NavigationVerticalOff = "navigation-vertical-off",
     NepaliRupee = "nepali-rupee",
     Network = "network",
     Newspaper = "newspaper",
@@ -1693,6 +1704,7 @@ icons! {
     RectangleHorizontalPlay = "rectangle-horizontal-play",
     RectangleHorizontalPlus = "rectangle-horizontal-plus",
     RectangleVertical = "rectangle-vertical",
+    RectangleVerticalArrowDown = "rectangle-vertical-arrow-down",
     Recycle = "recycle",
     Redo = "redo",
     Redo2 = "redo-2",
@@ -1786,6 +1798,7 @@ icons! {
     SearchCode = "search-code",
     SearchExclamationPoint = "search-exclamation-point",
     SearchSlash = "search-slash",
+    SearchSparkles = "search-sparkles",
     SearchX = "search-x",
     Section = "section",
     Send = "send",
@@ -2006,8 +2019,6 @@ icons! {
     SquareSigma = "square-sigma",
     SquareSlash = "square-slash",
     SquareSparkles = "square-sparkles",
-    SquareSplitHorizontal = "square-split-horizontal",
-    SquareSplitVertical = "square-split-vertical",
     SquareSquare = "square-square",
     SquareStack = "square-stack",
     SquareStar = "square-star",
@@ -2234,6 +2245,7 @@ icons! {
     UserRoundSearch = "user-round-search",
     UserRoundShield = "user-round-shield",
     UserRoundStar = "user-round-star",
+    UserRoundStethoscope = "user-round-stethoscope",
     UserRoundX = "user-round-x",
     UserSearch = "user-search",
     UserShield = "user-shield",

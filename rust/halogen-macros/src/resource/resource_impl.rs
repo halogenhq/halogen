@@ -127,7 +127,8 @@ const CAPABILITIES: [Capability; 13] = [
         "ResourceReads",
         &[
             "index",
-            "count",
+            "tab_counts",
+            "summaries",
             "matching_keys",
             "view_record",
             "edit_record",

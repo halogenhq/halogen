@@ -427,6 +427,7 @@ Release the panel and run the processes it depends on. Link to the framework gui
 | `files` |  | Configure private storage, upload limits, retention and generated files. |
 | `realtime` | † | Deploy the broadcast server. |
 | `performance` |  | Tune indexes, counts, partial reloads, caching and compression against budgets. |
+| `server-rendering` |  | Render pages on the server through a Node process, with what it gains and costs. |
 | `observability` | † | Read tracing spans and security events. |
 | `csp` | † | Collect violation reports and roll out a content security policy. |
 | `checklist` |  | Check hosts, proxies, cookies, workers, schedules, disks and debug settings. |

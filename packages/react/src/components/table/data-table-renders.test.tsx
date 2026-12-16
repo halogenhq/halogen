@@ -11,7 +11,7 @@ import type {
 import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { settle } from '@ui-sdk/core/testing';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { TableWidget } from '@/components/widgets/table';
@@ -24,11 +24,27 @@ import { PageContext, reload, type SharedPage } from '@/test/page';
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
     usePage: (await import('@/test/page')).usePage,
+    // Inertia's own reads the app's page, which the test leaves out.
+    Deferred: ({ children }: { children: ReactNode }) => children,
 }));
 vi.unmock('@/lib/panel-context');
 
+// The list's own renders, as a commit of `list` may be of a part in it alone.
+const renders = vi.hoisted(() => ({ list: 0 }));
+vi.mock('@/components/table/use-list-table', async (original) => {
+    const actual = await original<typeof import('@/components/table/use-list-table')>();
+    return {
+        ...actual,
+        useListTable: (options: Parameters<typeof actual.useListTable>[0]) => {
+            renders.list += 1;
+            return actual.useListTable(options);
+        },
+    };
+});
+
 // Every schema cell draws through `ColumnCell`, every row through `RecordRow`, the selection's bar through
-// `SelectionBar`, and the whole list through `ListFrame`.
+// `SelectionBar`, the whole list through `ListFrame`, the page's actions through `ResourceHeaderActions`, and the
+// widget through `StatsOverviewWidget`.
 vi.mock('@/components/columns/column-cell', async (original) => {
     const actual = await original<typeof import('@/components/columns/column-cell')>();
     const { counted } = await import('@/test/commits');
@@ -51,6 +67,16 @@ vi.mock('@/components/table/list-frame', async (original) => {
     const actual = await original<typeof import('@/components/table/list-frame')>();
     const { counted } = await import('@/test/commits');
     return { ...actual, ListFrame: counted(actual.ListFrame, () => 'list') };
+});
+vi.mock('@/components/actions/header-actions', async (original) => {
+    const actual = await original<typeof import('@/components/actions/header-actions')>();
+    const { counted } = await import('@/test/commits');
+    return { ...actual, ResourceHeaderActions: counted(actual.ResourceHeaderActions, () => 'page actions') };
+});
+vi.mock('@/components/widgets/stats-overview', async (original) => {
+    const actual = await original<typeof import('@/components/widgets/stats-overview')>();
+    const { counted } = await import('@/test/commits');
+    return { ...actual, StatsOverviewWidget: counted(actual.StatsOverviewWidget, () => 'widget') };
 });
 
 const column = (name: string, label: string) => ({
@@ -153,13 +179,26 @@ const pageWith = (table?: Partial<Resource['table']>) =>
     }) as unknown as SharedPage;
 
 // The page's component takes its props as Inertia's app gives them.
-const on = (page: SharedPage) => (
+const on = (page: SharedPage, header?: ReactNode) => (
     <PageContext value={page}>
         <PanelProvider>
+            {header}
             <Index {...(page.props as unknown as ComponentProps<typeof Index>)} />
         </PanelProvider>
     </PageContext>
 );
+
+// With the actions that the page gives its layout, which Inertia asks for with each answer.
+function withHeader(page: SharedPage) {
+    const [, layout] = Index.layout(page.props as unknown as Parameters<typeof Index.layout>[0]);
+    return on(page, layout.actions);
+}
+
+function takeListRenders() {
+    const { list } = renders;
+    renders.list = 0;
+    return list;
+}
 
 const rowBoxes = () => screen.getAllByRole('checkbox', { name: translations['table.selection.select_row'] });
 
@@ -170,11 +209,57 @@ beforeEach(() => {
 afterEach(() => {
     cleanup();
     takeCommits();
+    takeListRenders();
     vi.restoreAllMocks();
     vi.useRealTimers();
 });
 
 describe("a list's renders", () => {
+    it('are one as a page of rows arrives, and a second for the rest of a long one', async () => {
+        const { unmount } = render(on(pageWith()));
+        await act(() => vi.dynamicImportSettled());
+        expect(takeListRenders()).toBe(1);
+        unmount();
+        const long = Array.from({ length: 21 }, (_, index) => ({ ...posts[0], id: index + 1 }));
+        render(on(reload(pageWith(), recordProps(long))));
+        expect(rowBoxes()).toHaveLength(21);
+        expect(takeListRenders()).toBe(2);
+    });
+
+    it("are none as the tabs' counts arrive, which the tabs show", async () => {
+        const tabs = [
+            { name: 'all', label: 'All' },
+            { name: 'drafts', label: 'Drafts', badgeCount: true },
+        ];
+        const page = pageWith({ tabs } as Partial<Resource['table']>);
+        const { rerender } = render(on(page));
+        await act(() => vi.dynamicImportSettled());
+        expect(screen.getByRole('tab', { name: 'Drafts' }).textContent).toBe('Drafts');
+        takeCommits();
+        takeListRenders();
+        rerender(on(reload(page, { tabCounts: { drafts: 2 } })));
+        expect(screen.getByRole('tab', { name: /^Drafts/ }).textContent).toBe('Drafts2');
+        expect(takeListRenders()).toBe(0);
+        expect(takeCommits()).toEqual(['list']);
+    });
+
+    it('are none as the summaries of every record arrive, which the footer shows', async () => {
+        const words = { ...column('words', 'Words'), summarizers: [{ kind: 'sum' }] };
+        const page = reload(pageWith({ columns: [column('title', 'Title'), words] as unknown as Column[] }), {
+            allSummaries: undefined,
+        });
+        const { rerender } = render(on(page));
+        await act(() => vi.dynamicImportSettled());
+        const footer = () => screen.getByRole('rowheader', { name: 'All posts' }).closest('tr')!;
+        expect(footer().getAttribute('aria-busy')).toBe('true');
+        takeCommits();
+        takeListRenders();
+        rerender(on(reload(page, { allSummaries: { words: { sum: 4200 } } })));
+        expect(within(footer()).getByText('4,200')).toBeTruthy();
+        expect(takeListRenders()).toBe(0);
+        expect(takeCommits()).toEqual(['list']);
+    });
+
     it('are its toolbar alone as the user types a search, which it asks for once the input is still', async () => {
         vi.useFakeTimers();
         render(on(pageWith()));
@@ -192,13 +277,22 @@ describe("a list's renders", () => {
         expect(vi.mocked(router.get).mock.lastCall?.[1]).toMatchObject({ search: 'rust' });
     });
 
-    it("are none as the navigation's badges arrive", async () => {
-        const page = pageWith();
-        const { rerender } = render(on(page));
+    it("are none as the navigation's badges arrive, nor its widgets' and its header's", async () => {
+        const page = reload(pageWith(), {
+            headerWidgets: [{ name: 'overview', component: 'StatsOverviewWidget' }],
+            'widget:overview': { stats: [{ label: 'Drafts', value: 2 }] },
+        });
+        const { rerender } = render(withHeader(page));
         await act(() => vi.dynamicImportSettled());
-        takeCommits();
-        rerender(on(reload(page, { navigationBadges: { '/admin/comments': { label: '3' } } })));
+        expect(screen.getByRole('link', { name: 'New post' })).toBeTruthy();
+        expect(takeCommits()).toEqual(expect.arrayContaining(['list', 'page actions', 'widget']));
+        const answered = reload(page, { navigationBadges: { '/admin/comments': { label: '3' } } });
+        rerender(withHeader(answered));
         expect(takeCommits()).toEqual([]);
+
+        rerender(withHeader(reload(answered, { 'widget:overview': { stats: [{ label: 'Drafts', value: 5 }] } })));
+        expect(screen.getByText('5')).toBeTruthy();
+        expect(takeCommits()).toEqual(['widget']);
     });
 
     it("are the checked row and the selection's bar, and none of the cells", async () => {
@@ -207,9 +301,11 @@ describe("a list's renders", () => {
         fireEvent.click(rowBoxes()[0]);
         await screen.findByRole('region', { name: 'Selected posts' });
         takeCommits();
+        takeListRenders();
         fireEvent.click(rowBoxes()[1]);
         expect(screen.getAllByRole('row', { selected: true })).toHaveLength(2);
         expect(takeCommits()).toEqual(['bar', 'list', 'row 2']);
+        expect(takeListRenders()).toBe(0);
     });
 
     it('are the rows whose record or actions a poll changes', async () => {

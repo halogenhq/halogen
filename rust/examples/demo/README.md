@@ -110,7 +110,7 @@ CI alone commits them, with the other copies that a backend carries:
 | `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json` | `go/lang/en.json` |
 | `rust/examples/demo/resources/lang/halogen` | | `go/examples/demo/resources/lang/halogen` |
 
-To try a change to the components, `packages/core` or `packages/react`, build the copies at the repository's root with Node 24 or later, and rebuild the application. Put the committed copies back before you commit.
+To try a change to the components, `packages/core` or `packages/react`, build the copies at the repository's root with Node 26 or later, and rebuild the application. Put the committed copies back before you commit.
 
 ```sh
 npm ci
@@ -161,7 +161,7 @@ The posts' search tests skip MySQL and MariaDB, whose full-text index reads comm
 
 A queued export starts with a planning job, which the queue's fake holds. A test runs it with `app.job(queue.queued_export_plan::<R, _>())` before it reads the batch.
 
-A pull request runs these tests on PostgreSQL 18. The nightly matrix (`.github/workflows/full.yml`) adds PostgreSQL 15 and 19, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
+A pull request runs these tests on PostgreSQL 19. The nightly matrix (`.github/workflows/full.yml`) adds PostgreSQL 15, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite.
 
 ## Running the browser scenarios
 
@@ -177,16 +177,17 @@ npx playwright install chromium
 export DATABASE_URL=postgres://postgres@127.0.0.1/halogen_e2e
 npx playwright test
 npx playwright test reactivity
-E2E_PORT=8002 npx playwright test
+E2E_PORT=8011 npx playwright test
 npm run trace
 ```
 
 - The run seeds the database once and serves the application on `E2E_PORT`, 8001 by default, with Reverb 2,000 ports above it. `BASE_URL` points it at a server that already runs on a fresh seed, with `SERVER_LOG` naming the file that its stderr goes to.
+- The next port serves the application with `INERTIA_SSR`, beside the Node process that `halogen:ssr` prepares, for `server-rendering.spec.ts` and the trace. That process listens on port 13714, so one run at a time fits on a machine. `BASE_URL` leaves both out.
 - A scenario creates the records that it changes, under names of its own.
 - The setup logs each persona in once, since an authenticator's code works once.
 - Docker serves Playwright's Linux image, on the port 1,000 above, for the screenshots and for WebKit. The baselines are in `conformance/browser/__screenshots__`.
 - `visual.css` hides or masks what depends on the day, such as a date or a monthly figure.
-- `npm run trace` runs `trace.spec.ts` alone, without Docker. It prints what the dashboard, the posts list and a post's form take to load and to use, writes it to `test-results/trace-rust.json` or `trace-go.json`, and fails over a budget of `trace-budgets.ts`.
+- `npm run trace` runs `trace.spec.ts` alone, without Docker. It prints what the dashboard, the posts list and a post's form take to load and to use, rendered by the browser and by the server, writes it to `test-results/trace-rust.json` or `trace-go.json`, and fails over a budget of `trace-budgets.ts`.
 
 Label a pull request `e2e` to run the scenarios and the trace in CI, and `update snapshots` to have CI retake the screenshots that differ and commit them. The nightly matrix runs them on every engine, with WebKit.
 
@@ -320,6 +321,7 @@ Where the magazine uses each feature of Halogen, and why it belongs there. A cha
 | A boolean field that takes only a boolean | A form that sends "on" never publishes a post. Case `writes/toggle-value`. | The posts' toggles | The posts' toggles | [Toggle](../../../docs/rust/forms/toggle.md) |
 | Encrypted second factors under a fixed test key | A seeded copy that an earlier run left still decrypts. | `src/testing.rs` | `tests/tests.go` | [Configure multi-factor authentication](../../../docs/rust/users-and-access/mfa.md) |
 | The readiness route | The deploy sends traffic to a release once its tables, its disk and its queue pass `halogen:doctor`. | `readiness_route()` | `ReadinessRoute()` | [Production checklist](../../../docs/rust/deployment/checklist.md) |
+| Pages that come with their content, rendered on the server | An editor opens a post from a link in the newsroom's mail and reads it before the panel's script has run. The public deployment leaves `INERTIA_SSR` off, as a single container without Node. `server-rendering.spec.ts`, `trace.spec.ts`. | `ssr()` | `SSR()` | [Render pages on the server](../../../docs/rust/deployment/server-rendering.md) |
 | `halogen:doctor` over the magazine's tables and indexes | It flags a writers' list without its index before the archive grows. | `tests/panel/doctor.rs` | `tests/panel/doctor_test.go` | [Check a release with halogen:doctor](../../../docs/rust/deployment/doctor.md) |
 | Maintenance mode that holds the panel during a deploy | A logged-in editor reads the maintenance page while a migration holds the users table. | `tests/panel/maintenance.rs` | T70.42 | [Deploy a panel](../../../docs/rust/deployment/deployment.md) |
 | Security events | Who logged in, who was turned away and who took the archive with them, which the activity log keeps. | `tests/panel/security_events.rs` | `tests/panel/security_events_test.go` | [Server events](../../../docs/rust/reference/events.md) |

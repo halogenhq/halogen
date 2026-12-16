@@ -61,6 +61,7 @@ Choose one owner for the panel root. A home dashboard conflicts with a home URL.
 | `content_security_policy_report_only` | Policy enforced | [Report violations without blocking them](../deployment/csp.md#roll-out-a-stricter-policy) |
 | `session_lock`, `session_lock_wait` | 10 seconds each | [Lock duration and wait](../deployment/deployment.md#run-one-write-of-a-session-at-a-time) of a request that writes the session |
 | `without_session_lock` | Lock on | Allow concurrent writes in a session |
+| `ssr` | Off | [Render the pages on the server](../deployment/server-rendering.md), with a Node process beside the application |
 | `readiness_route` | Off | Expose `/ready` with six requests per minute and `503` during [maintenance](../deployment/deployment.md#hold-the-panels-in-maintenance) |
 | `error_notification` | Catalog text | [Toast for a status](errors.md) |
 | `without_error_notifications` | Toasts on | Delegate failed requests |

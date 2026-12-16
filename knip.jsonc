@@ -21,10 +21,18 @@
         "packages/core": { "includeEntryExports": true },
         "packages/react": {
             // The panel's build names its entries in `vite.config.ts`, where one is a virtual module that Knip can't
-            // read, so the entries are listed here; `cn:tables` reads `cn.config.mjs`, and `pages.test-d.ts` is a file of
-            // types that `tsc` checks.
-            "entry": ["vite.config.ts", "cn.config.mjs", "src/app.tsx", "src/**/*.test-d.ts"],
-            "vite": { "config": ["vite.lib.config.ts", "vite.preview.config.ts"] },
+            // read, so the entries are listed here; `cn:tables` reads `cn.config.mjs`, `ssr.test.tsx` runs
+            // `server-render.mjs` by its path, `vite.ssr.config.ts` aliases the modules that only a browser runs to
+            // `browser-only.ts`, and `pages.test-d.ts` is a file of types that `tsc` checks.
+            "entry": [
+                "vite.config.ts",
+                "cn.config.mjs",
+                "src/app.tsx",
+                "src/lib/browser-only.ts",
+                "src/test/server-render.mjs",
+                "src/**/*.test-d.ts"
+            ],
+            "vite": { "config": ["vite.lib.config.ts", "vite.preview.config.ts", "vite.ssr.config.ts"] },
             // TipTap's docs install the bubble menu's extension beside `@tiptap/react/menus`, which imports it.
             "ignoreDependencies": ["@tiptap/extension-bubble-menu"]
         },
@@ -41,7 +49,7 @@
         // Playwright's configuration needs the `DATABASE_URL` of a run, so Knip reads the specs without it.
         "conformance/browser": {
             "playwright": false,
-            "entry": ["playwright.config.ts", "trace.config.ts", "trace-report.ts", "*.spec.ts", "*.setup.ts"]
+            "entry": ["playwright.config.ts", "trace-report.ts", "*.spec.ts", "*.setup.ts"]
         }
     }
 }

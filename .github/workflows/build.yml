@@ -29,9 +29,9 @@ on:
 
 permissions: {}
 
+# Each run builds main's latest commit, so the newest waiting one stands for those before it.
 concurrency:
   group: build
-  queue: max
 
 jobs:
   build:

@@ -55,7 +55,7 @@ For a different arrangement, [choose a navigation position](navigation.md#choose
 
 ## Understand the first paint
 
-Before scripts run, the server draws the authorized navigation with its icons, the top bar and placeholders for the heading and content. A [custom icon](icons.md#custom-shapes) has a placeholder until your asset module loads. It uses the saved theme and sidebar state. Account pages get a card placeholder. The renderer takes over when its bundle loads.
+Before scripts run, the server draws the authorized navigation with its icons, the top bar and placeholders for the heading and content. A [custom icon](icons.md#custom-shapes) has a placeholder until your asset module loads. It uses the saved theme and sidebar state. Account pages get a card placeholder. The renderer takes over when its bundle loads. A panel with `ssr()` sends [the page itself](../deployment/server-rendering.md) in the shell's place.
 
 The root view links the [messages of the page's locale](../../shared/catalog.md#the-catalogs-module) and, from the bundle's manifest, the code of the panel's pages, each link with the response's CSP nonce. `modulepreload` links, before the bundle's script, let the browser fetch the messages and the visited page with its layout beside the script. `prefetch` links, after it, name what the panel's other pages add, which the browser fetches when it's idle. So the first visit from the login page to the dashboard, or from a list to a record, finds its code in the browser's cache. An error page preloads only the messages and the bundle's own chunks.
 

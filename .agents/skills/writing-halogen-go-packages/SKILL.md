@@ -152,6 +152,16 @@ A locale's messages are an asset that no file holds (`assets.Generated`): `expor
 
 All three answer through `bundle.File`, and `conformance/http/assets/` holds what both editions answer.
 
+### Pages rendered on the server
+
+`Panel.SSR` sends the panel's pages to the application's SSR server where `INERTIA_SSR` is set. The framework asks it inside a response's `Then`, after the panel's middleware has returned, so what stays in the browser says so before the page renders:
+
+- **A panel without `SSR`** calls `inertia.WithoutSSR` in `rootView` (`stack.go`), on every request.
+- **A guest page and a custom page** render with `pages.RenderInBrowser`, whatever the panel asks.
+- **`views/app.html`** paints its shell only where `.SSR` is false, which a failed render leaves it.
+
+`internal/ssr` writes and compares the files of `bootstrap/ssr`, for `halogen:ssr` and for the doctor. `Panel.ServerRendering` gives both what one panel needs: the bundle's `ssr.js`, each locale's messages and the version.
+
 The panel's Inertia version is a hash of the bundle, its stylesheets, its theme and its asset modules.
 
 ## Queued work

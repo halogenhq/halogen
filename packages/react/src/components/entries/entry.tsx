@@ -11,7 +11,7 @@ import {
 } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
 import { type ReactNode } from 'react';
-import { Suspense } from '@/components/suspense';
+import { BrowserSuspense } from '@/components/suspense';
 import { ColorEntryContent } from '@/components/entries/color-entry';
 import { IconEntryContent } from '@/components/entries/icon-entry';
 import { ImageEntryContent } from '@/components/entries/image-entry';
@@ -134,9 +134,9 @@ function EntryContent({ component, value, renderSchema, nested }: Omit<Props, 'u
             return <ColorEntryContent component={component} value={value} />;
         case 'CodeEntry':
             return (
-                <Suspense fallback={<Skeleton aria-hidden className="h-16 w-full" />}>
+                <BrowserSuspense fallback={<Skeleton aria-hidden className="h-16 w-full" />}>
                     <CodeEntryContent component={component} value={value} />
-                </Suspense>
+                </BrowserSuspense>
             );
         case 'RepeatableEntry':
             return (

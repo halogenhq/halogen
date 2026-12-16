@@ -173,6 +173,7 @@ Storage inspection errors count as findings. Check the deployed settings and run
 | Files disk probe fails | Check credentials and permissions to write and delete [working files](files.md). |
 | `without_history_encryption` | Remove the opt-out and use HTTPS. |
 | `allow_public_files_disk` | Choose [private storage](files.md#keep-the-files-disk-private) and remove the opt-out. |
+| `bootstrap/ssr` without this build's pages, with `INERTIA_SSR` on | Run [`halogen:ssr`](server-rendering.md#run-it-with-each-release), then restart its Node process. |
 | Missing notifications table | Migrate [database notifications](../notifications/database.md). |
 | Missing personal access tokens | Apply the token store migration. |
 | Missing saved views | Apply the [saved views](../tables/saved-views.md) migration. |

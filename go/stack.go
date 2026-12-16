@@ -142,6 +142,10 @@ func (p *Panel[U]) stack() web.Stack {
 // tenancy.URL reads how the panel routes its tenants outside a tenant too, as on the page that registers one.
 func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
 	p.rootViewData(r)
+	// INERTIA_SSR is the application's, whose server may render its own pages alone.
+	if !p.ssr {
+		inertia.WithoutSSR(r)
+	}
 
 	ctx := validate.WithChosen(context.WithValue(r.Context(), panelKey{}, requestPanel(p)), chosenIn)
 	ctx = bind.WithTenantUnique(ctx, p.tenantUnique)

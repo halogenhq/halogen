@@ -33,7 +33,7 @@ import {
     PilcrowIcon,
     Redo2Icon,
     RemoveFormattingIcon,
-    SquareSplitHorizontalIcon,
+    SquareAxisVerticalIcon,
     StrikethroughIcon,
     SubscriptIcon,
     SuperscriptIcon,
@@ -236,7 +236,7 @@ export const TOOLS: Record<RichEditorTool, Tool> = {
     ),
     tableToggleHeaderCell: inside(
         inTable,
-        SquareSplitHorizontalIcon,
+        SquareAxisVerticalIcon,
         'forms.fields.editor.table_toggle_header_cell',
         (editor) => focus(editor).toggleHeaderCell().run(),
     ),

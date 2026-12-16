@@ -62,7 +62,7 @@ pub(super) async fn list<U: PanelUser>(
     if partial::takes_shared_alone(request, page) {
         authorize_list(&resource, &user, &TableQuery::default(), None).await?;
         render_hook::enter(HookPage::resource(resource.identity().slug()));
-        return Ok(inertia::render(page, Props::new()).without_ssr().into_response());
+        return Ok(inertia::render(page, Props::new()).into_response());
     }
     let (table, schema_prop) = if partial::takes(request, page, "resource") {
         let answer = list_answer(panel, &user, &*resource).await?;
@@ -205,9 +205,7 @@ pub(super) async fn list<U: PanelUser>(
     };
     let mut props = props.into_iter().chain(widgets).collect::<Props>();
     props.extend(cluster_navigation.unwrap_or(sub_navigation));
-    Ok(inertia::render(PageComponent::ResourcesIndex, props)
-        .without_ssr()
-        .into_response())
+    Ok(inertia::render(PageComponent::ResourcesIndex, props).into_response())
 }
 
 // Listing the records fails with the policy's denial and its message.
@@ -295,9 +293,7 @@ async fn guest_list<U: PanelUser>(
         footerWidgets => Vec::<schema::Widget>::new(),
         simple => resource.identity().is_simple(),
     };
-    Ok(inertia::render(PageComponent::ResourcesIndex, props)
-        .without_ssr()
-        .into_response())
+    Ok(inertia::render(PageComponent::ResourcesIndex, props).into_response())
 }
 
 fn with_current_page(mut query: TableQuery, page: &IndexRecords) -> TableQuery {
@@ -642,7 +638,7 @@ async fn create_page<U: PanelUser>(
         heading => heading,
     };
     props.extend(cluster_navigation.into_iter().flatten());
-    Ok(inertia::render(PageComponent::ResourcesCreate, props).without_ssr())
+    Ok(inertia::render(PageComponent::ResourcesCreate, props))
 }
 
 #[laravel::query]
@@ -767,9 +763,7 @@ async fn guest_record_page<U: PanelUser>(
         .with("relationManagers", Vec::<schema::props::RelationManagerTab>::new())
         .with("headerWidgets", Vec::<schema::Widget>::new())
         .with("footerWidgets", Vec::<schema::Widget>::new());
-    Ok(inertia::render(PageComponent::ResourcesView, props)
-        .without_ssr()
-        .into_response())
+    Ok(inertia::render(PageComponent::ResourcesView, props).into_response())
 }
 
 pub(crate) async fn record_view<U: PanelUser, I: PanelId>(
@@ -1016,8 +1010,7 @@ async fn record_page<U: PanelUser>(
     Ok(inertia::render(
         component,
         props.into_iter().chain(managers).chain(widgets).collect::<Props>(),
-    )
-    .without_ssr())
+    ))
 }
 
 // Read once a request, however many of the page's props ask for it.

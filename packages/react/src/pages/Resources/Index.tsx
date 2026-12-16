@@ -2,9 +2,7 @@ import {
     breadcrumbItems,
     colorClass,
     recordKey,
-    translator,
     type Form,
-    type SharedProps,
     type ResourceRecord,
     type ResourcesIndexProps,
     type WithOnceProps,
@@ -20,7 +18,7 @@ import {
     type LazyStateRows,
 } from '@halogenhq/core/table';
 import { Deferred, Link, router, usePage, WhenVisible } from '@inertiajs/react';
-import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { memo, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { builtinName } from '@/components/actions/builtin-actions';
@@ -34,8 +32,10 @@ import { Button } from '@/components/ui/button';
 import { useAllSummaries } from '@/hooks/use-all-summaries';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/cn';
+import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks, startRecordModal } from '@/lib/page-chunks';
+import { usePanel } from '@/lib/panel-context';
 import type { PageLayout } from '@/types';
 
 type Props = WithOnceProps<ResourcesIndexProps, 'resource'>;
@@ -238,9 +238,42 @@ function CreateInModal({ label }: { label: string }) {
     );
 }
 
-Index.layout = (props: Props & SharedProps): PageLayout => {
-    const { resource, canCreate, headerActions, actionStates, panel, heading, simple } = props;
-    const label = translator(props)('resources.actions.new', { label: resource.modelLabel });
+type PageActionsProps = Pick<Props, 'resource' | 'headerActions' | 'actionStates' | 'canCreate' | 'simple'>;
+
+// Inertia builds the layout's props with each answer, so a memo keeps the actions as they are until their own change.
+const PageActions = memo(function PageActions({
+    resource,
+    headerActions,
+    actionStates,
+    canCreate,
+    simple,
+}: PageActionsProps) {
+    const t = useTranslator();
+    const panel = usePanel();
+    const label = t('resources.actions.new', { label: resource.modelLabel });
+    return (
+        <ResourceHeaderActions
+            resource={resource}
+            actions={headerActions}
+            states={actionStates}
+            primary={
+                canCreate &&
+                (simple ? (
+                    <CreateInModal label={label} />
+                ) : (
+                    <Button
+                        className={cn('h-control', colorClass('primary', 'solid'))}
+                        render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}
+                    >
+                        {label}
+                    </Button>
+                ))
+            }
+        />
+    );
+});
+
+Index.layout = ({ resource, headerActions, actionStates, canCreate, simple, heading }: Props): PageLayout => {
     // A nested resource's list is a page of its parent record, under the parent's list and record, and a resource of a
     // cluster's under the cluster.
     const parents = breadcrumbItems(resource.breadcrumbs);
@@ -252,23 +285,12 @@ Index.layout = (props: Props & SharedProps): PageLayout => {
                 maxContentWidth: resource.maxContentWidth,
                 breadcrumbs: parents.length ? [...parents, { title: resource.navigationLabel }] : undefined,
                 actions: (
-                    <ResourceHeaderActions
+                    <PageActions
                         resource={resource}
-                        actions={headerActions}
-                        states={actionStates}
-                        primary={
-                            canCreate &&
-                            (simple ? (
-                                <CreateInModal label={label} />
-                            ) : (
-                                <Button
-                                    className={cn('h-control', colorClass('primary', 'solid'))}
-                                    render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}
-                                >
-                                    {label}
-                                </Button>
-                            ))
-                        }
+                        headerActions={headerActions}
+                        actionStates={actionStates}
+                        canCreate={canCreate}
+                        simple={simple}
                     />
                 ),
             },

@@ -84,6 +84,8 @@ Write `version.json` from the `VERSION` that `@halogenhq/core` exports, in the b
 
 Paths are served under `/vendor/halogen-{id}/`. An application's module resolves the runtime through the import map. Keep code splitting through dynamic imports, so that a chart, an editor or an extension doesn't make the shell load every feature.
 
+To let a panel render its pages on the server, build [`ssr.js`](renderer-contract.md#render-on-the-server) from the same components in a second build, with every package inlined.
+
 Import core's preset, tokens and fonts. Keep the request's CSP nonce on styles and scripts created at run time. Export the theme's stylesheet from the npm package.
 
 ## Provide the generator templates

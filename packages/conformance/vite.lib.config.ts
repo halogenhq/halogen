@@ -1,4 +1,4 @@
-import dts from 'unplugin-dts/vite';
+import { dts } from 'rolldown-plugin-dts';
 import { defineConfig } from 'vite';
 import pkg from './package.json' with { type: 'json' };
 
@@ -11,17 +11,13 @@ const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.depen
 
 export default defineConfig({
     publicDir: false,
-    plugins: [
-        dts({
-            tsconfigPath: './tsconfig.json',
-            entryRoot: '.',
-            include: ['src', 'elements'],
-            exclude: ['src/**/*.test.*'],
-        }),
-    ],
+    plugins: [dts({ cwd: import.meta.dirname })],
+    // The declarations, which Oxc would strip. The option replaces Vite's own list, which is of JavaScript files.
+    oxc: { exclude: [/\.js$/, /\.d\.ts$/] },
     build: {
         outDir: 'dist',
         emptyOutDir: true,
+        minify: false,
         lib: {
             entry: {
                 index: 'src/index.ts',

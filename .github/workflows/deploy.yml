@@ -12,9 +12,9 @@ on:
 
 permissions: {}
 
+# Each run deploys main's latest commit, so the newest waiting one stands for those before it.
 concurrency:
   group: deploy
-  queue: max
 
 jobs:
   deploy:

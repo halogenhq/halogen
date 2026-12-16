@@ -44,7 +44,10 @@ func listening() (*queryLog, laraveltest.Option) {
 func (l *queryLog) take() []string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	taken := slices.DeleteFunc(l.sql, func(sql string) bool { return !strings.HasPrefix(sql, "select") || reads(sql, "publications") })
+	// PostgreSQL's and MySQL's unions open with a parenthesis.
+	taken := slices.DeleteFunc(l.sql, func(sql string) bool {
+		return !strings.HasPrefix(strings.TrimPrefix(sql, "("), "select") || reads(sql, "publications")
+	})
 	l.sql = nil
 
 	return taken

@@ -4,10 +4,8 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
-	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -358,19 +356,15 @@ func (p *Panel[U]) localeRoute(route *routing.Router) *routing.Route {
 
 // The panel's path holds no tenant, so every tenant's pages, and those on a tenant's own domain, load the same module.
 func (p *Panel[U]) catalogURL(ctx context.Context) string {
-	locale := i18n.Locale(ctx)
-
-	return p.path + "/lang/" + locale + ".js?id=" + p.languages.modules[locale].Hash()
+	return p.catalogURLOf(i18n.Locale(ctx))
 }
 
-func (p *Panel[U]) showCatalog(r *web.Request) *web.Response {
-	locale, ok := strings.CutSuffix(r.PathValue("file"), ".js")
-	module, known := p.languages.modules[locale]
-	if !ok || !known {
-		return web.Abort(http.StatusNotFound)
-	}
+func (p *Panel[U]) catalogURLOf(locale string) string {
+	return p.catalogPath(locale) + "?id=" + p.languages.modules[locale].Hash()
+}
 
-	return module.Serve(r)
+func (p *Panel[U]) catalogPath(locale string) string {
+	return p.path + "/lang/" + locale + ".js"
 }
 
 func (p *Panel[U]) trans(ctx context.Context, key string, replace map[string]string) string {

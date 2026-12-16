@@ -42,9 +42,11 @@ mod project;
 mod prune;
 #[cfg(all(test, feature = "generators"))]
 mod scratch;
+mod ssr;
 #[cfg(feature = "generators")]
 mod stub;
 mod up;
 
 pub(crate) use doctor::PanelDoctor;
 pub(crate) use prune::PanelFiles;
+pub(crate) use ssr::PanelSsr;

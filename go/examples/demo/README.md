@@ -62,7 +62,7 @@ With another `DATABASE_URL`, such as `postgres://postgres@127.0.0.1/halogen_demo
 - `tests/posts`, `comments`, `events`, `audience`, `staff`, `panel` and `tenancy` follow the magazine's desks.
 - `tests/plugins`, `tests/console`, `tests/comments/fields_test.go` and the domain, billing, prefix and pivot tests of `tests/tenancy` hold fixtures for what the magazine has [no use for](../../../rust/examples/demo/README.md#not-placed).
 
-A pull request runs them on SQLite and on PostgreSQL 18, and the nightly matrix (`.github/workflows/full.yml`) on every engine. `HALOGEN_BACKEND=go` runs [the browser scenarios](../../../rust/examples/demo/README.md#running-the-browser-scenarios) against this application, which `go build` makes.
+A pull request runs them on SQLite and on PostgreSQL 19, and the nightly matrix (`.github/workflows/full.yml`) on every engine. `HALOGEN_BACKEND=go` runs [the browser scenarios](../../../rust/examples/demo/README.md#running-the-browser-scenarios) against this application, which `go build` makes.
 
 ## Running the benchmark
 

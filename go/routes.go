@@ -33,9 +33,14 @@ func (p *Panel[U]) routes(route *routing.Router) {
 	// The messages are the same for everyone, so the route has no session
 	// and none of its cookies. A tenant's page asks for them on the host that
 	// it answers on.
-	route.Get(p.path+"/lang/{file}", p.showCatalog).Name("halogen." + p.id + ".lang")
-	if p.tenancy != nil && p.tenantOptions.domain != "" {
-		route.Domain(p.tenantOptions.domain).Get(p.path+"/lang/{file}", p.showCatalog)
+	// Each is a route without a wildcard, which a ServeMux refuses beside one
+	// that starts with {tenant}.
+	for _, locale := range p.languages.translator.Locales() {
+		catalog := p.languages.modules[locale]
+		route.Get(p.catalogPath(locale), catalog.Serve).Name("halogen." + p.id + ".lang." + locale)
+		if p.tenancy != nil && p.tenantOptions.domain != "" {
+			route.Domain(p.tenantOptions.domain).Get(p.catalogPath(locale), catalog.Serve)
+		}
 	}
 	// The browser fetches the manifest without the user's cookies.
 	route.Get(p.path+"/manifest.webmanifest", p.showManifest).Name("halogen." + p.id + ".manifest")

@@ -19,7 +19,7 @@ An icon is a string: a Lucide kebab-case name or a registered custom name prefix
 }
 ```
 
-The contract enumerates Lucide names from release `1.85.0`. `LucideIcon` is that finite set, not arbitrary SVG or a component name. The release is recorded as `LucideVersion` in `icons.schema.json`; core exposes `LUCIDE_VERSION` for renderer checks.
+The contract enumerates Lucide names from release `1.89.0`. `LucideIcon` is that finite set, not arbitrary SVG or a component name. The release is recorded as `LucideVersion` in `icons.schema.json`; core exposes `LUCIDE_VERSION` for renderer checks.
 
 A custom value matches `custom:[a-z0-9]+(-[a-z0-9]+)*`. An absent optional icon leaves the component's normal presentation. `null` is valid only where the containing property explicitly allows it.
 

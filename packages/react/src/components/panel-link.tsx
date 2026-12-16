@@ -8,6 +8,10 @@ import { useAuth, usePanel } from '@/lib/panel-context';
 export function PanelLink({ href, ...props }: Omit<InertiaLinkProps, 'href'> & { href: string }) {
     const auth = useAuth();
     const panel = usePanel();
-    const url = useSyncExternalStore(subscribeToRememberedQueries, () => rememberedUrl({ auth, panel }, href));
+    const url = useSyncExternalStore(
+        subscribeToRememberedQueries,
+        () => rememberedUrl({ auth, panel }, href),
+        () => href,
+    );
     return <Link {...props} href={url} />;
 }

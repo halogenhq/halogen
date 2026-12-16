@@ -20,7 +20,7 @@ Build the application with the driver and optional features your deployment uses
 cargo build --release
 ```
 
-`halogen-react` embeds the renderer bundle and serves it under `/vendor/halogen-react/`. The panel needs no separate renderer build or Node process. Build your own frontend, themes and asset modules according to their instructions.
+`halogen-react` embeds the renderer bundle and serves it under `/vendor/halogen-react/`. The panel needs no separate renderer build, and no Node process unless it [renders its pages on the server](server-rendering.md). Build your own frontend, themes and asset modules according to their instructions.
 
 ## Put the files beside it
 
@@ -132,6 +132,8 @@ Run the release commands from the application directory or set `APP_BASE_PATH`. 
 ./halogen-shop halogen:up
 ```
 
+For a panel that renders on the server, run `./halogen-shop halogen:ssr` next and restart its Node process, before the application.
+
 Start or restart the application with the release binary.
 
 ```shell
@@ -144,7 +146,7 @@ Use `/up` for frequent liveness checks. The optional [readiness route](doctor.md
 
 ## Run what the panel needs beside the server
 
-Supervise [workers and scheduled tasks](workers.md). Workers deliver mail, actions, exports, imports, notifications and broadcasts. Run the scheduler every minute and register pruning. For live updates, provide a [Reverb service](realtime.md) reachable by browsers.
+Supervise [workers and scheduled tasks](workers.md). Workers deliver mail, actions, exports, imports, notifications and broadcasts. Run the scheduler every minute and register pruning. For live updates, provide a [Reverb service](realtime.md) reachable by browsers. For pages rendered on the server, keep the [Node process](server-rendering.md#run-it-with-each-release) running on each host.
 
 ## Serve panels on their own hosts
 

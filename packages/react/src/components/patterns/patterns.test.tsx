@@ -69,6 +69,44 @@ describe('Toolbar', () => {
         expect(screen.getByRole('button', { name: 'More' }).closest('[data-overflow]')).toBeNull();
     });
 
+    // Each measure lays the page out, and a toolbar renders with every answer that its page shows.
+    it('measures its row as a control changes its width or leaves, and not as it renders', () => {
+        let resized = () => {};
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(callback: () => void) {
+                    resized = callback;
+                }
+                observe() {}
+                unobserve() {}
+                disconnect() {}
+            },
+        );
+        let width = 40;
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(140);
+        const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+            this: HTMLElement,
+        ) {
+            return { width: this.hasAttribute('data-toolbar-more') ? 30 : width } as DOMRect;
+        });
+        try {
+            const { rerender } = render(<Toolbar items={items} label="Post actions" />);
+            expect(outOfRow()).toEqual([false, false, false]);
+            measure.mockClear();
+            rerender(<Toolbar items={items.map((item) => ({ ...item }))} label="Post actions" />);
+            expect(measure).not.toHaveBeenCalled();
+
+            width = 60;
+            act(() => resized());
+            expect(outOfRow()).toEqual([false, true, true]);
+            rerender(<Toolbar items={items.slice(1)} label="Post actions" />);
+            expect(outOfRow()).toEqual([false, false]);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     // P72 audit 3: the "More" button is as high as the band of controls it ends.
     it('sizes its "More" button by the control height', () => {
         render(<Toolbar items={items} label="Post actions" />);

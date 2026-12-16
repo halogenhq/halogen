@@ -111,6 +111,9 @@ jobs:
         run: npm test
       - if: ${{ !cancelled() }}
         run: npm run size --workspace @halogenhq/react
+      # The library that npm publishes, which no other job reads.
+      - if: ${{ !cancelled() }}
+        run: npm run build:lib --workspace @halogenhq/react
 
   rust-lint:
     needs: changes
@@ -171,16 +174,16 @@ jobs:
           - name: the crates
             packages: -p halogen -p halogen-macros -p halogen-schema -p halogen-react -p halogen-redirects
             doc: true
-            postgres: postgres:18
+            postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
           - name: Shop and its docs samples
             packages: -p halogen-shop
             docs: true
-            postgres: postgres:18
+            postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
           - name: The Forge on PostgreSQL
             packages: -p halogen-demo
-            postgres: postgres:18
+            postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
     services:
       postgres:
@@ -274,8 +277,8 @@ jobs:
         include:
           - name: SQLite
             url: 'sqlite::memory:'
-          - name: PostgreSQL 18
-            postgres: postgres:18
+          - name: PostgreSQL 19
+            postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
     services:
       postgres:

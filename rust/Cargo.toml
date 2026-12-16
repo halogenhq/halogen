@@ -51,7 +51,7 @@ keywords = ["admin", "admin-panel", "dashboard", "crud", "laravel"]
 categories = ["web-programming"]
 
 [workspace.dependencies]
-halogen-schema = { path = "halogen-schema", version = "0.3.0" }
+halogen-schema = { path = "halogen-schema", version = "=0.3.0" }
 laravel-rust = "0.3.0"
 base64 = "0.23.1"
 # Validates JSON against Halogen's contract: halogen-schema's tests, and `halogen::testing` with `contract-checks`.
@@ -81,6 +81,7 @@ match_bool = "warn"
 inherits = "dev"
 debug = false
 
-# laravel-rust's library is `laravel`, the name its code imports.
+# The names that the code imports these packages' libraries by.
 [workspace.metadata.cargo-machete.renamed]
+inertia-laravel-rust = "inertia"
 laravel-rust = "laravel"

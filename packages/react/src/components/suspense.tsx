@@ -1,4 +1,5 @@
 import { Suspense as ReactSuspense, useLayoutEffect, type SuspenseProps } from 'react';
+import { useIsHydrated } from '@/hooks/use-hydrated';
 
 let loading = 0;
 let loaded: (() => void)[] = [];
@@ -29,6 +30,18 @@ export function Suspense({ fallback, ...props }: SuspenseProps) {
             }
             {...props}
         />
+    );
+}
+
+// For what only a browser draws, such as an editor: the server's page holds `fallback` in its place, and loads none of
+// its code.
+export function BrowserSuspense({ fallback, ...props }: SuspenseProps) {
+    if (useIsHydrated()) return <Suspense fallback={fallback} {...props} />;
+    return (
+        <>
+            {fallback}
+            <Loading />
+        </>
     );
 }
 

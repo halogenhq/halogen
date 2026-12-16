@@ -92,10 +92,14 @@ func (r *Resource[M, U]) summarizeGroups(ctx context.Context, list *bind.Table, 
 	if err != nil {
 		return err
 	}
-	names := append(slices.Sorted(maps.Keys(list.Summaries)), column+" as "+groupValue)
+	names := slices.Sorted(maps.Keys(list.Summaries))
+	if !slices.Contains(names, column) {
+		names = append(names, column)
+	}
 	grouped := groupedRows{
 		rows:      matching.Reorder().Select(names...),
 		blank:     matching.WhereNull(column).Reorder().Select(names...),
+		column:    column,
 		samples:   db.Table(bind.TableOf(reflect.TypeFor[M]())).Select(r.keyColumn+" as "+groupKey, column+" as "+groupValue),
 		keyColumn: r.keyColumn,
 		keys:      make([]any, len(groups)),
@@ -140,13 +144,15 @@ func summarize(ctx context.Context, rows *db.Query, summaries map[string][]bind.
 	return totals.read(row)
 }
 
-// The records that a list matches, with the value of their group. The page's
+// The records that a list matches, with the column they group by. The page's
 // groups join them by the value that a record of each holds in the database,
 // so that the engine compares the values as it groups them and none is read
 // here to tell the groups apart.
 type groupedRows struct {
 	// The records that have a value, or may, and those without one.
 	rows, blank *db.Query
+	// The column of rows that holds the value.
+	column string
 	// The key and the value of the records of the list's table.
 	samples   *db.Query
 	keyColumn string
@@ -169,7 +175,7 @@ func (g groupedRows) summarize(ctx context.Context, summaries map[string][]bind.
 		return joined.Select(groupsAlias + "." + groupKey).SelectRaw(strings.Join(totals.selections, ", ")).GroupBy(groupsAlias + "." + groupKey)
 	}
 	ofValues := selected(db.TableSub(g.rows, rowsAlias).
-		JoinSub(g.samples.WhereIn(g.keyColumn, valued), groupsAlias, groupsAlias+"."+groupValue, "=", rowsAlias+"."+groupValue))
+		JoinSub(g.samples.WhereIn(g.keyColumn, valued), groupsAlias, groupsAlias+"."+groupValue, "=", rowsAlias+"."+g.column))
 	ofNone := selected(db.TableSub(g.blank, rowsAlias).
 		JoinSubOn(g.samples.WhereIn(g.keyColumn, blank), groupsAlias, func(q *db.Query) *db.Query {
 			return q.WhereNull(groupsAlias + "." + groupValue)

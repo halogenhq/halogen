@@ -200,9 +200,10 @@ export function useListTable({
         withoutSelection,
     );
 
-    // A long page shows its first rows at once, and the rest in a render of their own that doesn't hold the first paint.
-    const settled = useDeferredValue(true, false);
     const rows = table.getRowModel().rows;
+    // A long page shows its first rows at once, and the rest in a render of their own that doesn't hold the first paint.
+    // React renders again after any initial value, so a short page has none.
+    const settled = useDeferredValue(true, rows.length > EAGER_ROWS ? false : undefined);
     // A client-side table's pages count the records that its search in the browser leaves, which its rows are.
     const paged = useMemo(
         () =>

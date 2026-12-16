@@ -18,6 +18,7 @@ Run the panel's commands through the application's console: `laravel <command>`,
 | Set up the panel and its first account | [`halogen:install`](#halogeninstall), [`make:halogen-user`](#makehalogen-user) |
 | Generate a resource and related code | [`make:halogen-resource`](#makehalogen-resource) and the generators below |
 | Inspect a release or remove expired data | [`halogen:doctor`](#halogendoctor), [`halogen:prune`](#halogenprune) |
+| Write the files that render pages on the server | [`halogen:ssr`](#halogenssr) |
 | Hold traffic during a release | [The load balancer](#halogendown), with no command |
 
 ## The flags every generator shares
@@ -37,7 +38,7 @@ A generator writes into the package of the panel that `--dir` names, `admin` by 
 
 The installer writes the admin panel in `admin/panel.go` and its boot test in `admin/panel_test.go`, each once. The panel's access rule admits users only in the `local` and `testing` environments, and the test's `TestThePanelBoots` runs `halogentest.AssertPanelBoots`.
 
-Each storage flag writes the store's value in the panel's package and its table's migration. The installer then prints the setter that gives the panel the store and the line that adds the migration to `migrations.All`.
+Each storage flag writes the store's value in the panel's package and its table's migration. The installer then prints the setter that gives the panel the store and the line that adds the migration to `migrations.All`. Run `go mod tidy` after it, which adds the modules that the generated tests import.
 
 ```shell
 laravel halogen:install --renderer halogenhq.dev/halogen/react
@@ -74,7 +75,7 @@ laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --ver
 
 `make:halogen-resource`
 
-The command writes a resource over a model of the `models` package and prints the line that registers it on the panel. With `--generate`, the form's fields and the table's columns follow the model's fields and its table in the database, and each has-many and belongs-to-many relation gets a relation manager.
+The command writes a resource over a model of the `models` package and prints the line that registers it on the panel. With `--generate`, the form's fields and the table's columns follow the model's fields and its table in the database, and each has-many and belongs-to-many relation gets a relation manager. The command leaves out a password and the columns that the model keeps out of JSON with `json:"-"`, and names them as it does.
 
 ```shell
 laravel make:halogen-resource Product --generate
@@ -311,6 +312,18 @@ laravel halogen:prune
 | Activity entries | Older than `ActivityLogRetention`; kept when it is unset |
 | Record discussions | Their record was deleted |
 | Collaborative drafts | Idle beyond `CollaborationDraftRetention`, 30 days by default |
+
+## Server rendering [#halogenssr]
+
+`halogen:ssr`
+
+The command writes to `bootstrap/ssr` what renders the pages of each listed panel that calls `SSR`: `halogen.js` from the renderer, `halogen.json` with the panels' messages and asset versions, and `app.js`, which Node runs. An `app.js` that the application wrote stays as it is. Run it on each deploy, after the application's frontend builds.
+
+```shell
+laravel halogen:ssr
+```
+
+It fails when no listed panel calls `SSR`, and when two that do have different renderers, since the application has one server. [Render pages on the server](../deployment/server-rendering.md) covers the process it prepares.
 
 ## Maintenance at the load balancer [#halogendown]
 

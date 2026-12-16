@@ -1,7 +1,8 @@
 import { iconNode, type IconAlias, type Icon as IconName } from '@halogenhq/core';
 import { registeredIcon, type IconNode } from '@halogenhq/core/registry';
 import { Icon as NodeIcon, type LucideIcon, type LucideIconNode, type LucideProps } from 'lucide-react';
-import { Loading, Suspense } from '@/components/suspense';
+import { BrowserSuspense, Loading } from '@/components/suspense';
+import { useIsHydrated } from '@/hooks/use-hydrated';
 import { lazyExport } from '@/lib/lazy';
 import { usePanel } from '@/lib/panel-context';
 
@@ -35,22 +36,25 @@ function LoadingPlaceholder() {
 // A lucide icon is drawn from the server's drawing, and a host's as lucide draws its own, with its place empty when no
 // asset module registers it.
 export function Icon({ name, ...props }: LucideProps & { name: IconName }) {
-    if (name.startsWith(CUSTOM)) {
-        const node = registeredIcon(name.slice(CUSTOM.length));
-        return node ? <NodeIcon iconNode={keyed(node)} aria-hidden="true" {...props} /> : <Placeholder />;
-    }
+    if (name.startsWith(CUSTOM)) return <HostIcon name={name.slice(CUSTOM.length)} {...props} />;
     const node = iconNode(name);
     // Lucide takes the name for the class that its own components have.
     if (node) return <NodeIcon icon={{ name, node: keyed(node) }} {...props} />;
     return (
-        <Suspense fallback={<Placeholder />}>
+        <BrowserSuspense fallback={<Placeholder />}>
             <DynamicIcon
                 name={name as Exclude<IconName, `custom:${string}`>}
                 fallback={LoadingPlaceholder}
                 {...props}
             />
-        </Suspense>
+        </BrowserSuspense>
     );
+}
+
+// The server runs no asset module, so the browser draws its icons.
+function HostIcon({ name, ...props }: LucideProps & { name: string }) {
+    const node = useIsHydrated() ? registeredIcon(name) : undefined;
+    return node ? <NodeIcon iconNode={keyed(node)} aria-hidden="true" {...props} /> : <Placeholder />;
 }
 
 // The icon that the panel's `icons` gives the place, or `fallback`.

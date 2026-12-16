@@ -1,6 +1,7 @@
-import { readJson, userStorageKey, writeJson } from '@halogenhq/core';
+import { readJson, resolveUrl, userStorageKey, writeJson } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import { useBrowserState } from '@/hooks/use-hydrated';
 import { useIsVisiting } from '@/lib/writes';
 
 type Options = {
@@ -22,11 +23,14 @@ export function useQueryKey(
     const storageKey = useRememberedKey(remember);
     const { url } = usePage();
     const first = fallback && keys.includes(fallback) ? fallback : keys[0];
-    const [open, setOpen] = useState(() => {
-        const key = new URL(url ?? window.location.href, window.location.origin).searchParams.get(name);
-        const stored = storageKey && readJson(storageKey, 'text');
+    const opens = (stored: string | null) => {
+        const key = resolveUrl(url ?? '').searchParams.get(name);
         return [key, stored].find((candidate) => candidate != null && keys.includes(candidate)) ?? first;
-    });
+    };
+    const [open, setOpen] = useBrowserState(
+        () => opens(null),
+        () => opens(storageKey && readJson(storageKey, 'text')),
+    );
     // A key that is gone, such as a tab whose fields a condition now hides, falls back to the first.
     const current = keys.includes(open) ? open : first;
     const visiting = useIsVisiting();

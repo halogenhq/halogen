@@ -8,7 +8,6 @@ import (
 	"reflect"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/inertia"
 	"go.laravel.com/mail"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
@@ -103,7 +102,7 @@ func (p *Panel[U]) showEmailVerificationPrompt(r *web.Request) *web.Response {
 	}
 	verifiable, _ := any(*user).(auth.MustVerifyEmail)
 
-	return inertia.RenderPage(pages.AuthEmailVerificationPrompt{Email: verifiable.EmailForVerification()})
+	return pages.RenderInBrowser(r, pages.AuthEmailVerificationPrompt{Email: verifiable.EmailForVerification()})
 }
 
 func (p *Panel[U]) resendVerificationLink(r *web.Request) *web.Response {

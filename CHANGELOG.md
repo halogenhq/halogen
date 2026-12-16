@@ -26,14 +26,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `@halogenhq/core` exports `loadCatalog`, which a renderer waits for before it draws a page, `registerCatalog`, which gives a test its messages, and `directionOf`.
 - `@halogenhq/core` exports `rememberedQuery`, `rememberQuery`, `rememberedUrl` and `subscribeToRememberedQueries`, and `@halogenhq/core/table` `arrivalQuery` and `opensDefaultView`.
 - The renderer's bundle holds `licenses.md`, the licenses of the packages that its scripts hold.
+- `Panel::ssr` in Rust and `Panel.SSR` in Go render the panel's pages on the server where the application sets `INERTIA_SSR`, so that a page's first document holds its rows and fields. It takes a Node process beside the application, and it's off by default.
+- `halogen:ssr` writes what that process runs to `bootstrap/ssr`, and `halogen:doctor` reports files of another build.
+- A renderer's bundle can hold `ssr.js`, which renders its pages on Node. The React renderer ships one.
+- `@halogenhq/core` exports `pageAddress` and `resolveUrl`, which read the page's address and resolve a URL against it in the browser and on a server.
 
 ### Changed
 
 - **Breaking:** the `translations` prop is gone. The panel serves each locale's messages as a module at `{panel}/lang/{locale}.js`, compressed once and immutable at its content hash, and `panel.catalogUrl` names it. Read a message with `useTranslator()` of `@halogenhq/react` or `translator(props)` of `@halogenhq/core`, which takes `panel` alone, in place of `props.translations`.
 - **Breaking:** `lang` is one of the panel's own path segments, so no resource or page can take it as its slug.
 - **Breaking:** Go's `i18n.Translator` has no `Version`.
+- **Breaking:** the npm packages, and the Node process of server rendering, require Node 26.
+- Each entry of the npm packages has one declaration file, checked with TypeScript 7. `@halogenhq/conformance`'s are at the root of `dist`.
 - A form's draft is kept when typing pauses, before a visit and when the page becomes hidden, where each keystroke wrote it.
 - A list renders a row, with the host's columns in it, when its record, its actions or its columns change, and not with every response.
+- A list page draws its table once as it opens. The tabs' counts, the summaries of every record and a widget's data each draw what shows them, and the navigation's badges draw no widget, where each answer drew the page's charts again.
 - The React renderer's bundle is cut by page, so a page's first load fetches a few chunks where it fetched over a hundred. A page's layout loads beside it, its controls, charts and tables as it resolves, and an action's dialog from pointer down or focus.
 - `className` on a primitive of `@halogenhq/react` replaces the primitive's own class when it has one of the preset's names, as `h-control` does `h-8`.
 - The renderer's files have a weak `ETag` and `Vary: Accept-Encoding`, and a conditional request gets a 304 in both editions.
@@ -67,6 +74,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - One query counts the tabs with a badge, in place of one for each. `ResourceReads::tab_counts` takes the tabs, in place of `count`.
 - One query sums every group of a page, in place of one for each.
 - The list page's `summaries` is two props: `pageSummaries`, which comes with the records, and `allSummaries`, a deferred prop for which neither the records nor the tabs' counts wait. `IndexRecords::page_summaries` and `ResourceReads::summaries` take the place of `IndexRecords::summaries`.
+- **Breaking:** the icons are Lucide 1.89.0's. `navigation-2` and `navigation-2-off` are `navigation-vertical` and `navigation-vertical-off`, `square-split-horizontal` is `square-axis-vertical`, and `square-split-vertical` is `square-axis-horizontal`, in the constants' names too. Sixteen icons are added, `grid-lines` and `search-sparkles` among them.
 - A sort by a nullable column orders by the column alone where the engine's own order puts the missing values where the list wants them, so an index on the column serves it.
 - A request asks the policies once what its user sees of a resource, and the list, its counts, its exports, its actions, the HTTP API and MCP read that answer. The browser keeps a resource's schema under a hash of the answer and of what the resource declares, and the panel builds the schema only for a browser that lacks it.
 - A reload of the bell, or of other props that every page shares, resolves none of the list.
@@ -92,6 +100,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The shortcut of a row action runs on the card that has the focus, where it ran on the last card of the list.
 - Precognition of a field in a repeater's item or a builder's block, as a wizard inside the item sends for its step, gets that field's errors. Go answered that any value was valid, and Rust left out the errors of a list and of a relationship select in the item.
 - Go: a grouped list keeps its groups together while a full-text search ranks it.
+- Go: a panel's pages stay out of the application's own SSR server, which `INERTIA_SSR` sent them to.
+- Go: `make:halogen-resource --generate` and `make:halogen-exporter --generate` leave out a password and the columns that the model keeps out of JSON. With them the panel of a new application didn't boot.
+- Go: `halogen:install` says to run `go mod tidy`, without which the generated tests didn't compile.
 - Go: a save of a record whose title a function words, and that has neither a version column nor `updated_at`, conflicts with another save alone, where every save conflicted.
 
 ## [0.4.0] - 2026-12-16
