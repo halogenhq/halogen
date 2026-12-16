@@ -14,8 +14,8 @@ use serde_json::{Map, Value, json};
 use super::{Capability, RecordStore, StoreUse, Stored, record_key, store_problems};
 use crate::action::queued::TimeBudget;
 use crate::action::{
-    ActionGroup, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkOutcome, DeleteAction,
-    DeleteBulkAction, EditAction, RecordAction, RecordOutcome, Relationships, ViewAction,
+    ActionGroup, ActionName, ActionResult, Actions, ActionsSpec, BulkActions, BulkActionsSpec, BulkOutcome,
+    DeleteAction, DeleteBulkAction, EditAction, RecordAction, RecordOutcome, Relationships, ViewAction,
 };
 use crate::activity_log::{ActivityReach, key_text};
 use crate::cluster::ClusterInfo;
@@ -32,9 +32,10 @@ use crate::resource::decisions::{ReadRecord, reading};
 use crate::resource::engine::actions::sent_keys;
 use crate::resource::engine::finders::record_object;
 use crate::resource::{
-    Abilities, BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Labels, ModelQuery, Narrowing, PageHeaders,
-    RecordOptions, Revisions, SavedRecord, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery,
-    Update, decode_key, edit_attributes, index_attributes, version_token,
+    Abilities, BoxFuture, ErasedRecord, ExposedActions, ExposedSchema, Exposure, FormRecord, IndexRecords, Labels,
+    ModelQuery, Narrowing, PageHeaders, RecordOptions, Revisions, SavedRecord, SchemaAnswer, TableActions,
+    TableActionsAccess, TableAnswer, TableQuery, Update, decode_key, edit_attributes, exposed_schema, index_attributes,
+    version_token,
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
@@ -146,6 +147,10 @@ pub struct StoreDeclaration<R: StoreResource> {
     pub cluster: Option<ClusterInfo>,
     /// The pages that the resource has besides its list.
     pub pages: StorePages,
+    /// What the resource opens to the panel's MCP server, which its `fn mcp` declares.
+    pub mcp: Exposure,
+    /// What the resource opens to the panel's HTTP API, which its `fn api` declares.
+    pub api: Exposure,
 }
 
 impl<R: StoreResource> std::fmt::Debug for StoreDeclaration<R> {
@@ -265,6 +270,7 @@ impl<R: StoreResource> StoreParts<R> {
                 || !self.toolbar_actions.to_schema().is_empty(),
         };
         problems.extend(store_problems::<R::User, R::Store>(name, uses, &self.declaration.table));
+        problems.extend(self.exposure_problems());
         for field in self.declaration.form.fields() {
             if field.is_unique() {
                 problems.push(format!(
@@ -311,6 +317,49 @@ impl<R: StoreResource> StoreParts<R> {
             ));
         }
         problems.extend(table.list_problems(name));
+        problems
+    }
+
+    // An interface runs what the pages run, so it opens nothing that they don't.
+    fn exposure_problems(&self) -> Vec<String> {
+        let name = self.declaration.name;
+        let record_lists = [&self.record_actions, &self.edit_actions, &self.view_actions];
+        let mut problems = Vec::new();
+        for (hook, exposure) in [("mcp", &self.declaration.mcp), ("api", &self.declaration.api)] {
+            for &action in exposure.actions() {
+                let runs = record_lists
+                    .iter()
+                    .any(|actions| actions.find(action).is_ok() || actions.find_record_less(action).is_ok())
+                    || self.toolbar_actions.find_record_less(action).is_ok();
+                if !runs {
+                    problems.push(format!(
+                        "{name}'s `{hook}` opens the action `{action}`, which the resource doesn't run: show it in \
+                         `record_actions`, a page's header actions or `toolbar_actions`"
+                    ));
+                }
+            }
+            let delete = <DeleteAction as ActionName>::NAME;
+            if exposure.deletes && !record_lists.iter().any(|actions| actions.find(delete).is_ok()) {
+                problems.push(format!(
+                    "{name}'s `{hook}` opens deleting a record, which the resource doesn't run: show `DeleteAction` in \
+                     `record_actions` or a record page's header actions"
+                ));
+            }
+            for &action in exposure.bulk_actions() {
+                if self.toolbar_actions.find(action).is_err() {
+                    problems.push(format!(
+                        "{name}'s `{hook}` opens the bulk action `{action}`, which the resource doesn't run: show it in \
+                         `toolbar_actions`"
+                    ));
+                }
+            }
+            for &relation in exposure.relation_managers() {
+                problems.push(format!(
+                    "{name}'s `{hook}` opens the relation manager of `{relation}`, which a resource over a record store \
+                     doesn't have"
+                ));
+            }
+        }
         problems
     }
 
@@ -997,14 +1046,34 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
         &[]
     }
 
-    // D49: an AI client reads what the user may read, unless the resource closes it.
     fn mcp_access(&self) -> &Exposure {
-        static READ: Exposure = Exposure::read();
-        &READ
+        &self.parts().declaration.mcp
+    }
+
+    fn api_access(&self) -> &Exposure {
+        &self.parts().declaration.api
+    }
+
+    fn exposed_schema<'a>(&'a self, user: &'a R::User, exposure: &'a Exposure) -> BoxFuture<'a, ExposedSchema> {
+        Box::pin(async move {
+            let parts = self.parts();
+            let records = [&parts.record_actions, &parts.edit_actions, &parts.view_actions];
+            let actions = ExposedActions {
+                records: &records,
+                toolbar: &parts.toolbar_actions,
+            };
+            let access = form_access(self, parts.form(), user).await?;
+            let table = table_for(parts.table(), Some(user)).await?;
+            exposed_schema(parts.form(), &access, &table, actions, user, exposure).await
+        })
     }
 }
 
 impl<R: StoreResource> ResourceReads<R::User> for R {
+    fn record_attributes(&self, record: &ErasedRecord<'_>, names: &[&str]) -> laravel::Result<Map<String, Value>> {
+        attributes_of(record.downcast_ref::<R::Model>()?, names, Map::new())
+    }
+
     fn relationship_options<'a>(
         &'a self,
         user: &'a R::User,

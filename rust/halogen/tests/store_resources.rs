@@ -1,15 +1,17 @@
 //! A resource over a record store, which the reference app's Media library stands on: its list and
 //! pages under its policy, the columns that a policy shows, the version check's opt-out, a
 //! collection's run on the records as the list showed them, the files that a save keeps once the store
-//! holds it, and the boot's refusal of a page or an action that its store can't serve, or of an
-//! `ImpersonateAction` in a panel without impersonation, which it finds by its type rather than by its
+//! holds it, and the boot's refusal of a page or an action that its store can't serve, of an action
+//! that its HTTP API opens and it doesn't run, or of an `ImpersonateAction` in a panel without
+//! impersonation, which it finds by its type rather than by its
 //! name. The stores live in memory here, so that the panel's guarantees are tested apart from a disk
 //! or a directory. The Media library's tests in The Forge cover its writes, their version check and
 //! their events.
 
 use std::sync::Mutex;
 
-use halogen::action::{Actions, BulkActions, DeleteAction, EditAction, ImpersonateAction};
+use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ImpersonateAction};
+use halogen::api::ApiAccess;
 use halogen::auth::HasImpersonation;
 use halogen::events::RecordUpdated;
 use halogen::form::{FileUpload, Form, TextInput};
@@ -373,6 +375,10 @@ impl halogen::StoreHooks for ReadOnlyImageResource {
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<EditAction>().add::<DeleteAction>()
     }
+
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().bulk_action::<DeleteBulkAction>()
+    }
 }
 
 /// The staff, as a directory outside the application's database lists them.
@@ -516,6 +522,13 @@ fn an_edit_page_over_a_store_that_doesnt_update_fails_the_boot_naming_both() {
     assert!(
         report.contains("ReadOnlyImageResource has a delete action, which its store `")
             && report.contains("don't name `delete`"),
+        "{report}"
+    );
+    assert!(
+        report.contains(
+            "ReadOnlyImageResource's `api` opens the bulk action `delete`, which the resource doesn't run: show \
+             it in `toolbar_actions`"
+        ),
         "{report}"
     );
 }
