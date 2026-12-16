@@ -122,6 +122,21 @@ pub enum Aggregated {}
 #[derive(Debug)]
 pub enum Joined {}
 
+/// A value that a [`TextColumn`] shows as a list: a list column's, a computed, loaded or join row's
+/// list, or a relationship's, whose relation may relate many records.
+#[diagnostic::on_unimplemented(
+    message = "a text column of type `{Self}` isn't a list",
+    label = "this column shows one value",
+    note = "`list`, `bulleted`, `limit_list` and `expandable_limited_list` take a list column, such as `Json<Vec<String>>`, a computed list, or a relationship, as in `TextColumn::relationship(Post::tags, Tag::name)`"
+)]
+pub trait ColumnList<S> {}
+
+impl<V: List> ColumnList<Stored> for V {}
+impl<V: List> ColumnList<Computed> for V {}
+impl<V: List> ColumnList<Loaded> for V {}
+impl<V: List> ColumnList<Joined> for V {}
+impl<V> ColumnList<Related> for V {}
+
 type Loader = Box<dyn Fn(&[ErasedRecord<'_>]) -> BoxFuture<'static, Vec<Value>> + Send + Sync>;
 
 impl<M, V> TextColumn<M, V> {
@@ -680,7 +695,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     /// Shows a list's items one per line, rather than separated by commas.
     pub fn list(mut self) -> Self
     where
-        V: List,
+        V: ColumnList<S>,
     {
         self.spec.builtin.list = true;
         self
@@ -694,7 +709,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     #[track_caller]
     pub fn limit_list(mut self, items: u32) -> Self
     where
-        V: List,
+        V: ColumnList<S>,
     {
         assert!(items > 0, "limit_list needs at least one item");
         self.spec.builtin.limit_list = Some(items);
@@ -931,7 +946,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     /// Shows a list's items one per line, each after a bullet.
     pub fn bulleted(mut self) -> Self
     where
-        V: List,
+        V: ColumnList<S>,
     {
         self.spec.builtin.bulleted = true;
         self
@@ -941,7 +956,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     /// them again, with a button under the list.
     pub fn expandable_limited_list(mut self) -> Self
     where
-        V: List,
+        V: ColumnList<S>,
     {
         self.spec.builtin.expandable_limited_list = true;
         self
@@ -1087,7 +1102,7 @@ mod tests {
     use super::*;
     use crate::HasOptions;
     use crate::entries::tests::record;
-    use crate::model_column::fixtures::{Comment, Post, User};
+    use crate::model_column::fixtures::{Comment, Post, Tag, User};
     use crate::options::fixtures::Status;
     use crate::schema::ContainerSize;
     use crate::table::{RelationKey, Table};
@@ -1398,6 +1413,18 @@ mod tests {
     #[should_panic(expected = "a table can't name the relation column of `count`")]
     fn a_relation_column_outside_a_resource_has_no_name() {
         let _ = Table::<Post>::new().columns((TextColumn::count(Post::comments),));
+    }
+
+    #[test]
+    fn a_relationship_to_many_records_shows_them_as_a_list() {
+        let column = TextColumn::relationship(Post::tags, Tag::NAME)
+            .bulleted()
+            .limit_list(2)
+            .expandable_limited_list();
+        let schema = serde_json::to_value(&column.spec.builtin).unwrap();
+        assert_eq!(schema["bulleted"], json!(true));
+        assert_eq!(schema["limitList"], json!(2));
+        assert_eq!(schema["expandableLimitedList"], json!(true));
     }
 
     #[test]
