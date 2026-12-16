@@ -127,7 +127,7 @@ pub(super) struct EngineParts<'a> {
 }
 
 pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStream {
-    let Declaration { resource, user, .. } = *declaration;
+    let Declaration { user, .. } = *declaration;
     let EngineParts {
         mode,
         after_save,
@@ -157,7 +157,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
     quote! {
         /// The resource as one request of `user`, or of a guest, reads it within `scope`.
         struct Engine<'e> {
-            resource: &'e #resource,
+            resource: &'e ::halogen::macro_support::DeclaredResource<'e, #user>,
             slug: &'e str,
             user: ::core::option::Option<&'e #user>,
             scope: Scope<'e>,
@@ -251,7 +251,7 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
             }
 
             fn edit_form(&self) -> ::halogen::macro_support::EditForm<'_> {
-                edit_form(self.resource)
+                self.resource.edit_form()
             }
 
             fn allows<'a>(
@@ -355,25 +355,6 @@ pub(super) fn engine(declaration: &Declaration, parts: EngineParts) -> TokenStre
                     (#edit_page_redirect, #saved_notification)
                 };
                 ::core::result::Result::Ok(::halogen::macro_support::SavedPage { redirect, notification })
-            }
-        }
-    }
-}
-
-/// The method of `target`, a resource or one bound to a record, that gives its engine.
-pub(super) fn engine_of(target: &TokenStream, user: &Path) -> TokenStream {
-    quote! {
-        impl #target {
-            fn engine<'e>(
-                &'e self,
-                user: ::core::option::Option<&'e #user>,
-            ) -> ::std::boxed::Box<dyn ::halogen::macro_support::ResourceEngine + 'e> {
-                ::std::boxed::Box::new(Engine {
-                    resource: self,
-                    slug: ::halogen::ResourceIdentity::<#user>::slug(self),
-                    user,
-                    scope: self.current_scope(),
-                })
             }
         }
     }

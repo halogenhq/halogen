@@ -16,7 +16,7 @@ use app::write::Write;
 use halogen::import::{DurableImport, IMPORTED_ROWS_TABLE, QueuedImport};
 use halogen::testing::ImportMapping;
 use halogen::testing::prelude::*;
-use halogen::{Notification, Status};
+use halogen::{Notification, Resource, Status};
 use laravel::db::{self, Json};
 use laravel::model::create;
 use laravel::storage::Disk;
@@ -391,7 +391,11 @@ async fn stopped_import(
 ) -> laravel::Result<(TestRun, String)> {
     let user = moderator.clone();
     let resource = SubscriberResource::default();
-    let importer = halogen::ResourceImports::<User>::importer(&resource).expect("the subscribers import");
+    let importer = resource
+        .imports()
+        .expect("the imports")
+        .importer()
+        .expect("the subscribers import");
     let headers = vec!["Email".to_owned(), "First name".to_owned()];
     let mapping = vec![("email".to_owned(), 0), ("first_name".to_owned(), 1)];
     let rows = vec![vec!["mai.tran@example.com".to_owned(), "Mai".to_owned()]];
@@ -526,7 +530,11 @@ async fn a_chunk_that_runs_again_after_its_worker_stopped_skips_the_rows_that_it
     let moderator = staff(Role::Moderator).await?;
     let notifications = notification::fake();
     let resource = SubscriberResource::default();
-    let importer = halogen::ResourceImports::<User>::importer(&resource).expect("the subscribers import");
+    let importer = resource
+        .imports()
+        .expect("the imports")
+        .importer()
+        .expect("the subscribers import");
     let rows = (0..150)
         .map(|index| vec![format!("reader{index}@example.com"), "Reader".to_owned()])
         .collect();
@@ -592,7 +600,11 @@ async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_fro
     let colleague = staff(Role::Moderator).await?;
     let notifications = notification::fake();
     let resource = SubscriberResource::default();
-    let importer = halogen::ResourceImports::<User>::importer(&resource).expect("the subscribers import");
+    let importer = resource
+        .imports()
+        .expect("the imports")
+        .importer()
+        .expect("the subscribers import");
     let rows = (0..150)
         .map(|index| vec![format!("reader{index}@example.com"), "Reader".to_owned()])
         .collect();
@@ -793,7 +805,11 @@ async fn a_prune_forgets_the_rows_of_its_panels_old_imports_alone(app: Applicati
     let moderator = staff(Role::Moderator).await?;
     let store = async || {
         let resource = SubscriberResource::default();
-        let importer = halogen::ResourceImports::<User>::importer(&resource).expect("the subscribers import");
+        let importer = resource
+            .imports()
+            .expect("the imports")
+            .importer()
+            .expect("the subscribers import");
         let headers = vec!["Email".to_owned()];
         let rows = vec![vec!["reader@example.com".to_owned()]];
         QueuedImport::store(

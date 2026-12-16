@@ -1,7 +1,7 @@
 use darling::FromDeriveInput;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, Fields, ItemStruct, Path, Type};
+use syn::{DeriveInput, Fields, ItemStruct, Type};
 
 const COLUMNS: [&str; 9] = [
     "id",
@@ -122,80 +122,6 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             }
         }
     })
-}
-
-pub(crate) fn revoke_ai_access_items(policy: &Path, user: &Path) -> TokenStream {
-    quote! {
-        mod revoke_ai_access_policy {
-            #[derive(Clone, Copy)]
-            pub struct Denied;
-
-            pub struct ByDefault;
-
-            #[allow(non_upper_case_globals, dead_code)]
-            pub trait RevokeAiAccessDefault {
-                const revoke_ai_access: Denied = Denied;
-            }
-        }
-
-        impl revoke_ai_access_policy::RevokeAiAccessDefault for #policy {}
-
-        /// The policy's `revoke_ai_access`, or the denial that stands for a missing one.
-        trait PickRevokeAiAccess<M> {
-            fn pick<'a>(
-                self,
-                user: &'a #user,
-                record: &'a ResourceModel,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>;
-        }
-
-        impl<A, M: 'static> PickRevokeAiAccess<(M,)> for A
-        where
-            A: for<'r> ::laravel::auth::Ability<#user, &'r ResourceModel, M> + 'static,
-        {
-            fn pick<'a>(
-                self,
-                user: &'a #user,
-                record: &'a ResourceModel,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                check_record(self, user, record)
-            }
-        }
-
-        impl PickRevokeAiAccess<revoke_ai_access_policy::ByDefault> for revoke_ai_access_policy::Denied {
-            fn pick<'a>(
-                self,
-                user: &'a #user,
-                record: &'a ResourceModel,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                let _ = (user, record);
-                ::std::boxed::Box::pin(async { ::core::result::Result::Ok(::laravel::auth::Access::from(false)) })
-            }
-        }
-
-        /// What the policy says of `user` seeing and revoking the AI access of `record`.
-        async fn revoke_ai_access_access(
-            user: &#user,
-            record: &ResourceModel,
-        ) -> ::laravel::Result<::laravel::auth::Access> {
-            use revoke_ai_access_policy::RevokeAiAccessDefault as _;
-            PickRevokeAiAccess::pick(#policy::revoke_ai_access, user, record).await
-        }
-    }
-}
-
-pub(crate) fn revoke_ai_access_method(user: &Path) -> TokenStream {
-    quote! {
-        fn revoke_ai_access<'a>(
-            &'a self,
-            user: &'a #user,
-            record: &'a ::halogen::ErasedRecord<'a>,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-            ::std::boxed::Box::pin(async move {
-                revoke_ai_access_access(user, record.downcast_ref::<ResourceModel>()?).await
-            })
-        }
-    }
 }
 
 fn user_key_type(model: &ItemStruct) -> syn::Result<&Type> {

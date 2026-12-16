@@ -6,42 +6,18 @@ use syn::{Expr, LitInt};
 use super::Declaration;
 use crate::args::Args;
 
-pub(super) fn simple_and_cluster(args: &Args) -> TokenStream {
-    let is_simple = args.simple.then(|| {
-        quote! {
-            fn is_simple(&self) -> bool {
-                true
-            }
-
-            fn has_create_page(&self) -> bool {
-                false
-            }
-        }
-    });
-    let declared = args.cluster.as_ref().map(|cluster| {
-        quote_spanned!(cluster.span()=>
+/// The resource's cluster, which its registration's configuration may set in place of the resource's own.
+pub(super) fn cluster(args: &Args) -> TokenStream {
+    let declared = match &args.cluster {
+        Some(cluster) => quote_spanned!(cluster.span()=>
             ::core::option::Option::Some(::halogen::cluster::ClusterInfo::of::<#cluster>())
-        )
-    });
-    // A registration's configuration may file it in a cluster of the application's, in place of the
-    // resource's own.
-    let cluster = match (&args.configuration, declared) {
-        (Some(_), declared) => {
-            let declared = declared.unwrap_or_else(|| quote!(::core::option::Option::None));
-            Some(quote! {
-                fn cluster(&self) -> ::core::option::Option<::halogen::cluster::ClusterInfo> {
-                    ::halogen::ResourceConfiguration::cluster(&self.configuration).or(#declared)
-                }
-            })
-        }
-        (None, Some(declared)) => Some(quote! {
-            fn cluster(&self) -> ::core::option::Option<::halogen::cluster::ClusterInfo> {
-                #declared
-            }
-        }),
-        (None, None) => None,
+        ),
+        None => quote!(::core::option::Option::None),
     };
-    quote!(#is_simple #cluster)
+    match &args.configuration {
+        Some(_) => quote!(::halogen::ResourceConfiguration::cluster(&configuration).or(#declared)),
+        None => declared,
+    }
 }
 
 pub(super) struct Navigation {
@@ -95,11 +71,11 @@ impl Navigation {
         // resource's own.
         let (item_icon, group, item_sort) = match &args.configuration {
             Some(_) => (
-                quote!(::halogen::ResourceConfiguration::navigation_icon(&self.configuration).or(#declared_icon)),
+                quote!(::halogen::ResourceConfiguration::navigation_icon(&configuration).or(#declared_icon)),
                 quote!(
-                    ::halogen::ResourceConfiguration::navigation_group(&self.configuration).or_else(|| #group)
+                    ::halogen::ResourceConfiguration::navigation_group(&configuration).or_else(|| #group)
                 ),
-                quote!(::halogen::ResourceConfiguration::navigation_sort(&self.configuration).or(#declared_sort)),
+                quote!(::halogen::ResourceConfiguration::navigation_sort(&configuration).or(#declared_sort)),
             ),
             None => (declared_icon, group, declared_sort),
         };

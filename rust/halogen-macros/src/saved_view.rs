@@ -1,7 +1,7 @@
 use darling::FromDeriveInput;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, Fields, ItemStruct, Path, Type};
+use syn::{DeriveInput, Fields, ItemStruct, Type};
 
 const COLUMNS: [&str; 10] = [
     "id",
@@ -149,60 +149,6 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
             }
         }
     })
-}
-
-pub(crate) fn share_views_items(policy: &Path, user: &Path, view_any: &TokenStream) -> TokenStream {
-    quote! {
-        mod share_views_policy {
-            #[derive(Clone, Copy)]
-            pub struct Denied;
-
-            pub struct ByDefault;
-
-            #[allow(non_upper_case_globals, dead_code)]
-            pub trait ShareViewsDefault {
-                const share_views: Denied = Denied;
-            }
-        }
-
-        impl share_views_policy::ShareViewsDefault for #policy {}
-
-        /// The policy's `share_views`, or the denial that stands for a missing one.
-        trait PickShareViews<M> {
-            fn pick<'a>(self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>;
-        }
-
-        impl<A: ::laravel::auth::Ability<#user, (), M> + 'static, M: 'static> PickShareViews<(M,)> for A {
-            fn pick<'a>(self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                check(self, user)
-            }
-        }
-
-        impl PickShareViews<share_views_policy::ByDefault> for share_views_policy::Denied {
-            fn pick<'a>(self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                let _ = user;
-                ::std::boxed::Box::pin(async { ::core::result::Result::Ok(::laravel::auth::Access::from(false)) })
-            }
-        }
-
-        /// What the policy says of sharing `user`'s saved views of the list.
-        async fn share_views_access(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
-            use share_views_policy::ShareViewsDefault as _;
-            let listed = #view_any.await?;
-            if !listed.allowed() {
-                return ::core::result::Result::Ok(listed);
-            }
-            PickShareViews::pick(#policy::share_views, user).await
-        }
-    }
-}
-
-pub(crate) fn share_views_method(user: &Path) -> TokenStream {
-    quote! {
-        fn can_share_views<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
-            ::std::boxed::Box::pin(async move { ::core::result::Result::Ok(share_views_access(user).await?.allowed()) })
-        }
-    }
 }
 
 fn user_key_type(model: &ItemStruct) -> syn::Result<&Type> {

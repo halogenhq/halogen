@@ -39,29 +39,6 @@ impl Exchange {
             None => quote!(::core::option::Option::None),
         }
     }
-
-    pub(super) fn ability_method(&self, user: &syn::Path) -> Option<TokenStream> {
-        (self.export.is_some() || self.import.is_some()).then(|| {
-            quote! {
-                fn can<'a>(
-                    &'a self,
-                    user: &'a #user,
-                    ability: ::halogen::ResourceAbility,
-                ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
-                    ::std::boxed::Box::pin(async move {
-                        let is_offered = match ability {
-                            ::halogen::ResourceAbility::ViewAny | ::halogen::ResourceAbility::Create => true,
-                            ::halogen::ResourceAbility::Export => self.export.is_some(),
-                            ::halogen::ResourceAbility::Import => self.import.is_some(),
-                        };
-                        let is_update_only = self.import.as_ref().is_some_and(::halogen::import::ImportAction::is_update_only);
-                        let scope = self.current_scope();
-                        ::core::result::Result::Ok(is_offered && exchange_access(user, scope, ability, is_update_only).await?.allowed())
-                    })
-                }
-            }
-        })
-    }
 }
 
 pub(super) struct ExportCode {
@@ -70,7 +47,17 @@ pub(super) struct ExportCode {
 }
 
 pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> ExportCode {
-    let Declaration { resource, user, .. } = *declaration;
+    let Declaration {
+        resource,
+        user,
+        manager,
+        ..
+    } = *declaration;
+    // A resource is a newtype of its declared resource, and a relation manager holds its parts beside its header.
+    let parts = match manager {
+        None => quote!(resource.0),
+        Some(_) => quote!(resource.parts),
+    };
     let export_plan = format_ident!("{resource}ExportPlan");
     let export_chunk = format_ident!("{resource}ExportChunk");
     let export_finished = format_ident!("{resource}ExportFinished");
@@ -134,7 +121,7 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                 async fn then(self) -> ::laravel::Result<()> {
                     // The file's format is one of the export's, which the resource declares.
                     let resource = #resource::new();
-                    let action = resource
+                    let action = #parts
                         .export
                         .as_ref()
                         .ok_or_else(|| ::laravel::Error::msg("the resource no longer has an export"))?;
@@ -156,24 +143,18 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
     });
     let methods = exchange.export.as_ref().map(|_| {
         quote! {
-            fn export<'a>(
+            fn queue_export<'a>(
                 &'a self,
                 user: &'a #user,
-                request: ::halogen::export::ExportRequest,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::export::Export>> {
+                export: ::halogen::export::QueuedExport,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
-                    let ::core::option::Option::Some(action) = &self.export else {
-                        return ::core::result::Result::Ok(::core::option::Option::None);
+                    let plan = #export_plan {
+                        user: ::core::clone::Clone::clone(user),
+                        export,
                     };
-                    let scope = self.current_scope();
-                    ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "export")
-                        .authorize(exchange_access(user, scope, ::halogen::ResourceAbility::Export, false))
-                        .await?
-                        .authorize()?;
-                    let engine = self.engine(::core::option::Option::Some(user));
-                    ::core::result::Result::Ok(::core::option::Option::Some(
-                        ::halogen::macro_support::export(engine, action, request).await?,
-                    ))
+                    ::halogen::macro_support::enqueue(::laravel::queue::dispatch(plan)).await?;
+                    ::core::result::Result::Ok(())
                 })
             }
 
@@ -183,13 +164,6 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                 export: ::halogen::export::QueuedExport,
             ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
-                    let scope = self.current_scope();
-                    ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "export")
-                        .authorize(exchange_access(user, scope, ::halogen::ResourceAbility::Export, false))
-                        .await?
-                        .authorize()?;
-                    let engine = self.engine(::core::option::Option::Some(user));
-                    let export = ::halogen::macro_support::plan_export(engine, export).await?;
                     let jobs: ::std::vec::Vec<#export_chunk> = (0..export.chunks())
                         .map(|chunk| #export_chunk {
                             user: ::core::clone::Clone::clone(user),
@@ -207,53 +181,6 @@ pub(super) fn export_code(declaration: &Declaration, exchange: &Exchange) -> Exp
                         .catch(finished())
                         .finally(finished())
                         .await?;
-                    ::core::result::Result::Ok(())
-                })
-            }
-
-            fn export_chunk<'a>(
-                &'a self,
-                user: &'a #user,
-                export: &'a ::halogen::export::QueuedExport,
-                chunk: u64,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                ::std::boxed::Box::pin(async move {
-                    let ::core::option::Option::Some(action) = &self.export else {
-                        return ::core::result::Result::Err(::laravel::abort(404));
-                    };
-                    let scope = self.current_scope();
-                    ::halogen::macro_support::Trace::new(::halogen::ResourceIdentity::<#user>::slug(self), "export")
-                        .authorize(exchange_access(user, scope, ::halogen::ResourceAbility::Export, false))
-                        .await?
-                        .authorize()?;
-                    let engine = self.engine(::core::option::Option::Some(user));
-                    ::halogen::macro_support::export_chunk(engine, action, export, chunk).await
-                })
-            }
-
-            fn export_file_disk(&self) -> ::core::option::Option<&str> {
-                self.export.as_ref().and_then(::halogen::export::ExportSpec::file_disk_name)
-            }
-
-            fn export_content_type(&self, extension: &str) -> ::core::option::Option<&'static str> {
-                self.export.as_ref().and_then(|export| export.file_content_type(extension))
-            }
-
-            fn has_queued_export(&self) -> bool {
-                self.export.as_ref().is_some_and(::halogen::export::ExportSpec::can_queue)
-            }
-
-            fn queue_export<'a>(
-                &'a self,
-                user: &'a #user,
-                export: ::halogen::export::QueuedExport,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                ::std::boxed::Box::pin(async move {
-                    let plan = #export_plan {
-                        user: ::core::clone::Clone::clone(user),
-                        export,
-                    };
-                    ::halogen::macro_support::enqueue(::laravel::queue::dispatch(plan)).await?;
                     ::core::result::Result::Ok(())
                 })
             }

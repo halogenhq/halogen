@@ -4,11 +4,11 @@ use quote::quote;
 use crate::args::Args;
 
 // Each ability with the policy method that decides it, `update` for a policy without a `view`.
-pub(super) fn policy_methods(policy: &syn::Path, user: &syn::Path) -> [TokenStream; 5] {
+pub(super) fn policy_methods(policy: &syn::Path, declares_view: &TokenStream) -> [TokenStream; 5] {
     let policy_name = quote!(#policy).to_string().replace(' ', "");
     let method = |method: &str| format!("{policy_name}::{method}");
     let (view, update) = (method("view"), method("update"));
-    let view = quote!(("view", ::std::string::String::from(if declares_view(::core::marker::PhantomData::<#user>) { #view } else { #update })));
+    let view = quote!(("view", ::std::string::String::from(if #declares_view { #view } else { #update })));
     let abilities = [
         ("view_any", "view_any"),
         ("create", "create"),
@@ -23,12 +23,12 @@ pub(super) fn policy_methods(policy: &syn::Path, user: &syn::Path) -> [TokenStre
     [view_any, view, create, update, delete]
 }
 
-pub(super) fn doctor(args: &Args, user: &syn::Path) -> TokenStream {
+pub(super) fn doctor(args: &Args, policy_call: &TokenStream) -> TokenStream {
     let policy = args
         .policy
         .as_ref()
         .expect("`Args::parse` requires a resource's policy");
-    let abilities = policy_methods(policy, user);
+    let abilities = policy_methods(policy, &quote!(#policy_call.declares_view));
     let is_projected = !args.without_projection;
     let parent_key = match &args.parent_relationship {
         Some(relation) => {
@@ -86,7 +86,7 @@ pub(super) fn doctor(args: &Args, user: &syn::Path) -> TokenStream {
                         unique: index.unique || index.primary,
                     })
                     .collect(),
-                default_order: ::halogen::macro_support::default_order(&connection, &self.table, model_facts()).await?,
+                default_order: ::halogen::macro_support::default_order(&connection, &resource.table, model_facts()).await?,
                 foreign_keys: connection
                     .schema()
                     .foreign_keys(meta.table)
@@ -95,7 +95,7 @@ pub(super) fn doctor(args: &Args, user: &syn::Path) -> TokenStream {
                     .map(|key| key.columns)
                     .collect(),
                 rows,
-                pagination: self.table.pagination_mode(),
+                pagination: resource.table.pagination_mode(),
                 is_projected: #is_projected,
                 policy: ::std::vec![#(#abilities),*],
             })

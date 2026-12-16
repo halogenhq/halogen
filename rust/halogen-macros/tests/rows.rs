@@ -7,7 +7,7 @@ mod models {
     pub use super::support::User;
 }
 
-use halogen::ResourceIdentity;
+use halogen::Resource;
 use halogen::entries::TextEntry;
 use halogen::form::{Form, Select, TextInput, Textarea};
 use halogen::table::{Group, IconColumn, SearchMode, SelectFilter, Table, TernaryFilter, TextColumn};
@@ -109,7 +109,7 @@ fn an_edit_record_has_exactly_the_attributes_that_the_form_fields_show() {
     let posts = PostResource::new();
     // The form adds the values of its entries, whose columns the record leaves out.
     assert_eq!(
-        shown(&post(), &posts.edit_attributes),
+        shown(&post(), posts.0.edit_attributes.as_deref().unwrap()),
         json!({ "id": 1, "user_id": 2, "title": "Hello", "body": "Long text" })
     );
 }
@@ -118,7 +118,10 @@ fn an_edit_record_has_exactly_the_attributes_that_the_form_fields_show() {
 fn an_edit_record_has_no_password() {
     let users = UserResource::new();
     let user = json!({ "id": 1, "name": "Ann", "password": "$2y$12$hash" });
-    assert_eq!(shown(&user, &users.edit_attributes), json!({ "id": 1, "name": "Ann" }));
+    assert_eq!(
+        shown(&user, users.0.edit_attributes.as_deref().unwrap()),
+        json!({ "id": 1, "name": "Ann" })
+    );
     let row = shown(&user, UserResource::INDEX_KEYS);
     assert_eq!(row, json!({ "id": 1, "name": "Ann" }));
 }
@@ -129,7 +132,7 @@ fn a_row_has_the_model_route_key() {
     let category = json!({ "id": 7, "name": "News", "slug": "news", "status": "draft" });
     let row = shown(&category, CategoryResource::INDEX_KEYS);
     assert_eq!(row, json!({ "slug": "news", "name": "News" }));
-    let record = shown(&category, &categories.edit_attributes);
+    let record = shown(&category, categories.0.edit_attributes.as_deref().unwrap());
     assert_eq!(record, json!({ "slug": "news", "name": "News" }));
 }
 
@@ -142,7 +145,7 @@ fn a_row_leaves_out_what_the_model_does_not_serialize() {
 #[test]
 fn a_shown_column_must_be_written_as_a_column_of_the_model() {
     assert_eq!(
-        IndirectColumnResource::new().problems(),
+        IndirectColumnResource::new().identity().problems(),
         [
             "IndirectColumnResource can't show `published` on the list page: write its column as `Post::published` in \
           `table()`"
@@ -231,8 +234,8 @@ fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
             "replies_avg_rating",
         ]
     );
-    assert_eq!(articles.table.searchable_columns(), ["user__name"]);
-    assert_eq!(articles.table.sortable_columns(), ["user__name", "replies_count"]);
+    assert_eq!(articles.0.table.searchable_columns(), ["user__name"]);
+    assert_eq!(articles.0.table.sortable_columns(), ["user__name", "replies_count"]);
 
     let record = json!({
         "id": 1,
@@ -279,7 +282,7 @@ impl halogen::ResourceHooks for CursorCountResource {
 #[test]
 fn a_cursor_paginated_table_cant_sort_by_a_count() {
     assert_eq!(
-        CursorCountResource::new().problems(),
+        CursorCountResource::new().identity().problems(),
         [
             "CursorCountResource can't sort by `replies_count`: a cursor-paginated table can't sort by a count. Remove \
           `sortable()` or `cursor_paginate()`"
@@ -302,7 +305,7 @@ impl halogen::ResourceHooks for CursorAuthorResource {
 
 #[test]
 fn a_cursor_paginated_table_sorts_by_a_required_relationships_column() {
-    assert!(CursorAuthorResource::new().problems().is_empty());
+    assert!(CursorAuthorResource::new().identity().problems().is_empty());
 }
 
 #[halogen::resource(model = Article, policy = ArticlePolicy)]
@@ -319,7 +322,7 @@ impl halogen::ResourceHooks for SortedRepliesResource {
 #[test]
 fn a_table_sorts_by_a_related_column_only_through_a_belongs_to_relation() {
     assert_eq!(
-        SortedRepliesResource::new().problems(),
+        SortedRepliesResource::new().identity().problems(),
         [
             "SortedRepliesResource can't sort by `replies__votes`: a table sorts by a related record's column through a \
           `#[belongs_to]` relation, whose foreign key the record holds"
@@ -344,14 +347,14 @@ impl halogen::ResourceHooks for GroupedArticleResource {
 #[test]
 fn a_table_groups_by_a_related_record_only_through_a_belongs_to_relation() {
     let resource = GroupedArticleResource::new();
-    let groups = resource.table.to_schema().groups;
+    let groups = resource.0.table.to_schema().groups;
     let names: Vec<(&str, &str)> = groups
         .iter()
         .map(|group| (group.name.as_str(), group.label.as_str()))
         .collect();
     assert_eq!(names, [("user__name", "User"), ("replies__votes", "Replies")]);
     assert_eq!(
-        resource.problems(),
+        resource.identity().problems(),
         [
             "GroupedArticleResource can't group by `replies__votes`: a table groups by a related record through a \
           `#[belongs_to]` relation, whose foreign key the record holds"
@@ -393,7 +396,7 @@ fn ready<T>(future: impl Future<Output = T>) -> T {
 #[test]
 fn a_full_text_search_matches_as_contains_for_a_user_denied_a_column_of_its_index() {
     let resource = FullTextPostResource::new();
-    let guest = ready(resource.table.for_user(None::<&User>)).unwrap();
+    let guest = ready(resource.0.table.for_user(None::<&User>)).unwrap();
     assert_eq!(guest.searchable_columns(), ["title", "id"]);
     assert_eq!(guest.full_text_columns(), None);
     assert_eq!(guest.to_schema().search_mode, SearchMode::Contains);

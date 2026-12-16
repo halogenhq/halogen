@@ -178,96 +178,15 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-pub(crate) fn resource_items(policy: &Path, user: &Path) -> TokenStream {
+pub(crate) fn activity_reach(user: &Path) -> TokenStream {
     quote! {
-        mod view_activity_policy {
-            #[derive(Clone, Copy)]
-            pub struct UseView;
-
-            pub struct ByDefault;
-
-            #[allow(non_upper_case_globals, dead_code)]
-            pub trait ViewActivityDefault {
-                const view_activity: UseView = UseView;
-            }
-        }
-
-        impl view_activity_policy::ViewActivityDefault for #policy {}
-
-        /// The policy's `view_activity`, or the View page's ability that stands for a missing one.
-        trait PickViewActivity<M> {
-            fn pick<'a>(
-                self,
-                user: &'a #user,
-                record: &'a ResourceModel,
-                default: ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>;
-        }
-
-        impl<A, M: 'static> PickViewActivity<(M,)> for A
-        where
-            A: for<'r> ::laravel::auth::Ability<#user, &'r ResourceModel, M> + 'static,
-        {
-            fn pick<'a>(
-                self,
-                user: &'a #user,
-                record: &'a ResourceModel,
-                default: ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                let _ = default;
-                check_record(self, user, record)
-            }
-        }
-
-        impl PickViewActivity<view_activity_policy::ByDefault> for view_activity_policy::UseView {
-            fn pick<'a>(
-                self,
-                user: &'a #user,
-                record: &'a ResourceModel,
-                default: ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                let _ = (user, record);
-                default
-            }
-        }
-
-        /// What the policy says of `user` seeing the timeline of `record`.
-        async fn view_activity_access<'a>(
-            scope: Scope<'a>,
-            user: &'a #user,
-            record: &'a ResourceModel,
-        ) -> ::laravel::Result<::laravel::auth::Access> {
-            use view_activity_policy::ViewActivityDefault as _;
-            let view = ::std::boxed::Box::pin(allows(scope, user, record, ::halogen::RecordAbility::View));
-            PickViewActivity::pick(#policy::view_activity, user, record, view).await
-        }
-    }
-}
-
-pub(crate) fn resource_methods(user: &Path) -> TokenStream {
-    quote! {
-        fn activity_subject<'a>(
-            &'a self,
-            user: &'a #user,
-            record: &'a ::halogen::ErasedRecord<'a>,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::std::string::String>> {
-            ::std::boxed::Box::pin(async move {
-                let scope = self.current_scope();
-                let model = record.downcast_ref::<ResourceModel>()?;
-                if !view_activity_access(scope, user, model).await?.allowed() {
-                    return ::core::result::Result::Ok(::core::option::Option::None);
-                }
-                ::core::result::Result::Ok(::core::option::Option::Some(::halogen::activity_log::key_text(
-                    &key_value(model)?,
-                )))
-            })
-        }
-
         fn activity_reach<'a>(
             &'a self,
+            resource: ::halogen::macro_support::Declared<'a, #user>,
             user: &'a #user,
             keys: &'a [::std::string::String],
         ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::activity_log::ActivityReach>> {
+            let _ = resource;
             ::std::boxed::Box::pin(async move {
                 use ::halogen::activity_log::{ActivityReach, key_text};
                 let scope = self.current_scope();
@@ -413,15 +332,5 @@ mod tests {
         )
         .unwrap_err();
         assert!(error.to_string().contains("has no `user_id`"), "{error}");
-    }
-
-    #[test]
-    fn a_resource_reads_its_timelines_through_the_policy() {
-        let tokens = resource_methods(&syn::parse_quote!(User)).to_string();
-        assert!(tokens.contains("fn activity_subject"), "{tokens}");
-        assert!(
-            tokens.contains("view_activity_access (scope , user , model)"),
-            "{tokens}"
-        );
     }
 }
