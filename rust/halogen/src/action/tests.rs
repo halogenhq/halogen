@@ -8,6 +8,7 @@ use serde_json::{Map, json};
 
 use super::result::Redirect;
 use super::*;
+use crate::entries::{Infolist, TextEntry};
 use crate::form::TextInput;
 use crate::resource::RecordAbility;
 use crate::schema::{self, BuiltinActionName};
@@ -627,6 +628,25 @@ fn a_modal_shows_each_user_the_fields_they_may_see_and_change() {
     }));
     let schema = serde_json::to_value(ready(locked.schema_for(&())).unwrap()).unwrap();
     assert_eq!(schema[0]["group"][0]["schema"][0]["readOnly"], json!(true));
+}
+
+#[test]
+fn a_modal_content_shows_each_user_the_entries_they_may_see() {
+    fn nobody(_: &()) -> bool {
+        false
+    }
+    let actions = Actions::<Notes>::new().add_with::<Publish>(|definition| {
+        definition.content(Infolist::new().components((
+            TextEntry::computed("heading", |note: &Note| note.title.clone()),
+            TextEntry::computed("draft", |note: &Note| note.title.clone()).visible_for(nobody),
+        )))
+    });
+    let declared = serde_json::to_value(actions.to_schema()).unwrap();
+    assert_eq!(declared[0]["modalContent"]["components"][1]["name"], json!("draft"));
+    let schema = serde_json::to_value(ready(actions.schema_for(&())).unwrap()).unwrap();
+    let components = &schema[0]["modalContent"]["components"];
+    assert_eq!(components.as_array().map(Vec::len), Some(1));
+    assert_eq!(components[0]["name"], json!("heading"));
 }
 
 #[test]
