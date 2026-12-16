@@ -28,6 +28,8 @@ csv = "1.4.0"
 halogen = { path = "../../halogen" }
 # The house style of both panels, a crate of the workspace, as an application adds a published theme.
 halogen-forge-theme = { path = "themes/forge" }
+# The Health plugin, from its own repository, on this repository's Halogen through the workspace's `[patch]`.
+halogen-health = { git = "https://github.com/halogenhq/halogen-health", branch = "main" }
 halogen-react = { path = "../../halogen-react" }
 # The Redirects plugin, a crate of the workspace, as an application adds a published plugin.
 halogen-redirects = { path = "plugins/redirects" }

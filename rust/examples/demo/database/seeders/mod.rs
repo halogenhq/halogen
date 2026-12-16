@@ -4,6 +4,7 @@
 
 mod audience;
 mod events;
+mod health;
 mod newsroom;
 mod publications;
 mod staff;
@@ -14,6 +15,7 @@ use laravel::time::{Dates, Timestamp, ToSpan, today};
 
 pub use audience::audience;
 pub use events::events;
+pub use health::health;
 pub use newsroom::newsroom;
 pub use publications::publications;
 pub use staff::staff;
@@ -25,6 +27,7 @@ pub async fn database() -> laravel::Result<()> {
     newsroom().await?;
     events().await?;
     audience().await?;
+    health().await?;
 
     Ok(())
 }
