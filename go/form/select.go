@@ -363,8 +363,8 @@ func (s *Select) OptionImageFunc[R any](image func(record *R) string) *Select {
 //	})
 //
 // The options keep their order by title after any order that narrow gives.
-// The resource checks R against the relationship's model and U against its
-// user when the panel registers.
+// The panel checks R against the relationship's model and U against its user
+// type when it boots.
 func (s *Select) QueryFunc[R any, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *Select {
 	s.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: bind.NarrowedFor(narrow)}
 

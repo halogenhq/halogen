@@ -234,6 +234,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Go: a relationship select on a schema page loads its options from `GET {panel}/{page}/fields/{field}/options`, which answered `404`, and a schema page and a record page send the labels of what their selects hold, where the select showed the record's key.
 - Go: the panel refuses to boot with a `Unique` in the form of a schema page or a record page, and with an `AfterStateUpdated` or a server form action in a record page's. None of them ran.
 - Go: a boot problem of a record page names the page after its resource, as `its shelf record page`, where it repeated `halogen:`.
+- Go: a dashboard's relationship filter shows its choice, and a list its private images, for a record whose key is 1,000,000 or more, which read as `1e+06`.
+- Go: the panel refuses to boot with a select on a schema page, a record page or a dashboard, or in a list's items, whose `QueryFunc` takes another user type than the panel's, as it does in a resource's form.
 
 ## [0.4.0] - 2026-12-16
 
