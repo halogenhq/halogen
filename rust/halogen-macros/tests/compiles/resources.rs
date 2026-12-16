@@ -2,7 +2,7 @@ use crate::support::{Category, CategoryPolicy, Post, PostPolicy, User, UserPolic
 use halogen::action::Actions;
 use halogen::form::{DateTimePicker, Form, Rule, Rules, Select, TextInput, Textarea, Toggle};
 use halogen::table::{SelectFilter, SortDirection, Table, TextColumn};
-use halogen::{Action, ActionDefinition, ActionResult, Icon, ResourceIdentity, ResourceNavigation, ResourceSchema};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Resource};
 use laravel::auth::{Access, policy};
 use laravel::db::Builder;
 
@@ -294,7 +294,7 @@ impl Action<ActedResource> for Archive {
 
 #[test]
 fn resources_declare_what_their_hooks_say() {
-    let acted = ResourceSchema::<User>::declared(&ActedResource::new());
+    let acted = ActedResource::new().schema().declared();
     let actions = serde_json::to_value(&acted.table.record_actions).unwrap();
     assert_eq!(actions[0]["name"], "change-author");
     assert_eq!(actions[0]["label"], "Change author");
@@ -309,29 +309,28 @@ fn resources_declare_what_their_hooks_say() {
     assert_eq!((input.user_id, input.r#type), (7, None));
 
     assert_eq!(
-        ResourceIdentity::<User>::problems(&IndirectResource::new())[0],
+        IndirectResource::new().identity().problems()[0],
         "IndirectResource can't save the form field `title`: write its column as `Post::title` in `form()`"
     );
     assert_eq!(
-        ResourceIdentity::<User>::problems(&UserResource::new()),
+        UserResource::new().identity().problems(),
         ["UserResource can't check that `password` is unique: `Rule::unique` can't look up its column's type"]
     );
 
     let categories = CategoryResource::new();
-    assert_eq!(
-        ResourceSchema::<User>::declared(&categories).record_route_key_name,
-        "slug"
-    );
+    assert_eq!(categories.schema().declared().record_route_key_name, "slug");
     let shelf = ShelfResource::new();
-    assert!(ResourceIdentity::<User>::problems(&shelf).is_empty());
+    assert!(shelf.identity().problems().is_empty());
     assert!(
-        halogen::ResourceAuthorization::<User>::abilities(&shelf)
+        shelf
+            .authorization()
+            .abilities()
             .iter()
             .any(|ability| ability.name() == "reorder")
     );
 
     let posts = PostResource::new();
-    let schema = ResourceSchema::<User>::declared(&posts);
+    let schema = posts.schema().declared();
     assert_eq!(
         (
             schema.slug.as_str(),
@@ -341,31 +340,28 @@ fn resources_declare_what_their_hooks_say() {
         ("posts", "post", "Posts")
     );
     assert_eq!(schema.record_route_key_name, "id");
-    assert_eq!(ResourceIdentity::<User>::model(&posts), std::any::TypeId::of::<Post>());
+    assert_eq!(posts.identity().model(), std::any::TypeId::of::<Post>());
     assert_eq!(
-        ResourceIdentity::<User>::relationships(&posts),
+        posts.identity().relationships(),
         [("user_id", std::any::TypeId::of::<User>())]
     );
-    assert!(ResourceIdentity::<User>::relationships(&categories).is_empty());
+    assert!(categories.identity().relationships().is_empty());
     // A relationship filter is keyed by its relation.
     assert_eq!(
-        ResourceIdentity::<User>::relationships(&WholePostResource::new()),
+        WholePostResource::new().identity().relationships(),
         [("user", std::any::TypeId::of::<User>())]
     );
 
-    assert_eq!(ResourceIdentity::<User>::slug(&ScopedResource::new()), "posts");
-    assert_eq!(ResourceIdentity::<User>::slug(&UncheckedResource::new()), "posts");
-    assert_eq!(ResourceIdentity::<User>::slug(&CountedResource::new()), "posts");
+    assert_eq!(ScopedResource::new().identity().slug(), "posts");
+    assert_eq!(UncheckedResource::new().identity().slug(), "posts");
+    assert_eq!(CountedResource::new().identity().slug(), "posts");
 
     let articles = ArticleResource::default();
-    let schema = ResourceSchema::<User>::declared(&articles);
-    assert_eq!(ResourceIdentity::<User>::slug(&articles), "articles");
+    let schema = articles.schema().declared();
+    assert_eq!(articles.identity().slug(), "articles");
     assert_eq!(schema.navigation_label, "Writing");
-    assert_eq!(ResourceNavigation::<User>::navigation_label(&articles), "Writing");
-    assert_eq!(
-        ResourceNavigation::<User>::navigation_icon(&articles),
-        Some(Icon::Newspaper)
-    );
-    assert_eq!(ResourceNavigation::<User>::navigation_icon(&posts), None);
+    assert_eq!(articles.navigation().navigation_label(), "Writing");
+    assert_eq!(articles.navigation().navigation_icon(), Some(Icon::Newspaper));
+    assert_eq!(posts.navigation().navigation_icon(), None);
     assert_eq!(schema.record_title_attribute.as_deref(), Some("title"));
 }

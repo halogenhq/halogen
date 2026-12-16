@@ -1,0 +1,208 @@
+use std::collections::BTreeMap;
+
+use laravel::queue::BatchId;
+use serde_json::{Map, Value};
+
+use super::{DeclaredResource, ResourceActions};
+use crate::action::actions::ActionsSpec;
+use crate::action::{ActionResult, QueuedRun, Relationships};
+use crate::form::FileRules;
+use crate::macro_support::{ActionRun, BulkOutcome, Selected, Trace, run_action, run_bulk, run_related_action};
+use crate::notification::NotificationAction;
+use crate::relation_manager::needs_update;
+use crate::resource::writes::database_transactions;
+use crate::resource::{BoxFuture, RecordAbility};
+use crate::{PanelUser, Resource, schema};
+
+impl<U: PanelUser> DeclaredResource<'_, U> {
+    // The actions of a record's pages and rows, among which `name` is.
+    fn record_actions_of(&self, name: &str) -> laravel::Result<&ActionsSpec<U>> {
+        let parts = &self.parts;
+        [&parts.record_actions, &parts.edit_actions, &parts.view_actions]
+            .into_iter()
+            .find(|actions| actions.find(name).is_ok())
+            .ok_or_else(|| laravel::abort(404))
+    }
+
+    async fn database_transactions(&self) -> bool {
+        database_transactions::<U>(self.parts.writes.database_transactions).await
+    }
+}
+
+impl<U: PanelUser> ResourceActions<U> for DeclaredResource<'_, U> {
+    fn run_action<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        action: &'a str,
+        input: Map<String, Value>,
+        version: Option<&'a str>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, ActionResult> {
+        Box::pin(async move {
+            let parts = &self.parts;
+            let engine = self.engine(Some(user));
+            let transactions = self.database_transactions().await;
+            if self.related_resource().is_some() {
+                let run = ActionRun::new(self, user, parts.record_actions.find(action)?, related);
+                return run_related_action(engine, run, key, input, version, transactions).await;
+            }
+            let action = parts
+                .record_actions
+                .find(action)
+                .or_else(|_| parts.edit_actions.find(action))
+                .or_else(|_| parts.view_actions.find(action))
+                .or_else(|_| parts.hidden_actions.find(action))?;
+            let run = ActionRun::new(self, user, action, related);
+            run_action(engine, run, key, input, version, transactions).await
+        })
+    }
+
+    fn run_record_less_action<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, ActionResult> {
+        if self.related_resource().is_some() {
+            return Box::pin(async { Err(laravel::abort(404)) });
+        }
+        Box::pin(async move {
+            let parts = &self.parts;
+            let headers = [
+                &parts.index_actions,
+                &parts.create_actions,
+                &parts.edit_actions,
+                &parts.view_actions,
+            ];
+            let action = match headers
+                .into_iter()
+                .find_map(|actions| actions.find_record_less(action).ok())
+            {
+                Some(action) => action,
+                None => parts.toolbar_actions.find_record_less(action)?,
+            };
+            let trace = Trace::new(self.slug(), action.name());
+            trace.authorize(action.authorize(user)).await?;
+            action.throttle(user, &parts.labels.slug).await?;
+            let relationships = Relationships::new(self, related).for_action(action.name());
+            trace.write(action.run(user, input, &relationships)).await
+        })
+    }
+
+    fn action_modal<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        action: &'a str,
+        input: Option<Map<String, Value>>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, schema::ActionModal> {
+        Box::pin(async move {
+            let first = action.split('.').next().unwrap_or_default();
+            let actions = match self.related_resource() {
+                Some(_) => &self.parts.record_actions,
+                None => self.record_actions_of(first)?,
+            };
+            let trace = Trace::new(self.slug(), first);
+            let label = match self.related_resource() {
+                Some(_) => self.slug(),
+                None => &self.parts.labels.slug,
+            };
+            let record = trace.query(self.typed.find(label, user, key, false)).await?;
+            if self.related_resource().is_some() && needs_update(first) {
+                self.allows(Some(user), &record, RecordAbility::Update)
+                    .await?
+                    .authorize()?;
+            }
+            let relationships = Relationships::new(self, related);
+            let attributes = self.parts.model.json(&record)?;
+            actions
+                .modal(user, &record, &attributes, action, input, &relationships)
+                .await
+        })
+    }
+
+    fn action_upload<'a>(
+        &'a self,
+        user: &'a U,
+        key: Option<&'a str>,
+        action: &'a str,
+        path: &'a str,
+    ) -> BoxFuture<'a, FileRules> {
+        if self.related_resource().is_some() {
+            return Box::pin(async { Err(laravel::abort(404)) });
+        }
+        Box::pin(async move {
+            let parts = &self.parts;
+            let Some(key) = key else {
+                let headers = [
+                    &parts.index_actions,
+                    &parts.create_actions,
+                    &parts.edit_actions,
+                    &parts.view_actions,
+                ];
+                let found = match headers
+                    .into_iter()
+                    .find_map(|actions| actions.find_record_less(action).ok())
+                {
+                    Some(found) => found,
+                    None => parts.toolbar_actions.find_record_less(action)?,
+                };
+                return found.upload_rules(user, path).await;
+            };
+            let first = action.split('.').next().unwrap_or_default();
+            let actions = self.record_actions_of(first)?;
+            let trace = Trace::new(self.slug(), first);
+            let record = trace
+                .query(self.typed.find(&self.parts.labels.slug, user, key, false))
+                .await?;
+            actions.upload(user, &record, action, path).await
+        })
+    }
+
+    fn run_bulk_action<'a>(
+        &'a self,
+        user: &'a U,
+        action: &'a str,
+        keys: &'a [String],
+        versions: BTreeMap<String, String>,
+        input: Map<String, Value>,
+        related: &'a [(&'a str, &'a dyn Resource<U>)],
+    ) -> BoxFuture<'a, BulkOutcome> {
+        Box::pin(async move {
+            let bulk_action = self.parts.toolbar_actions.find(action)?;
+            let relationships = Relationships::new(self, related);
+            let selected = Selected { keys, versions, input };
+            let engine = self.engine(Some(user));
+            let transactions = self.database_transactions().await;
+            run_bulk(engine, user, bulk_action, relationships, selected, transactions).await
+        })
+    }
+
+    fn undo_offer<'a>(&'a self, user: &'a U, key: &'a str, undo: &'a str) -> BoxFuture<'a, Option<NotificationAction>> {
+        if self.related_resource().is_some() {
+            return Box::pin(async move {
+                Err(laravel::Error::msg(format!(
+                    "a run offers to undo it with `{undo}`, which only a resource's own record actions can"
+                )))
+            });
+        }
+        Box::pin(async move {
+            let parts = &self.parts;
+            let action = parts
+                .record_actions
+                .find(undo)
+                .or_else(|_| parts.edit_actions.find(undo))
+                .or_else(|_| parts.view_actions.find(undo))
+                .or_else(|_| parts.hidden_actions.find(undo))?;
+            let record = self.typed.find(&self.parts.labels.slug, user, key, false).await?;
+            action.undo_offer(user, &record).await
+        })
+    }
+
+    fn queue_run<'a>(&'a self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, BatchId> {
+        self.typed.queue_run(self, user, run)
+    }
+}

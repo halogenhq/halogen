@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::Ident;
+use syn::{Ident, LitStr};
 
 use super::Declaration;
 use super::export::Exchange;
@@ -8,6 +8,7 @@ use super::has_many::HasManyCode;
 use super::infolist::Infolist;
 use super::links::Links;
 use super::mode::Mode;
+use super::navigation::{Navigation, autosave, cluster, max_content_width};
 use super::relation_filters::RelationFilters;
 use super::relations::Relations;
 use super::saving::Saving;
@@ -194,6 +195,102 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
                 #write_checks
                 #construct
             }
+        }
+    }
+}
+
+pub(super) struct FactParts<'a> {
+    pub(super) declaration: &'a Declaration<'a>,
+    pub(super) title_column: &'a TokenStream,
+    pub(super) navigation: &'a Navigation,
+    pub(super) tenancy: &'a TenancyCode,
+    pub(super) relationships: &'a [TokenStream],
+    pub(super) relation_filters: &'a [LitStr],
+    pub(super) has_record_headings: bool,
+    pub(super) labels: &'a TokenStream,
+}
+
+/// The `ResourceFacts` that the constructor builds, from the declaration and its registration's configuration.
+pub(super) fn facts(parts: &FactParts) -> TokenStream {
+    let FactParts {
+        declaration,
+        title_column,
+        navigation,
+        tenancy,
+        relationships,
+        relation_filters,
+        has_record_headings,
+        labels,
+    } = *parts;
+    let Declaration { args, manager, .. } = *declaration;
+    let Navigation {
+        icon,
+        group,
+        sort,
+        parent,
+        active_icon,
+        should_register,
+        ..
+    } = navigation;
+    let is_resource = manager.is_none();
+    let max_content_width = max_content_width(args.max_content_width.as_ref());
+    let form_actions_are_sticky = !args.without_sticky_form_actions;
+    let autosave = autosave(args.autosave.as_ref());
+    let cluster = cluster(args);
+    let is_simple = args.simple;
+    let has_page = !is_simple;
+    let (creates, has_create_page, default_registration_slug) = match &args.configuration {
+        Some(_) => (
+            quote!(::halogen::ResourceConfiguration::has_create_page(&configuration)),
+            if is_simple {
+                quote!(false)
+            } else {
+                quote!(::halogen::ResourceConfiguration::has_create_page(&configuration))
+            },
+            quote!(::core::option::Option::Some(#labels.slug)),
+        ),
+        None => (quote!(true), quote!(#has_page), quote!(::core::option::Option::None)),
+    };
+    let requires_tenant_subscription = &tenancy.requires_subscription;
+    let parent_model = match &args.parent {
+        Some(_) => quote!(::core::option::Option::Some(::core::any::TypeId::of::<ParentModel>())),
+        None => quote!(::core::option::Option::None),
+    };
+    let has_global_search = args.global_search.is_some();
+    let has_activity_log = is_resource && !args.without_activity_log;
+    let has_discussions = is_resource && args.discussions;
+    quote! {
+        ::halogen::macro_support::ResourceFacts {
+            title_attribute: #title_column,
+            max_content_width: #max_content_width,
+            form_actions_are_sticky: #form_actions_are_sticky,
+            autosave: #autosave,
+            required: required(),
+            relationships: ::std::vec![#(#relationships),*],
+            entry_relations: entry_relations(),
+            relation_filters: ::std::vec![#(#relation_filters),*],
+            navigation: ::halogen::macro_support::NavigationFacts {
+                icon: #icon,
+                group: #group,
+                sort: #sort,
+                parent_item: #parent,
+                active_icon: #active_icon,
+                should_register: #should_register,
+            },
+            cluster: #cluster,
+            is_simple: #is_simple,
+            creates: #creates,
+            has_create_page: #has_create_page,
+            default_registration_slug: #default_registration_slug,
+            tenant_ownership: tenant_ownership(),
+            requires_tenant_subscription: #requires_tenant_subscription,
+            has_record_headings: #has_record_headings,
+            parent_model: #parent_model,
+            has_global_search: #has_global_search,
+            has_activity_log: #has_activity_log,
+            has_discussions: #has_discussions,
+            has_development: #is_resource,
+            decode: fill_value,
         }
     }
 }

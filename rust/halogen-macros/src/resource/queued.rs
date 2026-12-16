@@ -92,13 +92,14 @@ pub(super) fn queued(resource: &Ident, user: &syn::Path) -> Queued {
     let methods = quote! {
         fn queue_run<'a>(
             &'a self,
+            resource: ::halogen::macro_support::Declared<'a, #user>,
             user: &'a #user,
             run: ::halogen::action::QueuedRun,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::queue::BatchId> {
             ::std::boxed::Box::pin(async move {
                 (&Notifies(user)).can_send()?;
                 let run = match run.kind() {
-                    ::halogen::action::QueuedKind::Bulk => self.toolbar_actions.find(run.action())?.plan(run),
+                    ::halogen::action::QueuedKind::Bulk => resource.toolbar_actions.find(run.action())?.plan(run),
                     ::halogen::action::QueuedKind::Record { .. } => run,
                 };
                 let jobs: ::std::vec::Vec<#queued_job> = (0..run.chunks())

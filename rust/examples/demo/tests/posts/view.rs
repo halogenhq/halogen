@@ -5,11 +5,11 @@
 use crate::support::{forge, staff};
 use app::admin::resources::{PostResource, StaffResource};
 use app::models::{Comment, Post, PostPolicy, Role, Tag, User};
+use halogen::Resource;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, Section, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Resource, ResourceReads};
 use laravel::db::Builder;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -114,9 +114,12 @@ async fn an_author_that_the_query_loads_stays_hidden_from_a_moderator(_app: Appl
         (&moderator, json!(null), json!(null)),
         (&editor, json!("Ann Author"), json!("ann@example.com")),
     ] {
-        let view = posts.view_record(Some(user), &key, &related).await?;
+        let view = posts.reads().view_record(Some(user), &key, &related).await?;
         assert_eq!(view.record["user__name"], name, "{:?}", user.role);
-        let contact = posts.lazy_entries(Some(user), &key, "contact", &related).await?;
+        let contact = posts
+            .reads()
+            .lazy_entries(Some(user), &key, "contact", &related)
+            .await?;
         assert_eq!(contact.values.get("user__email"), Some(&email), "{:?}", user.role);
     }
     Ok(())

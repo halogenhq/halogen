@@ -1,0 +1,219 @@
+//! A resource that `#[halogen::resource]` or `#[halogen::relation_manager]` declares: what the declaration
+//! built, and the typed code that reads the model, behind one set of the resource's capabilities.
+
+mod access;
+mod actions;
+mod activity;
+mod identity;
+mod parts;
+mod policy;
+mod reads;
+mod schema;
+mod typed;
+mod writes;
+
+use std::fmt;
+use std::ops::Deref;
+use std::sync::Arc;
+
+pub use parts::{NavigationFacts, ResourceFacts, ResourceParts};
+pub use policy::{Missing, OptionalMethod, OptionalMethods, Policy, RecordMethod, UserMethod};
+pub use typed::{Declared, Related, TypedResource};
+
+#[cfg(feature = "dev-mcp")]
+use super::capabilities::ResourceDevelopment;
+use super::capabilities::{
+    ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceDiscussions, ResourceExports,
+    ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
+    ResourceTenancy, ResourceWrites,
+};
+use super::engine::ResourceEngine;
+use super::engine::writes::EditForm;
+use super::{ParentRecord, Resource};
+use crate::PanelUser;
+use crate::schema::Breadcrumb;
+
+/// A declared resource: its parts, its typed code, and where it stands, as a resource of its own, nested
+/// under a parent record, or a relation manager's view of a related resource.
+pub struct DeclaredResource<'a, U> {
+    parts: Arc<ResourceParts<U>>,
+    typed: Arc<dyn TypedResource<U> + 'a>,
+    place: Place<'a, U>,
+}
+
+enum Place<'a, U> {
+    Own,
+    Nested { slug: String, breadcrumbs: Vec<Breadcrumb> },
+    Related(&'a dyn Resource<U>),
+}
+
+impl<'a, U: PanelUser> DeclaredResource<'a, U> {
+    /// The resource of `parts`, whose model `typed` reads.
+    pub fn new(parts: ResourceParts<U>, typed: impl TypedResource<U> + 'a) -> Self {
+        Self {
+            parts: Arc::new(parts),
+            typed: Arc::new(typed),
+            place: Place::Own,
+        }
+    }
+
+    /// The relation manager of `parts` over the records of `related`, which it reads and writes through.
+    pub fn related(
+        parts: &Arc<ResourceParts<U>>,
+        typed: Arc<dyn TypedResource<U> + 'a>,
+        related: &'a dyn Resource<U>,
+    ) -> Self {
+        Self {
+            parts: Arc::clone(parts),
+            typed,
+            place: Place::Related(related),
+        }
+    }
+
+    /// The parts that the resource shares with its nested and related copies.
+    pub fn shared(&self) -> &Arc<ResourceParts<U>> {
+        &self.parts
+    }
+
+    /// The resource's slug where it stands.
+    pub fn slug(&self) -> &str {
+        match &self.place {
+            Place::Own => &self.parts.labels.slug,
+            Place::Nested { slug, .. } => slug,
+            Place::Related(related) => related.identity().slug(),
+        }
+    }
+
+    /// The engine that reads and writes the model's records for `user`, or a guest.
+    pub fn engine<'e>(&'e self, user: Option<&'e U>) -> Box<dyn ResourceEngine + 'e> {
+        self.typed.engine(self, user)
+    }
+
+    /// The form that the edit page reads and saves.
+    pub fn edit_form(&self) -> EditForm<'_> {
+        EditForm {
+            form: &self.parts.form,
+            attributes: self.parts.edit_attributes.as_deref(),
+            model: self.parts.model,
+            writes: self.parts.writes,
+        }
+    }
+
+    /// The resource nested under `parent`, whose records are those of the parent record.
+    pub fn nested(&self, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
+        if !matches!(self.place, Place::Own) {
+            return Err(laravel::abort(404));
+        }
+        let typed = self.typed.nest(parent.record)?;
+        Ok(Arc::new(DeclaredResource {
+            parts: Arc::clone(&self.parts),
+            typed,
+            place: Place::Nested {
+                slug: format!("{}/{}", parent.path, self.parts.labels.slug),
+                breadcrumbs: parent.breadcrumbs,
+            },
+        }))
+    }
+
+    fn breadcrumbs(&self) -> Vec<Breadcrumb> {
+        match &self.place {
+            Place::Nested { breadcrumbs, .. } => breadcrumbs.clone(),
+            Place::Own | Place::Related(_) => Vec::new(),
+        }
+    }
+
+    // The resource whose records a relation manager manages.
+    fn related_resource(&self) -> Option<&'a dyn Resource<U>> {
+        match self.place {
+            Place::Related(related) => Some(related),
+            Place::Own | Place::Nested { .. } => None,
+        }
+    }
+
+    fn policy(&self) -> laravel::Result<&Policy<U>> {
+        self.parts
+            .policy
+            .as_ref()
+            .ok_or_else(|| laravel::Error::msg(format!("the resource `{}` has no policy", self.slug())))
+    }
+}
+
+impl<U> Deref for DeclaredResource<'_, U> {
+    type Target = ResourceParts<U>;
+
+    fn deref(&self) -> &ResourceParts<U> {
+        &self.parts
+    }
+}
+
+impl<U> fmt::Debug for DeclaredResource<'_, U> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("DeclaredResource")
+            .field("parts", &self.parts)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<U: PanelUser> Resource<U> for DeclaredResource<'_, U> {
+    fn identity(&self) -> &dyn ResourceIdentity<U> {
+        self
+    }
+
+    fn navigation(&self) -> &dyn ResourceNavigation<U> {
+        self
+    }
+
+    fn schema(&self) -> &dyn ResourceSchema<U> {
+        self
+    }
+
+    fn reads(&self) -> &dyn ResourceReads<U> {
+        self
+    }
+
+    fn authorization(&self) -> &dyn ResourceAuthorization<U> {
+        self
+    }
+
+    fn actions(&self) -> &dyn ResourceActions<U> {
+        self
+    }
+
+    fn writes(&self) -> Option<&dyn ResourceWrites<U>> {
+        Some(self)
+    }
+
+    fn exports(&self) -> Option<&dyn ResourceExports<U>> {
+        self.parts.export.is_some().then_some(self)
+    }
+
+    fn imports(&self) -> Option<&dyn ResourceImports<U>> {
+        self.parts.import.is_some().then_some(self)
+    }
+
+    fn global_search(&self) -> Option<&dyn ResourceGlobalSearch<U>> {
+        self.parts.facts.has_global_search.then_some(self)
+    }
+
+    fn tenancy(&self) -> Option<&dyn ResourceTenancy> {
+        Some(self)
+    }
+
+    fn activity_log(&self) -> Option<&dyn ResourceActivityLog<U>> {
+        self.parts.facts.has_activity_log.then_some(self)
+    }
+
+    fn discussions(&self) -> Option<&dyn ResourceDiscussions<U>> {
+        self.parts.facts.has_discussions.then_some(self)
+    }
+
+    #[cfg(feature = "dev-mcp")]
+    fn development(&self) -> Option<&dyn ResourceDevelopment<U>> {
+        self.parts.facts.has_development.then_some(self)
+    }
+
+    fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
+        self.nested(parent)
+    }
+}

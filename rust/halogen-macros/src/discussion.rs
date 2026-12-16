@@ -235,106 +235,14 @@ pub(crate) fn expand(item: TokenStream) -> syn::Result<TokenStream> {
     })
 }
 
-pub(crate) fn resource_items(policy: &Path, user: &Path) -> TokenStream {
+pub(crate) fn typed_methods(user: &Path) -> TokenStream {
     quote! {
-        mod discussion_policy {
-            #[derive(Clone, Copy)]
-            pub struct UseView;
-
-            #[derive(Clone, Copy)]
-            pub struct Denied;
-
-            pub struct ByDefault;
-
-            #[allow(non_upper_case_globals, dead_code)]
-            pub trait DiscussionDefaults {
-                const discuss: UseView = UseView;
-                const moderate_discussion: Denied = Denied;
-            }
-        }
-
-        impl discussion_policy::DiscussionDefaults for #policy {}
-
-        /// A policy method of the discussion, or what stands for a missing one.
-        trait PickDiscussion<M> {
-            fn pick<'a>(
-                self,
-                user: &'a #user,
-                record: &'a ResourceModel,
-                view: ::laravel::auth::Access,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>;
-        }
-
-        impl<A, M: 'static> PickDiscussion<(M,)> for A
-        where
-            A: for<'r> ::laravel::auth::Ability<#user, &'r ResourceModel, M> + 'static,
-        {
-            fn pick<'a>(
-                self,
-                user: &'a #user,
-                record: &'a ResourceModel,
-                view: ::laravel::auth::Access,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                let _ = view;
-                check_record(self, user, record)
-            }
-        }
-
-        impl PickDiscussion<discussion_policy::ByDefault> for discussion_policy::UseView {
-            fn pick<'a>(
-                self,
-                user: &'a #user,
-                record: &'a ResourceModel,
-                view: ::laravel::auth::Access,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                let _ = (user, record);
-                ::std::boxed::Box::pin(async move { ::core::result::Result::Ok(view) })
-            }
-        }
-
-        impl PickDiscussion<discussion_policy::ByDefault> for discussion_policy::Denied {
-            fn pick<'a>(
-                self,
-                user: &'a #user,
-                record: &'a ResourceModel,
-                view: ::laravel::auth::Access,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-                let _ = (user, record, view);
-                ::std::boxed::Box::pin(async { ::core::result::Result::Ok(::laravel::auth::Access::from(false)) })
-            }
-        }
-
-        /// What `user` may do in the discussion of `record`, when the policy lets them read it, on its
-        /// View page or its edit page: whether they reach the View page, post and moderate. None when it
-        /// lets them do neither.
-        async fn discussion_access(
-            scope: Scope<'_>,
-            user: &#user,
-            record: &ResourceModel,
-        ) -> ::laravel::Result<::core::option::Option<(bool, bool, bool)>> {
-            use discussion_policy::DiscussionDefaults as _;
-            let mut read = allows(scope, user, record, ::halogen::RecordAbility::View).await?;
-            let can_view = read.allowed();
-            if !can_view {
-                read = allows(scope, user, record, ::halogen::RecordAbility::Update).await?;
-            }
-            if !read.allowed() {
-                return ::core::result::Result::Ok(::core::option::Option::None);
-            }
-            let can_post = PickDiscussion::pick(#policy::discuss, user, record, read.clone()).await?.allowed();
-            let can_moderate = PickDiscussion::pick(#policy::moderate_discussion, user, record, read).await?.allowed();
-            ::core::result::Result::Ok(::core::option::Option::Some((can_view, can_post, can_moderate)))
-        }
-    }
-}
-
-pub(crate) fn resource_methods(user: &Path) -> TokenStream {
-    quote! {
-        fn discussion<'a>(
+        fn discussed<'a>(
             &'a self,
+            slug: &'a str,
             user: &'a #user,
             key: ::halogen::discussions::DiscussionKey<'a>,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::discussions::RecordDiscussion>> {
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::ErasedRecord<'static>>> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
                 let model = match key {
@@ -354,35 +262,7 @@ pub(crate) fn resource_methods(user: &Path) -> TokenStream {
                         scoped(user, scope).filter(meta.key.eq(key)).first().await?
                     }
                 };
-                let ::core::option::Option::Some(model) = model else {
-                    return ::core::result::Result::Ok(::core::option::Option::None);
-                };
-                let record = ::halogen::ErasedRecord::new(::halogen::ResourceIdentity::<#user>::slug(self), &model);
-                ::halogen::ResourceDiscussions::<#user>::discussion_of(self, user, &record).await
-            })
-        }
-
-        fn discussion_of<'a>(
-            &'a self,
-            user: &'a #user,
-            record: &'a ::halogen::ErasedRecord<'a>,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::discussions::RecordDiscussion>> {
-            ::std::boxed::Box::pin(async move {
-                let scope = self.current_scope();
-                let model = record.downcast_ref::<ResourceModel>()?;
-                let ::core::option::Option::Some((can_view, can_post, can_moderate)) =
-                    discussion_access(scope, user, model).await?
-                else {
-                    return ::core::result::Result::Ok(::core::option::Option::None);
-                };
-                ::core::result::Result::Ok(::core::option::Option::Some(::halogen::discussions::RecordDiscussion {
-                    key: ::halogen::activity_log::key_text(&key_value(model)?),
-                    route_key: route_key_of(model)?,
-                    title: ::halogen::ResourceIdentity::<#user>::record_title(self, record)?,
-                    can_view,
-                    can_post,
-                    can_moderate,
-                }))
+                ::core::result::Result::Ok(model.map(|model| ::halogen::ErasedRecord::owned(slug, model)))
             })
         }
 
@@ -580,19 +460,5 @@ mod tests {
     fn an_unknown_argument_is_refused() {
         let error = expand(quote!(users = User), model(quote!(Option<i64>))).unwrap_err();
         assert_eq!(error.to_string(), "Unknown field: `users`. Did you mean `user`?");
-    }
-
-    #[test]
-    fn discuss_defaults_to_view_and_moderation_to_nobody() {
-        let tokens = resource_items(&syn::parse_quote!(PostPolicy), &syn::parse_quote!(User)).to_string();
-        assert!(tokens.contains("const discuss : UseView = UseView ;"), "{tokens}");
-        assert!(
-            tokens.contains("const moderate_discussion : Denied = Denied ;"),
-            "{tokens}"
-        );
-        assert!(
-            tokens.contains("impl discussion_policy :: DiscussionDefaults for PostPolicy { }"),
-            "{tokens}"
-        );
     }
 }

@@ -5,7 +5,6 @@ use syn::Ident;
 use super::lifecycle::Lifecycle;
 
 pub(super) struct FormRecords<'a> {
-    pub(super) resource: &'a Ident,
     pub(super) user: &'a syn::Path,
     pub(super) lifecycle: &'a Lifecycle,
     pub(super) form_record_actions: &'a TokenStream,
@@ -14,7 +13,6 @@ pub(super) struct FormRecords<'a> {
 
 pub(super) fn form_records(parts: FormRecords) -> TokenStream {
     let FormRecords {
-        resource,
         user,
         lifecycle,
         form_record_actions,
@@ -34,7 +32,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
         /// the record, and the title that the resource's `record_title` gives it. The user may
         /// `view` the record when `can_view`.
         async fn form_record(
-            resource: &#resource,
+            resource: &::halogen::macro_support::DeclaredResource<'_, #user>,
             user: &#user,
             read: &::halogen::macro_support::ReadRecord,
             operation: ::halogen::form::Operation,
@@ -60,7 +58,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
                 }
                 _ => {
                     let entries = resource.form.entry_states(operation, read.record(), &attributes)?;
-                    let mut record = edit_form(resource).page_record(read.record()).await?;
+                    let mut record = resource.edit_form().page_record(read.record()).await?;
                     #mutate_before_fill
                     (record, entries, ::core::option::Option::None, ::std::vec::Vec::new())
                 }
@@ -90,7 +88,7 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
         /// infolist's entries outside lazy sections, with the infolist as a guest may see it on
         /// the record, and no action, since a guest runs none.
         async fn guest_record(
-            resource: &#resource,
+            resource: &::halogen::macro_support::DeclaredResource<'_, #user>,
             read: &::halogen::macro_support::ReadRecord,
         ) -> ::laravel::Result<::halogen::macro_support::FormRecord> {
             let model = read.record().downcast_ref::<ResourceModel>()?;
@@ -139,24 +137,16 @@ pub(super) fn form_records(parts: FormRecords) -> TokenStream {
     }
 }
 
-pub(super) fn edit_form(resource: &Ident, edit_attributes: &TokenStream) -> TokenStream {
+pub(super) fn current_version(resource: &Ident, user: &syn::Path) -> TokenStream {
     quote! {
-        /// The resource's form, as its pages show a record and its saves write one.
-        fn edit_form(resource: &#resource) -> ::halogen::macro_support::EditForm<'_> {
-            ::halogen::macro_support::EditForm {
-                form: &resource.form,
-                attributes: #edit_attributes,
-                model: model_facts(),
-                writes: write_facts(),
-            }
-        }
-
         /// The record's version token (D24), which an action that requires one compares.
         fn current_version(
-            resource: &#resource,
+            resource: &::halogen::macro_support::DeclaredResource<'_, #user>,
             model: &ResourceModel,
         ) -> ::laravel::Result<::core::option::Option<Value>> {
-            edit_form(resource).current_version(&::halogen::ErasedRecord::new(::core::stringify!(#resource), model))
+            resource
+                .edit_form()
+                .current_version(&::halogen::ErasedRecord::new(::core::stringify!(#resource), model))
         }
     }
 }

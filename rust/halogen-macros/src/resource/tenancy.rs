@@ -7,7 +7,8 @@ use crate::args::Args;
 pub(super) struct TenancyCode {
     pub(super) items: TokenStream,
     pub(super) boot: TokenStream,
-    pub(super) methods: TokenStream,
+    /// Whether the resource's pages require a subscribed tenant, or `None` to follow the panel.
+    pub(super) requires_subscription: TokenStream,
     pub(super) scoped_query: TokenStream,
 }
 
@@ -16,11 +17,6 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
     let requires_subscription = match args.tenancy.requires_tenant_subscription {
         Some(required) => quote!(::core::option::Option::Some(#required)),
         None => quote!(::core::option::Option::None),
-    };
-    let subscription = quote! {
-        fn requires_tenant_subscription(&self) -> ::core::option::Option<bool> {
-            #requires_subscription
-        }
     };
     let (Some(tenant), Some(path)) = (&args.tenancy.tenant, &args.tenancy.ownership) else {
         let ownership = if args.tenancy.without_tenant_scope {
@@ -101,13 +97,7 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
                 }
             },
             boot: TokenStream::new(),
-            methods: quote! {
-                fn tenant_ownership(&self) -> ::halogen::tenancy::TenantOwnership {
-                    tenant_ownership()
-                }
-
-                #subscription
-            },
+            requires_subscription,
             scoped_query: scoped_query.unwrap_or_default(),
         };
     };
@@ -442,13 +432,7 @@ pub(super) fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_its
     TenancyCode {
         items,
         boot,
-        methods: quote! {
-            fn tenant_ownership(&self) -> ::halogen::tenancy::TenantOwnership {
-                tenant_ownership()
-            }
-
-            #subscription
-        },
+        requires_subscription,
         scoped_query: scoped_query.unwrap_or_default(),
     }
 }

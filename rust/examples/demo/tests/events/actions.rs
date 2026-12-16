@@ -13,7 +13,7 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::assert_write_event;
 use halogen::testing::prelude::*;
-use halogen::{ActionDefinition, BulkAction, Notification, ResourceActions, Status};
+use halogen::{ActionDefinition, BulkAction, Notification, Resource, Status};
 use laravel::auth::Access;
 use laravel::db::Json;
 use laravel::event;
@@ -211,6 +211,7 @@ async fn a_tour_rolls_back_without_the_panels_transactions(_app: Application) ->
     let full = create!(Meetup::factory() { title: "Rust Saigon", speakers: Json(lineup.clone()) }).await?;
 
     let outcome = ToursWithoutTransactions::new()
+        .actions()
         .run_bulk_action(
             &moderator,
             AddThenFailFull::NAME,
@@ -240,6 +241,7 @@ async fn a_skip_after_a_write_rolls_back_its_meetup_without_the_panels_transacti
     let full = create!(Meetup::factory() { title: "Rust Saigon", speakers: Json(lineup.clone()) }).await?;
 
     let outcome = ToursWithoutTransactions::new()
+        .actions()
         .run_bulk_action(
             &moderator,
             AddThenSkipFull::NAME,
