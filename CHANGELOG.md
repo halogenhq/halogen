@@ -178,6 +178,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A popover of filters, of a list's columns or of its view that is taller than the window scrolls, where its Apply button was out of reach.
 - A modal asks before it closes on a change made right before, which an Escape pressed in the same moment dropped.
 - A click on a button of a list runs as its tooltip opens, where the tooltip could cover the button for a moment and take the click.
+- A visit that changes the address alone, such as a sort in the browser or a modal that closes, holds when a reload's answer lands at the same time.
 
 ## [0.4.0] - 2026-12-16
 
