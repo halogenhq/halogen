@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/process"
+	"go.laravel.com/processtest"
 
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -152,4 +154,46 @@ func TestTheUserMenuLinksWritersToTheContributorPortal(t *testing.T) {
 			t.Errorf("the %s's user menu links the portal at %q: %t", role, url, shown)
 		}
 	}
+}
+
+func TestAVisitorPutsThePublicDemoBackToItsSeed(t *testing.T) {
+	t.Setenv("DEMO_RESET_COMMAND", "/app/bin/reset-demo")
+	client := tests.New(t)
+	processes := processtest.New(client)
+	editor := tests.As(t, client, models.RoleEditor)
+
+	var reset *schema.MenuItem
+	for _, group := range editor.Get("/admin/forge").AssertOK().Prop[schema.UserMenu]("panel.userMenu").Groups {
+		for _, item := range group {
+			if item.Action != nil && item.Action.Name == "reset-demo" {
+				reset = &item
+			}
+		}
+	}
+	if reset == nil || reset.Label != "Reset the demo" || reset.Color != schema.ColorDanger {
+		t.Fatalf("the user menu offers %+v", reset)
+	}
+
+	editor.WithoutRedirects().From("/admin/forge").
+		PostJSON("/admin/forge/user-menu/actions/reset-demo", map[string]any{}).
+		AssertRedirect("/admin")
+	processes.AssertRanWhere(func(cmd *process.Command) bool {
+		return cmd.String() == "/app/bin/reset-demo" && cmd.Timeout == 5*time.Minute
+	})
+}
+
+func TestADeploymentWithoutAResetCommandOffersNoReset(t *testing.T) {
+	client := tests.New(t)
+	processes := processtest.New(client)
+	editor := tests.As(t, client, models.RoleEditor)
+
+	for _, group := range editor.Get("/admin/forge").AssertOK().Prop[schema.UserMenu]("panel.userMenu").Groups {
+		for _, item := range group {
+			if item.Action != nil && item.Action.Name == "reset-demo" {
+				t.Errorf("the user menu offers %s", item.Action.Name)
+			}
+		}
+	}
+	editor.From("/admin/forge").PostJSON("/admin/forge/user-menu/actions/reset-demo", map[string]any{}).AssertNotFound()
+	processes.AssertNothingRan()
 }

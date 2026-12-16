@@ -117,7 +117,10 @@ func showsOn(widget bind.Widget, page widgets.Page) bool {
 func (pg *resourcePages) widgets(r *web.Request, page widgets.Page, query *schema.TableQuery) ([]schema.Widget, []schema.Widget, inertia.Props, error) {
 	props := inertia.Props{}
 	header, footer := pg.resource.placedWidgets()
-	run := bind.WidgetRun{Page: string(page), TableQuery: query}
+	run := bind.WidgetRun{Page: string(page), TableQuery: query, Scope: pg.scopeWidgetQuery}
+	if pg.resource.nested != nil {
+		run.Parent = pg.resource.nested.key
+	}
 	if page != widgets.PageIndex {
 		run.RecordKey = r.PathValue("record")
 	}
@@ -133,10 +136,21 @@ func (pg *resourcePages) widgets(r *web.Request, page widgets.Page, query *schem
 	return above, below, props, err
 }
 
+// A nested resource's page counts the records under its parent record alone.
+func (pg *resourcePages) scopeWidgetQuery(ctx context.Context, query rows.Rows) rows.Rows {
+	if r := pg.resource; r.relation != nil && r.modelType() == query.Model() {
+		return r.narrowQuery(ctx, query).WhereIn(r.keyColumn, r.relation.related().Select(r.keyColumn))
+	}
+
+	return pg.panel.scopeWidgetQuery(ctx, query)
+}
+
 // A widget whose data fails is left out of the page, which says so, rather than failing it.
 func (p *panel) widgetProps(r *web.Request, widgets []bind.Widget, run bind.WidgetRun, props inertia.Props) ([]schema.Widget, error) {
 	schemas := []schema.Widget{}
-	run.Scope = p.scopeWidgetQuery
+	if run.Scope == nil {
+		run.Scope = p.scopeWidgetQuery
+	}
 	for _, widget := range widgets {
 		visible, err := p.canViewWidget(r, widget)
 		if err != nil {
@@ -238,7 +252,7 @@ func widgetSchema(ctx context.Context, widget bind.Widget, run bind.WidgetRun) s
 	return shown
 }
 
-// The cache keeps data per user, filters, page, record, the widget's query, the list's query and tenant.
+// The cache keeps data per user, filters, page, record, parent record, the widget's query, the list's query and tenant.
 func (p *panel) widgetData(ctx context.Context, widget bind.Widget, run bind.WidgetRun) (jsontext.Value, error) {
 	resolve := func(ctx context.Context) (jsontext.Value, error) {
 		data, err := widget.Content(ctx, run)
@@ -262,7 +276,7 @@ func (p *panel) widgetData(ctx context.Context, widget bind.Widget, run bind.Wid
 	if current, ok := tenantOf(ctx); ok {
 		tenant = fmt.Sprint(current.Key)
 	}
-	key := names.CacheKey("halogen:widget", widget.Type.PkgPath()+"."+widget.Type.Name(), string(filters), auth.ID(ctx), run.Page, run.RecordKey, run.Query.Encode(), string(list), tenant, p.id)
+	key := names.CacheKey("halogen:widget", widget.Type.PkgPath()+"."+widget.Type.Name(), string(filters), auth.ID(ctx), run.Page, run.RecordKey, run.Parent, run.Query.Encode(), string(list), tenant, p.id)
 
 	return cache.Flexible(ctx, key, widget.Fresh, widget.Stale, resolve)
 }

@@ -65,6 +65,9 @@ type WidgetRun struct {
 	Page string
 	// RecordKey is the route key of the record of an edit or View page.
 	RecordKey string
+	// Parent is the route key of the record that a nested resource's page
+	// lists under, "" elsewhere.
+	Parent string
 	// TableQuery is the list's query on the list page, nil elsewhere.
 	TableQuery *schema.TableQuery
 	// Query is the widget's own part of the query string, under its name.

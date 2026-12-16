@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
+	"go.laravel.com/urls"
 
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
@@ -19,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/tenancy"
 
 	"demo/models"
 	"demo/policies"
@@ -123,9 +125,17 @@ func Issues() *Resource[models.Issue] {
 			return table.New(
 				table.NewTextColumn(&i.Number).Prefix("#").Sortable(),
 				table.NewTextColumn(&i.Subject).Searchable().Limit(60),
-				table.NewTextColumn(&i.SendAt).Label("Sends").DateTime().Timezone(sendZone).Sortable(),
+				table.NewTextColumn(&i.Status).Badge().
+					Labels(table.ValueLabel(models.IssueStatusDraft, "Draft"), table.ValueLabel(models.IssueStatusScheduled, "Scheduled"), table.ValueLabel(models.IssueStatusSent, "Sent")).
+					Colors(table.ValueColor(models.IssueStatusScheduled, schema.ColorWarning), table.ValueColor(models.IssueStatusSent, schema.ColorSuccess)),
+				// The issues that no one has scheduled yet come first, either
+				// way. The send time reads in the newsletter's zone, as the
+				// form sets it, wherever the editor is.
+				table.NewTextColumn(&i.SendAt).Label("Sends").DateTime().Timezone(sendZone).Sortable().SortNulls(table.NullsFirst),
 				table.NewTextColumn(&i.SentAt).Label("Sent").DateTime().Sortable(),
-			)
+			).DefaultSort(&i.Number, table.SortDirectionDesc).
+				// Issues take their numbers one at a time.
+				WithoutCreateAnother()
 		}).
 		RecordActions(action.NewRecordAction(SendTestIssue{}), action.NewEditAction(), action.NewDeleteAction()).
 		// The editor reads the issue through on its View page, and sends it
@@ -276,6 +286,49 @@ func issueEmail(ctx context.Context, issue *models.Issue, value func(models.Subs
 	return email, err
 }
 
+// fillStory starts a story that is one of the magazine's posts from the
+// post's title, its excerpt and its address: its page on the website once
+// it's public, or else where a syndicated post first ran, which the editor
+// then rewrites for the newsletter. Only a post of the issue's own title
+// fills it.
+func fillStory(s *models.StoryBlock) func(ctx context.Context, state *form.State) error {
+	return func(ctx context.Context, state *form.State) error {
+		picked, ok := state.Get(&s.PostID)
+		publication, inTitle := tenancy.Key[int64](ctx)
+		if !ok || picked == nil || !inTitle {
+			return nil
+		}
+		post, err := model.Query[models.Post]().WhereEq("id", *picked).WhereEq("publication_id", publication).First(ctx)
+		if db.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		address := post.CanonicalURL
+		if post.IsPublic(date.Now(ctx)) {
+			title, err := model.Find[models.Publication](ctx, publication)
+			if err != nil {
+				return err
+			}
+			page, err := urls.Route(ctx, "posts.show", "publication", title.Slug, "post", post.Slug)
+			if err != nil {
+				return err
+			}
+			address = &page
+		}
+		if address != nil {
+			state.Set(&s.URL, *address)
+		}
+		if post.Excerpt != nil {
+			state.Set(&s.Summary, *post.Excerpt)
+		}
+		state.Set(&s.Title, post.Title)
+
+		return nil
+	}
+}
+
 // An issue pays for itself with one sponsor at most, and a written story is only deleted once confirmed.
 func sections(i *models.Issue) *form.Builder {
 	return form.NewBuilder(&i.Sections).
@@ -285,7 +338,8 @@ func sections(i *models.Issue) *form.Builder {
 		Block(form.NewBuilderBlock(models.IssueSectionStory, func(s *models.StoryBlock) []form.Component {
 			return []form.Component{
 				form.NewSelect(&s.PostID).Relationship(&s.Post, "title").Label("Post").Searchable().
-					HelperText("The magazine's post that the story is, if it is one."),
+					HelperText("The magazine's post that the story is, if it is one.").
+					AfterStateUpdated(fillStory(s)),
 				form.NewTextInput(&s.Title).Required().MaxLength(150),
 				form.NewTextarea(&s.Summary).Required().Rows(3).MaxLength(500),
 				form.NewTextInput(&s.URL).Label("URL").Required().URL(),
