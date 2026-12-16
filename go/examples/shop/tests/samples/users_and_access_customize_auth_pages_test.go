@@ -26,7 +26,7 @@ type accountComponent struct {
 	Label      string             `json:"label"`
 	Heading    string             `json:"heading"`
 	HelperText string             `json:"helperText"`
-	Schema     []accountComponent `json:"schema"`
+	Children   []accountComponent `json:"children"`
 }
 
 func accountForm(page *webtest.Response) []accountComponent {
@@ -53,10 +53,10 @@ func TestTheLoginsFieldsStandInASection(t *testing.T) {
 	guest := client(t, adminPanel().Login(arrange.TeamLogin())).Client.NewBrowser().WithoutRedirects()
 
 	form := accountForm(guest.Get("/admin/login"))
-	if len(form) != 2 || form[0].Heading != "Your account" || len(form[0].Schema) != 2 || form[1].Name != "remember" {
+	if len(form) != 2 || form[0].Heading != "Your account" || len(form[0].Children) != 2 || form[1].Name != "remember" {
 		t.Fatalf("the login's form is %+v", form)
 	}
-	if login := form[0].Schema[0]; login.Name != "email" || login.HelperText != "The address your invitation went to." {
+	if login := form[0].Children[0]; login.Name != "email" || login.HelperText != "The address your invitation went to." {
 		t.Errorf("the login is %+v", login)
 	}
 	guest.PostJSON("/admin/login", credentials()).AssertRedirect("/admin")

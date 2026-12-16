@@ -353,7 +353,7 @@ mod tests {
         assert!(
             without_layout(&admin).contains(
                 ".resource::<resources::UserResource>().custom_page::<pages::SalesReportsPage>().asset_module(\
-                 halogen::AssetModule::new(support::renderer::Fixture, \"/build/halogen-extensions/extensions.js\").pages([\
+                 halogen::AssetModule::new(support::renderer::Fixture,\"/build/halogen-extensions/extensions.js\").pages([\
                  pages::SalesReportsPage::COMPONENT]))}"
             ),
             "{admin}"
@@ -490,7 +490,7 @@ mod tests {
         assert!(
             without_layout(&admin).contains(
                 ".custom_page::<pages::SalesReportsPage>().asset_module(halogen::AssetModule::new(\
-                 halogen::CustomElements, \"/halogen/elements.js\").pages([pages::SalesReportsPage::COMPONENT]))"
+                 halogen::CustomElements,\"/halogen/elements.js\").pages([pages::SalesReportsPage::COMPONENT]))"
             ),
             "{admin}"
         );
@@ -610,7 +610,7 @@ mod tests {
         )
         .unwrap();
         assert!(without_layout(&project.read("src/write/mod.rs")).contains(
-            ".asset_module(halogen::AssetModule::new(halogen::CustomElements, \"/halogen/elements.js\").pages([\
+            ".asset_module(halogen::AssetModule::new(halogen::CustomElements,\"/halogen/elements.js\").pages([\
                  pages::SchedulePage::COMPONENT]))"
         ));
         assert!(!project.read("src/admin/mod.rs").contains("asset_module"));
