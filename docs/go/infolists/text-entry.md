@@ -23,7 +23,9 @@ Pass `OrderInfolist` to the order resource's `Infolist` method. The order number
 
 **Binds to:** a field of the probe, including a pointer for a nullable column and a list such as a `db.JSON[[]string]`, a column of a relationship's records, an aggregate's field and the result of `entries.NewComputedTextEntry`.
 
-**Checked at boot:** the field pointers, and the types that each formatter needs. Date setters need a `time.Time` or a `date.Date`, `Words`, `Markdown` and `HTML` need text, and `Bulleted` and `ExpandableLimitedList` need a list. The order number is a string even when it holds only digits.
+**Checked at boot:** the field pointers, and the types that each formatter needs, whatever the entry reads. Date setters need a `time.Time` or a `date.Date`, `Words`, `Separator`, `Markdown` and `HTML` need text, and `Bulleted` and `ExpandableLimitedList` need a list. The type is the field's, the related column's, or what a computed entry's function returns. The order number is a string even when it holds only digits.
+
+The boot also refuses a count below 1 for `Limit`, `Words` and `LimitList`, a `LineClamp` outside 1 to 255, and an attachment setter without `HTML`.
 
 <details>
 <summary>A date on the order number</summary>
@@ -107,7 +109,7 @@ Put the leading space in `Suffix(" units")`, so the unit stands apart from the w
 
 ### Visible value limit [#limit]
 
-`Limit(10)` cuts a product name after ten characters. Hover over the shortened name to read all of it.
+`Limit(10)` cuts a product name after ten characters. Hover over the shortened name to read all of it. A count below 1 fails the boot with `the name entry's Limit needs at least 1 character, got 0`.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/6]{meta='title="admin/products.go"'}
 
@@ -115,7 +117,7 @@ Put the leading space in `Suffix(" units")`, so the unit stands apart from the w
 
 ### Word limit [#words]
 
-Use `Words` when a character limit would cut through a word. This entry shows the first two words and keeps the whole name in the tooltip.
+Use `Words` when a character limit would cut through a word. This entry shows the first two words and keeps the whole name in the tooltip. It takes text, and at least one word.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/7]{meta='title="admin/products.go"'}
 
@@ -347,7 +349,7 @@ A customer's tags show separated by commas. `List()` gives each tag a line of it
 
 ### Bullet points [#bulleted]
 
-`Bulleted()` on the same field starts each line with a marker.
+`Bulleted()` on the same field starts each line with a marker. A value that holds one item fails the boot, as a relationship to one record does.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/28]{meta='title="admin/customers.go"'}
 
@@ -355,7 +357,7 @@ A customer's tags show separated by commas. `List()` gives each tag a line of it
 
 ### Visible item limit [#limit_list]
 
-In the customer's infolist, show the first five order numbers as badges. `LimitList` counts the rest. The response still holds every number.
+In the customer's infolist, show the first five order numbers as badges. `LimitList` counts the rest, and takes at least one item. The response still holds every number.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/29]{meta='title="admin/customers.go"'}
 
@@ -401,11 +403,17 @@ A [RichEditor](../forms/rich-editor.md) stores the path of an attached image in 
 
 The `public` disk gives public URLs, and any other disk signed URLs that last 30 minutes. Use it on content that a rich editor saved, whose save keeps only the paths of the images that the record holds.
 
+Markdown and plain text hold no editor's images, so an entry without `HTML()` fails the boot:
+
+```text
+the description entry's FileAttachmentsDisk and FileAttachmentsVisibility read the images of HTML, which it doesn't render: add HTML, or drop them
+```
+
 [`TextEntry.FileAttachmentsDisk` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.FileAttachmentsDisk)
 
 ### Attachments visibility [#file_attachments_visibility]
 
-Pass `schema.FileVisibilityPublic` or `schema.FileVisibilityPrivate` to `FileAttachmentsVisibility`, as the editor's `FileAttachmentsVisibility` does. With a visibility and no disk, the entry reads from the default disk.
+Pass `schema.FileVisibilityPublic` or `schema.FileVisibilityPrivate` to `FileAttachmentsVisibility`, as the editor's `FileAttachmentsVisibility` does. With a visibility and no disk, the entry reads from the default disk. It needs `HTML()` too.
 
 [`TextEntry.FileAttachmentsVisibility` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#TextEntry.FileAttachmentsVisibility)
 
@@ -415,17 +423,19 @@ Pass `schema.FileVisibilityPublic` or `schema.FileVisibilityPrivate` to `FileAtt
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/33]{meta='title="admin/products.go"'}
 
-Each relationship loads in a batch with the record. The related model's resource in the panel applies its scope and its `ViewAny`, and a user whom it denies sees the placeholder. A relationship to several records gives a list.
+Each relationship loads in a batch with the record. The related model's resource in the panel applies its scope and its `ViewAny`, and a user whom it denies sees the placeholder.
 
-The boot checks that the pointer is a relationship's field and that the related model has the column.
+The boot checks that the pointer is a relationship's field and that the related model has the column. It checks the formatters against that column's type, or a list of it when the relationship's field is a slice. `Bulleted` on the category's name fails, and on the customer's orders it passes.
 
 [`entries.NewRelationshipTextEntry` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/entries#NewRelationshipTextEntry)
 
 ## Computed values [#textentrycomputed]
 
-Give `entries.NewComputedTextEntry` a name apart from the form's fields and a function over the record. The value that it returns decides what the formatters show. This entry subtracts the cost from the price when the product has a cost, and shows to whom may see the cost.
+Give `entries.NewComputedTextEntry` a name apart from the form's fields and a function over the record. This entry subtracts the cost from the price when the product has a cost, and shows to whom may see the cost.
 
 ::include[../../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/35]{meta='title="admin/products.go"'}
+
+The function's return type stands in for a field's, so the boot checks the formatters against `*numeric.Decimal` here. A function that returns `any` takes no formatter that needs a type, such as `Date` or `Markdown`.
 
 Read the record's own fields in the function. For what other records hold, use a relationship or an aggregate. A function over another model fails the boot.
 
@@ -440,16 +450,16 @@ Over the order's `Items`, count the lines, sum their quantities, average their u
 | Constructor | Field | Result |
 |---|---|---|
 | `NewCountTextEntry` | `*int64`, `model:"count"` | How many records |
-| `NewSumTextEntry` | `*int64`, `model:"sum=items.quantity"` | The column's sum, 0 for no records |
+| `NewSumTextEntry` | `*int64` for an integer column, `*float64` for a float, or a pointer to the column's type, `model:"sum=items.quantity"` | The column's sum, 0 for no records |
 | `NewAvgTextEntry` | `*float64`, `model:"avg=items.unit_price"` | The average, or the placeholder when no value counts |
 | `NewExistsTextEntry` | `*bool`, `model:"exists=items"` | Whether any record matches |
 
 The View page's query computes each aggregate with a subquery and loads no item. A [lazy section](entry-basics.md#sectionlazy) computes it with that section's query. A related resource that soft deletes leaves its trashed records out.
 
-Laravel for Go loads an aggregate into the model's field that its tag names, as [table aggregates](../tables/text-column.md) do. A missing field fails the boot, with the field to add:
+Laravel for Go loads an aggregate into the model's field that its tag names, as [table aggregates](../tables/text-column.md) do. A missing field fails the boot, with the field to add. A sum of unit prices, which are decimals, asks for a `*numeric.Decimal`:
 
 ```text
-Order has no field for the avg of its items: add ItemsAvgUnitPrice *float64 `json:"items_avg_unit_price,omitzero" model:"avg=items.unit_price"`
+Order has no field for the sum of its items: add ItemsSumUnitPrice *numeric.Decimal `json:"items_sum_unit_price,omitzero" model:"sum=items.unit_price"`
 ```
 
 An aggregate entry belongs to the resource's infolist. A form's fails the boot:
